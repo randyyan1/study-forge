@@ -48,8 +48,8 @@ function renderFinance(v){
   fin.holdings=Array.isArray(fin.holdings)?fin.holdings:[];
   fin.tx=Array.isArray(fin.tx)?fin.tx:[];
   fin.cats=fin.cats&&typeof fin.cats==='object'?fin.cats:{};
-  if(sub==='invest'||sub==='budget'||sub==='research')fin.tab=sub;
-  const fTab=(fin.tab==='invest'||fin.tab==='research')?fin.tab:'budget';
+  if(sub==='invest'||sub==='budget'||sub==='research'||sub==='auto')fin.tab=sub;
+  const fTab=(fin.tab==='invest'||fin.tab==='research'||fin.tab==='auto')?fin.tab:'budget';
   const holdingsVal=fin.holdings.reduce((a,h)=>a+(+h.shares||0)*(+h.price||0),0);
   const totalInv=holdingsVal>0?holdingsVal:(+fin.invested||0);
   const cash=+fin.cash||0, savNow=+fin.savingsSaved||0, bud=+fin.monthlyBudget||1500, spent=+fin.spent||0;
@@ -68,6 +68,7 @@ function renderFinance(v){
     <button class="b sm${fTab==='budget'?' pri':''}" data-a="fintab" data-v="budget">Budget &amp; Cash</button>
     <button class="b sm${fTab==='invest'?' pri':''}" data-a="fintab" data-v="invest">Investments &amp; Holdings</button>
     <button class="b sm${fTab==='research'?' pri':''}" data-a="fintab" data-v="research">Research &amp; Recommendations</button>
+    <button class="b sm${fTab==='auto'?' pri':''}" data-a="fintab" data-v="auto">Autonomous Fund &amp; Security</button>
   </div>`;
 
   const kpiRow=`<div class="mgrid m4">
@@ -76,6 +77,178 @@ function renderFinance(v){
     <div class="mbox"><b>$${totalInv.toFixed(0)}</b><span>Investments</span></div>
     <div class="mbox"><b>$${budgetLeft.toFixed(0)}</b><span>Budget Left</span></div>
   </div>`;
+
+  if(fTab==='auto'){
+    const af=(window.SFAutoFund&&SFAutoFund.ensureFundState)?SFAutoFund.ensureFundState():null;
+    const secMod=window.SFSecurity||null;
+    if(!af){
+      v.innerHTML=`<div class="sf-wide-panel">${kpiRow}${tabsBar}<div class="c sq-card"><div class="m">Autonomous Fund module not loaded.</div></div></div>`;
+      return;
+    }
+    const brokers=SFAutoFund.BROKERS;
+    const bInfo=brokers[af.broker]||brokers.paper;
+    const guard=SFAutoFund.evaluateGuardrails();
+    const findings=secMod?secMod.auditCurrentSetup():[];
+    const vOpen=secMod?secMod.isVaultUnlocked():false;
+    const sealedKeys=vOpen?secMod.listSealedKeyNames():[];
+    const auditChain=(S.sec&&Array.isArray(S.sec.auditChain))?S.sec.auditChain:[];
+    const chainCheck=window._lastAuditCheck||null;
+    const sevLabel=s=>s==='high'?'[HIGH RISK]':s==='med'?'[REVIEW]':'[OK]';
+    const sevCol=s=>s==='high'?'var(--err-fg,#dc2626)':s==='med'?'var(--warn-fg,#b45309)':'var(--ok-fg,#15803d)';
+
+    const autoKpi=`<div class="mgrid m4">
+      <div class="mbox"><b>$${guard.equity.toFixed(0)}</b><span>Sleeve Equity</span></div>
+      <div class="mbox"><b>$${af.paperCash.toFixed(0)}</b><span>Uninvested Sleeve Cash</span></div>
+      <div class="mbox"><b>${guard.drawdownPct.toFixed(1)}%</b><span>Drawdown vs HWM</span></div>
+      <div class="mbox"><b>${guard.ok?'ACTIVE':'HALTED'}</b><span>Guardrail Status</span></div>
+    </div>`;
+
+    v.innerHTML=`<div class="sf-wide-panel">${autoKpi}${tabsBar}
+      <div class="grid-2">
+        <div class="c sq-card">
+          <div class="pillbar" style="margin-bottom:8px">
+            <h2>Execution Infrastructure &amp; Funding Rail</h2>
+            <button class="b sm sq-btn${af.killSwitch?' pri':''}" data-a="afkill">${af.killSwitch?'Disengage Kill Switch':'KILL SWITCH'}</button>
+          </div>
+          <label class="m"><b>Broker / Execution Adapter</b>
+            <select id="afBroker">
+              ${Object.values(brokers).map(b=>`<option value="${esc(b.id)}"${af.broker===b.id?' selected':''}>${esc(b.name)}</option>`).join('')}
+            </select>
+          </label>
+          <div class="sq-tile" style="margin:6px 0 10px">
+            <div class="m"><b>Assets:</b> ${esc(bInfo.assets)} · <b>Custody:</b> ${esc(bInfo.custody)} · <b>Trade API:</b> ${bInfo.tradeApi?'Yes':'Read-Only (Manual Tickets)'}</div>
+            <div class="m" style="margin-top:4px">${esc(bInfo.note)}</div>
+          </div>
+          <div class="grid-2 sf-gap-6">
+            <label class="m"><b>Execution Mode</b>
+              <select id="afMode">
+                <option value="approval"${af.mode==='approval'?' selected':''}>Human Approval (Recommended)</option>
+                <option value="auto_paper"${af.mode==='auto_paper'?' selected':''}>Auto Paper Sandbox</option>
+                <option value="relay"${af.mode==='relay'?' selected':''}>Signed VPS Relay (HMAC)</option>
+              </select>
+            </label>
+            <label class="m"><b>Relay Endpoint (optional)</b>
+              <input id="afRelay" placeholder="https://relay.yourdomain.ca/orders" value="${esc(af.relayUrl||'')}">
+            </label>
+          </div>
+          <div style="border-top:1px solid var(--bd);margin:10px 0 8px;padding-top:10px">
+            <h3 style="margin:0 0 6px">Non-Custodial Interac / EFT → Broker Deposit Ledger</h3>
+            <div class="m" style="margin-bottom:6px">Funds should travel directly from your bank to a CIRO/CIPF-regulated broker via Interac e-Transfer or Bill Pay — Study Forge never holds real-money custody.</div>
+            <div class="grid-3 sf-gap-6">
+              <input id="afDepAmt" type="number" step="10" placeholder="Amount ($)" style="margin:0">
+              <input id="afDepRef" placeholder="Bank / Broker Ref" style="margin:0">
+              <button class="b sm pri sq-btn" style="margin:0" data-a="afdeposit">+ Log Deposit</button>
+            </div>
+            ${af.fundingTransfers.length?`<div class="sf-scroll-q" style="max-height:110px;margin-top:8px">${af.fundingTransfers.slice(-5).reverse().map(d=>`<div class="row" style="padding:4px 0"><div class="row-body"><b>$${Number(d.amount).toFixed(2)}</b> <span class="m">· ${esc(d.method)} · ${esc(d.brokerRef)}</span></div><span class="m">${esc(d.d)}</span></div>`).join('')}</div>`:''}
+          </div>
+        </div>
+
+        <div class="c sq-card">
+          <div class="pillbar" style="margin-bottom:8px">
+            <h2>Selective Fund Sleeve &amp; Circuit Breakers</h2>
+            <span class="m">Weight Sum: <b>${guard.weightSum}%</b></span>
+          </div>
+          <div style="overflow-x:auto">
+            <table class="chart-table" style="margin-bottom:8px">
+              <thead><tr><th>Ticker</th><th>Class</th><th>Target %</th><th>Price</th><th>Units</th><th></th></tr></thead>
+              <tbody>
+                ${af.sleeve.map((row,i)=>`<tr>
+                  <td><b>${esc(row.ticker)}</b></td>
+                  <td>${esc(row.assetClass)}</td>
+                  <td>${row.targetPct}%</td>
+                  <td>$${Number(row.price).toFixed(2)}</td>
+                  <td>${Number(row.units||0).toFixed(2)}</td>
+                  <td><button class="b sm sq-btn" style="margin:0" data-a="afassetdel" data-i="${i}">✕</button></td>
+                </tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+          <div class="grid-3 sf-gap-6" style="margin-bottom:8px">
+            <input id="afAddTick" placeholder="Ticker (e.g. QQQ)" style="margin:0">
+            <input id="afAddCls" placeholder="Class (ETF/Forex)" value="ETF" style="margin:0">
+            <div style="display:flex;gap:4px">
+              <input id="afAddPct" type="number" step="1" placeholder="%" style="margin:0;width:58px">
+              <input id="afAddPrc" type="number" step="0.01" placeholder="$" style="margin:0;flex:1">
+              <button class="b sm sq-btn" style="margin:0" data-a="afassetadd">+</button>
+            </div>
+          </div>
+          <div class="grid-2 sf-gap-6">
+            <label class="m"><b>Max Order ($)</b><input id="afMaxOrd" type="number" value="${af.maxOrderAmt}"></label>
+            <label class="m"><b>Max Daily ($)</b><input id="afMaxDay" type="number" value="${af.maxDailyAmt}"></label>
+            <label class="m"><b>Max Drawdown (%)</b><input id="afMaxDD" type="number" step="0.5" value="${af.maxDrawdownPct}"></label>
+            <label class="m"><b>Drift Band (%)</b><input id="afBand" type="number" step="0.5" value="${af.rebalanceBandPct}"></label>
+          </div>
+          <label class="row" style="border:0;padding:4px 0"><input id="afEnfRes" type="checkbox"${af.enforceReserveFloor?' checked':''}><span>Block live/rebalance orders when cash &lt; ${af.reserveMonths}-month reserve floor</span></label>
+          <div class="sf-actions" style="margin-top:6px">
+            <button class="b sm sq-btn" data-a="afsave">Save Config</button>
+            <button class="b pri sm sq-btn" data-a="afcycle">Run Rebalance / Order Cycle</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-top:12px">
+        <div class="c sq-card">
+          <h3>Guardrail Checks &amp; Staged Orders (${af.stagedOrders.length})</h3>
+          ${guard.checks.map(c=>`<div class="row" style="padding:5px 0"><div class="row-body"><b>${c.pass?'[PASS]':'[BLOCK]'} ${esc(c.label)}</b><div class="m">${esc(c.detail)}</div></div></div>`).join('')}
+          ${af.stagedOrders.length?`<div style="margin-top:10px;border-top:1px solid var(--bd);padding-top:8px">
+            <b>Staged Orders Awaiting Approval</b>
+            ${af.stagedOrders.map(o=>`<div class="sq-tile" style="margin-top:6px">
+              <div class="pillbar"><b>${esc(o.side)} ${o.units} ${esc(o.ticker)} ($${Number(o.estAmount).toFixed(2)})</b><span class="m">${esc(o.status)}</span></div>
+              <div class="m" style="margin:3px 0 6px">${esc(o.reason)}</div>
+              <div class="sf-actions-tight">
+                <button class="b pri sm sq-btn" data-a="afapprove" data-id="${esc(o.id)}">${guard.ticketOnly?'Log Manual Ticket':'Approve & Execute'}</button>
+                <button class="b sm sq-btn" data-a="afreject" data-id="${esc(o.id)}">Reject</button>
+              </div>
+            </div>`).join('')}
+          </div>`:'<div class="m" style="margin-top:8px">No staged orders pending.</div>'}
+          ${af.orderHistory.length?`<div style="margin-top:10px;border-top:1px solid var(--bd);padding-top:8px">
+            <b>Recent Executed / Logged Orders (${af.orderHistory.length})</b>
+            <div class="sf-scroll-q" style="max-height:140px">${af.orderHistory.slice(-8).reverse().map(o=>`<div class="row" style="padding:4px 0"><div class="row-body">${esc(o.side)} ${o.units} <b>${esc(o.ticker)}</b> · $${Number(o.estAmount).toFixed(2)}</div><span class="m">${esc(o.status)}</span></div>`).join('')}</div>
+          </div>`:''}
+        </div>
+
+        <div class="c sq-card">
+          <div class="pillbar" style="margin-bottom:8px">
+            <h2>Security Framework &amp; Vault</h2>
+            <span class="m">${vOpen?'Vault UNLOCKED (RAM)':'Vault LOCKED'}</span>
+          </div>
+          <div class="sf-inline-pair" style="margin-bottom:8px">
+            <input id="vaultPass" type="password" placeholder="AES-256-GCM Vault passphrase (6+ chars)" style="margin:0">
+            ${vOpen
+              ?`<button class="b sm sq-btn" style="margin:0" data-a="vaultlock">Lock Vault</button>`
+              :`<button class="b pri sm sq-btn" style="margin:0" data-a="vaultunlock">Unlock Vault</button>`}
+          </div>
+          ${vOpen?`<div class="sq-tile" style="margin-bottom:10px">
+            <div class="m" style="margin-bottom:6px">Sealed connector keys: <b>${sealedKeys.length?esc(sealedKeys.join(', ')):'none'}</b></div>
+            <div class="grid-3 sf-gap-6">
+              <input id="vaultKeyName" placeholder="Key (e.g. relay_hmac_key)" value="relay_hmac_key" style="margin:0">
+              <input id="vaultKeyVal" type="password" placeholder="Secret value" style="margin:0">
+              <button class="b sm pri sq-btn" style="margin:0" data-a="vaultseal">Seal in Vault</button>
+            </div>
+            <div class="sf-actions" style="margin-top:8px">
+              <button class="b sm sq-btn" data-a="secharden">Harden Local Keys (Move Out of localStorage)</button>
+            </div>
+          </div>`:''}
+          <h3 style="margin:8px 0 6px">Live Setup Security Posture</h3>
+          ${findings.map(f=>`<div class="sq-tile" style="margin-bottom:6px">
+            <div class="m"><b style="color:${sevCol(f.severity)}">${sevLabel(f.severity)}</b> <b>${esc(f.title)}</b></div>
+            <div class="m" style="margin-top:2px">${esc(f.detail)}</div>
+          </div>`).join('')}
+          <div style="border-top:1px solid var(--bd);margin-top:10px;padding-top:8px">
+            <div class="pillbar" style="margin-bottom:4px">
+              <b>Tamper-Evident SHA-256 Audit Chain (${auditChain.length})</b>
+              <button class="b sm sq-btn" style="margin:0" data-a="secverify">Verify Chain</button>
+            </div>
+            ${chainCheck?`<div class="m" style="margin-bottom:6px">Chain status: <b>${chainCheck.valid?'VALID':'TAMPERED'}</b> · ${chainCheck.count} link(s) · Head <code>${esc(String(chainCheck.headHash||'').slice(0,12))}</code></div>`:''}
+            <div class="sf-scroll-q" style="max-height:110px">
+              ${auditChain.slice(-6).reverse().map(e=>`<div class="m" style="padding:3px 0;border-bottom:1px solid var(--bd)"><b>${esc(e.action)}</b> — ${esc(e.detail)} <span style="opacity:.7">(${esc(String(e.hash||'').slice(0,8))})</span></div>`).join('')||'<div class="m">Audit entries appear automatically on security and fund actions.</div>'}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>`;
+    return;
+  }
 
   if(fTab==='research'){
     v.innerHTML=`<div class="sf-wide-panel">${kpiRow}${tabsBar}

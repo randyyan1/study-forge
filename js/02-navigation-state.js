@@ -13,7 +13,7 @@ const NAV=[
     ['words','words'],['wordhunt','wordhunt'],['coach','coach'],
     ['eye','eye'],['focus','focus']
   ]},
-  {id:'finance',labelKey:'finance',subs:[['budget','finBudget'],['invest','finInvest'],['research','finResearch']]},
+  {id:'finance',labelKey:'finance',subs:[['budget','finBudget'],['invest','finInvest'],['research','finResearch'],['auto','finAuto']]},
   {id:'settings',labelKey:'settings',subs:[]}
 ];
 let sec='plan', sub='cal', drawerOpen=false, openNavGrp='plan';

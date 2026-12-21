@@ -26,6 +26,7 @@ window.SFProblems = (() => {
       daily: {},
       customQueue: [],
       savedConcepts: [],
+      roadmapProgress: {},
       matrixPointers: [],
       seenIds: [],
       hist: []
@@ -39,6 +40,7 @@ window.SFProblems = (() => {
     if (!S.problems.daily || typeof S.problems.daily !== 'object') S.problems.daily = {};
     if (!Array.isArray(S.problems.customQueue)) S.problems.customQueue = [];
     if (!Array.isArray(S.problems.savedConcepts)) S.problems.savedConcepts = [];
+    if (!S.problems.roadmapProgress || typeof S.problems.roadmapProgress !== 'object') S.problems.roadmapProgress = {};
     if (!Array.isArray(S.problems.matrixPointers)) S.problems.matrixPointers = [];
     if (!Array.isArray(S.problems.seenIds)) S.problems.seenIds = [];
     if (!Array.isArray(S.problems.hist)) S.problems.hist = [];
@@ -128,7 +130,7 @@ window.SFProblems = (() => {
     P._lastExtrapolateTs = Date.now();
     bgExtrapolateBusy = true;
     try {
-      const prompt = `Extrapolate ONE original practice problem synthesizing OpenStax, MIT OCW, LibreTexts, Paul's Math Notes, and NIH resources for subject "${meta.label}", topic "${targetUnit}", difficulty ${trk.lvl}/4.
+      const prompt = `Extrapolate ONE original practice problem synthesizing roadmap.sh, OpenStax, MIT OCW, LibreTexts, Paul's Math Notes, and NIH resources for subject "${meta.label}", topic "${targetUnit}", difficulty ${trk.lvl}/4.
 ${P.intertwine ? 'Blend cross-domain STEM / clinical context naturally.' : ''}
 Return ONLY JSON:
 ${tk === 'code'
@@ -246,22 +248,110 @@ ${tk === 'code'
     return { ok: results.every(r => r.pass), results, logs };
   }
 
-  function submitCurrent() {
+  // Isolated ephemeral Web Worker sandbox (1500ms timeout, zero access to window/DOM/localStorage/IndexedDB/S)
+  function runCodeTestsIsolated(prob, codeStr, timeoutMs = 1500) {
+    if (typeof Worker !== 'function' || typeof Blob !== 'function' || !URL.createObjectURL) {
+      return Promise.resolve(Object.assign(runCodeTests(prob, codeStr), { isolated: false }));
+    }
+    const tests = Array.isArray(prob.tests) ? prob.tests : [];
+    const fnName = prob.fnName;
+    if (!fnName || !tests.length) {
+      return Promise.resolve({ ok: false, isolated: true, results: [{ name: 'Suite check', pass: false, detail: 'Missing test suite.' }], logs: [] });
+    }
+    const workerSrc = `
+      function deepEqual(a, b) {
+        if (typeof a === 'number' && typeof b === 'number') return Number.isFinite(a) && Math.abs(a - b) <= 1e-2;
+        if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((v, i) => deepEqual(v, b[i]));
+        if (a && b && typeof a === 'object' && typeof b === 'object') {
+          const ka = Object.keys(a), kb = Object.keys(b);
+          return ka.length === kb.length && ka.every(k => Object.prototype.hasOwnProperty.call(b, k) && deepEqual(a[k], b[k]));
+        }
+        return a === b;
+      }
+      self.onmessage = function(ev) {
+        const { codeStr, fnName, tests } = ev.data || {};
+        const logs = [];
+        const mockConsole = {
+          log: (...args) => { if (logs.length < 25) logs.push(args.map(x => typeof x === 'object' ? JSON.stringify(x) : String(x)).join(' ')); },
+          warn: (...args) => { if (logs.length < 25) logs.push(args.map(String).join(' ')); },
+          error: (...args) => { if (logs.length < 25) logs.push('ERROR: ' + args.map(String).join(' ')); }
+        };
+        let fn = null;
+        try {
+          const factory = new Function('console', codeStr + '\\n;return (typeof ' + fnName + ' === "function") ? ' + fnName + ' : null;');
+          fn = factory(mockConsole);
+        } catch (e) {
+          self.postMessage({ ok: false, results: [{ name: 'Syntax / Load Error', pass: false, detail: e.message || String(e) }], logs });
+          return;
+        }
+        if (typeof fn !== 'function') {
+          self.postMessage({ ok: false, results: [{ name: 'Function Missing', pass: false, detail: 'Expected function ' + fnName }], logs });
+          return;
+        }
+        const results = tests.map((t, idx) => {
+          try {
+            const args = JSON.parse(JSON.stringify(t.args || []));
+            const actual = fn(...args);
+            const pass = deepEqual(actual, t.expected);
+            return { name: t.name || ('Test ' + (idx + 1)), pass, detail: pass ? 'Passed' : ('Expected ' + JSON.stringify(t.expected) + ', got ' + JSON.stringify(actual)) };
+          } catch (e) {
+            return { name: t.name || ('Test ' + (idx + 1)), pass: false, detail: e.message || String(e) };
+          }
+        });
+        self.postMessage({ ok: results.every(r => r.pass), results, logs });
+      };
+    `;
+    return new Promise(resolve => {
+      let url = '', w = null, done = false;
+      const cleanup = () => {
+        if (w) { try { w.terminate(); } catch (_) {} w = null; }
+        if (url) { try { URL.revokeObjectURL(url); } catch (_) {} url = ''; }
+      };
+      let timer = null;
+      try {
+        url = URL.createObjectURL(new Blob([workerSrc], { type: 'application/javascript' }));
+        w = new Worker(url);
+      } catch (_) {
+        cleanup();
+        resolve(Object.assign(runCodeTests(prob, codeStr), { isolated: false }));
+        return;
+      }
+      timer = setTimeout(() => {
+        if (done) return;
+        done = true; cleanup();
+        resolve({ ok: false, isolated: true, results: [{ name: 'Execution Timeout', pass: false, detail: `Terminated after ${timeoutMs}ms (possible infinite loop).` }], logs: [] });
+      }, timeoutMs);
+      w.onmessage = ev => {
+        if (done) return;
+        done = true; clearTimeout(timer); cleanup();
+        resolve(Object.assign({ isolated: true }, ev.data || { ok: false, results: [], logs: [] }));
+      };
+      w.onerror = ev => {
+        if (done) return;
+        done = true; clearTimeout(timer); cleanup();
+        resolve({ ok: false, isolated: true, results: [{ name: 'Worker Error', pass: false, detail: (ev && ev.message) || 'Execution error' }], logs: [] });
+      };
+      w.postMessage({ codeStr, fnName, tests });
+    });
+  }
+
+  async function submitCurrent() {
     if (!curProb) return;
     if (curProb.type === 'code') {
       const ed = $('probCodeEd');
       if (ed) codeDraft = ed.value;
-      const run = runCodeTests(curProb, codeDraft);
+      const run = await runCodeTestsIsolated(curProb, codeDraft);
       if (!graded || (run.ok && !solvedThisProb)) {
         recordAttempt(curProb, run.ok, !graded ? hintsShown : Math.max(1, hintsShown));
         if (run.ok) solvedThisProb = true;
       }
       graded = true;
+      const isoTag = run.isolated ? ' · Isolated Worker' : ' · Local fallback';
       lastResult = {
         ok: run.ok,
         testResults: run.results,
         logs: run.logs,
-        msg: run.ok ? `All ${run.results.length} tests passed!` : `${run.results.filter(r => r.pass).length}/${run.results.length} tests passed.`
+        msg: (run.ok ? `All ${run.results.length} tests passed!` : `${run.results.filter(r => r.pass).length}/${run.results.length} tests passed.`) + isoTag
       };
       render();
       return;
@@ -459,6 +549,21 @@ ${tk === 'code'
         ${lastResult.logs && lastResult.logs.length ? `<pre class="evo-code" style="margin-top:8px">Console:\n${esc(lastResult.logs.join('\n'))}</pre>` : ''}
       </div>` : '';
 
+    const rmInfo = (tk === 'code' && CAT && CAT.ROADMAP_PATHS) ? (CAT.ROADMAP_PATHS[prob.unit] || CAT.ROADMAP_PATHS[P.activeUnit] || null) : null;
+    const roadmapBannerHtml = rmInfo ? `<div class="sq-tile" style="margin-bottom:12px">
+      <div class="pillbar" style="margin-bottom:6px">
+        <div><b>roadmap.sh Track:</b> ${esc(rmInfo.title)}</div>
+        <a class="b sm sq-btn" href="${esc(rmInfo.url)}" target="_blank" rel="noopener noreferrer">roadmap.sh ↗</a>
+      </div>
+      <div class="sf-actions-tight" style="flex-wrap:wrap;gap:6px">
+        ${(rmInfo.checkpoints || []).map(cp => {
+          const rk = `${prob.unit}::${cp}`;
+          const done = !!(P.roadmapProgress && P.roadmapProgress[rk]);
+          return `<button type="button" class="b sm sq-btn${done ? ' pri' : ''}" style="margin:0;font-size:12px" data-prob="rmchk" data-k="${esc(rk)}">${done ? '✓ ' : '○ '}${esc(cp)}</button>`;
+        }).join('')}
+      </div>
+    </div>` : '';
+
     v.innerHTML = `<div class="prob-shell">
       ${sidebar}
       <div class="c sq-card sf-study-card">
@@ -466,6 +571,7 @@ ${tk === 'code'
           <b>${esc(meta.label)} · ${esc(prob.unit)}</b>
           <button class="b sm sq-btn" style="margin:0" data-prob="next">Next Problem →</button>
         </div>
+        ${roadmapBannerHtml}
         ${prob.passage ? `<div class="prob-passage" style="border-radius:2px">${esc(prob.passage)}</div>` : ''}
         <div class="q" style="font-size:18px;line-height:1.5">${esc(prob.prompt)}</div>
         ${answerHtml}
@@ -589,6 +695,14 @@ ${tk === 'code'
       if (typeof probMode !== 'undefined') probMode = 'practice';
       selectTrack(btn.dataset.track || P.activeTrack, btn.dataset.u || 'all');
       render();
+    } else if (act === 'rmchk') {
+      const k = btn.dataset.k || '';
+      if (k) {
+        P.roadmapProgress = P.roadmapProgress && typeof P.roadmapProgress === 'object' ? P.roadmapProgress : {};
+        P.roadmapProgress[k] = !P.roadmapProgress[k];
+        save();
+        render();
+      }
     }
   });
 

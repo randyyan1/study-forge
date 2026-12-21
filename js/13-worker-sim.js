@@ -120,6 +120,7 @@ window.SFSimulator = (() => {
     let milestoneKinds = 0;
     let remTotal = 0, remDone = 0;
     let totalCards = 0, journals = 0, calEvents = 0, goals = 0, notes = 0, finalNetWorth = 0, pointersKept = 0;
+    let roadmapOk = 0, autoFundCycles = 0, autoFundEq = 0, autoFundOrders = 0;
 
     // Isolated clone assigned to global S strictly during synchronous sim (zero save(), zero API calls)
     const simS = JSON.parse(origSnap);
@@ -154,6 +155,32 @@ window.SFSimulator = (() => {
       S.books = [];
       S.lib = [];
       S.problems.savedConcepts = [];
+
+      // Verify roadmap.sh coding units all generate valid runnable tests
+      const rmUnits = [
+        'Frontend, DOM & State Architecture (roadmap.sh)',
+        'Backend, REST APIs & Rate Limiting (roadmap.sh)',
+        'SQL, Indexing & Data Modeling (roadmap.sh)',
+        'DevOps, Resilience & Circuit Breakers (roadmap.sh)',
+        'Cybersecurity, Auth & Cryptography (roadmap.sh)'
+      ];
+      if (window.SFProblemsCatalog && SFProblemsCatalog.generateFor) {
+        rmUnits.forEach(u => {
+          const p = SFProblemsCatalog.generateFor('code', u, false, 3);
+          if (p && p.type === 'code' && p.fnName && Array.isArray(p.tests) && p.tests.length >= 2) roadmapOk++;
+        });
+      }
+      // Reset isolated Autonomous Fund state for 120 monthly rebalance cycles
+      if (window.SFAutoFund && SFAutoFund.ensureFundState) {
+        S.finance.autoFund = null;
+        const af = SFAutoFund.ensureFundState();
+        af.mode = 'auto_paper';
+        af.broker = 'paper';
+        af.enforceReserveFloor = false;
+        af.paperCash = 2500;
+        af.fundCapital = 2500;
+        af.highWaterMark = 2500;
+      }
 
       // Verify temporality parser directly across all 6 expressions
       tempSamples.forEach(expr => {
@@ -310,7 +337,21 @@ window.SFSimulator = (() => {
           const hVal = S.finance.holdings.reduce((s, h) => s + h.shares * h.price, 0);
           S.finance.invested = Math.round(hVal * 100) / 100;
           S.finance.history.push({ m: ym, spent: mSpend, netWorth: Math.round(S.finance.cash + S.finance.savingsSaved + hVal) });
+          if (window.SFAutoFund && SFAutoFund.ensureFundState) {
+            const af = SFAutoFund.ensureFundState();
+            if (d > 0) af.paperCash = Math.round((af.paperCash + 150) * 100) / 100;
+            af.sleeve.forEach(row => {
+              const drift = row.assetClass === 'Forex' ? (rng() - 0.5) * 0.015 : 0.005 + (rng() - 0.45) * 0.02;
+              row.price = Math.max(0.5, Math.round(row.price * (1 + drift) * 100) / 100);
+            });
+            SFAutoFund.runCycle({ executePaper: true, audit: false });
+            autoFundCycles++;
+          }
         }
+      }
+      if (window.SFAutoFund && SFAutoFund.sleeveEquity) {
+        autoFundEq = SFAutoFund.sleeveEquity();
+        autoFundOrders = ((S.finance && S.finance.autoFund && S.finance.autoFund.orderHistory) || []).length;
       }
 
       // Evaluate Finance Research & Recommendations after 120 months
@@ -353,6 +394,7 @@ window.SFSimulator = (() => {
       { name: 'Unlimited dynamic milestones', pass: milestonesCount > 50 && milestoneKinds >= 6, detail: `${milestonesCount} across ${milestoneKinds} kinds` },
       { name: 'Books Trophy Case & Notes Reader', pass: booksDone >= 50 && notes >= 50, detail: `${booksDone} trophies, ${notes} notes` },
       { name: 'Finance 120-mo & Research Recs', pass: finalNetWorth > 0 && recCuts > 0 && recInvest > 0 && recPapers >= 4, detail: `$${Math.round(finalNetWorth).toLocaleString()} NW, ${recPapers} papers` },
+      { name: 'roadmap.sh & Autonomous Fund (120 mo)', pass: roadmapOk === 5 && autoFundCycles >= 115 && autoFundEq > 0, detail: `${roadmapOk}/5 roadmap.sh, ${autoFundCycles} cycles, ${autoFundOrders} orders, $${Math.round(autoFundEq).toLocaleString()} sleeve` },
       { name: 'Compact localStorage quota (< 5 MB)', pass: compactBytes > 0 && compactBytes < 5 * 1024 * 1024, detail: `${(compactBytes / 1024).toFixed(1)} KB` },
       { name: 'Live state restored cleanly', pass: restoredCleanly, detail: restoredCleanly ? '0 residual mutations' : 'Mismatch detected' }
     ];

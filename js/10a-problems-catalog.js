@@ -9,8 +9,62 @@ window.SFProblemsCatalog = (() => {
     { id: 'khan', name: 'Khan Academy', domains: ['math', 'chem', 'phys', 'mcat', 'code'] },
     { id: 'nasa', name: 'NASA Glenn & Propulsion', domains: ['eng', 'phys'] },
     { id: 'statpearls', name: 'NIH / PubMed / StatPearls', domains: ['mcat', 'chem'] },
-    { id: 'clrs', name: 'CLRS / Numerical Recipes / MDN', domains: ['code', 'math'] }
+    { id: 'clrs', name: 'CLRS / Numerical Recipes / MDN', domains: ['code', 'math'] },
+    { id: 'roadmap', name: 'roadmap.sh Developer Roadmaps', domains: ['code'], url: 'https://roadmap.sh/' }
   ]);
+
+  const ROADMAP_PATHS = Object.freeze({
+    'Clinical & Scientific Computing': {
+      title: 'JavaScript & Scientific Computing',
+      url: 'https://roadmap.sh/javascript',
+      checkpoints: ['Pure numeric functions & rounding', 'Floating-point edge handling', 'Unit test verification']
+    },
+    'Logic, Recursion & Control Flow': {
+      title: 'Computer Science Foundations',
+      url: 'https://roadmap.sh/computer-science',
+      checkpoints: ['Branch ordering & guards', 'Base cases & recursion depth', 'Boundary condition tables']
+    },
+    'Arrays, Hash Maps & Two-Pointers': {
+      title: 'Data Structures & Algorithms',
+      url: 'https://roadmap.sh/computer-science',
+      checkpoints: ['O(1) hash lookups with Map/Set', 'Two-pointer index invariants', 'Time/space complexity tradeoffs']
+    },
+    'Trees, Graphs & Dynamic Programming': {
+      title: 'Algorithms & Dynamic Programming',
+      url: 'https://roadmap.sh/computer-science',
+      checkpoints: ['State transition recurrence', 'Memoization vs bottom-up DP', 'BFS/DFS traversal patterns']
+    },
+    'Numerical Methods & Optimization': {
+      title: 'Numerical Computing & Algorithms',
+      url: 'https://roadmap.sh/computer-science',
+      checkpoints: ['Step-size stability & convergence', 'Quadrature error bounds', 'Vectorized iteration']
+    },
+    'Frontend, DOM & State Architecture (roadmap.sh)': {
+      title: 'Frontend Developer Roadmap',
+      url: 'https://roadmap.sh/frontend',
+      checkpoints: ['State immutability & pure reducers', 'Event delegation & XSS-safe rendering', 'Web Storage & IndexedDB quotas']
+    },
+    'Backend, REST APIs & Rate Limiting (roadmap.sh)': {
+      title: 'Backend Developer Roadmap',
+      url: 'https://roadmap.sh/backend',
+      checkpoints: ['Token-bucket & sliding-window rate limiting', 'Idempotency keys & retry safety', 'HTTP status semantics & auth middleware']
+    },
+    'SQL, Indexing & Data Modeling (roadmap.sh)': {
+      title: 'PostgreSQL / SQL DBA Roadmap',
+      url: 'https://roadmap.sh/postgresql-dba',
+      checkpoints: ['B-Tree composite index selectivity', 'ACID transactions & ledger double-entry', 'Query aggregation & window filtering']
+    },
+    'DevOps, Resilience & Circuit Breakers (roadmap.sh)': {
+      title: 'DevOps & SRE Roadmap',
+      url: 'https://roadmap.sh/devops',
+      checkpoints: ['Closed/Open/Half-Open circuit breakers', 'Exponential backoff with jitter', 'Health probes & graceful degradation']
+    },
+    'Cybersecurity, Auth & Cryptography (roadmap.sh)': {
+      title: 'Cyber Security Roadmap',
+      url: 'https://roadmap.sh/cyber-security',
+      checkpoints: ['Constant-time HMAC digest comparison', 'PBKDF2/Argon2 key stretching & salts', 'Input sanitization & origin allowlists']
+    }
+  });
 
   const TRACK_ORDER = Object.freeze(['math', 'chem', 'phys', 'eng', 'mcat', 'code']);
 
@@ -88,7 +142,12 @@ window.SFProblemsCatalog = (() => {
         'Logic, Recursion & Control Flow',
         'Arrays, Hash Maps & Two-Pointers',
         'Trees, Graphs & Dynamic Programming',
-        'Numerical Methods & Optimization'
+        'Numerical Methods & Optimization',
+        'Frontend, DOM & State Architecture (roadmap.sh)',
+        'Backend, REST APIs & Rate Limiting (roadmap.sh)',
+        'SQL, Indexing & Data Modeling (roadmap.sh)',
+        'DevOps, Resilience & Circuit Breakers (roadmap.sh)',
+        'Cybersecurity, Auth & Cryptography (roadmap.sh)'
       ]
     }
   });
@@ -840,6 +899,97 @@ window.SFProblemsCatalog = (() => {
           ]
         };
       }
+    },
+    // ---- ROADMAP.SH DEVELOPER TRACK CHALLENGES ----
+    {
+      track: 'code', unit: 'Frontend, DOM & State Architecture (roadmap.sh)', lvl: 2, intertwined: false, source: 'roadmap.sh/frontend',
+      build() {
+        return {
+          type: 'code',
+          prompt: 'Write `applyImmutablePatch(state, patch)` that returns a NEW shallow copy of `state` merged with `patch` without mutating `state`, and strips dangerous keys (`"__proto__"`, `"constructor"`, `"prototype"`).',
+          fnName: 'applyImmutablePatch',
+          starter: 'function applyImmutablePatch(state, patch) {\n  const next = Object.assign({}, state);\n  const blocked = new Set(["__proto__", "constructor", "prototype"]);\n  \n  return next;\n}',
+          hints: ['Iterate Object.keys(patch || {}) and skip any key in blocked.', 'Assign allowed keys onto `next` only; never modify `state`.'],
+          sol: 'function applyImmutablePatch(state, patch) {\n  const next = Object.assign({}, state);\n  const blocked = new Set(["__proto__", "constructor", "prototype"]);\n  if (patch && typeof patch === "object") {\n    for (const k of Object.keys(patch)) {\n      if (!blocked.has(k)) next[k] = patch[k];\n    }\n  }\n  return next;\n}',
+          tests: [
+            { name: 'Merges safely', args: [{ theme: 'dark', font: 'lexend' }, { theme: 'light', lang: 'fr' }], expected: { theme: 'light', font: 'lexend', lang: 'fr' } },
+            { name: 'Strips prototype keys', args: [{ role: 'user' }, { role: 'viewer', constructor: 'evil', prototype: 'bad' }], expected: { role: 'viewer' } },
+            { name: 'Handles null patch', args: [{ ok: true }, null], expected: { ok: true } }
+          ]
+        };
+      }
+    },
+    {
+      track: 'code', unit: 'Backend, REST APIs & Rate Limiting (roadmap.sh)', lvl: 3, intertwined: false, source: 'roadmap.sh/backend',
+      build() {
+        return {
+          type: 'code',
+          prompt: 'Write `allowTokenBucket(capacity, refillPerSec, tokens, elapsedSec, cost)` that refills `tokens` at `refillPerSec * elapsedSec` (capped at `capacity`), allows the request if `avail >= cost`, and returns `{ allowed, remaining }` rounded to 2 decimals.',
+          fnName: 'allowTokenBucket',
+          starter: 'function allowTokenBucket(capacity, refillPerSec, tokens, elapsedSec, cost) {\n  const avail = Math.min(capacity, tokens + refillPerSec * Math.max(0, elapsedSec));\n  \n}',
+          hints: ['If avail >= cost, subtract cost and return allowed: true.', 'Round remaining via Math.round(val * 100) / 100.'],
+          sol: 'function allowTokenBucket(capacity, refillPerSec, tokens, elapsedSec, cost) {\n  const avail = Math.min(capacity, tokens + refillPerSec * Math.max(0, elapsedSec));\n  if (avail >= cost) {\n    return { allowed: true, remaining: Math.round((avail - cost) * 100) / 100 };\n  }\n  return { allowed: false, remaining: Math.round(avail * 100) / 100 };\n}',
+          tests: [
+            { name: 'Allows with refill', args: [10, 2, 3, 2, 5], expected: { allowed: true, remaining: 2 } },
+            { name: 'Caps at capacity', args: [5, 3, 4, 10, 2], expected: { allowed: true, remaining: 3 } },
+            { name: 'Rejects overflow cost', args: [5, 1, 1, 1, 4], expected: { allowed: false, remaining: 2 } }
+          ]
+        };
+      }
+    },
+    {
+      track: 'code', unit: 'SQL, Indexing & Data Modeling (roadmap.sh)', lvl: 3, intertwined: true, source: 'roadmap.sh/postgresql-dba',
+      build() {
+        return {
+          type: 'code',
+          prompt: 'Write `reconcileLedger(entries)` where each entry is `{ debit, credit }`. Compute `net = sum(debit) - sum(credit)` rounded to 2 decimals and return `{ balanced, net }` (`balanced` is `Math.abs(net) <= 0.01`).',
+          fnName: 'reconcileLedger',
+          starter: 'function reconcileLedger(entries) {\n  let net = 0;\n  \n  return { balanced: Math.abs(net) <= 0.01, net };\n}',
+          hints: ['Loop over entries and add (+e.debit || 0) - (+e.credit || 0).', 'Round final net to 2 decimals.'],
+          sol: 'function reconcileLedger(entries) {\n  let raw = 0;\n  for (const e of (entries || [])) {\n    raw += (+e.debit || 0) - (+e.credit || 0);\n  }\n  const net = Math.round(raw * 100) / 100;\n  return { balanced: Math.abs(net) <= 0.01, net };\n}',
+          tests: [
+            { name: 'Balanced transfer', args: [[{ debit: 500, credit: 0 }, { debit: 0, credit: 500 }]], expected: { balanced: true, net: 0 } },
+            { name: 'Imbalance detected', args: [[{ debit: 120.5, credit: 0 }, { debit: 0, credit: 100 }]], expected: { balanced: false, net: 20.5 } },
+            { name: 'Empty ledger', args: [[]], expected: { balanced: true, net: 0 } }
+          ]
+        };
+      }
+    },
+    {
+      track: 'code', unit: 'DevOps, Resilience & Circuit Breakers (roadmap.sh)', lvl: 3, intertwined: false, source: 'roadmap.sh/devops',
+      build() {
+        return {
+          type: 'code',
+          prompt: 'Write `evaluateCircuitBreaker(failures, threshold, openUntilMs, nowMs)` returning `"OPEN"` if `openUntilMs > nowMs`, `"HALF_OPEN"` if `openUntilMs > 0 && nowMs >= openUntilMs`, `"OPEN"` if `failures >= threshold`, else `"CLOSED"`.',
+          fnName: 'evaluateCircuitBreaker',
+          starter: 'function evaluateCircuitBreaker(failures, threshold, openUntilMs, nowMs) {\n  \n}',
+          hints: ['Check cooldown window openUntilMs > nowMs first.', 'If cooldown elapsed (openUntilMs > 0 && nowMs >= openUntilMs), allow a single probe with "HALF_OPEN".'],
+          sol: 'function evaluateCircuitBreaker(failures, threshold, openUntilMs, nowMs) {\n  if (openUntilMs > nowMs) return "OPEN";\n  if (openUntilMs > 0 && nowMs >= openUntilMs) return "HALF_OPEN";\n  if (failures >= threshold) return "OPEN";\n  return "CLOSED";\n}',
+          tests: [
+            { name: 'Active cooldown', args: [5, 3, 2000, 1500], expected: 'OPEN' },
+            { name: 'Probe after cooldown', args: [5, 3, 2000, 2500], expected: 'HALF_OPEN' },
+            { name: 'Healthy traffic', args: [1, 3, 0, 1000], expected: 'CLOSED' }
+          ]
+        };
+      }
+    },
+    {
+      track: 'code', unit: 'Cybersecurity, Auth & Cryptography (roadmap.sh)', lvl: 4, intertwined: false, source: 'roadmap.sh/cyber-security',
+      build() {
+        return {
+          type: 'code',
+          prompt: 'Write `constantTimeHexEqual(a, b)` that compares two hex digest strings using a bitwise XOR accumulator across the full length (no early return on mismatch), returning `false` for non-strings or unequal lengths.',
+          fnName: 'constantTimeHexEqual',
+          starter: 'function constantTimeHexEqual(a, b) {\n  if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;\n  let diff = 0;\n  \n  return diff === 0;\n}',
+          hints: ['XOR each character code: diff |= a.charCodeAt(i) ^ b.charCodeAt(i).', 'Return diff === 0 after checking every character.'],
+          sol: 'function constantTimeHexEqual(a, b) {\n  if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;\n  let diff = 0;\n  for (let i = 0; i < a.length; i++) {\n    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);\n  }\n  return diff === 0;\n}',
+          tests: [
+            { name: 'Matching digest', args: ['a1b2c3d4', 'a1b2c3d4'], expected: true },
+            { name: 'Single char diff', args: ['a1b2c3d4', 'a1b2c3d5'], expected: false },
+            { name: 'Length mismatch', args: ['abc', 'abcd'], expected: false }
+          ]
+        };
+      }
     }
   ];
 
@@ -871,6 +1021,7 @@ window.SFProblemsCatalog = (() => {
 
   return {
     RESOURCE_PROVIDERS,
+    ROADMAP_PATHS,
     KHAN_TRACKS,
     TRACK_ORDER,
     GENERATORS,

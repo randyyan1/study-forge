@@ -93,10 +93,10 @@ const ACTIONS={
   libimport:()=>{libTab='import';addMsg='';setRoute('study','lib')},
 
   // PIN Lock
-  setpin:async()=>{const p=val('newPin').trim();if(!/^\d{4}$/.test(p))return;S.sec.pinHash=await sha256(p);save();render()},
-  clrpin:()=>{S.sec.pinHash='';save();render()},
-  locknow:()=>{locked=true;pinErr='';render()},
-  pinunlock:async()=>{const p=val('pinIn').trim();if(await sha256(p)==S.sec.pinHash){locked=false;pinErr='';render()}else{pinErr='Incorrect PIN.';render()}},
+  setpin:async()=>{const p=val('newPin').trim();if(!/^\d{4}$/.test(p))return;if(window.SFSecurity&&SFSecurity.setPin){await SFSecurity.setPin(p);toast('PIN updated (PBKDF2-SHA256 210k)')}else{S.sec.pinHash=await sha256(p);save()}render()},
+  clrpin:()=>{S.sec.pinHash='';S.sec.pinSalt='';S.sec.pinAlg='';save();render()},
+  locknow:()=>{if(window.SFSecurity&&SFSecurity.lockVault)SFSecurity.lockVault();locked=true;pinErr='';render()},
+  pinunlock:async()=>{const p=val('pinIn').trim();if(window.SFSecurity&&SFSecurity.verifyPin){const res=await SFSecurity.verifyPin(p);if(res.ok){locked=false;pinErr='';render()}else{pinErr=res.lockedOut?`Too many attempts. Locked for ${res.waitSec}s.`:'Incorrect PIN.';render()}return}if(await sha256(p)==S.sec.pinHash){locked=false;pinErr='';render()}else{pinErr='Incorrect PIN.';render()}},
 
   // Goal & Reflection Modals
   gstart:()=>{if(!pendingGoal)return;const g=val('gGoal').trim(),m=+val('gMin')||20,fn=pendingGoal.onStart;pendingGoal=null;renderModal();fn(g,m)},
@@ -741,7 +741,110 @@ const ACTIONS={
     }catch(e){toast(e.message||'Quote refresh failed')}
     render();
   },
-  finresearch:async()=>{if(!window.SFResearch)return;S.finance=S.finance||{holdings:[]};try{const r=await SFResearch.researchInvestments(S.finance.holdings||[]);S.finance.researchNote=r.text;save();render()}catch(e){toast(e.message||'Research failed');render()}}
+  finresearch:async()=>{if(!window.SFResearch)return;S.finance=S.finance||{holdings:[]};try{const r=await SFResearch.researchInvestments(S.finance.holdings||[]);S.finance.researchNote=r.text;save();render()}catch(e){toast(e.message||'Research failed');render()}},
+  // Autonomous Selective Fund & Security Framework actions
+  afsave:()=>{
+    if(!window.SFAutoFund)return;
+    const af=SFAutoFund.ensureFundState();
+    if($('afBroker'))af.broker=val('afBroker')||'paper';
+    if($('afMode'))af.mode=val('afMode')||'approval';
+    if($('afRelay'))af.relayUrl=val('afRelay').trim();
+    if($('afMaxOrd'))af.maxOrderAmt=Math.max(10,+val('afMaxOrd')||500);
+    if($('afMaxDay'))af.maxDailyAmt=Math.max(af.maxOrderAmt,+val('afMaxDay')||1000);
+    if($('afMaxDD'))af.maxDrawdownPct=Math.max(1,Math.min(50,+val('afMaxDD')||12));
+    if($('afBand'))af.rebalanceBandPct=Math.max(0.5,Math.min(25,+val('afBand')||4));
+    if($('afEnfRes'))af.enforceReserveFloor=!!$('afEnfRes').checked;
+    if(window.SFSecurity)SFSecurity.appendAudit('fund:config_saved',`broker=${af.broker} mode=${af.mode} maxOrd=$${af.maxOrderAmt}`);
+    save();toast('Autonomous Fund config saved');render();
+  },
+  afkill:async()=>{
+    if(!window.SFAutoFund)return;
+    const af=SFAutoFund.ensureFundState();
+    af.killSwitch=!af.killSwitch;
+    if(window.SFSecurity)await SFSecurity.appendAudit('fund:kill_switch',af.killSwitch?'ENGAGED (all orders halted)':'DISENGAGED (manual reset)');
+    save();toast(af.killSwitch?'Kill Switch ENGAGED — all orders halted':'Kill Switch disengaged');render();
+  },
+  afcycle:async()=>{
+    if(!window.SFAutoFund)return;
+    const af=SFAutoFund.ensureFundState();
+    if($('afBroker'))af.broker=val('afBroker')||af.broker;
+    if($('afMode'))af.mode=val('afMode')||af.mode;
+    const res=await SFAutoFund.runCycle({executePaper:false});
+    save();
+    if(!res.ok)toast('Blocked: '+(res.reasons&&res.reasons[0]||'Guardrail halt'));
+    else if(res.status==='noop')toast('Portfolio within drift band — 0 orders needed');
+    else toast(res.filled?`Executed ${res.filled} paper order(s)`:`Staged ${res.staged} order(s) for review`);
+    render();
+  },
+  afapprove:async t=>{
+    if(!window.SFAutoFund)return;
+    const res=await SFAutoFund.approveStagedOrder(t.dataset.id);
+    save();toast(res.msg||'Order processed');render();
+  },
+  afreject:t=>{
+    if(!window.SFAutoFund)return;
+    SFAutoFund.rejectStagedOrder(t.dataset.id);
+    save();toast('Order rejected');render();
+  },
+  afassetadd:()=>{
+    if(!window.SFAutoFund)return;
+    const af=SFAutoFund.ensureFundState();
+    const tk=val('afAddTick').trim().toUpperCase(), cls=val('afAddCls').trim()||'ETF', pct=+val('afAddPct')||0, prc=+val('afAddPrc')||0;
+    if(!tk||pct<=0||prc<=0){toast('Enter ticker, target %, and price');return}
+    af.sleeve.push({ticker:tk,assetClass:cls,targetPct:pct,price:prc,units:0});
+    if(window.SFSecurity)SFSecurity.appendAudit('fund:asset_added',`${tk} (${cls}) ${pct}% @ $${prc}`);
+    save();render();
+  },
+  afassetdel:t=>{
+    if(!window.SFAutoFund)return;
+    const af=SFAutoFund.ensureFundState();
+    const idx=+t.dataset.i;
+    if(af.sleeve.length>1&&idx>=0&&idx<af.sleeve.length){
+      const rm=af.sleeve.splice(idx,1)[0];
+      if(window.SFSecurity)SFSecurity.appendAudit('fund:asset_removed',rm.ticker);
+      save();render();
+    }else toast('Keep at least 1 asset in sleeve');
+  },
+  afdeposit:()=>{
+    if(!window.SFAutoFund)return;
+    const res=SFAutoFund.recordFundingTransfer({method:'Interac e-Transfer -> Broker',amount:+val('afDepAmt'),brokerRef:val('afDepRef').trim()});
+    if(!res.ok){toast(res.msg||'Invalid deposit');return}
+    save();toast(`Logged non-custodial deposit: $${res.rec.amount.toFixed(2)}`);render();
+  },
+  vaultunlock:async()=>{
+    if(!window.SFSecurity)return;
+    try{
+      const r=await SFSecurity.unlockVault(val('vaultPass'));
+      toast(r.created?'AES-256-GCM Vault created & unlocked':'AES-256-GCM Vault unlocked');
+      render();
+    }catch(e){toast(e.message||'Unlock failed')}
+  },
+  vaultlock:()=>{
+    if(!window.SFSecurity)return;
+    SFSecurity.lockVault();toast('Vault locked (keys cleared from RAM)');render();
+  },
+  vaultseal:async()=>{
+    if(!window.SFSecurity)return;
+    try{
+      await SFSecurity.sealConnectorSecret(val('vaultKeyName'),val('vaultKeyVal'));
+      toast('Secret encrypted in AES-256-GCM Vault');render();
+    }catch(e){toast(e.message||'Could not seal secret')}
+  },
+  secverify:async()=>{
+    if(!window.SFSecurity)return;
+    const res=await SFSecurity.verifyAuditChain();
+    window._lastAuditCheck=res;
+    toast(res.valid?`Audit chain VALID (${res.count} links)`:`Audit chain TAMPERED at #${res.brokenAt}`);
+    render();
+  },
+  secharden:async()=>{
+    if(!window.SFSecurity)return;
+    try{
+      const n=await SFSecurity.purgePlaintextKeys();
+      toast(n?`Hardened: moved ${n} secret(s) into AES-256-GCM Vault`:'Already hardened — 0 plaintext keys found');
+      render();
+    }catch(e){toast(e.message||'Hardening failed')}
+  }
 };
 
 async function runCardAI(kind){

@@ -140,7 +140,18 @@ function merge(a,b){
   ['journal','wins','echoes','milestones','milestoneLedger','reminders'].forEach(f=>m.mind[f]=U(m.mind[f],om[f]));
   if(om.drivePhotoUrl&&!m.mind.drivePhotoUrl)m.mind.drivePhotoUrl=om.drivePhotoUrl;
   if(Array.isArray(om.photos)||Array.isArray(m.mind.photos))m.mind.photos=U(m.mind.photos,om.photos);
-  if(om.finance||m.finance)m.finance=Object.assign({},o.finance||{},m.finance||{});
+  if(om.finance||m.finance){
+    const of=o.finance||{}, mf=m.finance||{};
+    m.finance=Object.assign({},of,mf);
+    if(of.autoFund||mf.autoFund){
+      const oaf=of.autoFund||{}, maf=mf.autoFund||{};
+      m.finance.autoFund=Object.assign({},oaf,maf,{
+        fundingTransfers:U(maf.fundingTransfers,oaf.fundingTransfers),
+        stagedOrders:U(maf.stagedOrders,oaf.stagedOrders),
+        orderHistory:U(maf.orderHistory,oaf.orderHistory)
+      });
+    }
+  }
   const rsKey=r=>`${r.d}|${r.acc}|${r.wpm}|${r.cwpm}`;
   const rsSeen=new Set((m.mind.readScores||[]).map(rsKey));
   m.mind.readScores=(m.mind.readScores||[]).concat((om.readScores||[]).filter(r=>!rsSeen.has(rsKey(r))));
@@ -156,6 +167,13 @@ function merge(a,b){
   m.problems.daily=MMax(np.daily,op.daily);
   m.problems.customQueue=U(np.customQueue,op.customQueue);
   m.problems.savedConcepts=U(np.savedConcepts,op.savedConcepts);
+  m.problems.roadmapProgress=Object.assign({},op.roadmapProgress||{},np.roadmapProgress||{});
+  if(o.sec||m.sec){
+    const os=o.sec||{}, ms=m.sec||{};
+    m.sec=Object.assign({},os,ms);
+    if(!ms.vault&&os.vault)m.sec.vault=os.vault;
+    m.sec.auditChain=U(ms.auditChain,os.auditChain).slice(-250);
+  }
   m.problems.seenIds=[...new Set((np.seenIds||[]).concat(op.seenIds||[]))].slice(-120);
   const phKey=x=>`${x.ts||0}|${x.id||''}|${x.ok?1:0}`;
   const phSeen=new Set((np.hist||[]).map(phKey));

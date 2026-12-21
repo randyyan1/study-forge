@@ -15,7 +15,9 @@
       {group:'Cards',label:'Cards: Add Card',hint:'Tab',run:()=>{libTab='add';setRoute('study','lib')}},
       {group:'Study',label:'Study → Notes Reader',hint:'Notes',run:()=>setRoute('study','notes')},
       {group:'Journal',label:'Journal → Tracking',hint:'Goals/Cal',run:()=>setRoute('journal','tracking')},
-      {group:'Finance',label:'Finance → Research & Recommendations',hint:'Finance',run:()=>setRoute('finance','research')}
+      {group:'Finance',label:'Finance → Research & Recommendations',hint:'Finance',run:()=>setRoute('finance','research')},
+      {group:'Finance',label:'Finance → Autonomous Fund & Security',hint:'Auto/Sec',run:()=>setRoute('finance','auto')},
+      {group:'Problems',label:'Problems: Code Sandbox (roadmap.sh)',hint:'Code',run:()=>{if(window.SFProblems)SFProblems.selectTrack('code','all');setRoute('study','problems')}}
     );
 
     // Problems tracks (Khan Academy adaptive practice + Code)

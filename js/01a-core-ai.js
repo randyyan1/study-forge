@@ -43,7 +43,8 @@ function normState(){
   },S.tts||{});
   if(!S.tts._v6BrowserDefault){S.tts.engine='browser';S.tts._v6BrowserDefault=1}
   if(!S.tts.ttsModel||S.tts.ttsModel==='gemini-2.5-flash-preview-tts')S.tts.ttsModel='gemini-3.8-flash-lite-tts';
-  S.sec=Object.assign({pinHash:''},S.sec||{});
+  S.sec=Object.assign({pinHash:'',pinSalt:'',pinAlg:'',autoLockMin:15,vault:null,auditChain:[],auditAnchor:'GENESIS'},S.sec||{});
+  S.sec.auditChain=Array.isArray(S.sec.auditChain)?S.sec.auditChain:[];
   S.sessions=Array.isArray(S.sessions)?S.sessions:[];
   S.labs=Array.isArray(S.labs)?S.labs:[];
   S.models3d=Array.isArray(S.models3d)?S.models3d:[];
@@ -96,7 +97,8 @@ function normState(){
   S.brain.proposals=Array.isArray(S.brain.proposals)?S.brain.proposals:[];
   S.brain.appliedEvo=Array.isArray(S.brain.appliedEvo)?S.brain.appliedEvo:[];
   // Adaptive multi-source Problems & Code Sandbox state (silent rating + matrix pointers)
-  S.problems=Object.assign({activeTrack:'math',activeUnit:'all',intertwine:false,tracks:{},daily:{},customQueue:[],savedConcepts:[],matrixPointers:[],seenIds:[],hist:[]},S.problems||{});
+  S.problems=Object.assign({activeTrack:'math',activeUnit:'all',intertwine:false,tracks:{},daily:{},customQueue:[],savedConcepts:[],roadmapProgress:{},matrixPointers:[],seenIds:[],hist:[]},S.problems||{});
+  S.problems.roadmapProgress=S.problems.roadmapProgress&&typeof S.problems.roadmapProgress==='object'?S.problems.roadmapProgress:{};
   S.problems.tracks=S.problems.tracks&&typeof S.problems.tracks==='object'?S.problems.tracks:{};
   ['math','chem','phys','eng','mcat','code'].forEach(tk=>{
     const prev=S.problems.tracks[tk]||{};
@@ -220,6 +222,16 @@ const buildCompactLsPayload=()=>{
   }
   if(S.problems&&Array.isArray(S.problems.hist)&&S.problems.hist.length>60){
     clone.problems=Object.assign({},S.problems,{hist:S.problems.hist.slice(-60)});
+  }
+  if(S.sec&&Array.isArray(S.sec.auditChain)&&S.sec.auditChain.length>40){
+    const tail=S.sec.auditChain.slice(-40);
+    clone.sec=Object.assign({},S.sec,{auditChain:tail,auditAnchor:tail[0].prevHash||'GENESIS'});
+  }
+  if(S.finance&&S.finance.autoFund){
+    const af=S.finance.autoFund;
+    if((Array.isArray(af.orderHistory)&&af.orderHistory.length>40)||(Array.isArray(af.fundingTransfers)&&af.fundingTransfers.length>40)){
+      clone.finance=Object.assign({},S.finance,{autoFund:Object.assign({},af,{orderHistory:(af.orderHistory||[]).slice(-40),fundingTransfers:(af.fundingTransfers||[]).slice(-40)})});
+    }
   }
   if(S.brain){
     const B=Object.assign({},S.brain);
