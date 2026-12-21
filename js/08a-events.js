@@ -564,7 +564,11 @@ const ACTIONS={
   dlenc:async()=>{const pw=val('encPass');if(!pw){if($('bkMsg'))$('bkMsg').innerHTML='<div class="notice err">Enter a password first.</div>';return}const enc=await encryptBackup(JSON.stringify(S),pw);const b=new Blob([enc],{type:'application/json'}),u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download='studyforge-backup.sfenc';l.click();setTimeout(()=>URL.revokeObjectURL(u),1e3);if($('bkMsg'))$('bkMsg').innerHTML='<div class="notice ok">Encrypted backup downloaded.</div>'},
   macbackup:()=>{if(window.SFDesktopBackup)window.SFDesktopBackup(true)},
   spview:()=>{window._spShowWord=!window._spShowWord;render()},
-  finsave:()=>{S.finance=S.finance||{cash:0,invested:0,tx:[]};S.finance.cash=+$('finCash')?.value||0;S.finance.invested=+$('finInv')?.value||0;save();toast('Balances saved');render()}
+  finsave:()=>{S.finance=Object.assign({cash:0,invested:0,monthlyBudget:1500,spent:0,tx:[],holdings:[],researchNote:'',tab:'budget'},S.finance||{});S.finance.cash=+$('finCash')?.value||0;if($('finBud'))S.finance.monthlyBudget=+$('finBud').value||1500;if($('finSpent'))S.finance.spent=+$('finSpent').value||0;if($('finInv'))S.finance.invested=+$('finInv').value||0;save();toast('Budget saved');render()},
+  fintab:t=>{S.finance=S.finance||{};S.finance.tab=t.dataset.v||'budget';save();render()},
+  finhadd:()=>{const tk=val('hTick').trim().toUpperCase(),sh=+val('hShr'),pr=+val('hPrc');if(!tk||sh<=0||pr<=0)return;S.finance=S.finance||{holdings:[]};S.finance.holdings=S.finance.holdings||[];S.finance.holdings.push({ticker:tk,shares:sh,price:pr});save();render()},
+  finhdel:t=>{if(S.finance&&Array.isArray(S.finance.holdings)){S.finance.holdings.splice(+t.dataset.i,1);save();render()}},
+  finresearch:async()=>{if(!window.SFResearch)return;S.finance=S.finance||{holdings:[]};try{const r=await SFResearch.researchInvestments(S.finance.holdings||[]);S.finance.researchNote=r.text;save();render()}catch(e){toast(e.message||'Research failed');render()}}
 };
 
 async function runCardAI(kind){

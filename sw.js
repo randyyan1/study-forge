@@ -1,5 +1,5 @@
 /* StudyForge v8 Offline-First App Shell + CDN Runtime/Pre-Warm Cache Service Worker */
-const SHELL_CACHE = 'studyforge-v8-shell-v10';
+const SHELL_CACHE = 'studyforge-v8-shell-v11';
 const CDN_CACHE = 'studyforge-v8-cdn-v1';
 const APP_SHELL = [
   './',
@@ -14,6 +14,7 @@ const APP_SHELL = [
   './js/01b-tts-words-i18n.js',
   './js/02-navigation-state.js',
   './js/brain-matrix.js',
+  './js/11-research-engine.js',
   './js/03-wordhunt-eye-coach.js',
   './js/04a-anatomy-data.js',
   './js/04b-3d-labs-pdf.js',
