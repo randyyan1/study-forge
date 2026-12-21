@@ -1,0 +1,45 @@
+{
+  "name": "studyforge-desktop",
+  "version": "8.0.0",
+  "description": "StudyForge v8 desktop app wrapper for macOS (also works on Windows/Linux).",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist:mac": "electron-builder --mac",
+    "dist:dir": "electron-builder --mac --dir"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.studyforge.v8",
+    "productName": "StudyForge",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "package.json",
+      "icon.icns",
+      {
+        "from": "..",
+        "to": "app",
+        "filter": [
+          "index.html",
+          "manifest.webmanifest",
+          "sw.js",
+          "icons/**/*",
+          "styles/**/*",
+          "js/**/*"
+        ]
+      }
+    ],
+    "mac": {
+      "category": "public.app-category.education",
+      "icon": "icon.icns",
+      "target": ["dmg", "zip"],
+      "darkModeSupport": true
+    }
+  }
+}

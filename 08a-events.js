@@ -1,0 +1,750 @@
+// ==================== GLOBAL EVENT DELEGATION (ACTION MAP) ====================
+$('menuToggle').addEventListener('click',()=>{drawerOpen=!drawerOpen;renderDrawer()});
+$('drawerBg').addEventListener('click',()=>{drawerOpen=false;renderDrawer()});
+
+async function generateReadingPractice({sourceTitle,course,unit,excerpt,mode,busyKey}){
+  if(bookGenBusyId)return;
+  bookGenBusyId=busyKey;render();
+  const cleanCourse=(course||sourceTitle||'Reading').trim();
+  const cleanUnit=(unit||'Chapter Notes').trim();
+  const sample=String(excerpt||'').trim().slice(0,3200);
+  try{
+    if(mode==='cards'){
+      if(hasAI()){
+        const r=await askGemini(`Create 4 concise, high-yield active-recall flashcards from this reading source.\nSource: "${sourceTitle}" (${cleanUnit})\nExcerpt/Notes:\n${sample||sourceTitle}\nReturn ONLY JSON array: [{"front":"","back":""}]`,{json:true,bg:false,maxOut:700});
+        const items=Array.isArray(r.data)?r.data.filter(x=>x&&x.front&&x.back):[];
+        if(items.length){
+          items.forEach(c=>{
+            addCard(String(c.front).trim(),String(c.back).trim(),cleanCourse);
+            const nc=S.cards[S.cards.length-1];nc.program='General';nc.course=cleanCourse;nc.unit=cleanUnit;
+          });
+          save();if(window.SFBus)SFBus.emit('cards:changed',{source:sourceTitle,count:items.length});
+          toast(`Added ${items.length} card(s) to Study → ${cleanCourse}`);
+        }else throw new Error('EMPTY');
+      }else{
+        const sents=sample.split(/(?<=[.!?])\s+/).filter(x=>x.length>25).slice(0,3);
+        if(sents.length){
+          sents.forEach((s,i)=>{
+            addCard(`${sourceTitle} (${cleanUnit}) — Key idea ${i+1}?`,s,cleanCourse);
+            const nc=S.cards[S.cards.length-1];nc.program='General';nc.course=cleanCourse;nc.unit=cleanUnit;
+          });
+          save();if(window.SFBus)SFBus.emit('cards:changed',{source:sourceTitle,count:sents.length});
+          toast(`Offline: saved ${sents.length} starter card(s) to ${cleanCourse}`);
+        }else{
+          addCard(`Core clinical takeaway from "${sourceTitle}" (${cleanUnit})?`,`Summarize mechanism, priority signs, and nursing actions from ${sourceTitle}.`,cleanCourse);
+          const nc=S.cards[S.cards.length-1];nc.program='General';nc.course=cleanCourse;nc.unit=cleanUnit;
+          save();if(window.SFBus)SFBus.emit('cards:changed',{source:sourceTitle,count:1});
+          toast(`Offline: created 1 template card in ${cleanCourse}`);
+        }
+      }
+    }else{
+      let lab=null;
+      if(hasAI()){
+        const r=await askGemini(`Build ONE realistic nursing OSCE blind-practice lab case inspired by this reading.\nSource: "${sourceTitle}" (${cleanUnit})\nExcerpt/Notes:\n${sample||sourceTitle}\nReturn ONLY JSON object: {"title":"","scenario":"","steps":["","","",""],"verbal":["","",""]}`,{json:true,bg:false,maxOut:650});
+        const d=r.data;
+        if(d&&d.title&&Array.isArray(d.steps)&&d.steps.length){
+          lab={id:rid(),title:String(d.title).trim(),scenario:String(d.scenario||'Apply key concepts safely.').trim(),steps:d.steps.map(x=>String(x).trim()).filter(Boolean).slice(0,8),verbal:(Array.isArray(d.verbal)?d.verbal:[]).map(x=>String(x).trim()).filter(Boolean).slice(0,6)};
+        }
+      }
+      if(!lab){
+        lab={
+          id:rid(),
+          title:`${sourceTitle.slice(0,36)} (${cleanUnit})`,
+          scenario:`Apply the key clinical concepts from "${sourceTitle}" (${cleanUnit}) during a bedside assessment and patient-teaching check-off.`,
+          steps:[
+            'Verify patient identity, allergies, and safety environment',
+            `Perform focused assessment linked to ${sourceTitle}`,
+            'Identify priority clinical findings and red flags',
+            'Implement appropriate nursing intervention or escalation',
+            'Document findings and evaluate patient response'
+          ],
+          verbal:[
+            'Introduce self and explain purpose in plain language',
+            'Summarize one key takeaway from this chapter for the patient',
+            'Confirm patient understanding (teach-back)'
+          ]
+        };
+      }
+      S.labs.push(lab);
+      save();if(window.SFBus)SFBus.emit('lab:added',{title:lab.title});
+      toast(`Created OSCE Lab: ${lab.title}`);
+    }
+  }catch(x){
+    toast('Generation failed: '+(x.message||x));
+  }
+  bookGenBusyId='';render();
+}
+
+const emitCardChange=(meta)=>{if(window.SFBus)SFBus.emit('cards:changed',meta||{})};
+const emitJournal=(meta)=>{if(window.SFBus)SFBus.emit('journal:saved',meta||{d:today()})};
+
+const ACTIONS={
+  // Navigation, language & tabs
+  setlang:t=>{S.uiLang=t.dataset.v;save();render()},
+  closedrawer:()=>{drawerOpen=false;renderDrawer()},
+  navgrp:t=>{openNavGrp=openNavGrp==t.dataset.g?'':t.dataset.g;renderDrawer()},
+  navgo:t=>setRoute(t.dataset.g,t.dataset.s),
+  settab:t=>{settingsTab=t.dataset.v;render()},
+  togstudyfilt:()=>{studyFilterOpen=!studyFilterOpen;render()},
+  togaddtags:()=>{addTagsOpen=!addTagsOpen;render()},
+  togaddai:()=>{addAiOpen=!addAiOpen;render()},
+  libtab:t=>{libTab=t.dataset.v||'cards';addMsg='';render()},
+  libimport:()=>{libTab='import';addMsg='';setRoute('study','lib')},
+
+  // PIN Lock
+  setpin:async()=>{const p=val('newPin').trim();if(!/^\d{4}$/.test(p))return;S.sec.pinHash=await sha256(p);save();render()},
+  clrpin:()=>{S.sec.pinHash='';save();render()},
+  locknow:()=>{locked=true;pinErr='';render()},
+  pinunlock:async()=>{const p=val('pinIn').trim();if(await sha256(p)==S.sec.pinHash){locked=false;pinErr='';render()}else{pinErr='Incorrect PIN.';render()}},
+
+  // Goal & Reflection Modals
+  gstart:()=>{if(!pendingGoal)return;const g=val('gGoal').trim(),m=+val('gMin')||20,fn=pendingGoal.onStart;pendingGoal=null;renderModal();fn(g,m)},
+  gskip:()=>{if(!pendingGoal)return;const fn=pendingGoal.onStart;pendingGoal=null;renderModal();fn('',20)},
+  rsave:()=>{
+    if(!pendingReflect)return;
+    const txt=val('rTxt').trim(),r=pendingReflect;
+    S.sessions.push({d:today(),kind:r.kind,title:r.title,min:r.mins});
+    if(txt){S.mind.journal.push({id:rid(),d:today(),tag:`${r.kind} · ${r.title} (${r.mins}m)`,txt});emitJournal({d:today()})}
+    save();pendingReflect=null;renderModal();render();
+  },
+  rskip:()=>{pendingReflect=null;renderModal()},
+
+  // Journal
+  jspark:()=>{jSparkOpen=!jSparkOpen;render()},
+  jsave:()=>{
+    const x=val('jt').trim();if(!x)return;
+    const en={id:rid(),d:today(),txt:x};S.mind.journal.push(en);jDraft='';lastJournalId=en.id;
+    if(jEchoOn){
+      const days=+val('jEchoWhen')||30;
+      S.mind.echoes.push({id:rid(),title:val('jEchoTitle').trim()||'Saved Moment',txt:x.slice(0,300),created:today(),resurfaceDate:addDays(today(),days),seen:false});
+      jEchoOn=false;
+    }
+    save();emitJournal({d:today()});render();
+  },
+  jtomatrix:t=>{
+    const j=S.mind.journal.find(x=>x.id==t.dataset.id);if(!j)return;
+    const title=String(j.txt||'').replace(/\s+/g,' ').trim().slice(0,72);
+    if(!title)return;
+    SFBrain.addGoal(title,'do','personal','From Journal ('+(j.d||today())+')');
+    toast('Sent to Decision Matrix → Do Now');
+  },
+  jtogoal:t=>{
+    const j=S.mind.journal.find(x=>x.id==t.dataset.id);if(!j)return;
+    jQuickId=j.id;jQuickMode='goal';
+    jQuickTitle=j.txt.replace(/\s+/g,' ').slice(0,60);
+    jQuickDate=addDays(today(),30);
+    render();
+  },
+  jtocal:t=>{
+    const j=S.mind.journal.find(x=>x.id==t.dataset.id);if(!j)return;
+    jQuickId=j.id;jQuickMode='cal';
+    jQuickTitle=j.txt.replace(/\s+/g,' ').slice(0,60);
+    jQuickDate=logicalDay();
+    render();
+  },
+  jqcancel:()=>{jQuickMode='';jQuickId='';render()},
+  jqsave:()=>{
+    const ti=val('jqTitle').trim(),da=val('jqDate')||today(),cat=val('jqCat')||'Personal';
+    if(!ti)return;
+    if(jQuickMode=='goal'){S.plan.goals.push({id:rid(),title:ti,cat,date:da,prog:0});toast('Added to Tracking → Goals');if(window.SFBus)SFBus.emit('goal:updated',{title:ti})}
+    else{S.plan.events.push({id:rid(),title:ti,cat,date:da,time:''});toast('Added to Plan → Calendar');if(window.SFBus)SFBus.emit('event:added',{title:ti})}
+    jQuickMode='';jQuickId='';save();render();
+  },
+  chaton:()=>{chat={m:S.mind.chat||[],busy:false,err:'',draft:''};render();setTimeout(()=>{const i=$('chatIn');if(i)i.focus()},0)},
+  chatsend:()=>chatSend(),
+  chatend:()=>chatEnd(),
+  chatx:()=>{chat=null;S.mind.chat=null;save();render()},
+  qj:()=>setRoute('journal','write'),
+  bradd:t=>{
+    const list=(S.mind.brec&&S.mind.brec.items)||[];
+    const it=list[+t.dataset.i];if(!it)return;
+    const kind=it.type||'Book';
+    if(/^book$/i.test(kind)){
+      S.books.push({id:rid(),title:it.title,author:it.author||'',pages:0,page:0,log:[],st:'read',add:today()});
+      toast('Added “'+it.title+'” to Book Log');
+      if(window.SFBus)SFBus.emit('book:updated',{title:it.title});
+    }else{
+      S.docs.push({id:rid(),title:`[${kind}] ${it.title}${it.author?' — '+it.author:''}`,url:(it.url&&/^https?:\/\//.test(it.url))?it.url:''});
+      toast('Saved “'+it.title+'” to Study → Linked Notes');
+    }
+    save();emitJournal({d:today()});render();
+  },
+  echodemo:()=>{demoEcho={id:'demo',title:'Tough Clinical Day',created:addDays(today(),-32),txt:'Felt overwhelmed during clinicals today, worried I would never remember all the protocols.'};render()},
+  echodemooff:()=>{demoEcho=null;render()},
+  echoseen:t=>{const e=S.mind.echoes.find(x=>x.id==t.dataset.id);if(e){e.seen=true;save();render()}},
+  msadd:()=>{const ti=val('msTitle').trim(),da=val('msDate').trim();if(ti&&da){S.mind.milestones.push({id:rid(),title:ti,date:da});save();render()}},
+  msdel:t=>{S.mind.milestones=S.mind.milestones.filter(x=>x.id!=t.dataset.id);save();render()},
+  recap:async t=>{
+    const span=t.dataset.v;recapBusy=true;render();
+    const summary=`Journal entries: ${S.mind.journal.length}, Cards: ${S.cards.length}, Words mastered: ${S.words.filter(w=>w.lvl==4).length}/${S.words.length}, Goals: ${S.plan.goals.map(g=>g.title+' '+g.prog+'%').join(', ')}`;
+    if(hasAI()){
+      try{recapTxt=(await askGemini(`Write a warm, insightful ${span}ly recap (<140 words) synthesizing growth across: ${summary}. Recent journal: ${S.mind.journal.slice(-6).map(j=>String(j.txt||'').slice(0,220)).join(' | ')}`,{maxOut:350})).text}catch(x){recapTxt='Offline synthesis: '+summary}
+    }else recapTxt='Quantitative Synthesis: '+summary;
+    recapBusy=false;render();
+  },
+
+  // Word Database & Mind
+  wadd:()=>{const raw=val('wAddIn');if(raw.trim()){raw.split(',').forEach(w=>addWord(w,val('wAddLang')||'en','Own Entry'));render()}},
+  wtocard:t=>{const w=S.words.find(x=>x.id==t.dataset.id);if(w){const df=(S.hub&&S.hub.defs&&S.hub.defs[normWord(w.word)])||w.note||'Definition / clinical meaning';addCard(w.word,df,'Vocabulary');const c=S.cards[S.cards.length-1];c.program='General';c.course='Vocabulary';c.unit=w.cat||'General';save();emitCardChange({source:'worddb'});toast('Sent “'+w.word+'” to Study → Vocabulary')}},
+  wfilt:t=>{wFilter=t.dataset.v;render()},
+  wsay:t=>speakText(t.dataset.w,t.dataset.l||null),
+  wdel:t=>{S.words=S.words.filter(x=>x.id!=t.dataset.id);save();if(window.SFBus)SFBus.emit('words:changed',{});render()},
+  wai:async()=>{
+    if(!hasAI())return;
+    wAiBusy=true;render();
+    try{const r=await askGemini(`Suggest 6 pertinent EN/FR nursing & clinical vocabulary words. Return ONLY JSON array: [{"word":"","lang":"en"}]`,{json:true});if(Array.isArray(r.data))r.data.forEach(x=>addWord(x.word,x.lang||'en','AI Suggested'))}catch(x){toast('AI word suggestion failed: '+x.message)}
+    wAiBusy=false;render();
+  },
+  wdrillstart:()=>{wDrill=sortedWords()[0]||null;render()},
+  wdrillend:()=>{wDrill=null;render()},
+  wrate:t=>{if(!wDrill)return;rateWordSpaced(wDrill,+t.dataset.q);wDrill=sortedWords()[0]||null;render()},
+  ws:()=>wordStart(),
+  we:()=>wordEnd(),
+  ctab:t=>{stopAllRec();coachTab=t.dataset.v;render()},
+  sphear:()=>{if(spCur)speakText(spCur.word,spCur.lang)},
+  spnext:()=>{pickSpellWord();render()},
+  spsay:()=>runSpeakCheck('say'),
+  spspell:()=>runSpeakCheck('spell'),
+  rcstart:async()=>{
+    if(S.tts.hearMode=='hd'&&hasAI()&&!hasOllama()){
+      try{await startHDEar();rcRunning=true;rcT0=Date.now();rcLive='Recording with AI HD Ear…';render()}catch(x){rcManual=true;render()}
+      return;
+    }
+    const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){rcManual=true;render();return}
+    stopAllRec();const rec=new SR();rcRec=rec;rcRunning=true;rcT0=Date.now();rcLive='';rcReport=null;
+    rec.lang=rcLang=='fr'?'fr-CA':'en-US';rec.continuous=true;rec.interimResults=true;
+    rec.onresult=ev=>{let s='';for(let i=0;i<ev.results.length;i++)s+=ev.results[i][0].transcript+' ';rcLive=s.trim();if($('rcLiveEl'))$('rcLiveEl').textContent=rcLive};
+    render();try{rec.start()}catch(x){rcRunning=false;render()}
+  },
+  rcstop:async()=>{
+    const secTaken=Math.max(1,(Date.now()-rcT0)/1000);
+    if(S.tts.hearMode=='hd'&&hasGeminiKey()&&hdRec){
+      rcRunning=false;rcLive='Transcribing with AI HD Ear…';render();
+      const aud=await stopHDEar();
+      if(aud){try{const r=await askGemini(`Transcribe this reading aloud verbatim (no extra commentary):`,{partsExtra:[{inlineData:{mimeType:aud.mime,data:aud.data}}]});gradeReading(r.text,secTaken)}catch(x){rcLive='Transcription error: '+x.message;rcManual=true;render()}}
+      return;
+    }
+    stopAllRec();gradeReading(rcLive,secTaken);
+  },
+  rctogman:()=>{rcManual=!rcManual;render()},
+  rcgrademan:()=>{const tx=val('rcManTxt').trim();if(tx)gradeReading(tx,Math.max(10,tx.split(/\s+/).length/2.2))},
+  emode:t=>{stopEye();eyeMode=t.dataset.v;render()},
+  estart:()=>startEye(),
+  estop:()=>{stopEye();render()},
+  eyetap:()=>{if(eyeRunning&&eyeMode=='peripheral'&&performance.now()<=eyeFlashUntil&&!eyeFlashHit){eyeHits++;eyeFlashHit=true;eyeFlashUntil=0}},
+  eyeunity:()=>{eyeUnityOpen=!eyeUnityOpen;render()},
+  saveeyeunity:()=>{S.unity.eyeUrl=val('eyeUnityIn').trim();save();render()},
+  fs:t=>{
+    const mm=+t.dataset.m;ft={end:Date.now()+mm*6e4,m:mm};clearInterval(fti);
+    fti=setInterval(()=>{
+      const r=Math.max(0,ft.end-Date.now());
+      if($('ftc'))$('ftc').textContent=Math.floor(r/6e4)+':'+String(Math.floor(r/1e3)%60).padStart(2,'0');
+      if(!r){
+        const mins=ft.m;
+        S.mind.focus[today()]=(S.mind.focus[today()]||0)+mins;
+        ft=null;clearInterval(fti);save();
+        if(window.SFBus)SFBus.emit('focus:completed',{minutes:mins});
+        toast(`Focus sprint complete (+${mins}m)`);
+        if(typeof renderBg==='function')renderBg();else render();
+      }
+    },500);
+    render();
+  },
+  fx:()=>{ft=null;clearInterval(fti);render()},
+  ds:()=>{const n=S.mind.span||3;dr={n,s:Array.from({length:n},()=>Math.random()*10|0).join(''),ph:'show'};render();setTimeout(()=>{if(dr&&dr.ph=='show'){dr.ph='ask';render()}},n*900+600)},
+  dc:()=>{const ok=val('da').trim()==dr.s;S.mind.span=ok?dr.n+1:Math.max(3,dr.n-1);if(ok)S.mind.best=Math.max(S.mind.best||0,dr.n);dr.ok=ok;dr.ph='res';save();render()},
+
+  // Reading & Closed-Loop Cards / OSCE Labs
+  ropen:t=>{
+    const doc=S.lib.find(x=>x.id==t.dataset.id);if(!doc)return;
+    openGoalGate('Reading',doc.title,async(goal,min)=>{
+      cd=doc;rtx=(await tget(doc.id))||[];pdfDocObj=null;
+      readerFs=true;readerChrome=true;rsOpen=false;rHlOpen=false;rToolsOpen=false;rQuickMode='';rLastDocKey='';
+      if(doc.isPdf){const raw=await tget(doc.id+'_raw');if(raw){await loadPdfJs();pdfDocObj=await pdfjsLib.getDocument({data:new Uint8Array(raw)}).promise}}
+      pageActiveMs=0;if(typeof resumeReaderClock==='function')resumeReaderClock();else pageStartTs=Date.now();
+      activeSession={kind:'Reading',title:doc.title,goal,targetMin:min,t0:Date.now(),sample:(rtx[doc.pos]||'').slice(0,400)};
+      render();
+    });
+  },
+  rfs:()=>{readerFs=!readerFs;if(readerFs)readerChrome=true;else exitNativeFs();render()},
+  rnatfs:()=>toggleNativeFs(),
+  rchrome:()=>{readerChrome=!readerChrome;if(!readerChrome){rsOpen=false;rHlOpen=false;rToolsOpen=false;rQuickMode=''}render()},
+  rtools:()=>{rToolsOpen=!rToolsOpen;if(rToolsOpen){rsOpen=false;rHlOpen=false}render()},
+  rzoom:t=>{const z=t.dataset.v;S.rd.pdfZoom=z=='reset'?1.5:Math.max(0.8,Math.min(2.8,+(S.rd.pdfZoom||1.5)+(+z)));save();render()},
+  rdel:t=>{const id=t.dataset.id;S.lib=S.lib.filter(x=>x.id!=id);tdel(id);tdel(id+'_raw');save();render()},
+  rback:()=>{recordPagePace(cd,cd.pos);stopTTS();exitNativeFs();rSpk=false;cd=null;rHlOpen=false;rToolsOpen=false;rQuickMode='';rsOpen=false;render()},
+  rfinish:()=>{recordPagePace(cd,cd.pos);stopTTS();exitNativeFs();rSpk=false;if(activeSession)activeSession.wpm=cd.wpm;cd=null;rHlOpen=false;rToolsOpen=false;rQuickMode='';rsOpen=false;openPostReflect();render()},
+  rtogpdf:()=>{S.rd.pdfMode=S.rd.pdfMode=='orig'?'reflow':'orig';save();render()},
+  rset:()=>{rsOpen=!rsOpen;if(rsOpen){rHlOpen=false;rToolsOpen=false;rQuickMode=''}render()},
+  rhlview:()=>{rHlOpen=!rHlOpen;if(rHlOpen){rsOpen=false;rToolsOpen=false;rQuickMode=''}render()},
+  rhlgo:t=>{if(!cd)return;recordPagePace(cd,cd.pos);stopTTS();rSpk=false;cd.pos=Math.max(0,Math.min(cd.n-1,+t.dataset.p||0));rHlOpen=false;save();render();const sc=$('readerScroll');if(sc)sc.scrollTop=0},
+  rhldel:t=>{if(!cd)return;cd.hl.splice(+t.dataset.i,1);save();render()},
+  rhlj:t=>{if(!cd)return;const h=cd.hl[+t.dataset.i];if(h){rQuickMode='journal';rQuickText=h.txt;rQuickNote='';rHlOpen=false;rsOpen=false;render()}},
+  rhlc:t=>{if(!cd)return;const h=cd.hl[+t.dataset.i];if(h){rQuickMode='card';rQuickText=h.txt;rQuickBack='';rQuickDeck=cd.title||'Reading';rHlOpen=false;rsOpen=false;render()}},
+  rprev:()=>{if(!cd)return;recordPagePace(cd,cd.pos);stopTTS();rSpk=false;cd.pos=Math.max(0,cd.pos-1);save();render();const sc=$('readerScroll');if(sc)sc.scrollTop=0},
+  rnext:()=>{if(!cd)return;recordPagePace(cd,cd.pos);stopTTS();rSpk=false;cd.pos=Math.min(cd.n-1,cd.pos+1);save();render();const sc=$('readerScroll');if(sc)sc.scrollTop=0},
+  rtts:()=>{if(rSpk){rSpk=false;stopTTS();render()}else{rSpk=true;render();speakText(rtx[cd.pos]||'',null,()=>{rSpk=false;render()})}},
+  rhl:()=>{
+    if(!cd)return;
+    const sel=(String(window.getSelection?getSelection():'').trim()||lastSel).trim();
+    if(!sel){toast(cd.isPdf&&S.rd.pdfMode=='orig'?'Switch to Dyslexic Reflow to select text':'Select text on the page first');return}
+    cd.hl.push({txt:sel.slice(0,500),p:cd.pos+1});lastSel='';save();toast('Highlight saved (p.'+(cd.pos+1)+')');render();
+  },
+  rtw:()=>{
+    if(!cd)return;
+    const sel=(String(window.getSelection?getSelection():'').trim()||lastSel).trim();
+    if(!sel){toast(cd.isPdf&&S.rd.pdfMode=='orig'?'Switch to Dyslexic Reflow to select a word':'Select a word on the page first');return}
+    const w=sel.split(/\s+/)[0];addWord(w,null,'Highlight');lastSel='';toast('Added “'+w+'” to Word DB');render();
+  },
+  rjt:()=>{
+    if(!cd)return;
+    const sel=(String(window.getSelection?getSelection():'').trim()||lastSel).trim();
+    rQuickMode='journal';rQuickText=sel||((rtx[cd.pos]||'').trim().slice(0,220));
+    rQuickBack='';rQuickNote='';rQuickDeck=cd.title||'Reading';rsOpen=false;rHlOpen=false;rToolsOpen=false;render();
+  },
+  rsc:()=>{
+    if(!cd)return;
+    const sel=(String(window.getSelection?getSelection():'').trim()||lastSel).trim();
+    rQuickMode='card';rQuickText=sel||((rtx[cd.pos]||'').trim().slice(0,220));
+    rQuickBack='';rQuickNote='';rQuickDeck=cd.title||'Reading';rsOpen=false;rHlOpen=false;rToolsOpen=false;render();
+  },
+  rqclose:()=>{rQuickMode='';render()},
+  rqsave:()=>{
+    if(!cd)return;
+    if(rQuickMode=='journal'){
+      const tx=val('rqTxt').trim(),nt=val('rqNote').trim();if(!tx)return;
+      S.mind.journal.push({id:rid(),d:today(),tag:`Reading · ${cd.title} p.${cd.pos+1}`,txt:nt?`${tx}\n\nReflection: ${nt}`:tx});
+      emitJournal({d:today(),source:'reader'});toast('Takeaway saved to Journal');
+    }else if(rQuickMode=='card'){
+      const fr=val('rqFront').trim(),bk=val('rqBack').trim()||`From ${cd.title} (p.${cd.pos+1})`,dk=val('rqDeck').trim()||cd.title||'Reading';if(!fr)return;
+      addCard(fr,bk,dk);const c=S.cards[S.cards.length-1];c.program='General';c.course=dk;c.unit='p.'+(cd.pos+1);
+      emitCardChange({source:'reader'});toast('Flashcard added to Study → '+dk);
+    }
+    rQuickMode='';lastSel='';save();render();
+  },
+  bookgen:t=>{
+    const b=S.books.find(x=>x.id==t.dataset.id);if(!b)return;
+    generateReadingPractice({sourceTitle:b.title,course:b.title,unit:b.pages?`p.${b.page}/${b.pages}`:`p.${b.page||0}`,excerpt:`Book: ${b.title} by ${b.author||'Unknown'}. Progress: ${b.page}/${b.pages||'?'} pages.`,mode:'cards',busyKey:'c:'+b.id});
+  },
+  booklab:t=>{
+    const b=S.books.find(x=>x.id==t.dataset.id);if(!b)return;
+    generateReadingPractice({sourceTitle:b.title,course:b.title,unit:b.pages?`p.${b.page}/${b.pages}`:`p.${b.page||0}`,excerpt:`Book: ${b.title} by ${b.author||'Unknown'}. Progress: ${b.page}/${b.pages||'?'} pages.`,mode:'lab',busyKey:'l:'+b.id});
+  },
+  rdgen:()=>{
+    if(!cd)return;
+    const hls=(cd.hl||[]).filter(h=>h.p===cd.pos+1).map(h=>h.txt).join('\n');
+    generateReadingPractice({sourceTitle:cd.title,course:cd.title,unit:`p.${cd.pos+1}`,excerpt:hls||rtx[cd.pos]||'',mode:'cards',busyKey:'c:reader'});
+  },
+  rdlab:()=>{
+    if(!cd)return;
+    const hls=(cd.hl||[]).filter(h=>h.p===cd.pos+1).map(h=>h.txt).join('\n');
+    generateReadingPractice({sourceTitle:cd.title,course:cd.title,unit:`p.${cd.pos+1}`,excerpt:hls||rtx[cd.pos]||'',mode:'lab',busyKey:'l:reader'});
+  },
+  badd:()=>{const x=val('bt').trim();if(x){S.books.push({id:rid(),title:x,author:val('ba').trim(),pages:+val('bp')||0,page:0,log:[],st:'read',add:today()});save();if(window.SFBus)SFBus.emit('book:updated',{title:x});render()}},
+  bfin:t=>{const b=S.books.find(x=>x.id==t.dataset.id);if(b){b.st='done';b.fin=today();b.rt=+val('rt'+b.id)||0;if(b.pages)b.page=b.pages;const wt='Finished book: '+b.title;if(!S.mind.wins.some(w=>w.txt==wt))S.mind.wins.push({id:rid(),d:today(),txt:wt});toast('🏆 Logged win: '+b.title);save();if(window.SFBus)SFBus.emit('book:updated',{title:b.title,done:true});render()}},
+  breopen:t=>{const b=S.books.find(x=>x.id==t.dataset.id);if(b){b.st='read';b.fin='';save();if(window.SFBus)SFBus.emit('book:updated',{title:b.title});render()}},
+  blog:t=>{const b=S.books.find(x=>x.id==t.dataset.id);if(b){const prevSt=b.st;const p=Math.max(0,+val('pg'+b.id)||b.page),m=+val('mi'+b.id)||0;b.log.push({d:today(),p:Math.max(0,p-b.page),m});b.page=p;if(b.pages&&p>=b.pages){b.st='done';b.fin=today();b.page=b.pages;if(prevSt!='done'){const wt='Finished book: '+b.title;if(!S.mind.wins.some(w=>w.txt==wt))S.mind.wins.push({id:rid(),d:today(),txt:wt});toast('🏆 Logged win: '+b.title)}}save();if(window.SFBus)SFBus.emit('book:updated',{title:b.title});render()}},
+  bdel:t=>{S.books=S.books.filter(x=>x.id!=t.dataset.id);save();if(window.SFBus)SFBus.emit('book:updated',{});render()},
+  winadd:()=>{const x=val('winTxt').trim();if(x){S.mind.wins.push({id:rid(),d:today(),txt:x});save();render()}},
+  windel:t=>{S.mind.wins=S.mind.wins.filter(x=>x.id!=t.dataset.id);save();render()},
+
+  // Study, 3D & Labs
+  show:()=>{cardShown=true;render()},
+  conf:t=>{curConf=t.dataset.v;render()},
+  toginterleave:()=>{interleaveMode=!interleaveMode;curCard=null;qz=null;mt=null;render()},
+  leechfix:t=>{const c=S.cards.find(x=>x.id==t.dataset.id);if(c){focusCardId=c.id;sec='study';sub='review';openNavGrp='study';curCard=c;cardShown=false;cardEditOpen=false;cardFb='';cardAns='';curConf='';whyNote='';render()}},
+  leechreset:t=>{const c=S.cards.find(x=>x.id==t.dataset.id);if(c){c.lapses=0;c.leech=false;save();emitCardChange({id:c.id});toast('Leech status reset');render()}},
+  exitfocus:()=>{focusCardId=null;curCard=null;cardShown=false;cardEditOpen=false;render()},
+  cedit:()=>{cardEditOpen=!cardEditOpen;render()},
+  csave:()=>{if(!curCard)return;curCard.program=val('ceProg').trim()||'General';curCard.course=val('ceCrs').trim()||curCard.deck||'General';curCard.unit=val('ceUnit').trim()||'Unit 1';curCard.deck=val('ceDeck').trim()||'General';const nf=val('ceFront').trim(),nb=val('ceBack').trim();if(nf)curCard.front=nf;if(nb)curCard.back=nb;cardEditOpen=false;save();emitCardChange({id:curCard.id});toast('Card updated');render()},
+  examprep:t=>{const ev=S.plan.events.find(x=>x.id==t.dataset.id);if(ev){const mc=matchCardsForEvent(ev);if(mc.length){const c0=mc[0];fProg='All';fCourse=c0.course||c0.deck||'All';fUnit='All';deck='All';interleaveMode=false;focusCardId=null;curCard=null;cardShown=false;sec='study';sub='review';openNavGrp='study';render();toast('Filtered to '+fCourse)}}},
+  libedit:t=>{const c=S.cards.find(x=>x.id==t.dataset.id);if(c){focusCardId=c.id;cardEditOpen=true;sec='study';sub='review';openNavGrp='study';curCard=c;cardShown=false;render()}},
+  rate:t=>{if(!curCard)return;bumpRev();const q=+t.dataset.q;if($('whyIn'))whyNote=$('whyIn').value.trim();if(whyNote)curCard.whyNote=whyNote;rateCard(curCard,q,curConf);save();if(window.SFBus)SFBus.emit('card:reviewed',{q});focusCardId=null;curCard=null;cardShown=false;cardFb='';cardAns='';curConf='';whyNote='';cardOptOpen=false;cardEditOpen=false;render()},
+  togCardOpt:()=>{cardOptOpen=!cardOptOpen;render()},
+  sfinish:()=>{activeSession=activeSession||{kind:'Study',title:deck,t0:Date.now()-600000};openPostReflect()},
+  gr:()=>runCardAI('gr'),
+  ex:()=>runCardAI('ex'),
+  mn:()=>runCardAI('mn'),
+  qmtab:t=>{qmTab=t.dataset.v;render()},
+  pick:t=>{if(qz&&qz.pick==null){qz.pick=+t.dataset.i;qz.n++;if(qz.o[qz.pick]==qz.c.back)qz.ok++;render()}},
+  nq:()=>{nextQ();render()},
+  mp:t=>{if(!mt||mt.end)return;const i=+t.dataset.i,x=mt.t[i];if(mt.sel==null)mt.sel=i;else if(mt.sel==i)mt.sel=null;else{if(mt.t[mt.sel].k==x.k&&mt.t[mt.sel].s!=x.s){mt.done.add(x.k);if(mt.done.size*2==mt.t.length)mt.end=Date.now()}mt.sel=null}render()},
+  mn2:()=>{mt=null;render()},
+  add:()=>{
+    const f=val('f').trim(),b=val('b').trim();if(!f||!b)return;
+    const dk=val('d').trim()||val('crsIn').trim()||'General';
+    addCard(f,b,dk);
+    const c=S.cards[S.cards.length-1];
+    c.program=(val('progIn')||'General').trim();
+    c.course=(val('crsIn')||dk||'General').trim();
+    c.unit=(val('unitIn')||'Unit 1').trim();
+    save();emitCardChange({source:'add',count:1});
+    addMsg=`Added to “${dk}”.`;
+    render();
+    if($('d'))$('d').value=dk;
+    if($('f')){$('f').value='';$('f').focus()}
+    if($('b'))$('b').value='';
+  },
+  impcsv:()=>{const lines=val('impTxt').split(/\r?\n/).filter(Boolean);const pr=(val('progIn')||'General').trim(),cr=(val('crsIn')||val('d')||'Imported').trim(),un=(val('unitIn')||'Unit 1').trim(),dk=(val('d')||cr||'Imported').trim();let n=0;lines.forEach(l=>{const p=l.includes('\t')?l.split('\t'):l.split(',');if(p.length>=2){addCard(p[0].trim(),p.slice(1).join(',').trim(),dk);const c=S.cards[S.cards.length-1];c.program=pr;c.course=cr;c.unit=un;n++}});save();emitCardChange({source:'csv',count:n});addMsg=`Imported ${n} card${n===1?'':'s'} into ${dk}.`;render()},
+  gen:async()=>{if(!hasAI())return;const p=val('p').trim();if(!p)return;const pr=(val('progIn')||'General').trim(),cr=(val('crsIn')||val('d')||'AI Generated').trim(),un=(val('unitIn')||'Unit 1').trim(),dk=(val('d')||cr||'AI Generated').trim();genBusy=true;render();try{const r=await askGemini(`Turn into 5 flashcards. Return ONLY JSON array [{"front":"","back":""}]:\n${p.slice(0,4000)}`,{json:true,bg:false,maxOut:700});if(Array.isArray(r.data)){r.data.forEach(c=>{addCard(c.front,c.back,dk);const nc=S.cards[S.cards.length-1];nc.program=pr;nc.course=cr;nc.unit=un});save();emitCardChange({source:'ai',count:r.data.length});addMsg=`Generated ${r.data.length} cards into ${dk}.`}}catch(x){addMsg='Generation failed: '+x.message}genBusy=false;render()},
+  nadd:()=>{const ti=val('nt').trim();if(!ti)return;S.docs.push({id:rid(),title:ti,url:val('nu').trim(),body:val('noteBody').trim()});save();toast('Note saved to Library');render()},
+  notetoreader:async()=>{
+    const ti=val('nt').trim()||'Imported Note', body=val('noteBody').trim();
+    if(!body){toast('Paste or import note text first');return}
+    const pages=[];let curP='';
+    body.split(/\n\s*\n/).forEach(p=>{if((curP+p).length>1800&&curP){pages.push(curP.trim());curP=''}curP+=p+'\n\n'});
+    if(curP.trim())pages.push(curP.trim());
+    const fid=rid();await tput(fid,pages);
+    const doc={id:fid,title:ti,n:pages.length||1,pos:0,hl:[],isPdf:false,wpm:(S.rd&&S.rd.baseWpm)||210};
+    S.lib.push(doc);save();
+    cd=doc;rtx=pages;pdfDocObj=null;readerFs=true;readerChrome=true;rsOpen=false;rHlOpen=false;rToolsOpen=false;rQuickMode='';rLastDocKey='';
+    pageActiveMs=0;if(typeof resumeReaderClock==='function')resumeReaderClock();else pageStartTs=Date.now();
+    toast('Opened in Reader');setRoute('read','reader');
+  },
+  docread:async t=>{
+    const d=S.docs.find(x=>x.id==t.dataset.id);if(!d||!d.body)return;
+    const pages=[];let curP='';
+    String(d.body).split(/\n\s*\n/).forEach(p=>{if((curP+p).length>1800&&curP){pages.push(curP.trim());curP=''}curP+=p+'\n\n'});
+    if(curP.trim())pages.push(curP.trim());
+    const fid=rid();await tput(fid,pages);
+    const doc={id:fid,title:d.title,n:pages.length||1,pos:0,hl:[],isPdf:false,wpm:(S.rd&&S.rd.baseWpm)||210};
+    S.lib.push(doc);save();
+    cd=doc;rtx=pages;pdfDocObj=null;readerFs=true;readerChrome=true;rsOpen=false;rHlOpen=false;rToolsOpen=false;rQuickMode='';rLastDocKey='';
+    pageActiveMs=0;if(typeof resumeReaderClock==='function')resumeReaderClock();else pageStartTs=Date.now();
+    setRoute('read','reader');
+  },
+  ndel:t=>{S.docs=S.docs.filter(x=>x.id!=t.dataset.id);save();render()},
+  del:t=>{S.cards=S.cards.filter(c=>c.id!=t.dataset.id);save();emitCardChange({source:'del'});render()},
+  v3reset:()=>{if(t3.cam&&t3.ctl){t3.cam.position.set(0,anatModel=='body'?0.45:0.25,3.4);t3.ctl.target.set(0,anatModel=='body'?0.35:0,0);t3.ctl.update()}},
+  v3unity:()=>{anatUnityOpen=!anatUnityOpen;render()},
+  saveanatunity:()=>{S.unity.anatUrl=val('anatUnityIn').trim();save();render()},
+  v3model:t=>{anatModel=t.dataset.v;anatSelected=null;if(anatModel!='body')anatPathId='none';render()},
+  v3sys:t=>{anatPathSys=t.dataset.v;const first=PATHOLOGIES.find(p=>p.sys==anatPathSys);if(first&&anatPathId!='none')anatPathId=first.id;render()},
+  v3path:t=>{anatPathId=t.dataset.v;render()},
+  v3chemmode:t=>{anatChemMode=t.dataset.v;anatSelected=null;render()},
+  v3card:()=>{if(anatSelected){addCard(anatSelected.name,anatSelected.info,anatModel=='chem'?'Chemistry 3D':'Anatomy 3D');save();emitCardChange({source:'3d'});toast('Saved flashcard');render()}},
+  v3pathcard:()=>{const p=PATHOLOGIES.find(x=>x.id==anatPathId);if(p){addCard(p.name+' (Pathophysiology & Nursing Priority)',`Mechanism: ${p.mech} | Signs: ${p.signs} | Nursing: ${p.nursing}`,'Physiopathology');save();emitCardChange({source:'3d'});toast('Pathology saved to Flashcards')}},
+  v3chemcard:()=>{
+    if(anatChemMode=='mol'){const m=CHEM_MOLS[anatMol];if(m){addCard(`${m.name} (${m.formula})`,`Geometry: ${m.geom} | ${m.polarity} | ${m.bio}`,'Chemistry');save();emitCardChange({source:'3d'});toast('Molecule saved to Flashcards')}}
+    else{const at=CHEM_ATOMS[anatAtom];if(at){addCard(`${at.name} (${anatAtom}, Z=${at.z})`,`Shells: ${at.shells.join(', ')} | ${at.role}`,'Chemistry');save();emitCardChange({source:'3d'});toast('Element saved to Flashcards')}}
+  },
+  v3del:async t=>{const id=t.dataset.id;S.models3d=(S.models3d||[]).filter(m=>m.id!=id);await tdel('glb_'+id);if(anatModel=='custom:'+id)anatModel='body';save();render()},
+  v3play:()=>{anatPlaying=!anatPlaying;render()},
+  labnew:()=>{labCreateOpen=!labCreateOpen;render()},
+  lcsave:()=>{
+    const ti=val('lcTitle').trim();if(!ti)return;
+    S.labs.push({id:rid(),title:ti,scenario:val('lcScen').trim()||'Perform the technique safely.',steps:val('lcSteps').split(/\r?\n/).map(x=>x.trim()).filter(Boolean),verbal:val('lcVerb').split(/\r?\n/).map(x=>x.trim()).filter(Boolean)});
+    save();if(window.SFBus)SFBus.emit('lab:added',{title:ti});labCreateOpen=false;render();
+  },
+  labstart:t=>{labIdx=+t.dataset.i;labVerifyOpen=true;labSubmitted=false;labFrames=[];labSpoken='';labPaperB64='';labTyped='';labGradeRes='';labAudit={};labDebrief=[];stopLabCam();render()},
+  labexit:()=>{stopAllRec();labVerifyOpen=false;render()},
+  labretry:()=>{stopAllRec();labSubmitted=false;labFrames=[];labSpoken='';labPaperB64='';labTyped='';labGradeRes='';labAudit={};labDebrief=[];render()},
+  labcam:()=>{if(labCamOn){stopLabCam();render()}else startLabCam()},
+  lvrec:()=>{
+    if(labListening){if(labVRec){try{labVRec.abort()}catch(e){}labVRec=null}labListening=false;render();return}
+    const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){labSpoken='SpeechRecognition unavailable on this browser. Type your steps below instead.';render();return}
+    const rec=new SR();labVRec=rec;labListening=true;labSpoken='';rec.continuous=true;rec.interimResults=true;
+    rec.onresult=ev=>{let s='';for(let i=0;i<ev.results.length;i++)s+=ev.results[i][0].transcript+' ';labSpoken=s.trim()};
+    render();try{rec.start()}catch(x){labListening=false;render()}
+  },
+  labsubmit:async()=>{
+    stopAllRec();
+    if($('labTypeIn'))labTyped=val('labTypeIn').trim();
+    const L=allLabs()[labIdx];labBusy=true;render();
+    const combined=(labSpoken+' '+labTyped).trim();
+    if(hasAI()){
+      const extra=[];
+      if(!hasOllama()){
+        labFrames.forEach(f=>extra.push({inlineData:{mimeType:'image/jpeg',data:f.data||f}}));
+        if(labPaperB64)extra.push({inlineData:{mimeType:'image/jpeg',data:labPaperB64}});
+      }
+      try{
+        labGradeRes=(await askGemini(`Run a warm, clinical PEARLS nursing lab post-debrief for "${L.title}".\nRubric Kinetic Steps: ${L.steps.join('; ')}\nRequired Verbalizations: ${L.verbal.join('; ')}\nStudent Spoken/Typed Talk-Through: "${combined.slice(0,2500)}"\nGive: 1) What went well, 2) Specific gaps or sterility risks, and 3) One focused Socratic follow-up question to strengthen clinical judgment.`,{partsExtra:extra,maxOut:700})).text;
+      }catch(x){labGradeRes='AI debrief unavailable right now. Complete your step-by-step self-audit below.'}
+    }else{
+      const low=combined.toLowerCase();
+      const hits=L.steps.filter(s=>s.toLowerCase().split(/\W+/).filter(w=>w.length>4).some(w=>low.includes(w)));
+      labGradeRes=`Offline Debrief: Matched ${hits.length}/${L.steps.length} steps in your spoken/written recall. Tap Done / Missed / Sterility on each step below to audit your run.`;
+    }
+    S.sessions.push({d:today(),kind:'Lab',title:L.title,min:10});
+    save();
+    if(window.SFBus)SFBus.emit('lab:completed',{title:L.title});
+    labBusy=false;labSubmitted=true;render();
+  },
+  labaudit:t=>{labAudit[+t.dataset.i]=t.dataset.v;render()},
+  labcards:()=>{
+    const L=allLabs()[labIdx];let n=0;
+    L.steps.forEach((s,i)=>{if(labAudit[i]=='miss'||labAudit[i]=='sterile'){
+      addCard(`${L.title}: Step ${i+1} (${labAudit[i]=='sterile'?'Sterility Risk':'Missed Step'})`,s,'Labs');
+      const c=S.cards[S.cards.length-1];c.program='Nursing';c.course='Labs';c.unit=L.title;n++;
+    }});
+    if(n){save();emitCardChange({source:'lab',count:n});toast(`Added ${n} flashcard(s) to Labs`)}
+  },
+  labdeb:async()=>{
+    if(!hasAI())return;
+    const q=val('labDebIn').trim();if(!q)return;
+    const L=allLabs()[labIdx];
+    labDebrief.push({r:'u',t:q});labDebriefBusy=true;render();
+    try{
+      const ans=(await askGemini(`Nursing lab debrief follow-up for "${L.title}". Rubric: ${L.steps.join('; ')}. Previous feedback: ${labGradeRes.slice(0,500)}. Student asks: "${q}". Reply concisely as a supportive clinical preceptor (<95 words).`)).text;
+      labDebrief.push({r:'a',t:ans});
+    }catch(x){labDebrief.push({r:'a',t:'Could not reach AI right now.'})}
+    labDebriefBusy=false;render();
+  },
+
+  // Plan, Goals & GPA
+  calprev:()=>{calMonth--;if(calMonth<0){calMonth=11;calYear--}render()},
+  calnext:()=>{calMonth++;if(calMonth>11){calMonth=0;calYear++}render()},
+  calsel:t=>{calSel=t.dataset.d;render()},
+  evadd:()=>{const ti=val('evTitle').trim();if(ti){S.plan.events.push({id:rid(),date:calSel,title:ti,cat:val('evCat')||'Personal'});save();if(window.SFBus)SFBus.emit('event:added',{title:ti});render()}},
+  evdel:t=>{S.plan.events=S.plan.events.filter(x=>x.id!=t.dataset.id);save();if(window.SFBus)SFBus.emit('event:added',{});render()},
+  gladd:()=>{const ti=val('glTitle').trim();if(ti){S.plan.goals.push({id:rid(),title:ti,cat:val('glCat')||'Academic',date:val('glDate'),prog:0});save();if(window.SFBus)SFBus.emit('goal:updated',{title:ti});render()}},
+  glfilt:t=>{goalFilter=t.dataset.v;render()},
+  gldel:t=>{S.plan.goals=S.plan.goals.filter(x=>x.id!=t.dataset.id);save();if(window.SFBus)SFBus.emit('goal:updated',{});render()},
+  cradd:()=>{const n=val('crName').trim();if(n){S.plan.courses.push({id:rid(),name:n,credits:+val('crCred')||3,target:+val('crTgt')||85,items:[]});save();if(window.SFBus)SFBus.emit('grade:updated',{});render()}},
+  crdel:t=>{S.plan.courses=S.plan.courses.filter(x=>x.id!=t.dataset.id);save();if(window.SFBus)SFBus.emit('grade:updated',{});render()},
+  asadd:t=>{const c=S.plan.courses.find(x=>x.id==t.dataset.id);if(c){const n=val('an'+c.id).trim(),w=+val('aw'+c.id),sc=+val('as'+c.id);if(n&&w>0){c.items.push({name:n,weight:w,score:sc});save();if(window.SFBus)SFBus.emit('grade:updated',{course:c.name});render()}}},
+  asdel:t=>{const c=S.plan.courses.find(x=>x.id==t.dataset.cid);if(c&&Array.isArray(c.items)){c.items.splice(+t.dataset.i,1);save();if(window.SFBus)SFBus.emit('grade:updated',{course:c.name});render()}},
+
+  // Settings (AI, Ollama, Brain Policy, Backups)
+  cfg:()=>{
+    const engEl=$('aiEng');
+    if(engEl)cfg.engine=engEl.value;
+    if($('ck'))cfg.key=val('ck').trim();
+    if($('cm'))cfg.model=val('cm').trim()||'gemini-3.5-flash-lite';
+    if($('ollamaUrl'))cfg.ollamaUrl=val('ollamaUrl').trim()||'http://127.0.0.1:11434';
+    if($('ollamaModel'))cfg.ollamaModel=val('ollamaModel').trim()||'llama3.2';
+    try{localStorage.setItem('sf-ai',JSON.stringify(cfg))}catch(x){}
+    toast(cfg.engine==='ollama'?'Ollama local AI settings saved':'AI settings saved');
+    render();
+  },
+  testai:async()=>{if(!hasAI())return;lastAiStatus='Testing…';render();try{const r=await askGemini('Reply with OK only.',{bg:false,maxOut:16});lastAiStatus='Connected ✓ ('+(r.text||'OK')+') — '+lastAiStatus}catch(x){lastAiStatus='Failed: '+x.message}render()},
+  bpsave:()=>{
+    const P=S.brain.policy;
+    P.spacingMod=Math.max(0.7,Math.min(1.4,+val('bpSpace')||1));
+    P.wordHuntPlant=Math.max(1,Math.min(4,Math.round(+val('bpPlant')||2)));
+    P.defaultFocusMin=Math.max(5,Math.min(90,Math.round(+val('bpFocus')||25)));
+    P.eyeSpeed=Math.max(0.5,Math.min(2.4,+val('bpEye')||1));
+    eyeSpeed=P.eyeSpeed;
+    P.promptRules=val('bpRules').trim().slice(0,500);
+    save();toast('Adaptive policy saved');render();
+  },
+  evoapprove:t=>{
+    const id=t.dataset.id,idx=(S.brain.proposals||[]).findIndex(x=>x.id==id);
+    if(idx>=0){
+      const p=S.brain.proposals.splice(idx,1)[0];
+      if(p.kind=='policy'&&p.patch){Object.assign(S.brain.policy,p.patch);eyeSpeed=S.brain.policy.eyeSpeed||eyeSpeed}
+      else S.brain.appliedEvo.push({id:p.id,title:p.title||'UI Tweak',kind:p.kind||'css',code:p.code||'',appliedAt:today()});
+      applyApprovedEvos();save();toast('Proposal applied');render();
+    }
+  },
+  evodismiss:t=>{S.brain.proposals=(S.brain.proposals||[]).filter(x=>x.id!=t.dataset.id);save();render()},
+  evorollback:t=>{S.brain.appliedEvo=(S.brain.appliedEvo||[]).filter(x=>x.id!=t.dataset.id);applyApprovedEvos();save();toast('Rolled back');render()},
+  runsynth:()=>{if(window._sfRunSynth)window._sfRunSynth()},
+  testen:()=>speakText('Accurate vital signs give clinicians an early picture of patient stability.','en'),
+  testfr:()=>speakText('La prise des signes vitaux permet d’évaluer rapidement l’état général du patient.','fr'),
+  dlb:()=>{const b=new Blob([JSON.stringify(S)],{type:'application/json'}),u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download='studyforge-backup.json';l.click();setTimeout(()=>URL.revokeObjectURL(u),1e3)},
+  dlenc:async()=>{const pw=val('encPass');if(!pw){if($('bkMsg'))$('bkMsg').innerHTML='<div class="notice err">Enter a password first.</div>';return}const enc=await encryptBackup(JSON.stringify(S),pw);const b=new Blob([enc],{type:'application/json'}),u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download='studyforge-backup.sfenc';l.click();setTimeout(()=>URL.revokeObjectURL(u),1e3);if($('bkMsg'))$('bkMsg').innerHTML='<div class="notice ok">Encrypted backup downloaded.</div>'},
+  macbackup:()=>{if(window.SFDesktopBackup)window.SFDesktopBackup(true)}
+};
+
+async function runCardAI(kind){
+  if(!hasAI()||!curCard)return;
+  cardFb='Thinking…';render();
+  const pr=kind=='gr'?`Grade "${cardAns}" vs "${curCard.back}" for "${curCard.front}" in <60 words.`:kind=='ex'?`Explain "${curCard.front}: ${curCard.back}" simply in <80 words.`:`Mnemonic for "${curCard.front}: ${curCard.back}" in <40 words.`;
+  try{cardFb=(await askGemini(pr)).text}catch(x){cardFb='AI error.'}
+  render();
+}
+
+async function runSpeakCheck(mode){
+  spStep=mode;
+  if(S.tts.hearMode=='hd'&&hasGeminiKey()&&!hasOllama()){
+    if(spListening){
+      spListening=false;spRes='Grading with AI HD Ear…';render();
+      const aud=await stopHDEar();
+      if(aud){
+        try{
+          const r=await askGemini(`The user was asked to ${mode=='say'?'pronounce':'spell aloud'} the word "${spCur.word}" (${spLang}). Listen to the audio and reply in 1 concise encouraging sentence saying if it was correct.`,{partsExtra:[{inlineData:{mimeType:aud.mime,data:aud.data}}]});
+          spRes=r.text;
+          const ok=/correct|clear|great|bien|bravo/i.test(r.text);
+          updateWordMetric(spCur.word,mode=='say'?'r':'w',ok?92:25);
+          if(mode=='spell')speakText(r.text,spLang);
+        }catch(x){spRes='AI HD Ear error.'}
+      }
+      render();return;
+    }
+    try{await startHDEar();spListening=true;spRes='Recording with AI HD Ear… tap again to grade.';render()}catch(x){spRes='Mic permission denied.';render()}
+    return;
+  }
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){spRes='Browser SpeechRecognition unavailable. Switch to AI HD Ear in Settings.';render();return}
+  stopAllRec();const rec=new SR();spRec=rec;spListening=true;
+  rec.lang=spLang=='fr'?'fr-CA':'en-US';
+  rec.onresult=ev=>{
+    const heard=ev.results[0][0].transcript;spListening=false;spRec=null;
+    const tgt=normWord(spCur.word),ok=normWord(heard).includes(tgt);
+    updateWordMetric(spCur.word,mode=='say'?'r':'w',ok?92:25);
+    if(mode=='spell'){S.mind.spellStats.tot++;if(ok)S.mind.spellStats.ok++;const sp=tgt.toUpperCase().split('').join(', ');spRes=ok?`Correct! ${sp} spells ${spCur.word}.`:`Heard “${heard}”. Correct: ${sp}.`;speakText(spRes,spLang)}
+    else spRes=ok?`Heard “${heard}” — clear!`:`Heard “${heard}”. Try again.`;
+    save();render();
+  };
+  rec.onerror=()=>{spListening=false;render()};
+  render();try{rec.start()}catch(x){spListening=false;render()}
+}
+
+document.addEventListener('click',async e=>{
+  const t=e.target.closest('[data-a]');if(!t||t.disabled)return;
+  const a=t.dataset.a,an=$('ans');if(an)cardAns=an.value;
+  const fn=ACTIONS[a];
+  if(fn)await fn(t,e);
+});
+
+// Word Hunt fluid pointer swipe
+document.addEventListener('pointerdown',e=>{
+  const t=e.target.closest('.wt');if(!t||!wh||wh.over)return;
+  e.preventDefault();wdrag=true;wh.path=[+t.dataset.wi];wSync();
+});
+document.addEventListener('pointermove',e=>{
+  if(!wdrag||!wh||wh.over)return;
+  const el=document.elementFromPoint(e.clientX,e.clientY);
+  const t=el&&el.closest('.wt');if(!t)return;
+  const r=t.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);
+  if(Math.hypot(dx,dy)>r.width*0.44)return;
+  const i=+t.dataset.wi,p=wh.path,last=p[p.length-1];
+  if(i===last)return;
+  if(p.length>1&&p[p.length-2]===i){p.pop();wSync();return}
+  if(!p.includes(i)&&wAdj(last,i)){p.push(i);wSync()}
+});
+document.addEventListener('pointerup',()=>{if(!wdrag)return;wdrag=false;wordCommit()});
+
+// Eye Training, Reader & Anki Add Card keyboard shortcuts
+document.addEventListener('keydown',e=>{
+  if(sec==='read'&&cd&&typeof touchReaderActivity==='function')touchReaderActivity();
+  if(sec==='study'&&sub==='add'&&(e.target.id==='f'||e.target.id==='b')&&(e.metaKey||e.ctrlKey)&&e.key==='Enter'){
+    e.preventDefault();ACTIONS.add();return;
+  }
+  if(e.code=='Space'&&sec=='mind'&&sub=='eye'&&eyeRunning&&eyeMode=='peripheral'){e.preventDefault();if(performance.now()<=eyeFlashUntil&&!eyeFlashHit){eyeHits++;eyeFlashHit=true;eyeFlashUntil=0}return}
+  if(sec=='read'&&cd&&!isTyping()){
+    if(e.key=='Escape'){
+      if(rQuickMode){rQuickMode='';render()}
+      else if(rHlOpen){rHlOpen=false;render()}
+      else if(rsOpen){rsOpen=false;render()}
+      else if(readerFs&&!readerChrome){readerChrome=true;render()}
+      else if(readerFs){readerFs=false;exitNativeFs();render()}
+    }else if(e.key=='ArrowRight'&&cd.pos<cd.n-1){
+      e.preventDefault();recordPagePace(cd,cd.pos);stopTTS();rSpk=false;cd.pos++;save();render();const sc=$('readerScroll');if(sc)sc.scrollTop=0;
+    }else if(e.key=='ArrowLeft'&&cd.pos>0){
+      e.preventDefault();recordPagePace(cd,cd.pos);stopTTS();rSpk=false;cd.pos--;save();render();const sc=$('readerScroll');if(sc)sc.scrollTop=0;
+    }else if((e.key=='f'||e.key=='F')&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
+      readerFs=!readerFs;if(readerFs)readerChrome=true;else exitNativeFs();render();
+    }
+  }
+});
+
+// Live library search + Reader activity tracking for Kindle pace clock
+document.addEventListener('input',e=>{
+  if(e.target.id==='libSearch'){libQuery=e.target.value;render(true)}
+},{passive:true});
+document.addEventListener('scroll',()=>{if(sec==='read'&&cd&&typeof touchReaderActivity==='function')touchReaderActivity()},{capture:true,passive:true});
+document.addEventListener('pointerdown',()=>{if(sec==='read'&&cd&&typeof touchReaderActivity==='function')touchReaderActivity()},{passive:true});
+
+// Change event delegation
+document.addEventListener('change',async e=>{
+  const id=e.target.id;
+  if(id=='themeSel'){themeMode=e.target.value;try{localStorage.setItem('sf-theme',themeMode)}catch(x){}applyTheme()}
+  else if(id=='fontSel'){appFont=e.target.value;try{localStorage.setItem('sf-font',appFont)}catch(x){}applyFont()}
+  else if(id=='impFile'&&e.target.files[0]){
+    const file=e.target.files[0];
+    const txt=await file.text();
+    if($('impTxt'))$('impTxt').value=txt;
+    addMsg='Loaded '+file.name+' — click Import Cards to add.';
+    render(true);
+  }
+  else if(id=='noteFile'&&e.target.files[0]){
+    const file=e.target.files[0];
+    const txt=await file.text();
+    if($('nt')&&!val('nt').trim())$('nt').value=file.name.replace(/\.\w+$/,'');
+    if($('noteBody'))$('noteBody').value=txt;
+    toast('Loaded '+file.name);
+  }
+  else if(id=='aiEng'){cfg.engine=e.target.value;try{localStorage.setItem('sf-ai',JSON.stringify(cfg))}catch(x){}render()}
+  else if(id=='ttsEng'){S.tts.engine=e.target.value;save()}
+  else if(id=='gemEn'){S.tts.gemEn=e.target.value;save()}
+  else if(id=='gemFr'){S.tts.gemFr=e.target.value;save()}
+  else if(id=='ttsMod'){S.tts.ttsModel=e.target.value.trim();save()}
+  else if(id=='ttsEn'){S.tts.enVoice=e.target.value;save()}
+  else if(id=='ttsFr'){S.tts.frVoice=e.target.value;save()}
+  else if(id=='ttsAutoLang'){S.tts.autoLang=!!e.target.checked;save()}
+  else if(id=='ttsRate'||id=='rTtsRate'){S.tts.rate=+e.target.value;save();render()}
+  else if(id=='hearMode'){S.tts.hearMode=e.target.value;save()}
+  else if(id=='jEchoChk'){jEchoOn=e.target.checked;render()}
+  else if(id=='jPaperIn'&&e.target.files[0]){
+    const b64=await new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.readAsDataURL(e.target.files[0])});
+    jPaperBusy=true;jPaperRes='';render();
+    if(hasGeminiKey()){
+      try{
+        jPaperRes=(await askGemini(`Transcribe this handwritten journal page briefly, then offer a warm, grounded Second Opinion (<100 words) connecting it to the user's growth.`,{partsExtra:[{inlineData:{mimeType:'image/jpeg',data:b64}}]})).text;
+        S.mind.journal.push({id:rid(),d:today(),tag:'Paper Upload',txt:'[Handwritten Journal Page]',ai:jPaperRes});
+        save();emitJournal({d:today(),tag:'Paper Upload'});
+      }catch(x){jPaperRes='Vision error: '+x.message}
+    }else jPaperRes='Add your Gemini API key in Settings → AI & Voice to transcribe & get a Second Opinion on handwritten pages.';
+    jPaperBusy=false;render();
+  }
+  else if(id=='wlang'){S.mind.wlang=e.target.value;save();if(wh&&!wh.over){wh.all=wSolve(wh.g,wh.planted);wh.allSet=new Set(wh.all)}render()}
+  else if(id=='spLangSel'){spLang=e.target.value;pickSpellWord();render()}
+  else if(id=='rcSrcSel'){rcSrc=e.target.value;rcReport=null;if(rcSrc.startsWith('builtin:')){const b=BUILTIN_PASS[+rcSrc.split(':')[1]];rcText=b.text;rcLang=b.lang}else if(rcSrc.startsWith('lib:')){const d=S.lib.find(x=>x.id==rcSrc.slice(4));if(!d)return;const pgs=(await tget(d.id))||[];rcText=(pgs[d.pos]||'').slice(0,520)}render()}
+  else if(id=='eSpdR'){eyeSpeed=+e.target.value;render()}
+  else if(id=='eSzR'){eyeSize=+e.target.value;render()}
+  else if(id=='rf'&&e.target.files[0]){
+    const file=e.target.files[0];rMsg='Importing '+file.name+'…';render();
+    try{
+      let pages=[],isPdf=/\.pdf$/i.test(file.name),fid=rid();
+      if(isPdf){
+        const buf=await file.arrayBuffer();await tput(fid+'_raw',buf.slice(0));
+        await loadPdfJs();const pdf=await pdfjsLib.getDocument({data:new Uint8Array(buf)}).promise;
+        for(let i=1;i<=pdf.numPages;i++){const c=await(await pdf.getPage(i)).getTextContent();pages.push(c.items.map(x=>x.str+(x.hasEOL?'\n':' ')).join('').replace(/[ \t]+/g,' ').trim())}
+      }else{
+        const txt=await file.text();let curP='';
+        txt.split(/\n\s*\n/).forEach(p=>{if((curP+p).length>1800&&curP){pages.push(curP.trim());curP=''}curP+=p+'\n\n'});
+        if(curP.trim())pages.push(curP.trim());
+      }
+      await tput(fid,pages);
+      S.lib.push({id:fid,title:file.name.replace(/\.\w+$/,''),n:pages.length||1,pos:0,hl:[],isPdf,wpm:210});
+      save();rMsg='Added '+file.name;
+    }catch(x){rMsg='Import error: '+x.message}
+    render();
+  }
+  else if(id=='rj'){recordPagePace(cd,cd.pos);stopTTS();cd.pos=+e.target.value-1;save();render()}
+  else if(e.target.dataset.k){const k=e.target.dataset.k;S.rd[k]=e.target.type=='range'?+e.target.value:e.target.value;save();render()}
+  else if(e.target.dataset.hfilt){const hf=e.target.dataset.hfilt;if(hf=='prog'){fProg=e.target.value;fCourse='All';fUnit='All'}else if(hf=='course'){fCourse=e.target.value;fUnit='All'}else fUnit=e.target.value;interleaveMode=false;curCard=null;qz=null;mt=null;render()}
+  else if(e.target.dataset.a=='deck'){deck=e.target.value;curCard=null;qz=null;mt=null;render()}
+  else if(e.target.dataset.layer&&t3.layers[e.target.dataset.layer]){anatLayerVis[e.target.dataset.layer]=e.target.checked;t3.layers[e.target.dataset.layer].visible=e.target.checked}
+  else if(e.target.dataset.clip!=null&&t3.clips[+e.target.dataset.clip])t3.clips[+e.target.dataset.clip].constant=+e.target.value;
+  else if(id=='arrSel'){anatArr=e.target.value}
+  else if(id=='molSel'){anatMol=e.target.value;anatSelected=null;render()}
+  else if(id=='atomSel'){anatAtom=e.target.value;anatSelected=null;render()}
+  else if(id=='v3Spd'){anatSpeed=+e.target.value;render()}
+  else if(id=='v3File'&&e.target.files[0]){
+    const f=e.target.files[0];
+    const customName=(val('v3Name')||f.name.replace(/\.(glb|gltf)$/i,'')).trim()||'Custom Model';
+    const buf=await f.arrayBuffer();
+    const mid=rid();
+    await tput('glb_'+mid,buf);
+    S.models3d=S.models3d||[];
+    S.models3d.push({id:mid,name:customName,file:f.name});
+    anatModel='custom:'+mid;anatPathId='none';anatSelected=null;
+    save();toast('Saved 3D model offline: '+customName);render();
+  }
+  else if(id=='labVidIn'&&e.target.files[0]){labFrames=await extractVideoFrames(e.target.files[0],4);render()}
+  else if(id=='labPaperIn'&&e.target.files[0]){labPaperB64=await new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.readAsDataURL(e.target.files[0])});render()}
+  else if(e.target.dataset.glprog){const g=S.plan.goals.find(x=>x.id==e.target.dataset.glprog);if(g){g.prog=+e.target.value;save();if(window.SFBus)SFBus.emit('goal:updated',{id:g.id});render()}}
+  else if(id=='bkf'&&e.target.files[0]){
+    const raw=await e.target.files[0].text();
+    try{
+      const txt=raw.includes('"sfenc"')?await decryptBackup(raw,val('encPass')):raw;
+      const o=JSON.parse(txt);if(!Array.isArray(o.cards))throw 0;
+      S=o;normState();await persistHeavyToIdb();save();render();
+      if($('bkMsg'))$('bkMsg').innerHTML='<div class="notice ok">Backup restored!</div>';
+    }catch(x){if($('bkMsg'))$('bkMsg').innerHTML='<div class="notice err">Restore failed. Check password if encrypted.</div>'}
+  }
+});

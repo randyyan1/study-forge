@@ -1,0 +1,350 @@
+// ==================== CORE UTILITIES ====================
+const $=id=>document.getElementById(id);
+const val=id=>{const e=$(id);return e?e.value:''};
+const isTyping=()=>{const a=document.activeElement;return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))};
+const logicalDay=()=>new Date(Date.now()-((S.hub&&S.hub.roll!=null)?S.hub.roll:4)*36e5).toLocaleDateString('en-CA');
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rid=()=>Math.random().toString(36).slice(2,10);
+const today=()=>new Date().toLocaleDateString('en-CA');
+const addDays=(dStr,n)=>{const d=new Date(dStr+'T12:00:00');d.setDate(d.getDate()+n);return d.toLocaleDateString('en-CA')};
+const normWord=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z]/g,'');
+const shuf=a=>a.sort(()=>Math.random()-.5);
+
+// ==================== STARTUP HELPERS: idle work, lazy scripts, logo ====================
+const idle=f=>window.requestIdleCallback?requestIdleCallback(f,{timeout:2000}):setTimeout(f,12); // Safari has no rIC
+const loadJS=u=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.async=true;s.onload=ok;s.onerror=()=>{s.remove();no(new Error('load failed'))};document.head.appendChild(s)});
+let _three=null; // three.js (~700 KB) loads only when 3D Anatomy is opened, not at startup
+const loadThree=()=>_three||(_three=(window.THREE&&THREE.OrbitControls?Promise.resolve():loadJS('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js').then(()=>Promise.all(['controls/OrbitControls','loaders/GLTFLoader'].map(p=>loadJS('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/'+p+'.js'))))).catch(e=>{_three=null;throw e}));
+// Logo: a smith silhouette hammering glowing iron in the cave (original artwork). One source, used everywhere.
+const LOGO='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="512" height="512"><defs><radialGradient id="g" cx="47" cy="45" r="36" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffd98a"/><stop offset=".28" stop-color="#ff8f24"/><stop offset=".66" stop-color="#c2410c" stop-opacity=".5"/><stop offset="1" stop-color="#2a1a10" stop-opacity="0"/></radialGradient><clipPath id="c"><rect width="64" height="64" rx="14"/></clipPath></defs><g clip-path="url(#c)"><rect width="64" height="64" fill="#1c130d"/><path d="M5 70V31Q5 4 32 4t27 27v39Z" fill="#2c1d13"/><rect width="64" height="64" fill="url(#g)"/><g fill="#0b0806"><path d="M31 46h27v4h-8l1 4 4 4v4H34v-4l4-4 1-4h-5q-3-1-3-4Z"/><path d="M18 15l1-5 4-2 4 2 1 5-2 3h-6Z"/><path d="M17 21l9-1 4 4-3 10-2 11H14l1-14Z"/><path d="M10 62l5-17h6l-4 17Zm9 0l5-17h6l-2 17Z"/><path d="M26 22l15 2v4L26 29Z"/><path d="M39.200 24.600l2.400-.9 7.600 14.300-2.400.9Z"/><path d="M41 34l12 3-1.600 6-12-3Z"/></g><g fill="#ffe9b8"><rect x="37" y="43" width="18" height="3.500" rx="1.200"/><circle cx="36" cy="35" r="1.200"/><circle cx="56" cy="33" r="1.300"/><circle cx="50" cy="26" r="1"/><circle cx="60" cy="40" r="1"/><circle cx="32" cy="41" r=".9"/></g><path d="M40 42l-6-7M54 42l5-6M46 33l1-7" stroke="#ffc766" stroke-width="1.300" stroke-linecap="round"/></g></svg>');
+$('logoMark').src=LOGO;
+
+// ==================== PERSISTENCE (COMPACT LOCALSTORAGE + INDEXEDDB ARCHIVE) ====================
+const K='studyforge-v1';
+let S={cards:[],docs:[],books:[],lib:[],t:0};
+try{const r=localStorage.getItem(K);if(r)S=JSON.parse(r)}catch(e){}
+
+function computeWordLvl(w){const avg=(w.r+w.w+w.c)/3;return avg<40?1:avg<65?2:avg<85?3:4}
+
+function normState(){
+  S.cards=Array.isArray(S.cards)?S.cards:[];
+  S.docs=Array.isArray(S.docs)?S.docs:[];
+  S.books=Array.isArray(S.books)?S.books:[];
+  S.lib=Array.isArray(S.lib)?S.lib:[];
+  S.rd=Object.assign({f:'Lexend',s:20,l:1.85,ls:.04,ws:.12,th:'cream',pdfMode:'orig',width:'comfort',pdfZoom:1.5,baseWpm:210},S.rd||{});
+  S.rd.baseWpm=Math.max(80,Math.min(500,+S.rd.baseWpm||210));
+  S.hub=Object.assign({roll:4,wotd:{},st:{},defs:{},pass:{},last:''},S.hub||{});
+  S.hub.wotd=S.hub.wotd||{};S.hub.st=S.hub.st||{};S.hub.defs=S.hub.defs||{};S.hub.pass=S.hub.pass||{};
+  S.tts=Object.assign({
+    engine:'browser', ttsModel:'gemini-3.8-flash-lite-tts',
+    gemEn:'Aoede', gemFr:'Kore',
+    enVoice:'', frVoice:'', autoLang:true, rate:1.05,
+    hearMode:'live', locale:'en-CA'
+  },S.tts||{});
+  if(!S.tts._v6BrowserDefault){S.tts.engine='browser';S.tts._v6BrowserDefault=1}
+  if(!S.tts.ttsModel||S.tts.ttsModel==='gemini-2.5-flash-preview-tts')S.tts.ttsModel='gemini-3.8-flash-lite-tts';
+  S.sec=Object.assign({pinHash:''},S.sec||{});
+  S.sessions=Array.isArray(S.sessions)?S.sessions:[];
+  S.labs=Array.isArray(S.labs)?S.labs:[];
+  S.models3d=Array.isArray(S.models3d)?S.models3d:[];
+  S.unity=Object.assign({eyeUrl:'',anatUrl:''},S.unity||{});
+  // Unified Anki Word Database (migrate from older S.mind.words if present)
+  S.words=Array.isArray(S.words)?S.words:[];
+  if(S.mind&&Array.isArray(S.mind.words)&&S.mind.words.length&&!S.words.length){
+    S.mind.words.forEach(w=>S.words.push({
+      id:w.id||rid(), word:w.w||w.word||'', lang:w.lang||'en', note:w.note||'',
+      src:w.src||'Written', r:w.r?.s??40, w:w.wr?.s??40, c:w.c?.s??40,
+      lvl:1, ease:2.5, int:0, reps:0, due:0, misses:0, lastSeen:Date.now()
+    }));
+  }
+  S.words.forEach(w=>{
+    w.r=Number.isFinite(w.r)?w.r:40; w.w=Number.isFinite(w.w)?w.w:40; w.c=Number.isFinite(w.c)?w.c:40;
+    w.ease=w.ease||2.5; w.int=w.int||0; w.reps=w.reps||0; w.due=w.due||0; w.misses=w.misses||0;
+    w.lvl=computeWordLvl(w);
+  });
+  S.mind=S.mind||{};
+  S.mind.focus=S.mind.focus||{};
+  S.mind.journal=Array.isArray(S.mind.journal)?S.mind.journal:[];
+  S.mind.echoes=Array.isArray(S.mind.echoes)?S.mind.echoes:[];
+  S.mind.milestones=Array.isArray(S.mind.milestones)?S.mind.milestones:[
+    {id:'m1',title:'My Birthday',date:'05-15'},
+    {id:'m2',title:'Nursing Graduation',date:'06-10'}
+  ];
+  S.mind.rev=S.mind.rev||{};
+  S.mind.wlang=S.mind.wlang||'both';
+  S.mind.spellStats=S.mind.spellStats||{ok:0,tot:0};
+  S.mind.readScores=Array.isArray(S.mind.readScores)?S.mind.readScores:[];
+  S.mind.eyeBest=S.mind.eyeBest||{sessions:0,hits:0,acc:0};
+  // Plan & Goals
+  S.plan=S.plan||{};
+  S.plan.events=Array.isArray(S.plan.events)?S.plan.events:[];
+  S.plan.goals=Array.isArray(S.plan.goals)?S.plan.goals:[];
+  S.plan.courses=Array.isArray(S.plan.courses)?S.plan.courses:[];
+  S.me=Object.assign({bg:''},S.me||{});
+  S.mind.wins=Array.isArray(S.mind.wins)?S.mind.wins:[];
+  S.mind.badges=S.mind.badges||{};
+  S.brain=Object.assign({policy:{},brief:null,proposals:[],appliedEvo:[]},S.brain||{});
+  S.brain.policy=Object.assign({spacingMod:1.0,wordHuntPlant:2,defaultFocusMin:25,eyeSpeed:1.0,promptRules:''},S.brain.policy||{});
+  S.brain.proposals=Array.isArray(S.brain.proposals)?S.brain.proposals:[];
+  S.brain.appliedEvo=Array.isArray(S.brain.appliedEvo)?S.brain.appliedEvo:[];
+  S.uiLang=(S.uiLang=='fr')?'fr':'en';
+  S.cards.forEach(c=>{c.program=c.program||'General';c.course=c.course||c.deck||'General';c.unit=c.unit||'Unit 1';c.lapses=c.lapses||0;c.leech=!!c.leech;c.confHist=Array.isArray(c.confHist)?c.confHist:[]});
+  S.books.forEach(b=>{b.page=+b.page||0;b.pages=+b.pages||0;b.log=Array.isArray(b.log)?b.log:[];b.st=b.st||(b.fin?'done':'read')});
+  applyApprovedEvos();
+}
+function applyApprovedEvos(){
+  let el=document.getElementById('sfEvoCss');
+  const css=(S.brain&&S.brain.appliedEvo||[]).filter(x=>x.kind=='css'&&x.code).map(x=>x.code).join('\n');
+  if(css){
+    if(!el){el=document.createElement('style');el.id='sfEvoCss';document.head.appendChild(el)}
+    el.textContent=css;
+  }else if(el)el.remove();
+}
+normState();
+
+// IndexedDB ('sf' / 't')
+const idb=()=>new Promise((ok,no)=>{const r=indexedDB.open('sf',1);r.onupgradeneeded=()=>r.result.createObjectStore('t');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const tget=async k=>{try{const d=await idb();return await new Promise(ok=>{const q=d.transaction('t').objectStore('t').get(k);q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(null)})}catch(e){return null}};
+const tput=async(k,v)=>{try{const d=await idb();return await new Promise((ok,no)=>{const q=d.transaction('t','readwrite').objectStore('t').put(v,k);q.onsuccess=ok;q.onerror=()=>no(q.error)})}catch(e){}};
+const tdel=async k=>{try{const d=await idb();return await new Promise(ok=>{const q=d.transaction('t','readwrite').objectStore('t').delete(k);q.onsuccess=ok;q.onerror=ok})}catch(e){}};
+
+// Saves are coalesced (~400 ms, and always on hide/close).
+// Full historical journal, sessions, passages, definitions & old briefs live in IndexedDB ('__sf_heavy')
+// so localStorage['studyforge-v1'] stays lean and never approaches browser ~5 MB quotas.
+let _sv=0, _idbHydrated=false;
+
+function persistHeavyToIdb(){
+  return tput('__sf_heavy',{
+    journal:(S.mind&&S.mind.journal)||[],
+    sessions:S.sessions||[],
+    pass:(S.hub&&S.hub.pass)||{},
+    defs:(S.hub&&S.hub.defs)||{},
+    brief:(S.brain&&S.brain.brief)||null,
+    t:S.t||Date.now()
+  }).catch(()=>{});
+}
+
+const buildCompactLsPayload=()=>{
+  const d=logicalDay();
+  const clone=Object.assign({},S);
+  const H=Object.assign({},S.hub||{});
+  if(H.pass&&Object.keys(H.pass).length>1){
+    const slimPass={};if(H.pass[d])slimPass[d]=H.pass[d];
+    H.pass=slimPass;
+  }
+  if(H.defs){
+    const dk=Object.keys(H.defs);
+    if(dk.length>30){
+      const slimDefs={};
+      dk.slice(-30).forEach(k=>{slimDefs[k]=H.defs[k]});
+      H.defs=slimDefs;
+    }
+  }
+  clone.hub=H;
+  if(S.mind){
+    const M=Object.assign({},S.mind);
+    if(Array.isArray(M.journal)&&M.journal.length>25)M.journal=M.journal.slice(-25);
+    clone.mind=M;
+  }
+  if(Array.isArray(clone.sessions)&&clone.sessions.length>60){
+    clone.sessions=clone.sessions.slice(-60);
+  }
+  if(S.brain){
+    const B=Object.assign({},S.brain);
+    if(B.brief&&B.brief.d&&B.brief.d!==d)B.brief=null;
+    clone.brain=B;
+  }
+  return JSON.stringify(clone);
+};
+
+async function hydrateHeavyFromIdb(){
+  const hv=await tget('__sf_heavy');
+  let changed=false;
+  if(hv&&typeof hv==='object'){
+    if(S.hub){
+      const prevP=Object.keys(S.hub.pass||{}).length;
+      const prevD=Object.keys(S.hub.defs||{}).length;
+      S.hub.pass=Object.assign({},hv.pass||{},S.hub.pass||{});
+      S.hub.defs=Object.assign({},hv.defs||{},S.hub.defs||{});
+      if(Object.keys(S.hub.pass).length!==prevP||Object.keys(S.hub.defs).length!==prevD)changed=true;
+    }
+    if(Array.isArray(hv.journal)&&hv.journal.length){
+      const cur=S.mind.journal||[];
+      const seen=new Set(cur.map(j=>j.id));
+      const merged=cur.concat(hv.journal.filter(j=>j&&!seen.has(j.id)));
+      merged.sort((a,b)=>String(a.d||'').localeCompare(String(b.d||'')));
+      if(merged.length!==cur.length){S.mind.journal=merged;changed=true}
+    }
+    if(Array.isArray(hv.sessions)&&hv.sessions.length){
+      const cur=S.sessions||[];
+      const sKey=x=>`${x.d}|${x.kind}|${x.title}|${x.min}`;
+      const seen=new Set(cur.map(sKey));
+      const merged=hv.sessions.filter(x=>x&&!seen.has(sKey(x))).concat(cur);
+      if(merged.length!==cur.length){S.sessions=merged;changed=true}
+    }
+    if(hv.brief&&(!S.brain.brief||String(hv.brief.d||'')>String(S.brain.brief.d||''))){
+      S.brain.brief=hv.brief;changed=true;
+    }
+  }
+  _idbHydrated=true;
+  if(navigator.storage&&navigator.storage.persist){navigator.storage.persist().catch(()=>{})}
+  if(changed&&typeof renderBg==='function')renderBg();
+}
+
+function flush(){
+  clearTimeout(_sv);_sv=0;if(typeof checkAch==='function')checkAch(true);
+  if(_idbHydrated||(S.mind&&S.mind.journal&&S.mind.journal.length>25)||(S.sessions&&S.sessions.length>60)){
+    persistHeavyToIdb();
+  }
+  const put=()=>localStorage.setItem(K,buildCompactLsPayload());
+  try{put()}catch(e){prune();try{put()}catch(e2){if(typeof toast==='function')toast('Storage is full: download a backup in Settings')}}
+}
+function prune(){
+  const H=S.hub||{},trim=(o,n)=>Object.keys(o||{}).sort().slice(0,-n).forEach(k=>delete o[k]);
+  H.defs={};H.pass={};trim(H.wotd,60);trim(H.st,60);S.sessions=(S.sessions||[]).slice(-300);
+}
+const save=()=>{S.t=Date.now();if(!_sv)_sv=setTimeout(flush,400)};
+addEventListener('pagehide',()=>{if(_sv)flush()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&_sv)flush()});
+
+// ==================== AI CONFIG (GEMINI CLOUD + LOCAL OLLAMA) ====================
+// Isolated in sf-ai (NEVER included in backups)
+let cfg={key:'',model:'gemini-3.5-flash-lite',engine:'gemini',ollamaUrl:'http://127.0.0.1:11434',ollamaModel:'llama3.2'};
+try{const r=localStorage.getItem('sf-ai');if(r)cfg=Object.assign(cfg,JSON.parse(r))}catch(e){}
+if(!cfg.model||cfg.model==='gemini-2.5-flash'||cfg.model==='gemini-2.0-flash'){cfg.model='gemini-3.5-flash-lite';try{localStorage.setItem('sf-ai',JSON.stringify(cfg))}catch(e){}}
+const hasGeminiKey=()=>!!(cfg.key&&cfg.key.trim()&&navigator.onLine);
+const hasOllama=()=>cfg.engine==='ollama'&&!!(cfg.ollamaUrl&&cfg.ollamaUrl.trim());
+const hasAI=()=>hasOllama()||hasGeminiKey();
+
+// ==================== THEME & TYPOGRAPHY ====================
+let themeMode='auto';
+try{themeMode=localStorage.getItem('sf-theme')||'auto'}catch(e){}
+function applyTheme(){
+  const r=document.documentElement;
+  if(themeMode=='light')r.setAttribute('data-theme','light');
+  else if(themeMode=='dark')r.setAttribute('data-theme','dark');
+  else r.removeAttribute('data-theme');
+}
+applyTheme();
+
+let appFont='lexend';
+try{appFont=localStorage.getItem('sf-font')||'lexend'}catch(e){}
+function applyFont(){
+  document.documentElement.setAttribute('data-font',appFont||'lexend');
+}
+applyFont();
+window.addEventListener('online',()=>{if(typeof sec!=='undefined'&&sec=='settings'&&typeof renderBg==='function')renderBg()});
+window.addEventListener('offline',()=>{if(typeof sec!=='undefined'&&sec=='settings'&&typeof renderBg==='function')renderBg()});
+
+// ==================== AI PROVIDERS (OLLAMA LOCAL + GEMINI CLOUD) ====================
+const MIN_DELAY_MS = 5000; // 5s gap (~12 RPM ceiling, safe for Flash-Lite free tier)
+const FALLBACK_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-helium', 'gemini-4-hydrogen', 'gemini-3.8-flash'];
+let lastGeminiCall = 0;
+let geminiQueue = Promise.resolve();
+let lastAiStatus = '';
+
+function spacedGeminiFetch(url, options, { retryOn429 = true } = {}) {
+  const run = async () => {
+    const wait = Math.max(0, MIN_DELAY_MS - (Date.now() - lastGeminiCall));
+    if (wait > 0) await new Promise(r => setTimeout(r, wait));
+    lastGeminiCall = Date.now();
+
+    let res = await fetch(url, options);
+    if (res.status === 429 && retryOn429) {
+      let detail = '';
+      let retryMs = 15000;
+      try {
+        const errJ = await res.clone().json();
+        detail = errJ?.error?.message || '';
+        const retryInfo = (errJ?.error?.details || []).find(d => d.retryDelay);
+        if (retryInfo?.retryDelay) {
+          const s = parseFloat(retryInfo.retryDelay);
+          if (!isNaN(s)) retryMs = Math.max(5000, Math.min(65000, Math.ceil(s * 1000) + 1000));
+        }
+      } catch (_) {}
+      if (/per day|PerDay|limit:\s*0/i.test(detail)) return res;
+      await new Promise(r => setTimeout(r, retryMs));
+      lastGeminiCall = Date.now();
+      res = await fetch(url, options);
+    }
+    return res;
+  };
+  geminiQueue = geminiQueue.then(run, run);
+  return geminiQueue;
+}
+
+async function askOllama(fullPrompt,{json=false,maxOut=900}={}){
+  const base=(cfg.ollamaUrl||'http://127.0.0.1:11434').trim().replace(/\/+$/,'');
+  const model=(cfg.ollamaModel||'llama3.2').trim();
+  const payload={model,prompt:fullPrompt,stream:false,options:{num_predict:maxOut}};
+  if(json)payload.format='json';
+  let res;
+  try{
+    res=await fetch(`${base}/api/generate`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  }catch(_){
+    const msg=`OLLAMA_UNREACHABLE: Ensure Ollama is running at ${base}`;
+    lastAiStatus=msg;
+    throw new Error(msg);
+  }
+  if(!res.ok){
+    lastAiStatus=`Ollama HTTP ${res.status} (${model})`;
+    throw new Error('OLLAMA_HTTP_'+res.status);
+  }
+  const j=await res.json();
+  const text=String(j.response||'').trim();
+  lastAiStatus=`OK (Ollama: ${model}) at ${new Date().toLocaleTimeString()}`;
+  if(json){
+    const cl=text.replace(/```json|```/gi,'').trim();
+    const m=cl.match(/(\{[\s\S]*\}|\[[\s\S]*\])/);
+    return {data:JSON.parse(m?m[1]:cl),text,sources:[]};
+  }
+  return {text,sources:[]};
+}
+
+async function askGemini(prompt,{json=false,search=false,partsExtra=[],bg=true,maxOut=900}={}){
+  const pRule=bg&&S.brain&&S.brain.policy&&S.brain.policy.promptRules?`[Adaptive guidance]\n${S.brain.policy.promptRules.slice(0,320)}\n\n`:'';
+  const bgx=(bg&&S.me&&S.me.bg?`[Learner background: use only when it truly helps, never quote it back]\n${S.me.bg.slice(0,500)}\n\n`:'')+pRule;
+  const fullPrompt=bgx+String(prompt||'').slice(0,6000);
+  // Strict local-private routing: when Ollama engine is active, ALL text/JSON requests stay local
+  // (ignoring search:true) so nothing ever leaks to cloud even if a Gemini key is also configured.
+  if(hasOllama()){
+    if(!partsExtra.length)return askOllama(fullPrompt,{json,maxOut});
+    if(!hasGeminiKey())throw new Error('OLLAMA_TEXT_ONLY');
+  }
+  if(!hasGeminiKey()){
+    throw new Error(navigator.onLine?'NO_KEY':'OFFLINE');
+  }
+  const primary=(cfg.model||'gemini-3.5-flash-lite').trim();
+  const candidates=[primary,...FALLBACK_MODELS.filter(m=>m!==primary)];
+  const parts=[{text:fullPrompt},...partsExtra];
+  const body={contents:[{parts}],generationConfig:{maxOutputTokens:maxOut}};
+  if(search)body.tools=[{google_search:{}}];
+  let res,usedModel=primary,lastErr='';
+  for(const model of candidates){
+    usedModel=model;
+    const url=`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cfg.key.trim())}`;
+    res=await spacedGeminiFetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    if(res.ok)break;
+    try{const ej=await res.json();lastErr=ej?.error?.message||''}catch(_){}
+    if(res.status!==429){
+      lastAiStatus=`HTTP ${res.status} (${model}): ${lastErr.slice(0,140)}`;
+      throw new Error(`HTTP_${res.status}${lastErr?': '+lastErr.slice(0,120):''}`);
+    }
+  }
+  if(!res||!res.ok){
+    lastAiStatus=`HTTP ${res?res.status:429} (${usedModel}): ${lastErr.slice(0,140)}`;
+    throw new Error(`HTTP_${res?res.status:429}${lastErr?': '+lastErr.slice(0,120):''}`);
+  }
+  lastAiStatus=`OK (${usedModel}) at ${new Date().toLocaleTimeString()}`;
+  const data=await res.json();
+  const cand=(data.candidates||[])[0]||{};
+  const text=((cand.content||{}).parts||[]).map(p=>p.text||'').join('').trim();
+  const chunks=((cand.groundingMetadata||{}).groundingChunks)||[];
+  const sources=chunks.map(c=>c.web?{title:c.web.title||c.web.uri,url:c.web.uri}:null).filter(x=>x&&/^https?:\/\//.test(x.url));
+  if(json){
+    const cl=text.replace(/```json|```/gi,'').trim();
+    const m=cl.match(/(\{[\s\S]*\}|\[[\s\S]*\])/);
+    return {data:JSON.parse(m?m[1]:cl),text,sources};
+  }
+  return {text,sources};
+}

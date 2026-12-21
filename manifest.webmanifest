@@ -1,0 +1,61 @@
+{
+  "id": "./",
+  "name": "StudyForge v8",
+  "short_name": "StudyForge",
+  "description": "Connected study, reading, journaling, and decision matrix workspace.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#0f1215",
+  "theme_color": "#145343",
+  "categories": ["education", "productivity", "medical"],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Today Hub",
+      "short_name": "Today",
+      "url": "./#plan/cal"
+    },
+    {
+      "name": "Decision Matrix",
+      "short_name": "Matrix",
+      "url": "./#plan/matrix"
+    },
+    {
+      "name": "Flashcard Review",
+      "short_name": "Study",
+      "url": "./#study/review"
+    },
+    {
+      "name": "Journal",
+      "short_name": "Journal",
+      "url": "./#journal/write"
+    },
+    {
+      "name": "Reader",
+      "short_name": "Read",
+      "url": "./#read/reader"
+    }
+  ]
+}

@@ -1,0 +1,256 @@
+// ==================== HUB HELPERS, CLOUD SYNC, DESKTOP BACKUP & BOOT ====================
+(()=>{
+const h=()=>S.hub=Object.assign({roll:4,wotd:{},st:{},defs:{},pass:{},last:''},S.hub||{});
+const ld=()=>logicalDay();
+let pend=h().last!==ld(),tw={},ct=0,sm='',lastSync=0,busy=0;
+const ai=(p,json,opts)=>askGemini(p,Object.assign({json:!!json},opts||{}));
+const gpw=()=>localStorage.getItem('sf-gpw')||'',surl=()=>localStorage.getItem('sf-surl')||'',stk=()=>{let t=localStorage.getItem('sf-stok');if(!t){t=Array.from(crypto.getRandomValues(new Uint8Array(18)),b=>b.toString(36)).join('').slice(0,24);localStorage.setItem('sf-stok',t)}return t};
+
+// Expose clean config accessor so Tabbed Settings reads Cloud Sync fields without monkey-patching renderSettings
+window.SFHub={
+  roll:()=>h().roll,
+  stk,
+  surl,
+  gpw,
+  status:()=>sm||(window.SFBrain?SFBrain.getStatus():'')
+};
+
+// ---- First open of the logical day: Daily Passage modal ----
+async function passage(forceLive){
+  const H=h(), d=ld();
+  if(!H.pass[d]&&!forceLive&&surl())return;
+  H.last=d; save();
+  const o=document.createElement('div'); o.className='overlay';
+  o.innerHTML=`<div class="modal"><h2>Today’s read ✦</h2><div class="m sf-pre" id="pTx">${esc(H.pass[d]||'Loading today’s passage from your Section I matrix…')}</div><div class="modal-actions"><button class="b pri" id="pGo">Continue to my hub</button></div></div>`;
+  document.body.appendChild(o); $('pGo').onclick=()=>o.remove();
+  if(!H.pass[d]){
+    if(hasAI()){
+      await SFBrain.ensureSectionIAuto();
+      if(!H.pass[d]&&$('pTx'))$('pTx').textContent='Could not load today’s passage right now. It will retry automatically when online.';
+    }else if($('pTx')){
+      $('pTx').textContent='Add your Gemini key or enable local Ollama in Settings → AI & Voice (or connect Cloud Sync) to receive your nightly passage here.';
+    }
+  }
+}
+
+// ---- Word of the Day, Dictionary Tooltip & Screen Time Helpers ----
+async function wotd(manual){
+  const H=h(),d=ld();if(H.wotd[d]||tw[d]||!hasAI())return;tw[d]=1;
+  if(manual)toast('Loading word of the day…');
+  const used=Object.values(H.wotd).map(x=>x.w).slice(-40).join(', ');
+  try{
+    const r=(await ai(`Pick one useful, uncommon English word for a nursing student, not in: ${used}. JSON: {"w":"","def":"","ex":""}`,1,{bg:false,maxOut:240})).data;
+    H.wotd[d]={w:r.w,def:r.def,ex:r.ex,fav:0};addWord(r.w,'en','Word of the Day',r.def);save();
+    if(sec=='plan'&&typeof renderBg==='function')renderBg();
+  }catch(e){tw[d]=0;if(manual)toast('Word of the day failed: '+(e.message||e))}
+}
+
+async function quiz(){
+  const H=h(),d=ld();
+  const hist=Object.keys(H.wotd).filter(k=>k>=addDays(d,-7)&&k<d).sort().map(k=>({date:k,word:H.wotd[k].w,fav:H.wotd[k].fav}));
+  H.qz=[{q:'Writing questions…',a:''}];render();
+  try{H.qz=(await ai(`Write 4 short review questions with brief answers using ONLY this word history (yesterday: ${addDays(d,-1)}). Include "What was yesterday’s word?", "Name 5 words from last week" and one about favorites (fav=1). JSON [{"q":"","a":""}]. History: ${JSON.stringify(hist)}`,1,{bg:false,maxOut:420})).data}
+  catch(e){H.qz=[{q:'Could not build quiz ('+(e.message||e)+').',a:'—'}]}
+  save();render();
+}
+
+async function def(w){
+  const H=h(),wantFr=(S.mind.wlang==='fr'||(S.mind.wlang!=='en'&&S.uiLang==='fr'));
+  const ck=(wantFr?'fr:':'en:')+w;if(H.defs[ck])return H.defs[ck];if(!wantFr&&H.defs[w])return H.defs[w];
+  if(navigator.onLine){
+    const tryFr=async()=>{const r=await fetch('https://fr.wiktionary.org/api/rest_v1/page/definition/'+encodeURIComponent(w));if(r.ok){const j=await r.json();const d=j?.fr?.[0]?.definitions?.[0]?.definition;if(d)return d.replace(/<[^>]+>/g,'').trim()}return ''};
+    const tryEn=async()=>{try{const r=await fetch('https://api.dictionaryapi.dev/api/v2/entries/en/'+encodeURIComponent(w));if(r.ok){const j=await r.json();const m=j?.[0]?.meanings?.[0];const d=m?.definitions?.[0]?.definition;if(d)return `(${m.partOfSpeech}) ${d}`}}catch(_){}try{const r=await fetch('https://en.wiktionary.org/api/rest_v1/page/definition/'+encodeURIComponent(w));if(r.ok){const j=await r.json();const d=j?.en?.[0]?.definitions?.[0]?.definition;if(d)return d.replace(/<[^>]+>/g,'').trim()}}catch(_){}return ''};
+    try{const t=wantFr?(await tryFr()||await tryEn()):(await tryEn()||await tryFr());if(t){H.defs[ck]=t;H.defs[w]=t;save();return t}}catch(_){}
+  }
+  try{const t=(await ai(`Define "${w}" in one clear sentence in ${wantFr?'French':'English'}.`,0,{bg:false,maxOut:120})).text;H.defs[ck]=t;save();return t}catch(e){return 'Definition unavailable right now.'}
+}
+
+function tip(w,t){
+  tipState={w,t,lang:(S.mind.wlang==='fr'||(S.mind.wlang!=='en'&&S.uiLang==='fr'))?'fr':'en'};
+  let o=$('hTip');if(!o){o=document.createElement('div');o.id='hTip';o.className='c';document.body.appendChild(o)}
+  o.innerHTML=`<div class="pillbar"><b>${esc(w)}</b><button class="b sm" style="margin:0" data-h="tipclose">✕</button></div><div class="m" style="margin-top:4px">${esc(t)}</div>${t!=='…'?`<div class="h-tip-actions"><button class="b sm pri" style="margin:0" data-h="tipword">${esc(tr('addToDb'))}</button><button class="b sm" style="margin:0" data-h="tipcard">${esc(tr('toFlashcard'))}</button></div>`:''}`;
+}
+
+async function autoCat(manual){
+  if(ct||!hasAI())return;const u=S.words.filter(x=>!x.cat).slice(0,20);
+  if(!u.length){if(manual)toast('All words already categorized');return}
+  ct=1;if(manual)toast('Categorizing '+u.length+' words…');
+  try{
+    const r=(await ai(`Put each word in ONE short category (e.g. Medical, Everyday, Academic, Tricky spelling, French, Mind & Emotion). Use how it came up (src), its spelling, and acc (accuracy %). JSON {"word":"Category"}. Words: ${JSON.stringify(u.map(x=>({w:x.word,src:x.src,acc:Math.round((x.r+x.w+x.c)/3)})))}`,1,{bg:false,maxOut:400})).data;
+    u.forEach(x=>x.cat=r[x.word]||'Everyday');save();if(manual)toast('Words categorized');
+    if(((sec=='mind'&&sub=='words')||sec=='plan')&&typeof renderBg==='function')renderBg();
+  }catch(e){if(manual)toast('Categorize failed: '+(e.message||e))}
+  ct=0;
+}
+
+async function stg(){
+  const H=h(),d=ld(),u={};
+  for(let i=0;i<7;i++)(H.st[addDays(d,-i)]||[]).forEach(x=>u[x.a]=(u[x.a]||0)+x.m);
+  if(!Object.keys(u).length)H.sg='Log a few days of app usage first.';
+  else try{H.sg=(await ai(`Weekly screen time by app (minutes): ${JSON.stringify(u)}. Suggest ONE realistic, specific goal to reduce it, under 20 words. Return only the goal.`,0,{bg:false,maxOut:100})).text}catch(e){H.sg='Could not suggest goal ('+(e.message||e)+').'}
+  save();if((sec=='plan'||(sec=='tracking'&&sub=='screentime'))&&typeof renderBg==='function')renderBg();
+}
+
+document.addEventListener('click',async e=>{
+  const c=e.target.closest('.wchip');
+  if(c&&wh){const w=c.textContent.replace('★','').trim().toLowerCase();tip(w,'…');tip(w,await def(w));return}
+  const t=e.target.closest('[data-h]');if(!t)return;
+  const a=t.dataset.h,H=h(),d=ld();
+  if(a=='tipclose'){const o=$('hTip');if(o)o.remove();return}
+  else if(a=='tipword'){addWord(tipState.w,tipState.lang,'Word Hunt',tipState.t);toast('Saved “'+tipState.w+'” to Word DB');const o=$('hTip');if(o)o.remove();return}
+  else if(a=='tipcard'){addCard(tipState.w,tipState.t||'Definition','Vocabulary');const nc=S.cards[S.cards.length-1];nc.program='General';nc.course='Vocabulary';nc.unit='Word Hunt';save();if(window.SFBus)SFBus.emit('cards:changed',{source:'wordhunt'});toast('Added “'+tipState.w+'” to Study → Vocabulary');const o=$('hTip');if(o)o.remove();return}
+  else if(a=='add'){const ti=val('hTitle').trim();if(!ti)return;S.plan.events.push({id:rid(),title:ti,cat:val('hCat')||'Personal',date:calSel,time:val('hTime')});save();if(window.SFBus)SFBus.emit('event:added',{title:ti});render()}
+  else if(a=='fav'){const w=H.wotd[d];if(w){w.fav=w.fav?0:1;save();render()}}
+  else if(a=='quiz')quiz();
+  else if(a=='wotd')wotd(1);
+  else if(a=='autocat')autoCat(1);
+  else if(a=='st'){const x=val('sA').trim(),m=+val('sM');if(x&&m>0){(H.st[d]=H.st[d]||[]).push({a:x,m});save();if(window.SFBus)SFBus.emit('screentime:logged',{app:x,m});render()}}
+  else if(a=='stx'){if(Array.isArray(H.st[d]))H.st[d].splice(+t.dataset.i,1);save();render()}
+  else if(a=='stg')stg();
+  else if(a=='sga'){S.plan.goals.push({id:rid(),title:H.sg,cat:'Personal',date:addDays(d,30),prog:0});H.sg='';save();if(window.SFBus)SFBus.emit('goal:updated',{});render()}
+  else if(a=='cptok'){const x=$('hStk');x.select();x.setSelectionRange(0,99999);try{navigator.clipboard.writeText(x.value)}catch(_){}try{document.execCommand('copy')}catch(_){}t.textContent='Copied ✓';toast('Secret token copied')}
+  else if(a=='sync'){H.roll=Math.min(11,Math.max(0,+val('hRoll')||0));localStorage.setItem('sf-surl',val('hUrl').trim());localStorage.setItem('sf-stok',val('hStk').trim());localStorage.setItem('sf-gpw',val('hGpw'));save();sync(1)}
+});
+
+function merge(a,b){
+  const n=a.t>=b.t?a:b,o=n===a?b:a,m=JSON.parse(JSON.stringify(n)),k=i=>i.id||JSON.stringify(i);
+  const U=(x,y)=>{x=x||[];const s=new Set(x.map(k));return x.concat((y||[]).filter(i=>!s.has(k(i))))};
+  const MMax=(x,y)=>{const r=Object.assign({},y||{});Object.entries(x||{}).forEach(([dk,v])=>{r[dk]=Math.max(+r[dk]||0,+v||0)});return r};
+  ['cards','words','books','docs','labs','sessions','models3d'].forEach(f=>m[f]=U(m[f],o[f]));
+  m.plan=m.plan||{};['events','goals','courses'].forEach(f=>m.plan[f]=U(m.plan[f],(o.plan||{})[f]));
+  m.mind=m.mind||{};const om=o.mind||{};
+  ['journal','wins','echoes','milestones'].forEach(f=>m.mind[f]=U(m.mind[f],om[f]));
+  const rsKey=r=>`${r.d}|${r.acc}|${r.wpm}|${r.cwpm}`;
+  const rsSeen=new Set((m.mind.readScores||[]).map(rsKey));
+  m.mind.readScores=(m.mind.readScores||[]).concat((om.readScores||[]).filter(r=>!rsSeen.has(rsKey(r))));
+  m.mind.badges=Object.assign({},om.badges,m.mind.badges);
+  m.mind.rev=MMax(m.mind.rev,om.rev);
+  m.mind.focus=MMax(m.mind.focus,om.focus);
+  m.brain=Object.assign({},o.brain||{},m.brain||{});
+  m.brain.policy=Object.assign({},(o.brain&&o.brain.policy)||{},(m.brain&&m.brain.policy)||{});
+  m.brain.proposals=U(m.brain.proposals,o.brain&&o.brain.proposals);
+  m.brain.appliedEvo=U(m.brain.appliedEvo,o.brain&&o.brain.appliedEvo);
+  const nh=m.hub||{},oh=o.hub||{};
+  m.hub=Object.assign({},oh,nh);
+  m.hub.defs=Object.assign({},oh.defs,nh.defs);
+  m.hub.pass=Object.assign({},oh.pass,nh.pass);
+  m.hub.matrixGoals=U(nh.matrixGoals,oh.matrixGoals);
+  m.hub.wotd=Object.assign({},oh.wotd);
+  Object.entries(nh.wotd||{}).forEach(([dk,v])=>{const prev=m.hub.wotd[dk];m.hub.wotd[dk]=Object.assign({},prev,v,{fav:(prev&&prev.fav)||(v&&v.fav)?1:0})});
+  const mst=Object.assign({},oh.st||{});
+  Object.entries(nh.st||{}).forEach(([dk,arr])=>{const prev=Array.isArray(mst[dk])?mst[dk]:[];const seen=new Set(prev.map(x=>`${x.a}|${x.m}`));mst[dk]=prev.concat((Array.isArray(arr)?arr:[]).filter(x=>!seen.has(`${x.a}|${x.m}`)))});
+  m.hub.st=mst;
+  return m;
+}
+
+async function rl(put,digest){
+  const payload={k:stk()};
+  if(put)payload.put=put;
+  if(digest)payload.digest=digest;
+  const r=await fetch(surl(),{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(payload)});
+  const j=await r.json();
+  if(j.err)throw new Error(j.err);
+  return j;
+}
+
+async function sync(manual){
+  if(busy)return;if(!surl()||!gpw()){sm='Add the web app link and passphrase first.';return render()}
+  let dirty=0;busy=1;
+  try{
+    sm='Syncing…';
+    const res=await rl();
+    const raw=res.data||res.raw||'';
+    if(raw&&raw.length>2){
+      const rm=JSON.parse(await decryptBackup(raw,gpw()));
+      dirty=rm.t>S.t;S=merge(S,rm);normState();
+      if(typeof persistHeavyToIdb==='function')await persistHeavyToIdb();
+      try{localStorage.setItem(K,buildCompactLsPayload())}catch(_){}
+    }
+    if(res.brief){SFBrain.applyBrief(res.brief);dirty=1;if(pend&&h().pass[ld()]){pend=false;setTimeout(()=>passage(),300)}}
+    await rl(await encryptBackup(JSON.stringify(S),gpw()),SFBrain.buildDigest());
+    lastSync=S.t;sm='Synced '+new Date().toLocaleTimeString();
+  }catch(e){lastSync=S.t;sm='Sync failed ('+(e.message||e)+')'}
+  busy=0;
+  if(manual)render();
+  else if(dirty&&typeof renderBg==='function')renderBg();
+}
+
+// ---- Desktop Electron Auto-Backup Bridge ----
+window.SFDesktopStatus=null;
+window.SFDesktopBackup=async function(force=false){
+  if(!/Electron/i.test(navigator.userAgent)||!/^(127\.0\.0\.1|localhost)$/.test(location.hostname))return null;
+  try{
+    const res=await fetch('/__desktop/backup',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({data:JSON.stringify(S),force:!!force})
+    });
+    if(!res.ok)return null;
+    const j=await res.json();
+    if(window.SFDesktopStatus&&j.file){
+      window.SFDesktopStatus.lastBackupFile=j.file;
+      window.SFDesktopStatus.lastBackupTs=j.ts||Date.now();
+    }
+    if(force&&j.saved){
+      toast('Saved backup: '+j.file);
+      if(sec==='settings'&&typeof renderBg==='function')renderBg();
+    }
+    return j;
+  }catch(_){return null}
+};
+if(/Electron/i.test(navigator.userAgent)&&/^(127\.0\.0\.1|localhost)$/.test(location.hostname)){
+  fetch('/__desktop/status').then(r=>r.ok?r.json():null).then(st=>{
+    if(st&&st.desktop){
+      window.SFDesktopStatus=st;
+      if(sec==='settings'&&typeof renderBg==='function')renderBg();
+    }
+  }).catch(()=>{});
+}
+
+// ---- PWA Install & Service Worker Manager ----
+let deferredPrompt=null;
+const isStandalone=()=>window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;
+window.SFApp={
+  isStandalone,
+  canPrompt:()=>!!deferredPrompt,
+  async install(){
+    if(!deferredPrompt)return false;
+    deferredPrompt.prompt();
+    const res=await deferredPrompt.userChoice;
+    deferredPrompt=null;
+    render();
+    return res&&res.outcome==='accepted';
+  }
+};
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;if(sec==='plan'||sec==='settings')renderBg()});
+window.addEventListener('appinstalled',()=>{deferredPrompt=null;toast('StudyForge installed as an app ✓');renderBg()});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-app="install"]');if(b)window.SFApp.install()});
+if('serviceWorker' in navigator&&/^https?:/.test(location.protocol)){
+  window.addEventListener('load',()=>{navigator.serviceWorker.register('./sw.js').catch(()=>{})});
+}
+
+// ---- Boot & Hash Routing ----
+const _r=render;
+render=function(preserveAll){_r(preserveAll);if(locked)return;if(pend&&(h().pass[ld()]||!surl())){pend=false;passage()}else if(sec=='journal'&&sub=='daily'){SFBrain.ensureSectionIAuto()}};
+window.renderBg=()=>render(true);
+
+calSel=ld();calYear=+calSel.slice(0,4);calMonth=+calSel.slice(5,7)-1;
+const hash=(location.hash||'').replace(/^#/,'').split('/');
+const validG=NAV.find(x=>x.id===hash[0]);
+if(validG){sec=validG.id;sub=(validG.subs.some(x=>x[0]===hash[1])?hash[1]:(validG.subs[0]?validG.subs[0][0]:''));openNavGrp=sec}
+else{sec='plan';sub='cal';openNavGrp='plan'}
+SFBrain.seedDefaultMatrixGoals();
+render();
+if(typeof hydrateHeavyFromIdb==='function')hydrateHeavyFromIdb();
+
+document.addEventListener('click',function(ev){
+  const el=ev.target.closest('[data-act]');
+  if(!el)return;
+  if(el.getAttribute('data-act')==='goHome'){ev.preventDefault();setRoute('plan','cal')}
+},true);
+
+window.addEventListener('DOMContentLoaded',function(){SFBrain.ensureSectionIAuto()});
+setInterval(()=>{if(surl()&&gpw()&&S.t>lastSync&&!document.hidden)sync()},45000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&surl()&&gpw())sync()});
+if(surl()&&gpw())setTimeout(sync,2500);
+})();
