@@ -84,9 +84,22 @@ function normState(){
   S.mind.wins=Array.isArray(S.mind.wins)?S.mind.wins:[];
   S.mind.badges=S.mind.badges||{};
   S.brain=Object.assign({policy:{},brief:null,proposals:[],appliedEvo:[]},S.brain||{});
-  S.brain.policy=Object.assign({spacingMod:1.0,wordHuntPlant:2,defaultFocusMin:25,eyeSpeed:1.0,promptRules:''},S.brain.policy||{});
+  S.brain.policy=Object.assign({spacingMod:1.0,wordHuntPlant:2,defaultFocusMin:25,eyeSpeed:1.0,dailyProblemGoal:3,promptRules:''},S.brain.policy||{});
+  S.brain.policy.dailyProblemGoal=Math.max(1,Math.min(15,+S.brain.policy.dailyProblemGoal||3));
   S.brain.proposals=Array.isArray(S.brain.proposals)?S.brain.proposals:[];
   S.brain.appliedEvo=Array.isArray(S.brain.appliedEvo)?S.brain.appliedEvo:[];
+  // Adaptive Khan-aligned Problems & Code Sandbox state
+  S.problems=Object.assign({activeTrack:'math',activeUnit:'all',intertwine:false,tracks:{},daily:{},customQueue:[],seenIds:[],hist:[]},S.problems||{});
+  S.problems.tracks=S.problems.tracks&&typeof S.problems.tracks==='object'?S.problems.tracks:{};
+  ['math','chem','phys','mcat','code'].forEach(tk=>{
+    const prev=S.problems.tracks[tk]||{};
+    S.problems.tracks[tk]=Object.assign({lvl:1,rating:1000,streak:0,solved:0,attempted:0,weakUnits:[]},prev);
+    S.problems.tracks[tk].weakUnits=Array.isArray(S.problems.tracks[tk].weakUnits)?S.problems.tracks[tk].weakUnits:[];
+  });
+  S.problems.daily=S.problems.daily&&typeof S.problems.daily==='object'?S.problems.daily:{};
+  S.problems.customQueue=Array.isArray(S.problems.customQueue)?S.problems.customQueue:[];
+  S.problems.seenIds=Array.isArray(S.problems.seenIds)?S.problems.seenIds:[];
+  S.problems.hist=Array.isArray(S.problems.hist)?S.problems.hist:[];
   S.uiLang=(S.uiLang=='fr')?'fr':'en';
   S.cards.forEach(c=>{c.program=c.program||'General';c.course=c.course||c.deck||'General';c.unit=c.unit||'Unit 1';c.lapses=c.lapses||0;c.leech=!!c.leech;c.confHist=Array.isArray(c.confHist)?c.confHist:[]});
   S.books.forEach(b=>{b.page=+b.page||0;b.pages=+b.pages||0;b.log=Array.isArray(b.log)?b.log:[];b.st=b.st||(b.fin?'done':'read')});
@@ -117,6 +130,7 @@ function persistHeavyToIdb(){
   return tput('__sf_heavy',{
     journal:(S.mind&&S.mind.journal)||[],
     sessions:S.sessions||[],
+    probHist:(S.problems&&S.problems.hist)||[],
     pass:(S.hub&&S.hub.pass)||{},
     defs:(S.hub&&S.hub.defs)||{},
     brief:(S.brain&&S.brain.brief)||null,
@@ -148,6 +162,9 @@ const buildCompactLsPayload=()=>{
   }
   if(Array.isArray(clone.sessions)&&clone.sessions.length>60){
     clone.sessions=clone.sessions.slice(-60);
+  }
+  if(S.problems&&Array.isArray(S.problems.hist)&&S.problems.hist.length>60){
+    clone.problems=Object.assign({},S.problems,{hist:S.problems.hist.slice(-60)});
   }
   if(S.brain){
     const B=Object.assign({},S.brain);
@@ -181,6 +198,14 @@ async function hydrateHeavyFromIdb(){
       const seen=new Set(cur.map(sKey));
       const merged=hv.sessions.filter(x=>x&&!seen.has(sKey(x))).concat(cur);
       if(merged.length!==cur.length){S.sessions=merged;changed=true}
+    }
+    if(Array.isArray(hv.probHist)&&hv.probHist.length&&S.problems){
+      const cur=S.problems.hist||[];
+      const pKey=x=>`${x.ts||0}|${x.id||''}|${x.ok?1:0}`;
+      const seen=new Set(cur.map(pKey));
+      const merged=hv.probHist.filter(x=>x&&!seen.has(pKey(x))).concat(cur);
+      merged.sort((a,b)=>(+a.ts||0)-(+b.ts||0));
+      if(merged.length!==cur.length){S.problems.hist=merged;changed=true}
     }
     if(hv.brief&&(!S.brain.brief||String(hv.brief.d||'')>String(S.brain.brief.d||''))){
       S.brain.brief=hv.brief;changed=true;

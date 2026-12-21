@@ -185,6 +185,7 @@ function renderTodayHomeView(v) {
           <button class="b sm" style="margin:0" data-a="navgo" data-g="read" data-s="${signals.primaryBook ? 'books' : 'reader'}">${signals.primaryBook ? 'Log Pages' : 'Open Reader'}</button>
         </div>
         <div class="sf-quick-row">
+          <button class="b sm" data-a="navgo" data-g="study" data-s="problems">Problems (${signals.probToday||0}/${signals.probGoal||3})</button>
           <button class="b sm" data-a="navgo" data-g="mind" data-s="words">Words (${signals.dueWords.length})</button>
           <button class="b sm" data-a="navgo" data-g="study" data-s="labs">Labs</button>
           <button class="b sm" data-a="navgo" data-g="study" data-s="anat">3D Models</button>

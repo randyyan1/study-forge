@@ -541,6 +541,7 @@ const ACTIONS={
     P.wordHuntPlant=Math.max(1,Math.min(4,Math.round(+val('bpPlant')||2)));
     P.defaultFocusMin=Math.max(5,Math.min(90,Math.round(+val('bpFocus')||25)));
     P.eyeSpeed=Math.max(0.5,Math.min(2.4,+val('bpEye')||1));
+    if($('bpProb'))P.dailyProblemGoal=Math.max(1,Math.min(15,Math.round(+val('bpProb')||3)));
     eyeSpeed=P.eyeSpeed;
     P.promptRules=val('bpRules').trim().slice(0,500);
     save();toast('Adaptive policy saved');render();
@@ -636,10 +637,10 @@ document.addEventListener('pointerup',()=>{if(!wdrag)return;wdrag=false;wordComm
 // Eye Training, Reader & Anki Add Card keyboard shortcuts
 document.addEventListener('keydown',e=>{
   if(sec==='read'&&cd&&typeof touchReaderActivity==='function')touchReaderActivity();
-  if(sec==='study'&&sub==='add'&&e.target.id==='f'&&(e.metaKey||e.ctrlKey)&&e.shiftKey&&(e.key==='c'||e.key==='C')){
+  if(sec==='study'&&sub==='lib'&&libTab==='add'&&e.target.id==='f'&&(e.metaKey||e.ctrlKey)&&e.shiftKey&&(e.key==='c'||e.key==='C')){
     e.preventDefault();ACTIONS.clozewrap();return;
   }
-  if(sec==='study'&&sub==='add'&&(e.target.id==='f'||e.target.id==='b')&&(e.metaKey||e.ctrlKey)&&e.key==='Enter'){
+  if(sec==='study'&&sub==='lib'&&libTab==='add'&&(e.target.id==='f'||e.target.id==='b')&&(e.metaKey||e.ctrlKey)&&e.key==='Enter'){
     e.preventDefault();ACTIONS.add();return;
   }
   if(e.code=='Space'&&sec=='mind'&&sub=='eye'&&eyeRunning&&eyeMode=='peripheral'){e.preventDefault();if(performance.now()<=eyeFlashUntil&&!eyeFlashHit){eyeHits++;eyeFlashHit=true;eyeFlashUntil=0}return}

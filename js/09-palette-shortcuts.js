@@ -11,8 +11,22 @@
     items.push(
       {group:'Quick Capture',label:'+ Quick Capture: Matrix Task',hint:'⌘⇧F',run:()=>openQC('matrix')},
       {group:'Quick Capture',label:'+ Quick Capture: Flashcard',hint:'⌘⇧F',run:()=>openQC('card')},
-      {group:'Quick Capture',label:'+ Quick Capture: Journal Note',hint:'⌘⇧F',run:()=>openQC('journal')}
+      {group:'Quick Capture',label:'+ Quick Capture: Journal Note',hint:'⌘⇧F',run:()=>openQC('journal')},
+      {group:'Cards & Notes',label:'Cards & Notes: Add Card',hint:'Tab',run:()=>{libTab='add';setRoute('study','lib')}}
     );
+
+    // Problems tracks (Khan Academy adaptive practice + Code)
+    if(window.SFProblems&&SFProblems.KHAN_TRACKS){
+      SFProblems.TRACK_ORDER.forEach(tk=>{
+        const meta=SFProblems.KHAN_TRACKS[tk];
+        items.push({
+          group:'Problems',
+          label:`Problems: ${meta.label}`,
+          hint:'Practice',
+          run:()=>{SFProblems.selectTrack(tk,'all');setRoute('study','problems')}
+        });
+      });
+    }
 
     // Core navigation routes
     NAV.forEach(g=>{

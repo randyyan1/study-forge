@@ -240,7 +240,7 @@ const I18N={
   en:{
     hub:'Home',today:'Today',matrix:'Decision Matrix',calendar:'Calendar',
     study:'Study',tracking:'Tracking',read:'Reading',journal:'Journal',mind:'Mind',plan:'Plan & Goals',settings:'Settings',
-    review:'Flashcard Review',qm:'Quiz & Match',add:'Add Card',anat:'3D Models',labs:'Labs',lib:'Library & Import',
+    review:'Flashcard Review',problems:'Problems',qm:'Quiz & Match',add:'Add Card',anat:'3D Models',labs:'Labs',lib:'Cards & Notes',
     goals:'Goals',wins:'Deliberate Record',screentime:'Screen Time',consistency:'Consistency & Streaks',
     reader:'Reader',books:'Book Log',write:'Write & Paper Upload',daily:'Section I · Daily Prompts & Literature',recaps:'Recaps & Echoes',
     words:'Word Database (Anki)',wordhunt:'Word Hunt',coach:'Speak & Read Coach',eye:'Eye Training',focus:'Focus & Memory',
@@ -270,7 +270,7 @@ const I18N={
   fr:{
     hub:'Accueil',today:'Aujourd’hui',matrix:'Matrice',calendar:'Calendrier',
     study:'Études',tracking:'Suivi',read:'Lecture',journal:'Journal',mind:'Esprit',plan:'Plan et objectifs',settings:'Paramètres',
-    review:'Révision',qm:'Quiz et association',add:'Ajouter',anat:'Modèles 3D',labs:'Labos',lib:'Bibliothèque',
+    review:'Révision',problems:'Problèmes',qm:'Quiz et association',add:'Ajouter',anat:'Modèles 3D',labs:'Labos',lib:'Cartes et notes',
     goals:'Objectifs',wins:'Carnet de progrès',screentime:'Temps d’écran',consistency:'Régularité et séries',
     reader:'Lecteur',books:'Carnet de lecture',write:'Écrire et photo papier',daily:'Section I · Textes et littérature',recaps:'Bilans et échos',
     words:'Base de mots (Anki)',wordhunt:'Chasse aux mots',coach:'Coach oral et lecture',eye:'Entraînement visuel',focus:'Focus et mémoire',

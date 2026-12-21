@@ -130,6 +130,28 @@ function merge(a,b){
   m.brain.policy=Object.assign({},(o.brain&&o.brain.policy)||{},(m.brain&&m.brain.policy)||{});
   m.brain.proposals=U(m.brain.proposals,o.brain&&o.brain.proposals);
   m.brain.appliedEvo=U(m.brain.appliedEvo,o.brain&&o.brain.appliedEvo);
+  const np=m.problems||{}, op=o.problems||{};
+  m.problems=Object.assign({activeTrack:'math',activeUnit:'all',intertwine:false,tracks:{},daily:{},customQueue:[],seenIds:[],hist:[]},op,np);
+  m.problems.daily=MMax(np.daily,op.daily);
+  m.problems.customQueue=U(np.customQueue,op.customQueue);
+  m.problems.seenIds=[...new Set((np.seenIds||[]).concat(op.seenIds||[]))].slice(-120);
+  const phKey=x=>`${x.ts||0}|${x.id||''}|${x.ok?1:0}`;
+  const phSeen=new Set((np.hist||[]).map(phKey));
+  m.problems.hist=(np.hist||[]).concat((op.hist||[]).filter(x=>x&&!phSeen.has(phKey(x))));
+  m.problems.tracks={};
+  ['math','chem','phys','mcat','code'].forEach(tk=>{
+    const a1=(np.tracks&&np.tracks[tk])||{lvl:1,rating:1000,streak:0,solved:0,attempted:0,weakUnits:[]};
+    const b1=(op.tracks&&op.tracks[tk])||{lvl:1,rating:1000,streak:0,solved:0,attempted:0,weakUnits:[]};
+    const pickTop=(+a1.rating||1000)>=(+b1.rating||1000)?a1:b1;
+    m.problems.tracks[tk]={
+      lvl:Math.max(+a1.lvl||1,+b1.lvl||1),
+      rating:Math.max(+a1.rating||1000,+b1.rating||1000),
+      streak:Math.max(+a1.streak||0,+b1.streak||0),
+      solved:Math.max(+a1.solved||0,+b1.solved||0),
+      attempted:Math.max(+a1.attempted||0,+b1.attempted||0),
+      weakUnits:Array.isArray(pickTop.weakUnits)?pickTop.weakUnits.slice(0,8):[]
+    };
+  });
   const nh=m.hub||{},oh=o.hub||{};
   m.hub=Object.assign({},oh,nh);
   m.hub.defs=Object.assign({},oh.defs,nh.defs);

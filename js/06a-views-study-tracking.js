@@ -203,63 +203,66 @@ function renderStudy(v){
     }
     return;
   }
-  if(sub=='add'){
-    const crsOpts=[...new Set([...(S.plan.courses||[]).map(c=>c.name).filter(Boolean),...courseList()])];
-    const deckOpts=[...new Set([...decks(),...(S.plan.courses||[]).map(c=>c.name).filter(Boolean)])];
-    const defDeck=deck!=='All'?deck:(fCourse!=='All'?fCourse:'');
-    v.innerHTML=`<div class="sf-compact">
-      <div class="c">
-        <div class="pillbar" style="margin-bottom:12px">
-          <h2>Add Card</h2>
-          <div class="sf-actions-tight">
-            <button class="b sm${addTagsOpen?' pri':''}" data-a="togaddtags">Tags ${addTagsOpen?'▴':'▾'}</button>
-            <button class="b sm${addAiOpen?' pri':''}" data-a="togaddai">From Passage ${addAiOpen?'▴':'▾'}</button>
-          </div>
-        </div>
-        <label class="m"><b>Deck</b>
-          <input id="d" list="deckList" placeholder="General (or type a new deck name)" value="${esc(defDeck)}">
-          <datalist id="deckList">${deckOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
-        </label>
-        ${addTagsOpen?`<div class="grid-3 sf-gap-6" style="margin-bottom:4px">
-          <input id="progIn" placeholder="Program (e.g. BScN)" value="${esc(fProg!='All'?fProg:'')}">
-          <input id="crsIn" list="crsList" placeholder="Course / Year" value="${esc(fCourse!='All'?fCourse:'')}">
-          <datalist id="crsList">${crsOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
-          <input id="unitIn" placeholder="Week / Unit" value="${esc(fUnit!='All'?fUnit:'')}">
-        </div>`:''}
-        ${addAiOpen?`<div class="card-edit-box" style="margin:6px 0 12px">
-          <label class="m"><b>Paste a passage to generate 5 flashcards</b>
-            <textarea id="p" style="min-height:76px" placeholder="Paste lecture notes or textbook text…"></textarea>
-          </label>
-          <button class="b pri sm" data-a="gen"${!hasAI()||genBusy?' disabled':''}>${genBusy?'Generating…':'Generate 5 Cards'}</button>
-        </div>`:''}
-        <div class="pillbar" style="margin-bottom:2px">
-          <span class="m"><b>Front</b></span>
-          <button class="b sm" type="button" style="margin:0;min-height:28px;padding:2px 9px;font-size:12px" data-a="clozewrap" title="Wrap selection as {{c1::...}} (Ctrl+Shift+C)">[...] Cloze</button>
-        </div>
-        <textarea id="f" style="min-height:84px" placeholder="Question, prompt, or {{c1::cloze blank}}…"></textarea>
-        <label class="m"><b>Back / Rationale</b> <span style="font-weight:400">(optional for Cloze cards)</span>
-          <textarea id="b" style="min-height:80px" placeholder="Answer, mechanism, or extra notes…"></textarea>
-        </label>
-        <div class="pillbar" style="margin-top:8px">
-          <div class="sf-actions-tight">
-            <button class="b pri" data-a="add">Add Card</button>
-            <span class="m" style="font-size:12.5px">⌘/Ctrl + Enter</span>
-          </div>
-          <button class="b sm" style="margin:0" data-a="libimport">Import Cards &amp; Notes →</button>
-        </div>
-        ${addMsg?`<div class="m" style="margin-top:10px">${esc(addMsg)}</div>`:''}
-      </div>
-    </div>`;
-    return;
+  if(sub=='problems'){
+    if(window.SFProblems){SFProblems.render(v);return}
   }
   if(sub=='lib'){
     const crsOpts=[...new Set([...(S.plan.courses||[]).map(c=>c.name).filter(Boolean),...courseList()])];
     const deckOpts=[...new Set([...decks(),...(S.plan.courses||[]).map(c=>c.name).filter(Boolean)])];
     const tabsBar=`<div class="settings-tabs" role="tablist">
-      <button class="b sm${libTab==='cards'?' pri':''}" role="tab" data-a="libtab" data-v="cards">Cards (${S.cards.length})</button>
-      <button class="b sm${libTab==='import'?' pri':''}" role="tab" data-a="libtab" data-v="import">Import Cards</button>
-      <button class="b sm${libTab==='notes'?' pri':''}" role="tab" data-a="libtab" data-v="notes">Notes &amp; Links (${S.docs.length})</button>
+      <button class="b sm${libTab==='cards'?' pri':''}" role="tab" data-a="libtab" data-v="cards">Browse (${S.cards.length})</button>
+      <button class="b sm${libTab==='add'?' pri':''}" role="tab" data-a="libtab" data-v="add">Add Card</button>
+      <button class="b sm${libTab==='import'?' pri':''}" role="tab" data-a="libtab" data-v="import">Import</button>
+      <button class="b sm${libTab==='notes'?' pri':''}" role="tab" data-a="libtab" data-v="notes">Notes (${S.docs.length})</button>
     </div>`;
+
+    if(libTab==='add'){
+      const defDeck=deck!=='All'?deck:(fCourse!=='All'?fCourse:'');
+      v.innerHTML=`<div class="sf-compact">${tabsBar}
+        <div class="c">
+          <div class="pillbar" style="margin-bottom:12px">
+            <h2>Add Card</h2>
+            <div class="sf-actions-tight">
+              <button class="b sm${addTagsOpen?' pri':''}" data-a="togaddtags">Tags ${addTagsOpen?'▴':'▾'}</button>
+              <button class="b sm${addAiOpen?' pri':''}" data-a="togaddai">From Passage ${addAiOpen?'▴':'▾'}</button>
+            </div>
+          </div>
+          <label class="m"><b>Deck</b>
+            <input id="d" list="deckList" placeholder="General (or type a new deck name)" value="${esc(defDeck)}">
+            <datalist id="deckList">${deckOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+          </label>
+          ${addTagsOpen?`<div class="grid-3 sf-gap-6" style="margin-bottom:4px">
+            <input id="progIn" placeholder="Program (e.g. BScN)" value="${esc(fProg!='All'?fProg:'')}">
+            <input id="crsIn" list="crsList" placeholder="Course / Year" value="${esc(fCourse!='All'?fCourse:'')}">
+            <datalist id="crsList">${crsOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+            <input id="unitIn" placeholder="Week / Unit" value="${esc(fUnit!='All'?fUnit:'')}">
+          </div>`:''}
+          ${addAiOpen?`<div class="card-edit-box" style="margin:6px 0 12px">
+            <label class="m"><b>Paste a passage to generate 5 flashcards</b>
+              <textarea id="p" style="min-height:76px" placeholder="Paste lecture notes or textbook text…"></textarea>
+            </label>
+            <button class="b pri sm" data-a="gen"${!hasAI()||genBusy?' disabled':''}>${genBusy?'Generating…':'Generate 5 Cards'}</button>
+          </div>`:''}
+          <div class="pillbar" style="margin-bottom:2px">
+            <span class="m"><b>Front</b></span>
+            <button class="b sm" type="button" style="margin:0;min-height:28px;padding:2px 9px;font-size:12px" data-a="clozewrap" title="Wrap selection as {{c1::...}} (Ctrl+Shift+C)">[...] Cloze</button>
+          </div>
+          <textarea id="f" style="min-height:84px" placeholder="Question, prompt, or {{c1::cloze blank}}…"></textarea>
+          <label class="m"><b>Back / Rationale</b> <span style="font-weight:400">(optional for Cloze cards)</span>
+            <textarea id="b" style="min-height:80px" placeholder="Answer, mechanism, or extra notes…"></textarea>
+          </label>
+          <div class="pillbar" style="margin-top:8px">
+            <div class="sf-actions-tight">
+              <button class="b pri" data-a="add">Add Card</button>
+              <span class="m" style="font-size:12.5px">⌘/Ctrl + Enter</span>
+            </div>
+            <button class="b sm" style="margin:0" data-a="libtab" data-v="import">Import CSV →</button>
+          </div>
+          ${addMsg?`<div class="m" style="margin-top:10px">${esc(addMsg)}</div>`:''}
+        </div>
+      </div>`;
+      return;
+    }
 
     if(libTab==='import'){
       v.innerHTML=`<div class="sf-narrow">${tabsBar}
@@ -337,7 +340,7 @@ function renderStudy(v){
           <input id="libSearch" placeholder="Search front, back, or deck…" value="${esc(libQuery)}" style="margin:0;flex:1;min-width:160px">
           <button class="b sm${studyFilterOpen||hasActiveFilter?' pri':''}" data-a="togstudyfilt">Filter${hasActiveFilter?' ●':''} ${studyFilterOpen?'▴':'▾'}</button>
         </div>
-        <button class="b pri sm" style="margin:0" data-a="navgo" data-g="study" data-s="add">+ Add Card</button>
+        <button class="b pri sm" style="margin:0" data-a="libtab" data-v="add">+ Add Card</button>
       </div>
       ${studyFilterOpen?hierBarHTML():''}
       <div class="c">

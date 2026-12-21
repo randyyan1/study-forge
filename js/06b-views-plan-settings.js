@@ -110,8 +110,8 @@ function renderSettings(v){
           <button class="b sm${S.uiLang=='fr'?' pri':''}" data-a="setlang" data-v="fr">Français (FR)</button>
         </div>
         <div class="app-mode-box">
-          <b>MacBook / Standalone App</b>
-          <div class="m" style="margin-top:4px">${window.SFApp&&window.SFApp.isStandalone()?'Running in standalone app mode ✓':dk&&dk.desktop?'Running in StudyForge Desktop (Electron) ✓':'Tip: Safari → File → Add to Dock, or run the Electron wrapper in desktop/.'}</div>
+          <b>iPad &amp; MacBook Standalone App</b>
+          <div class="m" style="margin-top:4px">${window.SFApp&&window.SFApp.isStandalone()?'Running in standalone app mode ✓':dk&&dk.desktop?'Running in StudyForge Desktop (Electron) ✓':'Install on iPad in 3 steps:<br>1. Open StudyForge in <b>Safari</b> on iPad (same Wi-Fi LAN link or your GitHub Pages HTTPS link).<br>2. Tap <b>Share → Add to Home Screen</b>.<br>3. Launch from the Home Screen for full-screen, offline-ready study.'}</div>
           ${window.SFApp&&window.SFApp.canPrompt()?'<button class="b pri sm" style="margin-top:8px" data-app="install">Install StudyForge App</button>':''}
         </div>
         <div class="m" style="margin-top:10px">
@@ -255,6 +255,7 @@ function renderSettings(v){
           <label class="m"><b>Word Hunt Planted Words (1–4)</b><input id="bpPlant" type="number" min="1" max="4" value="${P.wordHuntPlant??2}"></label>
           <label class="m"><b>Default Focus Sprint (min)</b><input id="bpFocus" type="number" min="5" max="90" value="${P.defaultFocusMin??25}"></label>
           <label class="m"><b>Eye Training Speed (0.5–2.4)</b><input id="bpEye" type="number" step="0.1" min="0.5" max="2.4" value="${P.eyeSpeed??1.0}"></label>
+          <label class="m"><b>Daily Problem Target (1–15)</b><input id="bpProb" type="number" min="1" max="15" value="${P.dailyProblemGoal??3}"></label>
         </div>
         <label class="m"><b>Adaptive Prompt Guidance</b><textarea id="bpRules" style="min-height:80px" placeholder="Optional instruction woven into AI prompts…">${esc(P.promptRules||'')}</textarea></label>
         <button class="b pri sm" data-a="bpsave">Save Policy</button>

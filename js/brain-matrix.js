@@ -155,6 +155,9 @@ window.SFBrain = (() => {
 
     const focusToday = ((S.mind && S.mind.focus) || {})[today()] || 0;
     const revToday = ((S.mind && S.mind.rev) || {})[today()] || 0;
+    const probSum = (window.SFProblems && SFProblems.getSummary)
+      ? SFProblems.getSummary()
+      : { today: 0, goal: +(S.brain && S.brain.policy && S.brain.policy.dailyProblemGoal) || 3, remaining: 3, weak: [], summary: '0/3 solved today' };
 
     const courses = (S.plan && S.plan.courses) || [];
     const courseGaps = courses.map(c => {
@@ -206,6 +209,11 @@ window.SFBrain = (() => {
       dueEchoes,
       focusToday,
       revToday,
+      probToday: probSum.today,
+      probGoal: probSum.goal,
+      probRemaining: probSum.remaining,
+      probWeak: probSum.weak,
+      probSummary: probSum.summary,
       courseGaps,
       stalledGoals,
       stToday,
@@ -319,6 +327,31 @@ window.SFBrain = (() => {
         detail: `${g0.prog || 0}% complete · ${g0.cat || 'Goal'}`,
         cta: 'Update Goal',
         action: { type: 'route', g: 'tracking', s: 'goals' }
+      });
+    }
+
+    if (sig.probWeak && sig.probWeak.length) {
+      const pw = sig.probWeak[0];
+      quads.schedule.push({
+        id: 'auto-prob-weak-' + pw.track,
+        auto: true,
+        source: 'Problems ↔ Brain',
+        title: `Remediate ${pw.label}: ${pw.unit}`,
+        detail: `Level ${pw.lvl} adaptive Khan practice to clear weak unit`,
+        cta: 'Practice',
+        action: { type: 'problemPractice', track: pw.track, unit: pw.unit }
+      });
+    }
+
+    if (sig.probRemaining > 0) {
+      quads.quick.push({
+        id: 'auto-prob-daily',
+        auto: true,
+        source: 'Problems',
+        title: `Solve ${sig.probRemaining} problem${sig.probRemaining === 1 ? '' : 's'} today`,
+        detail: sig.probSummary,
+        cta: 'Open Problems',
+        action: { type: 'route', g: 'study', s: 'problems' }
       });
     }
 
@@ -505,6 +538,13 @@ window.SFBrain = (() => {
         return;
       }
     }
+    if (action.type === 'problemPractice') {
+      if (window.SFProblems && SFProblems.selectTrack) {
+        SFProblems.selectTrack(action.track || 'math', action.unit || 'all');
+      }
+      setRoute('study', 'problems');
+      return;
+    }
     if (action.type === 'route') {
       setRoute(action.g, action.s || '');
     }
@@ -554,6 +594,7 @@ window.SFBrain = (() => {
         leeches: (S.cards || []).filter(c => c.leech || (c.lapses || 0) >= 4).slice(0, 8).map(c => c.front),
         weakWords: (S.words || []).filter(w => w.lvl <= 2).slice(0, 15).map(w => ({ w: w.word, lang: w.lang }))
       },
+      problemPractice: (window.SFProblems && SFProblems.getSummary) ? SFProblems.getSummary() : null,
       deliberateRecord: (S.mind.wins || []).slice(-5).map(w => ({ d: w.d, txt: w.txt })),
       milestonesReached: Object.keys(S.mind.badges || {})
     };
@@ -601,6 +642,11 @@ window.SFBrain = (() => {
     if (lit.length) S.mind.brec = { d, items: lit };
     if (Array.isArray(brief.targetWords)) {
       brief.targetWords.slice(0, 5).forEach(tw => { if (tw && tw.word) addWord(tw.word, tw.lang || 'en', 'Adaptive Brain', tw.why || ''); });
+    }
+    if (Array.isArray(brief.seedProblems) && window.SFProblems && SFProblems.queueCustomProblem) {
+      brief.seedProblems.slice(0, 3).forEach(sp => {
+        try { SFProblems.queueCustomProblem(sp); } catch (_) {}
+      });
     }
     const seenP = new Set((S.brain.proposals || []).map(x => x.title + '|' + (x.code || '')));
     if (brief.policyPatch && typeof brief.policyPatch === 'object') {
@@ -686,7 +732,7 @@ Return ONLY valid JSON:
   }
 
   // React to cross-section events quietly so Brain metadata stays current
-  ['book:updated','journal:saved','cards:changed','words:changed','lab:added','lab:completed','focus:completed','coach:graded','event:added','goal:updated','grade:updated','screentime:logged'].forEach(ev => {
+  ['book:updated','journal:saved','cards:changed','words:changed','lab:added','lab:completed','focus:completed','coach:graded','event:added','goal:updated','grade:updated','screentime:logged','problem:solved'].forEach(ev => {
     SFBus.on(ev, () => { autoNightDone = ''; });
   });
 
