@@ -1,5 +1,5 @@
-// ==================== THREE.JS r128 MULTI-MODEL 3D ENGINE (ANATOMY, CHEMISTRY, PHYSICS, CLAY MORPH, CUSTOM GLB) ====================
-let t3={ren:null,sc:null,cam:null,ctl:null,raf:null,clk:null,ro:null,layers:{},click:[],sel:null,prevE:0,clips:[],dvtEmb:null,dvtCurve:null,heart:null,chemGrp:null,physGrp:null,customGrp:null,root:null,t:0,bodyMeshes:[],morphCache:[]};
+// ==================== THREE.JS r128 MULTI-MODEL 3D ENGINE (ANATOMY, CHEMISTRY, PHYSICS, ENGINEERING, CLAY MORPH, CUSTOM GLB) ====================
+let t3={ren:null,sc:null,cam:null,ctl:null,raf:null,clk:null,ro:null,layers:{},click:[],sel:null,prevE:0,clips:[],dvtEmb:null,dvtCurve:null,heart:null,chemGrp:null,physGrp:null,engGrp:null,customGrp:null,root:null,t:0,bodyMeshes:[],morphCache:[]};
 
 function dispose3DObject(obj){
   if(!obj)return;
@@ -18,7 +18,7 @@ function unmount3D(){
   if(t3.sc){dispose3DObject(t3.sc)}
   if(t3.ctl&&typeof t3.ctl.dispose==='function'){try{t3.ctl.dispose()}catch(_){}}
   if(t3.ren){try{t3.ren.dispose()}catch(_){}t3.ren=null}
-  t3.sc=null;t3.ctl=null;t3.root=null;t3.chemGrp=null;t3.physGrp=null;t3.customGrp=null;t3.sel=null;t3.morphCache=[];
+  t3.sc=null;t3.ctl=null;t3.root=null;t3.chemGrp=null;t3.physGrp=null;t3.engGrp=null;t3.customGrp=null;t3.sel=null;t3.morphCache=[];
 }
 function mount3D(box){
   if(!box)return;
@@ -207,6 +207,86 @@ function buildPhysicsScene(){
   t3.sc.add(t3.physGrp);
 }
 
+function buildEngScene(){
+  if(!t3.sc)return;
+  if(t3.engGrp){dispose3DObject(t3.engGrp);t3.sc.remove(t3.engGrp);t3.engGrp=null}
+  t3.engGrp=new THREE.Group();
+  t3.engGrp.userData.click=[];
+  const grid=new THREE.GridHelper(3.6,14,0x334155,0x1e293b);
+  grid.position.y=-1.05;
+  t3.engGrp.add(grid);
+
+  const subM=(typeof engSubModel!=='undefined'?engSubModel:'rocket');
+  const addE=(mesh,name,info)=>{mesh.userData.anatName=name;mesh.userData.anatInfo=info;t3.engGrp.add(mesh);t3.engGrp.userData.click.push(mesh);return mesh};
+
+  if(subM==='car'){
+    const body=addE(new THREE.Mesh(new THREE.BoxGeometry(1.9,0.34,0.86),new THREE.MeshStandardMaterial({color:0x145343,roughness:0.35,metalness:0.4})),'Monocoque Body','Low-drag aluminum/CFRP chassis body with crumple zones.');
+    body.position.set(0,-0.45,0);
+    const cabin=addE(new THREE.Mesh(new THREE.BoxGeometry(0.95,0.32,0.74),new THREE.MeshStandardMaterial({color:0x38bdf8,roughness:0.2,transparent:true,opacity:0.75})),'Safety Cell Canopy','Tempered canopy glass + roll-cage frame.');
+    cabin.position.set(-0.08,-0.16,0);
+    const bat=addE(new THREE.Mesh(new THREE.BoxGeometry(1.25,0.12,0.68),new THREE.MeshStandardMaterial({color:0xf59e0b,roughness:0.4,metalness:0.5})),'Floor Battery Pack','Low-CG structural lithium pack (800V architecture).');
+    bat.position.set(0,-0.62,0);
+    const wheels=[];
+    [[-0.62,-0.68,0.48],[0.62,-0.68,0.48],[-0.62,-0.68,-0.48],[0.62,-0.68,-0.48]].forEach(([x,y,z])=>{
+      const w=addE(new THREE.Mesh(new THREE.CylinderGeometry(0.24,0.24,0.14,20),new THREE.MeshStandardMaterial({color:0x1e293b,roughness:0.7})),'Wheel Assembly','τ_wheel = τ_motor · gear_ratio.');
+      w.rotation.x=Math.PI/2;w.position.set(x,y,z);wheels.push(w);
+    });
+    t3.engGrp.userData.wheels=wheels;
+  }else if(subM==='truss'){
+    const matBeam=new THREE.MeshStandardMaterial({color:0x94a3b8,roughness:0.35,metalness:0.7});
+    const matNode=new THREE.MeshStandardMaterial({color:0xf59e0b,roughness:0.3});
+    const topB=addE(new THREE.Mesh(new THREE.BoxGeometry(2.6,0.08,0.5),matBeam),'Top Compression Chord','Carries axial compressive stress along bridge deck.');
+    topB.position.set(0,0.45,0);
+    const botB=addE(new THREE.Mesh(new THREE.BoxGeometry(3.0,0.09,0.56),matBeam),'Bottom Tension Chord','Resists bottom-fiber flexural tension.');
+    botB.position.set(0,-0.45,0);
+    [-1.2,-0.6,0,0.6,1.2].forEach(x=>{
+      const j=addE(new THREE.Mesh(new THREE.SphereGeometry(0.08,14,14),matNode),'Gusset Pin Joint','Pin connection: ΣFₓ = 0, ΣFᵧ = 0.');
+      j.position.set(x,-0.45,0);
+    });
+    [-0.9,-0.3,0.3,0.9].forEach((x,idx)=>{
+      const diag=addE(new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.035,1.08,10),matBeam),'Web Diagonal Member','Alternating tension/compression diagonal carrying shear.');
+      diag.position.set(x,0,0);diag.rotation.z=(idx%2===0?-1:1)*0.55;
+    });
+  }else if(subM==='turbofan'){
+    const cowl=addE(new THREE.Mesh(new THREE.CylinderGeometry(0.68,0.62,1.65,24,1,true),new THREE.MeshStandardMaterial({color:0x64748b,roughness:0.3,metalness:0.65,side:THREE.DoubleSide})),'Bypass Intake Nacelle','Channels high-mass bypass airflow for thrust.');
+    cowl.rotation.z=Math.PI/2;
+    const core=addE(new THREE.Mesh(new THREE.CylinderGeometry(0.24,0.18,1.55,18),new THREE.MeshStandardMaterial({color:0x334155,roughness:0.35,metalness:0.8})),'Compressor & Core','High-pressure compressor + combustor + turbine.');
+    core.rotation.z=Math.PI/2;
+    const fanGrp=new THREE.Group();
+    fanGrp.position.x=-0.72;
+    const hub=new THREE.Mesh(new THREE.ConeGeometry(0.18,0.32,16),new THREE.MeshStandardMaterial({color:0xe2e8f0,metalness:0.6}));
+    hub.rotation.z=Math.PI/2;fanGrp.add(hub);
+    for(let i=0;i<10;i++){
+      const b=new THREE.Mesh(new THREE.BoxGeometry(0.04,0.52,0.14),new THREE.MeshStandardMaterial({color:0x94a3b8,metalness:0.75}));
+      const a=(i/10)*Math.PI*2;
+      b.position.set(0,Math.cos(a)*0.32,Math.sin(a)*0.32);b.rotation.x=a;
+      b.userData.anatName='Titanium Fan Blade';b.userData.anatInfo='Accelerates bypass air: F = ṁ(Vₑ − V₀).';
+      fanGrp.add(b);t3.engGrp.userData.click.push(b);
+    }
+    t3.engGrp.add(fanGrp);t3.engGrp.userData.fan=fanGrp;
+  }else{
+    // Default: Orbital Rocket Stage
+    const core=addE(new THREE.Mesh(new THREE.CylinderGeometry(0.24,0.26,1.35,24),new THREE.MeshStandardMaterial({color:0xf1f5f9,roughness:0.32,metalness:0.25})),'Propellant Tankage (LOX / RP-1)','Cryogenic oxidizer and kerosene tanks under hoop stress.');
+    core.position.y=0.05;
+    const inter=addE(new THREE.Mesh(new THREE.CylinderGeometry(0.245,0.245,0.22,24),new THREE.MeshStandardMaterial({color:0x1e293b,roughness:0.5})),'Stage Separation Interstage','Pneumatic separation collars & avionics bay.');
+    inter.position.y=0.72;
+    const fair=addE(new THREE.Mesh(new THREE.ConeGeometry(0.25,0.62,24),new THREE.MeshStandardMaterial({color:0xe2e8f0,roughness:0.3})),'Payload Fairing','Aerodynamic nose cone protecting satellite from max-Q.');
+    fair.position.y=1.14;
+    const nozzle=addE(new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.21,0.34,20,1,true),new THREE.MeshStandardMaterial({color:0x475569,metalness:0.8,roughness:0.3,side:THREE.DoubleSide})),'De Laval Bell Nozzle','Expands supersonic combustion gas (Δv = Isp·g₀·ln(m₀/mf)).');
+    nozzle.position.y=-0.78;
+    const plume=addE(new THREE.Mesh(new THREE.ConeGeometry(0.18,0.65,16),new THREE.MeshStandardMaterial({color:0xf97316,emissive:0xf59e0b,emissiveIntensity:0.9,transparent:true,opacity:0.82})),'Exhaust Plume','Regeneratively cooled supersonic thrust plume.');
+    plume.rotation.x=Math.PI;plume.position.y=-1.24;
+    t3.engGrp.userData.plume=plume;
+    [0,1,2,3].forEach(i=>{
+      const fin=addE(new THREE.Mesh(new THREE.BoxGeometry(0.03,0.32,0.24),new THREE.MeshStandardMaterial({color:0x145343,metalness:0.4})),'Grid / Aerodynamic Fin','Provides pitch/yaw control during ascent and entry.');
+      const a=i*(Math.PI/2);
+      fin.position.set(Math.sin(a)*0.31,-0.52,Math.cos(a)*0.31);fin.rotation.y=a;
+    });
+  }
+  t3.engGrp.visible=(anatModel=='eng');
+  t3.sc.add(t3.engGrp);
+}
+
 function applyClayAndSpec(targetGroup){
   if(!targetGroup)return;
   const sc=Math.max(0.4,Math.min(2.2,+anatScale||1.0));
@@ -269,10 +349,11 @@ async function loadSavedGlb(id){
 
 function sync3DVisibility(){
   if(!t3.sc)return;
-  const isBody=(anatModel=='body'), isChem=(anatModel=='chem'), isPhys=(anatModel=='phys'), isCust=anatModel.startsWith('custom:');
+  const isBody=(anatModel=='body'), isChem=(anatModel=='chem'), isPhys=(anatModel=='phys'), isEng=(anatModel=='eng'), isCust=anatModel.startsWith('custom:');
   if(t3.root)t3.root.visible=isBody;
   if(t3.chemGrp)t3.chemGrp.visible=isChem;
   if(t3.physGrp)t3.physGrp.visible=isPhys;
+  if(t3.engGrp)t3.engGrp.visible=isEng;
   if(t3.customGrp)t3.customGrp.visible=isCust;
   if(isBody&&t3.cam&&t3.ctl){t3.ctl.target.set(0,0.35,0)}
   else if(t3.ctl){t3.ctl.target.set(0,0,0)}
@@ -315,6 +396,7 @@ function mount3Dnow(box){
   buildHumanBody();
   buildChemScene();
   buildPhysicsScene();
+  buildEngScene();
   if(anatModel.startsWith('custom:'))loadSavedGlb(anatModel.slice(7));
   sync3DVisibility();
 
@@ -326,6 +408,7 @@ function mount3Dnow(box){
     const pool=anatModel=='body'?t3.click.filter(m=>m.parent&&m.parent.visible)
       :anatModel=='chem'?(t3.chemGrp&&t3.chemGrp.userData.click)||[]
       :anatModel=='phys'?(t3.physGrp&&t3.physGrp.userData.click)||[]
+      :anatModel=='eng'?(t3.engGrp&&t3.engGrp.userData.click)||[]
       :[];
     const hits=ray.intersectObjects(pool,false);
     if(hits.length){
@@ -406,6 +489,21 @@ function mount3Dnow(box){
         t3.physGrp.userData.testQ.position.set(0.85*Math.cos(t3.t*1.6),0.2*Math.sin(t3.t*2.2),0.85*Math.sin(t3.t*1.6));
       }
       applyClayAndSpec(t3.physGrp);
+    }else if(anatModel=='eng'&&t3.engGrp){
+      if(anatPlaying){
+        if(t3.engGrp.userData.plume){
+          const f=0.85+0.25*Math.sin(t3.t*14);
+          t3.engGrp.userData.plume.scale.set(1,f,1);
+        }
+        if(t3.engGrp.userData.wheels){
+          t3.engGrp.userData.wheels.forEach(w=>{w.rotation.y=t3.t*3.5});
+        }
+        if(t3.engGrp.userData.fan){
+          t3.engGrp.userData.fan.rotation.x=t3.t*7.5;
+        }
+        if(!t3.engGrp.userData.wheels&&!t3.engGrp.userData.fan)t3.engGrp.rotation.y=t3.t*0.28;
+      }
+      applyClayAndSpec(t3.engGrp);
     }else if(anatModel.startsWith('custom:')&&t3.customGrp){
       if(anatPlaying)t3.customGrp.rotation.y=t3.t*0.35;
       applyClayAndSpec(t3.customGrp);
@@ -563,6 +661,49 @@ async function loadPdfJs(){
   if(window.pdfjsLib)return;
   await new Promise((ok,no)=>{const e=document.createElement('script');e.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';e.onload=ok;e.onerror=()=>no(new Error('pdf.js failed'));document.head.appendChild(e)});
   pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+}
+
+// Client-side zero-dependency PPTX (ZIP + XML) & DOCX text extractor so imported slides open cleanly in Reader
+async function extractZipSlidePages(buf){
+  const u8=new Uint8Array(buf), dv=new DataView(buf);
+  const dec=new TextDecoder('utf-8',{fatal:false});
+  const slides=[];
+  const inflateRaw=async comp=>{
+    if(typeof DecompressionStream==='function'){
+      const ds=new DecompressionStream('deflate-raw');
+      const w=ds.writable.getWriter();w.write(comp);w.close();
+      return dec.decode(await new Response(ds.readable).arrayBuffer());
+    }
+    return '';
+  };
+  let eocd=-1;
+  for(let i=u8.length-22;i>=Math.max(0,u8.length-65558);i--){
+    if(dv.getUint32(i,true)===0x06054b50){eocd=i;break}
+  }
+  if(eocd<0)return [];
+  const cdSize=dv.getUint32(eocd+12,true), cdOff=dv.getUint32(eocd+16,true);
+  let p=cdOff;
+  while(p<cdOff+cdSize&&p+46<=u8.length){
+    if(dv.getUint32(p,true)!==0x02014b50)break;
+    const compMethod=dv.getUint16(p+10,true), compSz=dv.getUint32(p+20,true), fnLen=dv.getUint16(p+28,true), exLen=dv.getUint16(p+30,true), cmLen=dv.getUint16(p+32,true), locOff=dv.getUint32(p+42,true);
+    const fname=dec.decode(u8.subarray(p+46,p+46+fnLen));
+    p+=46+fnLen+exLen+cmLen;
+    if(!/^ppt\/slides\/slide\d+\.xml$/i.test(fname)&&!/^word\/document\.xml$/i.test(fname))continue;
+    if(dv.getUint32(locOff,true)!==0x04034b50)continue;
+    const lfn=dv.getUint16(locOff+26,true), lex=dv.getUint16(locOff+28,true), start=locOff+30+lfn+lex;
+    const slice=u8.subarray(start,start+compSz);
+    let xml='';
+    if(compMethod===0)xml=dec.decode(slice);
+    else if(compMethod===8)xml=await inflateRaw(slice);
+    if(xml){
+      const lines=xml.replace(/<\/a:p>/gi,'\n').replace(/<\/w:p>/gi,'\n').replace(/<[^>]+>/g,' ').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/[ \t]+/g,' ').split(/\n/).map(s=>s.trim()).filter(Boolean);
+      const numMatch=fname.match(/slide(\d+)\.xml/i);
+      const order=numMatch?+numMatch[1]:1;
+      if(lines.length)slides.push({order,txt:(numMatch?`Slide ${order}\n\n`:'')+lines.join('\n\n')});
+    }
+  }
+  slides.sort((a,b)=>a.order-b.order);
+  return slides.map(s=>s.txt);
 }
 async function renderPdfPageCanvas(){
   const cv=$('pdfCanvas');if(!cv||!pdfDocObj||!cd)return;

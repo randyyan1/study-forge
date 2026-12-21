@@ -1,0 +1,529 @@
+// ==================== SILENT ADAPTIVE PROBLEMS ENGINE & CODE SANDBOX ====================
+// Rating & level adaptation run strictly in the background, feeding the Decision Matrix & Nightly Brief via pointers.
+window.SFProblems = (() => {
+  const CAT = window.SFProblemsCatalog;
+  const KHAN_TRACKS = CAT ? CAT.KHAN_TRACKS : {};
+  const TRACK_ORDER = CAT ? CAT.TRACK_ORDER : ['math', 'chem', 'phys', 'eng', 'mcat', 'code'];
+
+  let curProb = null;
+  let selMcq = null;
+  let numVal = '';
+  let codeDraft = '';
+  let hintsShown = 0;
+  let graded = false;
+  let solvedThisProb = false;
+  let lastResult = null;
+  let showSol = false;
+  let bgExtrapolateBusy = false;
+  let probStartedTs = Date.now();
+
+  function ensureState() {
+    S.problems = Object.assign({
+      activeTrack: 'math',
+      activeUnit: 'all',
+      intertwine: false,
+      tracks: {},
+      daily: {},
+      customQueue: [],
+      matrixPointers: [],
+      seenIds: [],
+      hist: []
+    }, S.problems || {});
+    if (!KHAN_TRACKS[S.problems.activeTrack]) S.problems.activeTrack = 'math';
+    TRACK_ORDER.forEach(tk => {
+      const prev = S.problems.tracks[tk] || {};
+      S.problems.tracks[tk] = Object.assign({ lvl: 2, rating: 1050, streak: 0, solved: 0, attempted: 0, weakUnits: [], avgSec: 0 }, prev);
+      if (!Array.isArray(S.problems.tracks[tk].weakUnits)) S.problems.tracks[tk].weakUnits = [];
+    });
+    if (!S.problems.daily || typeof S.problems.daily !== 'object') S.problems.daily = {};
+    if (!Array.isArray(S.problems.customQueue)) S.problems.customQueue = [];
+    if (!Array.isArray(S.problems.matrixPointers)) S.problems.matrixPointers = [];
+    if (!Array.isArray(S.problems.seenIds)) S.problems.seenIds = [];
+    if (!Array.isArray(S.problems.hist)) S.problems.hist = [];
+    return S.problems;
+  }
+
+  function silentTierFromRating(r) {
+    if (r < 1050) return 1;
+    if (r < 1240) return 2;
+    if (r < 1450) return 3;
+    return 4;
+  }
+
+  function dailyGoal() {
+    return Math.max(1, Math.min(15, +(S.brain && S.brain.policy && S.brain.policy.dailyProblemGoal) || 3));
+  }
+
+  function todaySolved() {
+    const P = ensureState();
+    return +P.daily[today()] || 0;
+  }
+
+  function resetProblemUi(prob) {
+    curProb = prob || null;
+    selMcq = null;
+    numVal = '';
+    codeDraft = prob && prob.type === 'code' ? (prob.starter || '') : '';
+    hintsShown = 0;
+    graded = false;
+    solvedThisProb = false;
+    lastResult = null;
+    showSol = false;
+    probStartedTs = Date.now();
+  }
+
+  // Matrix pointer index: stores lightweight search pointers (track, topic, difficulty) — never clones catalog
+  function updateMatrixPointer(track, unit, weak) {
+    const P = ensureState();
+    if (!unit || unit === 'all') return;
+    const idx = P.matrixPointers.findIndex(x => x.track === track && x.unit === unit);
+    const entry = { track, unit, weight: weak ? 3 : 1, tier: P.tracks[track].lvl, ts: Date.now() };
+    if (idx >= 0) P.matrixPointers[idx] = entry;
+    else P.matrixPointers.push(entry);
+    if (P.matrixPointers.length > 18) P.matrixPointers = P.matrixPointers.slice(-18);
+  }
+
+  function pickNextProblem(forceNew = false) {
+    const P = ensureState();
+    const tk = P.activeTrack;
+    const trk = P.tracks[tk];
+    const unit = P.activeUnit || 'all';
+
+    if (!forceNew && curProb && curProb.track === tk && (unit === 'all' || curProb.unit === unit)) {
+      return curProb;
+    }
+
+    // 1. Pull queued extrapolated/nightly problem matching pointer
+    const qIdx = P.customQueue.findIndex(x => x && x.track === tk && (unit === 'all' || x.unit === unit));
+    if (qIdx >= 0) {
+      const next = P.customQueue.splice(qIdx, 1)[0];
+      save();
+      resetProblemUi(next);
+      return next;
+    }
+
+    // 2. Query untouched immutable parametric generator using silent background tier
+    const targetUnit = unit === 'all' && trk.weakUnits.length && Math.random() < 0.4 ? trk.weakUnits[0] : unit;
+    const chosen = CAT
+      ? CAT.generateFor(tk, targetUnit, !!P.intertwine, trk.lvl || 2)
+      : null;
+    resetProblemUi(chosen);
+    // Quietly keep queue warm in background via AI/Matrix when online
+    if (P.customQueue.length < 3) scheduleBackgroundExtrapolation(tk, unit);
+    return chosen;
+  }
+
+  async function scheduleBackgroundExtrapolation(trackId, unitName) {
+    if (bgExtrapolateBusy || typeof hasAI !== 'function' || !hasAI() || !navigator.onLine) return;
+    const P = ensureState();
+    const lastBg = +(P._lastExtrapolateTs || 0);
+    if (Date.now() - lastBg < 90000) return; // gentle throttle
+    const tk = trackId || P.activeTrack;
+    const meta = KHAN_TRACKS[tk];
+    if (!meta) return;
+    const trk = P.tracks[tk];
+    const targetUnit = unitName && unitName !== 'all' ? unitName : (trk.weakUnits[0] || meta.units[Math.floor(Math.random() * meta.units.length)]);
+    P._lastExtrapolateTs = Date.now();
+    bgExtrapolateBusy = true;
+    try {
+      const prompt = `Extrapolate ONE original practice problem synthesizing OpenStax, MIT OCW, LibreTexts, Paul's Math Notes, and NIH resources for subject "${meta.label}", topic "${targetUnit}", difficulty ${trk.lvl}/4.
+${P.intertwine ? 'Blend cross-domain STEM / clinical context naturally.' : ''}
+Return ONLY JSON:
+${tk === 'code'
+  ? `{"track":"code","unit":"${targetUnit}","lvl":${trk.lvl},"type":"code","source":"Extrapolated","prompt":"...","fnName":"solveFn","starter":"function solveFn(x) {\\n  \\n}","hints":["..."],"sol":"...","tests":[{"name":"t1","args":[...],"expected":...},{"name":"t2","args":[...],"expected":...}]}`
+  : `{"track":"${tk}","unit":"${targetUnit}","lvl":${trk.lvl},"type":"mcq","source":"Extrapolated","passage":"","prompt":"...","options":["...","...","...","..."],"ans":0,"hints":["..."],"sol":"..."}`}`;
+      const r = await askGemini(prompt, { json: true, search: !hasOllama(), maxOut: 800 });
+      const d = r && r.data;
+      if (d && d.prompt) queueCustomProblem(Object.assign({}, d, { track: tk, unit: d.unit || targetUnit }));
+    } catch (_) {
+      // Silent background operation; local parametric generators cover 100% of topics seamlessly
+    }
+    bgExtrapolateBusy = false;
+  }
+
+  function recordAttempt(prob, ok, usedHints) {
+    const P = ensureState();
+    const trk = P.tracks[prob.track] || P.tracks[P.activeTrack];
+    const secSpent = Math.min(300, Math.max(1, Math.round((Date.now() - probStartedTs) / 100) / 10));
+    trk.avgSec = trk.avgSec ? Math.round((trk.avgSec * 0.75 + secSpent * 0.25) * 10) / 10 : secSpent;
+
+    const delta = ok ? (usedHints === 0 ? 45 : usedHints === 1 ? 22 : 10) : -35;
+    trk.rating = Math.max(850, Math.min(1800, (trk.rating || 1050) + delta));
+    trk.lvl = silentTierFromRating(trk.rating);
+    trk.attempted = (trk.attempted || 0) + 1;
+
+    if (ok) {
+      trk.solved = (trk.solved || 0) + 1;
+      trk.streak = (trk.streak || 0) + 1;
+      const d = today();
+      P.daily[d] = (P.daily[d] || 0) + 1;
+      trk.weakUnits = trk.weakUnits.filter(u => u !== prob.unit);
+      updateMatrixPointer(prob.track, prob.unit, false);
+    } else {
+      trk.streak = 0;
+      if (prob.unit && !trk.weakUnits.includes(prob.unit)) {
+        trk.weakUnits.unshift(prob.unit);
+        trk.weakUnits = trk.weakUnits.slice(0, 6);
+      }
+      updateMatrixPointer(prob.track, prob.unit, true);
+    }
+
+    P.hist.push({
+      ts: Date.now(),
+      d: today(),
+      id: prob.id || rid(),
+      track: prob.track,
+      unit: prob.unit,
+      sec: secSpent,
+      ok: !!ok,
+      hints: usedHints
+    });
+    if (P.hist.length > 150) P.hist = P.hist.slice(-150);
+    save();
+    if (window.SFBus) {
+      SFBus.emit('problem:solved', {
+        track: prob.track,
+        unit: prob.unit,
+        sec: secSpent,
+        ok: !!ok,
+        intertwined: !!prob.intertwined
+      });
+    }
+  }
+
+  function deepEqual(a, b) {
+    if (typeof a === 'number' && typeof b === 'number') {
+      return Number.isFinite(a) && Math.abs(a - b) <= 1e-2;
+    }
+    if (Array.isArray(a) && Array.isArray(b)) {
+      return a.length === b.length && a.every((v, i) => deepEqual(v, b[i]));
+    }
+    if (a && b && typeof a === 'object' && typeof b === 'object') {
+      const ka = Object.keys(a), kb = Object.keys(b);
+      return ka.length === kb.length && ka.every(k => Object.prototype.hasOwnProperty.call(b, k) && deepEqual(a[k], b[k]));
+    }
+    return a === b;
+  }
+
+  function runCodeTests(prob, codeStr) {
+    const logs = [];
+    const mockConsole = {
+      log: (...args) => { if (logs.length < 25) logs.push(args.map(x => typeof x === 'object' ? JSON.stringify(x) : String(x)).join(' ')); },
+      warn: (...args) => { if (logs.length < 25) logs.push(args.map(String).join(' ')); },
+      error: (...args) => { if (logs.length < 25) logs.push('ERROR: ' + args.map(String).join(' ')); }
+    };
+    const tests = Array.isArray(prob.tests) ? prob.tests : [];
+    const fnName = prob.fnName;
+    if (!fnName || !tests.length) {
+      return { ok: false, results: [{ name: 'Suite check', pass: false, detail: 'Missing test suite.' }], logs };
+    }
+    let fn = null;
+    try {
+      const factory = new Function('console', `${codeStr}\n;return (typeof ${fnName} === 'function') ? ${fnName} : null;`);
+      fn = factory(mockConsole);
+    } catch (e) {
+      return { ok: false, results: [{ name: 'Syntax / Load Error', pass: false, detail: e.message || String(e) }], logs };
+    }
+    if (typeof fn !== 'function') {
+      return { ok: false, results: [{ name: 'Function Missing', pass: false, detail: `Expected function \`${fnName}\`.` }], logs };
+    }
+    const results = tests.map((t, idx) => {
+      try {
+        const clonedArgs = JSON.parse(JSON.stringify(t.args || []));
+        const actual = fn(...clonedArgs);
+        const pass = deepEqual(actual, t.expected);
+        return {
+          name: t.name || `Test ${idx + 1}`,
+          pass,
+          detail: pass ? 'Passed' : `Expected ${JSON.stringify(t.expected)}, got ${JSON.stringify(actual)}`
+        };
+      } catch (e) {
+        return { name: t.name || `Test ${idx + 1}`, pass: false, detail: e.message || String(e) };
+      }
+    });
+    return { ok: results.every(r => r.pass), results, logs };
+  }
+
+  function submitCurrent() {
+    if (!curProb) return;
+    if (curProb.type === 'code') {
+      const ed = $('probCodeEd');
+      if (ed) codeDraft = ed.value;
+      const run = runCodeTests(curProb, codeDraft);
+      if (!graded || (run.ok && !solvedThisProb)) {
+        recordAttempt(curProb, run.ok, !graded ? hintsShown : Math.max(1, hintsShown));
+        if (run.ok) solvedThisProb = true;
+      }
+      graded = true;
+      lastResult = {
+        ok: run.ok,
+        testResults: run.results,
+        logs: run.logs,
+        msg: run.ok ? `All ${run.results.length} tests passed!` : `${run.results.filter(r => r.pass).length}/${run.results.length} tests passed.`
+      };
+      render();
+      return;
+    }
+    if (curProb.type === 'mcq') {
+      if (selMcq === null) { toast('Pick an answer option first'); return; }
+      const ok = selMcq === +curProb.ans;
+      recordAttempt(curProb, ok, hintsShown);
+      graded = true;
+      showSol = !ok;
+      lastResult = {
+        ok,
+        msg: ok ? 'Correct!' : `Correct answer: ${curProb.options[+curProb.ans]}.`
+      };
+      render();
+      return;
+    }
+    const raw = ($('probNumIn') ? $('probNumIn').value : numVal).trim();
+    if (!raw) { toast('Enter a numeric answer'); return; }
+    numVal = raw;
+    const parsed = parseFloat(raw.replace(/,/g, ''));
+    if (!Number.isFinite(parsed)) { toast('Enter a valid number'); return; }
+    const tol = curProb.tol != null ? +curProb.tol : Math.max(0.05, Math.abs(+curProb.ans) * 0.02);
+    const ok = Math.abs(parsed - +curProb.ans) <= tol;
+    recordAttempt(curProb, ok, hintsShown);
+    graded = true;
+    showSol = !ok;
+    lastResult = {
+      ok,
+      msg: ok ? `Correct (${curProb.ans}${curProb.unitLabel ? ' ' + curProb.unitLabel : ''})` : `Expected ≈ ${curProb.ans}${curProb.unitLabel ? ' ' + curProb.unitLabel : ''}.`
+    };
+    render();
+  }
+
+  function saveToCards() {
+    if (!curProb) return;
+    const meta = KHAN_TRACKS[curProb.track] || { label: 'Problems' };
+    const back = curProb.sol || (curProb.type === 'mcq' ? curProb.options[+curProb.ans] : String(curProb.ans));
+    const dk = `Problems · ${meta.label}`;
+    addCard(curProb.prompt, back, dk);
+    const c = S.cards[S.cards.length - 1];
+    c.program = 'STEM / Practice';
+    c.course = meta.label;
+    c.unit = curProb.unit || 'General';
+    save();
+    if (window.SFBus) SFBus.emit('cards:changed', { source: 'problems', count: 1, deck: dk });
+    toast(`Saved to Cards & Notes (${dk})`);
+  }
+
+  function selectTrack(trackId, unit = 'all') {
+    const P = ensureState();
+    if (KHAN_TRACKS[trackId]) P.activeTrack = trackId;
+    P.activeUnit = unit || 'all';
+    save();
+    pickNextProblem(true);
+  }
+
+  function renderView(v) {
+    if (!v) return;
+    const P = ensureState();
+    const tk = P.activeTrack;
+    const meta = KHAN_TRACKS[tk];
+    const prob = pickNextProblem(false);
+
+    const subjectButtons = TRACK_ORDER.map(id => {
+      const m = KHAN_TRACKS[id];
+      return `<button class="b sm models-nav-btn${id === tk ? ' pri' : ''}" data-prob="track" data-v="${id}">${esc(m.label)}</button>`;
+    }).join('');
+
+    const topicButtons = [`<button class="b sm models-nav-btn${P.activeUnit === 'all' ? ' pri' : ''}" data-prob="unit" data-u="all">All Topics</button>`]
+      .concat(meta.units.map(u => `<button class="b sm models-nav-btn${P.activeUnit === u ? ' pri' : ''}" data-prob="unit" data-u="${esc(u)}">${esc(u)}</button>`))
+      .join('');
+
+    let answerHtml = '';
+    if (prob.type === 'mcq') {
+      answerHtml = `<div style="margin-top:12px">${(prob.options || []).map((opt, idx) => {
+        let cls = 'b opt';
+        if (graded) {
+          if (idx === +prob.ans) cls += ' ok';
+          else if (idx === selMcq) cls += ' no';
+        } else if (idx === selMcq) cls += ' pri';
+        return `<button class="${cls}" data-prob="mcq" data-i="${idx}"${graded ? ' disabled' : ''}>${String.fromCharCode(65 + idx)}. ${esc(opt)}</button>`;
+      }).join('')}</div>`;
+    } else if (prob.type === 'num') {
+      answerHtml = `<div class="sf-inline-pair" style="margin-top:12px;max-width:340px">
+        <input id="probNumIn" type="text" inputmode="decimal" placeholder="Enter value${prob.unitLabel ? ' (' + prob.unitLabel + ')' : ''}" value="${esc(numVal)}"${graded ? ' disabled' : ''} style="margin:0">
+        ${prob.unitLabel ? `<span class="m" style="flex-shrink:0">${esc(prob.unitLabel)}</span>` : ''}
+      </div>`;
+    } else if (prob.type === 'code') {
+      answerHtml = `<div style="margin-top:12px">
+        <div class="pillbar" style="margin-bottom:4px">
+          <span class="m"><b>JavaScript Editor</b> · <code>${esc(prob.fnName || 'solution')}()</code></span>
+          <div class="sf-actions-tight">
+            <button class="b sm" data-prob="resetcode">Reset Starter</button>
+            <span class="m" style="font-size:12px">Tab · ⌘/Ctrl+Enter</span>
+          </div>
+        </div>
+        <textarea id="probCodeEd" class="prob-code-ed" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off">${esc(codeDraft)}</textarea>
+      </div>`;
+    }
+
+    const hintItems = (prob.hints || []).slice(0, hintsShown);
+    const hasMoreHints = (prob.hints || []).length > hintsShown;
+
+    const resultHtml = lastResult ? `
+      <div class="notice ${lastResult.ok ? 'ok' : 'warn'} sf-study-reveal" style="margin-top:12px">
+        <b>${esc(lastResult.msg)}</b>
+        ${lastResult.testResults ? `<div class="prob-tests">${lastResult.testResults.map(r => `<div class="prob-test-row ${r.pass ? 'pass' : 'fail'}"><span>${r.pass ? '✓' : '✕'} <b>${esc(r.name)}</b></span><span class="m">${esc(r.detail)}</span></div>`).join('')}</div>` : ''}
+        ${lastResult.logs && lastResult.logs.length ? `<pre class="evo-code" style="margin-top:8px">Console:\n${esc(lastResult.logs.join('\n'))}</pre>` : ''}
+      </div>` : '';
+
+    v.innerHTML = `<div class="prob-shell">
+      <aside class="prob-sidebar">
+        <div class="m"><b>Subjects</b></div>
+        <div class="prob-subj-list">${subjectButtons}</div>
+        <button class="b sm models-nav-btn${P.intertwine ? ' pri' : ''}" style="margin-top:6px" data-prob="intertwine">Intertwine: ${P.intertwine ? 'On' : 'Off'}</button>
+        <div class="m" style="margin-top:8px"><b>Topics</b></div>
+        <div class="prob-topic-scroll">${topicButtons}</div>
+      </aside>
+      <div class="c sf-study-card">
+        <div class="pillbar" style="margin-bottom:10px">
+          <b>${esc(meta.label)} · ${esc(prob.unit)}</b>
+          <button class="b sm" style="margin:0" data-prob="next">Next Problem →</button>
+        </div>
+        ${prob.passage ? `<div class="prob-passage">${esc(prob.passage)}</div>` : ''}
+        <div class="q" style="font-size:18px;line-height:1.5">${esc(prob.prompt)}</div>
+        ${answerHtml}
+        ${hintItems.map((h, i) => `<div class="prob-hint"><b>Hint ${i + 1}:</b> ${esc(h)}</div>`).join('')}
+        <div class="pillbar" style="margin-top:14px">
+          <div class="sf-actions-tight">
+            ${prob.type === 'code'
+              ? `<button class="b pri" data-prob="submit">Run &amp; Grade</button>`
+              : (!graded ? `<button class="b pri" data-prob="submit">Check Answer</button>` : `<button class="b pri" data-prob="next">Next Problem →</button>`)}
+            ${hasMoreHints ? `<button class="b sm" data-prob="hint">Hint (${hintsShown}/${prob.hints.length})</button>` : ''}
+            ${prob.sol ? `<button class="b sm" data-prob="sol">${showSol ? 'Hide Solution' : 'Worked Solution'}</button>` : ''}
+          </div>
+          <button class="b sm" style="margin:0" data-prob="savecard">+ Save Concept</button>
+        </div>
+        ${resultHtml}
+        ${showSol && prob.sol ? `<div class="notice info sf-study-reveal" style="margin-top:10px"><b>Worked Solution:</b><div class="sf-pre" style="margin-top:4px;font-weight:400">${esc(prob.sol)}</div></div>` : ''}
+        ${prob.source ? `<div class="m" style="margin-top:10px;font-size:11.5px">${esc(prob.source)}</div>` : ''}
+      </div>
+    </div>`;
+  }
+
+  function getSummary() {
+    const P = ensureState();
+    const goal = dailyGoal();
+    const done = todaySolved();
+    const weak = [];
+    TRACK_ORDER.forEach(tk => {
+      const trk = P.tracks[tk];
+      if (trk.weakUnits && trk.weakUnits.length) {
+        weak.push({ track: tk, label: KHAN_TRACKS[tk].label, unit: trk.weakUnits[0], lvl: trk.lvl, avgSec: trk.avgSec || 0 });
+      }
+    });
+    return {
+      today: done,
+      goal,
+      remaining: Math.max(0, goal - done),
+      activeTrack: P.activeTrack,
+      weak,
+      pointers: (P.matrixPointers || []).slice(-10),
+      levels: TRACK_ORDER.reduce((o, tk) => { o[tk] = P.tracks[tk].lvl; return o; }, {}),
+      ratings: TRACK_ORDER.reduce((o, tk) => { o[tk] = P.tracks[tk].rating; return o; }, {}),
+      summary: `${done}/${goal} solved today${weak.length ? ` · Focus: ${weak[0].label} (${weak[0].unit})` : ''}`
+    };
+  }
+
+  function queueCustomProblem(item) {
+    if (!item || !item.prompt || !KHAN_TRACKS[item.track]) return false;
+    const P = ensureState();
+    const clean = Object.assign({}, item, { id: item.id || 'bm-' + rid() });
+    if (clean.type === 'code' && (!clean.fnName || !Array.isArray(clean.tests) || clean.tests.length < 2)) return false;
+    if (clean.type === 'mcq' && (!Array.isArray(clean.options) || clean.options.length < 2)) return false;
+    if (!P.customQueue.some(x => x.prompt === clean.prompt)) {
+      P.customQueue.push(clean);
+      if (P.customQueue.length > 24) P.customQueue = P.customQueue.slice(-24);
+      save();
+      return true;
+    }
+    return false;
+  }
+
+  document.addEventListener('click', e => {
+    const btn = e.target.closest('[data-prob]');
+    if (!btn || btn.disabled) return;
+    const act = btn.dataset.prob;
+    const P = ensureState();
+    if (act === 'track') {
+      P.activeTrack = btn.dataset.v;
+      P.activeUnit = 'all';
+      save();
+      pickNextProblem(true);
+      render();
+    } else if (act === 'unit') {
+      P.activeUnit = btn.dataset.u || 'all';
+      save();
+      pickNextProblem(true);
+      render();
+    } else if (act === 'intertwine') {
+      P.intertwine = !P.intertwine;
+      save();
+      pickNextProblem(true);
+      render();
+    } else if (act === 'next') {
+      pickNextProblem(true);
+      render();
+    } else if (act === 'mcq') {
+      selMcq = +btn.dataset.i;
+      render();
+    } else if (act === 'hint') {
+      hintsShown++;
+      render();
+    } else if (act === 'sol') {
+      showSol = !showSol;
+      render();
+    } else if (act === 'resetcode') {
+      if (curProb && curProb.type === 'code') {
+        codeDraft = curProb.starter || '';
+        lastResult = null;
+        graded = false;
+        solvedThisProb = false;
+        render();
+      }
+    } else if (act === 'submit') {
+      submitCurrent();
+    } else if (act === 'savecard') {
+      saveToCards();
+    }
+  });
+
+  document.addEventListener('input', e => {
+    if (e.target.id === 'probNumIn') numVal = e.target.value;
+    else if (e.target.id === 'probCodeEd') codeDraft = e.target.value;
+  });
+
+  document.addEventListener('keydown', e => {
+    if (sec !== 'study' || sub !== 'problems') return;
+    if (e.target.id === 'probCodeEd') {
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        const el = e.target;
+        const s = el.selectionStart, end = el.selectionEnd;
+        el.value = el.value.slice(0, s) + '  ' + el.value.slice(end);
+        el.selectionStart = el.selectionEnd = s + 2;
+        codeDraft = el.value;
+      } else if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+        e.preventDefault();
+        submitCurrent();
+      }
+    } else if (e.target.id === 'probNumIn' && e.key === 'Enter' && !graded) {
+      e.preventDefault();
+      submitCurrent();
+    }
+  });
+
+  return {
+    KHAN_TRACKS,
+    TRACK_ORDER,
+    render: renderView,
+    selectTrack,
+    getSummary,
+    queueCustomProblem,
+    pickNextProblem
+  };
+})();

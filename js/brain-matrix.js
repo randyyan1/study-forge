@@ -173,7 +173,10 @@ window.SFBrain = (() => {
     const stAvg = Math.round([...Array(7)].reduce((s, _, i) => s + ((H.st && H.st[addDays(d, -i)]) || []).reduce((a, x) => a + (+x.m || 0), 0), 0) / 7);
     const wotd = (H.wotd && H.wotd[d]) || null;
 
-    // Cognitive load / burnout guard signals
+    // Card response-time dimension (Anki latency + cognitive load signals)
+    const timedCards = cards.filter(c => +c.avgSec > 0);
+    const avgCardSec = timedCards.length ? Math.round((timedCards.reduce((a, c) => a + (+c.avgSec || 0), 0) / timedCards.length) * 10) / 10 : 0;
+    const slowCards = timedCards.filter(c => (+c.avgSec || 0) >= 18).length;
     const tToday = today();
     const todayLapses = cards.reduce((acc, c) => acc + (c.confHist || []).filter(x => x.d === tToday && x.q === 0).length, 0);
     const highLapses = cards.filter(c => (c.lapses || 0) >= 3).length;
@@ -187,6 +190,8 @@ window.SFBrain = (() => {
       day: d,
       dueCardsCount: dueCardsList.length,
       totalCards: cards.length,
+      avgCardSec,
+      slowCards,
       leeches,
       dueWords,
       weakWords,
@@ -591,9 +596,12 @@ window.SFBrain = (() => {
       recentJournals: (S.mind.journal || []).slice(-6).map(j => ({ d: j.d, txt: String(j.txt || '').slice(0, 260) })),
       studyGaps: {
         leeches: (S.cards || []).filter(c => c.leech || (c.lapses || 0) >= 4).slice(0, 8).map(c => c.front),
+        slowCards: (S.cards || []).filter(c => (+c.avgSec || 0) >= 18).slice(0, 8).map(c => ({ front: c.front, avgSec: c.avgSec })),
+        avgCardSec: (() => { const tc = (S.cards || []).filter(c => +c.avgSec > 0); return tc.length ? Math.round((tc.reduce((a, c) => a + (+c.avgSec || 0), 0) / tc.length) * 10) / 10 : 0; })(),
         weakWords: (S.words || []).filter(w => w.lvl <= 2).slice(0, 15).map(w => ({ w: w.word, lang: w.lang }))
       },
       problemPractice: (window.SFProblems && SFProblems.getSummary) ? SFProblems.getSummary() : null,
+      matrixPointers: (S.problems && Array.isArray(S.problems.matrixPointers)) ? S.problems.matrixPointers.slice(-10) : [],
       deliberateRecord: (S.mind.wins || []).slice(-5).map(w => ({ d: w.d, txt: w.txt })),
       milestonesReached: Object.keys(S.mind.badges || {})
     };
@@ -688,11 +696,71 @@ Requirements:
 2. "aphorism": ONE real, verifiable quote fitting their current moment, with author and a 1-sentence grounded reflection note.
 3. "wotd": ONE useful uncommon English or French academic/clinical word relevant to their studies or reading.
 4. "targetWords": 5 pertinent academic or everyday precision words derived from their courses, weak areas, and journals, each with {"word":"","lang":"en|fr","def":"concise 1-sentence definition","why":"1-phrase link"}.
-5. "literature": 4 varied recommendations mixing formats: include at least ONE "Book" (never duplicate currentlyReading or finishedBooks), at least ONE "Poem" or "Short Story", and at least TWO "Research Paper" items curated across their interests (Chemistry, Physics, Medicine, Nursing, Research) from trusted sources (PubMed, NIH/PMC, Mayo Clinic, Nature, NEJM, ACS, APS) with real URLs when available.
+5. "literature": 4 varied recommendations mixing formats: include at least ONE "Book" (never duplicate currentlyReading or finishedBooks), at least ONE "Poem" or "Short Story", and at least TWO "Research Paper" items curated across their interests (Chemistry, Physics, Engineering, Medicine, Nursing, Research) from trusted sources (PubMed, NIH/PMC, Mayo Clinic, Nature, NEJM, ACS, APS, NASA) with real URLs when available.
+6. "seedProblems": 2 original extrapolated practice problems matching their "matrixPointers" and "problemPractice" tracks (each: {"track":"math|chem|phys|eng|mcat|code","unit":"topic","lvl":2,"type":"mcq","prompt":"...","options":["...","...","...","..."],"ans":0,"hints":["..."],"sol":"..."}).
 
 Return ONLY valid JSON:
-{"d":"${d}","source":"nightly-matrix","journalThread":"1-2 sentences linking recent journals and current reading to today","passage":{"title":"...","body":"..."},"aphorism":{"q":"...","a":"...","p":"..."},"wotd":{"w":"...","lang":"en","def":"...","ex":"..."},"targetWords":[{"word":"...","lang":"en","def":"...","why":"..."}],"literature":[{"type":"Book|Poem|Short Story|Research Paper","title":"...","author":"...","source":"PubMed|NIH/PMC|Mayo Clinic|Nature|Book|Poetry","url":"https://... or empty","why":"..."}],"studyCue":"1 concrete study priority for today"}`;
+{"d":"${d}","source":"nightly-matrix","journalThread":"1-2 sentences linking recent journals and current reading to today","passage":{"title":"...","body":"..."},"aphorism":{"q":"...","a":"...","p":"..."},"wotd":{"w":"...","lang":"en","def":"...","ex":"..."},"targetWords":[{"word":"...","lang":"en","def":"...","why":"..."}],"literature":[{"type":"Book|Poem|Short Story|Research Paper","title":"...","author":"...","source":"PubMed|NIH/PMC|Mayo Clinic|Nature|Book|Poetry","url":"https://... or empty","why":"..."}],"seedProblems":[],"studyCue":"1 concrete study priority for today"}`;
   }
+
+  // ---- Background AI Pre-Analyzer for Submitted Flashcard Decks ----
+  let _preloadQueue = [];
+  let _preloadRunning = false;
+  function buildOfflineCardExplain(card) {
+    const cleanFront = String(card.front || '').replace(/\{\{c\d+::([^:}]+)(?:::[^}]+)?\}\}/gi, '$1').trim();
+    const cleanBack = String(card.back || '').trim();
+    const topic = card.unit || card.course || card.deck || 'General';
+    return `${topic}: “${cleanFront}” links directly to ${cleanBack || 'the core mechanism'}. Connect cause -> effect and verify how it differs from look-alike concepts.`;
+  }
+  function buildOfflineCardMnemonic(card) {
+    const words = String(card.back || card.front || '').replace(/[^a-zA-ZÀ-ÿ0-9\s]/g, ' ').trim().split(/\s+/).filter(w => w.length >= 3).slice(0, 5);
+    if (!words.length) return 'Chunk into 2 keywords and picture them interacting in motion.';
+    const acrostic = words.map(w => w[0].toUpperCase()).join('-');
+    return `Hook [${acrostic}]: Anchor “${words.slice(0, 3).join(' → ')}” as a sequential visual chain.`;
+  }
+  async function runPreloadWorker() {
+    if (_preloadRunning) return;
+    _preloadRunning = true;
+    try {
+      while (_preloadQueue.length) {
+        const deckName = _preloadQueue.shift();
+        const targets = (S.cards || []).filter(c => (!deckName || deckName === 'All' || c.deck === deckName) && (!c.aiExplain || !c.aiMnemonic));
+        if (!targets.length) continue;
+        // Always fill deterministic instant fallback first so buttons are never dead offline
+        targets.forEach(c => {
+          if (!c.aiExplain) c.aiExplain = buildOfflineCardExplain(c);
+          if (!c.aiMnemonic) c.aiMnemonic = buildOfflineCardMnemonic(c);
+        });
+        save();
+        if (typeof hasAI === 'function' && hasAI() && navigator.onLine) {
+          const batch = targets.filter(c => !c._aiPreloaded).slice(0, 8);
+          if (!batch.length) continue;
+          try {
+            const payload = batch.map(c => ({ id: c.id, front: String(c.front || '').slice(0, 180), back: String(c.back || '').slice(0, 180), deck: c.deck }));
+            const r = await askGemini(`Pre-analyze these flashcards in concise clinical/academic style. Return ONLY JSON array [{"id":"","explain":"<45 words","mnemonic":"<25 words"}]:\n${JSON.stringify(payload)}`, { json: true, maxOut: 900 });
+            if (r && Array.isArray(r.data)) {
+              r.data.forEach(item => {
+                const c = batch.find(x => x.id === item.id);
+                if (c) {
+                  if (item.explain) c.aiExplain = String(item.explain).trim();
+                  if (item.mnemonic) c.aiMnemonic = String(item.mnemonic).trim();
+                  c._aiPreloaded = 1;
+                }
+              });
+              save();
+            }
+          } catch (_) {}
+        }
+      }
+    } finally {
+      _preloadRunning = false;
+    }
+  }
+  function preloadDeckOptions(deckName = '') {
+    if (!_preloadQueue.includes(deckName)) _preloadQueue.push(deckName);
+    setTimeout(runPreloadWorker, 120);
+  }
+  SFBus.on('cards:changed', meta => { preloadDeckOptions((meta && meta.deck) || ''); });
 
   // ---- Passive Writing Observer (Journal, Live Chat, Study Answers, Notes) ----
   const COMMON_TYPOS = {
@@ -940,6 +1008,9 @@ Return ONLY valid JSON:
     pickPertinentEcho,
     ensureSectionIAuto,
     runAdaptiveSynthesis,
+    preloadDeckOptions,
+    buildOfflineCardExplain,
+    buildOfflineCardMnemonic,
     isBusy: () => !!synthBusy,
     getStatus: () => statusMsg
   };

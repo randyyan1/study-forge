@@ -31,6 +31,7 @@ function render(preserveAll=false){
   else if(sec=='mind')renderMind(v);
   else if(sec=='read')renderReading(v);
   else if(sec=='study')renderStudy(v);
+  else if(sec=='finance'){if(typeof renderFinance==='function')renderFinance(v)}
   else if(sec=='tracking')renderTracking(v);
   else if(sec=='plan'){if(window.sfRenderHub)sfRenderHub(v);else renderPlan(v)}
   else renderSettings(v);
@@ -420,16 +421,31 @@ function renderReading(v){
         <div class="mbox"><b>${B.min}</b><span>Minutes logged</span></div>
         <div class="mbox"><b>${B.streak}</b><span>Day streak</span></div>
       </div>
-      <div class="grid-asym"><div>
-        <div class="c"><h2>Add Physical Book</h2>
+      <div class="trophy-case">
+        <div class="pillbar" style="margin-bottom:10px">
+          <h2>Trophy Case</h2>
+          <span class="badge ok">${fin.length} Finished</span>
+        </div>
+        ${fin.length?`<div class="trophy-shelf">${fin.map(b=>`<div class="trophy-plaque">
+          <div class="trophy-crest">${b.rt?'★'.repeat(b.rt):'🏆'}</div>
+          <div class="trophy-title">${esc(b.title)}</div>
+          <div class="m">${esc(b.author||'Independent Read')}</div>
+          <div class="m" style="font-size:11.5px;margin-top:4px">${esc(b.fin||'Completed')}${b.pages?' · '+b.pages+'p':''}</div>
+          <div class="sf-actions-tight" style="justify-content:center;margin-top:8px">
+            <button class="b sm" data-a="breopen" data-id="${b.id}">Re-read</button>
+            <button class="b sm" data-a="bookgen" data-id="${b.id}"${bookGenBusyId==='c:'+b.id?' disabled':''}>Cards</button>
+            <button class="b sm" data-a="bdel" data-id="${b.id}">✕</button>
+          </div>
+        </div>`).join('')}</div>`:'<div class="m">Finished books are displayed here as trophies when completed.</div>'}
+      </div>
+      <div class="grid-asym" style="margin-top:14px"><div>
+        <div class="c"><h2>Add Book</h2>
           <input id="bt" placeholder="Book title"><input id="ba" placeholder="Author"><input id="bp" type="number" inputmode="numeric" placeholder="Total pages">
           <button class="b pri" data-a="badd">Add book</button></div>
-        ${cur.map(card).join('')||'<div class="c m">No book in progress. Add the one on your nightstand.</div>'}
-        ${fin.length?`<h3 style="margin:14px 2px 8px">Finished (${fin.length})</h3>`+fin.map(card).join(''):''}
+        ${cur.map(card).join('')||'<div class="c m">No book currently in progress.</div>'}
       </div><div>
         <div class="c">
           <div class="pillbar"><h2>${esc(tr('wins'))}</h2><span class="m">${S.mind.wins.length} logged</span></div>
-          <div class="sf-meta">Finished books and milestones are saved in <b>Tracking → ${esc(tr('wins'))}</b>.</div>
           ${S.mind.wins.slice(-3).reverse().map(w=>`<div class="row"><div class="row-body"><b>${esc(w.txt)}</b></div><span class="m">${esc(w.d)}</span></div>`).join('')||'<div class="sf-meta">No entries logged yet.</div>'}
           <button class="b sm" style="margin-top:8px" data-a="navgo" data-g="tracking" data-s="wins">${esc(tr('viewWins'))}</button>
         </div>

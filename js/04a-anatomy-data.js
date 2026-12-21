@@ -159,15 +159,23 @@ const PHYSICS_SIMS={
   efield:{id:'efield',short:'Dipole',name:'Electric Dipole Field',formula:'E = k·q / r²',summary:'3D dipole charges (+q / −q) with orbiting test charge demonstrating field strength decay.',note:'Field vectors point away from positive charge toward negative charge.'}
 };
 
+const ENG_MODELS={
+  rocket:{id:'rocket',short:'Rocket',name:'Orbital Rocket Stage',formula:'Δv = Isp · g₀ · ln(m₀ / mf)',summary:'Multi-stage orbital launch vehicle: payload fairing, LOX/RP-1 propellant tankage, gimballed bell nozzle, and aerodynamic fins.',note:'Tap engine bell, propellant tank, or fairing to inspect.'},
+  car:{id:'car',short:'EV Car',name:'EV Drivetrain & Chassis',formula:'τ_wheel = τ_motor · r_gear',summary:'Rolling chassis showing battery floor pack, rear electric drive motor, suspension wishbones, and rotating wheels.',note:'Demonstrates unsprung mass, wheelbase stability, and regenerative torque.'},
+  truss:{id:'truss',short:'Truss',name:'Warren Truss Bridge',formula:'ΣFₓ = 0,  ΣFᵧ = 0,  ΣM = 0',summary:'Triangulated structural steel chords and web diagonals distributing vertical deck loads into axial tension and compression.',note:'Zero bending moment inside ideal pin-jointed truss members.'},
+  turbofan:{id:'turbofan',short:'Turbofan',name:'High-Bypass Turbofan',formula:'F = ṁ(Vₑ − V₀)',summary:'Intake cowl, rotating multi-blade fan, axial compressor stages, combustor shroud, and exhaust cone.',note:'High bypass ratio maximizes propulsive efficiency at subsonic cruise.'}
+};
+
 const MODEL_SOURCES=[
   {name:'NIH 3D (Biomedical & Anatomy .glb)',url:'https://3d.nih.gov/',note:'Free clinical organs, proteins, and anatomical meshes'},
-  {name:'Sketchfab BioMedical (Downloadable)',url:'https://sketchfab.com/3d-models?features=downloadable&sort_by=-likeCount&q=human+anatomy',note:'Filter for GLB format, CC-BY licensed anatomy'},
-  {name:'Smithsonian Open Access 3D',url:'https://3d.si.edu/',note:'High-resolution skeletal & specimen scans (.glb)'},
-  {name:'NASA 3D Resources',url:'https://nasa3d.arc.nasa.gov/models',note:'Free spacecraft, physics & planetary .glb/.gltf models'}
+  {name:'Sketchfab BioMedical & Engineering',url:'https://sketchfab.com/3d-models?features=downloadable&sort_by=-likeCount&q=human+anatomy',note:'Filter for GLB format, vehicles, aerospace & anatomy'},
+  {name:'Smithsonian Open Access 3D',url:'https://3d.si.edu/',note:'High-resolution skeletal & aircraft specimens (.glb)'},
+  {name:'NASA 3D Resources',url:'https://nasa3d.arc.nasa.gov/models',note:'Free spacecraft, rockets, rovers & planetary .glb/.gltf'}
 ];
 
 const DEFAULT_MODEL_SUBJECTS=[
   {id:'anat',label:'Anatomy',model:'body'},
   {id:'chem',label:'Chemistry',model:'chem'},
-  {id:'phys',label:'Physics',model:'phys'}
+  {id:'phys',label:'Physics',model:'phys'},
+  {id:'eng',label:'Engineering',model:'eng'}
 ];

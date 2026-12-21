@@ -1,5 +1,5 @@
 /* StudyForge v8 Offline-First App Shell + CDN Runtime/Pre-Warm Cache Service Worker */
-const SHELL_CACHE = 'studyforge-v8-shell-v14';
+const SHELL_CACHE = 'studyforge-v8-shell-v15';
 const CDN_CACHE = 'studyforge-v8-cdn-v1';
 const APP_SHELL = [
   './',
@@ -21,11 +21,15 @@ const APP_SHELL = [
   './js/05-views-journal-mind-read.js',
   './js/06a-views-study-tracking.js',
   './js/06b-views-plan-settings.js',
+  './js/06c-views-finance.js',
+  './js/06d-views-models.js',
   './js/07-home-hub.js',
   './js/08a-events.js',
   './js/08b-sync-boot.js',
   './js/09-palette-shortcuts.js',
-  './js/10-problems-engine.js'
+  './js/10a-problems-catalog.js',
+  './js/10b-problems-engine.js',
+  './js/12-cross-link-router.js'
 ];
 const CDN_PREWARM = [
   'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',

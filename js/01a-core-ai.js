@@ -90,23 +90,26 @@ function normState(){
   S.brain.policy.dailyProblemGoal=Math.max(1,Math.min(15,+S.brain.policy.dailyProblemGoal||3));
   S.brain.proposals=Array.isArray(S.brain.proposals)?S.brain.proposals:[];
   S.brain.appliedEvo=Array.isArray(S.brain.appliedEvo)?S.brain.appliedEvo:[];
-  // Adaptive Khan-aligned Problems & Code Sandbox state
-  S.problems=Object.assign({activeTrack:'math',activeUnit:'all',intertwine:false,tracks:{},daily:{},customQueue:[],seenIds:[],hist:[]},S.problems||{});
+  // Adaptive multi-source Problems & Code Sandbox state (silent rating + matrix pointers)
+  S.problems=Object.assign({activeTrack:'math',activeUnit:'all',intertwine:false,tracks:{},daily:{},customQueue:[],matrixPointers:[],seenIds:[],hist:[]},S.problems||{});
   S.problems.tracks=S.problems.tracks&&typeof S.problems.tracks==='object'?S.problems.tracks:{};
-  ['math','chem','phys','mcat','code'].forEach(tk=>{
+  ['math','chem','phys','eng','mcat','code'].forEach(tk=>{
     const prev=S.problems.tracks[tk]||{};
-    S.problems.tracks[tk]=Object.assign({lvl:1,rating:1000,streak:0,solved:0,attempted:0,weakUnits:[]},prev);
+    S.problems.tracks[tk]=Object.assign({lvl:2,rating:1050,streak:0,solved:0,attempted:0,weakUnits:[],avgSec:0},prev);
     S.problems.tracks[tk].weakUnits=Array.isArray(S.problems.tracks[tk].weakUnits)?S.problems.tracks[tk].weakUnits:[];
   });
   S.problems.daily=S.problems.daily&&typeof S.problems.daily==='object'?S.problems.daily:{};
   S.problems.customQueue=Array.isArray(S.problems.customQueue)?S.problems.customQueue:[];
+  S.problems.matrixPointers=Array.isArray(S.problems.matrixPointers)?S.problems.matrixPointers:[];
   S.problems.seenIds=Array.isArray(S.problems.seenIds)?S.problems.seenIds:[];
   S.problems.hist=Array.isArray(S.problems.hist)?S.problems.hist:[];
   S.uiLang=(S.uiLang=='fr')?'fr':'en';
-  S.cards.forEach(c=>{c.program=c.program||'General';c.course=c.course||c.deck||'General';c.unit=c.unit||'Unit 1';c.lapses=c.lapses||0;c.leech=!!c.leech;c.confHist=Array.isArray(c.confHist)?c.confHist:[]});
+  S.cards.forEach(c=>{c.program=c.program||'General';c.course=c.course||c.deck||'General';c.unit=c.unit||'Unit 1';c.lapses=c.lapses||0;c.leech=!!c.leech;c.confHist=Array.isArray(c.confHist)?c.confHist:[];c.timeHist=Array.isArray(c.timeHist)?c.timeHist:[];c.avgSec=+c.avgSec||0;c.aiExplain=c.aiExplain||'';c.aiMnemonic=c.aiMnemonic||''});
   S.books.forEach(b=>{b.page=+b.page||0;b.pages=+b.pages||0;b.log=Array.isArray(b.log)?b.log:[];b.st=b.st||(b.fin?'done':'read')});
   applyApprovedEvos();
 }
+// Expansion placeholder registry for external/future tabs, 3D subjects, and problem sources
+window.SFModules=window.SFModules||{tabs:[],models:[],problems:[],registerTab(m){if(m&&m.id)this.tabs.push(m)},registerModel(m){if(m&&m.id)this.models.push(m)},registerProblem(m){if(m&&m.track)this.problems.push(m)}};
 function applyApprovedEvos(){
   let el=document.getElementById('sfEvoCss');
   const css=(S.brain&&S.brain.appliedEvo||[]).filter(x=>x.kind=='css'&&x.code).map(x=>x.code).join('\n');

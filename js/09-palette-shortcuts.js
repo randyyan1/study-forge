@@ -65,8 +65,8 @@
       items.push({
         group:'Study Decks',
         label:`Deck: ${dn}`,
-        hint:'Review',
-        run:()=>{fProg='All';fCourse='All';fUnit='All';deck=dn;interleaveMode=false;focusCardId=null;curCard=null;cardShown=false;setRoute('study','review')}
+        hint:'Lobby',
+        run:()=>{fProg='All';fCourse='All';fUnit='All';deck=dn;interleaveMode=false;reviewActive=false;reviewFs=false;focusCardId=null;curCard=null;cardShown=false;setRoute('study','review')}
       });
     });
     const courseNames=[...new Set((S.cards||[]).map(c=>c.course).filter(c=>c&&!deckNames.includes(c)))];
@@ -337,8 +337,13 @@
     // Skip study shortcuts when typing, holding modifiers, locked, or in modal
     if(locked||pendingGoal||pendingReflect||isTyping()||e.metaKey||e.ctrlKey||e.altKey)return;
 
-    // Study Flashcard Review shortcuts: Space flip · 1–4 rate
-    if(sec==='study'&&(!sub||sub==='review')&&curCard&&!cardEditOpen){
+    // Study Flashcard Review shortcuts: Space flip · 1–4 rate · Esc finish fullscreen
+    if(sec==='study'&&(!sub||sub==='review')&&(reviewActive||focusCardId)&&curCard&&!cardEditOpen){
+      if(e.key==='Escape'&&reviewFs){
+        e.preventDefault();
+        if(window.SFLink)SFLink.finishDeckReview();
+        return;
+      }
       if(e.code==='Space'){
         e.preventDefault();
         if(!cardShown){cardShown=true;render()}
@@ -347,12 +352,13 @@
       if(cardShown&&['1','2','3','4'].includes(e.key)){
         e.preventDefault();
         const q=+e.key-1; // 1→0 Again, 2→1 Hard, 3→2 Good, 4→3 Easy
+        const secSpent=cardStartedTs?(Date.now()-cardStartedTs)/1000:0;
         bumpRev();
         if($('whyIn'))whyNote=$('whyIn').value.trim();
         if(whyNote)curCard.whyNote=whyNote;
-        rateCard(curCard,q,curConf);save();
-        if(window.SFBus)SFBus.emit('card:reviewed',{q});
-        focusCardId=null;curCard=null;cardShown=false;cardFb='';cardAns='';curConf='';whyNote='';cardOptOpen=false;cardEditOpen=false;
+        rateCard(curCard,q,curConf,secSpent);save();
+        if(window.SFBus)SFBus.emit('card:reviewed',{q,sec:secSpent});
+        focusCardId=null;curCard=null;cardShown=false;cardFb='';cardAns='';curConf='';whyNote='';cardOptOpen=false;cardEditOpen=false;cardStartedTs=Date.now();
         render();
         return;
       }
