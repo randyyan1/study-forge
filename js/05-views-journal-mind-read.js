@@ -68,35 +68,29 @@ function renderJournal(v){
     const typeCls=t=>/paper|research|article/i.test(t)?'info':/poem|poetry/i.test(t)?'ok':/short/i.test(t)?'warn':'';
     v.innerHTML=`
       <div class="c">
-        <h2>Section I · Non-Writing Prompts</h2>
-        <div class="m">Prepared automatically overnight using your non-writing matrix.${readingNow.length?` Currently factoring in <b>${readingNow.length} active read${readingNow.length>1?'s':''}</b>: ${esc(readingNow.map(b=>b.title).join(', '))}.`:' Add a book in Reading → Book Log to include it.'}</div>
-      </div>
-
-      <div class="c">
         <div class="pillbar">
-          <h2>Today’s Read (Daily Passage)</h2>
+          <h2>Today’s Read</h2>
           <span class="m">${esc(dKey)}</span>
         </div>
         ${passTxt
           ?`<div class="sf-pre">${esc(passTxt)}</div>`
-          :`<p class="m">${hasAI()?'Preparing today’s passage in the background…':'Prepared automatically overnight once synced or when AI is configured.'}</p>`}
+          :`<p class="m">${hasAI()?'Preparing…':'Pending nightly brief.'}</p>`}
       </div>
 
       <div class="grid-2">
         <div class="c">
           <div class="pillbar">
-            <h2>Daily Aphorism &amp; Reflection</h2>
+            <h2>Aphorism</h2>
             ${q&&q.d?`<span class="m">${esc(q.d)}</span>`:''}
           </div>
-          ${q?`<div class="qbox">“${esc(q.q)}”</div><div class="m"><b>— ${esc(q.a)}</b></div>
+          ${q?`<div class="qbox echo-calligraphy">“${esc(q.q)}”</div><div class="m"><b>— ${esc(q.a)}</b></div>
             <p style="margin:10px 0">${esc(q.p)}</p>
-            <button class="b pri" data-a="qj">Reflect in Journal</button>`
-          :`<p class="m">Delivered automatically overnight from your reading, courses, recent journals, and goals.</p>`}
+            <button class="b pri" data-a="qj">Reflect</button>`
+          :`<p class="m">Pending nightly brief.</p>`}
         </div>
 
         <div class="c">
-          <h2>Literature Recommendations</h2>
-          <div class="sf-meta">Curated across books, poems, short stories, and clinical sources (PubMed, Mayo Clinic, NIH/PMC, Cochrane, NEJM).</div>
+          <h2>Literature</h2>
           ${picks.map((it,i)=>{
             const kind=it.type||'Book';
             const isBook=/^book$/i.test(kind);
@@ -127,17 +121,16 @@ function renderJournal(v){
     const foc7=Object.entries(S.mind.focus).filter(([d])=>d>=addDays(tStr,-7)).reduce((a,[,n])=>a+n,0);
     const masteredW=S.words.filter(w=>w.lvl==4).length;
     v.innerHTML=`
-      ${dueEchoes.length||demoEcho?`<div class="c">
-        <h2>Memory Echo</h2>
-        ${(dueEchoes.length?dueEchoes:[demoEcho]).map(e=>`<div class="notice info sf-note-body">
-          <b>${esc(e.title||'Saved Moment')}</b> <span class="m">(written ${esc(e.created)})</span>
-          <div style="margin:6px 0">“${esc(e.txt)}”</div>
-          <div><b>Perspective:</b> Look how far you have carried yourself since then. Every hard chapter built steadiness.</div>
+      ${dueEchoes.length?`<div class="c">
+        <h2>Remember when…</h2>
+        ${dueEchoes.map(e=>`<div class="notice info sf-note-body">
+          <b>${esc(e.title||'Saved Moment')}</b> <span class="m">${esc(e.created)}</span>
+          <div class="echo-calligraphy">“${esc(e.txt)}”</div>
           <div class="sf-actions">
-            ${e.id!='demo'?`<button class="b sm pri" data-a="echoseen" data-id="${e.id}">Keep in Heart</button>`:`<button class="b sm" data-a="echodemooff">Close Preview</button>`}
+            <button class="b sm pri" data-a="echoseen" data-id="${e.id}">Keep</button>
           </div>
         </div>`).join('')}
-      </div>`:`<div class="c"><div class="pillbar"><span><b>Memory Echoes:</b> ${S.mind.echoes.length} scheduled for future dates.</span><button class="b sm" data-a="echodemo" style="margin:0">Preview Echo Experience</button></div></div>`}
+      </div>`:''}
       <div class="grid-2">
         <div class="c">
           <h2>Weekly &amp; Monthly Recaps</h2>
@@ -237,19 +230,16 @@ function renderMind(v){
     v.innerHTML=`${ctxBar}<div class="grid-asym">
       <div>
         <div class="c">
-          <div class="pillbar"><h2>Anki Word Database (${S.words.length})</h2><span class="badge warn">${dueCount} due</span></div>
+          <div class="pillbar"><h2>Database</h2>${dueCount>0?`<span class="due-plain">${dueCount} due</span>`:''}</div>
           <div class="grid-2 sf-gap-8" style="margin-top:8px">
-            <input id="wAddIn" placeholder="Add words (comma-separated)">
+            <input id="wAddIn" placeholder="Words (comma-separated)">
             <select id="wAddLang"><option value="en">English</option><option value="fr">Français</option></select>
           </div>
           <div class="sf-actions">
-            <button class="b pri" data-a="wadd">+ Add Own Words</button>
-            <button class="b" data-a="wai"${!hasAI()||wAiBusy?' disabled':''}>${wAiBusy?'Adding…':'✨ AI Add Pertinent Words'}</button>
-            ${S.words.some(w=>!w.cat)?`<button class="b" data-h="autocat"${!hasAI()?' disabled':''}>🏷️ Auto-Categorize</button>`:''}
-            <button class="b" data-a="wdrillstart">▶ Quick Anki Word Drill</button>
-          </div>
-          <div class="sf-actions-tight" style="margin-top:10px">
-            ${['all','1','2','3','4'].map(l=>`<button class="b sm${wFilter==l?' pri':''}" data-a="wfilt" data-v="${l}">${l=='all'?'All':'L'+l}</button>`).join('')}
+            <button class="b pri" data-a="wadd">+ Add</button>
+            <button class="b" data-a="wai"${!hasAI()||wAiBusy?' disabled':''}>${wAiBusy?'Adding…':'AI Suggest'}</button>
+            ${S.words.some(w=>!w.cat)?`<button class="b" data-h="autocat"${!hasAI()?' disabled':''}>Categorize</button>`:''}
+            <button class="b" data-a="wdrillstart">▶ Drill</button>
           </div>
         </div>
         ${wDrill?`<div class="c sf-card-ac">
@@ -265,7 +255,7 @@ function renderMind(v){
         </div>`:''}
       </div>
       <div class="c">
-        <h3>Sorted Anki Queue (Due &amp; Level 1 First)</h3>
+        <h3>Sorted queue</h3>
         <div class="sf-scroll-q">
         ${list.slice(0,80).map(w=>`<div class="row">
           <div class="row-body">

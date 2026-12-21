@@ -14,7 +14,7 @@ const NAV=[
     ['eye','eye'],['focus','focus']
   ]},
   {id:'tracking',labelKey:'tracking',subs:[
-    ['goals','goals'],['wins','wins'],['screentime','screentime'],['consistency','consistency']
+    ['goals','goals'],['wins','wins'],['screentime','screentime'],['finance','finance'],['consistency','consistency']
   ]},
   {id:'settings',labelKey:'settings',subs:[]}
 ];

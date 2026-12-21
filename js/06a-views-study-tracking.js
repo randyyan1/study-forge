@@ -485,6 +485,33 @@ function renderTracking(v){
     </div>`;
     return;
   }
+  if(sub=='finance'){
+    S.finance=S.finance||{cash:0,invested:0,tx:[]};
+    const fin=S.finance;
+    v.innerHTML=`<div class="grid-2">
+      <div class="c">
+        <h2>${tr('finance')}</h2>
+        <div class="mgrid">
+          <div class="mbox"><b>$${Number(fin.cash||0).toFixed(2)}</b><span>Cash</span></div>
+          <div class="mbox"><b>$${Number(fin.invested||0).toFixed(2)}</b><span>Investments</span></div>
+        </div>
+        <div class="grid-2 sf-gap-8" style="margin-top:10px">
+          <input id="finCash" type="number" step="0.01" placeholder="Cash balance" value="${esc(fin.cash||'')}">
+          <input id="finInv" type="number" step="0.01" placeholder="Investments value" value="${esc(fin.invested||'')}">
+        </div>
+        <button class="b pri sm" data-a="finsave">Save Balances</button>
+      </div>
+      <div class="c">
+        <h2>Statements</h2>
+        <div class="m" style="margin-bottom:8px">Drop a CSV statement locally (stays on your device).</div>
+        <label class="b sm">Import CSV<input type="file" id="finCsv" accept=".csv,.txt" style="display:none"></label>
+        <div class="sf-scroll-q" style="margin-top:8px">
+          ${(fin.tx||[]).slice(-12).reverse().map(t=>`<div class="row"><span class="row-body">${esc(t)}</span></div>`).join('')||'<div class="m">No statements imported yet.</div>'}
+        </div>
+      </div>
+    </div>`;
+    return;
+  }
   if(sub=='consistency'){
     const confAll=S.cards.flatMap(c=>c.confHist||[]);
     const hi=confAll.filter(x=>x.conf=='high'), md=confAll.filter(x=>x.conf=='med'), lo=confAll.filter(x=>x.conf=='low');

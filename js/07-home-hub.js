@@ -231,26 +231,27 @@ function renderTodayHomeView(v) {
 function renderAgendaCalendarView(v) {
   const H = (S.hub = Object.assign({ roll: 4, wotd: {}, st: {}, defs: {}, pass: {}, last: '' }, S.hub || {}));
   const d = logicalDay(), ev = S.plan.events || [], n = new Date(calYear, calMonth + 1, 0).getDate();
+  const firstDow = new Date(calYear, calMonth, 1).getDay();
   const pad = x => String(x).padStart(2, '0');
-  const evDue = x => {
-    if (!/^(Exam|Deadline)$/i.test(x.cat || '')) return '';
-    const m = matchCardsForEvent(x); if (!m.length) return '';
-    const dueC = m.filter(c => (c.due || 0) <= Date.now()).length;
-    return `<span class="cal-due-badge" data-a="examprep" data-id="${x.id}" title="Study linked cards">📚 ${dueC} due</span>`;
-  };
-  const evl = x => `<div>${x.time ? `<small>${x.time}</small> ` : ''}<b>${esc(x.title)}</b> <span class="badge info">${esc(x.cat)}</span>${evDue(x)}</div>`;
-  let rows = '', hrs = '';
+  let cells = '';
+  for (let b = 0; b < firstDow; b++) cells += '<div class="apple-cal-cell empty"></div>';
   for (let i = 1; i <= n; i++) {
     const ds = `${calYear}-${pad(calMonth + 1)}-${pad(i)}`;
-    rows += `<div class="dayr${ds === d ? ' today' : ''}${ds === calSel ? ' sel' : ''}" data-a="calsel" data-d="${ds}"><div class="dn">${new Date(ds + 'T12:00').toLocaleDateString('en-US', { weekday: 'short', day: 'numeric' })}</div><div class="row-body">${ev.filter(x => x.date === ds).sort((a, b) => (a.time || '').localeCompare(b.time || '')).map(evl).join('')}</div><div>${S.mind.journal.some(j => j.d === ds) ? '📝' : ''}${S.mind.rev[ds] ? '📚' : ''}</div></div>`;
+    const dayEvs = ev.filter(x => x.date === ds);
+    const hasExam = dayEvs.some(x => /^(Exam|Deadline)$/i.test(x.cat || ''));
+    const hasJr = S.mind.journal.some(j => j.d === ds);
+    cells += `<button type="button" class="apple-cal-cell${ds === d ? ' today' : ''}${ds === calSel ? ' sel' : ''}" data-a="calsel" data-d="${ds}">
+      <span class="cal-num">${i}</span>
+      <span class="cal-dots">${dayEvs.length ? `<span class="cal-dot${hasExam ? ' exam' : ''}"></span>` : ''}${hasJr ? '<span class="cal-dot jr"></span>' : ''}</span>
+    </button>`;
   }
   const de = ev.filter(x => x.date === calSel), ad = de.filter(x => !x.time);
+  let hrs = '';
   for (let i = 0; i < 24; i++) {
     const hh = pad(i);
     hrs += `<div class="hr"><i>${hh}:00</i><div class="row-body">${de.filter(x => (x.time || '').slice(0, 2) === hh).map(x => `<div><b>${esc(x.title)}</b> <small>${x.time}</small> <button class="b sm" data-a="evdel" data-id="${x.id}">✕</button></div>`).join('')}</div></div>`;
   }
   const w = H.wotd[d];
-  const surl = localStorage.getItem('sf-surl') || '';
   v.innerHTML = hubTabsHTML() + `
     <div class="grid-asym">
       <div class="c">
@@ -259,7 +260,8 @@ function renderAgendaCalendarView(v) {
           <h2>${new Date(calYear, calMonth, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</h2>
           <button class="b sm" style="margin:0" data-a="calnext">›</button>
         </div>
-        <div class="hscroll" id="mScroll">${rows}</div>
+        <div class="apple-cal-dow"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div>
+        <div class="apple-cal-grid">${cells}</div>
       </div>
       <div class="c">
         <h3>${esc(calSel)}</h3>
@@ -273,21 +275,18 @@ function renderAgendaCalendarView(v) {
         </div>
       </div>
     </div>
-    <div class="c">
+    ${w ? `<div class="c">
       <div class="pillbar">
         <h3>Word of the day</h3>
         <div class="sf-actions-tight">
-          ${w ? `<button class="b sm" data-h="fav">${w.fav ? '♥' : '♡'}</button>` : (hasAI() ? '<button class="b sm" data-h="wotd">Load word</button>' : '')}
-          ${surl ? '<button class="b sm" data-a="runsynth">Run Brief</button>' : ''}
+          <button class="b sm" data-h="fav">${w.fav ? '♥' : '♡'}</button>
           <button class="b sm" data-h="quiz">Quiz recent</button>
         </div>
       </div>
-      ${w ? `<div style="margin-top:6px"><b style="font-size:19px">${esc(w.w)}</b><div class="m">${esc(w.def)}<br><i>${esc(w.ex || '')}</i></div></div>` : '<div class="m" style="margin-top:6px">Populated automatically by your overnight Matrix brief, or load on demand.</div>'}
+      <div style="margin-top:6px"><b style="font-size:19px">${esc(w.w)}</b><div class="m">${esc(w.def)}<br><i>${esc(w.ex || '')}</i></div></div>
       ${(H.qz || []).map(q => `<details style="margin-top:6px"><summary>${esc(q.q)}</summary>${esc(q.a)}</details>`).join('')}
-    </div>`;
+    </div>` : ''}`;
   setTimeout(() => {
-    const m = $('mScroll'), t = m && m.querySelector('.dayr.sel,.dayr.today');
-    if (t) m.scrollTop = t.offsetTop - 40;
     const q = $('hrs'); if (q) q.scrollTop = 7 * 34;
   }, 0);
 }

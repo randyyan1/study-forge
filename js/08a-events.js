@@ -562,7 +562,8 @@ const ACTIONS={
   testfr:()=>speakText('La prise des signes vitaux permet d’évaluer rapidement l’état général du patient.','fr'),
   dlb:()=>{const b=new Blob([JSON.stringify(S)],{type:'application/json'}),u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download='studyforge-backup.json';l.click();setTimeout(()=>URL.revokeObjectURL(u),1e3)},
   dlenc:async()=>{const pw=val('encPass');if(!pw){if($('bkMsg'))$('bkMsg').innerHTML='<div class="notice err">Enter a password first.</div>';return}const enc=await encryptBackup(JSON.stringify(S),pw);const b=new Blob([enc],{type:'application/json'}),u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download='studyforge-backup.sfenc';l.click();setTimeout(()=>URL.revokeObjectURL(u),1e3);if($('bkMsg'))$('bkMsg').innerHTML='<div class="notice ok">Encrypted backup downloaded.</div>'},
-  macbackup:()=>{if(window.SFDesktopBackup)window.SFDesktopBackup(true)}
+  macbackup:()=>{if(window.SFDesktopBackup)window.SFDesktopBackup(true)},
+  finsave:()=>{S.finance=S.finance||{cash:0,invested:0,tx:[]};S.finance.cash=+$('finCash')?.value||0;S.finance.invested=+$('finInv')?.value||0;save();toast('Balances saved');render()}
 };
 
 async function runCardAI(kind){
@@ -593,20 +594,38 @@ async function runSpeakCheck(mode){
     try{await startHDEar();spListening=true;spRes='Recording with AI HD Ear… tap again to grade.';render()}catch(x){spRes='Mic permission denied.';render()}
     return;
   }
+  // If already listening, stop cleanly instead of starting a second recognizer (prevents iPad Safari freeze)
+  if(spListening){
+    stopAllRec();
+    spListening=false;
+    if(!spRes||/Listening/i.test(spRes))spRes='Stopped listening.';
+    render();
+    return;
+  }
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(!SR){spRes='Browser SpeechRecognition unavailable. Switch to AI HD Ear in Settings.';render();return}
-  stopAllRec();const rec=new SR();spRec=rec;spListening=true;
+  if(!SR){spRes='Speech recognition unavailable on this browser. Switch to AI HD Ear in Settings.';render();return}
+  stopAllRec();
+  let done=false;
+  const rec=new SR();spRec=rec;spListening=true;spRes='Listening… tap again to stop.';
   rec.lang=spLang=='fr'?'fr-CA':'en-US';
+  rec.interimResults=false;
+  rec.maxAlternatives=1;
+  const finish=()=>{if(done)return;done=true;clearTimeout(guard);spListening=false;spRec=null};
+  const guard=setTimeout(()=>{if(!done){try{rec.abort()}catch(_){}finish();spRes='Listening timed out — tap to try again.';render()}},12000);
   rec.onresult=ev=>{
-    const heard=ev.results[0][0].transcript;spListening=false;spRec=null;
+    const heard=((ev.results&&ev.results[0]&&ev.results[0][0])?ev.results[0][0].transcript:'').trim();
+    finish();
+    if(!heard){spRes='Did not catch that — try again.';render();return}
     const tgt=normWord(spCur.word),ok=normWord(heard).includes(tgt);
     updateWordMetric(spCur.word,mode=='say'?'r':'w',ok?92:25);
     if(mode=='spell'){S.mind.spellStats.tot++;if(ok)S.mind.spellStats.ok++;const sp=tgt.toUpperCase().split('').join(', ');spRes=ok?`Correct! ${sp} spells ${spCur.word}.`:`Heard “${heard}”. Correct: ${sp}.`;speakText(spRes,spLang)}
     else spRes=ok?`Heard “${heard}” — clear!`:`Heard “${heard}”. Try again.`;
     save();render();
   };
-  rec.onerror=()=>{spListening=false;render()};
-  render();try{rec.start()}catch(x){spListening=false;render()}
+  rec.onerror=ev=>{finish();spRes='Mic error ('+((ev&&ev.error)||'unavailable')+'). Tap to retry.';render()};
+  rec.onend=()=>{if(!done){finish();render()}};
+  render();
+  try{rec.start()}catch(x){finish();spRes='Could not start mic. Check Safari microphone permissions.';render()}
 }
 
 document.addEventListener('click',async e=>{
@@ -787,6 +806,13 @@ document.addEventListener('change',async e=>{
   else if(id=='labVidIn'&&e.target.files[0]){labFrames=await extractVideoFrames(e.target.files[0],4);render()}
   else if(id=='labPaperIn'&&e.target.files[0]){labPaperB64=await new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.readAsDataURL(e.target.files[0])});render()}
   else if(e.target.dataset.glprog){const g=S.plan.goals.find(x=>x.id==e.target.dataset.glprog);if(g){g.prog=+e.target.value;save();if(window.SFBus)SFBus.emit('goal:updated',{id:g.id});render()}}
+  else if(id=='finCsv'&&e.target.files[0]){
+    const raw=await e.target.files[0].text();
+    S.finance=S.finance||{cash:0,invested:0,tx:[]};
+    const lines=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).slice(0,40);
+    S.finance.tx=(S.finance.tx||[]).concat(lines).slice(-80);
+    save();toast('Imported '+lines.length+' row(s)');render();
+  }
   else if(id=='bkf'&&e.target.files[0]){
     const raw=await e.target.files[0].text();
     try{
