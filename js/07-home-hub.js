@@ -123,10 +123,17 @@ function renderTodayHomeView(v) {
     : (signals.primaryDoc ? `${signals.primaryDoc.title.slice(0, 28)}` : 'No active book');
   const readDetail = signals.primaryBook
     ? (signals.primaryBook.pages ? `p.${signals.primaryBook.page}/${signals.primaryBook.pages}` : `p.${signals.primaryBook.page || 0} logged`)
-    : (signals.primaryDoc ? `Page ${(signals.primaryDoc.pos || 0) + 1} of ${signals.primaryDoc.n}` : 'Open Reader or Book Log to start');
+    : (signals.primaryDoc ? `Page ${(signals.primaryDoc.pos || 0) + 1} of ${signals.primaryDoc.n}` : 'Open Reader or Book Log');
   const examLabel = signals.examPace && signals.examPace.perDay > 0
     ? `${signals.examPace.daysLeft}d · ${signals.examPace.perDay}/d`
     : (signals.nextExam ? signals.nextExam.ev.date.slice(5) : 'Clear');
+  const dKey = signals.day;
+  const bankToday = window.SFContentBank ? SFContentBank.forDay(dKey) : null;
+  const homePass = (S.hub && S.hub.pass && S.hub.pass[dKey]) || '';
+  const homeReadTitle = homePass ? homePass.split('\n')[0].slice(0, 56) : (bankToday ? bankToday.passage.title : 'Today’s Read');
+  const homeReadSub = homePass
+    ? homePass.replace(/\s+/g, ' ').slice(0, 96) + '…'
+    : (bankToday ? `${bankToday.passage.field} · ${bankToday.paper.title}` : '');
 
   v.innerHTML = hubTabsHTML() + `
     <section class="c sf-focus-card">
@@ -147,7 +154,7 @@ function renderTodayHomeView(v) {
 
     <div class="mgrid m4 sf-kpi-strip">
       <button class="mbox sf-kpi-btn" data-a="navgo" data-g="study" data-s="review"><b>${signals.dueCardsCount}</b><span>Due Cards</span></button>
-      <button class="mbox sf-kpi-btn" data-a="navgo" data-g="read" data-s="books"><b>${signals.primaryBook && signals.primaryBook.pages ? Math.min(100, Math.round(signals.primaryBook.page / signals.primaryBook.pages * 100)) + '%' : '—'}</b><span>${esc(signals.primaryBook ? 'Active Read' : 'Reading')}</span></button>
+      <button class="mbox sf-kpi-btn" data-a="navgo" data-g="read" data-s="books"><b>${signals.primaryBook && signals.primaryBook.pages ? Math.min(100, Math.round(signals.primaryBook.page / signals.primaryBook.pages * 100)) + '%' : '—'}</b><span>${esc(tr('books'))}</span></button>
       <button class="mbox sf-kpi-btn" data-a="navgo" data-g="mind" data-s="focus"><b>${signals.focusToday}m</b><span>Focus Today</span></button>
       <button class="mbox sf-kpi-btn" data-a="navgo" data-g="plan" data-s="agenda"><b>${esc(examLabel)}</b><span>Next Exam</span></button>
     </div>
@@ -176,7 +183,7 @@ function renderTodayHomeView(v) {
         </div>
         <div class="row">
           <div class="row-body">
-            <b>Active Read · ${esc(bookLabel)}</b>
+            <b>Reading · ${esc(bookLabel)}</b>
             <div class="m">${esc(readDetail)}</div>
           </div>
           <button class="b sm" style="margin:0" data-a="navgo" data-g="read" data-s="${signals.primaryBook ? 'books' : 'reader'}">${signals.primaryBook ? 'Log Pages' : 'Open Reader'}</button>
@@ -185,7 +192,7 @@ function renderTodayHomeView(v) {
           <button class="b sm" data-a="navgo" data-g="study" data-s="problems">Problems (${signals.probToday||0}/${signals.probGoal||3})</button>
           <button class="b sm" data-a="navgo" data-g="mind" data-s="words">Words (${signals.dueWords.length})</button>
           <button class="b sm" data-a="navgo" data-g="study" data-s="labs">Labs</button>
-          <button class="b sm" data-a="navgo" data-g="study" data-s="anat">3D Models</button>
+          <button class="b sm" data-a="navgo" data-g="study" data-s="anat">${esc(tr('anat'))}</button>
           <button class="b sm" data-a="navgo" data-g="mind" data-s="focus">Focus Timer</button>
         </div>
       </section>
@@ -200,8 +207,8 @@ function renderTodayHomeView(v) {
           : '<div class="m" style="padding:4px 0 10px">No events scheduled for today.</div>'}
         <div class="row">
           <div class="row-body">
-            <b>Daily Passage</b>
-            <div class="m">Curated non-writing reading &amp; literature</div>
+            <b>Today’s Read · ${esc(homeReadTitle)}</b>
+            <div class="m">${esc(homeReadSub)}</div>
           </div>
           <button class="b sm" style="margin:0" data-a="navgo" data-g="journal" data-s="daily">Open</button>
         </div>

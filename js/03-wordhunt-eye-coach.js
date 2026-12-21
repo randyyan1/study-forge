@@ -1,5 +1,5 @@
-// ==================== WORD HUNT (FLUID SWIPE + FULL CACHED EN/FR DICTS) ====================
-const WBASE=('ABLE,ACHE,ACID,ACRE,AIDE,AIRY,ALLY,ALSO,AMID,APEX,ARCH,AREA,ARID,ARMS,ARMY,ARTS,ATOM,AUNT,AURA,AUTO,AVID,AWAY,AXIS,BABY,BACK,BAIL,BAIT,BAKE,BALD,BALL,BALM,BAND,BANG,BANK,BARE,BARK,BARN,BASE,BASH,BASK,BASS,BATH,BEAD,BEAK,BEAM,BEAN,BEAR,BEAT,BEEF,BEEN,BEER,BEET,BELL,BELT,BEND,BENT,BEST,BIAS,BIKE,BILL,BIND,BIRD,BITE,BLEW,BLOB,BLOT,BLOW,BLUE,BLUR,BOAR,BOAT,BODY,BOIL,BOLD,BOLT,BOND,BONE,BOOK,BOOM,BOOT,BORE,BORN,BOSS,BOTH,BOWL,BRAG,BRAN,BRED,BREW,BRIM,BROW,BUCK,BUFF,BULB,BULK,BULL,BUMP,BUNK,BURN,BURY,BUSH,BUST,BUSY,BUZZ,BYTE,CAFE,CAGE,CAKE,CALF,CALL,CALM,CAME,CAMP,CANE,CAPE,CARD,CARE,CARP,CART,CASE,CASH,CAST,CAVE,CELL,CENT,CHAP,CHAR,CHAT,CHEF,CHEW,CHIN,CHIP,CHOP,CITE,CITY,CLAD,CLAM,CLAN,CLAP,CLAW,CLAY,CLIP,CLOG,CLOT,CLUB,CLUE,COAL,COAT,COAX,CODE,COIL,COIN,COLD,COLT,COMA,COMB,COME,CONE,COOK,COOL,COPE,COPY,CORD,CORE,CORK,CORN,COST,COZY,CRAB,CRAM,CREW,CRIB,CROP,CROW,CUBE,CUFF,CULT,CURB,CURE,CURL,CUTE,DAME,DAMP,DARE,DARK,DART,DASH,DATA,DATE,DAWN,DEAD,DEAF,DEAL,DEAN,DEAR,DEBT,DECK,DEED,DEEM,DEEP,DEER,DEMO,DENT,DENY,DESK,DIAL,DICE,DIED,DIET,DIME,DINE,DIRE,DIRT,DISC,DISH,DISK,DIVE,DOCK,DOER,DOES,DOLL,DOME,DONE,DOOM,DOOR,DOSE,DOVE,DOWN,DRAB,DRAG,DRAW,DREW,DRIP,DROP,DRUG,DRUM,DUAL,DUCK,DUCT,DUEL,DUET,DUKE,DULL,DUMP,DUNE,DUSK,DUST,DUTY,EACH,EARL,EARN,EASE,EAST,EASY,ECHO,EDGE,EDIT,ELSE,EMIT,ENVY,EPIC,EVEN,EVER,EVIL,EXAM,EXIT,FACE,FACT,FADE,FAIL,FAIR,FAKE,FALL,FAME,FANG,FARE,FARM,FAST,FATE,FAWN,FEAR,FEAT,FEED,FEEL,FEET,FELL,FELT,FERN,FEUD,FILE,FILL,FILM,FIND,FINE,FIRE,FIRM,FISH,FIST,FIVE,FLAG,FLAP,FLAT,FLAW,FLEA,FLED,FLEW,FLIP,FLIT,FLOW,FOAM,FOIL,FOLD,FOLK,FOND,FONT,FOOD,FOOL,FOOT,FORD,FORE,FORK,FORM,FORT,FOUL,FOUR,FOWL,FREE,FRET,FROG,FROM,FUEL,FULL,FUME,FUND,FUSE,FUSS,GAIN,GAIT,GALE,GAME,GANG,GAPE,GATE,GAVE,GAZE,GEAR,GENE,GERM,GIFT,GILD,GILL,GIRL,GIVE,GLAD,GLEE,GLEN,GLOW,GLUE,GOAL,GOAT,GOES,GOLD,GOLF,GONE,GOOD,GORE,GOWN,GRAB,GRAM,GRAY,GREW,GREY,GRID,GRIM,GRIN,GRIP,GRIT,GROW,GULF,GULL,GULP,GUST,HACK,HAIL,HAIR,HALE,HALF,HALL,HALT,HAND,HANG,HARD,HARE,HARM,HARP,HATE,HAUL,HAVE,HAWK,HAZE,HAZY,HEAD,HEAL,HEAP,HEAR,HEAT,HEED,HEEL,HEIR,HELD,HELM,HELP,HERB,HERD,HERE,HERO,HIDE,HIGH,HIKE,HILL,HILT,HINT,HIRE,HISS,HIVE,HOLD,HOLE,HOLY,HOME,HOOD,HOOK,HOOP,HOPE,HORN,HOSE,HOST,HOUR,HOWL,HUGE,HULL,HUNG,HUNT,HURT,HUSH,HYMN,IDEA,IDLE,IDOL,INCH,INTO,IRON,ISLE,ITEM,JADE,JAIL,JAWS,JAZZ,JEAN,JERK,JEST,JOIN,JOKE,JOLT,JUMP,JUNE,JUNK,JURY,JUST,KEEN,KEEP,KELP,KEPT,KICK,KILL,KIND,KING,KISS,KITE,KNEE,KNEW,KNIT,KNOB,KNOT,KNOW,LACE,LACK,LADY,LAID,LAKE,LAMB,LAME,LAMP,LAND,LANE,LARK,LAST,LATE,LAUD,LAVA,LAWN,LEAD,LEAF,LEAK,LEAN,LEAP,LEFT,LEND,LENS,LENT,LESS,LIAR,LICK,LIED,LIFE,LIFT,LIKE,LIMB,LIME,LIMP,LINE,LINK,LION,LIST,LIVE,LOAD,LOAF,LOAN,LOBE,LOCK,LOFT,LONE,LONG,LOOK,LOOP,LOOT,LORD,LORE,LOSE,LOSS,LOST,LOUD,LOVE,LUCK,LUMP,LUNG,LURE,LURK,LUSH,MADE,MAID,MAIL,MAIN,MAKE,MALE,MALL,MANE,MANY,MARE,MARK,MASH,MASK,MASS,MAST,MATE,MATH,MAZE,MEAL,MEAN,MEAT,MEEK,MEET,MELT,MEMO,MEND,MENU,MERE,MESH,MESS,MICE,MILD,MILE,MILK,MILL,MIND,MINE,MINT,MISS,MIST,MODE,MOLD,MOLE,MOOD,MOON,MORE,MOSS,MOST,MOTH,MOVE,MUCH,MULE,MUST,MUTE,MYTH,NAIL,NAME,NAVY,NEAR,NEAT,NECK,NEED,NEST,NEWS,NEXT,NICE,NINE,NODE,NONE,NOON,NORM,NOSE,NOTE,NOUN,OATH,OBEY,ODDS,OILY,OKAY,OMEN,OMIT,ONCE,ONLY,ONTO,OPEN,ORAL,OVEN,OVER,PACE,PACK,PACT,PAGE,PAID,PAIL,PAIN,PAIR,PALE,PALM,PANE,PANG,PANT,PARK,PART,PASS,PAST,PATH,PAVE,PEAK,PEAR,PEAT,PECK,PEEL,PEER,PERK,PEST,PICK,PIER,PILE,PILL,PINE,PINK,PINT,PIPE,PITY,PLAN,PLAY,PLEA,PLOT,PLOW,PLUG,PLUM,PLUS,POEM,POET,POKE,POLE,POLL,POND,POOL,POOR,PORE,PORK,PORT,POSE,POST,POUR,PRAY,PREY,PROP,PULL,PULP,PUMP,PURE,PUSH,QUIT,QUIZ,RACE,RACK,RAGE,RAID,RAIL,RAIN,RAKE,RAMP,RANG,RANK,RARE,RASH,RATE,READ,REAL,REAM,REAP,REAR,REED,REEF,REEL,REIN,RELY,RENT,REST,RICE,RICH,RIDE,RIFT,RING,RIPE,RISE,RISK,ROAD,ROAM,ROAR,ROBE,ROCK,RODE,ROLE,ROLL,ROOF,ROOM,ROOT,ROPE,ROSE,ROSY,ROUT,RUDE,RUIN,RULE,RUNG,RUSH,RUST,SAFE,SAGE,SAID,SAIL,SAKE,SALE,SALT,SAME,SAND,SANE,SANG,SANK,SAVE,SCAN,SCAR,SEAL,SEAM,SEAT,SEED,SEEK,SEEM,SEEN,SELF,SELL,SEND,SENT,SHED,SHIN,SHIP,SHOE,SHOP,SHOT,SHOW,SHUT,SICK,SIDE,SIGH,SIGN,SILK,SILL,SING,SINK,SITE,SIZE,SKIN,SKIP,SLAB,SLAM,SLAP,SLAT,SLED,SLEW,SLID,SLIM,SLIP,SLIT,SLOT,SLOW,SLUG,SNAP,SNOW,SOAK,SOAP,SOAR,SOCK,SODA,SOFA,SOFT,SOIL,SOLD,SOLE,SOME,SONG,SOON,SORE,SORT,SOUL,SOUP,SOUR,SPAN,SPAR,SPED,SPIN,SPIT,SPOT,SPUN,SPUR,STAB,STAG,STAR,STAY,STEM,STEP,STEW,STIR,STOP,STUB,STUD,SUCH,SUIT,SUNG,SUNK,SURE,SURF,SWAN,SWAP,SWAY,SWIM,TACK,TAIL,TAKE,TALE,TALK,TALL,TAME,TANK,TAPE,TASK,TEAM,TEAR,TECH,TEEN,TELL,TEND,TENT,TERM,TEST,TEXT,THAN,THAT,THEM,THEN,THEY,THIN,THIS,THUS,TIDE,TIDY,TIED,TIER,TILE,TILL,TILT,TIME,TINY,TIRE,TOAD,TOIL,TOLD,TOLL,TOMB,TONE,TOOK,TOOL,TORE,TORN,TOSS,TOUR,TOWN,TRAP,TRAY,TREE,TREK,TRIM,TRIO,TRIP,TROD,TRUE,TUBE,TUCK,TUNE,TURF,TURN,TWIN,TYPE,UGLY,UNDO,UNIT,UNTO,UPON,URGE,USED,USER,VAIN,VALE,VANE,VARY,VASE,VAST,VEIL,VEIN,VENT,VERB,VERY,VEST,VETO,VIAL,VICE,VIEW,VINE,VOID,VOLT,VOTE,WADE,WAGE,WAIL,WAIT,WAKE,WALK,WALL,WAND,WANT,WARD,WARM,WARN,WARP,WASH,WASP,WAVE,WAVY,WAXY,WEAK,WEAR,WEED,WEEK,WEEP,WELL,WENT,WERE,WEST,WHAT,WHEN,WHIP,WHOM,WIDE,WIFE,WILD,WILL,WIND,WINE,WING,WINK,WIPE,WIRE,WISE,WISH,WITH,WOKE,WOLF,WOOD,WOOL,WORD,WORE,WORK,WORM,WORN,WRAP,WREN,YARD,YARN,YEAR,YELL,YOUR,ZEAL,ZERO,ZEST,ZONE,ZOOM,AIDE,AILE,AIMER,AIRE,ALLER,ALORS,AMIE,AMOUR,ARBRE,ARME,ASSEZ,AUBE,AUSSI,AUTRE,AVANT,AVEC,AVOIR,BAIN,BALLE,BANC,BASE,BEAU,BELLE,BIEN,BLANC,BLEU,BOIRE,BOIS,BONNE,BORD,BOUT,BRAS,BRUIT,CAFE,CALME,CAMP,CARTE,CAUSE,CENT,CHAIR,CHAMP,CHANT,CHAUD,CHEF,CHER,CHEZ,CHIEN,CHOIX,CHOSE,CIEL,CINQ,CLAIR,COEUR,COIN,COMME,CORPS,COTE,COUP,COURS,COURT,CRISE,CROIX,DAME,DANS,DEBUT,DENT,DEUX,DIRE,DOIGT,DONC,DOUX,DROIT,EAU,ECOLE,ECRIT,EFFET,ELLE,ENTRE,ENVIE,ETRE,FACE,FAIRE,FAIT,FEMME,FEU,FILLE,FILS,FINIR,FLEUR,FOIS,FOND,FORCE,FORME,FORT,FRAIS,FRERE,FROID,FRONT,GARDE,GENS,GESTE,GLACE,GORGE,GOUT,GRAND,GRAVE,GROS,HAUT,HEURE,HOMME,IDEE,IMAGE,JAMBE,JAUNE,JEUNE,JOIE,JOUR,JUGE,JUSTE,LAIT,LARGE,LEGER,LENT,LEVER,LIBRE,LIEU,LIGNE,LIRE,LIT,LIVRE,LOIN,LONG,LOURD,LUNE,MAIN,MAIS,MIEUX,MILLE,MOINS,MOIS,MONDE,MORT,MOT,NAGER,NEIGE,NERF,NEUF,NOIR,NOM,NOTRE,NUIT,OEIL,OMBRE,ONCLE,ORDRE,OUI,PAIN,PAIX,PART,PASSE,PAYS,PEAU,PEINE,PERE,PETIT,PEU,PEUR,PIED,PLACE,PLEIN,PLUIE,PLUS,POIDS,POINT,PORTE,POSER,POULS,POUR,PRES,PRET,PRIX,PUIS,QUAND,QUEL,RESTE,REVE,RIEN,RIRE,ROBE,ROI,ROND,ROUGE,ROUTE,RUE,SABLE,SANG,SANS,SANTE,SEL,SENS,SEPT,SEUL,SIGNE,SOEUR,SOIF,SOIN,SOIR,SON,SOUS,SUCRE,SUITE,SUR,TABLE,TEMPS,TENIR,TERRE,TETE,TOIT,TOT,TOUR,TOUT,TRAIN,TRES,TROIS,TROP,TROU,VENT,VENIR,VERRE,VERS,VERT,VIDE,VIE,VIEUX,VILLE,VIN,VITE,VIVRE,VOIR,VOIX,VOTRE,VRAI,YEUX').split(',');
+// ==================== WORD HUNT (1 PRESET + MATRIX PERTINENT WORDS + CACHED DICTS) ====================
+const WBASE=('ACID,ATOM,AXIS,BASE,BOND,CARD,CELL,CHIN,CLOT,CODE,CORE,CURE,DATA,DOSE,DRUG,DUCT,EASE,ECHO,EDIT,EXAM,FACT,FLOW,FORM,GENE,GERM,GRID,GROW,HEAL,HEAT,HOST,IDEA,IONIC,ITEM,LACE,LENS,LIFE,LOBE,LUNG,MASS,MATH,MIND,MODE,MOLE,NERF,NERVE,NODE,NORM,NOTE,PACE,PAGE,PAIN,PART,PATH,PEAK,PLAN,POEM,PORE,POUR,PURE,QUIZ,RATE,READ,REAL,RELY,REST,RISK,ROLE,ROOT,RULE,SAFE,SCAN,SEED,SELF,SIGN,SOIN,SOUL,STEP,TERM,TEST,TEXT,TIME,TONE,TOOL,TRUE,TUBE,UNIT,VEIN,VENT,VERB,VIEW,VOLT,WAVE,WEAK,WIDE,WORD,WORK,ZERO,ZONE').split(',');
 const WDICTS={en:'https://cdn.jsdelivr.net/gh/kamilmielnik/scrabble-dictionaries@master/english/sowpods.txt',fr:'https://cdn.jsdelivr.net/gh/kamilmielnik/scrabble-dictionaries@master/french/ods8.txt'};
 // ---- Dictionary as ONE compact trie (typed arrays, first-child/next-sibling) ----
 // 1) a tiny starter trie makes the game playable instantly  2) cached EN/FR lists are turned into the full trie in idle
@@ -121,18 +121,20 @@ const WDICE=['AAEEGN','ABBJOO','ACHOPS','AFFKPS','AOOTTW','CIMOTU','DEILRX','DEL
 const wPts=(w,isTw)=>((w.length<=3?100:w.length==4?400:w.length==5?800:1400+(w.length-6)*400)+(isTw?350:0));
 function wordStart(){
   const pool=sortedWords();
-  const twPool=shuf(pool.map(x=>normWord(x.word).toUpperCase()).filter(x=>x.length>=3&&x.length<=12));
+  const matrixPool=(window.SFBrain&&SFBrain.pertinentWords)?SFBrain.pertinentWords(14):[];
+  const merged=pool.map(x=>normWord(x.word).toUpperCase()).concat(matrixPool.map(x=>x.norm));
+  const twPool=shuf([...new Set(merged.filter(x=>x.length>=3&&x.length<=12))]);
   let g=[],all=[],planted=[];
   for(let k=0;k<5;k++){
     g=Array(16).fill('');planted=[];
-    const maxPlant=Math.max(1,Math.min(4,Math.round((S.brain&&S.brain.policy&&S.brain.policy.wordHuntPlant)||2)));
+    const maxPlant=Math.max(2,Math.min(5,Math.round((S.brain&&S.brain.policy&&S.brain.policy.wordHuntPlant)||3)));
     for(const tw of twPool){if(planted.length>=maxPlant)break;if(plantWord(g,tw))planted.push(tw)}
     const dice=shuf(WDICE.slice());
     for(let i=0;i<16;i++)if(!g[i])g[i]=dice[i][Math.random()*6|0];
-    all=wSolve(g,planted);if(all.length>=20)break;
+    all=wSolve(g,planted);if(all.length>=16)break;
   }
   wStreak=0;wFloat={text:'Swipe letters',cls:''};
-  wh={g,all,allSet:new Set(all),planted,twSet:new Set(pool.map(x=>normWord(x.word).toUpperCase())),got:[],path:[],end:Date.now()+180e3,over:false};
+  wh={g,all,allSet:new Set(all),planted,twSet:new Set(twPool),got:[],path:[],end:Date.now()+180e3,over:false};
   clearInterval(wti);wti=setInterval(()=>{
     if(!wh||wh.over)return;
     const r=Math.max(0,wh.end-Date.now()),e=$('wtc');
@@ -181,11 +183,12 @@ function wordCommit(){
 }
 
 
-// ==================== EYE TRAINING (60FPS CANVAS + UNITY BRIDGE) ====================
+// ==================== EYE TRAINING (3D PERSPECTIVE VISION WORKOUT + UNITY BRIDGE) ====================
 function stopEye(){eyeRunning=false;if(eyeRaf){cancelAnimationFrame(eyeRaf);eyeRaf=null}}
 function startEye(){
   stopEye();eyeRunning=true;eyeElapsed=0;eyeLast=performance.now();
-  eyeFlashes=0;eyeHits=0;eyeFlashUntil=0;eyeNextFlash=eyeLast+1900;eyeNextJump=eyeLast;eyeSweepIdx=0;
+  eyeFlashes=0;eyeHits=0;eyeCombo=0;eyeTrail=[];eyeFlashUntil=0;eyeNextFlash=eyeLast+1900;eyeNextJump=eyeLast;eyeSweepIdx=0;
+  eyeTgt={x:.5,y:.5,z:.5};
   const pool=sortedWords();eyeSweepWord=pool.length?pool[0].word:'FOCUS';
   render();requestAnimationFrame(eyeLoop);
 }
@@ -195,30 +198,75 @@ function eyeLoop(now){
   const dt=Math.min(0.05,(now-eyeLast)/1000);eyeLast=now;eyeElapsed+=dt;
   if(eyeElapsed>=eyeDur){
     stopEye();S.mind.eyeBest.sessions=(S.mind.eyeBest.sessions||0)+1;
-    if(eyeMode=='peripheral'&&eyeFlashes>0)S.mind.eyeBest.acc=Math.max(S.mind.eyeBest.acc||0,Math.round(eyeHits/eyeFlashes*100));
+    if((eyeMode=='peripheral'||eyeMode=='vergence')&&eyeFlashes>0)S.mind.eyeBest.acc=Math.max(S.mind.eyeBest.acc||0,Math.round(eyeHits/eyeFlashes*100));
     save();render();return;
   }
   const rect=c.getBoundingClientRect(),dpr=window.devicePixelRatio||1,W=Math.max(260,Math.floor(rect.width)),H=360;
   if(c.width!==W*dpr||c.height!==H*dpr){c.width=W*dpr;c.height=H*dpr}
   const ctx=c.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);
-  ctx.fillStyle='#0f1215';ctx.fillRect(0,0,W,H);
-  const t=eyeElapsed*eyeSpeed,r=eyeSize,pad=38;
-  if(eyeMode=='pursuit'){eyeTgt.x=.5+.40*Math.sin(t*1.2);eyeTgt.y=.5+.35*Math.sin(t*2.4)}
-  else if(eyeMode=='saccade'){if(now>=eyeNextJump){eyeNextJump=now+1100/eyeSpeed;const z=[[.15,.2],[.85,.2],[.15,.8],[.85,.8],[.5,.18],[.5,.82]];const p=z[Math.random()*z.length|0];eyeTgt.x=p[0];eyeTgt.y=p[1]}}
+
+  // 3D Perspective Tunnel Backdrop (Vision Workout depth cues)
+  const cx=W/2, cy=H/2;
+  const bgGrad=ctx.createRadialGradient(cx,cy,10,cx,cy,Math.max(W,H)*0.75);
+  bgGrad.addColorStop(0,'#13222b');bgGrad.addColorStop(0.6,'#0b1117');bgGrad.addColorStop(1,'#05080b');
+  ctx.fillStyle=bgGrad;ctx.fillRect(0,0,W,H);
+
+  const flow=(eyeElapsed*eyeSpeed*0.55)%1;
+  ctx.strokeStyle='rgba(94,196,166,0.16)';
+  ctx.lineWidth=1;
+  for(let k=0;k<8;k++){
+    const f=((k/8)+flow)%1;
+    const sc=0.14+Math.pow(f,1.7)*0.92;
+    const rw=W*sc, rh=H*sc;
+    ctx.globalAlpha=0.15+0.45*f;
+    ctx.strokeRect(cx-rw/2,cy-rh/2,rw,rh);
+  }
+  ctx.globalAlpha=0.22;
+  [[0,0],[W,0],[W,H],[0,H]].forEach(([vx,vy])=>{
+    ctx.beginPath();ctx.moveTo(cx+(vx-cx)*0.12,cy+(vy-cy)*0.12);ctx.lineTo(vx,vy);ctx.stroke();
+  });
+  ctx.globalAlpha=1;
+
+  const t=eyeElapsed*eyeSpeed,pad=40;
+  if(eyeMode=='pursuit'){eyeTgt.x=.5+.39*Math.sin(t*1.2);eyeTgt.y=.5+.34*Math.sin(t*2.4);eyeTgt.z=.5+.35*Math.cos(t*0.9)}
+  else if(eyeMode=='vergence'){
+    eyeTgt.x=.5+.24*Math.sin(t*0.8);eyeTgt.y=.5+.18*Math.cos(t*1.1);
+    eyeTgt.z=.5+.46*Math.sin(t*1.45);
+    if(now>=eyeNextFlash){eyeFlashes++;eyeFlashHit=false;eyeFlashUntil=now+1050;eyeNextFlash=now+1700+Math.random()*1200}
+  }
+  else if(eyeMode=='saccade'){if(now>=eyeNextJump){eyeNextJump=now+1100/eyeSpeed;const z=[[.15,.2],[.85,.2],[.15,.8],[.85,.8],[.5,.18],[.5,.82]];const p=z[Math.random()*z.length|0];eyeTgt.x=p[0];eyeTgt.y=p[1];eyeTgt.z=0.35+Math.random()*0.55}}
   else if(eyeMode=='peripheral'){
-    eyeTgt.x=.5+.35*Math.cos(t*1.1);eyeTgt.y=.5+.33*Math.sin(t*1.55);
+    eyeTgt.x=.5+.35*Math.cos(t*1.1);eyeTgt.y=.5+.33*Math.sin(t*1.55);eyeTgt.z=.65;
     if(now>=eyeNextFlash){eyeFlashes++;eyeFlashHit=false;eyeFlashUntil=now+950;eyeNextFlash=now+1800+Math.random()*1500}
   }else if(eyeMode=='sweep'){
     const ld=2.4/eyeSpeed,ln=Math.floor(eyeElapsed/ld),fr=(eyeElapsed%ld)/ld;
-    eyeTgt.x=.1+.8*fr;eyeTgt.y=.24+(ln%4)*.18;
+    eyeTgt.x=.1+.8*fr;eyeTgt.y=.24+(ln%4)*.18;eyeTgt.z=.7;
     if(ln!==eyeSweepIdx){eyeSweepIdx=ln;const pool=sortedWords();eyeSweepWord=pool.length?pool[ln%pool.length].word:['FOCUS','STEADY','BREATHE','CLARITY'][ln%4]}
     ctx.fillStyle='#f6f5f0';ctx.font='700 24px "Lexend",sans-serif';ctx.textAlign='center';ctx.fillText(eyeSweepWord,W/2,34);
   }
   const bx=pad+eyeTgt.x*(W-2*pad),by=pad+eyeTgt.y*(H-2*pad);
-  const flash=eyeMode=='peripheral'&&now<=eyeFlashUntil&&!eyeFlashHit;
-  ctx.beginPath();ctx.arc(bx,by,r,0,Math.PI*2);ctx.fillStyle=flash?'#f59e0b':'#5ec4a6';ctx.fill();
-  ctx.lineWidth=3;ctx.strokeStyle='#ffffff';ctx.stroke();
-  const hud=$('eyeHud');if(hud)hud.textContent=`${Math.max(0,Math.ceil(eyeDur-eyeElapsed))}s${eyeMode=='peripheral'?` · Hits ${eyeHits}/${eyeFlashes}`:''}`;
+  const depthScale=0.65+(eyeTgt.z??0.6)*0.78;
+  const r=Math.max(10,eyeSize*depthScale);
+  eyeTrail.push({x:bx,y:by,r});
+  if(eyeTrail.length>10)eyeTrail.shift();
+  eyeTrail.forEach((pt,idx)=>{
+    ctx.beginPath();ctx.arc(pt.x,pt.y,pt.r*(0.35+0.5*(idx/eyeTrail.length)),0,Math.PI*2);
+    ctx.fillStyle=`rgba(94,196,166,${(idx/eyeTrail.length)*0.22})`;ctx.fill();
+  });
+
+  const flash=(eyeMode=='peripheral'||eyeMode=='vergence')&&now<=eyeFlashUntil&&!eyeFlashHit;
+  const spGrad=ctx.createRadialGradient(bx-r*0.32,by-r*0.32,r*0.12,bx,by,r);
+  if(flash){
+    spGrad.addColorStop(0,'#fef3c7');spGrad.addColorStop(0.45,'#f59e0b');spGrad.addColorStop(1,'#92400e');
+  }else{
+    spGrad.addColorStop(0,'#d1fae5');spGrad.addColorStop(0.45,'#34d399');spGrad.addColorStop(1,'#065f46');
+  }
+  ctx.beginPath();ctx.arc(bx,by,r,0,Math.PI*2);ctx.fillStyle=spGrad;ctx.fill();
+  ctx.lineWidth=2.5;ctx.strokeStyle=flash?'#fde68a':'rgba(255,255,255,0.85)';ctx.stroke();
+  if(flash){
+    ctx.beginPath();ctx.arc(bx,by,r+7,0,Math.PI*2);ctx.strokeStyle='rgba(245,158,11,0.55)';ctx.lineWidth=2;ctx.stroke();
+  }
+  const hud=$('eyeHud');if(hud)hud.textContent=`${Math.max(0,Math.ceil(eyeDur-eyeElapsed))}s${(eyeMode=='peripheral'||eyeMode=='vergence')?` · Hits ${eyeHits}/${eyeFlashes} · Combo ${eyeCombo}`:''}`;
   eyeRaf=requestAnimationFrame(eyeLoop);
 }
 window.addEventListener('message',e=>{

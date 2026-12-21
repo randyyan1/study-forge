@@ -37,6 +37,7 @@ function setRoute(g,s){
   if(sec=='read'&&g!='read'){exitNativeFs();rToolsOpen=false}
   if(sec=='study'&&sub=='anat')unmount3D();
   if(g!='study'||(s&&s!='review')){focusCardId=null;cardEditOpen=false}
+  if(g!='study')studyPregameDone=false;
   if(g=='plan'&&s=='goals'){g='tracking';s='goals'}
   if(g=='plan'&&s=='matrix'){s='cal'}
   if(g=='study'&&s=='add'){libTab='add';s='lib'}
@@ -80,7 +81,7 @@ function renderDrawer(){
 
 
 // ==================== VIEW & SESSION STATE ====================
-let deck='All', curCard=null, cardShown=false, cardAns='', cardFb='', cardOptOpen=false, cardEditOpen=false, focusCardId=null, studyFilterOpen=false;
+let deck='All', curCard=null, cardShown=false, cardAns='', cardFb='', cardOptOpen=false, cardEditOpen=false, focusCardId=null, studyFilterOpen=false, studyPregameDone=false;
 let addTagsOpen=false, addAiOpen=false, libTab='cards', libQuery='';
 let qmTab='quiz', qz=null, mt=null, addMsg='', genBusy=false;
 let jSparkOpen=false, jSpark='', jEchoOn=false, jPaperBusy=false, jPaperRes='', jQuickId='', jQuickMode='', jQuickTitle='', jQuickDate='', lastJournalId='', demoEcho=null, recapBusy=false, recapTxt='';
@@ -89,12 +90,13 @@ let wh=null, wti=null, wdrag=false, wStreak=0, wBestStreak=0, wFloat={text:'',cl
 let coachTab='spell', spCur=null, spLang=S.uiLang||'en', spListening=false, spStep='say', spRec=null, spRes='';
 let rcSrc='builtin:0', rcText='', rcLang='en', rcRunning=false, rcT0=0, rcLive='', rcReport=null, rcManual=false, rcRec=null;
 let eyeMode='pursuit', eyeRunning=false, eyeRaf=null, eyeDur=30, eyeSpeed=+(S.brain&&S.brain.policy&&S.brain.policy.eyeSpeed)||1.0, eyeSize=20;
-let eyeElapsed=0, eyeLast=0, eyeFlashes=0, eyeHits=0, eyeFlashUntil=0, eyeFlashHit=false, eyeNextFlash=0, eyeNextJump=0, eyeSweepIdx=0, eyeSweepWord='FOCUS', eyeTgt={x:.5,y:.5}, eyeUnityOpen=false;
+let eyeElapsed=0, eyeLast=0, eyeFlashes=0, eyeHits=0, eyeFlashUntil=0, eyeFlashHit=false, eyeNextFlash=0, eyeNextJump=0, eyeSweepIdx=0, eyeSweepWord='FOCUS', eyeTgt={x:.5,y:.5,z:.5}, eyeTrail=[], eyeCombo=0, eyeUnityOpen=false;
 let ft=null, fti=null, dr=null;
 let cd=null, rtx=[], pdfDocObj=null, readerFs=false, readerChrome=true, rsOpen=false, rHlOpen=false, rToolsOpen=false, rQuickMode='', rQuickText='', rQuickBack='', rQuickNote='', rQuickDeck='', rLastDocKey='', rSpk=false, lastSel='', pageActiveMs=0, pageStartTs=0, pageLastActTs=0, rMsg='', bookGenBusyId='';
 let settingsTab='app';
-let anatModel='body', anatPathSys='cardio', anatPathId='none', anatMol='H2O', anatAtom='Na', anatChemMode='mol', anatSelected=null, anatPlaying=true, anatSpeed=1.0, anatArr='nsr', anatLayerVis={skeletal:true,cardio:true,resp:true,endo:true,nervous:true,visceral:true}, anatUnityOpen=false;
+let anatModel='body', anatSubject='anat', anatPathSys='cardio', anatPathId='none', anatMol='H2O', anatAtom='Na', anatChemMode='mol', anatPhysSim='pendulum', anatSelected=null, anatPlaying=true, anatSpeed=1.0, anatArr='nsr', anatLayerVis={skeletal:true,cardio:true,resp:true,endo:true,nervous:true,visceral:true}, anatUnityOpen=false, anatFs=false, anatMorph=0, anatScale=1.0, anatWire=false, anatTint='', anatSpecOpen=false, anatAddSubOpen=false;
 let labIdx=0, labVerifyOpen=false, labSubmitted=false, labFrames=[], labSpoken='', labPaperB64='', labTyped='', labGradeRes='', labAudit={}, labDebrief=[], labBusy=false, labListening=false, labVRec=null, labCamOn=false, labCamInt=null, labStream=null, labCreateOpen=false, labDebriefBusy=false;
+let labKinetic={sterile:true,cadence:true,overlay:true,lastZone:'sterile',steers:0,pauses:0,breaches:0,samples:0,steadyPct:100,lastMoveTs:0,prevGray:null};
 let goalFilter='all', calSel=today(), calYear=+today().slice(0,4), calMonth=+today().slice(5,7)-1;
 let tipState={w:'',t:'',lang:'en'};
 let pendingGoal=null, pendingReflect=null, activeSession=null;
@@ -102,22 +104,32 @@ let pendingGoal=null, pendingReflect=null, activeSession=null;
 function renderModal(){
   const mr=$('modalRoot');if(!mr)return;
   if(pendingGoal){
+    const echoHtml=pendingGoal.echo?`<div class="notice info sf-note-body" style="margin-bottom:10px">
+      <div class="m"><b>Remember when…</b> (${esc(pendingGoal.echo.created||'')})</div>
+      <div class="echo-calligraphy" style="font-size:19px;margin:4px 0">“${esc(pendingGoal.echo.txt)}”</div>
+    </div>`:'';
     mr.innerHTML=`<div class="overlay"><div class="modal">
-      <h2>Start ${esc(pendingGoal.kind)} Session</h2>
+      <h2>${pendingGoal.kind==='Study'?'Pregame Reflection':'Start '+esc(pendingGoal.kind)+' Session'}</h2>
       <div class="m" style="margin-bottom:10px">${esc(pendingGoal.title)}</div>
-      <label class="m"><b>Intention / goal (optional)</b><input id="gGoal" placeholder="e.g. Finish section and capture 3 key points"></label>
+      ${echoHtml}
+      <label class="m"><b>${pendingGoal.kind==='Study'?'Intention / focus before reviewing (optional)':'Intention / goal (optional)'}</b><input id="gGoal" placeholder="e.g. Slow down on mechanisms and recall why"></label>
       <label class="m"><b>Target minutes</b><input id="gMin" type="number" min="5" max="180" value="25"></label>
       <div class="modal-actions">
-        <button class="b pri" data-a="gstart">Start Session</button>
+        <button class="b pri" data-a="gstart">Start</button>
         <button class="b" data-a="gskip">Skip</button>
       </div>
     </div></div>`;
     return;
   }
   if(pendingReflect){
+    const echoHtml=pendingReflect.echo?`<div class="notice info sf-note-body" style="margin-bottom:10px">
+      <div class="m"><b>Remember when…</b> (${esc(pendingReflect.echo.created||'')})</div>
+      <div class="echo-calligraphy" style="font-size:19px;margin:4px 0">“${esc(pendingReflect.echo.txt)}”</div>
+    </div>`:'';
     mr.innerHTML=`<div class="overlay"><div class="modal">
       <h2>Session Complete · ${esc(pendingReflect.kind)}</h2>
       <div class="m" style="margin-bottom:10px">${esc(pendingReflect.title)} · ${pendingReflect.mins} min${pendingReflect.wpm?' · '+pendingReflect.wpm+' WPM':''}</div>
+      ${echoHtml}
       <label class="m"><b>Quick reflection (optional, saved to Journal)</b><textarea id="rTxt" placeholder="One takeaway or question to carry forward…"></textarea></label>
       <div class="modal-actions">
         <button class="b pri" data-a="rsave">Save &amp; Finish</button>
@@ -128,11 +140,16 @@ function renderModal(){
   }
   mr.innerHTML='';
 }
-function openGoalGate(kind,title,onStart){pendingGoal={kind,title,onStart};renderModal()}
+function openGoalGate(kind,title,onStart){
+  const echo=(window.SFBrain&&SFBrain.pickPertinentEcho)?SFBrain.pickPertinentEcho({kind:kind==='Study'?'study_pre':'session_pre',query:title}):null;
+  pendingGoal={kind,title,echo,onStart};
+  renderModal();
+}
 function openPostReflect(){
   const s=activeSession||{kind:'Study',title:deck||'Session',t0:Date.now()-600000};
   const mins=Math.max(1,Math.round((Date.now()-(s.t0||Date.now()))/60000));
-  pendingReflect={kind:s.kind,title:s.title,mins,wpm:s.wpm||0};
+  const echo=(window.SFBrain&&SFBrain.pickPertinentEcho)?SFBrain.pickPertinentEcho({kind:'study_post',sessionMinutes:mins,query:s.title}):null;
+  pendingReflect={kind:s.kind,title:s.title,mins,wpm:s.wpm||0,echo};
   activeSession=null;
   renderModal();
 }
@@ -228,28 +245,36 @@ function courseStats(c){
 // (see the NOTE above it for adding other models). The Background detail from Settings is added to every AI call there.
 let jDraft='',chat=null;
 function chatHTML(){
-  if(!chat)return `<p class="m">Talk it through with a journaling companion. Nothing runs until you start, and nothing is saved until you end the chat.</p>
-    <div class="sf-actions">
+  const chatEcho=(window.SFBrain&&SFBrain.pickPertinentEcho)?SFBrain.pickPertinentEcho({kind:'chat',query:chat&&chat.m?chat.m.map(x=>x.t).join(' '):''}):null;
+  const echoBanner=chatEcho?`<div class="notice info sf-note-body" style="margin-bottom:10px">
+    <div class="m"><b>Remember when…</b> (${esc(chatEcho.created||'')})</div>
+    <div class="echo-calligraphy" style="font-size:19px;margin:4px 0">“${esc(chatEcho.txt)}”</div>
+  </div>`:'';
+  if(!chat)return `${echoBanner}<div class="sf-actions">
       <button class="b pri" data-a="chaton"${hasAI()?'':' disabled'}>${S.mind.chat&&S.mind.chat.length?'Resume live chat':'Start live chat'}</button>
-      <button class="b sm" data-a="navgo" data-g="settings" data-s="">${S.me.bg?'Edit my background':'Add my background'}</button>
+      <button class="b sm" data-a="navgo" data-g="settings" data-s="">${S.me.bg?'Edit background':'Add background'}</button>
     </div>
-    ${hasAI()?'':'<div class="m" style="margin-top:8px">Needs your Gemini key or local Ollama enabled in Settings → AI &amp; Voice.</div>'}`;
-  return `<div class="chat-log" id="chatLog">${chat.m.map(x=>`<div class="msg ${x.r}">${esc(x.t)}</div>`).join('')||'<div class="m">Say what is on your mind. One thought is enough to start.</div>'}${chat.busy?'<div class="msg a m">Thinking…</div>':''}</div>
+    ${hasAI()?'':'<div class="m" style="margin-top:8px">Configure Gemini or Ollama in Settings → AI &amp; Voice.</div>'}`;
+  return `${echoBanner}<div class="chat-log" id="chatLog">${chat.m.map(x=>`<div class="msg ${x.r}">${esc(x.t)}</div>`).join('')||'<div class="m">Start whenever ready.</div>'}${chat.busy?'<div class="msg a m">Thinking…</div>':''}</div>
     ${chat.err?`<div class="notice err">${esc(chat.err)}</div>`:''}
-    <textarea id="chatIn" class="chat-input" placeholder="Type here (Ctrl/Cmd+Enter sends)">${esc(chat.draft||'')}</textarea>
+    <textarea id="chatIn" class="chat-input" placeholder="Write here (⌘/Ctrl+Enter sends)">${esc(chat.draft||'')}</textarea>
     <div class="sf-actions">
       <button class="b pri" data-a="chatsend"${chat.busy?' disabled':''}>Send</button>
-      <button class="b" data-a="chatend"${chat.m.length?'':' disabled'}>End &amp; save to Journal</button>
+      <button class="b" data-a="chatend"${chat.m.length?'':' disabled'}>End &amp; Save</button>
       <button class="b sm" data-a="chatx">Discard</button>
     </div>`;
 }
 function chatPaint(){const b=$('chatBox');if(!b)return;b.innerHTML=chatHTML();const l=$('chatLog');if(l)l.scrollTop=l.scrollHeight}
 async function chatSend(){
   const c=chat,i=$('chatIn'),x=(i?i.value:c&&c.draft||'').trim();if(!c||!x||c.busy)return;
-  c.m.push({r:'u',t:x});c.draft='';c.busy=true;c.err='';S.mind.chat=c.m;save();chatPaint();
+  c.m.push({r:'u',t:x});c.draft='';c.busy=true;c.err='';S.mind.chat=c.m;save();
+  if(window.SFBrain&&SFBrain.observeWriting)SFBrain.observeWriting(x,'Live Chat');
+  chatPaint();
   const hist=c.m.slice(-12).map(m=>(m.r=='u'?'Student: ':'Companion: ')+m.t).join('\n');
+  const chatEcho=(window.SFBrain&&SFBrain.pickPertinentEcho)?SFBrain.pickPertinentEcho({kind:'chat',query:hist}):null;
+  const echoCtx=chatEcho?`\n[Saved "Remember when" moment from ${chatEcho.created} — gently weave in only if genuinely supportive: "${chatEcho.txt}"]\n`:'';
   try{
-    const r=await askGemini(`You are a warm, concise journaling companion for a student. Reply in the language they write in. First reflect back what you heard in one short sentence, then ask ONE gentle question that helps them notice what matters. Under 60 words, no lists, no diagnosing, no medical advice. If they sound unsafe or in crisis, encourage them to contact a trusted person or a local crisis line.\n\nConversation so far:\n${hist}\nCompanion:`);
+    const r=await askGemini(`You are a warm, concise journaling companion for a student. Reply in the language they write in. First reflect back what you heard in one short sentence, then ask ONE gentle question that helps them notice what matters. Under 60 words, no lists, no diagnosing, no medical advice. If they sound unsafe or in crisis, encourage them to contact a trusted person or a local crisis line.\n${echoCtx}\nConversation so far:\n${hist}\nCompanion:`);
     if(chat!==c)return;
     c.m.push({r:'a',t:r.text||'I am here. Tell me more?'});
   }catch(e){if(chat!==c)return;c.err=e.message=='NO_KEY'?'Add your Gemini key in Settings.':e.message=='OFFLINE'?'You are offline. Your messages are kept; send again when you are back online.':'No reply ('+e.message+'). Your message is kept; send again.'}

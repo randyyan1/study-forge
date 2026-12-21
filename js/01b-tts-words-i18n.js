@@ -62,7 +62,21 @@ function pickBrowserVoice(lang){
   const pref=lang.startsWith('fr')?'fr':'en';
   const saved=pref=='fr'?S.tts.frVoice:S.tts.enVoice;
   if(saved){const f=vs.find(v=>v.name==saved);if(f)return f}
-  const rank=v=>/siri|premium|enhanced|neural|natural|google/i.test(v.name)?2:1;
+  const noveltyRe=/^(fred|albert|zarvox|trinoids|bells|boing|bubbles|cellos|deranged|good news|bad news|hysterical|jester|junior|organ|superstar|whisper|wobble|kathy|bahh|ralph|eddy|reed|rocko|sandy|shelley|flo|grandma|grandpa)\b/i;
+  const rank=v=>{
+    let s=0;
+    const n=String(v.name||'');
+    const l=String(v.lang||'').toLowerCase();
+    if(noveltyRe.test(n))s-=50;
+    if(/siri/i.test(n))s+=25;
+    if(/premium|natural|neural/i.test(n))s+=22;
+    if(/enhanced/i.test(n))s+=18;
+    if(/google|microsoft.*online|ava|zoe|samantha|daniel|karen|moira|tessa|am[eé]lie|thomas|audrey|aurelie|chantal|nicolas/i.test(n))s+=12;
+    if(pref==='fr'&&/fr-ca|fr_ca/.test(l))s+=6;
+    if(pref==='en'&&/en-ca|en-us|en-gb/.test(l))s+=4;
+    if(!v.localService)s+=4;
+    return s;
+  };
   return vs.filter(v=>v.lang.toLowerCase().startsWith(pref)).sort((a,b)=>rank(b)-rank(a))[0]||null;
 }
 function speakBrowser(text,lang,onEnd){

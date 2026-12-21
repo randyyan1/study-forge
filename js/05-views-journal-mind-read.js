@@ -2,7 +2,7 @@
 let _lastRenderKey='';
 function render(preserveAll=false){
   if(locked){
-    $('pinRoot').innerHTML=`<div class="overlay"><div class="modal"><img class="logo lg" src="${LOGO}" alt=""><h2 style="text-align:center">StudyForge Locked</h2><div class="m">Enter your 4-digit PIN.</div><input id="pinIn" type="password" inputmode="numeric" maxlength="4" placeholder="••••">${pinErr?`<div class="notice err">${esc(pinErr)}</div>`:''}<button class="b pri" data-a="pinunlock">Unlock</button></div></div>`;
+    $('pinRoot').innerHTML=`<div class="overlay"><div class="modal"><img class="logo lg" src="${LOGO}" alt=""><h2 style="text-align:center">Study Forge Locked</h2><div class="m">Enter your 4-digit PIN.</div><input id="pinIn" type="password" inputmode="numeric" maxlength="4" placeholder="••••">${pinErr?`<div class="notice err">${esc(pinErr)}</div>`:''}<button class="b pri" data-a="pinunlock">Unlock</button></div></div>`;
     return;
   }
   $('pinRoot').innerHTML='';
@@ -58,32 +58,12 @@ function renderJournal(v){
   if(sub=='daily'){
     const dKey=logicalDay();
     const q=S.mind.qai;
-    const DAILY_PASSAGE_BANK=[
-      {title:'The Quiet Architecture of Clinical Judgment',body:'Pattern recognition begins long before a monitor alarms. Experienced clinicians notice the slight pause in a sentence, the way a patient shifts to catch a breath, or a lab trend drifting quietly toward a boundary. Mastery is rarely a sudden flash of certainty; it is the accumulation of calm, deliberate observations tested against physiology and refined at the bedside.'},
-      {title:'Spacing Against Forgetting',body:'Memory strengthens most when recall feels slightly effortful. Revisiting a concept right before it fades forces the brain to reconstruct the pathway rather than merely skim it. Short, spaced reviews compound far more reliably than a single marathon session, turning fragile facts into durable clinical intuition.'},
-      {title:'Systems Under Pressure',body:'Whether balancing blood pH through respiratory and renal compensation or managing a complex study schedule, equilibrium depends on feedback loops. Small early corrections prevent dramatic swings later. Paying attention to subtle signals—fatigue, lapses, or rising tension—keeps the whole system steady.'},
-      {title:'Precision in Plain Language',body:'Clarity is a form of kindness. Explaining a complex mechanism in simple, accurate words proves you understand it deeply and helps another person feel safe. When jargon falls away, what remains is the true structure of the idea.'},
-      {title:'Depth Over Speed',body:'Reading slowly for structure beats racing for page counts. When a passage invites a question, pausing to trace its logic builds stronger recall than highlighting every line. A few minutes of genuine attention each day quietly reshape how you think.'}
-    ];
-    const bankIdx=Math.abs(dKey.split('').reduce((a,c)=>a+c.charCodeAt(0),0))%DAILY_PASSAGE_BANK.length;
+    const bank=window.SFContentBank?SFContentBank.forDay(dKey):null;
     const passTxt=(S.hub&&S.hub.pass&&S.hub.pass[dKey])||'';
-    const fallbackPass=DAILY_PASSAGE_BANK[bankIdx];
-    const readingNow=(S.books||[]).filter(b=>b.st!='done');
-    const picks=(S.mind.brec&&S.mind.brec.items)||[
-      {type:'Book',title:'Being Mortal',author:'Atul Gawande',source:'Book',url:'',why:'Grounded clinical perspective on dignity and patient-centered care.'},
-      {type:'Poem',title:'Wild Geese',author:'Mary Oliver',source:'Poetry',url:'',why:'Quiet reset for perspective and steadiness during demanding study weeks.'},
-      {type:'Research Paper',title:'Heart Failure Overview & Management',author:'Mayo Clinic / PubMed',source:'Mayo Clinic',url:'https://www.mayoclinic.org/diseases-conditions/heart-failure/symptoms-causes/syc-20373142',why:'Trusted clinical reference aligned with nursing pathophysiology.'}
-    ];
-    const typeCls=t=>/paper|research|article/i.test(t)?'info':/poem|poetry/i.test(t)?'ok':/short/i.test(t)?'warn':'';
-    const APHORISM_BANK=[
-      {q:'We are what we repeatedly do. Excellence, then, is not an act, but a habit.',a:'Will Durant',p:''},
-      {q:'The best way out is always through.',a:'Robert Frost',p:''},
-      {q:'Small, steady steps outlast frantic sprints.',a:'Study Forge',p:''},
-      {q:'To cure sometimes, to relieve often, to comfort always.',a:'Edward Livingston Trudeau',p:''},
-      {q:'Clarity precedes mastery.',a:'Robin Sharma',p:''},
-      {q:'Notice what endures when the rush fades.',a:'Study Forge',p:''}
-    ];
-    const qDisplay=q||APHORISM_BANK[bankIdx%APHORISM_BANK.length];
+    const fallbackPass=bank?bank.passage:{title:'Today’s Read',body:''};
+    const picks=(S.mind.brec&&S.mind.brec.items)||(bank?bank.literature:[]);
+    const rBusy=window.SFResearch&&SFResearch.isBusy();
+    const qDisplay=q||(bank?bank.aphorism:{q:'Small, steady steps outlast frantic sprints.',a:'Study Forge',p:''});
     v.innerHTML=`
       <div class="c">
         <div class="pillbar">
@@ -92,7 +72,7 @@ function renderJournal(v){
         </div>
         ${passTxt
           ?`<div class="sf-pre">${esc(passTxt)}</div>`
-          :`<div class="m" style="font-size:12px;margin-bottom:6px"><b>${esc(fallbackPass.title)}</b></div><div class="sf-pre">${esc(fallbackPass.body)}</div>`}
+          :`<div class="m" style="font-size:12px;margin-bottom:6px"><b>${esc(fallbackPass.title)}</b>${fallbackPass.field?' · '+esc(fallbackPass.field):''}</div><div class="sf-pre">${esc(fallbackPass.body)}</div>`}
       </div>
 
       <div class="grid-2">
@@ -104,7 +84,10 @@ function renderJournal(v){
         </div>
 
         <div class="c">
-          <h2>Literature</h2>
+          <div class="pillbar">
+            <h2>Literature &amp; Research</h2>
+            <button class="b sm" style="margin:0" data-a="litsearch"${!hasAI()||rBusy?' disabled':''}>${rBusy?'Searching…':'Curate Papers'}</button>
+          </div>
           ${picks.map((it,i)=>{
             const kind=it.type||'Book';
             const isBook=/^book$/i.test(kind);
@@ -112,7 +95,7 @@ function renderJournal(v){
             return `<div class="row">
               <div class="row-body">
                 <div class="sf-actions-tight">
-                  <span class="badge">${esc(kind)}</span>
+                  <span class="badge">${esc(it.field||kind)}</span>
                   <b>${esc(it.title)}</b>
                   <span class="m">${it.author?'by '+esc(it.author):''}${it.source&&it.source!=kind?' · '+esc(it.source):''}</span>
                 </div>
@@ -134,6 +117,8 @@ function renderJournal(v){
     const rev7=Object.entries(S.mind.rev).filter(([d])=>d>=addDays(tStr,-7)).reduce((a,[,n])=>a+n,0);
     const foc7=Object.entries(S.mind.focus).filter(([d])=>d>=addDays(tStr,-7)).reduce((a,[,n])=>a+n,0);
     const masteredW=S.words.filter(w=>w.lvl==4).length;
+    const photos=Array.isArray(S.mind.photos)?S.mind.photos:[];
+    const driveUrl=(S.mind&&S.mind.drivePhotoUrl)||'';
     v.innerHTML=`
       ${dueEchoes.length?`<div class="c">
         <h2>Remember when…</h2>
@@ -154,14 +139,13 @@ function renderJournal(v){
             <div class="mbox"><b>${masteredW}/${S.words.length}</b><span>Mastered Words</span></div>
           </div>
           <div class="sf-actions">
-            <button class="b pri" data-a="recap" data-v="week"${recapBusy?' disabled':''}>${recapBusy?'Synthesizing…':'Generate Weekly Recap'}</button>
-            <button class="b" data-a="recap" data-v="month"${recapBusy?' disabled':''}>Generate Monthly Recap</button>
+            <button class="b pri" data-a="recap" data-v="week"${recapBusy?' disabled':''}>${recapBusy?'Synthesizing…':'Weekly Recap'}</button>
+            <button class="b" data-a="recap" data-v="month"${recapBusy?' disabled':''}>Monthly Recap</button>
           </div>
-          ${recapTxt?`<div class="notice info sf-pre sf-note-body">${esc(recapTxt)}</div>`:'<div class="sf-meta">Synthesizes Journal, Reading, Study, Mind, and Goals automatically.</div>'}
+          ${recapTxt?`<div class="notice info sf-pre sf-note-body">${esc(recapTxt)}</div>`:''}
         </div>
         <div class="c">
-          <h2>Yearly &amp; Special-Date Milestones</h2>
-          <div class="sf-meta">Set important dates (Birthday, Graduation, Clinical Anniversaries) for yearly milestone recaps.</div>
+          <h2>Milestones</h2>
           <div class="grid-2 sf-gap-8">
             <input id="msTitle" placeholder="Milestone (e.g. Birthday)">
             <input id="msDate" placeholder="MM-DD (e.g. 05-15)">
@@ -169,7 +153,23 @@ function renderJournal(v){
           <button class="b pri sm" data-a="msadd">+ Add Milestone</button>
           ${S.mind.milestones.map(m=>`<div class="row"><div class="row-body"><b>${esc(m.title)}</b> <span class="m">· ${esc(m.date)}</span></div><button class="b sm" style="margin:0" data-a="msdel" data-id="${m.id}">✕</button></div>`).join('')}
         </div>
+      </div>
+      <div class="c">
+        <div class="pillbar">
+          <h2>Remember when… · Photos &amp; Drive</h2>
+          <label class="b pri sm" style="margin:0">+ Add Phone / Drive Photos<input type="file" id="echoPhotoIn" accept="image/*" multiple style="display:none"></label>
+        </div>
+        <div class="sf-inline-pair" style="margin-top:8px">
+          <input id="drivePhotoUrl" placeholder="Google Drive Photos folder / album link (https://drive.google.com/…)" value="${esc(driveUrl)}">
+          <button class="b sm" data-a="savephotodrive">Save Link</button>
+          ${/^https?:\/\//.test(driveUrl)?`<a class="b sm pri" href="${esc(driveUrl)}" target="_blank" rel="noopener noreferrer">Open Drive ↗</a>`:''}
+        </div>
+        ${photos.length?`<div class="photo-gallery" id="photoGallery">${photos.slice().reverse().map(p=>`<div class="photo-tile" data-pid="${esc(p.id)}">
+          <img class="photo-thumb" data-photo-id="${esc(p.id)}" alt="${esc(p.caption||'Memory')}">
+          <div class="pillbar" style="margin-top:4px"><span class="echo-calligraphy" style="font-size:16px;margin:0">${esc(p.caption||p.d)}</span><button class="b sm" style="margin:0" data-a="photodel" data-id="${esc(p.id)}">✕</button></div>
+        </div>`).join('')}</div>`:''}
       </div>`;
+    if(photos.length&&typeof hydrateEchoPhotos==='function')setTimeout(hydrateEchoPhotos,10);
     return;
   }
   // Sub: Journal (split into Paper+Freeform vs Live Chat)
@@ -272,9 +272,10 @@ function renderMind(v){
       <div class="c">
         <h3>Queue</h3>
         <div class="sf-scroll-q">
-        ${list.slice(0,80).map(w=>`<div class="row">
+        ${list.slice(0,80).map(w=>{const defStr=(S.hub&&S.hub.defs&&(S.hub.defs[normWord(w.word)]||S.hub.defs['en:'+normWord(w.word)]))||w.note||'';return `<div class="row">
           <div class="row-body">
             <b>${esc(w.word)}</b> <span class="badge ${LVL_CLS[w.lvl]}">${LVL_LBL[w.lvl]}</span> <span class="badge">${esc(w.src)}</span>
+            ${defStr?`<div class="m" style="margin-top:2px">${esc(defStr)}</div>`:''}
             <div class="m">Read ${w.r}% · Write ${w.w}% · Comp ${w.c}% · ${w.due<=Date.now()?'<b>Due now</b>':'Next in '+w.int+'d'}</div>
           </div>
           <div class="sf-actions-tight">
@@ -282,7 +283,7 @@ function renderMind(v){
             <button class="b sm" data-a="wsay" data-w="${esc(w.word)}" data-l="${esc(w.lang)}">🔊</button>
             <button class="b sm" data-a="wdel" data-id="${w.id}">✕</button>
           </div>
-        </div>`).join('')||'<div class="m">Add your own tricky words or tap AI Add Pertinent Words.</div>'}
+        </div>`}).join('')||'<div class="m">Add words above or let Study Forge learn from your writing.</div>'}
         </div>
       </div>
     </div>`;
@@ -360,10 +361,10 @@ function renderMind(v){
   }
   if(sub=='eye'){
     v.innerHTML=`<div class="c">
-      <div class="pillbar"><h2>Eye Training · Follow the Ball</h2><span class="badge ok" id="eyeHud">${S.mind.eyeBest.sessions} sessions · Best ${S.mind.eyeBest.acc}%</span></div>
+      <div class="pillbar"><h2>Eye Training · Vision Workout</h2><span class="badge ok" id="eyeHud">${S.mind.eyeBest.sessions} sessions · Best ${S.mind.eyeBest.acc}%</span></div>
       <div class="sf-actions-tight" style="margin:8px 0">
-        ${[['pursuit','Smooth Pursuit'],['saccade','Saccade Jumps'],['peripheral','Peripheral Catch'],['sweep','Reading Sweep']].map(([k,l])=>`<button class="b sm${eyeMode==k?' pri':''}" data-a="emode" data-v="${k}">${l}</button>`).join('')}
-        <button class="b sm" data-a="eyeunity" style="margin-left:auto">Unity WebGL Bridge ${eyeUnityOpen?'▴':'▾'}</button>
+        ${[['pursuit','Smooth Pursuit'],['vergence','3D Depth'],['saccade','Saccade Jumps'],['peripheral','Peripheral Catch'],['sweep','Reading Sweep']].map(([k,l])=>`<button class="b sm${eyeMode==k?' pri':''}" data-a="emode" data-v="${k}">${l}</button>`).join('')}
+        <button class="b sm" data-a="eyeunity" style="margin-left:auto">Unity 3D ${eyeUnityOpen?'▴':'▾'}</button>
       </div>
       ${eyeUnityOpen?`<div class="notice info sf-note-body">
         <b>Launch Custom Unity Eye-Training Build:</b> Host your Unity WebGL build (e.g. GitHub Pages) and paste its URL below.

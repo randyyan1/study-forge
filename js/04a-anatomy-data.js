@@ -150,3 +150,24 @@ const DEFAULT_LABS=[
   {id:'med6',title:'Medication Admin (6 Rights)',scenario:'Administer scheduled oral antihypertensive to a patient on a medical ward.',steps:['Perform hand hygiene','Check 6 Rights: Patient, Drug, Dose, Route, Time, Documentation','Perform 3 label checks against MAR','Check apical pulse/BP before giving','Administer safely & stay until swallowed','Document immediately in MAR'],verbal:['State patient name & DOB aloud','Explain medication purpose & side effects','Verify allergies before administration']}
 ];
 const allLabs=()=>[...DEFAULT_LABS,...S.labs];
+
+// ==================== PHYSICS 3D SIMS & HIGH-TIER MODEL SOURCES ====================
+const PHYSICS_SIMS={
+  pendulum:{id:'pendulum',short:'Pendulum',name:'Harmonic Pendulum',formula:'T = 2π √(L / g)',summary:'Periodic energy exchange between gravitational potential (mgh) and kinetic (½mv²).',note:'Period depends on length L and gravity g, independent of mass.'},
+  projectile:{id:'projectile',short:'Projectile',name:'Projectile & Gravity',formula:'y(t) = v₀y·t − ½gt²',summary:'Parabolic trajectory combining constant horizontal velocity with vertical gravitational acceleration.',note:'Maximum range in vacuum occurs at 45° launch angle.'},
+  wave:{id:'wave',short:'Wave',name:'3D Wave Interference',formula:'y(r,t) = A·sin(kr − ωt)',summary:'Superposition of propagating transverse crests and troughs across a spatial mesh.',note:'Constructive interference occurs when waves arrive in phase.'},
+  efield:{id:'efield',short:'Dipole',name:'Electric Dipole Field',formula:'E = k·q / r²',summary:'3D dipole charges (+q / −q) with orbiting test charge demonstrating field strength decay.',note:'Field vectors point away from positive charge toward negative charge.'}
+};
+
+const MODEL_SOURCES=[
+  {name:'NIH 3D (Biomedical & Anatomy .glb)',url:'https://3d.nih.gov/',note:'Free clinical organs, proteins, and anatomical meshes'},
+  {name:'Sketchfab BioMedical (Downloadable)',url:'https://sketchfab.com/3d-models?features=downloadable&sort_by=-likeCount&q=human+anatomy',note:'Filter for GLB format, CC-BY licensed anatomy'},
+  {name:'Smithsonian Open Access 3D',url:'https://3d.si.edu/',note:'High-resolution skeletal & specimen scans (.glb)'},
+  {name:'NASA 3D Resources',url:'https://nasa3d.arc.nasa.gov/models',note:'Free spacecraft, physics & planetary .glb/.gltf models'}
+];
+
+const DEFAULT_MODEL_SUBJECTS=[
+  {id:'anat',label:'Anatomy',model:'body'},
+  {id:'chem',label:'Chemistry',model:'chem'},
+  {id:'phys',label:'Physics',model:'phys'}
+];

@@ -240,7 +240,8 @@ function renderSettings(v){
           <button class="b pri sm" data-h="sync">Save &amp; Sync Now</button>
           <button class="b sm" data-a="runsynth"${SFBrain.isBusy()?' disabled':''}>${SFBrain.isBusy()?'Synthesizing…':'Run Overnight Brief Now'}</button>
         </div>
-        <div class="m" style="margin-top:6px">${esc(H?H.status():SFBrain.getStatus())}</div>
+        <div class="m" style="margin-top:6px">${esc(H?H.status():'')}</div>
+        ${SFBrain.getStatus()?`<div class="m" style="margin-top:4px">Nightly Run: ${esc(SFBrain.getStatus())}</div>`:''}
       </div>
     </div>`;
   }else{

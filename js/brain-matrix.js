@@ -46,10 +46,16 @@ window.SFBrain = (() => {
 
   function seedDefaultMatrixGoals() {
     const list = ensureMatrix();
-    if (list.length) return;
+    // Drop legacy confusing placeholder goal if still present and untouched
+    if (list.some(x => x.id === 'dm-r-1' && !x.done)) {
+      const H = hub();
+      H.matrixGoals = list.filter(x => x.id !== 'dm-r-1');
+    }
+    const curList = ensureMatrix();
+    if (curList.length) return;
     const courses = (S.plan && Array.isArray(S.plan.courses)) ? S.plan.courses : [];
     courses.slice(0, 2).forEach((c, idx) => {
-      list.push({
+      curList.push({
         id: 'dm-c-' + idx,
         title: 'Close gap in ' + (c.name || 'Course'),
         lane: 'academic',
@@ -59,16 +65,7 @@ window.SFBrain = (() => {
         custom: true
       });
     });
-    list.push(
-      {
-        id: 'dm-r-1',
-        title: 'Advance active read & log pages',
-        lane: 'personal',
-        quadrant: 'schedule',
-        rationale: 'Keeps Reader & Book Log synced',
-        done: false,
-        custom: true
-      },
+    curList.push(
       {
         id: 'dm-v-1',
         title: 'Clear due flashcards & tricky cards',
@@ -426,9 +423,9 @@ window.SFBrain = (() => {
     quads.reflect.push({
       id: 'auto-daily',
       auto: true,
-      source: 'Section I Matrix',
-      title: 'Today’s Read & Literature Picks',
-      detail: sig.hasBrief ? (S.brain.brief.studyCue || 'Fresh brief ready') : 'Auto-curated from active reading & courses',
+      source: 'Daily Matrix',
+      title: 'Today’s Read & Literature',
+      detail: sig.hasBrief ? (S.brain.brief.studyCue || 'Fresh brief ready') : 'Curated reading & research',
       cta: 'Open',
       action: { type: 'route', g: 'journal', s: 'daily' }
     });
@@ -643,7 +640,18 @@ window.SFBrain = (() => {
     const lit = normalizeLitItems(brief.literature || brief.books);
     if (lit.length) S.mind.brec = { d, items: lit };
     if (Array.isArray(brief.targetWords)) {
-      brief.targetWords.slice(0, 5).forEach(tw => { if (tw && tw.word) addWord(tw.word, tw.lang || 'en', 'Adaptive Brain', tw.why || ''); });
+      brief.targetWords.slice(0, 8).forEach(tw => {
+        const word = tw && (tw.word || tw.w);
+        if (!word) return;
+        const defTxt = String(tw.def || tw.why || '').trim();
+        const lang = tw.lang || 'en';
+        addWord(word, lang, 'Nightly Matrix', defTxt);
+        if (defTxt) {
+          const nw = normWord(word);
+          H.defs[(lang === 'fr' ? 'fr:' : 'en:') + nw] = defTxt;
+          H.defs[nw] = defTxt;
+        }
+      });
     }
     if (Array.isArray(brief.seedProblems) && window.SFProblems && SFProblems.queueCustomProblem) {
       brief.seedProblems.slice(0, 3).forEach(sp => {
@@ -669,20 +677,159 @@ window.SFBrain = (() => {
 
   function buildSectionIPrompt(matrix) {
     const d = matrix.day;
-    return `You are StudyForge's Section I Non-Writing Decision Matrix engine.
-Use ALL factors in the matrix below—especially "currentlyReading" (books the learner is reading right now and their progress), plus matrixGoals, finishedBooks, activeReaderDocs, courses, upcomingEvents, goals, recentJournals, studyGaps, and learner background—to generate today's cohesive non-writing suite.
+    return `You are Study Forge's Nightly Decision Matrix & Research synthesis engine.
+Use ALL factors in the matrix below—especially "currentlyReading", courses, upcomingEvents, goals, recentJournals, studyGaps, problemPractice, and learner background—to generate today's cohesive suite.
 
 Decision Matrix:
 ${JSON.stringify(matrix).slice(0, 4800)}
 
 Requirements:
-1. "passage": 115-145 word engaging daily read bridging their current reading, courses, or goals (plain prose, no markdown).
+1. "passage": 115-145 word engaging daily read bridging their courses, research interests (chemistry, physics, medicine, nursing, research), or current reading (plain prose, no markdown).
 2. "aphorism": ONE real, verifiable quote fitting their current moment, with author and a 1-sentence grounded reflection note.
-3. "wotd": ONE useful uncommon English or French word relevant to their studies or reading.
-4. "literature": EXACTLY 4 varied recommendations mixing formats: include at least ONE "Book" (never duplicate currentlyReading or finishedBooks; complement what they are currently reading), at least ONE "Poem" or "Short Story", and at least ONE "Research Paper" or clinical article from a trusted site ONLY (PubMed pubmed.ncbi.nlm.nih.gov, Mayo Clinic mayoclinic.org, NIH/PMC pmc.ncbi.nlm.nih.gov, Cochrane, or NEJM). Include verified real URLs when available (otherwise empty string). Explicitly connect each "why" to their currentlyReading books, courses, or journals.
+3. "wotd": ONE useful uncommon English or French academic/clinical word relevant to their studies or reading.
+4. "targetWords": 5 pertinent academic or everyday precision words derived from their courses, weak areas, and journals, each with {"word":"","lang":"en|fr","def":"concise 1-sentence definition","why":"1-phrase link"}.
+5. "literature": 4 varied recommendations mixing formats: include at least ONE "Book" (never duplicate currentlyReading or finishedBooks), at least ONE "Poem" or "Short Story", and at least TWO "Research Paper" items curated across their interests (Chemistry, Physics, Medicine, Nursing, Research) from trusted sources (PubMed, NIH/PMC, Mayo Clinic, Nature, NEJM, ACS, APS) with real URLs when available.
 
 Return ONLY valid JSON:
-{"d":"${d}","source":"section-I-matrix","journalThread":"1-2 sentences linking recent journals and current reading to today","passage":{"title":"...","body":"..."},"aphorism":{"q":"...","a":"...","p":"..."},"wotd":{"w":"...","lang":"en","def":"...","ex":"..."},"literature":[{"type":"Book|Poem|Short Story|Research Paper","title":"...","author":"...","source":"PubMed|Mayo Clinic|NIH/PMC|Book|Poetry|Short Story","url":"https://... or empty","why":"..."}],"studyCue":"1 concrete study priority for today"}`;
+{"d":"${d}","source":"nightly-matrix","journalThread":"1-2 sentences linking recent journals and current reading to today","passage":{"title":"...","body":"..."},"aphorism":{"q":"...","a":"...","p":"..."},"wotd":{"w":"...","lang":"en","def":"...","ex":"..."},"targetWords":[{"word":"...","lang":"en","def":"...","why":"..."}],"literature":[{"type":"Book|Poem|Short Story|Research Paper","title":"...","author":"...","source":"PubMed|NIH/PMC|Mayo Clinic|Nature|Book|Poetry","url":"https://... or empty","why":"..."}],"studyCue":"1 concrete study priority for today"}`;
+  }
+
+  // ---- Passive Writing Observer (Journal, Live Chat, Study Answers, Notes) ----
+  const COMMON_TYPOS = {
+    teh: 'the', recieve: 'receive', seperate: 'separate', definately: 'definitely',
+    occured: 'occurred', accomodate: 'accommodate', untill: 'until', thier: 'their',
+    wich: 'which', becuase: 'because', symptons: 'symptoms', medicaton: 'medication',
+    diagosis: 'diagnosis', chemestry: 'chemistry', calender: 'calendar', remeber: 'remember',
+    tounge: 'tongue', rythm: 'rhythm', phisiology: 'physiology', patophysiology: 'pathophysiology'
+  };
+  const PERTINENT_FALLBACK = [
+    { word: 'homeostasis', def: 'Maintenance of a stable internal physiological environment despite external changes.' },
+    { word: 'perfusion', def: 'Passage of fluid or blood through the circulatory system to an organ or tissue.' },
+    { word: 'titrate', def: 'Adjust a medication dose or reagent gradually until the desired clinical or chemical effect is reached.' },
+    { word: 'osmolarity', def: 'Concentration of osmotically active solute particles per liter of solution.' },
+    { word: 'entropy', def: 'Measure of molecular disorder or unavailable thermal energy in a thermodynamic system.' },
+    { word: 'etiology', def: 'The underlying cause or origin of a disease or clinical condition.' },
+    { word: 'efficacy', def: 'Capacity of an intervention or medication to produce a desired clinical effect under controlled conditions.' },
+    { word: 'stochastic', def: 'Having a random probability distribution that may be analyzed statistically.' },
+    { word: 'catalyst', def: 'A substance that increases the rate of a chemical reaction without itself being consumed.' },
+    { word: 'mitigate', def: 'Make a clinical risk, symptom, or error less severe or harmful.' },
+    { word: 'synthesis', def: 'Combination of distinct components or ideas to form a coherent whole.' },
+    { word: 'empirical', def: 'Based on verifiable observation, measurement, or experiment rather than pure theory.' }
+  ];
+
+  function observeWriting(text, source = 'Written') {
+    const raw = String(text || '').trim();
+    if (!raw || raw.length < 4) return;
+    S.brain = S.brain || { policy: {}, brief: null, proposals: [], appliedEvo: [] };
+    const ws = (S.brain.writingStats = S.brain.writingStats || { wordsLogged: 0, grammarHits: 0, lastNote: '' });
+    const tokens = raw.split(/[^a-zA-ZÀ-ÿ'-]+/).filter(Boolean);
+    ws.wordsLogged += tokens.length;
+
+    // Detect simple grammar / spelling slips silently for Brain signals
+    const lowRaw = raw.toLowerCase();
+    const repeatMatch = lowRaw.match(/\b([a-z]{2,})\s+\1\b/);
+    if (repeatMatch) { ws.grammarHits++; ws.lastNote = `Repeated word “${repeatMatch[1]}” (${source})`; }
+    if (/\bi\b/.test(raw) && !/\bI\b/.test(raw)) { ws.grammarHits++; ws.lastNote = `Capitalize “I” (${source})`; }
+
+    let added = 0;
+    const domainPool = new Set(
+      ((S.plan && S.plan.courses) || []).map(c => c.name).concat((S.books || []).map(b => b.title))
+        .join(' ').toLowerCase().split(/[^a-zÀ-ÿ]+/).filter(x => x.length >= 5)
+    );
+    tokens.forEach(tok => {
+      const lw = tok.toLowerCase();
+      if (COMMON_TYPOS[lw]) {
+        ws.grammarHits++;
+        ws.lastNote = `Spelling check: “${lw}” → “${COMMON_TYPOS[lw]}”`;
+        const w = addWord(COMMON_TYPOS[lw], detectLang(COMMON_TYPOS[lw]), source, `Observed typo: ${tok}`);
+        if (w) updateWordMetric(w.word, 'w', 30);
+        added++;
+        return;
+      }
+      const clean = normWord(tok);
+      if (clean.length < 6 || added >= 3) return;
+      const existing = (S.words || []).find(x => normWord(x.word) === clean);
+      if (existing) {
+        updateWordMetric(existing.word, 'w', 85);
+      } else if (domainPool.has(clean) || /(itis|osis|emia|pathy|metry|lysis|kinetic|pharma|cardio|neuro|thermo|quant)/.test(clean)) {
+        addWord(tok, detectLang(tok), source);
+        added++;
+      }
+    });
+    save();
+  }
+
+  function pertinentWords(limit = 14) {
+    const H = hub();
+    const corpus = [
+      ...((S.plan && S.plan.courses) || []).map(c => c.name),
+      ...((S.plan && S.plan.goals) || []).map(g => g.title),
+      ...((S.books || []).map(b => b.title)),
+      ...((S.cards || []).slice(-25).map(c => c.course + ' ' + c.front)),
+      ...((S.mind && S.mind.journal) || []).slice(-8).map(j => j.txt)
+    ].join(' ').toLowerCase();
+
+    const out = [];
+    const seen = new Set();
+    const pushW = (word, def, src) => {
+      const nw = normWord(word).toUpperCase();
+      if (nw.length < 3 || nw.length > 12 || seen.has(nw)) return;
+      seen.add(nw);
+      out.push({ word: word.toLowerCase(), norm: nw, def: def || H.defs[nw.toLowerCase()] || H.defs['en:' + nw.toLowerCase()] || '', src: src || 'Matrix' });
+    };
+
+    // 1. User's due / weak Word Database items first
+    if (typeof sortedWords === 'function') {
+      sortedWords().forEach(w => pushW(w.word, H.defs[normWord(w.word)] || w.note, w.src));
+    }
+    // 2. Nightly brief targetWords
+    if (S.brain && S.brain.brief && Array.isArray(S.brain.brief.targetWords)) {
+      S.brain.brief.targetWords.forEach(tw => pushW(tw.word || tw.w, tw.def || tw.why, 'Nightly'));
+    }
+    // 3. Matrix-pertinent academic / clinical words matching user's active topics
+    PERTINENT_FALLBACK.forEach(item => {
+      if (corpus.includes(item.word.slice(0, 5)) || out.length < limit) pushW(item.word, item.def, 'Academic');
+    });
+    return out.slice(0, limit);
+  }
+
+  // ---- Smart Decision Matrix Memory Echo ("Remember when...") Selector ----
+  function computeEchoSchedule(txt) {
+    const sig = computeSignals();
+    const negRe = /\b(hard|tough|tired|exhausted|stressed|overwhelmed|anxious|bad day|failed|burnout|alone|sad|cry|behind|struggling|difficile|épuisé|stressé)\b/i;
+    const isHeavy = negRe.test(String(txt || ''));
+    // Difficult moments resurface sooner (14d or on next heavy day); wins/insights resurface in 21-35d
+    const days = isHeavy ? 14 : (sig.fatigueRisk ? 10 : 28);
+    return { days, trigger: isHeavy ? 'support' : 'growth' };
+  }
+
+  function pickPertinentEcho({ kind = 'chat', sessionMinutes = 0, query = '' } = {}) {
+    const echoes = ((S.mind && S.mind.echoes) || []).filter(e => !e.seen);
+    if (!echoes.length) return null;
+    const tStr = today();
+    const journals = (S.mind && S.mind.journal) || [];
+    const recentText = journals.slice(-3).map(j => String(j.txt || '')).join(' ') + ' ' + String(query || '');
+    const isBadDay = /\b(bad day|rough|hard|tired|exhausted|overwhelmed|anxious|stressed|failed|burnout|struggling|sad|difficile|fatigué)\b/i.test(recentText);
+    const qToks = new Set(String(query || recentText).toLowerCase().split(/[^a-zÀ-ÿ]+/).filter(x => x.length >= 4));
+    const sig = computeSignals();
+
+    // Score each echo using Decision Matrix signals (due date, mood support, session length, keyword overlap)
+    let best = null, bestScore = 0;
+    echoes.forEach(e => {
+      let score = 0;
+      if (e.resurfaceDate && e.resurfaceDate <= tStr) score += 4;
+      if (isBadDay || sig.fatigueRisk) score += (e.trigger === 'support' ? 3 : 2);
+      if (kind === 'study_pre' && (sig.dueCardsCount >= 8 || isBadDay)) score += 2;
+      if (kind === 'study_post' && sessionMinutes >= 15) score += 3;
+      if (kind === 'chat') {
+        const eToks = `${e.title || ''} ${e.txt || ''}`.toLowerCase().split(/[^a-zÀ-ÿ]+/);
+        const overlap = eToks.filter(t => t.length >= 4 && qToks.has(t)).length;
+        score += overlap * 2;
+        if (isBadDay) score += 2;
+      }
+      if (score > bestScore && score >= 3) { bestScore = score; best = e; }
+    });
+    return best;
   }
 
   // Keep a small live status string for synthesis
@@ -703,7 +850,7 @@ Return ONLY valid JSON:
         json: true,
         search: true,
         model: window.SF_V8_DECISION_MATRIX_MODELS.researchPrimary,
-        maxOut: 1100
+        maxOut: 1200
       })).data;
       applyBrief(res);
       if ($('pTx') && H.pass[d]) $('pTx').textContent = H.pass[d];
@@ -714,29 +861,51 @@ Return ONLY valid JSON:
 
   async function runAdaptiveSynthesis() {
     if (synthBusy) return;
-    synthBusy = 1; statusMsg = 'Running Section I adaptive synthesis…'; SFBus.emit('brain:status', statusMsg); render();
+    synthBusy = 1; statusMsg = 'Synthesizing nightly brief…'; SFBus.emit('brain:status', statusMsg); render();
+    let cloudErr = '';
     try {
       if (getSyncUrl()) {
-        const r = await fetch(getSyncUrl(), { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ k: getSyncTok(), op: 'runNow' }) });
-        const j = await r.json();
-        if (j.err) throw new Error(j.err);
-        if (j.brief) { applyBrief(j.brief); statusMsg = 'Cloud brief updated ' + new Date().toLocaleTimeString(); toast('Section I brief ready'); }
-        else statusMsg = 'Sync once first so Drive has your latest digest.';
-      } else if (hasAI()) {
+        try {
+          const r = await fetch(getSyncUrl(), {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain' },
+            body: JSON.stringify({ k: getSyncTok(), op: 'runNow', digest: buildDigest() })
+          });
+          const j = await r.json();
+          if (j.err) throw new Error(j.err);
+          if (j.brief) {
+            applyBrief(j.brief);
+            statusMsg = 'Cloud brief updated ' + new Date().toLocaleTimeString();
+            toast('Daily brief ready');
+            synthBusy = 0;
+            SFBus.emit('brain:status', statusMsg);
+            render();
+            return;
+          }
+          cloudErr = 'No digest on Drive yet';
+        } catch (ce) {
+          cloudErr = ce.message || String(ce);
+        }
+      }
+      if (hasAI()) {
         const res = (await askGemini(buildSectionIPrompt(buildNonWritingMatrix()), {
-        json: true,
-        search: true,
-        model: window.SF_V8_DECISION_MATRIX_MODELS.researchPrimary,
-        maxOut: 1100
-      })).data;
+          json: true,
+          search: true,
+          model: window.SF_V8_DECISION_MATRIX_MODELS.researchPrimary,
+          maxOut: 1200
+        })).data;
         applyBrief(res);
-        statusMsg = 'Section I brief generated ' + new Date().toLocaleTimeString();
-        toast('Section I brief ready');
+        statusMsg = cloudErr
+          ? `Brief generated locally (${new Date().toLocaleTimeString()}) · Cloud fallback: ${cloudErr.slice(0, 80)}`
+          : 'Daily brief generated ' + new Date().toLocaleTimeString();
+        toast('Daily brief ready');
+      } else if (cloudErr) {
+        statusMsg = 'Cloud brief failed (' + cloudErr + '). Add a Gemini key in AI & Voice for local fallback.';
       } else {
-        statusMsg = 'Add a Gemini API key in Settings first.';
+        statusMsg = 'Add a Gemini API key or Cloud Sync link in Settings first.';
       }
     } catch (e) {
-      statusMsg = 'Synthesis failed (' + (e.message || e) + ')';
+      statusMsg = 'Synthesis failed (' + (e.message || e) + ')' + (cloudErr ? ' · Cloud: ' + cloudErr.slice(0, 60) : '');
     }
     synthBusy = 0;
     SFBus.emit('brain:status', statusMsg);
@@ -765,11 +934,87 @@ Return ONLY valid JSON:
     normalizeLitItems,
     applyBrief,
     buildSectionIPrompt,
+    observeWriting,
+    pertinentWords,
+    computeEchoSchedule,
+    pickPertinentEcho,
     ensureSectionIAuto,
     runAdaptiveSynthesis,
     isBusy: () => !!synthBusy,
     getStatus: () => statusMsg
   };
+})();
+
+window.SFContentBank = (() => {
+  const PASSAGES = [
+    {
+      title: 'The Quiet Architecture of Clinical Judgment',
+      field: 'Nursing & Medicine',
+      body: 'Pattern recognition begins long before a monitor alarms. Experienced clinicians notice the slight pause in a sentence, the way a patient shifts to catch a breath, or a lab trend drifting quietly toward a boundary. Mastery is rarely a sudden flash of certainty; it is the accumulation of calm, deliberate observations tested against physiology and refined at the bedside.'
+    },
+    {
+      title: 'Buffers, Equilibrium, and Living Systems',
+      field: 'Chemistry & Physiology',
+      body: 'Across both flasks and capillaries, stability relies on dynamic equilibrium rather than stillness. The bicarbonate buffer system resists sudden pH shifts by pairing a weak acid with its conjugate base, buying the body time while lungs and kidneys recalibrate. Understanding Le Chatelier’s principle turns acid-base lab values from memorized numbers into readable physiology.'
+    },
+    {
+      title: 'Pressure Gradients and Flow',
+      field: 'Physics & Hemodynamics',
+      body: 'Fluids move down gradients, whether air entering alveoli or blood returning through deep veins. Poiseuille’s law reveals how sharply radius governs resistance: halving a vessel’s radius multiplies resistance sixteenfold. Seeing vascular tone and airway caliber through physics makes clinical interventions immediately intuitive.'
+    },
+    {
+      title: 'Spacing Against Forgetting',
+      field: 'Cognitive Research',
+      body: 'Memory strengthens most when recall feels slightly effortful. Revisiting a concept right before it fades forces the brain to reconstruct the pathway rather than merely skim it. Short, spaced reviews compound far more reliably than a single marathon session, turning fragile facts into durable clinical intuition.'
+    },
+    {
+      title: 'Precision in Plain Language',
+      field: 'Medicine & Communication',
+      body: 'Clarity is a form of kindness. Explaining a complex mechanism in simple, accurate words proves you understand it deeply and helps another person feel safe. When jargon falls away, what remains is the true structure of the idea.'
+    }
+  ];
+
+  const APHORISMS = [
+    { q: 'We are what we repeatedly do. Excellence, then, is not an act, but a habit.', a: 'Will Durant', p: '' },
+    { q: 'The best way out is always through.', a: 'Robert Frost', p: '' },
+    { q: 'Small, steady steps outlast frantic sprints.', a: 'Study Forge', p: '' },
+    { q: 'To cure sometimes, to relieve often, to comfort always.', a: 'Edward Livingston Trudeau', p: '' },
+    { q: 'Clarity precedes mastery.', a: 'Robin Sharma', p: '' },
+    { q: 'Notice what endures when the rush fades.', a: 'Study Forge', p: '' }
+  ];
+
+  const LITERATURE = [
+    { type: 'Research Paper', field: 'Medicine', title: 'Heart Failure Diagnosis & Guideline-Directed Management', author: 'Mayo Clinic / PubMed', source: 'PubMed', url: 'https://pubmed.ncbi.nlm.nih.gov/?term=heart+failure+guideline+directed+medical+therapy', why: 'Core pathophysiology linking cardiac output, renal compensation, and clinical signs.' },
+    { type: 'Research Paper', field: 'Chemistry', title: 'Acid-Base Homeostasis & Clinical Buffer Systems', author: 'NIH / StatPearls', source: 'NIH/PMC', url: 'https://pmc.ncbi.nlm.nih.gov/?term=acid+base+physiology+bicarbonate+buffer', why: 'Bridges general chemistry pKa/Henderson-Hasselbalch equations with ABG interpretation.' },
+    { type: 'Research Paper', field: 'Physics', title: 'Hemodynamics: Pressure, Flow, and Vascular Resistance', author: 'NIH / NCBI Bookshelf', source: 'NIH/PMC', url: 'https://pmc.ncbi.nlm.nih.gov/?term=hemodynamics+poiseuille+vascular+resistance', why: 'Connects fluid mechanics and Poiseuille’s law to blood pressure regulation.' },
+    { type: 'Research Paper', field: 'Nursing', title: 'Clinical Reasoning & Early Recognition of Deterioration', author: 'PubMed Nursing Research', source: 'PubMed', url: 'https://pubmed.ncbi.nlm.nih.gov/?term=nursing+clinical+judgment+early+warning+signs', why: 'Evidence-based bedside surveillance and OSCE prioritization framework.' },
+    { type: 'Research Paper', field: 'Research', title: 'Strengthening Learning via Spaced Retrieval Practice', author: 'NIH / Cognitive Science', source: 'NIH/PMC', url: 'https://pmc.ncbi.nlm.nih.gov/?term=spaced+retrieval+practice+medical+education', why: 'Empirical evidence behind spaced recall, elaborative interrogation, and interleaving.' },
+    { type: 'Book', field: 'Medicine', title: 'Being Mortal', author: 'Atul Gawande', source: 'Book', url: '', why: 'Grounded clinical perspective on dignity and patient-centered care.' },
+    { type: 'Poem', field: 'Reflection', title: 'Wild Geese', author: 'Mary Oliver', source: 'Poetry', url: '', why: 'Quiet reset for perspective and steadiness during demanding study weeks.' }
+  ];
+
+  function dayIndex(dKey) {
+    return Math.abs(String(dKey || today()).split('').reduce((a, c) => a + c.charCodeAt(0), 0));
+  }
+
+  function forDay(dKey) {
+    const idx = dayIndex(dKey);
+    const passage = PASSAGES[idx % PASSAGES.length];
+    const aphorism = APHORISMS[idx % APHORISMS.length];
+    // Pick papers aligned to interests/courses + classic literature
+    const papers = LITERATURE.filter(x => x.type === 'Research Paper');
+    const paper1 = papers[idx % papers.length];
+    const paper2 = papers[(idx + 2) % papers.length];
+    const lit = [
+      paper1,
+      paper2,
+      LITERATURE.find(x => x.type === 'Book'),
+      LITERATURE.find(x => x.type === 'Poem')
+    ].filter(Boolean);
+    return { passage, aphorism, paper: paper1, literature: lit };
+  }
+
+  return { PASSAGES, APHORISMS, LITERATURE, forDay };
 })();
 
 window._sfRunSynth = () => SFBrain.runAdaptiveSynthesis();

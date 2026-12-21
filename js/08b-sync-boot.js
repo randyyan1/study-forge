@@ -15,21 +15,39 @@ window.SFHub={
   status:()=>sm||(window.SFBrain?SFBrain.getStatus():'')
 };
 
-// ---- First open of the logical day: Daily Passage modal ----
+// ---- First open of the logical day: Today's Read popup (keeps current route) ----
 async function passage(forceLive){
   const H=h(), d=ld();
-  if(!H.pass[d]&&!forceLive&&surl())return;
   H.last=d; save();
+  const bank=window.SFContentBank?SFContentBank.forDay(d):null;
+  const passBody=H.pass[d]||(bank?`${bank.passage.title}\n\n${bank.passage.body}`:'');
+  const picks=(S.mind&&S.mind.brec&&Array.isArray(S.mind.brec.items)&&S.mind.brec.items)|| (bank?bank.literature:[]);
+  const paper=picks.find(x=>/paper|research|article/i.test(x.type||''))||(bank?bank.paper:null);
+  const wotdToday=H.wotd&&H.wotd[d];
   const o=document.createElement('div'); o.className='overlay';
-  o.innerHTML=`<div class="modal"><h2>Today’s read ✦</h2><div class="m sf-pre" id="pTx">${esc(H.pass[d]||'Loading today’s passage from your Section I matrix…')}</div><div class="modal-actions"><button class="b pri" id="pGo">Continue to my hub</button></div></div>`;
-  document.body.appendChild(o); $('pGo').onclick=()=>o.remove();
-  if(!H.pass[d]){
-    if(hasAI()){
-      await SFBrain.ensureSectionIAuto();
-      if(!H.pass[d]&&$('pTx'))$('pTx').textContent='Could not load today’s passage right now. It will retry automatically when online.';
-    }else if($('pTx')){
-      $('pTx').textContent='Add your Gemini key or enable local Ollama in Settings → AI & Voice (or connect Cloud Sync) to receive your nightly passage here.';
-    }
+  o.innerHTML=`<div class="modal">
+    <div class="pillbar" style="margin-bottom:6px">
+      <h2>Today’s Read</h2>
+      <span class="m">${esc(d)}</span>
+    </div>
+    <div class="sf-pre" id="pTx">${esc(passBody||'Preparing today’s read…')}</div>
+    ${paper?`<div class="notice info sf-note-body" style="margin-top:10px">
+      <div class="sf-actions-tight"><span class="badge info">${esc(paper.field||paper.source||'Research')}</span><b>${esc(paper.title)}</b></div>
+      <div class="m" style="margin-top:4px">${esc(paper.why||'')}</div>
+      ${paper.url&&/^https?:\/\//.test(paper.url)?`<a class="b sm" style="margin-top:6px" href="${esc(paper.url)}" target="_blank" rel="noopener noreferrer">Read Paper ↗</a>`:''}
+    </div>`:''}
+    ${wotdToday?`<div class="m" style="margin-top:8px"><b>Word of the Day:</b> ${esc(wotdToday.w)} — ${esc(wotdToday.def||'')}</div>`:''}
+    <div class="modal-actions">
+      <button class="b" id="pLit">Open Literature</button>
+      <button class="b pri" id="pGo">Continue</button>
+    </div>
+  </div>`;
+  document.body.appendChild(o);
+  $('pGo').onclick=()=>o.remove();
+  $('pLit').onclick=()=>{o.remove();setRoute('journal','daily')};
+  if(!H.pass[d]&&hasAI()){
+    await SFBrain.ensureSectionIAuto();
+    if(H.pass[d]&&$('pTx'))$('pTx').textContent=H.pass[d];
   }
 }
 
@@ -120,6 +138,9 @@ function merge(a,b){
   m.plan=m.plan||{};['events','goals','courses'].forEach(f=>m.plan[f]=U(m.plan[f],(o.plan||{})[f]));
   m.mind=m.mind||{};const om=o.mind||{};
   ['journal','wins','echoes','milestones'].forEach(f=>m.mind[f]=U(m.mind[f],om[f]));
+  if(om.drivePhotoUrl&&!m.mind.drivePhotoUrl)m.mind.drivePhotoUrl=om.drivePhotoUrl;
+  if(Array.isArray(om.photos)||Array.isArray(m.mind.photos))m.mind.photos=U(m.mind.photos,om.photos);
+  if(om.finance||m.finance)m.finance=Object.assign({},o.finance||{},m.finance||{});
   const rsKey=r=>`${r.d}|${r.acc}|${r.wpm}|${r.cwpm}`;
   const rsSeen=new Set((m.mind.readScores||[]).map(rsKey));
   m.mind.readScores=(m.mind.readScores||[]).concat((om.readScores||[]).filter(r=>!rsSeen.has(rsKey(r))));
@@ -253,7 +274,7 @@ if('serviceWorker' in navigator&&/^https?:/.test(location.protocol)){
 
 // ---- Boot & Hash Routing ----
 const _r=render;
-render=function(preserveAll){_r(preserveAll);if(locked)return;if(pend&&(h().pass[ld()]||!surl())){pend=false;passage()}else if(sec=='journal'&&sub=='daily'){SFBrain.ensureSectionIAuto()}};
+render=function(preserveAll){_r(preserveAll);if(locked)return;if(pend){pend=false;setTimeout(()=>passage(),220)}else if(sec=='journal'&&sub=='daily'){SFBrain.ensureSectionIAuto()}};
 window.renderBg=()=>render(true);
 
 calSel=ld();calYear=+calSel.slice(0,4);calMonth=+calSel.slice(5,7)-1;

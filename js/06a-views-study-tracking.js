@@ -1,38 +1,32 @@
 // ==================== RENDER: STUDY ====================
 function renderStudy(v){
   if(sub=='anat'){
-    const isBody=(anatModel=='body'), isChem=(anatModel=='chem'), isCust=anatModel.startsWith('custom:');
+    const isBody=(anatModel=='body'), isChem=(anatModel=='chem'), isPhys=(anatModel=='phys'), isCust=anatModel.startsWith('custom:');
     const sysPaths=PATHOLOGIES.filter(p=>p.sys==anatPathSys);
     const activePath=PATHOLOGIES.find(p=>p.id==anatPathId);
     const activeMol=CHEM_MOLS[anatMol]||CHEM_MOLS.H2O;
     const activeAtom=CHEM_ATOMS[anatAtom]||CHEM_ATOMS.Na;
+    const activePhys=PHYSICS_SIMS[anatPhysSim]||PHYSICS_SIMS.pendulum;
     const custMeta=isCust?(S.models3d||[]).find(m=>m.id==anatModel.slice(7)):null;
-    v.innerHTML=`<div class="grid-asym">
-      <div class="c">
-        <div class="pillbar">
-          <h2>3D Models · ${isBody?'Human Body':isChem?'Chemistry & Molecules':esc(custMeta?custMeta.name:'Custom 3D Model')}</h2>
-          <div class="sf-actions-tight">
-            <button class="b sm" data-a="v3reset">Reset</button>
-            <button class="b sm" data-a="v3unity">Unity 3D Bridge ${anatUnityOpen?'▴':'▾'}</button>
-          </div>
-        </div>
-        <div class="model-bar">
-          <button class="b sm${isBody?' pri':''}" data-a="v3model" data-v="body">Human Body</button>
-          <button class="b sm${isChem?' pri':''}" data-a="v3model" data-v="chem">Chemistry &amp; Molecules</button>
-          ${(S.models3d||[]).map(m=>`<button class="b sm${anatModel=='custom:'+m.id?' pri':''}" data-a="v3model" data-v="custom:${esc(m.id)}">${esc(m.name)}</button>`).join('')}
-        </div>
-        ${anatUnityOpen?`<div class="notice info sf-note-body">
-          <b>Unity 3D WebGL Bridge (Optional):</b> When you build a custom Unity scene later, host it and paste its URL below. You do <b>not</b> need Unity to use realistic anatomy—import free <code>.glb</code> models from <b>NIH 3D (3d.nih.gov)</b> or <b>Sketchfab (SGU BioMedical)</b> in the panel on the right and they save offline here.
-          <div class="sf-inline-pair" style="margin-top:6px"><input id="anatUnityIn" placeholder="https://…/unity-anatomy/index.html" value="${esc(S.unity.anatUrl)}"><button class="b pri sm" data-a="saveanatunity">Load</button></div>
-          ${/^https?:\/\//.test(S.unity.anatUrl)?`<iframe class="unity-frame" src="${esc(S.unity.anatUrl)}" style="margin-top:8px"></iframe>`:''}
-        </div>`:''}
-        <div class="v3d-wrap"><div id="v3dBox" class="v3d-box"></div></div>
-        <div id="anatInfoBox">${anatSelected?`<div class="notice info"><div class="pillbar"><b>${esc(anatSelected.name)}</b><button class="b sm pri" data-a="v3card">+ Flashcard</button></div><div style="font-weight:400;margin-top:4px">${esc(anatSelected.info)}</div></div>`:`<div class="m">${isBody?'Tap any organ or bone to inspect. Drag to rotate, pinch/scroll to zoom.':isChem?'Tap any atom to inspect. Drag to rotate, scroll to zoom.':'Drag to rotate and zoom your saved .glb model.'}</div>`}</div>
-        ${isBody?`<div id="simPhase" class="notice warn" style="display:${anatPathId=='dvt'?'block':'none'}"></div>
-        <canvas id="ecgCanvas" class="ecg-canvas" style="display:${anatPathId=='arrhythmia'?'block':'none'}"></canvas>`:''}
+    const customSubs=Array.isArray(S.modelSubjects)?S.modelSubjects:[];
+    const specKey=isCust?anatModel:(anatSelected?anatSelected.name:anatModel);
+    const savedSpec=(S.modelSpecs&&S.modelSpecs[specKey])||'';
+
+    const clayControls=`<div class="c">
+      <div class="pillbar"><h3>Clay Morph &amp; Custom Spec</h3><button class="b sm${anatWire?' pri':''}" style="margin:0" data-a="v3wire">${anatWire?'Solid':'Wireframe'}</button></div>
+      <div class="grid-2 sf-gap-8">
+        <label class="m">Morph (${(+anatMorph||0).toFixed(2)})<input type="range" id="v3Morph" min="0" max="1" step="0.05" value="${anatMorph}"></label>
+        <label class="m">Scale (${(+anatScale||1).toFixed(2)}×)<input type="range" id="v3Scale" min="0.6" max="1.6" step="0.05" value="${anatScale}"></label>
       </div>
-      <div>
-        ${isBody?`
+      <div class="sf-actions-tight" style="margin-top:6px">
+        <label class="m" style="display:flex;align-items:center;gap:6px;margin:0">Tint <input type="color" id="v3Tint" value="${esc(anatTint||'#93c5fd')}" style="width:42px;height:30px;padding:2px;margin:0"></label>
+        <button class="b sm" data-a="v3tintreset">Reset Tint</button>
+      </div>
+      <textarea id="v3SpecTxt" style="min-height:66px;margin-top:8px" placeholder="Custom spec / formula / clinical note for ${esc(specKey)}…">${esc(savedSpec)}</textarea>
+      <button class="b pri sm" data-a="v3specsave" data-k="${esc(specKey)}">Save Spec</button>
+    </div>`;
+
+    const bodyControls=isBody?`
         <div class="c">
           <div class="pillbar"><h3>Physiopathology by System</h3>${anatPathId!='none'?'<button class="b sm" data-a="v3path" data-v="none" style="margin:0">Clear</button>':''}</div>
           <div class="path-sys-bar">
@@ -64,9 +58,9 @@ function renderStudy(v){
           <label class="m">Sagittal (X)<input type="range" data-clip="0" min="-0.8" max="2" step="0.05" value="2"></label>
           <label class="m">Coronal (Z)<input type="range" data-clip="1" min="-0.8" max="2" step="0.05" value="2"></label>
           <label class="m">Transverse (Y)<input type="range" data-clip="2" min="-1.2" max="2" step="0.05" value="2"></label>
-        </div>`:''}
+        </div>`:'';
 
-        ${isChem?`
+    const chemControls=isChem?`
         <div class="c">
           <h3>Chemistry Workspace</h3>
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0">
@@ -97,15 +91,97 @@ function renderStudy(v){
             <button class="b sm" data-a="v3play">${anatPlaying?'Pause':'Play'}</button>
             <label class="m" style="flex:1">Rotation / Orbit Speed: ${anatSpeed.toFixed(1)}x<input type="range" id="v3Spd" min="0.2" max="3" step="0.2" value="${anatSpeed}"></label>
           </div>
-        </div>`:''}
+        </div>`:'';
 
+    const physControls=isPhys?`
         <div class="c">
-          <h3>Saved Custom .glb / .gltf Library</h3>
-          <div class="m" style="margin-bottom:6px">Import realistic anatomy or chemistry <code>.glb</code> models (e.g. from NIH 3D or Sketchfab). Saved offline on this device.</div>
-          <input id="v3Name" placeholder="Optional model name (e.g. Realistic Heart)">
-          <input type="file" id="v3File" accept=".glb,.gltf">
-          <div id="v3Msg" class="m"></div>
-          ${(S.models3d||[]).length?`<div style="margin-top:8px">${S.models3d.map(m=>`<div class="row"><div class="row-body"><b>${esc(m.name)}</b></div><div class="sf-actions-tight"><button class="b sm${anatModel=='custom:'+m.id?' pri':''}" data-a="v3model" data-v="custom:${esc(m.id)}">Open</button><button class="b sm" data-a="v3del" data-id="${esc(m.id)}">✕</button></div></div>`).join('')}</div>`:''}
+          <h3>Physics Simulations</h3>
+          <div class="sf-actions-tight" style="margin-bottom:8px">
+            ${Object.values(PHYSICS_SIMS).map(ps=>`<button class="b sm${anatPhysSim==ps.id?' pri':''}" data-a="v3phys" data-v="${ps.id}">${esc(ps.short||ps.name.split(' ')[0])}</button>`).join('')}
+          </div>
+          <div class="path-card">
+            <div class="pillbar"><b>${esc(activePhys.name)}</b><span class="badge">${esc(activePhys.formula)}</span></div>
+            <div style="font-size:14px;margin-top:6px">${esc(activePhys.summary)}</div>
+            <div class="m" style="margin-top:4px">${esc(activePhys.note)}</div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;margin-top:8px">
+            <button class="b sm" data-a="v3play">${anatPlaying?'Pause':'Play'}</button>
+            <label class="m" style="flex:1">Speed: ${anatSpeed.toFixed(1)}x<input type="range" id="v3Spd" min="0.2" max="3" step="0.2" value="${anatSpeed}"></label>
+          </div>
+        </div>`:'';
+
+    const stagePanel=`<div class="pillbar">
+      <h2>${esc(tr('anat'))} · ${isBody?'Anatomy':isChem?'Chemistry':isPhys?'Physics':esc(custMeta?custMeta.name:'Custom .glb')}</h2>
+      <div class="sf-actions-tight">
+        <button class="b sm" data-a="v3play">${anatPlaying?'⏸':'▶'}</button>
+        <button class="b sm" data-a="v3reset">Reset</button>
+        <button class="b sm${anatSpecOpen?' pri':''}" data-a="v3spec">Clay / Spec</button>
+        <button class="b sm${anatFs?' pri':''}" data-a="v3fs">${anatFs?'Done':'⛶ Full Screen'}</button>
+      </div>
+    </div>
+    ${anatUnityOpen?`<div class="notice info sf-note-body">
+      <b>Unity 3D WebGL Bridge</b>
+      <div class="sf-inline-pair" style="margin-top:6px"><input id="anatUnityIn" placeholder="https://…/unity-anatomy/index.html" value="${esc(S.unity.anatUrl)}"><button class="b pri sm" data-a="saveanatunity">Load</button></div>
+      ${/^https?:\/\//.test(S.unity.anatUrl)?`<iframe class="unity-frame" src="${esc(S.unity.anatUrl)}" style="margin-top:8px"></iframe>`:''}
+    </div>`:''}
+    <div class="v3d-wrap"><div id="v3dBox" class="v3d-box"></div></div>
+    <div id="anatInfoBox">${anatSelected?`<div class="notice info"><div class="pillbar"><b>${esc(anatSelected.name)}</b><button class="b sm pri" data-a="v3card">+ Flashcard</button></div><div style="font-weight:400;margin-top:4px">${esc(anatSelected.info)}</div></div>`:savedSpec?`<div class="notice info sf-note-body"><b>Spec (${esc(specKey)}):</b> ${esc(savedSpec)}</div>`:`<div class="m">${isBody?'Tap any structure to inspect. Drag to rotate, pinch/scroll to zoom.':isChem?'Tap any atom to inspect.':isPhys?'Tap objects in the live physics simulation.':'Drag to rotate and zoom your saved .glb model.'}</div>`}</div>
+    ${isBody?`<div id="simPhase" class="notice warn" style="display:${anatPathId=='dvt'?'block':'none'}"></div>
+    <canvas id="ecgCanvas" class="ecg-canvas" style="display:${anatPathId=='arrhythmia'?'block':'none'}"></canvas>`:''}`;
+
+    if(anatFs){
+      v.innerHTML=`<div class="models-fs">
+        <div class="models-fs-top">
+          <div class="sf-actions-tight">
+            <b>${esc(tr('anat'))}</b>
+            ${DEFAULT_MODEL_SUBJECTS.map(ms=>`<button class="b sm${anatModel==ms.model?' pri':''}" data-a="v3subject" data-v="${ms.id}" data-m="${ms.model}">${esc(ms.label)}</button>`).join('')}
+            ${(S.models3d||[]).slice(0,4).map(m=>`<button class="b sm${anatModel=='custom:'+m.id?' pri':''}" data-a="v3model" data-v="custom:${esc(m.id)}">${esc(m.name)}</button>`).join('')}
+          </div>
+          <div class="sf-actions-tight">
+            <button class="b sm" data-a="v3play">${anatPlaying?'⏸':'▶'}</button>
+            <button class="b sm" data-a="v3reset">Reset</button>
+            <button class="b sm${anatSpecOpen?' pri':''}" data-a="v3spec">Clay / Spec</button>
+            <button class="b pri sm" data-a="v3fs">Done</button>
+          </div>
+        </div>
+        <div class="models-fs-body">
+          <div class="models-fs-stage">
+            <div id="v3dBox" class="v3d-box"></div>
+          </div>
+          <div class="models-fs-drawer">
+            <div id="anatInfoBox">${anatSelected?`<div class="notice info"><div class="pillbar"><b>${esc(anatSelected.name)}</b><button class="b sm pri" data-a="v3card">+ Flashcard</button></div><div style="font-weight:400;margin-top:4px">${esc(anatSelected.info)}</div></div>`:''}</div>
+            ${isBody?`<div id="simPhase" class="notice warn" style="display:${anatPathId=='dvt'?'block':'none'}"></div>
+            <canvas id="ecgCanvas" class="ecg-canvas" style="display:${anatPathId=='arrhythmia'?'block':'none'}"></canvas>`:''}
+            ${bodyControls}${chemControls}${physControls}
+            ${anatSpecOpen?clayControls:''}
+          </div>
+        </div>
+      </div>`;
+      setTimeout(()=>{const box=$('v3dBox');if(box)mount3D(box)},30);
+      return;
+    }
+
+    v.innerHTML=`<div class="models-shell">
+      <aside class="models-sidebar">
+        <div class="pillbar" style="margin-bottom:4px"><b>Subjects</b><button class="b sm" style="margin:0" data-a="v3addsub">${anatAddSubOpen?'−':'+ Subject'}</button></div>
+        ${DEFAULT_MODEL_SUBJECTS.map(ms=>`<button class="b sm models-nav-btn${anatSubject==ms.id&&!isCust?' pri':''}" data-a="v3subject" data-v="${ms.id}" data-m="${ms.model}">${esc(ms.label)}</button>`).join('')}
+        ${customSubs.map(cs=>`<div class="sf-inline-pair"><button class="b sm models-nav-btn${anatSubject==cs.id?' pri':''}" data-a="v3subject" data-v="${esc(cs.id)}" data-m="${esc(cs.model||'body')}">${esc(cs.label)}</button><button class="b sm" style="margin:0" data-a="v3subdel" data-id="${esc(cs.id)}">✕</button></div>`).join('')}
+        ${anatAddSubOpen?`<div style="margin-top:6px"><input id="v3SubIn" placeholder="Subject name…" style="margin-bottom:4px"><button class="b pri sm" style="width:100%" data-a="v3subadd">Save Subject</button></div>`:''}
+        ${(S.models3d||[]).length?`<div class="m" style="margin-top:8px"><b>Saved .glb</b></div>${S.models3d.map(m=>`<button class="b sm models-nav-btn${anatModel=='custom:'+m.id?' pri':''}" data-a="v3model" data-v="custom:${esc(m.id)}">${esc(m.name)}</button>`).join('')}`:''}
+        <details style="margin-top:8px">
+          <summary class="m" style="cursor:pointer"><b>Online 3D Sources</b></summary>
+          <div style="margin-top:6px;display:flex;flex-direction:column;gap:6px">
+            ${MODEL_SOURCES.map(src=>`<a class="m" href="${esc(src.url)}" target="_blank" rel="noopener noreferrer"><b>${esc(src.name)} ↗</b><br>${esc(src.note)}</a>`).join('')}
+          </div>
+        </details>
+        <button class="b sm models-nav-btn" style="margin-top:6px" data-a="libimport">Import .glb →</button>
+        <button class="b sm models-nav-btn" data-a="v3unity">Unity Bridge ${anatUnityOpen?'▴':'▾'}</button>
+      </aside>
+      <div class="grid-asym">
+        <div class="c">${stagePanel}</div>
+        <div>
+          ${bodyControls}${chemControls}${physControls}
+          ${anatSpecOpen?clayControls:''}
         </div>
       </div>
     </div>`;
@@ -129,21 +205,20 @@ function renderStudy(v){
               <textarea id="labTypeIn" placeholder="Optional: type or add steps from memory…" style="min-height:76px;margin-top:8px">${esc(labTyped)}</textarea>
             </div>
             <div class="c">
-              <h3>2. Optional Visual Observer / Photo</h3>
-              <div class="sf-meta">Optional Phase-1 observer: prop your device to snap periodic local checkpoints during practice, or attach a quick photo of your sterile setup / handwritten notes.</div>
+              <h3>2. Camera &amp; Kinetic Observer</h3>
               <div class="sf-actions-tight">
-                <button class="b sm${labCamOn?' err':''}" data-a="labcam">${labCamOn?'■ Stop Camera Observer':'📷 Start Camera Observer'}</button>
+                <button class="b sm${labCamOn?' err':''}" data-a="labcam">${labCamOn?'■ Stop Camera':'📷 Start Camera'}</button>
                 <label class="b sm">📎 Photo / Paper<input type="file" id="labPaperIn" accept="image/*" capture="environment" style="display:none"></label>
               </div>
-              ${labCamOn?`<video id="labCamVid" class="cam-preview" autoplay playsinline muted></video><div id="labFrameCnt" class="m">${labFrames.length} snapshots captured</div>`:''}
+              ${labCamOn?`<div class="lab-cam-wrap"><video id="labCamVid" class="cam-preview" autoplay playsinline muted></video><canvas id="labKineticCanvas" class="lab-kinetic-canvas"></canvas></div><div id="labFrameCnt" class="m">${labFrames.length} snapshots captured</div><div id="labKineticStat" class="m">Steadiness ${labKinetic.steadyPct}% · Sterile breaches: ${labKinetic.breaches} · Pauses: ${labKinetic.pauses}</div>`:''}
               ${labFrames.length&&!labCamOn?`<div class="frame-strip">${labFrames.map(f=>`<img src="data:image/jpeg;base64,${f.data||f}">`).join('')}</div>`:''}
               ${labPaperB64?'<div class="badge ok" style="margin-top:6px">Photo attached ✓</div>':''}
-              <details style="margin-top:10px">
+              <details style="margin-top:10px" open>
                 <summary class="m" style="cursor:pointer"><b>Kinetic Movement Feedback (Phase 2)</b></summary>
                 <div class="m" style="margin-top:6px;display:flex;flex-direction:column;gap:6px">
-                  <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" checked disabled> Sterile boundary awareness (hands above waist)</label>
-                  <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" checked disabled> Step sequence timing &amp; pause detection</label>
-                  <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" disabled> Live hand-pose overlay (MediaPipe Hands — coming next)</label>
+                  <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-kinetic="sterile"${labKinetic.sterile?' checked':''}> Sterile boundary awareness (hands above waist)</label>
+                  <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-kinetic="cadence"${labKinetic.cadence?' checked':''}> Step sequence timing &amp; pause detection</label>
+                  <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-kinetic="overlay"${labKinetic.overlay?' checked':''}> Live sterile-zone overlay on camera</label>
                 </div>
               </details>
             </div>
@@ -195,7 +270,7 @@ function renderStudy(v){
         <textarea id="lcSteps" placeholder="Ordered Kinetic Steps (one per line)…"></textarea>
         <textarea id="lcVerb" placeholder="Required Verbalizations / Patient Teaching (one per line)…"></textarea>
         <button class="b pri" data-a="lcsave">Save Technique</button>
-      </div>`:'<div class="c"><h3>Blind OSCE Practice &amp; Post-Debrief</h3><p class="m">Select any technique to start a hands-free <b>Voice Talk-Through</b> (with optional local camera checkpoint observer). Official steps stay hidden until you finish, then unlock for self-audit, clinical debrief Q&amp;A, and 1-tap flashcard creation from any missed step.</p></div>'}
+      </div>`:'<div class="c"><h3>Blind OSCE Practice &amp; Post-Debrief</h3><div class="m">Voice talk-through with optional camera &amp; kinetic tracking, followed by rubric audit and debrief.</div></div>'}
     </div>`;
     return;
   }
@@ -294,6 +369,13 @@ function renderStudy(v){
           <button class="b pri" data-a="impcsv">Import Cards</button>
           ${addMsg?`<div class="m" style="margin-top:8px">${esc(addMsg)}</div>`:''}
         </div>
+        <div class="c">
+          <h2>Import Custom 3D Models (.glb / .gltf)</h2>
+          <input id="v3Name" placeholder="Model name (e.g. Realistic Heart)">
+          <input type="file" id="v3File" accept=".glb,.gltf">
+          <div id="v3Msg" class="m"></div>
+          ${(S.models3d||[]).length?`<div style="margin-top:8px">${S.models3d.map(m=>`<div class="row"><div class="row-body"><b>${esc(m.name)}</b></div><div class="sf-actions-tight"><button class="b sm pri" data-a="v3open" data-v="custom:${esc(m.id)}">Open in Models</button><button class="b sm" data-a="v3del" data-id="${esc(m.id)}">✕</button></div></div>`).join('')}</div>`:''}
+        </div>
       </div>`;
       return;
     }
@@ -372,11 +454,16 @@ function renderStudy(v){
     </div>`;
     return;
   }
-  // Default Study: Flashcard Review + Collapsible Filter + Interleave + Confidence + Why + Leech + Exam Pacing
+  // Default Study: Flashcard Review + Pregame Reflection + Collapsible Filter + Interleave + Confidence + Why + Leech + Exam Pacing
   const d=dueCards();
   const focused=focusCardId?S.cards.find(c=>c.id==focusCardId):null;
   if(focused){curCard=focused}
   else{focusCardId=null;if(!curCard||!d.includes(curCard)){curCard=d[0]||null;curConf='';whyNote='';cardEditOpen=false}}
+  if(!studyPregameDone&&d.length&&!focused&&!pendingGoal&&!locked){
+    studyPregameDone=true;
+    const label=deck==='All'?'Flashcard Review':deck;
+    setTimeout(()=>openGoalGate('Study',label,(g,m)=>{activeSession={kind:'Study',title:label,goal:g,targetMin:m,t0:Date.now()};render()}),0);
+  }
   const isLeech=curCard&&((curCard.lapses||0)>=4||curCard.leech);
   const alerts=upcomingExamAlerts();
   const hasActiveFilter=(fProg!=='All'||fCourse!=='All'||fUnit!=='All'||deck!=='All');
@@ -462,15 +549,13 @@ function renderTracking(v){
     v.innerHTML=`<div class="grid-2">
       <div class="c">
         <h2>${tr('wins')}</h2>
-        <div class="m" style="margin-bottom:8px">Record meaningful progress, clinical breakthroughs, or hard lessons deliberately—no points or noise.</div>
         <input id="winTxt" placeholder="e.g. Completed first IV check-off calmly">
         <button class="b pri sm" data-a="winadd">+ Record Entry</button>
         ${S.mind.wins.slice().reverse().map(w=>`<div class="row"><div style="flex:1"><b>${esc(w.txt)}</b> <span class="badge info">${esc(w.d)}</span></div><button class="b sm" data-a="windel" data-id="${w.id}">✕</button></div>`).join('')||'<div class="m" style="margin-top:8px">Nothing recorded yet.</div>'}
       </div>
       <div class="c">
         <div class="pillbar"><h2>Silent Milestones</h2><span class="badge ok">${earned.length} reached</span></div>
-        <div class="m" style="margin-bottom:8px">Logged quietly in the background and woven into your recaps.</div>
-        ${earned.map(x=>`<div class="row"><div style="flex:1"><b>${esc(x.t)}</b><div class="m">${esc(x.d)}</div></div><span class="badge ok">${esc(S.mind.badges[x.id]||'Reached')}</span></div>`).join('')||'<div class="m">Milestones will appear here quietly as you build consistency.</div>'}
+        ${earned.map(x=>`<div class="row"><div style="flex:1"><b>${esc(x.t)}</b><div class="m">${esc(x.d)}</div></div><span class="badge ok">${esc(S.mind.badges[x.id]||'Reached')}</span></div>`).join('')||'<div class="m">No milestones reached yet.</div>'}
         ${upcoming.length?`<details style="margin-top:10px"><summary class="m"><b>View remaining milestones (${upcoming.length})</b></summary>
           <div style="margin-top:6px">${upcoming.map(x=>`<div class="row"><div style="flex:1"><span>${esc(x.t)}</span> <span class="m">(${esc(x.p)})</span></div></div>`).join('')}</div>
         </details>`:''}
@@ -494,14 +579,18 @@ function renderTracking(v){
     return;
   }
   if(sub=='finance'){
-    S.finance=Object.assign({cash:0,invested:0,monthlyBudget:1500,spent:0,tx:[],holdings:[],researchNote:'',tab:'budget'},S.finance||{});
+    S.finance=Object.assign({cash:0,invested:0,monthlyBudget:1500,spent:0,savingsGoal:5000,savingsSaved:0,tx:[],cats:{},holdings:[],researchNote:'',tab:'budget'},S.finance||{});
     const fin=S.finance;
     fin.holdings=Array.isArray(fin.holdings)?fin.holdings:[];
     fin.tx=Array.isArray(fin.tx)?fin.tx:[];
+    fin.cats=fin.cats&&typeof fin.cats==='object'?fin.cats:{};
     const holdingsVal=fin.holdings.reduce((a,h)=>a+(+h.shares||0)*(+h.price||0),0);
     const totalInv=holdingsVal>0?holdingsVal:(+fin.invested||0);
-    const netWorth=(+fin.cash||0)+totalInv;
+    const netWorth=(+fin.cash||0)+totalInv+(+fin.savingsSaved||0);
     const budgetLeft=Math.max(0,(+fin.monthlyBudget||0)-(+fin.spent||0));
+    const savPct=fin.savingsGoal>0?Math.min(100,Math.round((+fin.savingsSaved||0)/(+fin.savingsGoal)*100)):0;
+    const catEntries=Object.entries(fin.cats).filter(([,amt])=>amt>0).sort((a,b)=>b[1]-a[1]);
+    const catMax=catEntries.length?catEntries[0][1]:1;
     const fTab=fin.tab==='invest'?'invest':'budget';
     const rBusy=window.SFResearch&&SFResearch.isBusy();
     v.innerHTML=`<div class="sf-wide-panel">
@@ -517,18 +606,23 @@ function renderTracking(v){
       </div>
       ${fTab==='budget'?`<div class="grid-2">
         <div class="c">
-          <h2>Budget</h2>
+          <h2>Budget &amp; Savings</h2>
           <div class="grid-2 sf-gap-8">
             <label class="m"><b>Cash Balance</b><input id="finCash" type="number" step="0.01" value="${esc(fin.cash||'')}"></label>
             <label class="m"><b>Monthly Budget</b><input id="finBud" type="number" step="1" value="${esc(fin.monthlyBudget||1500)}"></label>
+            <label class="m"><b>Spent This Month</b><input id="finSpent" type="number" step="0.01" value="${esc(fin.spent||'')}"></label>
+            <label class="m"><b>Savings Saved</b><input id="finSavNow" type="number" step="1" value="${esc(fin.savingsSaved||'')}"></label>
           </div>
-          <label class="m"><b>Spent This Month</b><input id="finSpent" type="number" step="0.01" value="${esc(fin.spent||'')}"></label>
-          <div class="prog-bar" style="margin:8px 0"><div class="prog-fill" style="width:${fin.monthlyBudget?Math.min(100,Math.round((+fin.spent||0)/fin.monthlyBudget*100)):0}%"></div></div>
+          <label class="m"><b>Savings Goal ($)</b><input id="finSavGoal" type="number" step="1" value="${esc(fin.savingsGoal||5000)}"></label>
+          <div class="m">Monthly Spending</div>
+          <div class="prog-bar" style="margin:4px 0 8px"><div class="prog-fill" style="width:${fin.monthlyBudget?Math.min(100,Math.round((+fin.spent||0)/fin.monthlyBudget*100)):0}%"></div></div>
+          <div class="m">Savings Progress (${savPct}%)</div>
+          <div class="prog-bar" style="margin:4px 0 10px"><div class="prog-fill" style="width:${savPct}%"></div></div>
           <button class="b pri sm" data-a="finsave">Save Budget</button>
         </div>
         <div class="c">
-          <h2>Statements</h2>
-          <label class="b sm">Import CSV<input type="file" id="finCsv" accept=".csv,.txt" style="display:none"></label>
+          <div class="pillbar"><h2>Statements</h2><label class="b sm" style="margin:0">Import CSV<input type="file" id="finCsv" accept=".csv,.txt" style="display:none"></label></div>
+          ${catEntries.length?`<div style="margin:8px 0">${catEntries.map(([cat,amt])=>`<div style="margin-bottom:6px"><div class="pillbar"><span class="m"><b>${esc(cat)}</b></span><span class="m">$${Number(amt).toFixed(2)}</span></div><div class="prog-bar"><div class="prog-fill" style="width:${Math.round((amt/catMax)*100)}%"></div></div></div>`).join('')}</div>`:''}
           <div class="sf-scroll-q" style="margin-top:8px">
             ${fin.tx.slice(-15).reverse().map(t=>`<div class="row"><span class="row-body">${esc(t)}</span></div>`).join('')||'<div class="m">No statements imported yet.</div>'}
           </div>
@@ -541,10 +635,13 @@ function renderTracking(v){
             <input id="hShr" type="number" step="0.01" placeholder="Shares" style="margin:0">
             <input id="hPrc" type="number" step="0.01" placeholder="Price" style="margin:0">
           </div>
-          <button class="b pri sm" style="margin-top:8px" data-a="finhadd">+ Add Holding</button>
+          <div class="sf-actions" style="margin-top:8px">
+            <button class="b pri sm" data-a="finhadd">+ Add Holding</button>
+            <button class="b sm" data-a="finquotes"${!hasAI()||rBusy||!fin.holdings.length?' disabled':''}>${rBusy?'Updating…':'Refresh Quotes'}</button>
+          </div>
           <div style="margin-top:10px">
             ${fin.holdings.map((h,i)=>`<div class="row">
-              <div class="row-body"><b>${esc(h.ticker)}</b> <span class="m">· ${h.shares} @ $${Number(h.price).toFixed(2)}</span></div>
+              <div class="row-body"><b>${esc(h.ticker)}</b> <span class="m">· ${h.shares} @ $${Number(h.price).toFixed(2)}</span>${h.note?`<div class="m">${esc(h.note)}</div>`:''}</div>
               <div class="sf-actions-tight"><b>$${(h.shares*h.price).toFixed(2)}</b><button class="b sm" data-a="finhdel" data-i="${i}">✕</button></div>
             </div>`).join('')||'<div class="m">No holdings added yet.</div>'}
           </div>
@@ -554,7 +651,7 @@ function renderTracking(v){
             <h2>Market Research</h2>
             <button class="b pri sm" style="margin:0" data-a="finresearch"${!hasAI()||rBusy?' disabled':''}>${rBusy?'Searching…':'Deep Search'}</button>
           </div>
-          ${fin.researchNote?`<div class="sf-pre" style="margin-top:8px">${esc(fin.researchNote)}</div>`:'<div class="m" style="margin-top:8px">Uses Deep Research Pro with web search for educational market summaries.</div>'}
+          ${fin.researchNote?`<div class="sf-pre" style="margin-top:8px">${esc(fin.researchNote)}</div>`:''}
         </div>
       </div>`}
     </div>`;

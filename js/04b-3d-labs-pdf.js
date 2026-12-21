@@ -1,5 +1,5 @@
-// ==================== THREE.JS r128 MULTI-MODEL 3D ENGINE (HUMAN BODY, CHEMISTRY, CUSTOM GLB) ====================
-let t3={ren:null,sc:null,cam:null,ctl:null,raf:null,clk:null,ro:null,layers:{},click:[],sel:null,prevE:0,clips:[],dvtEmb:null,dvtCurve:null,heart:null,chemGrp:null,customGrp:null,root:null,t:0,bodyMeshes:[]};
+// ==================== THREE.JS r128 MULTI-MODEL 3D ENGINE (ANATOMY, CHEMISTRY, PHYSICS, CLAY MORPH, CUSTOM GLB) ====================
+let t3={ren:null,sc:null,cam:null,ctl:null,raf:null,clk:null,ro:null,layers:{},click:[],sel:null,prevE:0,clips:[],dvtEmb:null,dvtCurve:null,heart:null,chemGrp:null,physGrp:null,customGrp:null,root:null,t:0,bodyMeshes:[],morphCache:[]};
 
 function dispose3DObject(obj){
   if(!obj)return;
@@ -18,7 +18,7 @@ function unmount3D(){
   if(t3.sc){dispose3DObject(t3.sc)}
   if(t3.ctl&&typeof t3.ctl.dispose==='function'){try{t3.ctl.dispose()}catch(_){}}
   if(t3.ren){try{t3.ren.dispose()}catch(_){}t3.ren=null}
-  t3.sc=null;t3.ctl=null;t3.root=null;t3.chemGrp=null;t3.customGrp=null;t3.sel=null;
+  t3.sc=null;t3.ctl=null;t3.root=null;t3.chemGrp=null;t3.physGrp=null;t3.customGrp=null;t3.sel=null;t3.morphCache=[];
 }
 function mount3D(box){
   if(!box)return;
@@ -150,6 +150,102 @@ function buildChemScene(){
   t3.sc.add(t3.chemGrp);
 }
 
+function buildPhysicsScene(){
+  if(!t3.sc)return;
+  if(t3.physGrp){dispose3DObject(t3.physGrp);t3.sc.remove(t3.physGrp);t3.physGrp=null}
+  t3.physGrp=new THREE.Group();
+  t3.physGrp.userData.sim=anatPhysSim;
+  t3.physGrp.userData.click=[];
+  const grid=new THREE.GridHelper(3.4,14,0x334155,0x1e293b);
+  grid.position.y=-1.05;
+  t3.physGrp.add(grid);
+
+  if(anatPhysSim==='pendulum'){
+    const bar=new THREE.Mesh(new THREE.BoxGeometry(1.6,0.06,0.08),new THREE.MeshStandardMaterial({color:0x94a3b8}));
+    bar.position.y=1.15;
+    t3.physGrp.add(bar);
+    const piv=new THREE.Group();piv.position.set(0,1.12,0);
+    const rod=new THREE.Mesh(new THREE.CylinderGeometry(0.018,0.018,1.55,10),new THREE.MeshStandardMaterial({color:0xcbd5e1}));
+    rod.position.y=-0.775;
+    const bob=new THREE.Mesh(new THREE.SphereGeometry(0.18,24,24),new THREE.MeshStandardMaterial({color:0x38bdf8,roughness:0.25,metalness:0.2}));
+    bob.position.y=-1.55;
+    bob.userData.anatName='Harmonic Pendulum Bob';
+    bob.userData.anatInfo='T = 2π √(L/g). Max velocity occurs at equilibrium bottom; max PE at swing peaks.';
+    piv.add(rod);piv.add(bob);t3.physGrp.add(piv);
+    t3.physGrp.userData.piv=piv;t3.physGrp.userData.click.push(bob);
+  }else if(anatPhysSim==='projectile'){
+    const cannon=new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.11,0.38,14),new THREE.MeshStandardMaterial({color:0x64748b}));
+    cannon.position.set(-1.35,-0.92,0);cannon.rotation.z=-Math.PI/4;
+    t3.physGrp.add(cannon);
+    const ball=new THREE.Mesh(new THREE.SphereGeometry(0.12,20,20),new THREE.MeshStandardMaterial({color:0xf59e0b,emissive:0xd97706,emissiveIntensity:0.25}));
+    ball.userData.anatName='Projectile Mass';
+    ball.userData.anatInfo='vx stays constant while vy changes by −g·t. Parabolic path.';
+    t3.physGrp.add(ball);
+    t3.physGrp.userData.proj=ball;t3.physGrp.userData.click.push(ball);
+  }else if(anatPhysSim==='wave'){
+    const pts=[];
+    for(let ix=-6;ix<=6;ix++)for(let iz=-6;iz<=6;iz++){
+      const s=new THREE.Mesh(new THREE.SphereGeometry(0.052,12,12),new THREE.MeshStandardMaterial({color:0x2dd4bf,roughness:0.3}));
+      s.position.set(ix*0.24,0,iz*0.24);
+      s.userData.baseX=ix*0.24;s.userData.baseZ=iz*0.24;
+      s.userData.anatName='Wave Node';s.userData.anatInfo='y(r,t) = A·sin(kr − ωt). Radial wave superposition.';
+      t3.physGrp.add(s);pts.push(s);
+    }
+    t3.physGrp.userData.nodes=pts;t3.physGrp.userData.click.push(pts[Math.floor(pts.length/2)]);
+  }else{
+    const posQ=new THREE.Mesh(new THREE.SphereGeometry(0.2,22,22),new THREE.MeshStandardMaterial({color:0xef4444,emissive:0xb91c1c,emissiveIntensity:0.35}));
+    posQ.position.set(-0.65,0,0);posQ.userData.anatName='Positive Charge (+q)';posQ.userData.anatInfo='Electric field lines radiate outward; potential decreases with distance.';
+    const negQ=new THREE.Mesh(new THREE.SphereGeometry(0.2,22,22),new THREE.MeshStandardMaterial({color:0x3b82f6,emissive:0x1d4ed8,emissiveIntensity:0.35}));
+    negQ.position.set(0.65,0,0);negQ.userData.anatName='Negative Charge (−q)';negQ.userData.anatInfo='Field lines terminate here; E = k·q / r².';
+    const testQ=new THREE.Mesh(new THREE.SphereGeometry(0.08,16,16),new THREE.MeshStandardMaterial({color:0xfacc15,emissive:0xeab308,emissiveIntensity:0.4}));
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(0.85,0.01,8,48),new THREE.MeshBasicMaterial({color:0x64748b}));
+    ring.rotation.x=Math.PI/2;
+    t3.physGrp.add(posQ,negQ,testQ,ring);
+    t3.physGrp.userData.testQ=testQ;t3.physGrp.userData.click.push(posQ,negQ);
+  }
+  t3.physGrp.visible=(anatModel=='phys');
+  t3.sc.add(t3.physGrp);
+}
+
+function applyClayAndSpec(targetGroup){
+  if(!targetGroup)return;
+  const sc=Math.max(0.4,Math.min(2.2,+anatScale||1.0));
+  targetGroup.scale.setScalar(targetGroup===t3.customGrp?(targetGroup.userData.baseScale||1)*sc:sc);
+  targetGroup.traverse(node=>{
+    if(!node.isMesh||!node.material)return;
+    const mats=Array.isArray(node.material)?node.material:[node.material];
+    mats.forEach(m=>{
+      if(m.wireframe!==undefined)m.wireframe=!!anatWire;
+      if(anatTint&&/^#[0-9a-f]{6}$/i.test(anatTint)&&m.color){
+        if(!m.userData._origColor)m.userData._origColor=m.color.getHex();
+        m.color.set(anatTint);
+      }else if(m.userData._origColor!=null&&m.color){
+        m.color.setHex(m.userData._origColor);
+      }
+    });
+    if(anatMorph>0&&node.geometry&&node.geometry.attributes&&node.geometry.attributes.position){
+      const pos=node.geometry.attributes.position;
+      if(!node.geometry.userData._origPos){
+        node.geometry.userData._origPos=new Float32Array(pos.array);
+      }
+      const orig=node.geometry.userData._origPos;
+      for(let i=0;i<pos.count;i++){
+        const ox=orig[i*3], oy=orig[i*3+1], oz=orig[i*3+2];
+        const wave=1+anatMorph*0.22*Math.sin(ox*7+oy*5+t3.t*2.4)*Math.cos(oz*6+t3.t*1.6);
+        pos.setXYZ(i,ox*wave,oy*wave,oz*wave);
+      }
+      pos.needsUpdate=true;
+      node.geometry.computeVertexNormals();
+    }else if(node.geometry&&node.geometry.userData._origPos){
+      const pos=node.geometry.attributes.position;
+      pos.array.set(node.geometry.userData._origPos);
+      pos.needsUpdate=true;
+      delete node.geometry.userData._origPos;
+      node.geometry.computeVertexNormals();
+    }
+  });
+}
+
 async function loadSavedGlb(id){
   if(!t3.sc||!window.THREE||!THREE.GLTFLoader)return;
   if(t3.customGrp){t3.sc.remove(t3.customGrp);t3.customGrp=null}
@@ -162,7 +258,9 @@ async function loadSavedGlb(id){
     if(t3.customGrp)t3.sc.remove(t3.customGrp);
     t3.customGrp=gltf.scene;
     const box=new THREE.Box3().setFromObject(t3.customGrp),sz=box.getSize(new THREE.Vector3()).length()||1,ctr=box.getCenter(new THREE.Vector3());
-    t3.customGrp.position.sub(ctr);t3.customGrp.scale.setScalar(2.1/sz);
+    const baseScale=2.1/sz;
+    t3.customGrp.userData.baseScale=baseScale;
+    t3.customGrp.position.sub(ctr);t3.customGrp.scale.setScalar(baseScale*(+anatScale||1));
     t3.customGrp.visible=anatModel.startsWith('custom:');
     t3.sc.add(t3.customGrp);
     if($('v3Msg'))$('v3Msg').textContent='Custom 3D model loaded offline ✓';
@@ -171,9 +269,10 @@ async function loadSavedGlb(id){
 
 function sync3DVisibility(){
   if(!t3.sc)return;
-  const isBody=(anatModel=='body'), isChem=(anatModel=='chem'), isCust=anatModel.startsWith('custom:');
+  const isBody=(anatModel=='body'), isChem=(anatModel=='chem'), isPhys=(anatModel=='phys'), isCust=anatModel.startsWith('custom:');
   if(t3.root)t3.root.visible=isBody;
   if(t3.chemGrp)t3.chemGrp.visible=isChem;
+  if(t3.physGrp)t3.physGrp.visible=isPhys;
   if(t3.customGrp)t3.customGrp.visible=isCust;
   if(isBody&&t3.cam&&t3.ctl){t3.ctl.target.set(0,0.35,0)}
   else if(t3.ctl){t3.ctl.target.set(0,0,0)}
@@ -215,6 +314,7 @@ function mount3Dnow(box){
 
   buildHumanBody();
   buildChemScene();
+  buildPhysicsScene();
   if(anatModel.startsWith('custom:'))loadSavedGlb(anatModel.slice(7));
   sync3DVisibility();
 
@@ -223,7 +323,10 @@ function mount3Dnow(box){
     const r=t3.ren.domElement.getBoundingClientRect();
     ptr.x=((e.clientX-r.left)/r.width)*2-1; ptr.y=-((e.clientY-r.top)/r.height)*2+1;
     ray.setFromCamera(ptr,t3.cam);
-    const pool=anatModel=='body'?t3.click.filter(m=>m.parent&&m.parent.visible):anatModel=='chem'?(t3.chemGrp&&t3.chemGrp.userData.click)||[]:[];
+    const pool=anatModel=='body'?t3.click.filter(m=>m.parent&&m.parent.visible)
+      :anatModel=='chem'?(t3.chemGrp&&t3.chemGrp.userData.click)||[]
+      :anatModel=='phys'?(t3.physGrp&&t3.physGrp.userData.click)||[]
+      :[];
     const hits=ray.intersectObjects(pool,false);
     if(hits.length){
       const m=hits[0].object;
@@ -285,6 +388,30 @@ function mount3Dnow(box){
       }else if(anatPlaying){
         t3.chemGrp.rotation.y=t3.t*0.45;
       }
+      applyClayAndSpec(t3.chemGrp);
+    }else if(anatModel=='phys'&&t3.physGrp){
+      if(anatPhysSim==='pendulum'&&t3.physGrp.userData.piv){
+        t3.physGrp.userData.piv.rotation.z=0.55*Math.sin(t3.t*2.1);
+      }else if(anatPhysSim==='projectile'&&t3.physGrp.userData.proj){
+        const u=(t3.t*0.55)%1;
+        const x=-1.2+u*2.4;
+        const y=-0.85+2.8*u*(1-u);
+        t3.physGrp.userData.proj.position.set(x,y,0);
+      }else if(anatPhysSim==='wave'&&t3.physGrp.userData.nodes){
+        t3.physGrp.userData.nodes.forEach(n=>{
+          const d=Math.hypot(n.userData.baseX,n.userData.baseZ);
+          n.position.y=0.22*Math.sin(d*4.5-t3.t*3.2);
+        });
+      }else if(anatPhysSim==='efield'&&t3.physGrp.userData.testQ){
+        t3.physGrp.userData.testQ.position.set(0.85*Math.cos(t3.t*1.6),0.2*Math.sin(t3.t*2.2),0.85*Math.sin(t3.t*1.6));
+      }
+      applyClayAndSpec(t3.physGrp);
+    }else if(anatModel.startsWith('custom:')&&t3.customGrp){
+      if(anatPlaying)t3.customGrp.rotation.y=t3.t*0.35;
+      applyClayAndSpec(t3.customGrp);
+    }
+    if(anatModel==='body'&&t3.root){
+      applyClayAndSpec(t3.root);
     }
     t3.ctl.update(); t3.ren.render(t3.sc,t3.cam);
   }
@@ -321,12 +448,63 @@ function drawECG(t){
   ctx.stroke();
 }
 
+let labKineticInt=null;
 function stopLabCam(){
-  clearInterval(labCamInt);labCamInt=null;labCamOn=false;
+  clearInterval(labCamInt);labCamInt=null;
+  clearInterval(labKineticInt);labKineticInt=null;
+  labCamOn=false;
   if(labStream){try{labStream.getTracks().forEach(t=>t.stop())}catch(e){}labStream=null}
+}
+function analyzeLabKinetic(){
+  const v=$('labCamVid'), ov=$('labKineticCanvas');
+  if(!v||!v.videoWidth||!labCamOn)return;
+  const w=96,h=54;
+  if(!analyzeLabKinetic._c){analyzeLabKinetic._c=document.createElement('canvas');analyzeLabKinetic._c.width=w;analyzeLabKinetic._c.height=h}
+  const ctx=analyzeLabKinetic._c.getContext('2d',{willReadFrequently:true});
+  ctx.drawImage(v,0,0,w,h);
+  const px=ctx.getImageData(0,0,w,h).data;
+  const gray=new Uint8Array(w*h);
+  for(let i=0,j=0;i<px.length;i+=4,j++)gray[j]=(px[i]*3+px[i+1]*6+px[i+2])/10;
+  let upperDiff=0, lowerDiff=0;
+  if(labKinetic.prevGray){
+    const cut=Math.floor(h*0.72);
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+      const d=Math.abs(gray[y*w+x]-labKinetic.prevGray[y*w+x]);
+      if(d>22){if(y<cut)upperDiff++;else lowerDiff++}
+    }
+  }
+  labKinetic.prevGray=gray;
+  labKinetic.samples++;
+  const now=Date.now();
+  const totalMove=upperDiff+lowerDiff;
+  if(totalMove>14){labKinetic.lastMoveTs=now}
+  else if(labKinetic.cadence&&labKinetic.lastMoveTs&&(now-labKinetic.lastMoveTs)>4500){
+    labKinetic.pauses++;labKinetic.lastMoveTs=now;
+  }
+  const breach=(labKinetic.sterile&&lowerDiff>upperDiff*1.15&&lowerDiff>26);
+  if(breach){labKinetic.breaches++;labKinetic.lastZone='breach'}
+  else labKinetic.lastZone='sterile';
+  const jerky=upperDiff>450?1:0;
+  if(jerky)labKinetic.steers++;
+  labKinetic.steadyPct=Math.max(40,Math.round(100-(labKinetic.breaches*8+labKinetic.steers*4)/Math.max(1,labKinetic.samples/8)));
+  const stEl=$('labKineticStat');
+  if(stEl)stEl.textContent=`Steadiness ${labKinetic.steadyPct}% · Sterile breaches: ${labKinetic.breaches} · Pauses: ${labKinetic.pauses}`;
+  if(ov&&labKinetic.overlay){
+    if(ov.width!==v.clientWidth||ov.height!==v.clientHeight){ov.width=v.clientWidth||320;ov.height=v.clientHeight||180}
+    const oc=ov.getContext('2d'), W=ov.width, H=ov.height, cutY=Math.round(H*0.72);
+    oc.clearRect(0,0,W,H);
+    oc.strokeStyle=breach?'#ef4444':'#34d399';
+    oc.lineWidth=2;
+    oc.strokeRect(6,6,W-12,cutY-8);
+    oc.fillStyle=breach?'rgba(239,68,68,0.22)':'rgba(245,158,11,0.08)';
+    oc.fillRect(6,cutY,W-12,H-cutY-6);
+    oc.fillStyle='#ffffff';oc.font='600 11px Lexend,sans-serif';
+    oc.fillText(breach?'⚠ Motion below sterile zone':'✓ Sterile zone active',14,22);
+  }else if(ov){ov.getContext('2d').clearRect(0,0,ov.width,ov.height)}
 }
 async function startLabCam(){
   stopLabCam();
+  labKinetic=Object.assign(labKinetic,{lastZone:'sterile',steers:0,pauses:0,breaches:0,samples:0,steadyPct:100,lastMoveTs:Date.now(),prevGray:null});
   try{
     labStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:640},height:{ideal:360}},audio:false});
     labCamOn=true; render();
@@ -342,9 +520,19 @@ async function startLabCam(){
     };
     setTimeout(snap,1800);
     labCamInt=setInterval(snap,3500);
+    labKineticInt=setInterval(analyzeLabKinetic,320);
   }catch(e){
     labCamOn=false; toast('Camera unavailable — continuing with voice talk-through.');
     render();
+  }
+}
+
+async function hydrateEchoPhotos(){
+  const imgs=document.querySelectorAll('img[data-photo-id]');
+  for(const img of imgs){
+    const pid=img.getAttribute('data-photo-id');
+    const b64=await tget('photo_'+pid);
+    if(b64&&img.isConnected)img.src='data:image/jpeg;base64,'+b64;
   }
 }
 

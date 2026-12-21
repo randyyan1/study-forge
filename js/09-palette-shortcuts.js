@@ -118,7 +118,7 @@
     // Quick utility actions
     items.push(
       {group:'Actions',label:`Cycle Theme (Now: ${themeMode})`,hint:'UI',run:()=>{themeMode=themeMode==='auto'?'light':themeMode==='light'?'dark':'auto';try{localStorage.setItem('sf-theme',themeMode)}catch(_){}applyTheme();toast('Theme: '+themeMode);if(sec==='settings')render()}},
-      {group:'Actions',label:'Run Section I Daily Brief Now',hint:'Brain',run:()=>{if(window._sfRunSynth)window._sfRunSynth()}},
+      {group:'Actions',label:'Run Daily Brief Now',hint:'Brain',run:()=>{if(window._sfRunSynth)window._sfRunSynth()}},
       {group:'Actions',label:'Download JSON Backup',hint:'Backup',run:()=>{const b=new Blob([JSON.stringify(S)],{type:'application/json'}),u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download='studyforge-backup.json';l.click();setTimeout(()=>URL.revokeObjectURL(u),1e3);toast('Backup downloaded')}}
     );
     return items;
@@ -144,7 +144,7 @@
     root.innerHTML=`<div class="cmd-overlay" data-cmd="bg">
       <div class="cmd-box" role="dialog" aria-label="Command Palette">
         <div class="cmd-head">
-          <input id="cmdSearch" class="cmd-input" placeholder="Jump anywhere… (Matrix, Study, decks, books, settings)" value="${esc(keepVal)}" autocomplete="off">
+          <input id="cmdSearch" class="cmd-input" placeholder="Jump anywhere… (Today, Study, Models, Journal, Reader)" value="${esc(keepVal)}" autocomplete="off">
           <button class="b sm" data-cmd="close" style="margin:0">Esc</button>
         </div>
         <div class="cmd-list" id="cmdList">

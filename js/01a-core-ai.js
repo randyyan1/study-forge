@@ -66,6 +66,8 @@ function normState(){
   S.mind.focus=S.mind.focus||{};
   S.mind.journal=Array.isArray(S.mind.journal)?S.mind.journal:[];
   S.mind.echoes=Array.isArray(S.mind.echoes)?S.mind.echoes:[];
+  S.mind.photos=Array.isArray(S.mind.photos)?S.mind.photos:[];
+  S.mind.drivePhotoUrl=S.mind.drivePhotoUrl||'';
   S.mind.milestones=Array.isArray(S.mind.milestones)?S.mind.milestones:[
     {id:'m1',title:'My Birthday',date:'05-15'},
     {id:'m2',title:'Nursing Graduation',date:'06-10'}
@@ -263,7 +265,8 @@ window.addEventListener('offline',()=>{if(typeof sec!=='undefined'&&sec=='settin
 
 // ==================== AI PROVIDERS (OLLAMA LOCAL + GEMINI CLOUD) ====================
 const MIN_DELAY_MS = 5000; // 5s gap (~12 RPM ceiling, safe for Flash-Lite free tier)
-const FALLBACK_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-helium', 'gemini-4-hydrogen', 'gemini-3.8-flash'];
+const FALLBACK_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-helium', 'gemini-4-hydrogen', 'gemini-3.8-flash'];
+const RETRYABLE_HTTP = new Set([429, 500, 502, 503, 504]);
 let lastGeminiCall = 0;
 let geminiQueue = Promise.resolve();
 let lastAiStatus = '';
@@ -275,16 +278,16 @@ function spacedGeminiFetch(url, options, { retryOn429 = true } = {}) {
     lastGeminiCall = Date.now();
 
     let res = await fetch(url, options);
-    if (res.status === 429 && retryOn429) {
+    if (RETRYABLE_HTTP.has(res.status) && retryOn429) {
       let detail = '';
-      let retryMs = 15000;
+      let retryMs = res.status === 429 ? 15000 : 3500;
       try {
         const errJ = await res.clone().json();
         detail = errJ?.error?.message || '';
         const retryInfo = (errJ?.error?.details || []).find(d => d.retryDelay);
         if (retryInfo?.retryDelay) {
           const s = parseFloat(retryInfo.retryDelay);
-          if (!isNaN(s)) retryMs = Math.max(5000, Math.min(65000, Math.ceil(s * 1000) + 1000));
+          if (!isNaN(s)) retryMs = Math.max(3000, Math.min(45000, Math.ceil(s * 1000) + 1000));
         }
       } catch (_) {}
       if (/per day|PerDay|limit:\s*0/i.test(detail)) return res;
@@ -326,7 +329,7 @@ async function askOllama(fullPrompt,{json=false,maxOut=900}={}){
   return {text,sources:[]};
 }
 
-async function askGemini(prompt,{json=false,search=false,partsExtra=[],bg=true,maxOut=900}={}){
+async function askGemini(prompt,{json=false,search=false,model='',partsExtra=[],bg=true,maxOut=900}={}){
   const pRule=bg&&S.brain&&S.brain.policy&&S.brain.policy.promptRules?`[Adaptive guidance]\n${S.brain.policy.promptRules.slice(0,320)}\n\n`:'';
   const bgx=(bg&&S.me&&S.me.bg?`[Learner background: use only when it truly helps, never quote it back]\n${S.me.bg.slice(0,500)}\n\n`:'')+pRule;
   const fullPrompt=bgx+String(prompt||'').slice(0,6000);
@@ -340,25 +343,32 @@ async function askGemini(prompt,{json=false,search=false,partsExtra=[],bg=true,m
     throw new Error(navigator.onLine?'NO_KEY':'OFFLINE');
   }
   const primary=(cfg.model||'gemini-3.5-flash-lite').trim();
-  const candidates=[primary,...FALLBACK_MODELS.filter(m=>m!==primary)];
+  const reqModel=String(model||'').trim();
+  const candidates=[...new Set([reqModel,primary,...FALLBACK_MODELS].filter(Boolean))];
   const parts=[{text:fullPrompt},...partsExtra];
-  const body={contents:[{parts}],generationConfig:{maxOutputTokens:maxOut}};
-  if(search)body.tools=[{google_search:{}}];
-  let res,usedModel=primary,lastErr='';
-  for(const model of candidates){
-    usedModel=model;
-    const url=`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cfg.key.trim())}`;
+  let res,usedModel=candidates[0],lastErr='';
+  for(const mName of candidates){
+    usedModel=mName;
+    const url=`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(mName)}:generateContent?key=${encodeURIComponent(cfg.key.trim())}`;
+    const body={contents:[{parts}],generationConfig:{maxOutputTokens:maxOut}};
+    if(search)body.tools=[{google_search:{}}];
     res=await spacedGeminiFetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    if(!res.ok&&search&&res.status===400){
+      // Some preview/lite models reject google_search grounding tool; retry same model plain
+      const plainBody={contents:[{parts}],generationConfig:{maxOutputTokens:maxOut}};
+      res=await spacedGeminiFetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(plainBody)});
+    }
     if(res.ok)break;
     try{const ej=await res.json();lastErr=ej?.error?.message||''}catch(_){}
-    if(res.status!==429){
-      lastAiStatus=`HTTP ${res.status} (${model}): ${lastErr.slice(0,140)}`;
+    // Auth errors (401/403) won't succeed on another model; 400/404/429/5xx fall back cleanly
+    if(res.status===401||res.status===403){
+      lastAiStatus=`HTTP ${res.status} (${mName}): ${lastErr.slice(0,140)}`;
       throw new Error(`HTTP_${res.status}${lastErr?': '+lastErr.slice(0,120):''}`);
     }
   }
   if(!res||!res.ok){
-    lastAiStatus=`HTTP ${res?res.status:429} (${usedModel}): ${lastErr.slice(0,140)}`;
-    throw new Error(`HTTP_${res?res.status:429}${lastErr?': '+lastErr.slice(0,120):''}`);
+    lastAiStatus=`HTTP ${res?res.status:503} (${usedModel}): ${lastErr.slice(0,140)}`;
+    throw new Error(`HTTP_${res?res.status:503}${lastErr?': '+lastErr.slice(0,120):''}`);
   }
   lastAiStatus=`OK (${usedModel}) at ${new Date().toLocaleTimeString()}`;
   const data=await res.json();
