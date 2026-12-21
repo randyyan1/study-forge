@@ -58,7 +58,16 @@ function renderJournal(v){
   if(sub=='daily'){
     const dKey=logicalDay();
     const q=S.mind.qai;
+    const DAILY_PASSAGE_BANK=[
+      {title:'The Quiet Architecture of Clinical Judgment',body:'Pattern recognition begins long before a monitor alarms. Experienced clinicians notice the slight pause in a sentence, the way a patient shifts to catch a breath, or a lab trend drifting quietly toward a boundary. Mastery is rarely a sudden flash of certainty; it is the accumulation of calm, deliberate observations tested against physiology and refined at the bedside.'},
+      {title:'Spacing Against Forgetting',body:'Memory strengthens most when recall feels slightly effortful. Revisiting a concept right before it fades forces the brain to reconstruct the pathway rather than merely skim it. Short, spaced reviews compound far more reliably than a single marathon session, turning fragile facts into durable clinical intuition.'},
+      {title:'Systems Under Pressure',body:'Whether balancing blood pH through respiratory and renal compensation or managing a complex study schedule, equilibrium depends on feedback loops. Small early corrections prevent dramatic swings later. Paying attention to subtle signals—fatigue, lapses, or rising tension—keeps the whole system steady.'},
+      {title:'Precision in Plain Language',body:'Clarity is a form of kindness. Explaining a complex mechanism in simple, accurate words proves you understand it deeply and helps another person feel safe. When jargon falls away, what remains is the true structure of the idea.'},
+      {title:'Depth Over Speed',body:'Reading slowly for structure beats racing for page counts. When a passage invites a question, pausing to trace its logic builds stronger recall than highlighting every line. A few minutes of genuine attention each day quietly reshape how you think.'}
+    ];
+    const bankIdx=Math.abs(dKey.split('').reduce((a,c)=>a+c.charCodeAt(0),0))%DAILY_PASSAGE_BANK.length;
     const passTxt=(S.hub&&S.hub.pass&&S.hub.pass[dKey])||'';
+    const fallbackPass=DAILY_PASSAGE_BANK[bankIdx];
     const readingNow=(S.books||[]).filter(b=>b.st!='done');
     const picks=(S.mind.brec&&S.mind.brec.items)||[
       {type:'Book',title:'Being Mortal',author:'Atul Gawande',source:'Book',url:'',why:'Grounded clinical perspective on dignity and patient-centered care.'},
@@ -74,7 +83,7 @@ function renderJournal(v){
         </div>
         ${passTxt
           ?`<div class="sf-pre">${esc(passTxt)}</div>`
-          :`<p class="m">${hasAI()?'Preparing…':'Pending nightly brief.'}</p>`}
+          :`<div class="m" style="font-size:12px;margin-bottom:6px"><b>${esc(fallbackPass.title)}</b> · Library fallback</div><div class="sf-pre">${esc(fallbackPass.body)}</div>`}
       </div>
 
       <div class="grid-2">
@@ -317,8 +326,10 @@ function renderMind(v){
       <div class="sf-meta">Source: <span class="badge info">${esc(spCur.src)}</span> · Score: <b>${S.mind.spellStats.ok}/${S.mind.spellStats.tot}</b></div>
       <div class="sf-actions" style="justify-content:center;margin:14px 0">
         <button class="b pri" data-a="sphear">🔊 Hear Word</button>
+        <button class="b" data-a="spview">${window._spShowWord?'Hide Word':'Show Word'}</button>
         <button class="b" data-a="spnext">Next ›</button>
       </div>
+      ${window._spShowWord?`<div class="q sf-big-val" style="text-align:center;font-size:clamp(22px,5vw,28px);margin:6px 0 12px">${esc(spCur.word)}</div>`:''}
       <div class="sf-actions" style="justify-content:center">
         <button class="b" data-a="spsay">${spListening&&spStep=='say'?'■ Stop & Grade':'🎤 1. Say Word'}</button>
         <button class="b" data-a="spspell">${spListening&&spStep=='spell'?'■ Stop & Grade':'🎤 2. Spell Aloud'}</button>
