@@ -17,7 +17,6 @@ function hubTabsHTML() {
       <button class="b sm${isToday ? ' pri' : ''}" data-a="navgo" data-g="plan" data-s="cal">${esc(tr('today'))}</button>
       <button class="b sm${isAgenda ? ' pri' : ''}" data-a="navgo" data-g="plan" data-s="agenda">${esc(tr('calendar'))}</button>
       <button class="b sm${isGoals ? ' pri' : ''}" data-a="navgo" data-g="tracking" data-s="goals">${esc(tr('goals'))}</button>
-      <button class="b sm${isGPA ? ' pri' : ''}" data-a="navgo" data-g="plan" data-s="grades">GPA</button>
       <button class="b sm${isST ? ' pri' : ''}" data-a="navgo" data-g="tracking" data-s="screentime">${esc(tr('screentime'))}</button>
     </div>
   </div>`;

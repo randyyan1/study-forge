@@ -270,7 +270,7 @@ function renderMind(v){
         </div>`:''}
       </div>
       <div class="c">
-        <h3>Sorted queue</h3>
+        <h3>Queue</h3>
         <div class="sf-scroll-q">
         ${list.slice(0,80).map(w=>`<div class="row">
           <div class="row-body">

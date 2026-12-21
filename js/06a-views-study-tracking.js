@@ -138,6 +138,14 @@ function renderStudy(v){
               ${labCamOn?`<video id="labCamVid" class="cam-preview" autoplay playsinline muted></video><div id="labFrameCnt" class="m">${labFrames.length} snapshots captured</div>`:''}
               ${labFrames.length&&!labCamOn?`<div class="frame-strip">${labFrames.map(f=>`<img src="data:image/jpeg;base64,${f.data||f}">`).join('')}</div>`:''}
               ${labPaperB64?'<div class="badge ok" style="margin-top:6px">Photo attached ✓</div>':''}
+              <details style="margin-top:10px">
+                <summary class="m" style="cursor:pointer"><b>Kinetic Movement Feedback (Phase 2)</b></summary>
+                <div class="m" style="margin-top:6px;display:flex;flex-direction:column;gap:6px">
+                  <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" checked disabled> Sterile boundary awareness (hands above waist)</label>
+                  <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" checked disabled> Step sequence timing &amp; pause detection</label>
+                  <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" disabled> Live hand-pose overlay (MediaPipe Hands — coming next)</label>
+                </div>
+              </details>
             </div>
           </div>
           <button class="b pri" style="width:100%;min-height:48px;font-size:16.5px;margin:0" data-a="labsubmit"${labBusy?' disabled':''}>${labBusy?'Preparing Post-Session Debrief…':'Finish & Start Post-Debrief'}</button>
