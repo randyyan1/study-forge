@@ -1,10 +1,24 @@
 // ==================== THREE.JS r128 MULTI-MODEL 3D ENGINE (HUMAN BODY, CHEMISTRY, CUSTOM GLB) ====================
-let t3={ren:null,sc:null,cam:null,ctl:null,raf:null,clk:null,layers:{},click:[],sel:null,prevE:0,clips:[],dvtEmb:null,dvtCurve:null,heart:null,chemGrp:null,customGrp:null,root:null,t:0,bodyMeshes:[]};
+let t3={ren:null,sc:null,cam:null,ctl:null,raf:null,clk:null,ro:null,layers:{},click:[],sel:null,prevE:0,clips:[],dvtEmb:null,dvtCurve:null,heart:null,chemGrp:null,customGrp:null,root:null,t:0,bodyMeshes:[]};
+
+function dispose3DObject(obj){
+  if(!obj)return;
+  obj.traverse(node=>{
+    if(node.geometry&&typeof node.geometry.dispose==='function'){try{node.geometry.dispose()}catch(_){}}
+    if(node.material){
+      const mats=Array.isArray(node.material)?node.material:[node.material];
+      mats.forEach(m=>{try{if(m&&typeof m.dispose==='function')m.dispose()}catch(_){}});
+    }
+  });
+}
 
 function unmount3D(){
   if(t3.raf){cancelAnimationFrame(t3.raf);t3.raf=null}
-  if(t3.ren){t3.ren.dispose();t3.ren=null}
-  t3.sc=null;t3.root=null;t3.chemGrp=null;t3.customGrp=null;t3.sel=null;
+  if(t3.ro){try{t3.ro.disconnect()}catch(_){}t3.ro=null}
+  if(t3.sc){dispose3DObject(t3.sc)}
+  if(t3.ctl&&typeof t3.ctl.dispose==='function'){try{t3.ctl.dispose()}catch(_){}}
+  if(t3.ren){try{t3.ren.dispose()}catch(_){}t3.ren=null}
+  t3.sc=null;t3.ctl=null;t3.root=null;t3.chemGrp=null;t3.customGrp=null;t3.sel=null;
 }
 function mount3D(box){
   if(!box)return;
@@ -177,6 +191,15 @@ function mount3Dnow(box){
   t3.ren.setSize(box.clientWidth||360,440);
   t3.ren.localClippingEnabled=true;
   box.innerHTML=''; box.appendChild(t3.ren.domElement);
+  if(typeof ResizeObserver==='function'){
+    t3.ro=new ResizeObserver(()=>{
+      if(!t3.ren||!t3.cam||!box)return;
+      const w=Math.max(220,box.clientWidth||360), h=Math.max(240,box.clientHeight||440);
+      t3.cam.aspect=w/h;t3.cam.updateProjectionMatrix();
+      t3.ren.setSize(w,h);
+    });
+    t3.ro.observe(box);
+  }
   t3.ctl=new THREE.OrbitControls(t3.cam,t3.ren.domElement);
   t3.ctl.enableDamping=true; t3.ctl.target.set(0,anatModel=='body'?0.35:0,0);
 

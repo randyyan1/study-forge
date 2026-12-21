@@ -1,6 +1,36 @@
 // ==================== NATURAL NEURAL TTS (GEMINI PCM->WAV + BROWSER FALLBACK) ====================
+const TTS_CACHE_MAX=20;
 const ttsCache=new Map();
-let curAudio=null, ttsKeepAlive=null;
+let curAudio=null, curAudioUrl='', ttsKeepAlive=null;
+function cacheTtsUrl(key,url){
+  if(ttsCache.has(key))ttsCache.delete(key);
+  ttsCache.set(key,url);
+  while(ttsCache.size>TTS_CACHE_MAX){
+    const oldestKey=ttsCache.keys().next().value;
+    const oldestUrl=ttsCache.get(oldestKey);
+    ttsCache.delete(oldestKey);
+    if(oldestUrl&&oldestUrl!==curAudioUrl){try{URL.revokeObjectURL(oldestUrl)}catch(_){}}
+  }
+}
+function chunkSpeechText(text,maxLen=180){
+  const raw=String(text||'').replace(/\s+/g,' ').trim();
+  if(!raw)return [];
+  const sents=raw.match(/[^.!?]+[.!?]*\s*/g)||[raw];
+  const out=[];
+  sents.forEach(s=>{
+    const clean=s.trim();
+    if(!clean)return;
+    if(clean.length<=maxLen){out.push(clean);return}
+    // Break overly long sentences at clause boundaries so Safari/macOS WebSpeech never cuts off
+    let buf='';
+    clean.split(/(?<=[,;:])\s+|\s+(?=(?:and|but|or|avec|mais|pour|dans)\b)/i).forEach(part=>{
+      if((buf+' '+part).trim().length>maxLen&&buf){out.push(buf.trim());buf=part}
+      else buf=(buf+' '+part).trim();
+    });
+    if(buf)out.push(buf);
+  });
+  return out;
+}
 function detectLang(text){
   if(!S.tts.autoLang)return S.uiLang||'en';
   const t=String(text||'').toLowerCase();
@@ -24,6 +54,7 @@ function pcmToWavBlob(b64Pcm,sampleRate=24000){
 function stopTTS(){
   clearInterval(ttsKeepAlive);ttsKeepAlive=null;
   if(curAudio){try{curAudio.pause();curAudio.currentTime=0}catch(e){}curAudio=null}
+  curAudioUrl='';
   try{if(window.speechSynthesis)speechSynthesis.cancel()}catch(e){}
 }
 function pickBrowserVoice(lang){
@@ -37,7 +68,8 @@ function pickBrowserVoice(lang){
 function speakBrowser(text,lang,onEnd){
   if(!window.speechSynthesis||!text){if(onEnd)onEnd();return}
   const voice=pickBrowserVoice(lang);
-  const chunks=String(text).match(/[^.!?]+[.!?]*\s*/g)||[text];
+  const chunks=chunkSpeechText(text,180);
+  if(!chunks.length){if(onEnd)onEnd();return}
   let idx=0;
   ttsKeepAlive=setInterval(()=>{try{if(speechSynthesis.speaking&&!speechSynthesis.paused){speechSynthesis.pause();speechSynthesis.resume()}}catch(e){}},12000);
   function next(){
@@ -79,12 +111,15 @@ async function speakText(text,langHint,onEnd){
         const b64=j?.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
         if(!b64)throw new Error('NO_AUDIO');
         url=URL.createObjectURL(pcmToWavBlob(b64,24000));
-        ttsCache.set(cKey,url);
+        cacheTtsUrl(cKey,url);
+      }else{
+        cacheTtsUrl(cKey,url);
       }
+      curAudioUrl=url;
       curAudio=new Audio(url);
       curAudio.playbackRate=Math.max(0.7,Math.min(2.0,S.tts.rate||1.05));
-      curAudio.onended=()=>{curAudio=null;if(onEnd)onEnd()};
-      curAudio.onerror=()=>{curAudio=null;speakBrowser(text,lang,onEnd)};
+      curAudio.onended=()=>{curAudio=null;curAudioUrl='';if(onEnd)onEnd()};
+      curAudio.onerror=()=>{curAudio=null;curAudioUrl='';speakBrowser(text,lang,onEnd)};
       await curAudio.play();
       return;
     }catch(e){
