@@ -106,7 +106,7 @@ async function stg(){
   for(let i=0;i<7;i++)(H.st[addDays(d,-i)]||[]).forEach(x=>u[x.a]=(u[x.a]||0)+x.m);
   if(!Object.keys(u).length)H.sg='Log a few days of app usage first.';
   else try{H.sg=(await ai(`Weekly screen time by app (minutes): ${JSON.stringify(u)}. Suggest ONE realistic, specific goal to reduce it, under 20 words. Return only the goal.`,0,{bg:false,maxOut:100})).text}catch(e){H.sg='Could not suggest goal ('+(e.message||e)+').'}
-  save();if((sec=='plan'||(sec=='tracking'&&sub=='screentime'))&&typeof renderBg==='function')renderBg();
+  save();if((sec=='plan'||(sec=='journal'&&sub=='tracking'))&&typeof renderBg==='function')renderBg();
 }
 
 document.addEventListener('click',async e=>{
@@ -117,7 +117,7 @@ document.addEventListener('click',async e=>{
   if(a=='tipclose'){const o=$('hTip');if(o)o.remove();return}
   else if(a=='tipword'){addWord(tipState.w,tipState.lang,'Word Hunt',tipState.t);toast('Saved “'+tipState.w+'” to Word DB');const o=$('hTip');if(o)o.remove();return}
   else if(a=='tipcard'){addCard(tipState.w,tipState.t||'Definition','Vocabulary');const nc=S.cards[S.cards.length-1];nc.program='General';nc.course='Vocabulary';nc.unit='Word Hunt';save();if(window.SFBus)SFBus.emit('cards:changed',{source:'wordhunt'});toast('Added “'+tipState.w+'” to Study → Vocabulary');const o=$('hTip');if(o)o.remove();return}
-  else if(a=='add'){const ti=val('hTitle').trim();if(!ti)return;S.plan.events.push({id:rid(),title:ti,cat:val('hCat')||'Personal',date:calSel,time:val('hTime')});save();if(window.SFBus)SFBus.emit('event:added',{title:ti});render()}
+  else if(a=='add'){const ti=val('hTitle').trim();if(!ti)return;const rawT=val('hTime').trim();const normT=typeof normalizeTimeHHMM==='function'?normalizeTimeHHMM(rawT):rawT;const col=val('hColor')||(typeof calColor!=='undefined'?calColor:'#145343')||'#145343';S.plan.events.push({id:rid(),title:ti,cat:val('hCat')||'Personal',date:calSel,time:normT,color:col});save();if(window.SFBus)SFBus.emit('event:added',{title:ti});render()}
   else if(a=='fav'){const w=H.wotd[d];if(w){w.fav=w.fav?0:1;save();render()}}
   else if(a=='quiz')quiz();
   else if(a=='wotd')wotd(1);
@@ -137,7 +137,7 @@ function merge(a,b){
   ['cards','words','books','docs','labs','sessions','models3d'].forEach(f=>m[f]=U(m[f],o[f]));
   m.plan=m.plan||{};['events','goals','courses'].forEach(f=>m.plan[f]=U(m.plan[f],(o.plan||{})[f]));
   m.mind=m.mind||{};const om=o.mind||{};
-  ['journal','wins','echoes','milestones'].forEach(f=>m.mind[f]=U(m.mind[f],om[f]));
+  ['journal','wins','echoes','milestones','milestoneLedger','reminders'].forEach(f=>m.mind[f]=U(m.mind[f],om[f]));
   if(om.drivePhotoUrl&&!m.mind.drivePhotoUrl)m.mind.drivePhotoUrl=om.drivePhotoUrl;
   if(Array.isArray(om.photos)||Array.isArray(m.mind.photos))m.mind.photos=U(m.mind.photos,om.photos);
   if(om.finance||m.finance)m.finance=Object.assign({},o.finance||{},m.finance||{});
@@ -155,12 +155,13 @@ function merge(a,b){
   m.problems=Object.assign({activeTrack:'math',activeUnit:'all',intertwine:false,tracks:{},daily:{},customQueue:[],seenIds:[],hist:[]},op,np);
   m.problems.daily=MMax(np.daily,op.daily);
   m.problems.customQueue=U(np.customQueue,op.customQueue);
+  m.problems.savedConcepts=U(np.savedConcepts,op.savedConcepts);
   m.problems.seenIds=[...new Set((np.seenIds||[]).concat(op.seenIds||[]))].slice(-120);
   const phKey=x=>`${x.ts||0}|${x.id||''}|${x.ok?1:0}`;
   const phSeen=new Set((np.hist||[]).map(phKey));
   m.problems.hist=(np.hist||[]).concat((op.hist||[]).filter(x=>x&&!phSeen.has(phKey(x))));
   m.problems.tracks={};
-  ['math','chem','phys','mcat','code'].forEach(tk=>{
+  ['math','chem','phys','eng','mcat','code'].forEach(tk=>{
     const a1=(np.tracks&&np.tracks[tk])||{lvl:1,rating:1000,streak:0,solved:0,attempted:0,weakUnits:[]};
     const b1=(op.tracks&&op.tracks[tk])||{lvl:1,rating:1000,streak:0,solved:0,attempted:0,weakUnits:[]};
     const pickTop=(+a1.rating||1000)>=(+b1.rating||1000)?a1:b1;

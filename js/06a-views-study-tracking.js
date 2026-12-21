@@ -3,45 +3,63 @@ function renderStudy(v){
   if(sub=='anat'){
     if(typeof renderModelsView==='function'){renderModelsView(v);return}
   }
+  if(sub=='notes'){
+    if(typeof renderStudyNotes==='function'){renderStudyNotes(v);return}
+  }
   if(sub=='labs'){
     const labs=allLabs(), L=labs[labIdx]||labs[0];
+    const renderPatientChart=(lab)=>{
+      const ch=lab&&lab.chart;
+      if(!ch){
+        return `<div class="sq-tile" style="margin-bottom:10px"><b>Clinical Brief</b><div class="m" style="margin-top:4px">${esc((lab&&lab.scenario)||'Review patient findings before proceeding.')}</div></div>`;
+      }
+      return `<table class="chart-table" aria-label="Patient Chart">
+        <tbody>
+          <tr><th>Patient</th><td><b>${esc(ch.patientName||'—')}</b> · ${esc(ch.ageSex||'—')} · MRN ${esc(ch.mrn||'—')}</td></tr>
+          <tr><th>Allergies</th><td>${esc(ch.allergies||'NKDA')}</td></tr>
+          <tr><th>Diagnosis</th><td>${esc(ch.dx||'—')}</td></tr>
+          <tr><th>Vitals</th><td>${esc(ch.vitals||'—')}</td></tr>
+          <tr><th>Orders</th><td>${esc(ch.orders||'—')}</td></tr>
+          <tr><th>HPI / Notes</th><td>${esc(ch.hpi||lab.scenario||'—')}</td></tr>
+        </tbody>
+      </table>`;
+    };
     if(labVerifyOpen){
       const missedCount=L.steps.filter((_,i)=>labAudit[i]=='miss'||labAudit[i]=='sterile').length;
-      const elapsedLabSec=labStartedTs?Math.max(0,Math.floor((Date.now()-labStartedTs)/1000)):0;
-      const labMin=Math.floor(elapsedLabSec/60), labSec=String(elapsedLabSec%60).padStart(2,'0');
       const typedCount=String(labTyped||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean).length;
-      v.innerHTML=`<div class="c sf-wide-panel">
-        <div class="pillbar">
-          <h2>Blind Practice &amp; Debrief: ${esc(L.title)}</h2>
+      v.innerHTML=`<div class="c sq-card sf-wide-panel">
+        <div class="pillbar" style="border-bottom:1px solid var(--bd);padding-bottom:8px;margin-bottom:10px">
+          <h2>Blind OSCE: ${esc(L.title)}</h2>
           <div class="sf-actions-tight">
-            <span class="badge info" id="labElapsedBadge">${labMin}:${labSec} · ${L.steps.length} target steps</span>
+            <span class="m">${L.steps.length} rubric steps</span>
             <button class="b sm" style="margin:0" data-a="labexit">← Exit</button>
           </div>
         </div>
-        <div class="notice warn"><b>Scenario:</b> ${esc(L.scenario)}<br><small>Blind Mode Active — Official steps and verbal script stay hidden until you finish.</small></div>
+        ${renderPatientChart(L)}
+        <div class="m" style="margin-bottom:10px">Blind Mode Active — rubric steps and verbal script stay hidden until submission.</div>
         ${!labSubmitted?`
           <div class="grid-2">
-            <div class="c">
+            <div class="c sq-card">
               <h3>1. Voice Talk-Through &amp; Step Recall</h3>
               <div class="sf-actions-tight" style="margin-bottom:6px">
-                <button class="b pri" data-a="lvrec">${labListening?'■ Stop Speaking':'🎤 Start Talk-Through'}</button>
+                <button class="b pri" data-a="lvrec">${labListening?'■ Stop Speaking':'Start Talk-Through'}</button>
                 <button class="b sm" data-a="labaddstep">+ Step Line</button>
               </div>
-              <div id="labSpokenLive" class="notice info sf-note-body" style="margin:6px 0;display:${labSpoken?'block':'none'}">${esc(labSpoken)}</div>
-              <textarea id="labTypeIn" placeholder="Type each action / patient-teaching line as you perform it (Ctrl+Enter submits)…" style="min-height:110px;margin-top:4px">${esc(labTyped)}</textarea>
+              <div id="labSpokenLive" class="sq-tile sf-note-body" style="margin:6px 0;display:${labSpoken?'block':'none'}">${esc(labSpoken)}</div>
+              <textarea id="labTypeIn" placeholder="Type each action or verbal line as you perform it (Ctrl+Enter submits)" style="min-height:110px;margin-top:4px">${esc(labTyped)}</textarea>
               <div class="m" style="margin-top:4px">${typedCount} line${typedCount===1?'':'s'} logged${labSpoken?' · Voice transcript active':''}</div>
             </div>
-            <div class="c">
+            <div class="c sq-card">
               <h3>2. Camera &amp; Kinetic Observer</h3>
               <div class="sf-actions-tight">
-                <button class="b sm${labCamOn?' err':''}" data-a="labcam">${labCamOn?'■ Stop Camera':'📷 Start Camera'}</button>
-                <label class="b sm">📎 Photo / Paper<input type="file" id="labPaperIn" accept="image/*" capture="environment" style="display:none"></label>
+                <button class="b sm${labCamOn?' err':''}" data-a="labcam">${labCamOn?'■ Stop Camera':'Start Camera'}</button>
+                <label class="b sm">Photo / Paper<input type="file" id="labPaperIn" accept="image/*" capture="environment" style="display:none"></label>
               </div>
               ${labCamOn?`<div class="lab-cam-wrap"><video id="labCamVid" class="cam-preview" autoplay playsinline muted></video><canvas id="labKineticCanvas" class="lab-kinetic-canvas"></canvas></div><div id="labFrameCnt" class="m">${labFrames.length} snapshots captured</div><div id="labKineticStat" class="m">Steadiness ${labKinetic.steadyPct}% · Sterile breaches: ${labKinetic.breaches} · Pauses: ${labKinetic.pauses}</div>`:''}
               ${labFrames.length&&!labCamOn?`<div class="frame-strip">${labFrames.map(f=>`<img src="data:image/jpeg;base64,${f.data||f}">`).join('')}</div>`:''}
-              ${labPaperB64?'<div class="badge ok" style="margin-top:6px">Photo attached ✓</div>':''}
+              ${labPaperB64?'<div class="m" style="margin-top:6px">Photo attached.</div>':''}
               <details style="margin-top:10px" open>
-                <summary class="m" style="cursor:pointer"><b>Kinetic Movement Feedback (Phase 2)</b></summary>
+                <summary class="m" style="cursor:pointer"><b>Kinetic Movement Feedback</b></summary>
                 <div class="m" style="margin-top:6px;display:flex;flex-direction:column;gap:6px">
                   <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-kinetic="sterile"${labKinetic.sterile?' checked':''}> Sterile boundary awareness (hands above waist)</label>
                   <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-kinetic="cadence"${labKinetic.cadence?' checked':''}> Step sequence timing &amp; pause detection</label>
@@ -52,28 +70,27 @@ function renderStudy(v){
           </div>
           <button class="b pri" style="width:100%;min-height:48px;font-size:16.5px;margin:0" data-a="labsubmit"${labBusy?' disabled':''}>${labBusy?'Preparing Post-Session Debrief…':'Finish & Start Post-Debrief'}</button>
         `:`
-          <div class="notice ok sf-pre sf-note-body">${esc(labGradeRes)}</div>
-          ${labFrames.length?`<div class="c"><h3>Captured Checkpoints</h3><div class="frame-strip">${labFrames.map(f=>`<div><img src="data:image/jpeg;base64,${f.data||f}"><div class="m" style="font-size:11px;text-align:center">${esc(f.ts||'')}</div></div>`).join('')}</div></div>`:''}
+          <div class="sq-tile sf-pre sf-note-body" style="margin-bottom:12px">${esc(labGradeRes)}</div>
+          ${labFrames.length?`<div class="c sq-card"><h3>Captured Checkpoints</h3><div class="frame-strip">${labFrames.map(f=>`<div><img src="data:image/jpeg;base64,${f.data||f}"><div class="m" style="font-size:11px;text-align:center">${esc(f.ts||'')}</div></div>`).join('')}</div></div>`:''}
           <div class="grid-2" style="margin-top:12px">
-            <div class="c">
+            <div class="c sq-card">
               <div class="pillbar"><h3>Post-Blind Self-Audit (Kinetic Steps)</h3>${missedCount?`<button class="b sm pri" data-a="labcards" style="margin:0">+ ${missedCount} Missed → Cards</button>`:''}</div>
               ${L.steps.map((s,i)=>{const st=labAudit[i]||'';return `<div class="audit-row">
                 <div class="row-body"><b>${i+1}.</b> ${esc(s)}</div>
                 <div class="audit-btns">
-                  <button class="audit-btn${st=='ok'?' ok':''}" data-a="labaudit" data-i="${i}" data-v="ok">✓ Done</button>
-                  <button class="audit-btn${st=='miss'?' no':''}" data-a="labaudit" data-i="${i}" data-v="miss">✕ Missed</button>
-                  <button class="audit-btn${st=='sterile'?' st':''}" data-a="labaudit" data-i="${i}" data-v="sterile">⚠ Sterility</button>
+                  <button class="audit-btn${st=='ok'?' ok':''}" data-a="labaudit" data-i="${i}" data-v="ok">Done</button>
+                  <button class="audit-btn${st=='miss'?' no':''}" data-a="labaudit" data-i="${i}" data-v="miss">Missed</button>
+                  <button class="audit-btn${st=='sterile'?' st':''}" data-a="labaudit" data-i="${i}" data-v="sterile">Sterility</button>
                 </div>
               </div>`}).join('')}
             </div>
-            <div class="c">
+            <div class="c sq-card">
               <h3>Required Verbal Script Rubric</h3>
               ${L.verbal.map((s,i)=>`<div class="row"><b>${i+1}.</b><span class="row-body">${esc(s)}</span></div>`).join('')}
               <h3 style="margin-top:14px">Guided Debrief Q&amp;A</h3>
-              <div class="sf-meta">Ask about recovery steps, sterility boundaries, or rationale.</div>
-              ${labDebrief.map(m=>`<div class="notice ${m.r=='u'?'info':'ok'} sf-note-body" style="margin:4px 0"><b>${m.r=='u'?'You':'Preceptor'}:</b> ${esc(m.t)}</div>`).join('')}
+              ${labDebrief.map(m=>`<div class="sq-tile sf-note-body" style="margin:4px 0"><b>${m.r=='u'?'You':'Preceptor'}:</b> ${esc(m.t)}</div>`).join('')}
               <div class="sf-inline-pair" style="margin-top:6px">
-                <input id="labDebIn" placeholder="e.g. What if my glove touched the 1-inch border?">
+                <input id="labDebIn" placeholder="Ask a debrief question">
                 <button class="b pri sm" data-a="labdeb"${labDebriefBusy?' disabled':''}>${labDebriefBusy?'…':'Ask'}</button>
               </div>
             </div>
@@ -84,20 +101,33 @@ function renderStudy(v){
       return;
     }
     v.innerHTML=`<div class="grid-asym">
-      <div class="c">
-        <div class="pillbar"><h2>Labs</h2><button class="b sm pri" style="margin:0" data-a="labnew">+ Add My Own Technique</button></div>
-        ${labs.map((x,i)=>`<div class="row">
-          <div class="row-body"><b>${esc(x.title)}</b><div class="m">${esc(x.scenario)}</div></div>
-          <button class="b sm pri" style="margin:0;flex-shrink:0" data-a="labstart" data-i="${i}">Blind Practice ▶</button>
-        </div>`).join('')}
+      <div class="c sq-card">
+        <div class="pillbar" style="margin-bottom:8px">
+          <h2>Labs &amp; Patient Charts</h2>
+          <div class="sf-actions-tight">
+            <label class="b sm" style="margin:0;cursor:pointer">Upload Patient Chart<input type="file" id="labChartIn" accept=".json,.txt,.md,.pdf,image/*" style="display:none"></label>
+            <button class="b sm pri" style="margin:0" data-a="labnew">+ Custom Case</button>
+          </div>
+        </div>
+        ${labs.map((x,i)=>{
+          const ch=x.chart;
+          return `<div class="sq-tile" style="margin-bottom:8px">
+            <div class="pillbar">
+              <b>${esc(x.title)}</b>
+              <button class="b sm pri" style="margin:0;flex-shrink:0" data-a="labstart" data-i="${i}">Blind Practice</button>
+            </div>
+            ${ch?`<div class="m" style="margin-top:4px">${esc(ch.patientName||'Patient')} · ${esc(ch.ageSex||'')} · ${esc(ch.dx||'')}</div>`:`<div class="m" style="margin-top:4px">${esc(x.scenario||'')}</div>`}
+          </div>`;
+        }).join('')}
       </div>
-      ${labCreateOpen?`<div class="c"><h3>Create Custom Technique</h3>
-        <input id="lcTitle" placeholder="Technique Title (e.g. NG Tube Insertion)">
-        <textarea id="lcScen" placeholder="Clinical Scenario…"></textarea>
-        <textarea id="lcSteps" placeholder="Ordered Kinetic Steps (one per line)…"></textarea>
-        <textarea id="lcVerb" placeholder="Required Verbalizations / Patient Teaching (one per line)…"></textarea>
-        <button class="b pri" data-a="lcsave">Save Technique</button>
-      </div>`:'<div class="c"><h3>Blind OSCE Practice &amp; Post-Debrief</h3><div class="m">Voice talk-through with optional camera &amp; kinetic tracking, followed by rubric audit and debrief.</div></div>'}
+      ${labCreateOpen?`<div class="c sq-card"><h3>Create Custom Case &amp; Chart</h3>
+        <input id="lcTitle" placeholder="Technique / Case Title">
+        <input id="lcPatient" placeholder="Patient Name / Age / Sex (optional)">
+        <textarea id="lcScen" placeholder="Clinical Scenario / HPI"></textarea>
+        <textarea id="lcSteps" placeholder="Ordered Kinetic Steps (one per line)"></textarea>
+        <textarea id="lcVerb" placeholder="Required Verbalizations (one per line)"></textarea>
+        <button class="b pri" data-a="lcsave">Save Case</button>
+      </div>`:'<div class="c sq-card"><h3>Blind OSCE Practice</h3><div class="m">Each lab opens a structured patient chart. Upload your own patient chart (.json, .txt, .md, .pdf, or image) to build a custom case.</div></div>'}
     </div>`;
     return;
   }
@@ -123,7 +153,6 @@ function renderStudy(v){
       <button class="b sm${libTab==='cards'?' pri':''}" role="tab" data-a="libtab" data-v="cards">Browse (${S.cards.length})</button>
       <button class="b sm${libTab==='add'?' pri':''}" role="tab" data-a="libtab" data-v="add">Add Card</button>
       <button class="b sm${libTab==='import'?' pri':''}" role="tab" data-a="libtab" data-v="import">Import</button>
-      <button class="b sm${libTab==='notes'?' pri':''}" role="tab" data-a="libtab" data-v="notes">Notes (${(S.lib||[]).length+(S.docs||[]).length})</button>
     </div>`;
 
     if(libTab==='add'){
@@ -176,23 +205,7 @@ function renderStudy(v){
 
     if(libTab==='import'){
       v.innerHTML=`<div class="sf-narrow">${tabsBar}
-        <div class="c">
-          <h2>Import Notes &amp; Slides to Reader</h2>
-          <div class="sf-meta">Supports <code>.pdf</code>, <code>.pptx</code> (slides), <code>.docx</code>, <code>.txt</code>, and <code>.md</code>. Opens cleanly inside Reader.</div>
-          <div class="sf-actions" style="margin-bottom:8px">
-            <label class="b pri sm" style="margin:0">Choose .pdf / .pptx / .docx / .txt / .md<input type="file" id="noteReaderFile" accept=".pdf,.pptx,.docx,.txt,.md" style="display:none"></label>
-            ${rMsg?`<span class="m">${esc(rMsg)}</span>`:''}
-          </div>
-          <input id="nt" placeholder="Or paste note title">
-          <input id="nu" placeholder="Optional link (https://docs.google.com/…)">
-          <textarea id="noteBody" style="min-height:92px" placeholder="Paste lecture notes or markdown…"></textarea>
-          <div class="sf-actions">
-            <label class="b sm">Load .txt / .md<input type="file" id="noteFile" accept=".txt,.md" style="display:none"></label>
-            <button class="b pri sm" data-a="notetoreader">Import &amp; Open in Reader</button>
-            <button class="b sm" data-a="nadd">Save Link / Note</button>
-          </div>
-        </div>
-        <div class="c">
+        <div class="c sq-card">
           <h2>Import Flashcards</h2>
           <div class="sf-meta">Paste lines as <code>Front, Back</code> or tab-separated Anki/Quizlet exports, or load a <code>.csv</code> / <code>.tsv</code> / <code>.txt</code> file.</div>
           <label class="m"><b>Target Deck</b>
@@ -212,7 +225,7 @@ function renderStudy(v){
           <button class="b pri" data-a="impcsv">Import Cards</button>
           ${addMsg?`<div class="m" style="margin-top:8px">${esc(addMsg)}</div>`:''}
         </div>
-        <div class="c">
+        <div class="c sq-card">
           <h2>Import Custom 3D Models (.glb / .gltf)</h2>
           <input id="v3Name" placeholder="Model name (e.g. Realistic Heart)">
           <input type="file" id="v3File" accept=".glb,.gltf">
@@ -284,15 +297,15 @@ function renderStudy(v){
         <button class="b pri sm" style="margin:0" data-a="libtab" data-v="add">+ Add Card</button>
       </div>
       ${studyFilterOpen?hierBarHTML():''}
-      <div class="c">
+      <div class="c sq-card">
         <div class="pillbar" style="margin-bottom:6px">
           <h3>Card Library</h3>
           <span class="m">${filt.length} of ${S.cards.length}</span>
         </div>
         <div class="sf-scroll-q">
-          ${filt.map(c=>`<div class="row">
+          ${filt.map(c=>`<div class="sq-tile" style="margin-bottom:6px;display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
             <div class="row-body">
-              <b>${esc(c.front)}</b>${(c.leech||(c.lapses||0)>=4)?' <span class="badge warn">Leech</span>':''}
+              <b>${esc(c.front)}</b>${(c.leech||(c.lapses||0)>=4)?' <span class="m">[Tricky]</span>':''}${c.testSeed?' <span class="m">[Test]</span>':''}
               <div class="m">${esc(c.deck||c.course||'General')}${c.unit?' · '+esc(c.unit):''} — ${esc(c.back)}</div>
             </div>
             <div class="sf-actions-tight">
@@ -305,77 +318,66 @@ function renderStudy(v){
     </div>`;
     return;
   }
-  // Default Study: Selection Lobby (confirm deck/search before Pregame Reflection) -> Full-Screen Timed Review
+  // Default Study: Class-filtered square Card Preview (no bubbles, no visible timer) -> Full-Screen Review
   const qRev=String(reviewQuery||'').trim().toLowerCase();
-  const basePool=dueCards().filter(c=>{
-    if(!qRev)return true;
-    return `${c.front||''} ${c.back||''} ${c.deck||''} ${c.course||''} ${c.unit||''} ${c.program||''}`.toLowerCase().includes(qRev);
+  const availClasses=[...new Set((S.cards||[]).map(c=>c.course||c.deck||'General').filter(Boolean))].sort();
+  if(!Array.isArray(selectedClasses))selectedClasses=[];
+  // Only show cards from selected class(es); default to first class when none chosen
+  if(!selectedClasses.length&&availClasses.length)selectedClasses=[availClasses[0]];
+  const selSet=new Set(selectedClasses.filter(cl=>availClasses.includes(cl)));
+  if(!selSet.size&&availClasses.length){selSet.add(availClasses[0]);selectedClasses=[availClasses[0]]}
+
+  const classCards=(S.cards||[]).filter(c=>{
+    const cn=c.course||c.deck||'General';
+    if(selSet.size&&!selSet.has(cn))return false;
+    if(!matchHier(c))return false;
+    if(qRev&&!`${c.front||''} ${c.back||''} ${c.deck||''} ${c.course||''} ${c.unit||''} ${c.program||''}`.toLowerCase().includes(qRev))return false;
+    return true;
   });
+  const basePool=classCards.filter(c=>(c.due||0)<=Date.now());
   const focused=focusCardId?S.cards.find(c=>c.id==focusCardId):null;
   const alerts=upcomingExamAlerts();
-  const hasActiveFilter=(fProg!=='All'||fCourse!=='All'||fUnit!=='All'||deck!=='All'||!!qRev);
 
   if(!reviewActive&&!focused){
-    const deckGroups={};
-    (S.cards||[]).forEach(c=>{
-      if(!matchHier(c))return;
-      if(qRev&&!`${c.front||''} ${c.back||''} ${c.deck||''} ${c.course||''} ${c.unit||''} ${c.program||''}`.toLowerCase().includes(qRev))return;
-      const dn=c.deck||'General';
-      if(!deckGroups[dn])deckGroups[dn]={name:dn,total:0,due:0,preloaded:0,secSum:0,secCnt:0};
-      const g=deckGroups[dn];
-      g.total++;
-      if((c.due||0)<=Date.now())g.due++;
-      if(c.aiExplain&&c.aiMnemonic)g.preloaded++;
-      if(+c.avgSec>0){g.secSum+=+c.avgSec;g.secCnt++}
-    });
-    const deckList=Object.values(deckGroups).sort((a,b)=>b.due-a.due||b.total-a.total);
-    const searchCards=(S.cards||[]).filter(c=>{
-      if(!matchHier(c))return false;
-      if(!qRev)return true;
-      return `${c.front||''} ${c.back||''} ${c.deck||''} ${c.course||''} ${c.unit||''} ${c.program||''}`.toLowerCase().includes(qRev);
-    });
+    // [FEATURE_FLAG: DECK_CONFIRM_GRID] Potential future feature: multi-deck grid confirmation matrix
+    const hasTestDecks=(S.cards||[]).some(c=>c.testSeed);
     v.innerHTML=`<div class="sf-wide-panel" style="max-width:980px;margin:0 auto">
-      ${window.SFBrain?SFBrain.contextBanner('study'):''}
       ${alerts.length?alerts.slice(0,2).map(al=>{
         const pace=window.SFBrain&&SFBrain.examPaceFor?SFBrain.examPaceFor(al):null;
-        return `<div class="exam-prep-banner"><div class="pillbar">
-          <div><b>${esc(tr('examPrep'))}:</b> ${esc(pace?pace.summary:al.ev.title)} <span class="badge info">${esc(al.ev.date)}</span> ${al.matched.length?`<span class="badge warn">${al.due} due / ${al.matched.length} linked</span>`:''}</div>
+        return `<div class="sq-tile" style="margin-bottom:10px"><div class="pillbar">
+          <div><b>${esc(tr('examPrep'))}:</b> ${esc(pace?pace.summary:al.ev.title)} <span class="m">· ${esc(al.ev.date)}</span></div>
           ${al.matched.length?`<button class="b sm pri" style="margin:0" data-a="examprep" data-id="${al.ev.id}">${esc(tr('filterStudy'))}</button>`:''}
         </div></div>`;
       }).join(''):''}
-      <div class="c">
+      <div class="c sq-card">
         <div class="pillbar" style="margin-bottom:10px">
           <h2>Flashcard Review</h2>
           <div class="sf-actions-tight">
+            ${hasTestDecks?'<button class="b sm" data-a="cleartestdecks">Remove Test Decks</button>':''}
             <button class="b sm" data-a="libaddopen">+ Add Card</button>
-            <button class="b pri" data-a="revstart"${!basePool.length?' disabled':''}>Start Full-Screen Review (${basePool.length})</button>
+            <button class="b pri" data-a="revstart"${!basePool.length?' disabled':''}>Start Review (${basePool.length} due)</button>
           </div>
         </div>
-        <div class="sf-toolbar" style="margin-bottom:8px">
-          <div class="sf-actions-tight" style="flex:1;min-width:220px">
-            <input id="revSearch" placeholder="Search cards, concepts, decks, or units…" value="${esc(reviewQuery)}" style="margin:0;flex:1;min-width:180px">
-            ${S.cards.length?deckSel():''}
-            <button class="b sm${studyFilterOpen||hasActiveFilter?' pri':''}" data-a="togstudyfilt">Filter${hasActiveFilter?' ●':''} ${studyFilterOpen?'▴':'▾'}</button>
-            <button class="b sm${interleaveMode?' pri':''}" data-a="toginterleave">${tr('interleave')}</button>
-          </div>
+        <div class="sf-toolbar" style="margin-bottom:10px">
+          <input id="revSearch" placeholder="Search cards in selected classes…" value="${esc(reviewQuery)}" style="margin:0;flex:1;min-width:180px">
+          <button class="b sm${interleaveMode?' pri':''}" data-a="toginterleave">${tr('interleave')}</button>
         </div>
-        ${studyFilterOpen?hierBarHTML():''}
-        <h3 style="margin:12px 0 8px">Confirm Deck</h3>
-        ${deckList.length?`<div class="study-lobby-grid">${deckList.map(g=>`<div class="deck-pick-card${deck===g.name?' active':''}">
-          <div class="pillbar"><b>${esc(g.name)}</b><span class="badge ${g.due?'warn':'ok'}">${g.due} due / ${g.total}</span></div>
-          <div class="m" style="margin:6px 0">${g.secCnt?`Avg ${(g.secSum/g.secCnt).toFixed(1)}s/card`:'No timing yet'} · ${g.preloaded}/${g.total} AI preloaded</div>
-          <button class="b ${g.due?'pri ':' '}sm" style="margin:0;width:100%" data-a="revpickdeck" data-d="${esc(g.name)}">Select &amp; Start</button>
-        </div>`).join('')}</div>`:`<div class="m">${S.cards.length?'No decks match this search/filter.':'No cards yet. Add cards in Study → Cards & Notes.'}</div>`}
-        ${searchCards.length?`<h3 style="margin:14px 0 6px">${qRev?'Search Results':'Cards Preview'} (${searchCards.length})</h3>
-        <div class="sf-scroll-q" style="max-height:260px">
-          ${searchCards.slice(0,40).map(c=>`<div class="row">
-            <div class="row-body">
-              <b>${esc(c.front)}</b>
-              <div class="m">${esc(c.deck||'General')}${c.unit?' · '+esc(c.unit):''}${(+c.avgSec>0)?` · ${(+c.avgSec).toFixed(1)}s avg`:''}</div>
-            </div>
-            <button class="b sm" data-a="revfocuscard" data-id="${c.id}">Study</button>
-          </div>`).join('')}
-        </div>`:''}
+        <div class="m" style="margin-bottom:6px"><b>Classes</b> (select one or more)</div>
+        <div class="sq-class-strip" style="margin-bottom:14px">
+          ${availClasses.map(cl=>{
+            const cnt=(S.cards||[]).filter(c=>(c.course||c.deck||'General')===cl).length;
+            const on=selSet.has(cl);
+            return `<button class="b sm sq-class-btn${on?' pri':''}" data-a="revclass" data-v="${esc(cl)}">${esc(cl)} (${cnt})</button>`;
+          }).join('')||'<span class="m">No classes yet. Add cards in Study → Cards.</span>'}
+        </div>
+        <div class="pillbar" style="margin-bottom:8px">
+          <h3 style="margin:0">Card Preview (${classCards.length})</h3>
+          <span class="m">${basePool.length} due now</span>
+        </div>
+        ${classCards.length?`<div class="sq-preview-grid">${classCards.slice(0,60).map(c=>`<button type="button" class="sq-preview-card" data-a="revfocuscard" data-id="${c.id}">
+          <div class="sq-preview-front">${esc(c.front)}</div>
+          <div class="m" style="font-size:11.5px;margin-top:6px">${esc(c.course||c.deck||'General')}</div>
+        </button>`).join('')}</div>`:`<div class="m">No cards in the selected classes.</div>`}
       </div>
     </div>`;
     return;
@@ -386,20 +388,18 @@ function renderStudy(v){
   else{focusCardId=null;if(!curCard||!d.includes(curCard)){curCard=d[0]||null;curConf='';whyNote='';cardEditOpen=false;cardStartedTs=Date.now()}}
   if(curCard&&!cardStartedTs)cardStartedTs=Date.now();
   const isLeech=curCard&&((curCard.lapses||0)>=4||curCard.leech);
-  const elSec=cardStartedTs?Math.max(0,Math.floor((Date.now()-cardStartedTs)/1000)):0;
 
   const reviewInner=`
-    ${focused?`<div class="notice warn"><div class="pillbar"><span><b>${esc(tr('focusedLeech'))}</b></span><button class="b sm" style="margin:0" data-a="exitfocus">${esc(tr('exitFocus'))}</button></div></div>`:''}
-    ${curCard?`<div class="c sf-study-card" style="max-width:760px;width:100%;margin:0 auto">
+    ${focused?`<div class="sq-tile" style="max-width:760px;width:100%;margin:0 auto 10px"><div class="pillbar"><span><b>${esc(tr('focusedLeech'))}</b></span><button class="b sm" style="margin:0" data-a="exitfocus">${esc(tr('exitFocus'))}</button></div></div>`:''}
+    ${curCard?`<div class="c sq-card sf-study-card" style="max-width:760px;width:100%;margin:0 auto">
       <div class="pillbar">
-        <span class="badge">${esc(curCard.program||'General')} › ${esc(curCard.course||curCard.deck)} › ${esc(curCard.unit||'Unit 1')}</span>
+        <span class="m">${esc(curCard.program||'General')} › ${esc(curCard.course||curCard.deck)} › ${esc(curCard.unit||'Unit 1')}</span>
         <div class="sf-actions-tight">
-          <span class="badge info" id="cardTimerBadge">${elSec}s</span>
-          <span class="badge ok">${focused?'Focused':d.length+' due'}</span>
+          <span class="m">${focused?'Focused':d.length+' due'}</span>
           <button class="b sm" data-a="cedit">${esc(tr('editCard'))}</button>
         </div>
       </div>
-      ${isLeech?`<div class="leech-box"><div class="pillbar"><span><b>Leech (${curCard.lapses||0} lapses):</b> ${esc(tr('leechWarn'))}</span><button class="b sm" style="margin:0" data-a="leechreset" data-id="${curCard.id}">${esc(tr('resetLeech'))}</button></div></div>`:''}
+      ${isLeech?`<div class="sq-tile" style="margin:8px 0"><div class="pillbar"><span><b>Tricky card (${curCard.lapses||0} lapses):</b> ${esc(tr('leechWarn'))}</span><button class="b sm" style="margin:0" data-a="leechreset" data-id="${curCard.id}">${esc(tr('resetLeech'))}</button></div></div>`:''}
       ${cardEditOpen?`<div class="card-edit-box">
         <div class="grid-3 sf-gap-6">
           <input id="ceProg" value="${esc(curCard.program||'General')}" placeholder="Program">
@@ -425,7 +425,7 @@ function renderStudy(v){
       `:`
         <div class="sf-study-reveal">
           ${(!hasCloze(curCard.front)||(curCard.back&&curCard.back!==extractClozeAnswers(curCard.front)))?`<div class="q" style="border-top:1px solid var(--bd)">${esc(curCard.back)}</div>`:''}
-          ${curCard.whyNote?`<div class="notice info sf-note-body"><b>Saved Rationale:</b> ${esc(curCard.whyNote)}</div>`:''}
+          ${curCard.whyNote?`<div class="sq-tile sf-note-body"><b>Saved Rationale:</b> ${esc(curCard.whyNote)}</div>`:''}
           <label class="m" style="display:block;margin-top:6px"><b>${esc(tr('whyPrompt'))}</b>
             <input id="whyIn" placeholder="1-line rationale / mechanism…" value="${esc(whyNote||curCard.whyNote||'')}">
           </label>
@@ -437,8 +437,8 @@ function renderStudy(v){
         <span class="m" style="font-size:12px">Keys: Space flip · 1–4 rate · Esc finish</span>
       </div>
       ${cardOptOpen?`<div class="sf-actions-tight" style="margin-top:6px"><button class="b sm" data-a="gr">Check Answer</button><button class="b sm" data-a="ex">Explain</button><button class="b sm" data-a="mn">Mnemonic</button></div>`:''}
-      ${cardFb?`<div class="notice info sf-note-body">${esc(cardFb)}</div>`:''}
-    </div>`:`<div class="c" style="max-width:600px;margin:0 auto;text-align:center"><h2>All caught up!</h2><button class="b pri" style="margin-top:10px" data-a="sfinish">Finish Review</button></div>`}`;
+      ${cardFb?`<div class="sq-tile sf-note-body" style="margin-top:8px">${esc(cardFb)}</div>`:''}
+    </div>`:`<div class="c sq-card" style="max-width:600px;margin:0 auto;text-align:center"><h2>All caught up!</h2><button class="b pri" style="margin-top:10px" data-a="sfinish">Finish Review</button></div>`}`;
 
   if(reviewFs){
     v.innerHTML=`<div class="study-review-fs">

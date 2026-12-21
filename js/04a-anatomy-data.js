@@ -143,13 +143,77 @@ const CHEM_MOLS={
     bonds:[[0,1,1],[1,2,1],[2,3,2],[2,4,1],[0,5,1],[0,6,1],[1,7,1],[1,8,1],[4,9,1]]}
 };
 
-// ==================== NURSING LABS (CUSTOM + STRICT BLIND VERIFICATION) ====================
+// ==================== NURSING LABS (REALISTIC PATIENT CHARTS + BLIND OSCE) ====================
 const DEFAULT_LABS=[
-  {id:'sterile',title:'Sterile Dressing Change',scenario:'Post-op abdominal incision requiring sterile dressing change. Perform and verbalize the complete procedure.',steps:['Verify order & two patient identifiers','Perform hand hygiene & don clean gloves','Remove old dressing & assess wound','Perform hand hygiene & open sterile field','Don sterile gloves & clean center-to-outward','Apply sterile dressing & document'],verbal:['Introduce self & explain procedure','Confirm two patient identifiers','Verbalize sterility maintained throughout','State wound assessment findings']},
-  {id:'iv',title:'Peripheral IV Insertion',scenario:'Adult patient ordered for 0.9% NS maintenance infusion. Insert a 20G peripheral IV safely.',steps:['Verify order & gather IV start kit','Apply tourniquet & palpate vein','Cleanse with chlorhexidine & let dry','Insert bevel-up at 15–30° until flashback','Advance catheter, release tourniquet & secure','Flush with normal saline & label date/time'],verbal:['Check allergies & two identifiers','Warn patient of brief pinch','Confirm blood return and patency']},
-  {id:'med6',title:'Medication Admin (6 Rights)',scenario:'Administer scheduled oral antihypertensive to a patient on a medical ward.',steps:['Perform hand hygiene','Check 6 Rights: Patient, Drug, Dose, Route, Time, Documentation','Perform 3 label checks against MAR','Check apical pulse/BP before giving','Administer safely & stay until swallowed','Document immediately in MAR'],verbal:['State patient name & DOB aloud','Explain medication purpose & side effects','Verify allergies before administration']}
+  {
+    id:'sterile',
+    title:'Sterile Dressing Change',
+    chart:{
+      patientName:'Marc-André Gagnon',
+      ageSex:'58 M',
+      mrn:'MRN-482910',
+      allergies:'Penicillin (rash)',
+      dx:'Post-op Day 2 — Open Appendectomy',
+      vitals:'T 37.2°C · HR 82 · BP 126/78 · RR 16 · SpO₂ 98% RA',
+      orders:'Daily sterile normal saline dressing change; inspect wound edges, exudate, and document.',
+      hpi:'Alert and oriented ×3. Reports incisional pain 4/10 with movement. Surgical site covered by intact dry outer dressing from OR.'
+    },
+    scenario:'Post-op abdominal incision requiring sterile dressing change. Perform and verbalize the complete procedure.',
+    steps:['Verify order & two patient identifiers','Perform hand hygiene & don clean gloves','Remove old dressing & assess wound','Perform hand hygiene & open sterile field','Don sterile gloves & clean center-to-outward','Apply sterile dressing & document'],
+    verbal:['Introduce self & explain procedure','Confirm two patient identifiers','Verbalize sterility maintained throughout','State wound assessment findings']
+  },
+  {
+    id:'iv',
+    title:'Peripheral IV Insertion',
+    chart:{
+      patientName:'Claire Tremblay',
+      ageSex:'42 F',
+      mrn:'MRN-519042',
+      allergies:'No Known Drug Allergies (NKDA)',
+      dx:'Dehydration secondary to viral gastroenteritis',
+      vitals:'T 37.8°C · HR 104 · BP 98/64 · RR 18 · SpO₂ 99% RA',
+      orders:'Insert 20G peripheral IV in non-dominant forearm; infuse 0.9% NaCl 1000 mL over 4 h.',
+      hpi:'Complains of lightheadedness on standing, dry mucous membranes, and 24 h poor oral intake. No prior mastectomy or AV fistula.'
+    },
+    scenario:'Adult patient ordered for 0.9% NS maintenance infusion. Insert a 20G peripheral IV safely.',
+    steps:['Verify order & gather IV start kit','Apply tourniquet & palpate vein','Cleanse with chlorhexidine & let dry','Insert bevel-up at 15–30° until flashback','Advance catheter, release tourniquet & secure','Flush with normal saline & label date/time'],
+    verbal:['Check allergies & two identifiers','Warn patient of brief pinch','Confirm blood return and patency']
+  },
+  {
+    id:'med6',
+    title:'Medication Admin (6 Rights)',
+    chart:{
+      patientName:'Robert Singh',
+      ageSex:'67 M',
+      mrn:'MRN-603418',
+      allergies:'Sulfa drugs (hives)',
+      dx:'Essential Hypertension & Stable CAD',
+      vitals:'T 36.8°C · HR 58 · BP 138/84 · RR 16 · SpO₂ 97% RA',
+      orders:'Metoprolol tartrate 25 mg PO BID (Hold if HR < 60 or SBP < 100).',
+      hpi:'Admitted for telemetry observation after mild chest discomfort yesterday (troponin negative ×2). Denies dizziness or chest pain this morning.'
+    },
+    scenario:'Administer scheduled oral antihypertensive to a patient on a medical ward.',
+    steps:['Perform hand hygiene','Check 6 Rights: Patient, Drug, Dose, Route, Time, Documentation','Perform 3 label checks against MAR','Check apical pulse/BP before giving','Administer safely & stay until swallowed','Document immediately in MAR'],
+    verbal:['State patient name & DOB aloud','Explain medication purpose & side effects','Verify allergies before administration']
+  }
 ];
 const allLabs=()=>[...DEFAULT_LABS,...S.labs];
+
+// Official NIH / HuBMAP Human Reference Atlas (Visible Human Project, CC-BY 4.0) bundled GLB organs
+const NIH_ORGANS=[
+  {id:'heart',    name:'Heart',           layer:'cardio',   file:'models/nih/heart.glb',    pos:[0.03,0.68,0.10],  targetSize:0.42, info:'NIH Visible Human Reference Heart — 4-chamber muscular pump with great vessels.'},
+  {id:'larynx',   name:'Larynx',          layer:'resp',     file:'models/nih/larynx.glb',   pos:[0,1.08,0.06],     targetSize:0.17, info:'NIH Visible Human Reference Larynx — cartilaginous airway and vocal apparatus.'},
+  {id:'trachea',  name:'Trachea',         layer:'resp',     file:'models/nih/trachea.glb',  pos:[0,0.92,0.05],     targetSize:0.28, info:'NIH Visible Human Reference Trachea — C-ring hyaline cartilage airway.'},
+  {id:'bronchus', name:'Main Bronchus',   layer:'resp',     file:'models/nih/bronchus.glb', pos:[0,0.78,0.04],     targetSize:0.26, info:'NIH Visible Human Reference Main Bronchi — carinal bifurcation entering pulmonary hila.'},
+  {id:'kidney-l', name:'Kidneys',         layer:'visceral', file:'models/nih/kidney-l.glb', pos:[0.13,0.22,-0.04], targetSize:0.20, info:'NIH Visible Human Reference Left Kidney — retroperitoneal filtration & RAAS hub.'},
+  {id:'kidney-r', name:'Kidneys',         layer:'visceral', file:'models/nih/kidney-r.glb', pos:[-0.13,0.20,-0.04],targetSize:0.20, info:'NIH Visible Human Reference Right Kidney — positioned slightly inferior to liver.'},
+  {id:'spleen',   name:'Spleen',          layer:'visceral', file:'models/nih/spleen.glb',   pos:[0.22,0.40,-0.02], targetSize:0.20, info:'NIH Visible Human Reference Spleen — lymphatic filtration and red blood cell turnover.'}
+];
+const NIH_EXTRA_ORGANS=[
+  {id:'lung',  label:'Full NIH Lungs (10.4 MB)',       url:'https://raw.githubusercontent.com/hubmapconsortium/ccf-releases/main/v1.4/models/3d-vh-m-lung.glb', layer:'resp', pos:[0,0.72,0.02], targetSize:0.62},
+  {id:'brain', label:'Allen Reference Brain (11.3 MB)',url:'https://raw.githubusercontent.com/hubmapconsortium/ccf-releases/main/v1.0/models/Allen_M_Brain.glb', layer:'nervous', pos:[0,1.46,0], targetSize:0.36},
+  {id:'skin',  label:'NIH Body Surface (6.2 MB)',      url:'https://raw.githubusercontent.com/hubmapconsortium/ccf-releases/main/v1.0/models/VH_M_Skin.glb', layer:'skeletal', pos:[0,0.2,0], targetSize:2.2}
+];
 
 // ==================== PHYSICS 3D SIMS & HIGH-TIER MODEL SOURCES ====================
 const PHYSICS_SIMS={

@@ -1,22 +1,19 @@
 // ==================== NAVIGATION STRUCTURE ====================
 const NAV=[
-  {id:'plan',labelKey:'hub',subs:[['cal','today'],['agenda','calendar'],['grades','grades']]},
+  {id:'plan',labelKey:'hub',subs:[['cal','today'],['grades','grades']]},
   {id:'study',labelKey:'study',noteKey:'study',subs:[
-    ['review','review'],['problems','problems'],['qm','qm'],
-    ['anat','anat'],['labs','labs'],['lib','lib']
+    ['review','review'],['notes','notes'],['problems','problems'],['qm','qm'],
+    ['anat','anat'],['labs','labs'],['lib','cardsOnly']
   ]},
   {id:'read',labelKey:'read',subs:[['reader','reader'],['books','books']]},
   {id:'journal',labelKey:'journal',subs:[
-    ['write','write'],['daily','daily'],['recaps','recaps']
+    ['write','write'],['daily','daily'],['recaps','recaps'],['tracking','tracking']
   ]},
   {id:'mind',labelKey:'mind',subs:[
     ['words','words'],['wordhunt','wordhunt'],['coach','coach'],
     ['eye','eye'],['focus','focus']
   ]},
-  {id:'finance',labelKey:'finance',subs:[['budget','finBudget'],['invest','finInvest']]},
-  {id:'tracking',labelKey:'tracking',subs:[
-    ['goals','goals'],['wins','wins'],['screentime','screentime'],['consistency','consistency']
-  ]},
+  {id:'finance',labelKey:'finance',subs:[['budget','finBudget'],['invest','finInvest'],['research','finResearch']]},
   {id:'settings',labelKey:'settings',subs:[]}
 ];
 let sec='plan', sub='cal', drawerOpen=false, openNavGrp='plan';
@@ -39,8 +36,10 @@ function setRoute(g,s){
   if(sec=='study'&&sub=='anat')unmount3D();
   if(g!='study'||(s&&s!='review')){focusCardId=null;cardEditOpen=false;reviewActive=false;reviewFs=false;cardStartedTs=0}
   if(g!='study')studyPregameDone=false;
-  if(g=='plan'&&s=='goals'){g='tracking';s='goals'}
+  if(g=='plan'&&s=='goals'){g='journal';s='tracking';journalTrackTab='goals'}
+  if(g=='plan'&&s=='agenda'){g='journal';s='tracking';journalTrackTab='calendar'}
   if(g=='tracking'&&s=='finance'){g='finance';s='budget'}
+  else if(g=='tracking'){journalTrackTab=s||'goals';g='journal';s='tracking'}
   if(g=='plan'&&s=='matrix'){s='cal'}
   if(g=='study'&&s=='add'){libTab='add';s='lib'}
   if(sec!=g)openNavGrp=g;
@@ -83,7 +82,7 @@ function renderDrawer(){
 
 
 // ==================== VIEW & SESSION STATE ====================
-let deck='All', curCard=null, cardShown=false, cardAns='', cardFb='', cardOptOpen=false, cardEditOpen=false, focusCardId=null, studyFilterOpen=false, studyPregameDone=false, reviewActive=false, reviewFs=false, reviewQuery='', cardStartedTs=0;
+let deck='All', curCard=null, cardShown=false, cardAns='', cardFb='', cardOptOpen=false, cardEditOpen=false, focusCardId=null, studyFilterOpen=false, studyPregameDone=false, reviewActive=false, reviewFs=false, reviewQuery='', cardStartedTs=0, selectedClasses=[], journalTrackTab='goals', noteActiveId='', noteReaderActive=false, probMode='practice', calColor='#145343';
 let addTagsOpen=false, addAiOpen=false, libTab='cards', libQuery='';
 let qmTab='quiz', qz=null, mt=null, addMsg='', genBusy=false;
 let jSparkOpen=false, jSpark='', jEchoOn=false, jPaperBusy=false, jPaperRes='', jQuickId='', jQuickMode='', jQuickTitle='', jQuickDate='', lastJournalId='', demoEcho=null, recapBusy=false, recapTxt='';

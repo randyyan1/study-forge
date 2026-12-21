@@ -25,6 +25,7 @@ window.SFProblems = (() => {
       tracks: {},
       daily: {},
       customQueue: [],
+      savedConcepts: [],
       matrixPointers: [],
       seenIds: [],
       hist: []
@@ -37,6 +38,7 @@ window.SFProblems = (() => {
     });
     if (!S.problems.daily || typeof S.problems.daily !== 'object') S.problems.daily = {};
     if (!Array.isArray(S.problems.customQueue)) S.problems.customQueue = [];
+    if (!Array.isArray(S.problems.savedConcepts)) S.problems.savedConcepts = [];
     if (!Array.isArray(S.problems.matrixPointers)) S.problems.matrixPointers = [];
     if (!Array.isArray(S.problems.seenIds)) S.problems.seenIds = [];
     if (!Array.isArray(S.problems.hist)) S.problems.hist = [];
@@ -294,6 +296,46 @@ ${tk === 'code'
     render();
   }
 
+  function saveConcept() {
+    if (!curProb) return;
+    const P = ensureState();
+    const meta = KHAN_TRACKS[curProb.track] || { label: 'Problems' };
+    const back = curProb.sol || (curProb.type === 'mcq' ? curProb.options[+curProb.ans] : String(curProb.ans));
+    if (!P.savedConcepts.some(x => x.prompt === curProb.prompt)) {
+      P.savedConcepts.unshift({
+        id: 'sc_' + rid(),
+        d: today(),
+        track: curProb.track,
+        label: meta.label,
+        unit: curProb.unit || 'General',
+        prompt: curProb.prompt,
+        sol: back,
+        source: curProb.source || 'Multi-source'
+      });
+      if (P.savedConcepts.length > 200) P.savedConcepts = P.savedConcepts.slice(0, 200);
+      save();
+      toast('Saved to Concepts');
+    } else {
+      toast('Concept already saved');
+    }
+    render();
+  }
+
+  function conceptToCard(id) {
+    const P = ensureState();
+    const sc = P.savedConcepts.find(x => x.id === id);
+    if (!sc) return;
+    const dk = `Problems · ${sc.label}`;
+    addCard(sc.prompt, sc.sol || 'See worked notes.', dk);
+    const c = S.cards[S.cards.length - 1];
+    c.program = 'STEM / Practice';
+    c.course = sc.label;
+    c.unit = sc.unit || 'General';
+    save();
+    if (window.SFBus) SFBus.emit('cards:changed', { source: 'problems', count: 1, deck: dk });
+    toast(`Transmitted to Cards (${dk})`);
+  }
+
   function saveToCards() {
     if (!curProb) return;
     const meta = KHAN_TRACKS[curProb.track] || { label: 'Problems' };
@@ -306,7 +348,7 @@ ${tk === 'code'
     c.unit = curProb.unit || 'General';
     save();
     if (window.SFBus) SFBus.emit('cards:changed', { source: 'problems', count: 1, deck: dk });
-    toast(`Saved to Cards & Notes (${dk})`);
+    toast(`Transmitted to Cards (${dk})`);
   }
 
   function selectTrack(trackId, unit = 'all') {
@@ -322,21 +364,67 @@ ${tk === 'code'
     const P = ensureState();
     const tk = P.activeTrack;
     const meta = KHAN_TRACKS[tk];
+    const mode = (typeof probMode !== 'undefined' && probMode === 'saved') ? 'saved' : 'practice';
     const prob = pickNextProblem(false);
 
     const subjectButtons = TRACK_ORDER.map(id => {
       const m = KHAN_TRACKS[id];
-      return `<button class="b sm models-nav-btn${id === tk ? ' pri' : ''}" data-prob="track" data-v="${id}">${esc(m.label)}</button>`;
+      return `<button class="b sm models-nav-btn sq-btn${id === tk ? ' pri' : ''}" data-prob="track" data-v="${id}">${esc(m.label)}</button>`;
     }).join('');
 
-    const topicButtons = [`<button class="b sm models-nav-btn${P.activeUnit === 'all' ? ' pri' : ''}" data-prob="unit" data-u="all">All Topics</button>`]
-      .concat(meta.units.map(u => `<button class="b sm models-nav-btn${P.activeUnit === u ? ' pri' : ''}" data-prob="unit" data-u="${esc(u)}">${esc(u)}</button>`))
+    const topicButtons = [`<button class="b sm models-nav-btn sq-btn${P.activeUnit === 'all' ? ' pri' : ''}" data-prob="unit" data-u="all">All Topics</button>`]
+      .concat(meta.units.map(u => `<button class="b sm models-nav-btn sq-btn${P.activeUnit === u ? ' pri' : ''}" data-prob="unit" data-u="${esc(u)}">${esc(u)}</button>`))
       .join('');
+
+    const sidebar = `<aside class="prob-sidebar sq-card">
+      <div class="m"><b>Mode</b></div>
+      <div class="prob-subj-list">
+        <button class="b sm models-nav-btn sq-btn${mode === 'practice' ? ' pri' : ''}" data-prob="mode" data-v="practice">Practice</button>
+        <button class="b sm models-nav-btn sq-btn${mode === 'saved' ? ' pri' : ''}" data-prob="mode" data-v="saved">Saved Concepts (${P.savedConcepts.length})</button>
+      </div>
+      <div class="m" style="margin-top:8px"><b>Subjects</b></div>
+      <div class="prob-subj-list">${subjectButtons}</div>
+      <button class="b sm models-nav-btn sq-btn${P.intertwine ? ' pri' : ''}" style="margin-top:6px" data-prob="intertwine">Intertwine: ${P.intertwine ? 'On' : 'Off'}</button>
+      <div class="m" style="margin-top:8px"><b>Topics</b></div>
+      <div class="prob-topic-scroll">${topicButtons}</div>
+      <div style="border-top:1px solid var(--bd);margin-top:8px;padding-top:8px" class="m" title="Left options never redirect away">
+        <b>Data Pathways</b>
+        <div style="font-size:11.5px;margin-top:3px;line-height:1.45">Matrix pointers (7d half-life) · Saved Concepts ↔ Cards</div>
+      </div>
+    </aside>`;
+
+    if (mode === 'saved') {
+      const filtered = P.savedConcepts.filter(x => (!tk || x.track === tk || P.activeUnit === 'all') && (P.activeUnit === 'all' || x.unit === P.activeUnit));
+      const list = filtered.length ? filtered : P.savedConcepts;
+      v.innerHTML = `<div class="prob-shell">
+        ${sidebar}
+        <div class="c sq-card">
+          <div class="pillbar" style="border-bottom:1px solid var(--bd);padding-bottom:8px;margin-bottom:12px">
+            <h2>Saved Concepts (${P.savedConcepts.length})</h2>
+            <button class="b sm sq-btn" data-prob="mode" data-v="practice">← Back to Practice</button>
+          </div>
+          ${list.length ? `<div class="prob-sq-grid">${list.map(sc => `<div class="sq-tile">
+            <div class="pillbar" style="margin-bottom:6px">
+              <b>${esc(sc.label)} · ${esc(sc.unit)}</b>
+              <span class="m">${esc(sc.d || '')}</span>
+            </div>
+            <div style="font-size:15px;line-height:1.45;margin-bottom:6px">${esc(sc.prompt)}</div>
+            <div class="m sf-pre" style="margin-bottom:8px">${esc(sc.sol)}</div>
+            <div class="sf-actions-tight">
+              <button class="b sm pri sq-btn" data-prob="scpractice" data-track="${esc(sc.track)}" data-u="${esc(sc.unit)}">Practice Variant</button>
+              <button class="b sm sq-btn" data-prob="concepttocard" data-id="${esc(sc.id)}">Transmit → Cards</button>
+              <button class="b sm sq-btn" data-prob="scdel" data-id="${esc(sc.id)}">Delete</button>
+            </div>
+          </div>`).join('')}</div>` : '<div class="m">No saved concepts yet. Save any problem during Practice to build your concept bank here.</div>'}
+        </div>
+      </div>`;
+      return;
+    }
 
     let answerHtml = '';
     if (prob.type === 'mcq') {
       answerHtml = `<div style="margin-top:12px">${(prob.options || []).map((opt, idx) => {
-        let cls = 'b opt';
+        let cls = 'b opt sq-btn';
         if (graded) {
           if (idx === +prob.ans) cls += ' ok';
           else if (idx === selMcq) cls += ' no';
@@ -345,7 +433,7 @@ ${tk === 'code'
       }).join('')}</div>`;
     } else if (prob.type === 'num') {
       answerHtml = `<div class="sf-inline-pair" style="margin-top:12px;max-width:340px">
-        <input id="probNumIn" type="text" inputmode="decimal" placeholder="Enter value${prob.unitLabel ? ' (' + prob.unitLabel + ')' : ''}" value="${esc(numVal)}"${graded ? ' disabled' : ''} style="margin:0">
+        <input id="probNumIn" type="text" inputmode="decimal" placeholder="Enter value${prob.unitLabel ? ' (' + prob.unitLabel + ')' : ''}" value="${esc(numVal)}"${graded ? ' disabled' : ''} style="margin:0;border-radius:3px">
         ${prob.unitLabel ? `<span class="m" style="flex-shrink:0">${esc(prob.unitLabel)}</span>` : ''}
       </div>`;
     } else if (prob.type === 'code') {
@@ -353,11 +441,11 @@ ${tk === 'code'
         <div class="pillbar" style="margin-bottom:4px">
           <span class="m"><b>JavaScript Editor</b> · <code>${esc(prob.fnName || 'solution')}()</code></span>
           <div class="sf-actions-tight">
-            <button class="b sm" data-prob="resetcode">Reset Starter</button>
+            <button class="b sm sq-btn" data-prob="resetcode">Reset Starter</button>
             <span class="m" style="font-size:12px">Tab · ⌘/Ctrl+Enter</span>
           </div>
         </div>
-        <textarea id="probCodeEd" class="prob-code-ed" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off">${esc(codeDraft)}</textarea>
+        <textarea id="probCodeEd" class="prob-code-ed" style="border-radius:3px" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off">${esc(codeDraft)}</textarea>
       </div>`;
     }
 
@@ -365,41 +453,38 @@ ${tk === 'code'
     const hasMoreHints = (prob.hints || []).length > hintsShown;
 
     const resultHtml = lastResult ? `
-      <div class="notice ${lastResult.ok ? 'ok' : 'warn'} sf-study-reveal" style="margin-top:12px">
+      <div class="sq-tile sf-study-reveal" style="margin-top:12px;border-left:3px solid ${lastResult.ok ? 'var(--ok-fg)' : 'var(--warn-fg)'}">
         <b>${esc(lastResult.msg)}</b>
-        ${lastResult.testResults ? `<div class="prob-tests">${lastResult.testResults.map(r => `<div class="prob-test-row ${r.pass ? 'pass' : 'fail'}"><span>${r.pass ? '✓' : '✕'} <b>${esc(r.name)}</b></span><span class="m">${esc(r.detail)}</span></div>`).join('')}</div>` : ''}
+        ${lastResult.testResults ? `<div class="prob-tests">${lastResult.testResults.map(r => `<div class="prob-test-row ${r.pass ? 'pass' : 'fail'}" style="border-radius:2px"><span>${r.pass ? 'PASS' : 'FAIL'} <b>${esc(r.name)}</b></span><span class="m">${esc(r.detail)}</span></div>`).join('')}</div>` : ''}
         ${lastResult.logs && lastResult.logs.length ? `<pre class="evo-code" style="margin-top:8px">Console:\n${esc(lastResult.logs.join('\n'))}</pre>` : ''}
       </div>` : '';
 
     v.innerHTML = `<div class="prob-shell">
-      <aside class="prob-sidebar">
-        <div class="m"><b>Subjects</b></div>
-        <div class="prob-subj-list">${subjectButtons}</div>
-        <button class="b sm models-nav-btn${P.intertwine ? ' pri' : ''}" style="margin-top:6px" data-prob="intertwine">Intertwine: ${P.intertwine ? 'On' : 'Off'}</button>
-        <div class="m" style="margin-top:8px"><b>Topics</b></div>
-        <div class="prob-topic-scroll">${topicButtons}</div>
-      </aside>
-      <div class="c sf-study-card">
-        <div class="pillbar" style="margin-bottom:10px">
+      ${sidebar}
+      <div class="c sq-card sf-study-card">
+        <div class="pillbar" style="border-bottom:1px solid var(--bd);padding-bottom:8px;margin-bottom:10px">
           <b>${esc(meta.label)} · ${esc(prob.unit)}</b>
-          <button class="b sm" style="margin:0" data-prob="next">Next Problem →</button>
+          <button class="b sm sq-btn" style="margin:0" data-prob="next">Next Problem →</button>
         </div>
-        ${prob.passage ? `<div class="prob-passage">${esc(prob.passage)}</div>` : ''}
+        ${prob.passage ? `<div class="prob-passage" style="border-radius:2px">${esc(prob.passage)}</div>` : ''}
         <div class="q" style="font-size:18px;line-height:1.5">${esc(prob.prompt)}</div>
         ${answerHtml}
-        ${hintItems.map((h, i) => `<div class="prob-hint"><b>Hint ${i + 1}:</b> ${esc(h)}</div>`).join('')}
+        ${hintItems.map((h, i) => `<div class="prob-hint" style="border-radius:2px"><b>Hint ${i + 1}:</b> ${esc(h)}</div>`).join('')}
         <div class="pillbar" style="margin-top:14px">
           <div class="sf-actions-tight">
             ${prob.type === 'code'
-              ? `<button class="b pri" data-prob="submit">Run &amp; Grade</button>`
-              : (!graded ? `<button class="b pri" data-prob="submit">Check Answer</button>` : `<button class="b pri" data-prob="next">Next Problem →</button>`)}
-            ${hasMoreHints ? `<button class="b sm" data-prob="hint">Hint (${hintsShown}/${prob.hints.length})</button>` : ''}
-            ${prob.sol ? `<button class="b sm" data-prob="sol">${showSol ? 'Hide Solution' : 'Worked Solution'}</button>` : ''}
+              ? `<button class="b pri sq-btn" data-prob="submit">Run &amp; Grade</button>`
+              : (!graded ? `<button class="b pri sq-btn" data-prob="submit">Check Answer</button>` : `<button class="b pri sq-btn" data-prob="next">Next Problem →</button>`)}
+            ${hasMoreHints ? `<button class="b sm sq-btn" data-prob="hint">Hint (${hintsShown}/${prob.hints.length})</button>` : ''}
+            ${prob.sol ? `<button class="b sm sq-btn" data-prob="sol">${showSol ? 'Hide Solution' : 'Worked Solution'}</button>` : ''}
           </div>
-          <button class="b sm" style="margin:0" data-prob="savecard">+ Save Concept</button>
+          <div class="sf-actions-tight">
+            <button class="b sm sq-btn" style="margin:0" data-prob="saveconcept">Save Concept</button>
+            <button class="b sm sq-btn" style="margin:0" data-prob="savecard">→ Cards</button>
+          </div>
         </div>
         ${resultHtml}
-        ${showSol && prob.sol ? `<div class="notice info sf-study-reveal" style="margin-top:10px"><b>Worked Solution:</b><div class="sf-pre" style="margin-top:4px;font-weight:400">${esc(prob.sol)}</div></div>` : ''}
+        ${showSol && prob.sol ? `<div class="sq-tile sf-study-reveal" style="margin-top:10px"><b>Worked Solution:</b><div class="sf-pre" style="margin-top:4px;font-weight:400">${esc(prob.sol)}</div></div>` : ''}
         ${prob.source ? `<div class="m" style="margin-top:10px;font-size:11.5px">${esc(prob.source)}</div>` : ''}
       </div>
     </div>`;
@@ -489,6 +574,21 @@ ${tk === 'code'
       submitCurrent();
     } else if (act === 'savecard') {
       saveToCards();
+    } else if (act === 'saveconcept') {
+      saveConcept();
+    } else if (act === 'mode') {
+      if (typeof probMode !== 'undefined') probMode = btn.dataset.v === 'saved' ? 'saved' : 'practice';
+      render();
+    } else if (act === 'concepttocard') {
+      conceptToCard(btn.dataset.id);
+    } else if (act === 'scdel') {
+      P.savedConcepts = P.savedConcepts.filter(x => x.id !== btn.dataset.id);
+      save();
+      render();
+    } else if (act === 'scpractice') {
+      if (typeof probMode !== 'undefined') probMode = 'practice';
+      selectTrack(btn.dataset.track || P.activeTrack, btn.dataset.u || 'all');
+      render();
     }
   });
 

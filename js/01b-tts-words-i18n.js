@@ -254,8 +254,8 @@ const I18N={
   en:{
     hub:'Home',today:'Today',matrix:'Decision Matrix',calendar:'Calendar',
     study:'Study',tracking:'Tracking',read:'Reading',journal:'Journal',mind:'Mind',plan:'Plan & Goals',settings:'Settings',
-    review:'Flashcard Review',problems:'Problems',qm:'Quiz & Match',add:'Add Card',anat:'Models',labs:'Labs',lib:'Cards & Notes',
-    goals:'Goals',wins:'Deliberate Record',screentime:'Screen Time',finance:'Finance',finBudget:'Budget & Cash',finInvest:'Investments & Market',consistency:'Consistency & Streaks',
+    review:'Flashcard Review',notes:'Notes',problems:'Problems',qm:'Quiz & Match',add:'Add Card',anat:'Models',labs:'Labs',lib:'Cards',cardsOnly:'Cards',
+    goals:'Goals',wins:'Deliberate Record',screentime:'Screen Time',finance:'Finance',finBudget:'Budget & Cash',finInvest:'Investments & Market',finResearch:'Research & Recommendations',consistency:'Consistency & Streaks',
     reader:'Reader',books:'Book Log',write:'Journal',daily:'Literature',recaps:'Recaps & Remember When',
     words:'Database',wordhunt:'Word Hunt',coach:'Speak & Read Coach',eye:'Eye Training',focus:'Focus & Memory',
     cal:'Calendar',grades:'Grades & GPA',
@@ -284,8 +284,8 @@ const I18N={
   fr:{
     hub:'Accueil',today:'Aujourd’hui',matrix:'Matrice',calendar:'Calendrier',
     study:'Études',tracking:'Suivi',read:'Lecture',journal:'Journal',mind:'Esprit',plan:'Plan et objectifs',settings:'Paramètres',
-    review:'Révision',problems:'Problèmes',qm:'Quiz et association',add:'Ajouter',anat:'Modèles',labs:'Labos',lib:'Cartes et notes',
-    goals:'Objectifs',wins:'Carnet de progrès',screentime:'Temps d’écran',finance:'Finances',finBudget:'Budget et liquidités',finInvest:'Investissements et marché',consistency:'Régularité et séries',
+    review:'Révision',notes:'Notes',problems:'Problèmes',qm:'Quiz et association',add:'Ajouter',anat:'Modèles',labs:'Labos',lib:'Cartes',cardsOnly:'Cartes',
+    goals:'Objectifs',wins:'Carnet de progrès',screentime:'Temps d’écran',finance:'Finances',finBudget:'Budget et liquidités',finInvest:'Investissements et marché',finResearch:'Recherche et recommandations',consistency:'Régularité et séries',
     reader:'Lecteur',books:'Carnet de lecture',write:'Journal',daily:'Littérature',recaps:'Bilans et souvenirs',
     words:'Base de mots',wordhunt:'Chasse aux mots',coach:'Coach oral et lecture',eye:'Entraînement visuel',focus:'Focus et mémoire',
     cal:'Calendrier',grades:'Notes et GPA',

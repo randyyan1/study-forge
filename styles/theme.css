@@ -805,3 +805,38 @@ input[type="date"], input[type="time"], input[type="number"]{
   .prob-sidebar{position:static;max-height:none}
   .prob-topic-scroll{max-height:220px}
 }
+
+/* ==================== V9 SQUARE-EDGED LAYOUT & PATIENT CHART ==================== */
+.sq-card{border-radius:4px!important}
+.sq-btn{border-radius:3px!important}
+.sq-tile{
+  border:1px solid var(--bd);border-radius:3px;padding:10px 12px;
+  background:var(--surf);color:var(--fg);
+}
+.sq-class-strip{display:flex;flex-wrap:wrap;gap:6px}
+.sq-class-btn{margin:0;border-radius:3px!important}
+.sq-preview-grid{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;
+}
+.sq-preview-card{
+  text-align:left;padding:12px;border:1px solid var(--bd);border-radius:3px;
+  background:var(--surf);color:var(--fg);cursor:pointer;font-family:var(--app-font);
+  display:flex;flex-direction:column;justify-content:space-between;min-height:84px;
+  transition:border-color .14s ease,background-color .14s ease;
+}
+.sq-preview-card:hover{border-color:var(--ac);background:var(--card)}
+.sq-preview-front{font-size:14px;font-weight:600;line-height:1.35;overflow-wrap:anywhere}
+.prob-sq-grid{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px;
+}
+.chart-table{
+  width:100%;border-collapse:collapse;margin-bottom:10px;font-size:13.5px;
+  border:1px solid var(--bd-strong);background:var(--surf);
+}
+.chart-table th,.chart-table td{
+  padding:8px 10px;border:1px solid var(--bd);text-align:left;vertical-align:top;line-height:1.45;
+}
+.chart-table th{
+  width:118px;font-weight:600;background:var(--card);color:var(--mut);white-space:nowrap;
+}
+.models-sidebar,.prob-sidebar{border-radius:4px}

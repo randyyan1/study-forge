@@ -32,7 +32,7 @@ function render(preserveAll=false){
   else if(sec=='read')renderReading(v);
   else if(sec=='study')renderStudy(v);
   else if(sec=='finance'){if(typeof renderFinance==='function')renderFinance(v)}
-  else if(sec=='tracking')renderTracking(v);
+  else if(sec=='tracking'){if(typeof renderJournalTracking==='function')renderJournalTracking(v);else renderTracking(v)}
   else if(sec=='plan'){if(window.sfRenderHub)sfRenderHub(v);else renderPlan(v)}
   else renderSettings(v);
   _lastRenderKey=rKey;
@@ -56,6 +56,9 @@ window.renderBg=()=>render(true);
 
 // ==================== RENDER: JOURNAL (CONNECTED GROWTH HUB) ====================
 function renderJournal(v){
+  if(sub=='tracking'){
+    if(typeof renderJournalTracking==='function'){renderJournalTracking(v);return}
+  }
   if(sub=='daily'){
     const dKey=logicalDay();
     const q=S.mind.qai;
@@ -131,28 +134,23 @@ function renderJournal(v){
           </div>
         </div>`).join('')}
       </div>`:''}
-      <div class="grid-2">
-        <div class="c">
+        <div class="c sq-card">
           <h2>Weekly &amp; Monthly Recaps</h2>
           <div class="mgrid">
             <div class="mbox"><b>${rev7}</b><span>7d Reviews</span></div>
             <div class="mbox"><b>${foc7}m</b><span>7d Focus</span></div>
             <div class="mbox"><b>${masteredW}/${S.words.length}</b><span>Mastered Words</span></div>
           </div>
+          ${(()=>{
+            const mc=window.SFBrain&&SFBrain.milestoneCounts?SFBrain.milestoneCounts():{total:0,byKind:{}};
+            const topKinds=Object.entries(mc.byKind||{}).sort((a,b)=>b[1]-a[1]).slice(0,5);
+            return mc.total?`<div class="m" style="margin:8px 0 10px">Background milestones woven into recaps: <b>${mc.total}</b>${topKinds.length?' · '+topKinds.map(([k,n])=>`${esc(k)} (${n})`).join(', '):''}</div>`:'';
+          })()}
           <div class="sf-actions">
             <button class="b pri" data-a="recap" data-v="week"${recapBusy?' disabled':''}>${recapBusy?'Synthesizing…':'Weekly Recap'}</button>
             <button class="b" data-a="recap" data-v="month"${recapBusy?' disabled':''}>Monthly Recap</button>
           </div>
-          ${recapTxt?`<div class="notice info sf-pre sf-note-body">${esc(recapTxt)}</div>`:''}
-        </div>
-        <div class="c">
-          <h2>Milestones</h2>
-          <div class="grid-2 sf-gap-8">
-            <input id="msTitle" placeholder="Milestone (e.g. Birthday)">
-            <input id="msDate" placeholder="MM-DD (e.g. 05-15)">
-          </div>
-          <button class="b pri sm" data-a="msadd">+ Add Milestone</button>
-          ${S.mind.milestones.map(m=>`<div class="row"><div class="row-body"><b>${esc(m.title)}</b> <span class="m">· ${esc(m.date)}</span></div><button class="b sm" style="margin:0" data-a="msdel" data-id="${m.id}">✕</button></div>`).join('')}
+          ${recapTxt?`<div class="sq-tile sf-pre sf-note-body" style="margin-top:10px">${esc(recapTxt)}</div>`:''}
         </div>
       </div>
       <div class="c">
@@ -396,7 +394,7 @@ function renderMind(v){
 // ==================== RENDER: READING ====================
 function renderReading(v){
   if(sub=='books'){
-    const B=bookStats(),rows=ACH(),got=rows.filter(x=>x.done).length;
+    const B=bookStats();
     const cur=S.books.filter(b=>b.st!='done'),fin=S.books.filter(b=>b.st=='done').sort((a,b)=>(b.fin||'').localeCompare(a.fin||''));
     const card=b=>{
       const done=b.st=='done',pc=b.pages?Math.min(100,Math.round(b.page/b.pages*100)):0,mins=(b.log||[]).reduce((a,x)=>a+(x.m||0),0);
@@ -447,7 +445,7 @@ function renderReading(v){
         <div class="c">
           <div class="pillbar"><h2>${esc(tr('wins'))}</h2><span class="m">${S.mind.wins.length} logged</span></div>
           ${S.mind.wins.slice(-3).reverse().map(w=>`<div class="row"><div class="row-body"><b>${esc(w.txt)}</b></div><span class="m">${esc(w.d)}</span></div>`).join('')||'<div class="sf-meta">No entries logged yet.</div>'}
-          <button class="b sm" style="margin-top:8px" data-a="navgo" data-g="tracking" data-s="wins">${esc(tr('viewWins'))}</button>
+          <button class="b sm" style="margin-top:8px" data-a="navgo" data-g="journal" data-s="tracking">${esc(tr('viewWins'))}</button>
         </div>
       </div></div>`;
     return;

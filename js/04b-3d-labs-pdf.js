@@ -28,73 +28,184 @@ function mount3D(box){
     .catch(()=>{const b=$('v3dBox');if(b)b.innerHTML='<div class="m" style="padding:16px;color:#fecaca">The 3D engine needs internet the first time. Reconnect and reopen this screen.</div>'});
 }
 
+function loadNihOrgans(){
+  if(!t3.sc||!window.THREE||!THREE.GLTFLoader||typeof NIH_ORGANS==='undefined')return;
+  const loader=new THREE.GLTFLoader();
+  let loaded=0;
+  const total=NIH_ORGANS.length;
+  NIH_ORGANS.forEach(spec=>{
+    loader.load(spec.file,gltf=>{
+      if(!t3.sc||!t3.layers||!t3.layers[spec.layer])return;
+      const grp=gltf.scene;
+      const box=new THREE.Box3().setFromObject(grp);
+      const sz=box.getSize(new THREE.Vector3());
+      const maxDim=Math.max(sz.x,sz.y,sz.z)||1;
+      const sc=spec.targetSize/maxDim;
+      const ctr=box.getCenter(new THREE.Vector3());
+      grp.scale.setScalar(sc);
+      grp.position.set(spec.pos[0]-ctr.x*sc,spec.pos[1]-ctr.y*sc,spec.pos[2]-ctr.z*sc);
+      grp.traverse(n=>{
+        if(!n.isMesh)return;
+        if(n.material){
+          const ms=Array.isArray(n.material)?n.material:[n.material];
+          ms.forEach(m=>{
+            m.clippingPlanes=t3.clips;
+            m.side=THREE.DoubleSide;
+            if(m.roughness!==undefined)m.roughness=0.38;
+            if(m.metalness!==undefined)m.metalness=0.04;
+            if(m.emissive)n.userData.baseEmissive=m.emissive.getHex();
+          });
+        }
+        n.userData.anatName=spec.name;
+        n.userData.anatInfo=spec.info;
+        n.userData.isNih=true;
+        t3.click.push(n);
+        t3.bodyMeshes.push(n);
+      });
+      if(spec.id==='heart')t3.nihHeart=grp;
+      t3.layers[spec.layer].add(grp);
+      loaded++;
+      if($('nihStatusBadge'))$('nihStatusBadge').textContent=`NIH 3D HRA · ${loaded}/${total} organs`;
+      // Hide procedural stand-in once real NIH organ loads cleanly
+      const standIn=t3.layers[spec.layer].getObjectByName('standin_'+spec.id);
+      if(standIn)standIn.visible=false;
+    },undefined,()=>{});
+  });
+}
+
 function buildHumanBody(){
   const mkMat=(col,o={})=>new THREE.MeshStandardMaterial({
-    color:col,roughness:o.r??0.45,metalness:o.m??0.06,
+    color:col,roughness:o.r??0.38,metalness:o.m??0.05,
     transparent:!!o.tr,opacity:o.op??1,clippingPlanes:t3.clips,side:o.ds?THREE.DoubleSide:THREE.FrontSide
   });
-  t3.root=new THREE.Group(); t3.click=[]; t3.bodyMeshes=[];
+  t3.root=new THREE.Group(); t3.click=[]; t3.bodyMeshes=[]; t3.nihHeart=null;
   t3.layers={skeletal:new THREE.Group(),cardio:new THREE.Group(),resp:new THREE.Group(),endo:new THREE.Group(),nervous:new THREE.Group(),visceral:new THREE.Group()};
   Object.entries(t3.layers).forEach(([k,g])=>{g.visible=(anatLayerVis[k]!==false);t3.root.add(g)});
 
-  const shellMat=new THREE.MeshStandardMaterial({color:0x64748b,roughness:0.85,transparent:true,opacity:0.09,depthWrite:false,clippingPlanes:t3.clips});
-  const torso=new THREE.Mesh(new THREE.CylinderGeometry(0.30,0.24,1.16,24),shellMat);torso.position.set(0,0.48,0);torso.scale.set(1.08,1,0.68);t3.root.add(torso);
-  const headS=new THREE.Mesh(new THREE.SphereGeometry(0.22,20,20),shellMat);headS.position.set(0,1.42,0.01);headS.scale.set(0.88,1.08,0.95);t3.root.add(headS);
+  // Smooth organic translucent human torso contour via LatheGeometry (no boxy cylinders)
+  const shellPts=[
+    [0.01,-0.16],[0.18,-0.12],[0.24,0.02],[0.22,0.28],[0.26,0.52],
+    [0.31,0.82],[0.30,1.02],[0.12,1.10],[0.09,1.22],[0.14,1.32],
+    [0.18,1.44],[0.16,1.56],[0.08,1.63],[0.01,1.64]
+  ].map(([r,y])=>new THREE.Vector2(r,y));
+  const shellGeo=new THREE.LatheGeometry(shellPts,36);
+  const shellMat=new THREE.MeshStandardMaterial({color:0x94a3b8,roughness:0.75,transparent:true,opacity:0.08,depthWrite:false,clippingPlanes:t3.clips});
+  const bodyShell=new THREE.Mesh(shellGeo,shellMat);
+  bodyShell.scale.set(1.06,1,0.72);
+  t3.root.add(bodyShell);
 
-  const addP=(g,geo,mat,name,pos,rot,sc)=>{
+  const addP=(g,geo,mat,name,pos,rot,sc,tag)=>{
     const m=new THREE.Mesh(geo,mat);
     if(pos)m.position.set(...pos);if(rot)m.rotation.set(...rot);if(sc)m.scale.set(...sc);
+    if(tag)m.name=tag;
     m.userData.anatName=name;m.userData.baseEmissive=mat.emissive?mat.emissive.getHex():0;
     g.add(m);t3.click.push(m);t3.bodyMeshes.push(m);return m;
   };
 
-  // Skeletal
-  const bm=()=>mkMat(0xe8e2d5,{r:0.42});
-  addP(t3.layers.skeletal,new THREE.SphereGeometry(0.19,20,20),bm(),'Cranium',[0,1.45,0],null,[0.9,1.02,1.04]);
-  addP(t3.layers.skeletal,new THREE.CylinderGeometry(0.09,0.07,0.11,14),bm(),'Cranium',[0,1.29,0.06],null,[1,1,0.85]);
-  for(let i=0;i<16;i++)addP(t3.layers.skeletal,new THREE.CylinderGeometry(0.048,0.052,0.055,12),bm(),'Vertebral Column',[0,1.18-i*0.078,-0.10]);
-  addP(t3.layers.skeletal,new THREE.BoxGeometry(0.065,0.46,0.025),bm(),'Rib Cage',[0,0.72,0.19]);
-  for(let i=0;i<7;i++)addP(t3.layers.skeletal,new THREE.TorusGeometry(0.25-Math.abs(i-2.5)*0.014,0.015,8,28,Math.PI*1.55),bm(),'Rib Cage',[0,0.92-i*0.072,0.01],[Math.PI/2,0,-Math.PI*0.27]);
-  addP(t3.layers.skeletal,new THREE.TorusGeometry(0.23,0.062,10,22),bm(),'Pelvis',[0,-0.04,0],[Math.PI/2,0,0],[1.06,0.78,1]);
-  [-0.18,0.18].forEach(x=>addP(t3.layers.skeletal,new THREE.CylinderGeometry(0.042,0.036,0.92,12),bm(),'Femur',[x,-0.60,0]));
-  [-0.36,0.36].forEach(x=>addP(t3.layers.skeletal,new THREE.CylinderGeometry(0.032,0.028,0.58,12),bm(),'Humerus',[x,0.68,-0.02],[0,0,x<0?0.12:-0.12]));
-
-  // Cardiovascular
-  const am=()=>mkMat(0xd9383a,{r:0.32}),vm=()=>mkMat(0x2563eb,{r:0.32}),hm=()=>mkMat(0xb91c1c,{r:0.28});
-  t3.heart=addP(t3.layers.cardio,new THREE.SphereGeometry(0.135,24,24),hm(),'Heart',[0.05,0.68,0.11],[0,0,-0.25],[0.92,1.18,0.84]);
-  addP(t3.layers.cardio,new THREE.TorusGeometry(0.075,0.024,10,20,Math.PI),am(),'Aorta',[0.01,0.82,0.06],[0,Math.PI/2,0]);
-  addP(t3.layers.cardio,new THREE.CylinderGeometry(0.028,0.026,0.88,12),am(),'Aorta',[-0.03,0.36,0.01]);
-  addP(t3.layers.cardio,new THREE.CylinderGeometry(0.032,0.032,0.92,12),vm(),'Inferior Vena Cava',[0.07,0.28,0.04]);
-  addP(t3.layers.cardio,new THREE.CylinderGeometry(0.020,0.018,0.96,12),vm(),'Deep Femoral Vein',[0.15,-0.58,0.05],[0,0,0.09]);
-  addP(t3.layers.cardio,new THREE.CylinderGeometry(0.024,0.022,0.34,12),vm(),'Pulmonary Artery',[0.02,0.79,0.09],[0,0,Math.PI/2]);
-  t3.dvtCurve=new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0.19,-0.95,0.05),new THREE.Vector3(0.14,-0.34,0.05),
-    new THREE.Vector3(0.07,0.22,0.05),new THREE.Vector3(0.06,0.64,0.11),
-    new THREE.Vector3(0.03,0.79,0.10),new THREE.Vector3(-0.21,0.77,0.05)
+  // Sculpted Anatomical Skeleton (curved S-spine, curved rib arches, cranial vault, tapered limbs)
+  const boneMat=()=>mkMat(0xeae3d2,{r:0.42});
+  addP(t3.layers.skeletal,new THREE.SphereGeometry(0.18,28,24),boneMat(),'Cranium',[0,1.46,0],null,[0.88,1.03,1.05]);
+  const spineCurve=new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0,1.26,-0.06),new THREE.Vector3(0,1.05,-0.10),
+    new THREE.Vector3(0,0.70,-0.13),new THREE.Vector3(0,0.30,-0.09),new THREE.Vector3(0,-0.06,-0.11)
   ]);
-  t3.dvtEmb=new THREE.Mesh(new THREE.SphereGeometry(0.056,16,16),new THREE.MeshStandardMaterial({color:0xf59e0b,emissive:0xff6b00,emissiveIntensity:0.95}));
+  addP(t3.layers.skeletal,new THREE.TubeGeometry(spineCurve,32,0.036,12,false),boneMat(),'Vertebral Column');
+  // Curved anatomical ribs via CatmullRomCurve3
+  for(let i=0;i<8;i++){
+    const ry=0.98-i*0.068, rw=0.21+Math.sin((i/7)*Math.PI)*0.075, rd=0.14+Math.sin((i/7)*Math.PI)*0.04;
+    const rc=new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.02,ry,-0.12),new THREE.Vector3(-rw,ry-0.02,-0.01),
+      new THREE.Vector3(-rw*0.55,ry-0.04,rd),new THREE.Vector3(0,ry-0.045,rd*1.08),
+      new THREE.Vector3(rw*0.55,ry-0.04,rd),new THREE.Vector3(rw,ry-0.02,-0.01),new THREE.Vector3(0.02,ry,-0.12)
+    ]);
+    addP(t3.layers.skeletal,new THREE.TubeGeometry(rc,28,0.011,8,false),boneMat(),'Rib Cage');
+  }
+  addP(t3.layers.skeletal,new THREE.TorusGeometry(0.22,0.052,14,32),boneMat(),'Pelvis',[0,-0.06,0],[Math.PI/2,0,0],[1.08,0.76,1]);
+  [-0.17,0.17].forEach(x=>{
+    const fCurve=new THREE.CatmullRomCurve3([new THREE.Vector3(x,-0.10,0),new THREE.Vector3(x*1.02,-0.55,0.01),new THREE.Vector3(x*0.92,-1.00,0)]);
+    addP(t3.layers.skeletal,new THREE.TubeGeometry(fCurve,16,0.032,12,false),boneMat(),'Femur');
+  });
+  [-0.33,0.33].forEach(x=>{
+    const hCurve=new THREE.CatmullRomCurve3([new THREE.Vector3(x,0.96,-0.02),new THREE.Vector3(x*1.08,0.62,0),new THREE.Vector3(x*1.12,0.32,0.02)]);
+    addP(t3.layers.skeletal,new THREE.TubeGeometry(hCurve,14,0.026,10,false),boneMat(),'Humerus');
+  });
+
+  // Cardiovascular (organic vascular tubes + aortic arch + NIH heart stand-in replaced asynchronously)
+  const artMat=()=>mkMat(0xc8282b,{r:0.28}), veinMat=()=>mkMat(0x2255b8,{r:0.32});
+  t3.heart=addP(t3.layers.cardio,new THREE.SphereGeometry(0.11,24,24),mkMat(0xa61c24,{r:0.26}),'Heart',[0.03,0.68,0.10],[0,0,-0.25],[0.92,1.16,0.85],'standin_heart');
+  const aortaCurve=new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.02,0.73,0.09),new THREE.Vector3(0.01,0.89,0.07),
+    new THREE.Vector3(-0.04,0.86,-0.02),new THREE.Vector3(-0.03,0.42,-0.03),new THREE.Vector3(-0.02,-0.08,-0.02)
+  ]);
+  addP(t3.layers.cardio,new THREE.TubeGeometry(aortaCurve,28,0.022,12,false),artMat(),'Aorta');
+  const ivcCurve=new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.07,-0.10,0.02),new THREE.Vector3(0.06,0.34,0.03),new THREE.Vector3(0.05,0.66,0.07)
+  ]);
+  addP(t3.layers.cardio,new THREE.TubeGeometry(ivcCurve,18,0.024,12,false),veinMat(),'Inferior Vena Cava');
+  const dfvCurve=new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.16,-0.98,0.04),new THREE.Vector3(0.14,-0.45,0.04),new THREE.Vector3(0.07,-0.10,0.02)
+  ]);
+  addP(t3.layers.cardio,new THREE.TubeGeometry(dfvCurve,18,0.016,10,false),veinMat(),'Deep Femoral Vein');
+  const pulmCurve=new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.03,0.72,0.09),new THREE.Vector3(-0.02,0.79,0.08),new THREE.Vector3(-0.18,0.76,0.04)
+  ]);
+  addP(t3.layers.cardio,new THREE.TubeGeometry(pulmCurve,16,0.019,10,false),veinMat(),'Pulmonary Artery');
+
+  t3.dvtCurve=new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.16,-0.95,0.05),new THREE.Vector3(0.14,-0.34,0.05),
+    new THREE.Vector3(0.07,0.22,0.05),new THREE.Vector3(0.05,0.64,0.10),
+    new THREE.Vector3(0.02,0.79,0.09),new THREE.Vector3(-0.18,0.76,0.04)
+  ]);
+  t3.dvtEmb=new THREE.Mesh(new THREE.SphereGeometry(0.048,16,16),new THREE.MeshStandardMaterial({color:0xf59e0b,emissive:0xff6b00,emissiveIntensity:0.95}));
   t3.dvtEmb.visible=false; t3.root.add(t3.dvtEmb);
 
-  // Respiratory
-  addP(t3.layers.resp,new THREE.CylinderGeometry(0.028,0.028,0.34,14),mkMat(0xcbd5e1,{r:0.5}),'Trachea',[0,0.99,0.04]);
-  [-0.20,0.20].forEach(x=>addP(t3.layers.resp,new THREE.SphereGeometry(0.175,20,20),mkMat(0xe5989b,{tr:true,op:0.72,r:0.55}),'Lungs',[x,0.73,0.03],null,[0.80,1.40,0.82]));
+  // Respiratory (organic translucent lobed lungs + NIH trachea/larynx/bronchus)
+  [-0.18,0.18].forEach((x,idx)=>{
+    const lungGeo=new THREE.SphereGeometry(0.16,28,24);
+    const lp=lungGeo.attributes.position;
+    for(let i=0;i<lp.count;i++){
+      const vx=lp.getX(i),vy=lp.getY(i),vz=lp.getZ(i);
+      const taper=vy>0?1-vy*1.2:1+Math.abs(vy)*0.35;
+      lp.setXYZ(i,vx*0.78*taper,vy*1.42,vz*0.84*taper);
+    }
+    lungGeo.computeVertexNormals();
+    addP(t3.layers.resp,lungGeo,mkMat(0xdca0a4,{tr:true,op:0.62,r:0.52}),'Lungs',[x,0.72,0.02],[0,0,idx===0?0.06:-0.06]);
+  });
 
   // Endocrine
-  addP(t3.layers.endo,new THREE.SphereGeometry(0.032,12,12),mkMat(0xeab308,{r:0.35}),'Pituitary Gland',[0,1.35,0.06]);
-  addP(t3.layers.endo,new THREE.TorusGeometry(0.058,0.020,8,18,Math.PI),mkMat(0xfacc15,{r:0.35}),'Thyroid Gland',[0,1.08,0.07],[0,0,Math.PI]);
-  [-0.12,0.12].forEach(x=>addP(t3.layers.endo,new THREE.ConeGeometry(0.036,0.055,10),mkMat(0xeab308,{r:0.35}),'Adrenal Glands',[x,0.29,-0.03]));
-  addP(t3.layers.endo,new THREE.CylinderGeometry(0.032,0.026,0.22,12),mkMat(0xf59e0b,{r:0.4}),'Pancreas',[0.01,0.34,0.08],[0,0,Math.PI/2.2]);
+  addP(t3.layers.endo,new THREE.SphereGeometry(0.028,14,14),mkMat(0xeab308,{r:0.35}),'Pituitary Gland',[0,1.36,0.05]);
+  const thyCurve=new THREE.CatmullRomCurve3([new THREE.Vector3(-0.06,1.03,0.08),new THREE.Vector3(0,1.00,0.095),new THREE.Vector3(0.06,1.03,0.08)]);
+  addP(t3.layers.endo,new THREE.TubeGeometry(thyCurve,16,0.018,10,false),mkMat(0xd99b26,{r:0.36}),'Thyroid Gland');
+  [-0.13,0.13].forEach(x=>addP(t3.layers.endo,new THREE.ConeGeometry(0.032,0.048,12),mkMat(0xeab308,{r:0.35}),'Adrenal Glands',[x,0.32,-0.04]));
+  const panCurve=new THREE.CatmullRomCurve3([new THREE.Vector3(-0.04,0.34,0.06),new THREE.Vector3(0.06,0.36,0.05),new THREE.Vector3(0.16,0.39,0.02)]);
+  addP(t3.layers.endo,new THREE.TubeGeometry(panCurve,14,0.024,10,false),mkMat(0xeba144,{r:0.42}),'Pancreas');
 
-  // Visceral
-  addP(t3.layers.visceral,new THREE.SphereGeometry(0.135,18,18),mkMat(0x8b4513,{r:0.42}),'Liver',[-0.12,0.44,0.08],[0,0,0.22],[1.22,0.68,0.78]);
-  addP(t3.layers.visceral,new THREE.SphereGeometry(0.095,16,16),mkMat(0xd97757,{r:0.45}),'Stomach',[0.10,0.41,0.09],[0,0,-0.35],[0.88,1.12,0.72]);
-  [-0.12,0.12].forEach(x=>addP(t3.layers.visceral,new THREE.SphereGeometry(0.056,14,14),mkMat(0x9b2c2c,{r:0.4}),'Kidneys',[x,0.21,-0.04],null,[0.74,1.25,0.62]));
+  // Visceral (smooth liver, curved stomach, stand-in kidneys replaced by NIH GLBs)
+  const livGeo=new THREE.SphereGeometry(0.135,28,24);
+  livGeo.scale(1.28,0.65,0.76);
+  addP(t3.layers.visceral,livGeo,mkMat(0x7c3824,{r:0.36}),'Liver',[-0.10,0.43,0.07],[0,0,0.20]);
+  const stomCurve=new THREE.CatmullRomCurve3([new THREE.Vector3(0.04,0.52,0.06),new THREE.Vector3(0.13,0.44,0.08),new THREE.Vector3(0.11,0.33,0.07),new THREE.Vector3(0.01,0.31,0.06)]);
+  addP(t3.layers.visceral,new THREE.TubeGeometry(stomCurve,20,0.048,14,false),mkMat(0xc46b57,{r:0.38}),'Stomach');
+  addP(t3.layers.visceral,new THREE.SphereGeometry(0.05,16,16),mkMat(0x8a2c2c,{r:0.35}),'Kidneys',[0.13,0.22,-0.04],null,[0.74,1.25,0.62],'standin_kidney-l');
+  addP(t3.layers.visceral,new THREE.SphereGeometry(0.05,16,16),mkMat(0x8a2c2c,{r:0.35}),'Kidneys',[-0.13,0.20,-0.04],null,[0.74,1.25,0.62],'standin_kidney-r');
 
-  // Nervous
-  addP(t3.layers.nervous,new THREE.SphereGeometry(0.155,20,20),mkMat(0xa855f7,{r:0.45}),'Brain',[0,1.46,0],null,[0.98,0.88,1.10]);
-  addP(t3.layers.nervous,new THREE.CylinderGeometry(0.018,0.014,1.28,10),mkMat(0xc084fc,{r:0.45}),'Spinal Cord',[0,0.68,-0.10]);
+  // Nervous (bilobed sculpted cerebral hemispheres with cortical folds)
+  [-0.062,0.062].forEach(hx=>{
+    const bGeo=new THREE.SphereGeometry(0.105,32,26);
+    const bp=bGeo.attributes.position;
+    for(let i=0;i<bp.count;i++){
+      const x=bp.getX(i),y=bp.getY(i),z=bp.getZ(i);
+      const fold=1+0.048*Math.sin(x*42)*Math.cos(y*36)*Math.sin(z*38);
+      bp.setXYZ(i,x*0.76*fold,y*0.92*fold,z*1.16*fold);
+    }
+    bGeo.computeVertexNormals();
+    addP(t3.layers.nervous,bGeo,mkMat(0xd19ea6,{r:0.46}),'Brain',[hx,1.48,0]);
+  });
+  const cordCurve=new THREE.CatmullRomCurve3([new THREE.Vector3(0,1.35,-0.05),new THREE.Vector3(0,0.72,-0.12),new THREE.Vector3(0,0.05,-0.10)]);
+  addP(t3.layers.nervous,new THREE.TubeGeometry(cordCurve,24,0.014,8,false),mkMat(0xe5c882,{r:0.42}),'Spinal Cord');
 
   t3.sc.add(t3.root);
+  loadNihOrgans();
 }
 
 function buildChemScene(){

@@ -84,6 +84,156 @@ window.SFBrain = (() => {
     return Math.round((b - a) / 864e5);
   }
 
+  // Chronological temporality parser: deciphers natural text ("tomorrow", "next month", "in 10 days", "2027-02-01")
+  function parseTemporality(expr, baseDate) {
+    const base = baseDate || logicalDay();
+    const raw = String(expr || '').trim();
+    const low = raw.toLowerCase();
+    let targetDate = '';
+    if (!low) return { expr: '', date: '', daysLeft: null, urgency: 0, horizon: 'unscheduled' };
+    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+      targetDate = raw;
+    } else if (/\b(today|tonight|now)\b/.test(low)) {
+      targetDate = base;
+    } else if (/\b(tomorrow|demain)\b/.test(low)) {
+      targetDate = addDays(base, 1);
+    } else if (/\b(this weekend|ce week-end)\b/.test(low)) {
+      const dow = new Date(base + 'T12:00:00').getDay();
+      targetDate = addDays(base, (6 - dow + 7) % 7 || 1);
+    } else if (/\b(next week|semaine prochaine)\b/.test(low)) {
+      targetDate = addDays(base, 7);
+    } else if (/\b(end of month|fin du mois)\b/.test(low)) {
+      const dt = new Date(base + 'T12:00:00');
+      const eom = new Date(dt.getFullYear(), dt.getMonth() + 1, 0);
+      targetDate = eom.toLocaleDateString('en-CA');
+    } else if (/\b(next month|mois prochain)\b/.test(low)) {
+      targetDate = addDays(base, 30);
+    } else if (/\b(next year|an prochain|année prochaine)\b/.test(low)) {
+      targetDate = addDays(base, 365);
+    } else {
+      const mIn = low.match(/(?:in|dans)\s+(\d+)\s*(day|days|jour|jours|week|weeks|semaine|semaines|month|months|mois|year|years|an|ans)/);
+      if (mIn) {
+        const n = +mIn[1] || 0, u = mIn[2];
+        const mul = /year|an/.test(u) ? 365 : /month|mois/.test(u) ? 30 : /week|semaine/.test(u) ? 7 : 1;
+        targetDate = addDays(base, n * mul);
+      } else {
+        const months = ['january','february','march','april','may','june','july','august','september','october','november','december'];
+        const mName = months.findIndex(mn => low.includes(mn) || low.includes(mn.slice(0, 3) + ' '));
+        if (mName >= 0) {
+          const dt = new Date(base + 'T12:00:00');
+          let yr = dt.getFullYear();
+          const dayM = low.match(/\b(\d{1,2})\b/);
+          const dy = dayM ? Math.min(28, Math.max(1, +dayM[1])) : 1;
+          const cand = new Date(yr, mName, dy);
+          if (cand.getTime() < dt.getTime() - 864e5) cand.setFullYear(yr + 1);
+          targetDate = cand.toLocaleDateString('en-CA');
+        }
+      }
+    }
+    if (!targetDate) return { expr: raw, date: '', daysLeft: null, urgency: 1, horizon: 'flexible' };
+    const daysLeft = daysBetween(base, targetDate);
+    const urgency = daysLeft <= 0 ? 5 : daysLeft <= 2 ? 4 : daysLeft <= 7 ? 3 : daysLeft <= 30 ? 2 : 1;
+    const horizon = daysLeft < 0 ? 'overdue' : daysLeft === 0 ? 'today' : daysLeft === 1 ? 'tomorrow' : daysLeft <= 7 ? 'week' : daysLeft <= 31 ? 'month' : 'long-term';
+    return { expr: raw, date: targetDate, daysLeft, urgency, horizon };
+  }
+
+  // ---- Major-Pinned Reminder System ("things said to remember" across Journals & Goals) ----
+  window.SFReminderOutputs = window.SFReminderOutputs || [];
+  function pinReminder(text, temporality = 'next week', source = 'Journal') {
+    const clean = String(text || '').trim().slice(0, 280);
+    if (!clean) return null;
+    S.mind = S.mind || {};
+    S.mind.reminders = Array.isArray(S.mind.reminders) ? S.mind.reminders : [];
+    const parsed = parseTemporality(temporality || 'next week', logicalDay());
+    const rem = {
+      id: 'rem_' + rid(),
+      text: clean,
+      source: source || 'Journal',
+      temporality: parsed.expr || 'next week',
+      dueDate: parsed.date || addDays(logicalDay(), 7),
+      pinned: true,
+      priority: 'major',
+      done: false,
+      created: logicalDay()
+    };
+    S.mind.reminders.push(rem);
+    if (S.mind.reminders.length > 250) S.mind.reminders = S.mind.reminders.slice(-250);
+    save();
+    window.SFReminderOutputs.forEach(fn => { try { fn(rem); } catch (_) {} });
+    SFBus.emit('reminder:pinned', rem);
+    return rem;
+  }
+  function extractRemindersFromText(text, source = 'Journal') {
+    const raw = String(text || '').trim();
+    if (!raw) return 0;
+    const cueRe = /(?:remember to|don't forget to|do not forget|remind me to|need to remember|note to self|ne pas oublier de|rappelle-moi de)\s+([^.!?\n]{4,140})/gi;
+    let m, added = 0;
+    while ((m = cueRe.exec(raw)) !== null && added < 3) {
+      const phrase = m[1].trim();
+      const tempMatch = phrase.match(/\b(today|tomorrow|tonight|this weekend|next week|next month|end of month|next year|in \d+ (?:days?|weeks?|months?))\b/i);
+      const tExpr = tempMatch ? tempMatch[1] : 'next week';
+      if (!(S.mind.reminders || []).some(r => !r.done && r.text.toLowerCase() === phrase.toLowerCase())) {
+        pinReminder(phrase, tExpr, source);
+        added++;
+      }
+    }
+    return added;
+  }
+  function dueReminders(refDay) {
+    const d = refDay || logicalDay();
+    return ((S.mind && S.mind.reminders) || [])
+      .filter(r => !r.done && (!r.dueDate || r.dueDate <= d))
+      .sort((a, b) => String(a.dueDate || '').localeCompare(String(b.dueDate || '')));
+  }
+
+  // ---- Unlimited Background Milestone Ledger (no preprogrammed achievements, sorted silently by kind) ----
+  function recordMilestone(kind, title, meta = {}) {
+    const k = String(kind || 'General').trim();
+    const ti = String(title || '').trim();
+    if (!ti) return null;
+    S.mind = S.mind || {};
+    S.mind.milestoneLedger = Array.isArray(S.mind.milestoneLedger) ? S.mind.milestoneLedger : [];
+    const entry = {
+      id: 'ms_' + rid(),
+      kind: k,
+      title: ti,
+      d: meta.d || logicalDay(),
+      val: meta.val != null ? meta.val : null,
+      src: meta.src || ''
+    };
+    S.mind.milestoneLedger.push(entry);
+    // Keep ledger bounded in compact memory across multi-year usage while counting totals
+    S.mind.milestoneTotals = S.mind.milestoneTotals && typeof S.mind.milestoneTotals === 'object' ? S.mind.milestoneTotals : {};
+    S.mind.milestoneTotals[k] = (+S.mind.milestoneTotals[k] || 0) + 1;
+    if (S.mind.milestoneLedger.length > 400) S.mind.milestoneLedger = S.mind.milestoneLedger.slice(-400);
+    return entry;
+  }
+  function milestoneCounts() {
+    const byKind = Object.assign({}, (S.mind && S.mind.milestoneTotals) || {});
+    if (!Object.keys(byKind).length && S.mind && Array.isArray(S.mind.milestoneLedger)) {
+      S.mind.milestoneLedger.forEach(m => { byKind[m.kind] = (byKind[m.kind] || 0) + 1; });
+    }
+    const total = Object.values(byKind).reduce((a, n) => a + (+n || 0), 0);
+    return { total, byKind };
+  }
+
+  // ---- 7-Day Half-Life Decay for Matrix Search Pointers ----
+  function decayMatrixPointers(refDay) {
+    if (!S.problems || !Array.isArray(S.problems.matrixPointers)) return [];
+    const nowMs = refDay ? new Date(refDay + 'T12:00:00').getTime() : Date.now();
+    const halfLifeMs = 7 * 864e5;
+    S.problems.matrixPointers = S.problems.matrixPointers
+      .map(pt => {
+        const age = Math.max(0, nowMs - (+pt.ts || nowMs));
+        const decayed = (+pt.weight || 1) * Math.pow(0.5, age / halfLifeMs);
+        return Object.assign({}, pt, { score: Math.round(decayed * 100) / 100 });
+      })
+      .filter(pt => pt.score >= 0.08)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 24);
+    return S.problems.matrixPointers;
+  }
+
   function computeExamPace(al, d) {
     if (!al || !al.ev) return null;
     const daysLeft = Math.max(0, daysBetween(d, al.ev.date));
@@ -166,7 +316,23 @@ window.SFBrain = (() => {
     }).filter(x => x.gap != null && x.gap > 0).sort((a, b) => b.gap - a.gap);
 
     const goals = (S.plan && S.plan.goals) || [];
-    const stalledGoals = goals.filter(g => (+g.prog || 0) < 50).sort((a, b) => (+a.prog || 0) - (+b.prog || 0));
+    goals.forEach(g => {
+      if (g.temporality) {
+        const tp = parseTemporality(g.temporality, d);
+        if (tp.date) g.date = tp.date;
+        g._urgency = tp.urgency;
+        g._daysLeft = tp.daysLeft;
+        g._horizon = tp.horizon;
+      } else if (g.date) {
+        const tp = parseTemporality(g.date, d);
+        g._urgency = tp.urgency;
+        g._daysLeft = tp.daysLeft;
+        g._horizon = tp.horizon;
+      }
+    });
+    const stalledGoals = goals.filter(g => (+g.prog || 0) < 100).sort((a, b) => (b._urgency || 0) - (a._urgency || 0) || (+a.prog || 0) - (+b.prog || 0));
+    const pinnedDue = dueReminders(d);
+    decayMatrixPointers(d);
 
     const H = hub();
     const stToday = (H.st && H.st[d] || []).reduce((a, x) => a + (+x.m || 0), 0);
@@ -220,6 +386,8 @@ window.SFBrain = (() => {
       probSummary: probSum.summary,
       courseGaps,
       stalledGoals,
+      pinnedDue,
+      milestoneCounts: milestoneCounts(),
       stToday,
       stAvg,
       wotd,
@@ -988,6 +1156,14 @@ Return ONLY valid JSON:
   return {
     seedDefaultMatrixGoals,
     computeSignals,
+    parseTemporality,
+    pinReminder,
+    extractRemindersFromText,
+    dueReminders,
+    registerReminderOutput: fn => { if (typeof fn === 'function') window.SFReminderOutputs.push(fn); },
+    recordMilestone,
+    milestoneCounts,
+    decayMatrixPointers,
     examPaceFor: al => computeExamPace(al, logicalDay()),
     getMatrix,
     topAction,

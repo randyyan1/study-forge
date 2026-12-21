@@ -119,6 +119,7 @@ function renderModelsView(v){
   const stagePanel=`<div class="pillbar">
     <h2>${esc(tr('anat'))} · ${isBody?'Anatomy':isChem?'Chemistry':isPhys?'Physics':isEng?'Engineering':esc(custMeta?custMeta.name:'Custom .glb')}</h2>
     <div class="sf-actions-tight">
+      ${isBody?`<span id="nihStatusBadge" class="m" style="font-size:11.5px">NIH 3D HRA loading…</span>`:''}
       <button class="b sm" data-a="v3play">${anatPlaying?'⏸':'▶'}</button>
       <button class="b sm" data-a="v3reset">Reset</button>
       <button class="b pri sm" data-a="v3fs">⛶ Full Screen</button>
@@ -177,7 +178,8 @@ function renderModelsView(v){
           ${MODEL_SOURCES.map(src=>`<a class="m" href="${esc(src.url)}" target="_blank" rel="noopener noreferrer"><b>${esc(src.name)} ↗</b><br>${esc(src.note)}</a>`).join('')}
         </div>
       </details>
-      <button class="b sm models-nav-btn" style="margin-top:6px" data-a="libimport">Import .glb →</button>
+      <label class="b sm models-nav-btn" style="margin-top:6px;cursor:pointer">+ Load .glb<input type="file" id="v3File" accept=".glb,.gltf" style="display:none"></label>
+      ${anatSelected?`<button class="b sm models-nav-btn" data-a="v3card">Transmit → Cards</button>`:''}
       <button class="b sm models-nav-btn" data-a="v3unity">Unity Bridge ${anatUnityOpen?'▴':'▾'}</button>
     </aside>
     <div class="${isBody||isCust?'':'grid-asym'}">

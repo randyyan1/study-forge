@@ -68,10 +68,9 @@ function normState(){
   S.mind.echoes=Array.isArray(S.mind.echoes)?S.mind.echoes:[];
   S.mind.photos=Array.isArray(S.mind.photos)?S.mind.photos:[];
   S.mind.drivePhotoUrl=S.mind.drivePhotoUrl||'';
-  S.mind.milestones=Array.isArray(S.mind.milestones)?S.mind.milestones:[
-    {id:'m1',title:'My Birthday',date:'05-15'},
-    {id:'m2',title:'Nursing Graduation',date:'06-10'}
-  ];
+  S.mind.milestones=Array.isArray(S.mind.milestones)?S.mind.milestones:[];
+  S.mind.milestoneLedger=Array.isArray(S.mind.milestoneLedger)?S.mind.milestoneLedger:[];
+  S.mind.reminders=Array.isArray(S.mind.reminders)?S.mind.reminders:[];
   S.mind.rev=S.mind.rev||{};
   S.mind.wlang=S.mind.wlang||'both';
   S.mind.spellStats=S.mind.spellStats||{ok:0,tot:0};
@@ -81,17 +80,23 @@ function normState(){
   S.plan=S.plan||{};
   S.plan.events=Array.isArray(S.plan.events)?S.plan.events:[];
   S.plan.goals=Array.isArray(S.plan.goals)?S.plan.goals:[];
+  S.plan.goals.forEach(g=>{g.temporality=g.temporality||'';g.cat=g.cat||'Academic';g.prog=+g.prog||0});
   S.plan.courses=Array.isArray(S.plan.courses)?S.plan.courses:[];
   S.me=Object.assign({bg:''},S.me||{});
   S.mind.wins=Array.isArray(S.mind.wins)?S.mind.wins:[];
   S.mind.badges=S.mind.badges||{};
+  S.finance=Object.assign({cash:0,invested:0,monthlyBudget:1500,spent:0,savingsGoal:5000,savingsSaved:0,tx:[],cats:{},holdings:[],history:[],researchNote:'',recommendations:null,tab:'budget'},S.finance||{});
+  S.finance.holdings=Array.isArray(S.finance.holdings)?S.finance.holdings:[];
+  S.finance.tx=Array.isArray(S.finance.tx)?S.finance.tx:[];
+  S.finance.history=Array.isArray(S.finance.history)?S.finance.history:[];
+  S.finance.cats=S.finance.cats&&typeof S.finance.cats==='object'?S.finance.cats:{};
   S.brain=Object.assign({policy:{},brief:null,proposals:[],appliedEvo:[]},S.brain||{});
   S.brain.policy=Object.assign({spacingMod:1.0,wordHuntPlant:2,defaultFocusMin:25,eyeSpeed:1.0,dailyProblemGoal:3,promptRules:''},S.brain.policy||{});
   S.brain.policy.dailyProblemGoal=Math.max(1,Math.min(15,+S.brain.policy.dailyProblemGoal||3));
   S.brain.proposals=Array.isArray(S.brain.proposals)?S.brain.proposals:[];
   S.brain.appliedEvo=Array.isArray(S.brain.appliedEvo)?S.brain.appliedEvo:[];
   // Adaptive multi-source Problems & Code Sandbox state (silent rating + matrix pointers)
-  S.problems=Object.assign({activeTrack:'math',activeUnit:'all',intertwine:false,tracks:{},daily:{},customQueue:[],matrixPointers:[],seenIds:[],hist:[]},S.problems||{});
+  S.problems=Object.assign({activeTrack:'math',activeUnit:'all',intertwine:false,tracks:{},daily:{},customQueue:[],savedConcepts:[],matrixPointers:[],seenIds:[],hist:[]},S.problems||{});
   S.problems.tracks=S.problems.tracks&&typeof S.problems.tracks==='object'?S.problems.tracks:{};
   ['math','chem','phys','eng','mcat','code'].forEach(tk=>{
     const prev=S.problems.tracks[tk]||{};
@@ -100,13 +105,58 @@ function normState(){
   });
   S.problems.daily=S.problems.daily&&typeof S.problems.daily==='object'?S.problems.daily:{};
   S.problems.customQueue=Array.isArray(S.problems.customQueue)?S.problems.customQueue:[];
+  S.problems.savedConcepts=Array.isArray(S.problems.savedConcepts)?S.problems.savedConcepts:[];
   S.problems.matrixPointers=Array.isArray(S.problems.matrixPointers)?S.problems.matrixPointers:[];
   S.problems.seenIds=Array.isArray(S.problems.seenIds)?S.problems.seenIds:[];
   S.problems.hist=Array.isArray(S.problems.hist)?S.problems.hist:[];
   S.uiLang=(S.uiLang=='fr')?'fr':'en';
   S.cards.forEach(c=>{c.program=c.program||'General';c.course=c.course||c.deck||'General';c.unit=c.unit||'Unit 1';c.lapses=c.lapses||0;c.leech=!!c.leech;c.confHist=Array.isArray(c.confHist)?c.confHist:[];c.timeHist=Array.isArray(c.timeHist)?c.timeHist:[];c.avgSec=+c.avgSec||0;c.aiExplain=c.aiExplain||'';c.aiMnemonic=c.aiMnemonic||''});
   S.books.forEach(b=>{b.page=+b.page||0;b.pages=+b.pages||0;b.log=Array.isArray(b.log)?b.log:[];b.st=b.st||(b.fin?'done':'read')});
+  seedTestDecksIfEmpty();
   applyApprovedEvos();
+}
+// 5 removable test decks seeded once strictly for testing review, class filtering, latency & AI preloading
+function seedTestDecksIfEmpty(){
+  if(S._v9TestSeeded)return;
+  S._v9TestSeeded=1;
+  if(S.cards.length>0)return;
+  const defs=[
+    {program:'Nursing',course:'Cardiology & Hemodynamics',unit:'Cardiac Cycle',deck:'Cardiology & Hemodynamics',cards:[
+      ['Define Preload','End-diastolic volume (and stretch) of the ventricular myocardium right before systole.'],
+      ['Define Afterload','Resistance/pressure the left ventricle must overcome to eject blood into the aorta.'],
+      ['Formula for Mean Arterial Pressure (MAP)','MAP = (SBP + 2 × DBP) / 3. Minimum 65 mmHg needed for organ perfusion.'],
+      ['Left vs. Right Heart Failure signs','Left: pulmonary congestion (crackles, orthopnea). Right: systemic venous congestion (JVD, edema, hepatomegaly).']
+    ]},
+    {program:'Nursing',course:'Clinical Pharmacology',unit:'Autonomic & Vasoactive',deck:'Clinical Pharmacology',cards:[
+      ['Beta-1 vs Beta-2 adrenergic action','Beta-1: ↑ HR & contractility (heart). Beta-2: bronchodilation (lungs) & uterine relaxation.'],
+      ['First-pass hepatic metabolism','Oral drug enters portal circulation and is metabolized by the liver before reaching systemic circulation.'],
+      ['Narrow therapeutic index monitoring','Drugs like digoxin, lithium, and warfarin require routine serum/lab level checks to avoid toxicity.'],
+      ['Loop diuretic (Furosemide) priority lab','Monitor serum potassium (K⁺) for hypokalemia and daily weights / strict I&O.']
+    ]},
+    {program:'Sciences',course:'Organic & Buffer Chemistry',unit:'Acid-Base & Kinetics',deck:'Organic & Buffer Chemistry',cards:[
+      ['Henderson–Hasselbalch equation','pH = pKa + log₁₀([A⁻] / [HA]). Blood pH ≈ 6.1 + log₁₀([HCO₃⁻] / [0.03 × PaCO₂]).'],
+      ['SN1 vs SN2 reaction hallmark','SN1: 3° substrate, polar protic, carbocation intermediate (racemic). SN2: 1° substrate, backside attack (inversion).'],
+      ['Michaelis–Menten Km meaning','Substrate concentration [S] at which reaction velocity reaches exactly ½ Vmax.'],
+      ['Gibbs Free Energy spontaneity','ΔG = ΔH − TΔS; reaction is spontaneous (exergonic) when ΔG < 0.']
+    ]},
+    {program:'Engineering',course:'Aerospace & Structural Engineering',unit:'Propulsion & Statics',deck:'Aerospace & Structural Engineering',cards:[
+      ['Tsiolkovsky Rocket Equation','Δv = Isp · g₀ · ln(m₀ / mf). Relates stage velocity change to exhaust efficiency and propellant mass ratio.'],
+      ['Axial stress formula in truss members','σ = F / A (force per cross-sectional area, commonly measured in MPa = N/mm²).'],
+      ['High-bypass turbofan efficiency','Accelerating a large mass of air slightly yields higher propulsive efficiency than a narrow high-velocity jet.'],
+      ['BIBO stability criterion (s-plane)','All closed-loop transfer function poles must lie strictly in the open left-half plane (Re(s) < 0).']
+    ]},
+    {program:'Mathematics',course:'Multivariable & Differential Math',unit:'Vector & ODEs',deck:'Multivariable & Differential Math',cards:[
+      ['Gradient vector geometric meaning','∇f points in the direction of steepest ascent, perpendicular to level curves/surfaces.'],
+      ['Second-order ODE critically damped roots','Repeated real root r = −b yields y(t) = (C₁ + C₂t)e^(−bt).'],
+      ['Eigenvalue trace & determinant relation','For a 2×2 matrix, tr(A) = λ₁ + λ₂ and det(A) = λ₁ · λ₂.'],
+      ['Riesz Representation Theorem (Hilbert)','Every bounded linear functional f on Hilbert space H is uniquely written f(x) = ⟨x, y⟩.']
+    ]}
+  ];
+  defs.forEach(d=>{
+    d.cards.forEach(([front,back])=>{
+      S.cards.push({id:'tst_'+rid(),front,back,deck:d.deck,program:d.program,course:d.course,unit:d.unit,ease:2.5,int:0,reps:0,due:0,lapses:0,leech:false,confHist:[],timeHist:[],avgSec:0,aiExplain:'',aiMnemonic:'',testSeed:true});
+    });
+  });
 }
 // Expansion placeholder registry for external/future tabs, 3D subjects, and problem sources
 window.SFModules=window.SFModules||{tabs:[],models:[],problems:[],registerTab(m){if(m&&m.id)this.tabs.push(m)},registerModel(m){if(m&&m.id)this.models.push(m)},registerProblem(m){if(m&&m.track)this.problems.push(m)}};

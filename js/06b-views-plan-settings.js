@@ -78,7 +78,8 @@ function renderSettings(v){
     ['app','General & App'],
     ['ai','AI & Voice'],
     ['sync','Sync & Backup'],
-    ['brain','Brain']
+    ['brain','Brain'],
+    ['stats','Stats']
   ];
   const activeTab=tabs.some(t=>t[0]===settingsTab)?settingsTab:'app';
   const tabsBar=`<div class="settings-tabs" role="tablist">
@@ -242,6 +243,63 @@ function renderSettings(v){
         </div>
         <div class="m" style="margin-top:6px">${esc(H?H.status():'')}</div>
         ${SFBrain.getStatus()?`<div class="m" style="margin-top:4px">Nightly Run: ${esc(SFBrain.getStatus())}</div>`:''}
+      </div>
+    </div>`;
+  }else if(activeTab==='stats'){
+    const cards=S.cards||[];
+    const timed=cards.filter(c=>+c.avgSec>0);
+    const avgCardSec=timed.length?(timed.reduce((a,c)=>a+(+c.avgSec||0),0)/timed.length).toFixed(1)+'s':'—';
+    const slowCards=timed.filter(c=>+c.avgSec>=12).length;
+    const totalReviews=Object.values((S.mind&&S.mind.rev)||{}).reduce((a,n)=>a+(+n||0),0);
+    const testSeedCnt=cards.filter(c=>c.testSeed).length;
+    const pTracks=(S.problems&&S.problems.tracks)||{};
+    const ptrs=(S.problems&&S.problems.matrixPointers)||[];
+    const mc=window.SFBrain&&SFBrain.milestoneCounts?SFBrain.milestoneCounts():{total:0,byKind:{}};
+    const kindRows=Object.entries(mc.byKind||{}).sort((a,b)=>b[1]-a[1]);
+    const modCount=(window.SFModules?SFModules.tabs.length+SFModules.models.length+SFModules.problems.length:0);
+    const simRep=window._lastSim10yReport||null;
+    const simHtml=simRep?`<div class="sq-tile" style="margin-top:10px">
+      <div class="pillbar" style="margin-bottom:6px"><b>${simRep.allPassed?'PASS':'FAIL'} — ${simRep.days.toLocaleString()}-Day Simulation (${esc(simRep.runtimeMs)} ms)</b><span class="m">${simRep.checksPassed}/${simRep.checksTotal} invariants</span></div>
+      <div class="mgrid m4" style="margin:6px 0">
+        <div class="mbox"><b>${simRep.cardReviews.toLocaleString()}</b><span>Card Reviews</span></div>
+        <div class="mbox"><b>${simRep.problemsSolved.toLocaleString()}</b><span>Problems Solved</span></div>
+        <div class="mbox"><b>${simRep.milestones}</b><span>Dynamic Milestones</span></div>
+        <div class="mbox"><b>${(simRep.compactBytes/1024).toFixed(1)} KB</b><span>Compact Storage</span></div>
+      </div>
+      <div class="m" style="line-height:1.55">
+        Cards: ${simRep.totalCards} · Journals: ${simRep.journals} · Reminders: ${simRep.remindersDone}/${simRep.remindersTotal} done · Calendar Events: ${simRep.calEvents} · Goals: ${simRep.goals} · Notes: ${simRep.notes} · Books (Trophies): ${simRep.booksDone} · Labs: ${simRep.labsDone}<br>
+        Finance (120 mo): Net Worth $${Math.round(simRep.finalNetWorth).toLocaleString()} · Recs: ${simRep.recCuts} cuts / ${simRep.recInvest} invest / ${simRep.recPapers} papers · Matrix Pointers: ${simRep.pointersKept} (bounded)<br>
+        State Restored Cleanly: <b>${simRep.restoredCleanly?'Yes':'No'}</b> · Errors/NaN: <b>${simRep.errors.length}</b>
+      </div>
+      ${simRep.checks.map(ck=>`<div class="m" style="font-size:12px;margin-top:3px">${ck.pass?'[PASS]':'[FAIL]'} ${esc(ck.name)} — ${esc(ck.detail)}</div>`).join('')}
+    </div>`:'<div class="m" style="margin-top:8px">Runs 3,650 logical days locally on a cloned state snapshot (zero API calls, restores your real data immediately).</div>';
+
+    body=`<div class="grid-2">
+      <div class="c sq-card">
+        <div class="pillbar" style="margin-bottom:8px">
+          <h2>Silent Review &amp; Latency Telemetry</h2>
+          ${testSeedCnt?`<button class="b sm" data-a="cleartestdecks">Remove ${testSeedCnt} Test Cards</button>`:''}
+        </div>
+        <div class="mgrid m4">
+          <div class="mbox"><b>${avgCardSec}</b><span>Avg Card Time</span></div>
+          <div class="mbox"><b>${slowCards}</b><span>Slow (&ge;12s)</span></div>
+          <div class="mbox"><b>${timed.length}/${cards.length}</b><span>Timed Cards</span></div>
+          <div class="mbox"><b>${totalReviews}</b><span>Total Reviews</span></div>
+        </div>
+        <div class="m" style="margin-top:6px">Timers remain strictly hidden during active Flashcard Review and feed background scheduling here.</div>
+        <h3 style="margin-top:12px">Silent Problem Ratings &amp; Pointers</h3>
+        <div class="m" style="margin-bottom:6px">Active matrix pointers (7-day half-life decay): <b>${ptrs.length}</b> · Expansion hooks: <b>${modCount}</b></div>
+        ${Object.entries(pTracks).map(([tk,t])=>`<div class="row" style="padding:5px 0"><div class="row-body"><b>${esc(tk.toUpperCase())}</b></div><span class="m">Tier ${t.lvl||1} · Rating ${t.rating||1050} · ${t.solved||0}/${t.attempted||0} · ${t.avgSec||0}s avg</span></div>`).join('')}
+      </div>
+      <div class="c sq-card">
+        <h2>Background Milestone Ledger (${mc.total})</h2>
+        <div class="m" style="margin-bottom:8px">Dynamic unlimited kinds sorted silently — never shown as preprogrammed achievements.</div>
+        ${kindRows.length?kindRows.map(([k,n])=>`<div class="row" style="padding:5px 0"><div class="row-body"><b>${esc(k)}</b></div><span class="m">${n}</span></div>`).join(''):'<div class="m">Milestones accumulate automatically as you study, write, finish books, and complete labs.</div>'}
+        <h3 style="margin-top:14px">10-Year Longitudinal Simulator</h3>
+        <div class="sf-actions">
+          <button class="b pri sm" data-a="runsim10y">Run 10-Year (3,650-Day) Simulation</button>
+        </div>
+        <div id="sim10yOut">${simHtml}</div>
       </div>
     </div>`;
   }else{

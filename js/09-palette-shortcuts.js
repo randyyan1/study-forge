@@ -12,7 +12,10 @@
       {group:'Quick Capture',label:'+ Quick Capture: Matrix Task',hint:'⌘⇧F',run:()=>openQC('matrix')},
       {group:'Quick Capture',label:'+ Quick Capture: Flashcard',hint:'⌘⇧F',run:()=>openQC('card')},
       {group:'Quick Capture',label:'+ Quick Capture: Journal Note',hint:'⌘⇧F',run:()=>openQC('journal')},
-      {group:'Cards & Notes',label:'Cards & Notes: Add Card',hint:'Tab',run:()=>{libTab='add';setRoute('study','lib')}}
+      {group:'Cards',label:'Cards: Add Card',hint:'Tab',run:()=>{libTab='add';setRoute('study','lib')}},
+      {group:'Study',label:'Study → Notes Reader',hint:'Notes',run:()=>setRoute('study','notes')},
+      {group:'Journal',label:'Journal → Tracking',hint:'Goals/Cal',run:()=>setRoute('journal','tracking')},
+      {group:'Finance',label:'Finance → Research & Recommendations',hint:'Finance',run:()=>setRoute('finance','research')}
     );
 
     // Problems tracks (Khan Academy adaptive practice + Code)
@@ -49,7 +52,8 @@
       ['app','General & App'],
       ['ai','AI & Voice (Ollama / Gemini)'],
       ['sync','Sync & Backup'],
-      ['brain','Adaptive Brain Policy']
+      ['brain','Adaptive Brain Policy'],
+      ['stats','Stats & 10-Year Sim']
     ].forEach(([tk,lbl])=>{
       items.push({
         group:'Settings',
