@@ -232,11 +232,13 @@ function renderStudy(v){
           </label>
           <button class="b pri sm" data-a="gen"${!hasAI()||genBusy?' disabled':''}>${genBusy?'Generating…':'Generate 5 Cards'}</button>
         </div>`:''}
-        <label class="m"><b>Front</b>
-          <textarea id="f" style="min-height:84px" placeholder="Question, prompt, or clinical term…"></textarea>
-        </label>
-        <label class="m"><b>Back</b>
-          <textarea id="b" style="min-height:84px" placeholder="Answer, mechanism, or key takeaway…"></textarea>
+        <div class="pillbar" style="margin-bottom:2px">
+          <span class="m"><b>Front</b></span>
+          <button class="b sm" type="button" style="margin:0;min-height:28px;padding:2px 9px;font-size:12px" data-a="clozewrap" title="Wrap selection as {{c1::...}} (Ctrl+Shift+C)">[...] Cloze</button>
+        </div>
+        <textarea id="f" style="min-height:84px" placeholder="Question, prompt, or {{c1::cloze blank}}…"></textarea>
+        <label class="m"><b>Back / Rationale</b> <span style="font-weight:400">(optional for Cloze cards)</span>
+          <textarea id="b" style="min-height:80px" placeholder="Answer, mechanism, or extra notes…"></textarea>
         </label>
         <div class="pillbar" style="margin-top:8px">
           <div class="sf-actions-tight">
@@ -386,7 +388,7 @@ function renderStudy(v){
       <button class="b sm pri" style="margin:0" data-a="sfinish">Finish</button>
     </div>
     ${!focused&&studyFilterOpen?hierBarHTML():''}
-    ${curCard?`<div class="c">
+    ${curCard?`<div class="c sf-study-card">
       <div class="pillbar">
         <span class="badge">${esc(curCard.program||'General')} › ${esc(curCard.course||curCard.deck)} › ${esc(curCard.unit||'Unit 1')}</span>
         <div class="sf-actions-tight">
@@ -409,7 +411,7 @@ function renderStudy(v){
           <button class="b sm" data-a="cedit">${esc(tr('cancel'))}</button>
         </div>
       </div>`:`
-      <div class="q">${esc(curCard.front)}</div>
+      <div class="q">${typeof renderClozeHTML==='function'?renderClozeHTML(curCard.front,cardShown):esc(curCard.front)}</div>
       <textarea id="ans" placeholder="Type answer (optional)">${esc(cardAns)}</textarea>
       ${!cardShown?`
         <div class="m"><b>${esc(tr('confPrompt'))}</b></div>
@@ -418,12 +420,14 @@ function renderStudy(v){
         </div>
         <button class="b pri" data-a="show">${esc(tr('showAns'))}</button>
       `:`
-        <div class="q" style="border-top:1.5px solid var(--bd)">${esc(curCard.back)}</div>
-        ${curCard.whyNote?`<div class="notice info sf-note-body"><b>Saved Rationale:</b> ${esc(curCard.whyNote)}</div>`:''}
-        <label class="m" style="display:block;margin-top:6px"><b>${esc(tr('whyPrompt'))}</b>
-          <input id="whyIn" placeholder="1-line rationale / mechanism…" value="${esc(whyNote||curCard.whyNote||'')}">
-        </label>
-        <div class="r4"><button class="b err" data-a="rate" data-q="0">Again</button><button class="b" data-a="rate" data-q="1">Hard</button><button class="b pri" data-a="rate" data-q="2">Good</button><button class="b" data-a="rate" data-q="3">Easy</button></div>
+        <div class="sf-study-reveal">
+          ${(!hasCloze(curCard.front)||(curCard.back&&curCard.back!==extractClozeAnswers(curCard.front)))?`<div class="q" style="border-top:1px solid var(--bd)">${esc(curCard.back)}</div>`:''}
+          ${curCard.whyNote?`<div class="notice info sf-note-body"><b>Saved Rationale:</b> ${esc(curCard.whyNote)}</div>`:''}
+          <label class="m" style="display:block;margin-top:6px"><b>${esc(tr('whyPrompt'))}</b>
+            <input id="whyIn" placeholder="1-line rationale / mechanism…" value="${esc(whyNote||curCard.whyNote||'')}">
+          </label>
+          <div class="r4"><button class="b err" data-a="rate" data-q="0">Again</button><button class="b" data-a="rate" data-q="1">Hard</button><button class="b pri" data-a="rate" data-q="2">Good</button><button class="b" data-a="rate" data-q="3">Easy</button></div>
+        </div>
       `}`}
       <div style="margin-top:10px" class="pillbar">
         <button class="b sm" style="margin:0" data-a="togCardOpt">Card Options ${cardOptOpen?'▴':'▾'}</button>

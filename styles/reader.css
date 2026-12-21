@@ -39,7 +39,15 @@ html.reader-lock,html.reader-lock body{overflow:hidden!important;overscroll-beha
   flex-shrink:0;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;
   padding:calc(8px + env(safe-area-inset-top,0px)) calc(16px + env(safe-area-inset-right,0px)) 8px calc(16px + env(safe-area-inset-left,0px));
   background:var(--r-bar);border-bottom:1px solid var(--r-bd);color:var(--r-fg);
+  transition:opacity .22s cubic-bezier(.2,0,0,1),transform .22s cubic-bezier(.2,0,0,1),border-color .22s;
 }
+.reader-fs.chrome-auto-hidden .reader-fs-top{
+  opacity:0;transform:translateY(-10px);pointer-events:none;border-bottom-color:transparent;
+}
+.reader-fs.chrome-auto-hidden .reader-fs-bot{
+  opacity:.18;transition:opacity .22s cubic-bezier(.2,0,0,1);
+}
+.reader-fs.chrome-auto-hidden .reader-fs-bot:hover{opacity:1}
 .reader-fs-title{
   font-family:var(--app-font);font-weight:600;font-size:14.5px;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:42vw;

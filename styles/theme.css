@@ -576,3 +576,26 @@ button,.b,label.b,select,summary,[data-a],[data-h],.nav-sub,.nav-grp-btn,.cal-da
   border-bottom:1px solid var(--bd);
 }
 .settings-tabs .b{margin:0;box-shadow:none}
+
+/* ==================== CLOZE PILLS & SOFT STUDY MOTION ==================== */
+.cloze-blank{
+  display:inline-block;padding:1px 9px;margin:0 2px;border-radius:6px;
+  background:color-mix(in srgb,var(--ac) 11%,var(--surf));color:var(--ac);
+  border:1px dashed color-mix(in srgb,var(--ac) 35%,var(--bd-strong));
+  font-weight:600;
+}
+.cloze-ans{
+  display:inline-block;padding:1px 9px;margin:0 2px;border-radius:6px;
+  background:var(--ok-bg);color:var(--ok-fg);border:1px solid var(--ok-bd);
+  font-weight:600;
+}
+@keyframes sfCardIn{
+  from{opacity:0;transform:translateY(5px)}
+  to{opacity:1;transform:translateY(0)}
+}
+@keyframes sfRevealIn{
+  from{opacity:0;transform:translateY(4px)}
+  to{opacity:1;transform:translateY(0)}
+}
+.sf-study-card{animation:sfCardIn .2s cubic-bezier(.2,0,0,1)}
+.sf-study-reveal{animation:sfRevealIn .18s cubic-bezier(.2,0,0,1)}

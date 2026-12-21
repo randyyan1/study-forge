@@ -117,17 +117,16 @@ function renderDecisionMatrixView(v) {
 }
 
 function renderTodayHomeView(v) {
-  const { signals, quads } = SFBrain.getMatrix();
+  const { signals } = SFBrain.getMatrix();
   const top = SFBrain.topAction();
   const br = (S.brain && S.brain.brief) || null;
 
-  const previewQ = [
-    ['Do Now', quads.do.filter(x => !x.done).slice(0, 2), 'do'],
-    ['Schedule', quads.schedule.filter(x => !x.done).slice(0, 2), 'schedule']
-  ];
   const bookLabel = signals.primaryBook
-    ? `${signals.primaryBook.title.slice(0, 22)}${signals.primaryBook.title.length > 22 ? '…' : ''}`
-    : (signals.primaryDoc ? `${signals.primaryDoc.title.slice(0, 22)}` : 'None');
+    ? `${signals.primaryBook.title.slice(0, 28)}${signals.primaryBook.title.length > 28 ? '…' : ''}`
+    : (signals.primaryDoc ? `${signals.primaryDoc.title.slice(0, 28)}` : 'No active book');
+  const readDetail = signals.primaryBook
+    ? (signals.primaryBook.pages ? `p.${signals.primaryBook.page}/${signals.primaryBook.pages}` : `p.${signals.primaryBook.page || 0} logged`)
+    : (signals.primaryDoc ? `Page ${(signals.primaryDoc.pos || 0) + 1} of ${signals.primaryDoc.n}` : 'Open Reader or Book Log to start');
   const examLabel = signals.examPace && signals.examPace.perDay > 0
     ? `${signals.examPace.daysLeft}d · ${signals.examPace.perDay}/d`
     : (signals.nextExam ? signals.nextExam.ev.date.slice(5) : 'Clear');
@@ -137,43 +136,59 @@ function renderTodayHomeView(v) {
       <div class="sf-focus-top">
         ${top.id === 'auto-fatigue'
           ? '<span class="badge warn">Load Guard</span>'
-          : `<span class="sf-kicker">${esc(top.source || 'Next Best Action')}</span>`}
+          : `<span class="sf-kicker">${esc(top.source || 'Today’s Focus')}</span>`}
         ${br && br.d ? `<span class="m">Brief · ${esc(br.d)}</span>` : ''}
       </div>
       <h2 class="sf-focus-title">${esc(top.title)}</h2>
       <div class="m">${esc(top.detail || (br && br.studyCue) || '')}</div>
       <div class="sf-actions" style="margin-top:14px">
         <button class="b pri" data-dm="top">${esc(top.cta || 'Start Now')} →</button>
-        ${!(top.action && top.action.type === 'route' && top.action.g === 'plan' && top.action.s === 'matrix')
-          ? '<button class="b" data-a="navgo" data-g="plan" data-s="matrix">Open Decision Matrix</button>'
-          : ''}
-        <button class="b sm" data-a="navgo" data-g="journal" data-s="write">Quick Journal</button>
+        <button class="b" data-a="navgo" data-g="study" data-s="add">+ Add Card</button>
+        <button class="b" data-a="navgo" data-g="journal" data-s="write">Quick Journal</button>
       </div>
     </section>
 
     <div class="mgrid m4 sf-kpi-strip">
       <button class="mbox sf-kpi-btn" data-a="navgo" data-g="study" data-s="review"><b>${signals.dueCardsCount}</b><span>Due Cards</span></button>
-      <button class="mbox sf-kpi-btn" data-a="navgo" data-g="read" data-s="books"><b>${signals.primaryBook && signals.primaryBook.pages ? Math.min(100, Math.round(signals.primaryBook.page / signals.primaryBook.pages * 100)) + '%' : '—'}</b><span>${esc(signals.primaryBook ? 'Active Read' : 'No Book')}</span></button>
+      <button class="mbox sf-kpi-btn" data-a="navgo" data-g="read" data-s="books"><b>${signals.primaryBook && signals.primaryBook.pages ? Math.min(100, Math.round(signals.primaryBook.page / signals.primaryBook.pages * 100)) + '%' : '—'}</b><span>${esc(signals.primaryBook ? 'Active Read' : 'Reading')}</span></button>
       <button class="mbox sf-kpi-btn" data-a="navgo" data-g="mind" data-s="focus"><b>${signals.focusToday}m</b><span>Focus Today</span></button>
       <button class="mbox sf-kpi-btn" data-a="navgo" data-g="plan" data-s="agenda"><b>${esc(examLabel)}</b><span>Next Exam</span></button>
     </div>
 
     <div class="grid-asym">
       <section class="c">
-        <div class="pillbar" style="margin-bottom:8px">
-          <h3>Decision Matrix · Top Priorities</h3>
-          <button class="b sm" style="margin:0" data-a="navgo" data-g="plan" data-s="matrix">Full Board →</button>
+        <div class="pillbar" style="margin-bottom:6px">
+          <h3>Today’s Agenda</h3>
+          <span class="m">${signals.revToday || 0} reviewed today</span>
         </div>
-        ${previewQ.map(([lbl, items, qk]) => items.length ? `
-          <div class="dm-group-label">${lbl}</div>
-          <div class="dm-list">${items.map(it => renderMatrixCardItem(it, qk)).join('')}</div>
-        ` : '').join('') || '<div class="m">Everything in Do Now &amp; Schedule is clear.</div>'}
+        <div class="row">
+          <div class="row-body">
+            <b>Next Exam</b>
+            <div class="m">${esc(signals.examPace ? signals.examPace.summary : 'No exams scheduled in the next 7 days')}</div>
+          </div>
+          ${signals.nextExam && signals.nextExam.matched && signals.nextExam.matched.length
+            ? `<button class="b sm pri" style="margin:0" data-a="examprep" data-id="${signals.nextExam.ev.id}">Study</button>`
+            : '<button class="b sm" style="margin:0" data-a="navgo" data-g="plan" data-s="agenda">Schedule</button>'}
+        </div>
+        <div class="row">
+          <div class="row-body">
+            <b>Flashcards</b>
+            <div class="m">${signals.dueCardsCount > 0 ? `${signals.dueCardsCount} card${signals.dueCardsCount === 1 ? '' : 's'} due for review` : (signals.totalCards ? 'All caught up for now' : 'No flashcards yet')}</div>
+          </div>
+          <button class="b sm${signals.dueCardsCount > 0 ? ' pri' : ''}" style="margin:0" data-a="navgo" data-g="study" data-s="${signals.totalCards ? 'review' : 'add'}">${signals.totalCards ? 'Review' : 'Add Card'}</button>
+        </div>
+        <div class="row">
+          <div class="row-body">
+            <b>Active Read · ${esc(bookLabel)}</b>
+            <div class="m">${esc(readDetail)}</div>
+          </div>
+          <button class="b sm" style="margin:0" data-a="navgo" data-g="read" data-s="${signals.primaryBook ? 'books' : 'reader'}">${signals.primaryBook ? 'Log Pages' : 'Open Reader'}</button>
+        </div>
         <div class="sf-quick-row">
-          <button class="b sm" data-a="navgo" data-g="study" data-s="review">Study</button>
-          <button class="b sm" data-a="navgo" data-g="read" data-s="reader">Read</button>
           <button class="b sm" data-a="navgo" data-g="mind" data-s="words">Words (${signals.dueWords.length})</button>
           <button class="b sm" data-a="navgo" data-g="study" data-s="labs">Labs</button>
-          <button class="b sm" data-a="navgo" data-g="study" data-s="anat">3D</button>
+          <button class="b sm" data-a="navgo" data-g="study" data-s="anat">3D Models</button>
+          <button class="b sm" data-a="navgo" data-g="mind" data-s="focus">Focus Timer</button>
         </div>
       </section>
 
@@ -187,10 +202,10 @@ function renderTodayHomeView(v) {
           : '<div class="m" style="padding:4px 0 10px">No events scheduled for today.</div>'}
         <div class="row">
           <div class="row-body">
-            <b>Reading</b>
-            <div class="m">${esc(bookLabel)}</div>
+            <b>Daily Passage</b>
+            <div class="m">Curated non-writing reading &amp; literature</div>
           </div>
-          <button class="b sm" style="margin:0" data-a="navgo" data-g="journal" data-s="daily">Daily Read</button>
+          <button class="b sm" style="margin:0" data-a="navgo" data-g="journal" data-s="daily">Open</button>
         </div>
         <div class="row">
           <div class="row-body">

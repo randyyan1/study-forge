@@ -157,7 +157,30 @@ document.addEventListener('visibilitychange',()=>{
 });
 
 
-// ==================== STUDY HELPERS ====================
+// ==================== STUDY HELPERS & ANKI CLOZE ====================
+const hasCloze=s=>/\{\{c\d+::/i.test(String(s||''));
+function extractClozeAnswers(s){
+  const out=[];
+  String(s||'').replace(/\{\{c\d+::([^:}]+)(?:::[^}]+)?\}\}/gi,(_,ans)=>{out.push(ans.trim())});
+  return out.join(', ');
+}
+function renderClozeHTML(front,revealed){
+  const raw=String(front||'');
+  if(!hasCloze(raw))return esc(raw);
+  let res='',last=0;
+  const re=/\{\{c\d+::([^:}]+)(?:::([^}]+))?\}\}/gi;
+  let m;
+  while((m=re.exec(raw))!==null){
+    res+=esc(raw.slice(last,m.index));
+    const ans=m[1]||'', hint=m[2]||'…';
+    res+=revealed
+      ?`<span class="cloze-ans">${esc(ans)}</span>`
+      :`<span class="cloze-blank">[${esc(hint)}]</span>`;
+    last=re.lastIndex;
+  }
+  res+=esc(raw.slice(last));
+  return res;
+}
 const decks=()=>[...new Set(S.cards.map(c=>c.deck))];
 const dueCards=()=>{const list=S.cards.filter(c=>c.due<=Date.now()&&matchHier(c)&&(interleaveMode||deck=='All'||c.deck==deck));if(!interleaveMode)return list;const byU={};list.forEach(c=>{const k=c.unit||'Unit 1';(byU[k]=byU[k]||[]).push(c)});const keys=shuf(Object.keys(byU)),out=[];while(keys.some(k=>byU[k].length)){keys.forEach(k=>{if(byU[k].length)out.push(byU[k].shift())})}return out};
 const addCard=(f,b,d)=>S.cards.push({id:rid(),front:f,back:b,deck:d||'General',ease:2.5,int:0,reps:0,due:0});

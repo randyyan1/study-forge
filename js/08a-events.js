@@ -370,8 +370,24 @@ const ACTIONS={
   nq:()=>{nextQ();render()},
   mp:t=>{if(!mt||mt.end)return;const i=+t.dataset.i,x=mt.t[i];if(mt.sel==null)mt.sel=i;else if(mt.sel==i)mt.sel=null;else{if(mt.t[mt.sel].k==x.k&&mt.t[mt.sel].s!=x.s){mt.done.add(x.k);if(mt.done.size*2==mt.t.length)mt.end=Date.now()}mt.sel=null}render()},
   mn2:()=>{mt=null;render()},
+  clozewrap:()=>{
+    const el=$('f');if(!el)return;
+    const s=el.selectionStart??el.value.length, e=el.selectionEnd??el.value.length;
+    const sel=el.value.slice(s,e);
+    const existing=(el.value.match(/\{\{c(\d+)::/gi)||[]).length;
+    const idx=Math.max(1,existing+1);
+    const ins=sel?`{{c${idx}::${sel}}}`:`{{c${idx}::}}`;
+    el.value=el.value.slice(0,s)+ins+el.value.slice(e);
+    el.focus();
+    const cur=sel?(s+ins.length):(s+ins.length-2);
+    try{el.setSelectionRange(cur,cur)}catch(_){}
+  },
   add:()=>{
-    const f=val('f').trim(),b=val('b').trim();if(!f||!b)return;
+    const f=val('f').trim();
+    let b=val('b').trim();
+    if(!f)return;
+    if(!b&&typeof hasCloze==='function'&&hasCloze(f))b=extractClozeAnswers(f)||'Cloze';
+    if(!b)return;
     const dk=val('d').trim()||val('crsIn').trim()||'General';
     addCard(f,b,dk);
     const c=S.cards[S.cards.length-1];
@@ -620,6 +636,9 @@ document.addEventListener('pointerup',()=>{if(!wdrag)return;wdrag=false;wordComm
 // Eye Training, Reader & Anki Add Card keyboard shortcuts
 document.addEventListener('keydown',e=>{
   if(sec==='read'&&cd&&typeof touchReaderActivity==='function')touchReaderActivity();
+  if(sec==='study'&&sub==='add'&&e.target.id==='f'&&(e.metaKey||e.ctrlKey)&&e.shiftKey&&(e.key==='c'||e.key==='C')){
+    e.preventDefault();ACTIONS.clozewrap();return;
+  }
   if(sec==='study'&&sub==='add'&&(e.target.id==='f'||e.target.id==='b')&&(e.metaKey||e.ctrlKey)&&e.key==='Enter'){
     e.preventDefault();ACTIONS.add();return;
   }
@@ -641,12 +660,41 @@ document.addEventListener('keydown',e=>{
   }
 });
 
-// Live library search + Reader activity tracking for Kindle pace clock
+// Live library search + Reader activity & smooth auto-hide header on scroll
+let _lastRScrollY=0;
 document.addEventListener('input',e=>{
   if(e.target.id==='libSearch'){libQuery=e.target.value;render(true)}
 },{passive:true});
-document.addEventListener('scroll',()=>{if(sec==='read'&&cd&&typeof touchReaderActivity==='function')touchReaderActivity()},{capture:true,passive:true});
-document.addEventListener('pointerdown',()=>{if(sec==='read'&&cd&&typeof touchReaderActivity==='function')touchReaderActivity()},{passive:true});
+document.addEventListener('scroll',e=>{
+  if(sec==='read'&&cd){
+    if(typeof touchReaderActivity==='function')touchReaderActivity();
+    const sc=e.target;
+    if(sc&&sc.id==='readerScroll'&&readerFs&&readerChrome){
+      const fsEl=sc.closest('.reader-fs');
+      if(fsEl){
+        const panelOpen=!!(rsOpen||rHlOpen||rToolsOpen||rQuickMode);
+        const y=sc.scrollTop, dy=y-_lastRScrollY;
+        const nearEnd=(sc.scrollHeight-y-sc.clientHeight)<36;
+        if(panelOpen||y<28||dy<-10||nearEnd)fsEl.classList.remove('chrome-auto-hidden');
+        else if(dy>14&&y>48)fsEl.classList.add('chrome-auto-hidden');
+        _lastRScrollY=y;
+      }
+    }
+  }
+},{capture:true,passive:true});
+document.addEventListener('pointerdown',e=>{
+  if(sec==='read'&&cd){
+    if(typeof touchReaderActivity==='function')touchReaderActivity();
+    const fsEl=document.querySelector('.reader-fs.chrome-auto-hidden');
+    if(fsEl&&e.clientY<72)fsEl.classList.remove('chrome-auto-hidden');
+  }
+},{passive:true});
+document.addEventListener('mousemove',e=>{
+  if(sec==='read'&&cd&&readerFs&&e.clientY<58){
+    const fsEl=document.querySelector('.reader-fs.chrome-auto-hidden');
+    if(fsEl)fsEl.classList.remove('chrome-auto-hidden');
+  }
+},{passive:true});
 
 // Change event delegation
 document.addEventListener('change',async e=>{

@@ -191,7 +191,7 @@ function renderJournal(v){
           <select id="jEchoWhen"><option value="30">Resurface in +1 Month</option><option value="90">Resurface in +3 Months</option><option value="180">Resurface in +6 Months</option><option value="365">Resurface in +1 Year</option></select>
         </div>`:''}
         <button class="b pri" data-a="jsave">Save Entry</button>
-        ${lastJournalId?`<div class="sf-ctx-bar" style="margin-top:10px;margin-bottom:0"><span>Saved! Turn it into an action?</span><div class="sf-actions-tight"><button class="b sm" data-a="jtomatrix" data-id="${lastJournalId}">→ Matrix</button><button class="b sm" data-a="jtocal" data-id="${lastJournalId}">${esc(tr('toCal'))}</button><button class="b sm" data-a="jtogoal" data-id="${lastJournalId}">${esc(tr('toGoal'))}</button></div></div>`:''}
+        ${lastJournalId?`<div class="sf-ctx-bar" style="margin-top:10px;margin-bottom:0"><span>Saved! Turn it into an action?</span><div class="sf-actions-tight"><button class="b sm" data-a="jtocal" data-id="${lastJournalId}">${esc(tr('toCal'))}</button><button class="b sm" data-a="jtogoal" data-id="${lastJournalId}">${esc(tr('toGoal'))}</button></div></div>`:''}
       </div>
     </div>
     <div class="c">
@@ -201,7 +201,6 @@ function renderJournal(v){
         <div class="pillbar" style="width:100%">
           <div class="sf-actions-tight"><b>${esc(j.d)}</b>${j.tag?`<span class="m">· ${esc(j.tag)}</span>`:''}</div>
           <div class="sf-actions-tight">
-            <button class="b sm" data-a="jtomatrix" data-id="${j.id}">→ Matrix</button>
             <button class="b sm" data-a="jtogoal" data-id="${j.id}">${esc(tr('toGoal'))}</button>
             <button class="b sm" data-a="jtocal" data-id="${j.id}">${esc(tr('toCal'))}</button>
           </div>
