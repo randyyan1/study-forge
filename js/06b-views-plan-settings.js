@@ -257,6 +257,7 @@ function renderSettings(v){
     const mc=window.SFBrain&&SFBrain.milestoneCounts?SFBrain.milestoneCounts():{total:0,byKind:{}};
     const kindRows=Object.entries(mc.byKind||{}).sort((a,b)=>b[1]-a[1]);
     const modCount=(window.SFModules?SFModules.tabs.length+SFModules.models.length+SFModules.problems.length:0);
+    const testOpen=!!(window._sfTestToolsOpen||/[?&]test=1/.test(location.search||''));
     const simRep=window._lastSim10yReport||null;
     const simHtml=simRep?`<div class="sq-tile" style="margin-top:10px">
       <div class="pillbar" style="margin-bottom:6px"><b>${simRep.allPassed?'PASS':'FAIL'} — ${simRep.days.toLocaleString()}-Day Simulation (${esc(simRep.runtimeMs)} ms)</b><span class="m">${simRep.checksPassed}/${simRep.checksTotal} invariants</span></div>
@@ -278,7 +279,6 @@ function renderSettings(v){
       <div class="c sq-card">
         <div class="pillbar" style="margin-bottom:8px">
           <h2>Silent Review &amp; Latency Telemetry</h2>
-          ${testSeedCnt?`<button class="b sm" data-a="cleartestdecks">Remove ${testSeedCnt} Test Cards</button>`:''}
         </div>
         <div class="mgrid m4">
           <div class="mbox"><b>${avgCardSec}</b><span>Avg Card Time</span></div>
@@ -288,18 +288,24 @@ function renderSettings(v){
         </div>
         <div class="m" style="margin-top:6px">Timers remain strictly hidden during active Flashcard Review and feed background scheduling here.</div>
         <h3 style="margin-top:12px">Silent Problem Ratings &amp; Pointers</h3>
-        <div class="m" style="margin-bottom:6px">Active matrix pointers (7-day half-life decay): <b>${ptrs.length}</b> · Expansion hooks: <b>${modCount}</b></div>
+        <div class="m" style="margin-bottom:6px">Active matrix pointers (7-day half-life decay): <b>${ptrs.length}</b> · Saved Q&amp;A: <b>${((S.problems&&S.problems.qaDb)||[]).length}</b> · Expansion hooks: <b>${modCount}</b></div>
         ${Object.entries(pTracks).map(([tk,t])=>`<div class="row" style="padding:5px 0"><div class="row-body"><b>${esc(tk.toUpperCase())}</b></div><span class="m">Tier ${t.lvl||1} · Rating ${t.rating||1050} · ${t.solved||0}/${t.attempted||0} · ${t.avgSec||0}s avg</span></div>`).join('')}
       </div>
       <div class="c sq-card">
         <h2>Background Milestone Ledger (${mc.total})</h2>
         <div class="m" style="margin-bottom:8px">Dynamic unlimited kinds sorted silently — never shown as preprogrammed achievements.</div>
         ${kindRows.length?kindRows.map(([k,n])=>`<div class="row" style="padding:5px 0"><div class="row-body"><b>${esc(k)}</b></div><span class="m">${n}</span></div>`).join(''):'<div class="m">Milestones accumulate automatically as you study, write, finish books, and complete labs.</div>'}
-        <h3 style="margin-top:14px">10-Year Longitudinal Simulator</h3>
-        <div class="sf-actions">
-          <button class="b pri sm" data-a="runsim10y">Run 10-Year (3,650-Day) Simulation</button>
+        <div style="border-top:1px solid var(--bd);margin-top:14px;padding-top:10px">
+          <button class="b sm sq-btn" data-a="togtesttools">${testOpen?'Hide Testing-Only Diagnostics ▴':'TESTING ONLY · Diagnostics &amp; 10-Year Sim ▾'}</button>
+          ${testOpen?`<div class="sq-tile" style="margin-top:8px">
+            <div class="m" style="margin-bottom:8px"><b>[TESTING ONLY]</b> Synthetic 3,650-day stress simulator &amp; seeded test-deck controls. Does not affect real decisions or overwrite your live data.</div>
+            <div class="sf-actions">
+              <button class="b pri sm sq-btn" data-a="runsim10y">Run 10-Year (3,650-Day) Simulation</button>
+              ${testSeedCnt?`<button class="b sm sq-btn" data-a="cleartestdecks">Remove ${testSeedCnt} Test Cards</button>`:''}
+            </div>
+            <div id="sim10yOut">${simHtml}</div>
+          </div>`:''}
         </div>
-        <div id="sim10yOut">${simHtml}</div>
       </div>
     </div>`;
   }else{

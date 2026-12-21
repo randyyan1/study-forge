@@ -120,7 +120,7 @@ window.SFSimulator = (() => {
     let milestoneKinds = 0;
     let remTotal = 0, remDone = 0;
     let totalCards = 0, journals = 0, calEvents = 0, goals = 0, notes = 0, finalNetWorth = 0, pointersKept = 0;
-    let roadmapOk = 0, autoFundCycles = 0, autoFundEq = 0, autoFundOrders = 0;
+    let roadmapOk = 0, autoFundCycles = 0, autoFundEq = 0, autoFundOrders = 0, qaMatrixOk = false;
 
     // Isolated clone assigned to global S strictly during synchronous sim (zero save(), zero API calls)
     const simS = JSON.parse(origSnap);
@@ -155,6 +155,9 @@ window.SFSimulator = (() => {
       S.books = [];
       S.lib = [];
       S.problems.savedConcepts = [];
+      S.problems.qaDb = [
+        { id: 'pqa_sim', ts: Date.now(), d: baseDay, track: 'code', label: 'Code Sandbox', unit: 'Backend, REST APIs & Rate Limiting (roadmap.sh)', prompt: 'allowTokenBucket', q: 'Why clamp tokens at capacity?', a: 'Prevents unbounded burst accumulation across idle periods.' }
+      ];
 
       // Verify roadmap.sh coding units all generate valid runnable tests
       const rmUnits = [
@@ -353,6 +356,10 @@ window.SFSimulator = (() => {
         autoFundEq = SFAutoFund.sleeveEquity();
         autoFundOrders = ((S.finance && S.finance.autoFund && S.finance.autoFund.orderHistory) || []).length;
       }
+      if (window.SFBrain && SFBrain.computeSignals) {
+        const sigCheck = SFBrain.computeSignals();
+        qaMatrixOk = (sigCheck.probQaCount >= 1 && Array.isArray(sigCheck.probQaRecent) && sigCheck.probQaRecent.length >= 1);
+      }
 
       // Evaluate Finance Research & Recommendations after 120 months
       const rec = (window.SFResearch && SFResearch.getRecommendations) ? SFResearch.getRecommendations(S.finance) : { cuts: [], invest: [], papers: [] };
@@ -394,7 +401,7 @@ window.SFSimulator = (() => {
       { name: 'Unlimited dynamic milestones', pass: milestonesCount > 50 && milestoneKinds >= 6, detail: `${milestonesCount} across ${milestoneKinds} kinds` },
       { name: 'Books Trophy Case & Notes Reader', pass: booksDone >= 50 && notes >= 50, detail: `${booksDone} trophies, ${notes} notes` },
       { name: 'Finance 120-mo & Research Recs', pass: finalNetWorth > 0 && recCuts > 0 && recInvest > 0 && recPapers >= 4, detail: `$${Math.round(finalNetWorth).toLocaleString()} NW, ${recPapers} papers` },
-      { name: 'roadmap.sh & Autonomous Fund (120 mo)', pass: roadmapOk === 5 && autoFundCycles >= 115 && autoFundEq > 0, detail: `${roadmapOk}/5 roadmap.sh, ${autoFundCycles} cycles, ${autoFundOrders} orders, $${Math.round(autoFundEq).toLocaleString()} sleeve` },
+      { name: 'roadmap.sh & Autonomous Fund (120 mo)', pass: roadmapOk === 5 && qaMatrixOk && autoFundCycles >= 115 && autoFundEq > 0, detail: `${roadmapOk}/5 roadmap.sh, Q&A→Matrix=${qaMatrixOk ? 'OK' : 'FAIL'}, ${autoFundCycles} cycles, $${Math.round(autoFundEq).toLocaleString()} sleeve` },
       { name: 'Compact localStorage quota (< 5 MB)', pass: compactBytes > 0 && compactBytes < 5 * 1024 * 1024, detail: `${(compactBytes / 1024).toFixed(1)} KB` },
       { name: 'Live state restored cleanly', pass: restoredCleanly, detail: restoredCleanly ? '0 residual mutations' : 'Mismatch detected' }
     ];

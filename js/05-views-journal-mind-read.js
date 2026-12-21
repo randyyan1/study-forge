@@ -1,6 +1,18 @@
 // ==================== MAIN RENDER ROUTER (INPUT-SAFE) ====================
 let _lastRenderKey='';
 function render(preserveAll=false){
+  if(S&&S.sec&&S.sec.lockdown&&S.sec.fullFreeze){
+    const devId=(window.SFSecurity&&SFSecurity.getDeviceId)?SFSecurity.getDeviceId():'—';
+    $('pinRoot').innerHTML=`<div class="overlay"><div class="modal sq-card" style="max-width:460px;border:2px solid #dc2626">
+      <h2 style="margin-top:0;color:#dc2626">HOST LOCKDOWN ACTIVE</h2>
+      <div class="sq-tile" style="margin:10px 0"><b>Reason:</b> ${esc(S.sec.lockdownReason||'Emergency Kill Switch engaged')}</div>
+      <div class="m" style="margin-bottom:8px">Device ID: <code>${esc(devId)}</code><br>All trading relays, vaults, and app access are frozen. Enter your out-of-band <b>Host Recovery Code</b> to unlock.</div>
+      <input id="hostResetIn" type="password" placeholder="Host Recovery Code">
+      ${pinErr?`<div class="m" style="color:#dc2626;margin:4px 0">${esc(pinErr)}</div>`:''}
+      <button class="b pri sq-btn" data-a="secunlockhost">Unlock Host &amp; Clear Lockdown</button>
+    </div></div>`;
+    return;
+  }
   if(locked){
     $('pinRoot').innerHTML=`<div class="overlay"><div class="modal"><img class="logo lg" src="${LOGO}" alt=""><h2 style="text-align:center">Study Forge Locked</h2><div class="m">Enter your 4-digit PIN.</div><input id="pinIn" type="password" inputmode="numeric" maxlength="4" placeholder="••••">${pinErr?`<div class="notice err">${esc(pinErr)}</div>`:''}<button class="b pri" data-a="pinunlock">Unlock</button></div></div>`;
     return;

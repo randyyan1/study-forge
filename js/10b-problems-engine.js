@@ -16,6 +16,9 @@ window.SFProblems = (() => {
   let showSol = false;
   let bgExtrapolateBusy = false;
   let probStartedTs = Date.now();
+  let qaDraft = '';
+  let qaBusy = false;
+  let qaSearch = '';
 
   function ensureState() {
     S.problems = Object.assign({
@@ -27,6 +30,7 @@ window.SFProblems = (() => {
       customQueue: [],
       savedConcepts: [],
       roadmapProgress: {},
+      qaDb: [],
       matrixPointers: [],
       seenIds: [],
       hist: []
@@ -41,6 +45,7 @@ window.SFProblems = (() => {
     if (!Array.isArray(S.problems.customQueue)) S.problems.customQueue = [];
     if (!Array.isArray(S.problems.savedConcepts)) S.problems.savedConcepts = [];
     if (!S.problems.roadmapProgress || typeof S.problems.roadmapProgress !== 'object') S.problems.roadmapProgress = {};
+    if (!Array.isArray(S.problems.qaDb)) S.problems.qaDb = [];
     if (!Array.isArray(S.problems.matrixPointers)) S.problems.matrixPointers = [];
     if (!Array.isArray(S.problems.seenIds)) S.problems.seenIds = [];
     if (!Array.isArray(S.problems.hist)) S.problems.hist = [];
@@ -73,7 +78,93 @@ window.SFProblems = (() => {
     solvedThisProb = false;
     lastResult = null;
     showSol = false;
+    qaDraft = '';
+    qaBusy = false;
     probStartedTs = Date.now();
+  }
+
+  function buildOfflineProblemAnswer(prob, question) {
+    const hints = Array.isArray(prob.hints) ? prob.hints : [];
+    const nextHint = hints[Math.min(hintsShown, Math.max(0, hints.length - 1))] || '';
+    const qLow = String(question || '').toLowerCase();
+    const parts = [`[${prob.unit || 'Problem Tutor'}]`];
+    if (graded && prob.sol && /sol|why|explain|answer|step|show/.test(qLow)) {
+      parts.push(`Worked rationale: ${prob.sol}`);
+    } else if (nextHint) {
+      parts.push(`Step cue: ${nextHint}`);
+    } else {
+      parts.push(`Break the prompt into known inputs, governing equation/rule for ${prob.unit}, and target output units.`);
+    }
+    if (!graded) {
+      parts.push(`Ask again after checking your answer for the full worked derivation. (Saved to Q&A DB → Decision Matrix.)`);
+    }
+    return parts.join(' ');
+  }
+
+  async function askProblemQuestion() {
+    if (!curProb || qaBusy) return;
+    const inp = $('probQaIn');
+    const q = (inp ? inp.value : qaDraft).trim();
+    if (!q) { toast('Type a question first'); return; }
+    qaDraft = q;
+    qaBusy = true;
+    render();
+    let ans = '';
+    const targetProb = curProb;
+    if (typeof hasAI === 'function' && hasAI() && navigator.onLine) {
+      try {
+        const meta = KHAN_TRACKS[targetProb.track] || { label: targetProb.track };
+        const guide = graded
+          ? 'The learner has already attempted this problem; you may walk through the exact solution clearly.'
+          : 'The learner has NOT checked their answer yet; guide them Socratically without spoiling the final answer or option letter.';
+        const prompt = `You are a concise STEM & coding tutor inside Study Forge (${meta.label} · ${targetProb.unit}).
+Problem: ${targetProb.prompt}
+${targetProb.hints && targetProb.hints.length ? 'Hints: ' + targetProb.hints.join(' | ') : ''}
+${graded && targetProb.sol ? 'Solution: ' + targetProb.sol : ''}
+Learner question: "${q}"
+${guide} Reply in under 110 words.`;
+        const r = await askGemini(prompt, { maxOut: 260, bg: false });
+        ans = (r && r.text) ? String(r.text).trim() : '';
+      } catch (_) {}
+    }
+    if (!ans) ans = buildOfflineProblemAnswer(targetProb, q);
+    const P = ensureState();
+    const meta = KHAN_TRACKS[targetProb.track] || { label: targetProb.track };
+    P.qaDb.unshift({
+      id: 'pqa_' + rid(),
+      ts: Date.now(),
+      d: today(),
+      probId: targetProb.id || '',
+      track: targetProb.track,
+      label: meta.label,
+      unit: targetProb.unit || 'General',
+      prompt: targetProb.prompt,
+      q,
+      a: ans
+    });
+    if (P.qaDb.length > 300) P.qaDb = P.qaDb.slice(0, 300);
+    updateMatrixPointer(targetProb.track, targetProb.unit, true);
+    if (window.SFBus) SFBus.emit('problem:question', { track: targetProb.track, unit: targetProb.unit, q });
+    qaDraft = '';
+    qaBusy = false;
+    save();
+    render();
+    setTimeout(() => { const el = $('probQaIn'); if (el) el.focus(); }, 0);
+  }
+
+  function qaToCard(id) {
+    const P = ensureState();
+    const item = P.qaDb.find(x => x.id === id);
+    if (!item) return;
+    const dk = `Problems Q&A · ${item.label || item.track}`;
+    addCard(item.q, `${item.a}\n\n(Problem: ${String(item.prompt || '').slice(0, 140)})`, dk);
+    const c = S.cards[S.cards.length - 1];
+    c.program = 'STEM / Practice';
+    c.course = item.label || item.track;
+    c.unit = item.unit || 'General';
+    save();
+    if (window.SFBus) SFBus.emit('cards:changed', { source: 'problems-qa', count: 1, deck: dk });
+    toast(`Transmitted Q&A to Cards (${dk})`);
   }
 
   // Matrix pointer index: stores lightweight search pointers (track, topic, difficulty) — never clones catalog
@@ -454,7 +545,7 @@ ${tk === 'code'
     const P = ensureState();
     const tk = P.activeTrack;
     const meta = KHAN_TRACKS[tk];
-    const mode = (typeof probMode !== 'undefined' && probMode === 'saved') ? 'saved' : 'practice';
+    const mode = (typeof probMode !== 'undefined' && (probMode === 'saved' || probMode === 'qa')) ? probMode : 'practice';
     const prob = pickNextProblem(false);
 
     const subjectButtons = TRACK_ORDER.map(id => {
@@ -471,6 +562,7 @@ ${tk === 'code'
       <div class="prob-subj-list">
         <button class="b sm models-nav-btn sq-btn${mode === 'practice' ? ' pri' : ''}" data-prob="mode" data-v="practice">Practice</button>
         <button class="b sm models-nav-btn sq-btn${mode === 'saved' ? ' pri' : ''}" data-prob="mode" data-v="saved">Saved Concepts (${P.savedConcepts.length})</button>
+        <button class="b sm models-nav-btn sq-btn${mode === 'qa' ? ' pri' : ''}" data-prob="mode" data-v="qa">Q&amp;A Database (${P.qaDb.length})</button>
       </div>
       <div class="m" style="margin-top:8px"><b>Subjects</b></div>
       <div class="prob-subj-list">${subjectButtons}</div>
@@ -482,6 +574,40 @@ ${tk === 'code'
         <div style="font-size:11.5px;margin-top:3px;line-height:1.45">Matrix pointers (7d half-life) · Saved Concepts ↔ Cards</div>
       </div>
     </aside>`;
+
+    if (mode === 'qa') {
+      const qLow = String(qaSearch || '').trim().toLowerCase();
+      const filtered = P.qaDb.filter(x => {
+        if (!qLow) return true;
+        return `${x.label || ''} ${x.unit || ''} ${x.q || ''} ${x.a || ''} ${x.prompt || ''}`.toLowerCase().includes(qLow);
+      });
+      v.innerHTML = `<div class="prob-shell">
+        ${sidebar}
+        <div class="c sq-card">
+          <div class="pillbar" style="border-bottom:1px solid var(--bd);padding-bottom:8px;margin-bottom:10px">
+            <h2>Problem Q&amp;A Database (${P.qaDb.length})</h2>
+            <button class="b sm sq-btn" data-prob="mode" data-v="practice">← Back to Practice</button>
+          </div>
+          <div class="m" style="margin-bottom:8px">Every question and answer asked in Practice AI Chat is stored here and feeds the Decision Matrix &amp; Nightly Brief.</div>
+          <input id="probQaSearch" placeholder="Search questions, answers, or topics…" value="${esc(qaSearch)}" style="margin-bottom:10px;border-radius:3px">
+          ${filtered.length ? `<div class="prob-sq-grid">${filtered.map(item => `<div class="sq-tile">
+            <div class="pillbar" style="margin-bottom:4px">
+              <b>${esc(item.label || item.track)} · ${esc(item.unit)}</b>
+              <span class="m">${esc(item.d || '')}</span>
+            </div>
+            <div class="m" style="font-size:12px;margin-bottom:6px">${esc(String(item.prompt || '').slice(0, 140))}${String(item.prompt || '').length > 140 ? '…' : ''}</div>
+            <div style="margin-bottom:4px"><b>Q:</b> ${esc(item.q)}</div>
+            <div class="m sf-pre" style="margin-bottom:8px"><b>A:</b> ${esc(item.a)}</div>
+            <div class="sf-actions-tight">
+              <button class="b sm pri sq-btn" data-prob="scpractice" data-track="${esc(item.track)}" data-u="${esc(item.unit)}">Practice Topic</button>
+              <button class="b sm sq-btn" data-prob="qatocard" data-id="${esc(item.id)}">Transmit → Cards</button>
+              <button class="b sm sq-btn" data-prob="qadel" data-id="${esc(item.id)}">Delete</button>
+            </div>
+          </div>`).join('')}</div>` : '<div class="m">No saved Q&amp;A entries yet. Ask any question above Check Answer during Practice.</div>'}
+        </div>
+      </div>`;
+      return;
+    }
 
     if (mode === 'saved') {
       const filtered = P.savedConcepts.filter(x => (!tk || x.track === tk || P.activeUnit === 'all') && (P.activeUnit === 'all' || x.unit === P.activeUnit));
@@ -576,6 +702,23 @@ ${tk === 'code'
         <div class="q" style="font-size:18px;line-height:1.5">${esc(prob.prompt)}</div>
         ${answerHtml}
         ${hintItems.map((h, i) => `<div class="prob-hint" style="border-radius:2px"><b>Hint ${i + 1}:</b> ${esc(h)}</div>`).join('')}
+        ${(() => {
+          const curQaList = (P.qaDb || []).filter(x => x.prompt === prob.prompt).slice().reverse();
+          return `<div class="sq-tile" style="margin-top:12px">
+            <div class="pillbar" style="margin-bottom:6px">
+              <b>Problem AI Chat</b>
+              <span class="m">${curQaList.length} on this problem · ${P.qaDb.length} saved to Matrix DB</span>
+            </div>
+            ${curQaList.length ? `<div class="sf-scroll-q" style="max-height:170px;margin-bottom:8px">${curQaList.map(item => `<div style="padding:5px 0;border-bottom:1px solid var(--bd)">
+              <div style="font-size:13.5px"><b>Q:</b> ${esc(item.q)}</div>
+              <div class="m sf-pre" style="font-size:13px;margin-top:2px"><b>A:</b> ${esc(item.a)}</div>
+            </div>`).join('')}</div>` : ''}
+            <div class="sf-inline-pair">
+              <input id="probQaIn" placeholder="Ask a question about this problem, formula, or step…" value="${esc(qaDraft)}" style="margin:0;border-radius:3px"${qaBusy ? ' disabled' : ''}>
+              <button class="b sm pri sq-btn" style="margin:0;flex-shrink:0" data-prob="askai"${qaBusy ? ' disabled' : ''}>${qaBusy ? 'Thinking…' : 'Ask AI'}</button>
+            </div>
+          </div>`;
+        })()}
         <div class="pillbar" style="margin-top:14px">
           <div class="sf-actions-tight">
             ${prob.type === 'code'
@@ -616,7 +759,9 @@ ${tk === 'code'
       pointers: (P.matrixPointers || []).slice(-10),
       levels: TRACK_ORDER.reduce((o, tk) => { o[tk] = P.tracks[tk].lvl; return o; }, {}),
       ratings: TRACK_ORDER.reduce((o, tk) => { o[tk] = P.tracks[tk].rating; return o; }, {}),
-      summary: `${done}/${goal} solved today${weak.length ? ` · Focus: ${weak[0].label} (${weak[0].unit})` : ''}`
+      summary: `${done}/${goal} solved today${weak.length ? ` · Focus: ${weak[0].label} (${weak[0].unit})` : ''}`,
+      qaCount: P.qaDb.length,
+      recentQa: P.qaDb.slice(0, 6).map(x => ({ track: x.track, label: x.label, unit: x.unit, q: x.q }))
     };
   }
 
@@ -683,7 +828,15 @@ ${tk === 'code'
     } else if (act === 'saveconcept') {
       saveConcept();
     } else if (act === 'mode') {
-      if (typeof probMode !== 'undefined') probMode = btn.dataset.v === 'saved' ? 'saved' : 'practice';
+      if (typeof probMode !== 'undefined') probMode = (btn.dataset.v === 'saved' || btn.dataset.v === 'qa') ? btn.dataset.v : 'practice';
+      render();
+    } else if (act === 'askai') {
+      askProblemQuestion();
+    } else if (act === 'qatocard') {
+      qaToCard(btn.dataset.id);
+    } else if (act === 'qadel') {
+      P.qaDb = P.qaDb.filter(x => x.id !== btn.dataset.id);
+      save();
       render();
     } else if (act === 'concepttocard') {
       conceptToCard(btn.dataset.id);
@@ -709,10 +862,17 @@ ${tk === 'code'
   document.addEventListener('input', e => {
     if (e.target.id === 'probNumIn') numVal = e.target.value;
     else if (e.target.id === 'probCodeEd') codeDraft = e.target.value;
+    else if (e.target.id === 'probQaIn') qaDraft = e.target.value;
+    else if (e.target.id === 'probQaSearch') { qaSearch = e.target.value; render(true); }
   });
 
   document.addEventListener('keydown', e => {
     if (sec !== 'study' || sub !== 'problems') return;
+    if (e.target.id === 'probQaIn' && e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      askProblemQuestion();
+      return;
+    }
     if (e.target.id === 'probCodeEd') {
       if (e.key === 'Tab') {
         e.preventDefault();

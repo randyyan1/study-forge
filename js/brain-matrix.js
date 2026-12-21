@@ -384,6 +384,8 @@ window.SFBrain = (() => {
       probRemaining: probSum.remaining,
       probWeak: probSum.weak,
       probSummary: probSum.summary,
+      probQaCount: (S.problems && Array.isArray(S.problems.qaDb)) ? S.problems.qaDb.length : 0,
+      probQaRecent: (S.problems && Array.isArray(S.problems.qaDb)) ? S.problems.qaDb.slice(0, 8) : [],
       courseGaps,
       stalledGoals,
       pinnedDue,
@@ -509,9 +511,22 @@ window.SFBrain = (() => {
         auto: true,
         source: 'Problems ↔ Brain',
         title: `Remediate ${pw.label}: ${pw.unit}`,
-        detail: `Level ${pw.lvl} adaptive Khan practice to clear weak unit`,
+        detail: `Adaptive practice to clear weak unit`,
         cta: 'Practice',
         action: { type: 'problemPractice', track: pw.track, unit: pw.unit }
+      });
+    }
+
+    if (sig.probQaRecent && sig.probQaRecent.length) {
+      const qa0 = sig.probQaRecent[0];
+      quads.schedule.push({
+        id: 'auto-prob-qa',
+        auto: true,
+        source: 'Problems Q&A ↔ Matrix',
+        title: `Reinforce ${qa0.unit} (${sig.probQaCount} Q&A logged)`,
+        detail: `Recent question: "${String(qa0.q || '').slice(0, 68)}"`,
+        cta: 'Practice Topic',
+        action: { type: 'problemPractice', track: qa0.track, unit: qa0.unit }
       });
     }
 
@@ -769,6 +784,7 @@ window.SFBrain = (() => {
         weakWords: (S.words || []).filter(w => w.lvl <= 2).slice(0, 15).map(w => ({ w: w.word, lang: w.lang }))
       },
       problemPractice: (window.SFProblems && SFProblems.getSummary) ? SFProblems.getSummary() : null,
+      problemQaDatabase: ((S.problems && S.problems.qaDb) || []).slice(0, 8).map(x => ({ track: x.track, unit: x.unit, q: x.q, a: String(x.a || '').slice(0, 140) })),
       matrixPointers: (S.problems && Array.isArray(S.problems.matrixPointers)) ? S.problems.matrixPointers.slice(-10) : [],
       deliberateRecord: (S.mind.wins || []).slice(-5).map(w => ({ d: w.d, txt: w.txt })),
       milestonesReached: Object.keys(S.mind.badges || {})

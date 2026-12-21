@@ -1,9 +1,9 @@
 // ==================== SECURITY FRAMEWORK & AUTONOMOUS SELECTIVE FUND INFRASTRUCTURE ====================
 // 1) SFSecurity: Salted PBKDF2-SHA256 (210k), AES-256-GCM in-memory session Vault, HMAC-SHA256 order signing,
 //    tamper-evident SHA-256 hash-chained audit ledger, and live browser security posture scanner.
-// 2) SFAutoFund: Pluggable broker/funding adapters (Wealthsimple Read-Only via SnapTrade, IBKR Canada,
-//    Questrade, OANDA/Alpaca, Paper Sandbox), non-custodial Interac -> broker deposit ledger, drift rebalancing,
-//    and hard circuit breakers (kill switch, emergency-reserve floor, order/daily caps, max drawdown halt).
+// 2) SFAutoFund: Interactive Brokers Canada (IBKR) rollout infrastructure (Phase 1 Paper Twin -> Phase 2 Approved Relay -> Phase 3 Capped Daemon),
+//    non-custodial EFT/Bill-Pay -> IBKR deposit ledger, drift rebalancing,
+//    and hard circuit breakers (dual kill switch, host recovery lockdown, emergency-reserve floor, order/daily caps, max drawdown halt).
 
 window.SFSecurity = (() => {
   const PBKDF2_ITERS = 210000;
@@ -56,12 +56,111 @@ window.SFSecurity = (() => {
       autoLockMin: 15,
       vault: null,
       auditChain: [],
-      auditAnchor: 'GENESIS'
+      auditAnchor: 'GENESIS',
+      lockdown: false,
+      fullFreeze: false,
+      lockdownReason: '',
+      resetHash: '',
+      resetSalt: ''
     }, S.sec || {});
     if (!Array.isArray(S.sec.auditChain)) S.sec.auditChain = [];
     if (!S.sec.auditAnchor) S.sec.auditAnchor = 'GENESIS';
     S.sec.autoLockMin = Math.max(1, Math.min(120, +S.sec.autoLockMin || 15));
     return S.sec;
+  }
+
+  function getDeviceId() {
+    try {
+      let id = localStorage.getItem('sf-devid') || '';
+      if (!id) {
+        id = 'dev_' + rid() + rid().slice(0, 4);
+        localStorage.setItem('sf-devid', id);
+      }
+      return id;
+    } catch (_) {
+      return 'dev_ephemeral';
+    }
+  }
+
+  async function setHostResetCode(code) {
+    const clean = String(code || '').trim();
+    if (clean.length < 6) throw new Error('Host Recovery Code must be at least 6 characters.');
+    const secSt = ensureSecState();
+    const res = await hashPinPBKDF2(clean);
+    secSt.resetSalt = res.salt;
+    secSt.resetHash = res.hash;
+    await appendAudit('sec:reset_code_set', 'Configured out-of-band Host Recovery Code (PBKDF2-SHA256 210k)');
+    save();
+    return true;
+  }
+
+  async function engageEmergencyKillSwitch(source = 'Manual', reason = 'Emergency Kill Switch engaged', { fullFreeze = false, wipeSecrets = false } = {}) {
+    const secSt = ensureSecState();
+    secSt.lockdown = true;
+    secSt.fullFreeze = !!fullFreeze;
+    secSt.lockdownReason = `[${source}] ${reason}`;
+    if (S.finance && S.finance.autoFund) {
+      S.finance.autoFund.killSwitch = true;
+    }
+    lockVault();
+    if (wipeSecrets) {
+      try {
+        localStorage.removeItem('sf-gpw');
+        const rawAi = localStorage.getItem('sf-ai');
+        if (rawAi) {
+          const parsed = JSON.parse(rawAi);
+          if (parsed && parsed.key) { parsed.key = ''; localStorage.setItem('sf-ai', JSON.stringify(parsed)); }
+        }
+        if (typeof cfg === 'object' && cfg) cfg.key = '';
+      } catch (_) {}
+    }
+    await appendAudit('sec:emergency_kill', `${secSt.lockdownReason}${fullFreeze ? ' [FULL_FREEZE]' : ''}${wipeSecrets ? ' [KEYS_WIPED]' : ''}`);
+    save();
+    return { lockdown: true, fullFreeze: !!fullFreeze, wipeSecrets: !!wipeSecrets };
+  }
+
+  async function disengageLockdown(code) {
+    const secSt = ensureSecState();
+    if (secSt.resetHash && secSt.resetSalt) {
+      const check = await hashPinPBKDF2(String(code || '').trim(), secSt.resetSalt);
+      if (!constantTimeHexEqual(check.hash, secSt.resetHash)) {
+        await appendAudit('sec:unlock_denied', 'Invalid Host Recovery Code attempt');
+        save();
+        return { ok: false, msg: 'Invalid Host Recovery Code. Lockdown remains active.' };
+      }
+    }
+    secSt.lockdown = false;
+    secSt.fullFreeze = false;
+    secSt.lockdownReason = '';
+    if (S.finance && S.finance.autoFund) S.finance.autoFund.killSwitch = false;
+    await appendAudit('sec:lockdown_cleared', 'Host lockdown and Kill Switch cleared via recovery authorization');
+    save();
+    return { ok: true, msg: 'Host lockdown cleared and Kill Switch disengaged.' };
+  }
+
+  function applyRemoteSyncSecurityFlags(res) {
+    if (!res || typeof res !== 'object') return false;
+    const hit = !!(res.killSwitch || res.lockdown || res.err === 'KILL_SWITCH' || res.err === 'DEVICE_REVOKED');
+    if (!hit) return false;
+    const fullFreeze = !!(res.fullFreeze || res.err === 'DEVICE_REVOKED');
+    const wipeSecrets = !!(res.wipeSecrets || res.err === 'DEVICE_REVOKED');
+    engageEmergencyKillSwitch('Apps Script Remote', res.reason || res.err || 'Remote Kill Switch active', { fullFreeze, wipeSecrets });
+    if (typeof render === 'function') setTimeout(() => render(), 0);
+    return true;
+  }
+
+  function getAppsScriptKillSwitchSnippet() {
+    return `// Paste into Google Apps Script (Code.gs) — Script Properties required:
+// SF_TOKEN, SF_PANIC_KEY, SF_KILL_SWITCH ("0"|"1"), SF_FULL_FREEZE ("0"|"1"), SF_REVOKED_DEVICES ("dev_a,dev_b")
+function doGet(e) {
+  var p = PropertiesService.getScriptProperties();
+  if (e && e.parameter && e.parameter.panic && e.parameter.panic === p.getProperty('SF_PANIC_KEY')) {
+    p.setProperty('SF_KILL_SWITCH', '1');
+    p.setProperty('SF_FULL_FREEZE', '1');
+    return ContentService.createTextOutput(JSON.stringify({ ok: true, killSwitch: true, fullFreeze: true, ts: new Date().toISOString() })).setMimeType(ContentService.MimeType.JSON);
+  }
+  return ContentService.createTextOutput(JSON.stringify({ ok: true, killSwitch: p.getProperty('SF_KILL_SWITCH') === '1', fullFreeze: p.getProperty('SF_FULL_FREEZE') === '1' })).setMimeType(ContentService.MimeType.JSON);
+}`;
   }
 
   async function sha256Hex(str) {
@@ -341,14 +440,12 @@ window.SFSecurity = (() => {
         fix: 'Prefer Web Worker isolation over main-thread eval/new Function.'
       },
       {
-        severity: broker === 'paper' || broker === 'wealthsimple_ro' ? 'ok' : 'med',
-        title: 'Broker Execution & Custody Separation',
+        severity: broker === 'paper' ? 'ok' : 'med',
+        title: 'Broker Execution & Custody Separation (IBKR Canada)',
         detail: broker === 'paper'
-          ? 'Paper Sandbox active — zero real capital exposed.'
-          : broker === 'wealthsimple_ro'
-            ? 'Wealthsimple is configured read-only (no public trading API). Manual order tickets only.'
-            : `External broker adapter "${broker}" selected. Never store withdrawal-enabled keys inside a browser app.`,
-        fix: 'Run live trading bots on a dedicated headless VPS / server relay with trade-only API keys, IP allowlisting, and hardware 2FA.'
+          ? 'IBKR Paper Twin Sandbox active — zero real capital exposed.'
+          : 'Interactive Brokers Canada Live Relay selected. Never store IBKR credentials or withdrawal-enabled keys inside a browser app.',
+        fix: 'Run IBKR Client Portal Gateway on a dedicated headless VPS with trade-only credentials, IP allowlisting, and hardware 2FA.'
       },
       {
         severity: secSt.vault ? 'ok' : 'med',
@@ -380,7 +477,13 @@ window.SFSecurity = (() => {
     appendAudit,
     verifyAuditChain,
     signOrderEnvelope,
-    auditCurrentSetup
+    auditCurrentSetup,
+    getDeviceId,
+    setHostResetCode,
+    engageEmergencyKillSwitch,
+    disengageLockdown,
+    applyRemoteSyncSecurityFlags,
+    getAppsScriptKillSwitchSnippet
   };
 })();
 
@@ -388,43 +491,19 @@ window.SFAutoFund = (() => {
   const BROKERS = Object.freeze({
     paper: {
       id: 'paper',
-      name: 'Paper Sandbox (Local Deterministic)',
-      assets: 'Equities, ETFs, Forex',
+      name: 'IBKR Paper Twin Sandbox (DU-Account Sim)',
+      assets: 'CAD/USD Stocks, ETFs, Options, Spot Forex',
       tradeApi: true,
       custody: 'Simulated (Zero Real Capital)',
-      note: 'Zero real money at risk. Full strategy, drift rebalancing, and circuit-breaker testing.'
+      note: 'Zero real money at risk. Mirrors Interactive Brokers Canada sleeve logic, drift rebalancing, and hard circuit breakers.'
     },
     ibkr: {
       id: 'ibkr',
-      name: 'Interactive Brokers Canada (IBKR REST / Gateway)',
+      name: 'Interactive Brokers Canada (Live Selective Sleeve Relay)',
       assets: 'CAD/USD Stocks, ETFs, Options, Spot Forex',
       tradeApi: true,
       custody: 'CIRO / CIPF Regulated Broker',
-      note: 'Recommended production API for Canadian autonomous Equities + Forex via headless VPS relay.'
-    },
-    questrade: {
-      id: 'questrade',
-      name: 'Questrade (OAuth2 REST Relay)',
-      assets: 'CAD/USD Stocks & ETFs (TFSA / RRSP / Margin)',
-      tradeApi: true,
-      custody: 'CIRO / CIPF Regulated Broker',
-      note: 'Official Canadian retail API; fund directly via Interac / Online Bill Pay (non-custodial).'
-    },
-    oanda_alpaca: {
-      id: 'oanda_alpaca',
-      name: 'OANDA (Forex) / Alpaca (Equities) Relay',
-      assets: 'Spot Forex Pairs & US Equities',
-      tradeApi: true,
-      custody: 'Regulated Broker API',
-      note: 'Clean REST + Paper/Live key separation with trade-only permissions and IP allowlisting.'
-    },
-    wealthsimple_ro: {
-      id: 'wealthsimple_ro',
-      name: 'Wealthsimple (SnapTrade Read-Only)',
-      assets: 'CAD/USD Stocks & ETFs',
-      tradeApi: false,
-      custody: 'CIRO / CIPF Regulated Broker',
-      note: 'Wealthsimple has NO public trading API. Read-only balance sync only; generates manual order tickets.'
+      note: 'Recommended production path: browser sends HMAC-signed intent to a headless VPS running IBKR Client Portal Gateway / IB Gateway.'
     }
   });
 
@@ -441,6 +520,8 @@ window.SFAutoFund = (() => {
       enabled: false,
       killSwitch: false,
       broker: 'paper',
+      rolloutPhase: 1,
+      ibkrAccount: 'DU0000000',
       mode: 'approval', // 'approval' | 'auto_paper' | 'relay'
       relayUrl: '',
       fundCapital: 2500,
@@ -460,6 +541,9 @@ window.SFAutoFund = (() => {
     };
     const af = Object.assign(def, S.finance.autoFund || {});
     if (!BROKERS[af.broker]) af.broker = 'paper';
+    if (![1, 2, 3].includes(+af.rolloutPhase)) af.rolloutPhase = 1;
+    af.rolloutPhase = +af.rolloutPhase;
+    af.ibkrAccount = String(af.ibkrAccount || 'DU0000000');
     if (!['approval', 'auto_paper', 'relay'].includes(af.mode)) af.mode = 'approval';
     af.paperCash = Number.isFinite(+af.paperCash) ? +af.paperCash : 2500;
     af.fundCapital = Number.isFinite(+af.fundCapital) ? +af.fundCapital : 2500;
@@ -650,8 +734,8 @@ window.SFAutoFund = (() => {
     if (!broker.tradeApi) {
       order.status = 'TICKET_CONFIRMED_MANUAL';
       af.orderHistory.push(order);
-      if (window.SFSecurity) await SFSecurity.appendAudit('fund:ticket_logged', `Manual Wealthsimple ticket confirmed: ${order.side} ${order.ticker} $${order.estAmount}`);
-      return { ok: true, msg: `Logged manual ticket for ${order.ticker}. Execute in Wealthsimple app.` };
+      if (window.SFSecurity) await SFSecurity.appendAudit('fund:ticket_logged', `Manual IBKR ticket confirmed: ${order.side} ${order.ticker} $${order.estAmount}`);
+      return { ok: true, msg: `Logged manual ticket for ${order.ticker}. Execute in IBKR Client Portal.` };
     }
     // If relay secret is sealed in Vault and mode === 'relay', sign HMAC-SHA256 envelope
     if (af.mode === 'relay' && window.SFSecurity && SFSecurity.isVaultUnlocked()) {

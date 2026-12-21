@@ -742,11 +742,50 @@ const ACTIONS={
     render();
   },
   finresearch:async()=>{if(!window.SFResearch)return;S.finance=S.finance||{holdings:[]};try{const r=await SFResearch.researchInvestments(S.finance.holdings||[]);S.finance.researchNote=r.text;save();render()}catch(e){toast(e.message||'Research failed');render()}},
+  // Testing-Only toggle, IBKR Rollout & Emergency Kill Switch / Phone-Breach Lockdown
+  togtesttools:()=>{window._sfTestToolsOpen=!window._sfTestToolsOpen;render()},
+  afphase:t=>{
+    if(!window.SFAutoFund)return;
+    const af=SFAutoFund.ensureFundState();
+    const p=Math.max(1,Math.min(3,+t.dataset.v||1));
+    af.rolloutPhase=p;
+    if(p===1){af.broker='paper';af.mode='auto_paper'}
+    else if(p===2){af.broker='ibkr';af.mode='approval'}
+    else{af.broker='ibkr';af.mode='relay'}
+    if(window.SFSecurity)SFSecurity.appendAudit('fund:phase_set',`Rollout Phase ${p} (broker=${af.broker} mode=${af.mode})`);
+    save();toast(`IBKR Rollout set to Phase ${p}`);render();
+  },
+  secpanic:async()=>{
+    if(!window.SFSecurity)return;
+    await SFSecurity.engageEmergencyKillSwitch('Local PANIC Button','User triggered full host freeze & secret wipe',{fullFreeze:true,wipeSecrets:true});
+    toast('PANIC: Website frozen, Kill Switch engaged, keys wiped');
+    render();
+  },
+  secsetreset:async()=>{
+    if(!window.SFSecurity)return;
+    try{
+      await SFSecurity.setHostResetCode(val('hostResetSet'));
+      toast('Host Recovery Code saved (PBKDF2-SHA256 210k)');render();
+    }catch(e){toast(e.message||'Could not save recovery code')}
+  },
+  secunlockhost:async()=>{
+    if(!window.SFSecurity)return;
+    const res=await SFSecurity.disengageLockdown(val('hostResetIn'));
+    if(!res.ok){pinErr=res.msg||'Invalid Host Recovery Code';toast(pinErr);render();return}
+    pinErr='';toast(res.msg||'Host lockdown cleared');render();
+  },
+  copygskill:()=>{
+    if(!window.SFSecurity||!SFSecurity.getAppsScriptKillSwitchSnippet)return;
+    const code=SFSecurity.getAppsScriptKillSwitchSnippet();
+    try{navigator.clipboard.writeText(code);toast('Copied Apps Script Kill-Switch Code.gs')}
+    catch(_){toast('Snippet ready in desktop/apps-script-killswitch.gs')}
+  },
   // Autonomous Selective Fund & Security Framework actions
   afsave:()=>{
     if(!window.SFAutoFund)return;
     const af=SFAutoFund.ensureFundState();
     if($('afBroker'))af.broker=val('afBroker')||'paper';
+    if($('afAcct'))af.ibkrAccount=val('afAcct').trim()||'DU0000000';
     if($('afMode'))af.mode=val('afMode')||'approval';
     if($('afRelay'))af.relayUrl=val('afRelay').trim();
     if($('afMaxOrd'))af.maxOrderAmt=Math.max(10,+val('afMaxOrd')||500);
@@ -1039,7 +1078,15 @@ document.addEventListener('mousemove',e=>{
 // Change event delegation
 document.addEventListener('change',async e=>{
   const id=e.target.id;
-  if(id=='themeSel'){themeMode=e.target.value;try{localStorage.setItem('sf-theme',themeMode)}catch(x){}applyTheme()}
+  if(id=='afBroker'||id=='afMode'){
+    if(window.SFAutoFund){
+      const af=SFAutoFund.ensureFundState();
+      if(id=='afBroker')af.broker=e.target.value||'paper';
+      if(id=='afMode')af.mode=e.target.value||'approval';
+      save();render();
+    }
+  }
+  else if(id=='themeSel'){themeMode=e.target.value;try{localStorage.setItem('sf-theme',themeMode)}catch(x){}applyTheme()}
   else if(id=='fontSel'){appFont=e.target.value;try{localStorage.setItem('sf-font',appFont)}catch(x){}applyFont()}
   else if(id=='impFile'&&e.target.files[0]){
     const file=e.target.files[0];

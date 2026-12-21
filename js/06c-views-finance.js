@@ -96,30 +96,49 @@ function renderFinance(v){
     const sevLabel=s=>s==='high'?'[HIGH RISK]':s==='med'?'[REVIEW]':'[OK]';
     const sevCol=s=>s==='high'?'var(--err-fg,#dc2626)':s==='med'?'var(--warn-fg,#b45309)':'var(--ok-fg,#15803d)';
 
+    const devId=secMod&&secMod.getDeviceId?secMod.getDeviceId():'—';
+    const hasReset=!!(S.sec&&S.sec.resetHash);
+    const inLockdown=!!(S.sec&&S.sec.lockdown);
+    const phase=af.rolloutPhase||1;
     const autoKpi=`<div class="mgrid m4">
       <div class="mbox"><b>$${guard.equity.toFixed(0)}</b><span>Sleeve Equity</span></div>
       <div class="mbox"><b>$${af.paperCash.toFixed(0)}</b><span>Uninvested Sleeve Cash</span></div>
       <div class="mbox"><b>${guard.drawdownPct.toFixed(1)}%</b><span>Drawdown vs HWM</span></div>
-      <div class="mbox"><b>${guard.ok?'ACTIVE':'HALTED'}</b><span>Guardrail Status</span></div>
+      <div class="mbox"><b>${guard.ok&&!inLockdown?'ACTIVE':'HALTED'}</b><span>Guardrail Status</span></div>
     </div>`;
 
     v.innerHTML=`<div class="sf-wide-panel">${autoKpi}${tabsBar}
+      <div class="c sq-card" style="margin-bottom:12px">
+        <div class="pillbar" style="margin-bottom:6px">
+          <b>Interactive Brokers Canada — 3-Phase Rollout</b>
+          <span class="m">Current: <b>Phase ${phase}</b></span>
+        </div>
+        <div class="grid-3 sf-gap-6">
+          <button class="b sm sq-btn${phase===1?' pri':''}" style="margin:0;text-align:left" data-a="afphase" data-v="1"><b>1. IBKR Paper Twin</b><div style="font-size:11.5px;opacity:.85">DU-Account sim · zero real money</div></button>
+          <button class="b sm sq-btn${phase===2?' pri':''}" style="margin:0;text-align:left" data-a="afphase" data-v="2"><b>2. Human-Approved Relay</b><div style="font-size:11.5px;opacity:.85">HMAC orders · manual approve</div></button>
+          <button class="b sm sq-btn${phase===3?' pri':''}" style="margin:0;text-align:left" data-a="afphase" data-v="3"><b>3. Capped Auto Daemon</b><div style="font-size:11.5px;opacity:.85">Headless VPS · hard risk caps</div></button>
+        </div>
+      </div>
+
       <div class="grid-2">
         <div class="c sq-card">
           <div class="pillbar" style="margin-bottom:8px">
-            <h2>Execution Infrastructure &amp; Funding Rail</h2>
+            <h2>IBKR Canada Infrastructure &amp; Funding Rail</h2>
             <button class="b sm sq-btn${af.killSwitch?' pri':''}" data-a="afkill">${af.killSwitch?'Disengage Kill Switch':'KILL SWITCH'}</button>
           </div>
-          <label class="m"><b>Broker / Execution Adapter</b>
+          <label class="m"><b>IBKR Execution Target</b>
             <select id="afBroker">
               ${Object.values(brokers).map(b=>`<option value="${esc(b.id)}"${af.broker===b.id?' selected':''}>${esc(b.name)}</option>`).join('')}
             </select>
           </label>
           <div class="sq-tile" style="margin:6px 0 10px">
-            <div class="m"><b>Assets:</b> ${esc(bInfo.assets)} · <b>Custody:</b> ${esc(bInfo.custody)} · <b>Trade API:</b> ${bInfo.tradeApi?'Yes':'Read-Only (Manual Tickets)'}</div>
+            <div class="m"><b>Assets:</b> ${esc(bInfo.assets)} · <b>Custody:</b> ${esc(bInfo.custody)} · <b>Trade API:</b> Yes (IBKR Gateway / Client Portal)</div>
             <div class="m" style="margin-top:4px">${esc(bInfo.note)}</div>
           </div>
           <div class="grid-2 sf-gap-6">
+            <label class="m"><b>IBKR Account ID</b>
+              <input id="afAcct" placeholder="DU1234567 or U1234567" value="${esc(af.ibkrAccount||'DU0000000')}">
+            </label>
             <label class="m"><b>Execution Mode</b>
               <select id="afMode">
                 <option value="approval"${af.mode==='approval'?' selected':''}>Human Approval (Recommended)</option>
@@ -127,16 +146,16 @@ function renderFinance(v){
                 <option value="relay"${af.mode==='relay'?' selected':''}>Signed VPS Relay (HMAC)</option>
               </select>
             </label>
-            <label class="m"><b>Relay Endpoint (optional)</b>
-              <input id="afRelay" placeholder="https://relay.yourdomain.ca/orders" value="${esc(af.relayUrl||'')}">
-            </label>
           </div>
+          <label class="m"><b>Headless IBKR Relay Endpoint (VPS URL)</b>
+            <input id="afRelay" placeholder="https://relay.yourdomain.ca/ibkr/orders" value="${esc(af.relayUrl||'')}">
+          </label>
           <div style="border-top:1px solid var(--bd);margin:10px 0 8px;padding-top:10px">
-            <h3 style="margin:0 0 6px">Non-Custodial Interac / EFT → Broker Deposit Ledger</h3>
-            <div class="m" style="margin-bottom:6px">Funds should travel directly from your bank to a CIRO/CIPF-regulated broker via Interac e-Transfer or Bill Pay — Study Forge never holds real-money custody.</div>
+            <h3 style="margin:0 0 6px">Non-Custodial EFT / Bill-Pay → IBKR Deposit Ledger</h3>
+            <div class="m" style="margin-bottom:6px">Transfer CAD directly from your bank to <b>Interactive Brokers Canada</b> (Bill Payment / EFT). Logging it here updates your sleeve target allocation — Study Forge never holds real cash.</div>
             <div class="grid-3 sf-gap-6">
               <input id="afDepAmt" type="number" step="10" placeholder="Amount ($)" style="margin:0">
-              <input id="afDepRef" placeholder="Bank / Broker Ref" style="margin:0">
+              <input id="afDepRef" placeholder="IBKR Transfer Ref" style="margin:0">
               <button class="b sm pri sq-btn" style="margin:0" data-a="afdeposit">+ Log Deposit</button>
             </div>
             ${af.fundingTransfers.length?`<div class="sf-scroll-q" style="max-height:110px;margin-top:8px">${af.fundingTransfers.slice(-5).reverse().map(d=>`<div class="row" style="padding:4px 0"><div class="row-body"><b>$${Number(d.amount).toFixed(2)}</b> <span class="m">· ${esc(d.method)} · ${esc(d.brokerRef)}</span></div><span class="m">${esc(d.d)}</span></div>`).join('')}</div>`:''}
@@ -242,6 +261,28 @@ function renderFinance(v){
             ${chainCheck?`<div class="m" style="margin-bottom:6px">Chain status: <b>${chainCheck.valid?'VALID':'TAMPERED'}</b> · ${chainCheck.count} link(s) · Head <code>${esc(String(chainCheck.headHash||'').slice(0,12))}</code></div>`:''}
             <div class="sf-scroll-q" style="max-height:110px">
               ${auditChain.slice(-6).reverse().map(e=>`<div class="m" style="padding:3px 0;border-bottom:1px solid var(--bd)"><b>${esc(e.action)}</b> — ${esc(e.detail)} <span style="opacity:.7">(${esc(String(e.hash||'').slice(0,8))})</span></div>`).join('')||'<div class="m">Audit entries appear automatically on security and fund actions.</div>'}
+            </div>
+          </div>
+          <div style="border-top:1px solid var(--bd);margin-top:12px;padding-top:10px">
+            <div class="pillbar" style="margin-bottom:6px">
+              <h3>Emergency Kill Switch &amp; Phone-Breach Defense</h3>
+              <span class="m">${inLockdown?'LOCKED DOWN':hasReset?'Recovery Code Armed':'No Recovery Code'}</span>
+            </div>
+            <div class="m" style="margin-bottom:8px">Device ID: <code>${esc(devId)}</code> · Asymmetric 1-way latch: any device or Apps Script <code>?panic=</code> link can trigger lockdown, while <b>only</b> your out-of-band Host Recovery Code clears it.</div>
+            ${inLockdown?`<div class="sq-tile" style="border-left:3px solid #dc2626;margin-bottom:8px">
+              <div><b>Lockdown Active:</b> ${esc(S.sec.lockdownReason||'Kill Switch engaged')}</div>
+              <div class="sf-inline-pair" style="margin-top:6px">
+                <input id="hostResetIn" type="password" placeholder="Enter Host Recovery Code to clear" style="margin:0">
+                <button class="b pri sm sq-btn" style="margin:0" data-a="secunlockhost">Clear Lockdown</button>
+              </div>
+            </div>`:''}
+            <div class="sf-inline-pair" style="margin-bottom:8px">
+              <input id="hostResetSet" type="password" placeholder="Set out-of-band Host Recovery Code (6+ chars)" style="margin:0">
+              <button class="b sm sq-btn" style="margin:0" data-a="secsetreset">Set Recovery Code</button>
+            </div>
+            <div class="sf-actions">
+              <button class="b sm sq-btn" style="border-color:#dc2626;color:#dc2626" data-a="secpanic">PANIC: Freeze Website &amp; Wipe Keys</button>
+              <button class="b sm sq-btn" data-a="copygskill">Copy Apps Script Kill-Switch Code.gs</button>
             </div>
           </div>
         </div>

@@ -167,11 +167,13 @@ function merge(a,b){
   m.problems.daily=MMax(np.daily,op.daily);
   m.problems.customQueue=U(np.customQueue,op.customQueue);
   m.problems.savedConcepts=U(np.savedConcepts,op.savedConcepts);
+  m.problems.qaDb=U(np.qaDb,op.qaDb).slice(0,300);
   m.problems.roadmapProgress=Object.assign({},op.roadmapProgress||{},np.roadmapProgress||{});
   if(o.sec||m.sec){
     const os=o.sec||{}, ms=m.sec||{};
     m.sec=Object.assign({},os,ms);
     if(!ms.vault&&os.vault)m.sec.vault=os.vault;
+    if(os.lockdown&&!ms.lockdown){m.sec.lockdown=true;m.sec.fullFreeze=!!os.fullFreeze;m.sec.lockdownReason=os.lockdownReason||ms.lockdownReason||''}
     m.sec.auditChain=U(ms.auditChain,os.auditChain).slice(-250);
   }
   m.problems.seenIds=[...new Set((np.seenIds||[]).concat(op.seenIds||[]))].slice(-120);
@@ -206,11 +208,12 @@ function merge(a,b){
 }
 
 async function rl(put,digest){
-  const payload={k:stk()};
+  const payload={k:stk(),dev:(window.SFSecurity&&SFSecurity.getDeviceId)?SFSecurity.getDeviceId():''};
   if(put)payload.put=put;
   if(digest)payload.digest=digest;
   const r=await fetch(surl(),{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(payload)});
   const j=await r.json();
+  if(window.SFSecurity&&SFSecurity.applyRemoteSyncSecurityFlags)SFSecurity.applyRemoteSyncSecurityFlags(j);
   if(j.err)throw new Error(j.err);
   return j;
 }

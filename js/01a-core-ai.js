@@ -43,7 +43,7 @@ function normState(){
   },S.tts||{});
   if(!S.tts._v6BrowserDefault){S.tts.engine='browser';S.tts._v6BrowserDefault=1}
   if(!S.tts.ttsModel||S.tts.ttsModel==='gemini-2.5-flash-preview-tts')S.tts.ttsModel='gemini-3.8-flash-lite-tts';
-  S.sec=Object.assign({pinHash:'',pinSalt:'',pinAlg:'',autoLockMin:15,vault:null,auditChain:[],auditAnchor:'GENESIS'},S.sec||{});
+  S.sec=Object.assign({pinHash:'',pinSalt:'',pinAlg:'',autoLockMin:15,vault:null,auditChain:[],auditAnchor:'GENESIS',lockdown:false,fullFreeze:false,lockdownReason:'',resetHash:'',resetSalt:''},S.sec||{});
   S.sec.auditChain=Array.isArray(S.sec.auditChain)?S.sec.auditChain:[];
   S.sessions=Array.isArray(S.sessions)?S.sessions:[];
   S.labs=Array.isArray(S.labs)?S.labs:[];
@@ -97,8 +97,9 @@ function normState(){
   S.brain.proposals=Array.isArray(S.brain.proposals)?S.brain.proposals:[];
   S.brain.appliedEvo=Array.isArray(S.brain.appliedEvo)?S.brain.appliedEvo:[];
   // Adaptive multi-source Problems & Code Sandbox state (silent rating + matrix pointers)
-  S.problems=Object.assign({activeTrack:'math',activeUnit:'all',intertwine:false,tracks:{},daily:{},customQueue:[],savedConcepts:[],roadmapProgress:{},matrixPointers:[],seenIds:[],hist:[]},S.problems||{});
+  S.problems=Object.assign({activeTrack:'math',activeUnit:'all',intertwine:false,tracks:{},daily:{},customQueue:[],savedConcepts:[],roadmapProgress:{},qaDb:[],matrixPointers:[],seenIds:[],hist:[]},S.problems||{});
   S.problems.roadmapProgress=S.problems.roadmapProgress&&typeof S.problems.roadmapProgress==='object'?S.problems.roadmapProgress:{};
+  S.problems.qaDb=Array.isArray(S.problems.qaDb)?S.problems.qaDb:[];
   S.problems.tracks=S.problems.tracks&&typeof S.problems.tracks==='object'?S.problems.tracks:{};
   ['math','chem','phys','eng','mcat','code'].forEach(tk=>{
     const prev=S.problems.tracks[tk]||{};
@@ -188,6 +189,7 @@ function persistHeavyToIdb(){
     journal:(S.mind&&S.mind.journal)||[],
     sessions:S.sessions||[],
     probHist:(S.problems&&S.problems.hist)||[],
+    probQa:(S.problems&&S.problems.qaDb)||[],
     pass:(S.hub&&S.hub.pass)||{},
     defs:(S.hub&&S.hub.defs)||{},
     brief:(S.brain&&S.brain.brief)||null,
@@ -220,8 +222,11 @@ const buildCompactLsPayload=()=>{
   if(Array.isArray(clone.sessions)&&clone.sessions.length>60){
     clone.sessions=clone.sessions.slice(-60);
   }
-  if(S.problems&&Array.isArray(S.problems.hist)&&S.problems.hist.length>60){
-    clone.problems=Object.assign({},S.problems,{hist:S.problems.hist.slice(-60)});
+  if(S.problems&&( (Array.isArray(S.problems.hist)&&S.problems.hist.length>60) || (Array.isArray(S.problems.qaDb)&&S.problems.qaDb.length>25) )){
+    clone.problems=Object.assign({},S.problems,{
+      hist:Array.isArray(S.problems.hist)&&S.problems.hist.length>60?S.problems.hist.slice(-60):S.problems.hist,
+      qaDb:Array.isArray(S.problems.qaDb)&&S.problems.qaDb.length>25?S.problems.qaDb.slice(0,25):S.problems.qaDb
+    });
   }
   if(S.sec&&Array.isArray(S.sec.auditChain)&&S.sec.auditChain.length>40){
     const tail=S.sec.auditChain.slice(-40);
@@ -273,6 +278,13 @@ async function hydrateHeavyFromIdb(){
       const merged=hv.probHist.filter(x=>x&&!seen.has(pKey(x))).concat(cur);
       merged.sort((a,b)=>(+a.ts||0)-(+b.ts||0));
       if(merged.length!==cur.length){S.problems.hist=merged;changed=true}
+    }
+    if(Array.isArray(hv.probQa)&&hv.probQa.length&&S.problems){
+      const cur=S.problems.qaDb||[];
+      const seen=new Set(cur.map(x=>x&&x.id));
+      const merged=cur.concat(hv.probQa.filter(x=>x&&!seen.has(x.id)));
+      merged.sort((a,b)=>(+b.ts||0)-(+a.ts||0));
+      if(merged.length!==cur.length){S.problems.qaDb=merged.slice(0,300);changed=true}
     }
     if(hv.brief&&(!S.brain.brief||String(hv.brief.d||'')>String(S.brain.brief.d||''))){
       S.brain.brief=hv.brief;changed=true;
