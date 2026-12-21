@@ -662,12 +662,26 @@ input[type="date"], input[type="time"], input[type="number"]{
   display:grid;grid-template-columns:repeat(7,1fr);gap:5px;
 }
 .apple-cal-cell{
-  aspect-ratio:1/1;min-height:46px;padding:6px;border-radius:10px;
+  min-height:76px;padding:6px;border-radius:10px;
   border:1px solid var(--bd);background:var(--card);color:var(--fg);
-  display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;
-  cursor:pointer;text-align:left;font-family:var(--app-font);
+  display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:3px;
+  cursor:pointer;text-align:left;font-family:var(--app-font);overflow:hidden;
   transition:border-color .14s ease,background-color .14s ease;
 }
+.cal-ev-chip{
+  display:block;width:100%;padding:1px 5px;border-radius:5px;
+  font-size:10.5px;font-weight:500;line-height:1.35;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  background:color-mix(in srgb,var(--ac) 16%,transparent);color:var(--fg);
+}
+.cal-ev-chip.exam{background:color-mix(in srgb,#e11d48 20%,transparent);color:#fda4af}
+.cal-ev-chip.clinical{background:color-mix(in srgb,#0d9488 22%,transparent);color:#5eead4}
+.cal-ev-chip.deadline{background:color-mix(in srgb,#d97706 22%,transparent);color:#fcd34d}
+.cal-ev-chip.personal{background:color-mix(in srgb,#3b82f6 22%,transparent);color:#93c5fd}
+:root[data-theme="light"] .cal-ev-chip.exam{color:#9f1239}
+:root[data-theme="light"] .cal-ev-chip.clinical{color:#115e59}
+:root[data-theme="light"] .cal-ev-chip.deadline{color:#92400e}
+:root[data-theme="light"] .cal-ev-chip.personal{color:#1d4ed8}
 .apple-cal-cell:hover{border-color:var(--bd-strong);background:var(--surf)}
 .apple-cal-cell.empty{background:transparent;border-color:transparent;cursor:default}
 .apple-cal-cell.today .cal-num{

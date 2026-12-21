@@ -75,6 +75,15 @@ function renderJournal(v){
       {type:'Research Paper',title:'Heart Failure Overview & Management',author:'Mayo Clinic / PubMed',source:'Mayo Clinic',url:'https://www.mayoclinic.org/diseases-conditions/heart-failure/symptoms-causes/syc-20373142',why:'Trusted clinical reference aligned with nursing pathophysiology.'}
     ];
     const typeCls=t=>/paper|research|article/i.test(t)?'info':/poem|poetry/i.test(t)?'ok':/short/i.test(t)?'warn':'';
+    const APHORISM_BANK=[
+      {q:'We are what we repeatedly do. Excellence, then, is not an act, but a habit.',a:'Will Durant',p:''},
+      {q:'The best way out is always through.',a:'Robert Frost',p:''},
+      {q:'Small, steady steps outlast frantic sprints.',a:'Study Forge',p:''},
+      {q:'To cure sometimes, to relieve often, to comfort always.',a:'Edward Livingston Trudeau',p:''},
+      {q:'Clarity precedes mastery.',a:'Robin Sharma',p:''},
+      {q:'Notice what endures when the rush fades.',a:'Study Forge',p:''}
+    ];
+    const qDisplay=q||APHORISM_BANK[bankIdx%APHORISM_BANK.length];
     v.innerHTML=`
       <div class="c">
         <div class="pillbar">
@@ -83,19 +92,15 @@ function renderJournal(v){
         </div>
         ${passTxt
           ?`<div class="sf-pre">${esc(passTxt)}</div>`
-          :`<div class="m" style="font-size:12px;margin-bottom:6px"><b>${esc(fallbackPass.title)}</b> · Library fallback</div><div class="sf-pre">${esc(fallbackPass.body)}</div>`}
+          :`<div class="m" style="font-size:12px;margin-bottom:6px"><b>${esc(fallbackPass.title)}</b></div><div class="sf-pre">${esc(fallbackPass.body)}</div>`}
       </div>
 
       <div class="grid-2">
         <div class="c">
-          <div class="pillbar">
-            <h2>Aphorism</h2>
-            ${q&&q.d?`<span class="m">${esc(q.d)}</span>`:''}
-          </div>
-          ${q?`<div class="qbox echo-calligraphy">“${esc(q.q)}”</div><div class="m"><b>— ${esc(q.a)}</b></div>
-            <p style="margin:10px 0">${esc(q.p)}</p>
-            <button class="b pri" data-a="qj">Reflect</button>`
-          :`<p class="m">Pending nightly brief.</p>`}
+          <div class="qbox echo-calligraphy">“${esc(qDisplay.q)}”</div>
+          <div class="m"><b>— ${esc(qDisplay.a)}</b></div>
+          ${qDisplay.p?`<p style="margin:10px 0">${esc(qDisplay.p)}</p>`:''}
+          <button class="b pri sm" style="margin-top:10px" data-a="qj">Reflect</button>
         </div>
 
         <div class="c">
@@ -167,32 +172,33 @@ function renderJournal(v){
       </div>`;
     return;
   }
-  // Sub: Write & Paper Upload
-  v.innerHTML=`<div class="grid-asym">
+  // Sub: Journal (split into Paper+Freeform vs Live Chat)
+  const jtMode=window._jTab==='chat'?'chat':'paper';
+  v.innerHTML=`<div class="settings-tabs" role="tablist">
+    <button class="b sm${jtMode==='paper'?' pri':''}" data-a="jtab" data-v="paper">Paper &amp; Entry</button>
+    <button class="b sm${jtMode==='chat'?' pri':''}" data-a="jtab" data-v="chat">Live Chat</button>
+  </div>`+(jtMode==='chat'
+    ?`<div class="c sf-narrow">
+      <div class="pillbar"><h2>Live Chat</h2>${chat?'<span class="m">Active</span>':''}</div>
+      <div id="chatBox">${chatHTML()}</div>
+    </div>`
+    :`<div class="grid-asym">
     <div>
       <div class="c">
-        <h2>Physical Paper Journal Upload</h2>
-        <p class="sf-meta">Write freely on real paper, then upload a photo. StudyForge transcribes it and offers a thoughtful second opinion connected to your study and goals.</p>
-        <label class="b pri" style="margin:0">Upload Handwritten Page<input type="file" id="jPaperIn" accept="image/*" capture="environment" style="display:none"></label>
-        ${jPaperBusy?'<div class="notice info">Reading handwriting &amp; reflecting…</div>':''}
+        <h2>Physical Paper</h2>
+        <label class="b pri" style="margin:0">Upload Page<input type="file" id="jPaperIn" accept="image/*" capture="environment" style="display:none"></label>
+        ${jPaperBusy?'<div class="notice info">Reading handwriting…</div>':''}
         ${jPaperRes?`<div class="notice ok sf-pre sf-note-body">${esc(jPaperRes)}</div>`:''}
       </div>
       <div class="c">
-        <div class="pillbar"><h2>Live Chat Journal</h2>${chat?'<span class="m">Active</span>':''}</div>
-        <div id="chatBox">${chatHTML()}</div>
-      </div>
-      <div class="c">
-        <div class="pillbar"><h2>Freeform Entry</h2>
-          <button class="b sm" data-a="jspark" style="margin:0">${jSparkOpen?'Hide Spark':'Optional 1-line spark'}</button>
+        <div class="pillbar"><h2>Entry</h2>
+          <button class="b sm" data-a="jspark" style="margin:0">${jSparkOpen?'Hide Spark':'Spark'}</button>
         </div>
         ${jSparkOpen?`<div class="sf-meta"><i>${esc(jSpark||'What single moment today deserves to be remembered a year from now?')}</i></div>`:''}
-        <textarea id="jt" style="min-height:132px" placeholder="Write freely without tangents…">${esc(jDraft)}</textarea>
-        <label class="row" style="border:0;padding:4px 0"><input type="checkbox" id="jEchoChk"${jEchoOn?' checked':''}><span><b>Attach a Memory Echo</b> (resurface this moment later for perspective &amp; positivity)</span></label>
-        ${jEchoOn?`<div class="grid-2 sf-gap-8" style="margin-top:4px">
-          <input id="jEchoTitle" placeholder="Short title (e.g. Tough Clinical Day)">
-          <select id="jEchoWhen"><option value="30">Resurface in +1 Month</option><option value="90">Resurface in +3 Months</option><option value="180">Resurface in +6 Months</option><option value="365">Resurface in +1 Year</option></select>
-        </div>`:''}
-        <button class="b pri" data-a="jsave">Save Entry</button>
+        <textarea id="jt" style="min-height:132px" placeholder="Write freely…">${esc(jDraft)}</textarea>
+        <label class="row" style="border:0;padding:4px 0"><input type="checkbox" id="jEchoChk"${jEchoOn?' checked':''}><span><b>Remember when…</b></span></label>
+        ${jEchoOn?`<input id="jEchoTitle" placeholder="Title (optional)">`:''}
+        <button class="b pri" data-a="jsave">Save</button>
         ${lastJournalId?`<div class="sf-ctx-bar" style="margin-top:10px;margin-bottom:0"><span>Saved! Turn it into an action?</span><div class="sf-actions-tight"><button class="b sm" data-a="jtocal" data-id="${lastJournalId}">${esc(tr('toCal'))}</button><button class="b sm" data-a="jtogoal" data-id="${lastJournalId}">${esc(tr('toGoal'))}</button></div></div>`:''}
       </div>
     </div>
@@ -226,7 +232,7 @@ function renderJournal(v){
       </div>`).join('')||'<div class="m">No journal entries yet.</div>'}
       </div>
     </div>
-  </div>`;
+  </div>`);
 }
 
 

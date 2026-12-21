@@ -237,12 +237,15 @@ function renderAgendaCalendarView(v) {
   for (let b = 0; b < firstDow; b++) cells += '<div class="apple-cal-cell empty"></div>';
   for (let i = 1; i <= n; i++) {
     const ds = `${calYear}-${pad(calMonth + 1)}-${pad(i)}`;
-    const dayEvs = ev.filter(x => x.date === ds);
-    const hasExam = dayEvs.some(x => /^(Exam|Deadline)$/i.test(x.cat || ''));
+    const dayEvs = ev.filter(x => x.date === ds).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
     const hasJr = S.mind.journal.some(j => j.d === ds);
+    const chips = dayEvs.slice(0, 2).map(x => {
+      const cat = String(x.cat || 'Personal').toLowerCase();
+      return `<span class="cal-ev-chip ${esc(cat)}">${x.time ? esc(x.time) + ' ' : ''}${esc(x.title)}</span>`;
+    }).join('') + (dayEvs.length > 2 ? `<span class="m" style="font-size:10px">+${dayEvs.length - 2} more</span>` : '');
     cells += `<button type="button" class="apple-cal-cell${ds === d ? ' today' : ''}${ds === calSel ? ' sel' : ''}" data-a="calsel" data-d="${ds}">
-      <span class="cal-num">${i}</span>
-      <span class="cal-dots">${dayEvs.length ? `<span class="cal-dot${hasExam ? ' exam' : ''}"></span>` : ''}${hasJr ? '<span class="cal-dot jr"></span>' : ''}</span>
+      <span class="pillbar" style="width:100%;margin:0"><span class="cal-num">${i}</span>${hasJr ? '<span class="cal-dot jr"></span>' : ''}</span>
+      ${chips}
     </button>`;
   }
   const de = ev.filter(x => x.date === calSel), ad = de.filter(x => !x.time);

@@ -111,6 +111,7 @@ const ACTIONS={
 
   // Journal
   jspark:()=>{jSparkOpen=!jSparkOpen;render()},
+  jtab:t=>{window._jTab=t.dataset.v||'paper';render()},
   jsave:()=>{
     const x=val('jt').trim();if(!x)return;
     const en={id:rid(),d:today(),txt:x};S.mind.journal.push(en);jDraft='';lastJournalId=en.id;
