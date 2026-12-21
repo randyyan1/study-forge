@@ -1,6 +1,6 @@
 // ==================== NAVIGATION STRUCTURE ====================
 const NAV=[
-  {id:'plan',labelKey:'hub',subs:[['cal','today'],['matrix','matrix'],['agenda','calendar'],['grades','grades']]},
+  {id:'plan',labelKey:'hub',subs:[['cal','today'],['agenda','calendar'],['grades','grades']]},
   {id:'study',labelKey:'study',noteKey:'study',subs:[
     ['review','review'],['problems','problems'],['qm','qm'],
     ['anat','anat'],['labs','labs'],['lib','lib']
@@ -38,6 +38,7 @@ function setRoute(g,s){
   if(sec=='study'&&sub=='anat')unmount3D();
   if(g!='study'||(s&&s!='review')){focusCardId=null;cardEditOpen=false}
   if(g=='plan'&&s=='goals'){g='tracking';s='goals'}
+  if(g=='plan'&&s=='matrix'){s='cal'}
   if(g=='study'&&s=='add'){libTab='add';s='lib'}
   if(sec!=g)openNavGrp=g;
   sec=g; sub=s||''; drawerOpen=false;

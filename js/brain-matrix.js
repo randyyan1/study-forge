@@ -17,9 +17,11 @@ window.SFBus = (() => {
 })();
 
 window.SF_V8_DECISION_MATRIX_MODELS = {
-  defaultPrimary: 'gemini-3.5-flash-lite',
-  fallbacks: ['gemini-3.1-flash-lite', 'gemini-helium', 'gemini-4-hydrogen', 'gemini-3.8-flash'],
-  reasoning: ['gemini-4-neon', 'gemini-4-carbon', 'gemini-helium']
+  decisionPrimary: 'gemini-decision-2',
+  researchPrimary: 'deep-research-pro-preview',
+  defaultPrimary: 'gemini-decision-2',
+  fallbacks: ['deep-research-pro-preview', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-helium', 'gemini-4-hydrogen', 'gemini-3.8-flash'],
+  reasoning: ['gemini-decision-2', 'deep-research-pro-preview', 'gemini-4-neon', 'gemini-4-carbon', 'gemini-helium']
 };
 
 // ==================== CENTRAL DECISION MATRIX BRAIN ====================
@@ -697,7 +699,12 @@ Return ONLY valid JSON:
     if (getSyncUrl() && !hasTodayPass) return;
     autoNightDone = d; synthBusy = 1;
     try {
-      const res = (await askGemini(buildSectionIPrompt(buildNonWritingMatrix()), { json: true, search: true, maxOut: 1100 })).data;
+      const res = (await askGemini(buildSectionIPrompt(buildNonWritingMatrix()), {
+        json: true,
+        search: true,
+        model: window.SF_V8_DECISION_MATRIX_MODELS.researchPrimary,
+        maxOut: 1100
+      })).data;
       applyBrief(res);
       if ($('pTx') && H.pass[d]) $('pTx').textContent = H.pass[d];
       if (!isTyping() && ((sec === 'journal' && sub === 'daily') || sec === 'plan')) render();
@@ -716,7 +723,12 @@ Return ONLY valid JSON:
         if (j.brief) { applyBrief(j.brief); statusMsg = 'Cloud brief updated ' + new Date().toLocaleTimeString(); toast('Section I brief ready'); }
         else statusMsg = 'Sync once first so Drive has your latest digest.';
       } else if (hasAI()) {
-        const res = (await askGemini(buildSectionIPrompt(buildNonWritingMatrix()), { json: true, search: true, maxOut: 1100 })).data;
+        const res = (await askGemini(buildSectionIPrompt(buildNonWritingMatrix()), {
+        json: true,
+        search: true,
+        model: window.SF_V8_DECISION_MATRIX_MODELS.researchPrimary,
+        maxOut: 1100
+      })).data;
         applyBrief(res);
         statusMsg = 'Section I brief generated ' + new Date().toLocaleTimeString();
         toast('Section I brief ready');

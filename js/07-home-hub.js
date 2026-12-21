@@ -3,8 +3,7 @@ let matrixLaneFilter = 'all';
 let matrixAddOpen = false;
 
 function hubTabsHTML() {
-  const isToday = sec === 'plan' && (!sub || sub === 'cal');
-  const isMatrix = sec === 'plan' && sub === 'matrix';
+  const isToday = sec === 'plan' && (!sub || sub === 'cal' || sub === 'matrix');
   const isAgenda = sec === 'plan' && sub === 'agenda';
   const isGoals = sec === 'tracking' && sub === 'goals';
   const isST = sec === 'tracking' && sub === 'screentime';
@@ -16,7 +15,6 @@ function hubTabsHTML() {
     <h2 class="hub-date-title">${esc(dateLabel)}</h2>
     <div class="hub-tab-strip">
       <button class="b sm${isToday ? ' pri' : ''}" data-a="navgo" data-g="plan" data-s="cal">${esc(tr('today'))}</button>
-      <button class="b sm${isMatrix ? ' pri' : ''}" data-a="navgo" data-g="plan" data-s="matrix">Matrix</button>
       <button class="b sm${isAgenda ? ' pri' : ''}" data-a="navgo" data-g="plan" data-s="agenda">${esc(tr('calendar'))}</button>
       <button class="b sm${isGoals ? ' pri' : ''}" data-a="navgo" data-g="tracking" data-s="goals">${esc(tr('goals'))}</button>
       <button class="b sm${isGPA ? ' pri' : ''}" data-a="navgo" data-g="plan" data-s="grades">GPA</button>
