@@ -12,7 +12,9 @@
       {group:'Quick Capture',label:'+ Quick Capture: Matrix Task',hint:'⌘⇧F',run:()=>openQC('matrix')},
       {group:'Quick Capture',label:'+ Quick Capture: Flashcard',hint:'⌘⇧F',run:()=>openQC('card')},
       {group:'Quick Capture',label:'+ Quick Capture: Journal Note',hint:'⌘⇧F',run:()=>openQC('journal')},
-      {group:'Cards',label:'Cards: Add Card',hint:'Tab',run:()=>{libTab='add';setRoute('study','lib')}},
+      {group:'Library',label:'Library: Add Card',hint:'Library',run:()=>{noteToCardsOpen=true;newCardOpen=true;setRoute('study','library')}},
+      {group:'Study',label:'Study → Library',hint:'Browse',run:()=>setRoute('study','library')},
+      {group:'Study',label:'Study → Import',hint:'Import',run:()=>setRoute('study','import')},
       {group:'Study',label:'Study → Notes Reader',hint:'Notes',run:()=>setRoute('study','notes')},
       {group:'Journal',label:'Journal → Tracking',hint:'Goals/Cal',run:()=>setRoute('journal','tracking')},
       {group:'Finance',label:'Finance → Research & Recommendations',hint:'Finance',run:()=>setRoute('finance','research')},
@@ -72,16 +74,16 @@
         group:'Study Decks',
         label:`Deck: ${dn}`,
         hint:'Lobby',
-        run:()=>{fProg='All';fCourse='All';fUnit='All';deck=dn;interleaveMode=false;reviewActive=false;reviewFs=false;focusCardId=null;curCard=null;cardShown=false;setRoute('study','review')}
+        run:()=>{fProg='All';fYear='All';fCourse='All';fUnit='All';deck=dn;revScopeChosen=true;interleaveMode=false;reviewActive=false;reviewFs=false;focusCardId=null;curCard=null;cardShown=false;setRoute('study','review')}
       });
     });
     const courseNames=[...new Set((S.cards||[]).map(c=>c.course).filter(c=>c&&!deckNames.includes(c)))];
     courseNames.slice(0,15).forEach(cn=>{
       items.push({
         group:'Study Courses',
-        label:`Course: ${cn}`,
+        label:`Class: ${cn}`,
         hint:'Review',
-        run:()=>{fProg='All';fCourse=cn;fUnit='All';deck='All';interleaveMode=false;focusCardId=null;curCard=null;cardShown=false;setRoute('study','review')}
+        run:()=>{fProg='All';fYear='All';fCourse=cn;fUnit='All';deck='All';revScopeChosen=true;interleaveMode=false;focusCardId=null;curCard=null;cardShown=false;setRoute('study','review')}
       });
     });
 

@@ -14,24 +14,60 @@ function renderStudyNotes(v){
   </aside>`;
 
   if(noteReaderActive&&activeDoc&&cd&&cd.id===activeDoc.id){
-    const R=S.rd, isOrig=cd.isPdf&&R.pdfMode=='orig';
-    const pg=(rtx[cd.pos]||'').replace(/-\n/g,'');
-    const paras=pg.split(/\n\s*\n/).filter(Boolean);
+    const R=S.rd;
+    const isOrig=(R.pdfMode||'orig')=='orig';
+    const isCont=(R.contScroll!==false);
+    const tintCls=R.th=='cream'?'tint-cream':R.th=='blue'?'tint-blue':R.th=='dark'?'tint-dark':'';
     const thMap={paper:['#fbfaf7','#111315'],cream:['#f4ecd8','#2a2219'],blue:['#e6eef6','#102136'],dark:['#121417','#f2f0e8']};
     const th=thMap[R.th]||thMap.cream;
-    const bodyContent=isOrig
-      ?`<div class="pdf-wrap"><canvas id="pdfCanvas" class="pdf-canvas ${R.th=='cream'?'tint-cream':R.th=='blue'?'tint-blue':R.th=='dark'?'tint-dark':''}"></canvas></div>`
-      :`<div class="reader-fs-page" style="background:${th[0]};color:${th[1]};font-family:${R.f=='Atkinson'?"'Atkinson Hyperlegible'":R.f},sans-serif;font-size:${R.s}px;line-height:${R.l};padding:22px;border:1px solid var(--bd);margin:10px auto;max-width:780px">${paras.length?paras.map(p=>`<p>${esc(p)}</p>`).join(''):'<i>No selectable text on this page.</i>'}</div>`;
+    const totalPages=Math.max(1,+cd.n||(Array.isArray(rtx)?rtx.length:1));
+    const renderReflowPage=(i)=>{
+      const pg=(rtx[i]||'').replace(/-\n/g,'');
+      const paras=pg.split(/\n\s*\n/).filter(Boolean);
+      return `<div class="reader-fs-page note-reflow-sheet" data-page="${i+1}" style="background:${th[0]};color:${th[1]};font-family:${R.f=='Atkinson'?"'Atkinson Hyperlegible'":R.f},sans-serif;font-size:${R.s}px;line-height:${R.l};padding:22px;max-width:780px">
+        ${isCont?`<div class="note-page-lbl" style="color:${th[1]};opacity:.6">Page ${i+1} of ${totalPages}</div>`:''}
+        ${paras.length?paras.map(p=>`<p>${esc(p)}</p>`).join(''):'<i>No selectable text on this page.</i>'}
+      </div>`;
+    };
+    const renderOrigDocPage=(i)=>{
+      const raw=String(rtx[i]||'');
+      return `<div class="orig-doc-sheet" data-page="${i+1}">
+        <div class="note-page-lbl">${esc(cd.ext||'Slide / Page')} ${i+1} of ${totalPages}</div>
+        <div class="orig-doc-body">${raw?esc(raw):'<i>No text extracted for this page.</i>'}</div>
+      </div>`;
+    };
+    let bodyContent='';
+    if(cd.isPdf&&isOrig){
+      if(isCont){
+        bodyContent=`<div class="note-cont-scroll pdf-cont-stack" id="noteReaderScroll">${Array.from({length:totalPages},(_,i)=>`<div class="pdf-page-frame" data-page="${i+1}"><div class="note-page-lbl">Page ${i+1} of ${totalPages}</div><canvas id="pdfPageCanvas_${i+1}" class="pdf-canvas ${tintCls}"></canvas></div>`).join('')}</div>`;
+      }else{
+        bodyContent=`<div class="pdf-wrap"><canvas id="pdfCanvas" class="pdf-canvas ${tintCls}"></canvas></div>`;
+      }
+    }else if(isOrig){
+      if(isCont){
+        bodyContent=`<div class="note-cont-scroll" id="noteReaderScroll">${Array.from({length:totalPages},(_,i)=>renderOrigDocPage(i)).join('')}</div>`;
+      }else{
+        bodyContent=renderOrigDocPage(cd.pos||0);
+      }
+    }else{
+      if(isCont){
+        bodyContent=`<div class="note-cont-scroll" id="noteReaderScroll">${Array.from({length:totalPages},(_,i)=>renderReflowPage(i)).join('')}</div>`;
+      }else{
+        bodyContent=renderReflowPage(cd.pos||0);
+      }
+    }
     v.innerHTML=`<div class="models-shell">
       ${sideMenu}
-      <div class="c sq-card">
-        <div class="pillbar" style="border-bottom:1px solid var(--bd);padding-bottom:8px">
+      <div class="c sq-card" style="min-width:0">
+        <div class="pillbar" style="border-bottom:1px solid var(--bd);padding-bottom:8px;gap:8px">
           <div>
             <b>${esc(cd.title)}</b>
-            <span class="m"> · Page ${cd.pos+1}/${cd.n}</span>
+            <span class="m" id="notePageStat"> · Page ${(cd.pos||0)+1}/${totalPages}</span>
           </div>
           <div class="sf-actions-tight">
-            ${cd.isPdf?`<button class="b sm" data-a="rtogpdf">${isOrig?esc(tr('reflow')):esc(tr('origPdf'))}</button>`:''}
+            <button class="b sm${isOrig?' pri':''}" data-a="rtogpdf" title="Toggle Original Layout vs Reflow">${isOrig?esc(tr('origLayout')):esc(tr('reflow'))}</button>
+            <button class="b sm${isCont?' pri':''}" data-a="rtogscroll" title="Toggle Continuous Vertical Scroll">${isCont?esc(tr('contScroll'))+' ↕':esc(tr('singlePage'))}</button>
+            ${cd.isPdf&&isOrig?`<button class="b sm" data-a="rzoom" data-v="-0.2" title="Zoom Out">−</button><button class="b sm" data-a="rzoom" data-v="reset" title="Reset Zoom">${Math.round((R.pdfZoom||1.5)*100)}%</button><button class="b sm" data-a="rzoom" data-v="0.2" title="Zoom In">+</button>`:''}
             <button class="b sm" data-a="rtts">${rSpk?'Stop':'Listen'}</button>
             <button class="b sm" data-a="rhl">+ Highlight</button>
             <button class="b sm" data-a="libdocgen" data-id="${esc(cd.id)}">→ Cards</button>
@@ -39,14 +75,17 @@ function renderStudyNotes(v){
           </div>
         </div>
         ${bodyContent}
-        <div style="display:flex;gap:8px;align-items:center;margin-top:10px">
+        ${!isCont?`<div style="display:flex;gap:8px;align-items:center;margin-top:10px">
           <button class="b sm" data-a="rprev"${cd.pos<=0?' disabled':''}>‹ Prev</button>
-          <input id="rj" type="range" min="1" max="${cd.n}" value="${cd.pos+1}" style="flex:1">
-          <button class="b sm" data-a="rnext"${cd.pos>=cd.n-1?' disabled':''}>Next ›</button>
-        </div>
+          <input id="rj" type="range" min="1" max="${totalPages}" value="${(cd.pos||0)+1}" style="flex:1">
+          <button class="b sm" data-a="rnext"${cd.pos>=totalPages-1?' disabled':''}>Next ›</button>
+        </div>`:`<div class="m" style="margin-top:6px;text-align:center">Continuous vertical scroll · ${totalPages} page${totalPages===1?'':'s'}</div>`}
       </div>
     </div>`;
-    if(isOrig&&typeof renderPdfPageCanvas==='function')setTimeout(renderPdfPageCanvas,20);
+    if(cd.isPdf&&isOrig){
+      if(isCont&&typeof renderPdfContinuousCanvases==='function')setTimeout(renderPdfContinuousCanvases,20);
+      else if(typeof renderPdfPageCanvas==='function')setTimeout(renderPdfPageCanvas,20);
+    }
     return;
   }
 

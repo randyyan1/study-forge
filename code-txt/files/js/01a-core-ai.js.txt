@@ -32,10 +32,20 @@ function normState(){
   S._schemaVersion=SCHEMA_VERSION;
   if(prevVer<9){S._migratedFrom=prevVer}
   S.cards=Array.isArray(S.cards)?S.cards:[];
+  S.studyUnits=Array.isArray(S.studyUnits)?S.studyUnits:[];
+  S.studyUnits=S.studyUnits.filter(u=>u&&typeof u==='object').map(u=>({
+    id:u.id||rid(),
+    program:String(u.program||'General').trim()||'General',
+    year:String(u.year||'Year 1').trim()||'Year 1',
+    course:String(u.course||'General').trim()||'General',
+    unit:String(u.unit||'Unit 1').trim()||'Unit 1'
+  }));
   S.docs=Array.isArray(S.docs)?S.docs:[];
   S.books=Array.isArray(S.books)?S.books:[];
   S.lib=Array.isArray(S.lib)?S.lib:[];
-  S.rd=Object.assign({f:'Lexend',s:20,l:1.85,ls:.04,ws:.12,th:'cream',pdfMode:'orig',width:'comfort',pdfZoom:1.5,baseWpm:210},S.rd||{});
+  S.lib.forEach(d=>{if(!d||typeof d!=='object')return;d.program=d.program||'';d.year=d.year||'';d.course=d.course||'';d.unit=d.unit||''});
+  S.rd=Object.assign({f:'Lexend',s:20,l:1.85,ls:.04,ws:.12,th:'cream',pdfMode:'orig',contScroll:true,width:'comfort',pdfZoom:1.5,baseWpm:210},S.rd||{});
+  S.rd.contScroll=S.rd.contScroll!==false;
   S.rd.baseWpm=Math.max(80,Math.min(500,+S.rd.baseWpm||210));
   S.hub=Object.assign({roll:4,wotd:{},st:{},defs:{},pass:{},last:''},S.hub||{});
   S.hub.wotd=S.hub.wotd||{};S.hub.st=S.hub.st||{};S.hub.defs=S.hub.defs||{};S.hub.pass=S.hub.pass||{};
@@ -117,7 +127,7 @@ function normState(){
   S.problems.seenIds=Array.isArray(S.problems.seenIds)?S.problems.seenIds:[];
   S.problems.hist=Array.isArray(S.problems.hist)?S.problems.hist:[];
   S.uiLang=(S.uiLang=='fr')?'fr':'en';
-  S.cards.forEach(c=>{c.program=c.program||'General';c.course=c.course||c.deck||'General';c.unit=c.unit||'Unit 1';c.lapses=c.lapses||0;c.leech=!!c.leech;c.confHist=Array.isArray(c.confHist)?c.confHist:[];c.timeHist=Array.isArray(c.timeHist)?c.timeHist:[];c.avgSec=+c.avgSec||0;c.aiExplain=c.aiExplain||'';c.aiMnemonic=c.aiMnemonic||''});
+  S.cards.forEach(c=>{c.program=c.program||'General';c.year=c.year||'Year 1';c.course=c.course||c.deck||'General';c.unit=c.unit||'Unit 1';c.lapses=c.lapses||0;c.leech=!!c.leech;c.confHist=Array.isArray(c.confHist)?c.confHist:[];c.timeHist=Array.isArray(c.timeHist)?c.timeHist:[];c.avgSec=+c.avgSec||0;c.aiExplain=c.aiExplain||'';c.aiMnemonic=c.aiMnemonic||''});
   S.books.forEach(b=>{b.page=+b.page||0;b.pages=+b.pages||0;b.log=Array.isArray(b.log)?b.log:[];b.st=b.st||(b.fin?'done':'read')});
   applyApprovedEvos();
 }

@@ -254,12 +254,12 @@ const I18N={
   en:{
     hub:'Home',today:'Today',matrix:'Decision Matrix',calendar:'Calendar',
     study:'Study',tracking:'Tracking',read:'Reading',journal:'Journal',mind:'Mind',plan:'Plan & Goals',settings:'Settings',
-    review:'Flashcard Review',notes:'Notes',problems:'Problems',qm:'Quiz & Match',add:'Add Card',anat:'Models',labs:'Labs',lib:'Cards',cardsOnly:'Cards',
+    review:'Flashcard Review',notes:'Notes',problems:'Problems',qm:'Quiz & Match',add:'Add Card',anat:'Models',labs:'Labs',lib:'Library',cardsOnly:'Library',library:'Library',importSub:'Import',
     goals:'Goals',wins:'Deliberate Record',screentime:'Screen Time',finance:'Finance',finBudget:'Budget & Cash',finInvest:'Investments & Market',finResearch:'Research & Recommendations',finAuto:'Autonomous Fund & Security',consistency:'Consistency & Streaks',
     reader:'Reader',books:'Book Log',write:'Journal',daily:'Literature',recaps:'Recaps & Remember When',
     words:'Database',wordhunt:'Word Hunt',coach:'Speak & Read Coach',eye:'Eye Training',focus:'Focus & Memory',
     cal:'Calendar',grades:'Grades & GPA',
-    program:'Program',course:'Course / Year',unit:'Week / Unit',all:'All',
+    program:'Program',yearLbl:'Year',classLbl:'Class',course:'Class',unitModLbl:'Unit / Module',unit:'Unit / Module',all:'All',
     confPrompt:'How confident are you before flipping?',low:'Low',med:'Medium',high:'High',
     showAns:'Show Answer',interleave:'Interleave All Due',
     whyPrompt:'Elaborative interrogation: Why is this true or how does it apply clinically?',
@@ -268,7 +268,7 @@ const I18N={
     hideControls:'Hide UI',showControls:'Options',options:'Aa / Options',
     highlights:'Highlights',listen:'Listen',stop:'Stop',addHighlight:'+ Highlight',
     addWordDb:'+ Word DB',toJournal:'→ Journal',toFlashcard:'→ Card',
-    shelf:'Shelf',finishSession:'Finish',reflow:'Dyslexic Reflow',origPdf:'Original PDF',
+    shelf:'Shelf',finishSession:'Finish',reflow:'Reflow',origPdf:'Original Layout',origLayout:'Original Layout',contScroll:'Continuous Scroll',singlePage:'Single Page',
     font:'Font',tint:'Tint',size:'Size',lineHeight:'Line Height',letterSpace:'Letter Spacing',
     wordSpace:'Word Spacing',pageWidth:'Width',pdfZoom:'PDF Zoom',voiceSpeed:'Voice Speed',
     narrow:'Narrow',comfort:'Comfort',wide:'Wide',full:'Full',
@@ -284,12 +284,12 @@ const I18N={
   fr:{
     hub:'Accueil',today:'Aujourd’hui',matrix:'Matrice',calendar:'Calendrier',
     study:'Études',tracking:'Suivi',read:'Lecture',journal:'Journal',mind:'Esprit',plan:'Plan et objectifs',settings:'Paramètres',
-    review:'Révision',notes:'Notes',problems:'Problèmes',qm:'Quiz et association',add:'Ajouter',anat:'Modèles',labs:'Labos',lib:'Cartes',cardsOnly:'Cartes',
+    review:'Révision',notes:'Notes',problems:'Problèmes',qm:'Quiz et association',add:'Ajouter',anat:'Modèles',labs:'Labos',lib:'Bibliothèque',cardsOnly:'Bibliothèque',library:'Bibliothèque',importSub:'Importer',
     goals:'Objectifs',wins:'Carnet de progrès',screentime:'Temps d’écran',finance:'Finances',finBudget:'Budget et liquidités',finInvest:'Investissements et marché',finResearch:'Recherche et recommandations',finAuto:'Fonds autonome & Sécurité',consistency:'Régularité et séries',
     reader:'Lecteur',books:'Carnet de lecture',write:'Journal',daily:'Littérature',recaps:'Bilans et souvenirs',
     words:'Base de mots',wordhunt:'Chasse aux mots',coach:'Coach oral et lecture',eye:'Entraînement visuel',focus:'Focus et mémoire',
     cal:'Calendrier',grades:'Notes et GPA',
-    program:'Programme',course:'Cours / Année',unit:'Semaine / Unité',all:'Tous',
+    program:'Programme',yearLbl:'Année',classLbl:'Cours',course:'Cours',unitModLbl:'Unité / Module',unit:'Unité / Module',all:'Tous',
     confPrompt:'Quel est votre niveau de confiance avant de retourner ?',low:'Faible',med:'Moyen',high:'Élevé',
     showAns:'Afficher la réponse',interleave:'Mélanger tout ce qui est dû',
     whyPrompt:'Interrogation élaborative : pourquoi est-ce vrai ou comment l’appliquer en clinique ?',
@@ -298,7 +298,7 @@ const I18N={
     hideControls:'Masquer UI',showControls:'Options',options:'Aa / Options',
     highlights:'Surlignages',listen:'Écouter',stop:'Arrêter',addHighlight:'+ Surligner',
     addWordDb:'+ Base de mots',toJournal:'→ Journal',toFlashcard:'→ Carte',
-    shelf:'Étagère',finishSession:'Terminer',reflow:'Reflow dyslexie',origPdf:'PDF original',
+    shelf:'Étagère',finishSession:'Terminer',reflow:'Reflow',origPdf:'Mise en page originale',origLayout:'Mise en page originale',contScroll:'Défilement continu',singlePage:'Page unique',
     font:'Police',tint:'Teinte',size:'Taille',lineHeight:'Interligne',letterSpace:'Esp. lettres',
     wordSpace:'Esp. mots',pageWidth:'Largeur',pdfZoom:'Zoom PDF',voiceSpeed:'Vitesse voix',
     narrow:'Étroite',comfort:'Confort',wide:'Large',full:'Pleine',
@@ -315,13 +315,25 @@ const I18N={
 const tr=k=>(I18N[S.uiLang||'en']&&I18N[S.uiLang||'en'][k])||I18N.en[k]||k;
 function applyLangAttr(){document.documentElement.lang=(S.uiLang=='fr'?'fr':'en')}
 
-let fProg='All', fCourse='All', fUnit='All', interleaveMode=false, curConf='', whyNote='';
-const progList=()=>[...new Set(S.cards.map(c=>c.program||'General'))];
-const courseList=()=>[...new Set(S.cards.filter(c=>fProg=='All'||(c.program||'General')==fProg).map(c=>c.course||c.deck||'General'))];
-const unitList=()=>[...new Set(S.cards.filter(c=>(fProg=='All'||(c.program||'General')==fProg)&&(fCourse=='All'||(c.course||c.deck||'General')==fCourse)).map(c=>c.unit||'Unit 1'))];
+let fProg='All', fYear='All', fCourse='All', fUnit='All', interleaveMode=false, curConf='', whyNote='';
+function allStudyHierEntries(){
+  const out=[];
+  (S.cards||[]).forEach(c=>out.push({program:c.program||'General',year:c.year||'Year 1',course:c.course||c.deck||'General',unit:c.unit||'Unit 1'}));
+  (S.studyUnits||[]).forEach(u=>out.push({program:u.program||'General',year:u.year||'Year 1',course:u.course||'General',unit:u.unit||'Unit 1'}));
+  (S.lib||[]).forEach(d=>{if(d&&(d.program||d.year||d.course||d.unit))out.push({program:d.program||'General',year:d.year||'Year 1',course:d.course||'General',unit:d.unit||'Unit 1'})});
+  return out;
+}
+const progList=()=>[...new Set(allStudyHierEntries().map(c=>c.program))].sort();
+const yearList=()=>[...new Set(allStudyHierEntries().filter(c=>fProg=='All'||c.program==fProg).map(c=>c.year))].sort();
+const courseList=()=>[...new Set([
+  ...allStudyHierEntries().filter(c=>(fProg=='All'||c.program==fProg)&&(fYear=='All'||c.year==fYear)).map(c=>c.course),
+  ...((S.plan&&S.plan.courses)||[]).map(x=>x.name).filter(Boolean)
+])].sort();
+const unitList=()=>[...new Set(allStudyHierEntries().filter(c=>(fProg=='All'||c.program==fProg)&&(fYear=='All'||c.year==fYear)&&(fCourse=='All'||c.course==fCourse)).map(c=>c.unit))].sort();
 function matchHier(c){
   if(interleaveMode)return true;
   if(fProg!='All'&&(c.program||'General')!=fProg)return false;
+  if(fYear!='All'&&(c.year||'Year 1')!=fYear)return false;
   if(fCourse!='All'&&(c.course||c.deck||'General')!=fCourse)return false;
   if(fUnit!='All'&&(c.unit||'Unit 1')!=fUnit)return false;
   return true;
@@ -329,8 +341,9 @@ function matchHier(c){
 function hierBarHTML(){
   return `<div class="hier-bar">
     <select data-hfilt="prog"><option value="All">${tr('program')}: ${tr('all')}</option>${progList().map(x=>`<option${x==fProg?' selected':''}>${esc(x)}</option>`).join('')}</select>
-    <select data-hfilt="course"><option value="All">${tr('course')}: ${tr('all')}</option>${courseList().map(x=>`<option${x==fCourse?' selected':''}>${esc(x)}</option>`).join('')}</select>
-    <select data-hfilt="unit"><option value="All">${tr('unit')}: ${tr('all')}</option>${unitList().map(x=>`<option${x==fUnit?' selected':''}>${esc(x)}</option>`).join('')}</select>
+    <select data-hfilt="year"><option value="All">${tr('yearLbl')}: ${tr('all')}</option>${yearList().map(x=>`<option${x==fYear?' selected':''}>${esc(x)}</option>`).join('')}</select>
+    <select data-hfilt="course"><option value="All">${tr('classLbl')}: ${tr('all')}</option>${courseList().map(x=>`<option${x==fCourse?' selected':''}>${esc(x)}</option>`).join('')}</select>
+    <select data-hfilt="unit"><option value="All">${tr('unitModLbl')}: ${tr('all')}</option>${unitList().map(x=>`<option${x==fUnit?' selected':''}>${esc(x)}</option>`).join('')}</select>
   </div>`;
 }
 

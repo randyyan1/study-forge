@@ -816,12 +816,26 @@ async function extractZipSlidePages(buf){
   slides.sort((a,b)=>a.order-b.order);
   return slides.map(s=>s.txt);
 }
+let _pdfRenderGen=0;
+async function ensureNotePdfLoaded(){
+  if(!cd||!cd.isPdf||pdfDocObj)return !!pdfDocObj;
+  try{
+    const raw=await tget(cd.id+'_raw');
+    if(!raw)return false;
+    await loadPdfJs();
+    pdfDocObj=await pdfjsLib.getDocument({data:new Uint8Array(raw)}).promise;
+    return !!pdfDocObj;
+  }catch(e){return false}
+}
 async function renderPdfPageCanvas(){
-  const cv=$('pdfCanvas');if(!cv||!pdfDocObj||!cd)return;
+  const cv=$('pdfCanvas');if(!cv||!cd)return;
+  if(!pdfDocObj){const ok=await ensureNotePdfLoaded();if(!ok)return}
+  const gen=++_pdfRenderGen;
   try{
     const zoom=Math.max(0.7,Math.min(3.0,+(S.rd.pdfZoom||1.5)));
     const dpr=Math.min(window.devicePixelRatio||1,2);
-    const page=await pdfDocObj.getPage(cd.pos+1);
+    const page=await pdfDocObj.getPage(Math.max(1,Math.min(pdfDocObj.numPages,(cd.pos||0)+1)));
+    if(gen!==_pdfRenderGen)return;
     const vpCss=page.getViewport({scale:zoom});
     const vp=page.getViewport({scale:zoom*dpr});
     cv.width=Math.round(vp.width);cv.height=Math.round(vp.height);
@@ -831,6 +845,32 @@ async function renderPdfPageCanvas(){
     ctx.setTransform(1,0,0,1,0,0);
     await page.render({canvasContext:ctx,viewport:vp}).promise;
   }catch(e){}
+}
+async function renderPdfContinuousCanvases(){
+  if(!cd||!cd.isPdf)return;
+  const stack=$('noteReaderScroll');if(!stack)return;
+  if(!pdfDocObj){const ok=await ensureNotePdfLoaded();if(!ok)return}
+  const gen=++_pdfRenderGen;
+  const zoom=Math.max(0.7,Math.min(3.0,+(S.rd.pdfZoom||1.5)));
+  const dpr=Math.min(window.devicePixelRatio||1,2);
+  const total=pdfDocObj.numPages||cd.n||1;
+  for(let p=1;p<=total;p++){
+    if(gen!==_pdfRenderGen)return;
+    const cv=$('pdfPageCanvas_'+p);
+    if(!cv)continue;
+    try{
+      const page=await pdfDocObj.getPage(p);
+      if(gen!==_pdfRenderGen)return;
+      const vpCss=page.getViewport({scale:zoom});
+      const vp=page.getViewport({scale:zoom*dpr});
+      cv.width=Math.round(vp.width);cv.height=Math.round(vp.height);
+      cv.style.width=Math.round(vpCss.width)+'px';
+      cv.style.height=Math.round(vpCss.height)+'px';
+      const ctx=cv.getContext('2d');
+      ctx.setTransform(1,0,0,1,0,0);
+      await page.render({canvasContext:ctx,viewport:vp}).promise;
+    }catch(e){}
+  }
 }
 // ==================== KINDLE-INSPIRED ADAPTIVE READING PACE MODEL ====================
 const MAX_IDLE_GAP_MS = 45000;

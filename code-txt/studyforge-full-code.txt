@@ -1,5 +1,5 @@
 # Study Forge Full Code Bundle (.txt)
-# Exported: 2026-12-21 21:07:21 -05:00
+# Exported: 2026-12-21 22:35:34 -05:00
 # File count: 52
 
 ===== .github/workflows/ci.yml =====
@@ -1539,10 +1539,20 @@ function normState(){
   S._schemaVersion=SCHEMA_VERSION;
   if(prevVer<9){S._migratedFrom=prevVer}
   S.cards=Array.isArray(S.cards)?S.cards:[];
+  S.studyUnits=Array.isArray(S.studyUnits)?S.studyUnits:[];
+  S.studyUnits=S.studyUnits.filter(u=>u&&typeof u==='object').map(u=>({
+    id:u.id||rid(),
+    program:String(u.program||'General').trim()||'General',
+    year:String(u.year||'Year 1').trim()||'Year 1',
+    course:String(u.course||'General').trim()||'General',
+    unit:String(u.unit||'Unit 1').trim()||'Unit 1'
+  }));
   S.docs=Array.isArray(S.docs)?S.docs:[];
   S.books=Array.isArray(S.books)?S.books:[];
   S.lib=Array.isArray(S.lib)?S.lib:[];
-  S.rd=Object.assign({f:'Lexend',s:20,l:1.85,ls:.04,ws:.12,th:'cream',pdfMode:'orig',width:'comfort',pdfZoom:1.5,baseWpm:210},S.rd||{});
+  S.lib.forEach(d=>{if(!d||typeof d!=='object')return;d.program=d.program||'';d.year=d.year||'';d.course=d.course||'';d.unit=d.unit||''});
+  S.rd=Object.assign({f:'Lexend',s:20,l:1.85,ls:.04,ws:.12,th:'cream',pdfMode:'orig',contScroll:true,width:'comfort',pdfZoom:1.5,baseWpm:210},S.rd||{});
+  S.rd.contScroll=S.rd.contScroll!==false;
   S.rd.baseWpm=Math.max(80,Math.min(500,+S.rd.baseWpm||210));
   S.hub=Object.assign({roll:4,wotd:{},st:{},defs:{},pass:{},last:''},S.hub||{});
   S.hub.wotd=S.hub.wotd||{};S.hub.st=S.hub.st||{};S.hub.defs=S.hub.defs||{};S.hub.pass=S.hub.pass||{};
@@ -1624,7 +1634,7 @@ function normState(){
   S.problems.seenIds=Array.isArray(S.problems.seenIds)?S.problems.seenIds:[];
   S.problems.hist=Array.isArray(S.problems.hist)?S.problems.hist:[];
   S.uiLang=(S.uiLang=='fr')?'fr':'en';
-  S.cards.forEach(c=>{c.program=c.program||'General';c.course=c.course||c.deck||'General';c.unit=c.unit||'Unit 1';c.lapses=c.lapses||0;c.leech=!!c.leech;c.confHist=Array.isArray(c.confHist)?c.confHist:[];c.timeHist=Array.isArray(c.timeHist)?c.timeHist:[];c.avgSec=+c.avgSec||0;c.aiExplain=c.aiExplain||'';c.aiMnemonic=c.aiMnemonic||''});
+  S.cards.forEach(c=>{c.program=c.program||'General';c.year=c.year||'Year 1';c.course=c.course||c.deck||'General';c.unit=c.unit||'Unit 1';c.lapses=c.lapses||0;c.leech=!!c.leech;c.confHist=Array.isArray(c.confHist)?c.confHist:[];c.timeHist=Array.isArray(c.timeHist)?c.timeHist:[];c.avgSec=+c.avgSec||0;c.aiExplain=c.aiExplain||'';c.aiMnemonic=c.aiMnemonic||''});
   S.books.forEach(b=>{b.page=+b.page||0;b.pages=+b.pages||0;b.log=Array.isArray(b.log)?b.log:[];b.st=b.st||(b.fin?'done':'read')});
   applyApprovedEvos();
 }
@@ -2186,12 +2196,12 @@ const I18N={
   en:{
     hub:'Home',today:'Today',matrix:'Decision Matrix',calendar:'Calendar',
     study:'Study',tracking:'Tracking',read:'Reading',journal:'Journal',mind:'Mind',plan:'Plan & Goals',settings:'Settings',
-    review:'Flashcard Review',notes:'Notes',problems:'Problems',qm:'Quiz & Match',add:'Add Card',anat:'Models',labs:'Labs',lib:'Cards',cardsOnly:'Cards',
+    review:'Flashcard Review',notes:'Notes',problems:'Problems',qm:'Quiz & Match',add:'Add Card',anat:'Models',labs:'Labs',lib:'Library',cardsOnly:'Library',library:'Library',importSub:'Import',
     goals:'Goals',wins:'Deliberate Record',screentime:'Screen Time',finance:'Finance',finBudget:'Budget & Cash',finInvest:'Investments & Market',finResearch:'Research & Recommendations',finAuto:'Autonomous Fund & Security',consistency:'Consistency & Streaks',
     reader:'Reader',books:'Book Log',write:'Journal',daily:'Literature',recaps:'Recaps & Remember When',
     words:'Database',wordhunt:'Word Hunt',coach:'Speak & Read Coach',eye:'Eye Training',focus:'Focus & Memory',
     cal:'Calendar',grades:'Grades & GPA',
-    program:'Program',course:'Course / Year',unit:'Week / Unit',all:'All',
+    program:'Program',yearLbl:'Year',classLbl:'Class',course:'Class',unitModLbl:'Unit / Module',unit:'Unit / Module',all:'All',
     confPrompt:'How confident are you before flipping?',low:'Low',med:'Medium',high:'High',
     showAns:'Show Answer',interleave:'Interleave All Due',
     whyPrompt:'Elaborative interrogation: Why is this true or how does it apply clinically?',
@@ -2200,7 +2210,7 @@ const I18N={
     hideControls:'Hide UI',showControls:'Options',options:'Aa / Options',
     highlights:'Highlights',listen:'Listen',stop:'Stop',addHighlight:'+ Highlight',
     addWordDb:'+ Word DB',toJournal:'→ Journal',toFlashcard:'→ Card',
-    shelf:'Shelf',finishSession:'Finish',reflow:'Dyslexic Reflow',origPdf:'Original PDF',
+    shelf:'Shelf',finishSession:'Finish',reflow:'Reflow',origPdf:'Original Layout',origLayout:'Original Layout',contScroll:'Continuous Scroll',singlePage:'Single Page',
     font:'Font',tint:'Tint',size:'Size',lineHeight:'Line Height',letterSpace:'Letter Spacing',
     wordSpace:'Word Spacing',pageWidth:'Width',pdfZoom:'PDF Zoom',voiceSpeed:'Voice Speed',
     narrow:'Narrow',comfort:'Comfort',wide:'Wide',full:'Full',
@@ -2216,12 +2226,12 @@ const I18N={
   fr:{
     hub:'Accueil',today:'Aujourd’hui',matrix:'Matrice',calendar:'Calendrier',
     study:'Études',tracking:'Suivi',read:'Lecture',journal:'Journal',mind:'Esprit',plan:'Plan et objectifs',settings:'Paramètres',
-    review:'Révision',notes:'Notes',problems:'Problèmes',qm:'Quiz et association',add:'Ajouter',anat:'Modèles',labs:'Labos',lib:'Cartes',cardsOnly:'Cartes',
+    review:'Révision',notes:'Notes',problems:'Problèmes',qm:'Quiz et association',add:'Ajouter',anat:'Modèles',labs:'Labos',lib:'Bibliothèque',cardsOnly:'Bibliothèque',library:'Bibliothèque',importSub:'Importer',
     goals:'Objectifs',wins:'Carnet de progrès',screentime:'Temps d’écran',finance:'Finances',finBudget:'Budget et liquidités',finInvest:'Investissements et marché',finResearch:'Recherche et recommandations',finAuto:'Fonds autonome & Sécurité',consistency:'Régularité et séries',
     reader:'Lecteur',books:'Carnet de lecture',write:'Journal',daily:'Littérature',recaps:'Bilans et souvenirs',
     words:'Base de mots',wordhunt:'Chasse aux mots',coach:'Coach oral et lecture',eye:'Entraînement visuel',focus:'Focus et mémoire',
     cal:'Calendrier',grades:'Notes et GPA',
-    program:'Programme',course:'Cours / Année',unit:'Semaine / Unité',all:'Tous',
+    program:'Programme',yearLbl:'Année',classLbl:'Cours',course:'Cours',unitModLbl:'Unité / Module',unit:'Unité / Module',all:'Tous',
     confPrompt:'Quel est votre niveau de confiance avant de retourner ?',low:'Faible',med:'Moyen',high:'Élevé',
     showAns:'Afficher la réponse',interleave:'Mélanger tout ce qui est dû',
     whyPrompt:'Interrogation élaborative : pourquoi est-ce vrai ou comment l’appliquer en clinique ?',
@@ -2230,7 +2240,7 @@ const I18N={
     hideControls:'Masquer UI',showControls:'Options',options:'Aa / Options',
     highlights:'Surlignages',listen:'Écouter',stop:'Arrêter',addHighlight:'+ Surligner',
     addWordDb:'+ Base de mots',toJournal:'→ Journal',toFlashcard:'→ Carte',
-    shelf:'Étagère',finishSession:'Terminer',reflow:'Reflow dyslexie',origPdf:'PDF original',
+    shelf:'Étagère',finishSession:'Terminer',reflow:'Reflow',origPdf:'Mise en page originale',origLayout:'Mise en page originale',contScroll:'Défilement continu',singlePage:'Page unique',
     font:'Police',tint:'Teinte',size:'Taille',lineHeight:'Interligne',letterSpace:'Esp. lettres',
     wordSpace:'Esp. mots',pageWidth:'Largeur',pdfZoom:'Zoom PDF',voiceSpeed:'Vitesse voix',
     narrow:'Étroite',comfort:'Confort',wide:'Large',full:'Pleine',
@@ -2247,13 +2257,25 @@ const I18N={
 const tr=k=>(I18N[S.uiLang||'en']&&I18N[S.uiLang||'en'][k])||I18N.en[k]||k;
 function applyLangAttr(){document.documentElement.lang=(S.uiLang=='fr'?'fr':'en')}
 
-let fProg='All', fCourse='All', fUnit='All', interleaveMode=false, curConf='', whyNote='';
-const progList=()=>[...new Set(S.cards.map(c=>c.program||'General'))];
-const courseList=()=>[...new Set(S.cards.filter(c=>fProg=='All'||(c.program||'General')==fProg).map(c=>c.course||c.deck||'General'))];
-const unitList=()=>[...new Set(S.cards.filter(c=>(fProg=='All'||(c.program||'General')==fProg)&&(fCourse=='All'||(c.course||c.deck||'General')==fCourse)).map(c=>c.unit||'Unit 1'))];
+let fProg='All', fYear='All', fCourse='All', fUnit='All', interleaveMode=false, curConf='', whyNote='';
+function allStudyHierEntries(){
+  const out=[];
+  (S.cards||[]).forEach(c=>out.push({program:c.program||'General',year:c.year||'Year 1',course:c.course||c.deck||'General',unit:c.unit||'Unit 1'}));
+  (S.studyUnits||[]).forEach(u=>out.push({program:u.program||'General',year:u.year||'Year 1',course:u.course||'General',unit:u.unit||'Unit 1'}));
+  (S.lib||[]).forEach(d=>{if(d&&(d.program||d.year||d.course||d.unit))out.push({program:d.program||'General',year:d.year||'Year 1',course:d.course||'General',unit:d.unit||'Unit 1'})});
+  return out;
+}
+const progList=()=>[...new Set(allStudyHierEntries().map(c=>c.program))].sort();
+const yearList=()=>[...new Set(allStudyHierEntries().filter(c=>fProg=='All'||c.program==fProg).map(c=>c.year))].sort();
+const courseList=()=>[...new Set([
+  ...allStudyHierEntries().filter(c=>(fProg=='All'||c.program==fProg)&&(fYear=='All'||c.year==fYear)).map(c=>c.course),
+  ...((S.plan&&S.plan.courses)||[]).map(x=>x.name).filter(Boolean)
+])].sort();
+const unitList=()=>[...new Set(allStudyHierEntries().filter(c=>(fProg=='All'||c.program==fProg)&&(fYear=='All'||c.year==fYear)&&(fCourse=='All'||c.course==fCourse)).map(c=>c.unit))].sort();
 function matchHier(c){
   if(interleaveMode)return true;
   if(fProg!='All'&&(c.program||'General')!=fProg)return false;
+  if(fYear!='All'&&(c.year||'Year 1')!=fYear)return false;
   if(fCourse!='All'&&(c.course||c.deck||'General')!=fCourse)return false;
   if(fUnit!='All'&&(c.unit||'Unit 1')!=fUnit)return false;
   return true;
@@ -2261,8 +2283,9 @@ function matchHier(c){
 function hierBarHTML(){
   return `<div class="hier-bar">
     <select data-hfilt="prog"><option value="All">${tr('program')}: ${tr('all')}</option>${progList().map(x=>`<option${x==fProg?' selected':''}>${esc(x)}</option>`).join('')}</select>
-    <select data-hfilt="course"><option value="All">${tr('course')}: ${tr('all')}</option>${courseList().map(x=>`<option${x==fCourse?' selected':''}>${esc(x)}</option>`).join('')}</select>
-    <select data-hfilt="unit"><option value="All">${tr('unit')}: ${tr('all')}</option>${unitList().map(x=>`<option${x==fUnit?' selected':''}>${esc(x)}</option>`).join('')}</select>
+    <select data-hfilt="year"><option value="All">${tr('yearLbl')}: ${tr('all')}</option>${yearList().map(x=>`<option${x==fYear?' selected':''}>${esc(x)}</option>`).join('')}</select>
+    <select data-hfilt="course"><option value="All">${tr('classLbl')}: ${tr('all')}</option>${courseList().map(x=>`<option${x==fCourse?' selected':''}>${esc(x)}</option>`).join('')}</select>
+    <select data-hfilt="unit"><option value="All">${tr('unitModLbl')}: ${tr('all')}</option>${unitList().map(x=>`<option${x==fUnit?' selected':''}>${esc(x)}</option>`).join('')}</select>
   </div>`;
 }
 
@@ -2303,8 +2326,8 @@ function toast(m){let o=$('toast');if(!o){o=document.createElement('div');o.id='
 const NAV=[
   {id:'plan',labelKey:'hub',subs:[['cal','today'],['grades','grades']]},
   {id:'study',labelKey:'study',noteKey:'study',subs:[
-    ['review','review'],['notes','notes'],['problems','problems'],['qm','qm'],
-    ['anat','anat'],['labs','labs'],['lib','cardsOnly']
+    ['review','review'],['notes','notes'],['library','library'],['import','importSub'],
+    ['problems','problems'],['qm','qm'],['anat','anat'],['labs','labs']
   ]},
   {id:'read',labelKey:'read',subs:[['reader','reader'],['books','books']]},
   {id:'journal',labelKey:'journal',subs:[
@@ -2342,7 +2365,8 @@ function setRoute(g,s){
   if(g=='tracking'&&s=='finance'){g='finance';s='budget'}
   else if(g=='tracking'){journalTrackTab=s||'goals';g='journal';s='tracking'}
   if(g=='plan'&&s=='matrix'){s='cal'}
-  if(g=='study'&&s=='add'){libTab='add';s='lib'}
+  if(g=='study'&&s=='add'){noteToCardsOpen=true;newCardOpen=true;s='library'}
+  if(g=='study'&&s=='lib'){s='library'}
   if(sec!=g)openNavGrp=g;
   sec=g; sub=s||''; drawerOpen=false;
   try{if(history&&history.replaceState)history.replaceState(null,'',`#${sec}${sub?'/'+sub:''}`)}catch(e){}
@@ -2383,6 +2407,8 @@ function renderDrawer(){
 // ==================== VIEW & SESSION STATE ====================
 let deck='All', curCard=null, cardShown=false, cardAns='', cardFb='', cardOptOpen=false, cardEditOpen=false, focusCardId=null, studyFilterOpen=false, studyPregameDone=false, reviewActive=false, reviewFs=false, reviewQuery='', cardStartedTs=0, selectedClasses=[], journalTrackTab='goals', noteActiveId='', noteReaderActive=false, probMode='practice', calColor='#145343';
 let addTagsOpen=false, addAiOpen=false, libTab='cards', libQuery='';
+let newUnitOpen=false, noteToCardsOpen=false, newCardOpen=false, revScopeChosen=false;
+let prefillProg='', prefillYear='', prefillCourse='', prefillUnit='', ntcTextDraft='', ntcNoteId='', revPracticeAll=false;
 let qmTab='quiz', qz=null, mt=null, addMsg='', genBusy=false;
 let jSparkOpen=false, jSpark='', jEchoOn=false, jPaperBusy=false, jPaperRes='', jQuickId='', jQuickMode='', jQuickTitle='', jQuickDate='', lastJournalId='', demoEcho=null, recapBusy=false, recapTxt='';
 let wFilter='all', wAiBusy=false, wDrill=null;
@@ -3980,12 +4006,26 @@ async function extractZipSlidePages(buf){
   slides.sort((a,b)=>a.order-b.order);
   return slides.map(s=>s.txt);
 }
+let _pdfRenderGen=0;
+async function ensureNotePdfLoaded(){
+  if(!cd||!cd.isPdf||pdfDocObj)return !!pdfDocObj;
+  try{
+    const raw=await tget(cd.id+'_raw');
+    if(!raw)return false;
+    await loadPdfJs();
+    pdfDocObj=await pdfjsLib.getDocument({data:new Uint8Array(raw)}).promise;
+    return !!pdfDocObj;
+  }catch(e){return false}
+}
 async function renderPdfPageCanvas(){
-  const cv=$('pdfCanvas');if(!cv||!pdfDocObj||!cd)return;
+  const cv=$('pdfCanvas');if(!cv||!cd)return;
+  if(!pdfDocObj){const ok=await ensureNotePdfLoaded();if(!ok)return}
+  const gen=++_pdfRenderGen;
   try{
     const zoom=Math.max(0.7,Math.min(3.0,+(S.rd.pdfZoom||1.5)));
     const dpr=Math.min(window.devicePixelRatio||1,2);
-    const page=await pdfDocObj.getPage(cd.pos+1);
+    const page=await pdfDocObj.getPage(Math.max(1,Math.min(pdfDocObj.numPages,(cd.pos||0)+1)));
+    if(gen!==_pdfRenderGen)return;
     const vpCss=page.getViewport({scale:zoom});
     const vp=page.getViewport({scale:zoom*dpr});
     cv.width=Math.round(vp.width);cv.height=Math.round(vp.height);
@@ -3995,6 +4035,32 @@ async function renderPdfPageCanvas(){
     ctx.setTransform(1,0,0,1,0,0);
     await page.render({canvasContext:ctx,viewport:vp}).promise;
   }catch(e){}
+}
+async function renderPdfContinuousCanvases(){
+  if(!cd||!cd.isPdf)return;
+  const stack=$('noteReaderScroll');if(!stack)return;
+  if(!pdfDocObj){const ok=await ensureNotePdfLoaded();if(!ok)return}
+  const gen=++_pdfRenderGen;
+  const zoom=Math.max(0.7,Math.min(3.0,+(S.rd.pdfZoom||1.5)));
+  const dpr=Math.min(window.devicePixelRatio||1,2);
+  const total=pdfDocObj.numPages||cd.n||1;
+  for(let p=1;p<=total;p++){
+    if(gen!==_pdfRenderGen)return;
+    const cv=$('pdfPageCanvas_'+p);
+    if(!cv)continue;
+    try{
+      const page=await pdfDocObj.getPage(p);
+      if(gen!==_pdfRenderGen)return;
+      const vpCss=page.getViewport({scale:zoom});
+      const vp=page.getViewport({scale:zoom*dpr});
+      cv.width=Math.round(vp.width);cv.height=Math.round(vp.height);
+      cv.style.width=Math.round(vpCss.width)+'px';
+      cv.style.height=Math.round(vpCss.height)+'px';
+      const ctx=cv.getContext('2d');
+      ctx.setTransform(1,0,0,1,0,0);
+      await page.render({canvasContext:ctx,viewport:vp}).promise;
+    }catch(e){}
+  }
 }
 // ==================== KINDLE-INSPIRED ADAPTIVE READING PACE MODEL ====================
 const MAX_IDLE_GAP_MS = 45000;
@@ -4820,7 +4886,7 @@ function renderReading(v){
     return;
   }
   if(cd){
-    const R=S.rd, isOrig=cd.isPdf&&R.pdfMode=='orig';
+    const R=S.rd, isOrig=false;
     const docKey=`${cd.id}:${cd.pos}`;
     const prevEl=$('readerScroll');
     const savedScroll=(prevEl&&rLastDocKey===docKey)?prevEl.scrollTop:0;
@@ -4843,14 +4909,7 @@ function renderReading(v){
         <label class="m">${esc(tr('letterSpace'))}: <b>${Number(R.ls||0).toFixed(2)}em</b><input type="range" data-k="ls" min="0" max="0.16" step="0.01" value="${R.ls||0}"></label>
         <label class="m">${esc(tr('wordSpace'))}: <b>${Number(R.ws||0).toFixed(2)}em</b><input type="range" data-k="ws" min="0" max="0.35" step="0.02" value="${R.ws||0}"></label>
         <label class="m">${esc(tr('voiceSpeed'))}: <b>${S.tts.rate.toFixed(2)}x</b><input type="range" id="rTtsRate" min="0.7" max="2.0" step="0.05" value="${S.tts.rate}"></label>
-        ${cd.isPdf?`<label class="m">${esc(tr('pdfZoom'))}: <b>${Math.round((R.pdfZoom||1.5)*100)}%</b><input type="range" data-k="pdfZoom" min="0.8" max="2.8" step="0.1" value="${R.pdfZoom||1.5}"></label>`:''}
       </div>
-      ${isOrig?`<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px">
-        <button class="b sm" data-a="rzoom" data-v="-0.2">− Zoom</button>
-        <button class="b sm" data-a="rzoom" data-v="reset">100% Fit</button>
-        <button class="b sm" data-a="rzoom" data-v="0.2">+ Zoom</button>
-        <span class="m" style="margin-left:6px">Switch to <b>${esc(tr('reflow'))}</b> to select &amp; highlight text.</span>
-      </div>`:''}
     </div>`;
     const hlPanelHTML=`<div class="reader-quick-panel">
       <div class="pillbar"><b>${esc(tr('highlights'))} (${cd.hl.length})</b><button class="b sm" style="margin:0" data-a="rhlview">✕ ${esc(tr('close'))}</button></div>
@@ -4888,7 +4947,6 @@ function renderReading(v){
       <button class="b sm${rHlOpen?' pri':''}" data-a="rhlview">${esc(tr('highlights'))} (${cd.hl.length})</button>
     </div>`:'';
     const headerButtonsHTML=`<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-      ${cd.isPdf?`<button class="b sm" style="margin:0" data-a="rtogpdf">${isOrig?esc(tr('reflow')):esc(tr('origPdf'))}</button>`:''}
       <button class="b sm${rsOpen?' pri':''}" style="margin:0" data-a="rset">Aa</button>
       <button class="b sm${rSpk?' pri':''}" style="margin:0" data-a="rtts">${rSpk?'Stop':esc(tr('listen'))}</button>
       <button class="b sm${rToolsOpen||rHlOpen||rQuickMode?' pri':''}" style="margin:0" data-a="rtools">Study &amp; Capture ${rToolsOpen?'▴':'▾'}</button>
@@ -5124,234 +5182,410 @@ function renderStudy(v){
   if(sub=='problems'){
     if(window.SFProblems){SFProblems.render(v);return}
   }
-  if(sub=='lib'){
-    const crsOpts=[...new Set([...(S.plan.courses||[]).map(c=>c.name).filter(Boolean),...courseList()])];
-    const deckOpts=[...new Set([...decks(),...(S.plan.courses||[]).map(c=>c.name).filter(Boolean)])];
-    const tabsBar=`<div class="settings-tabs" role="tablist">
-      <button class="b sm${libTab==='cards'?' pri':''}" role="tab" data-a="libtab" data-v="cards">Browse (${S.cards.length})</button>
-      <button class="b sm${libTab==='add'?' pri':''}" role="tab" data-a="libtab" data-v="add">Add Card</button>
-      <button class="b sm${libTab==='import'?' pri':''}" role="tab" data-a="libtab" data-v="import">Import</button>
-    </div>`;
-
-    if(libTab==='add'){
-      const defDeck=deck!=='All'?deck:(fCourse!=='All'?fCourse:'');
-      v.innerHTML=`<div class="sf-compact">${tabsBar}
-        <div class="c">
-          <div class="pillbar" style="margin-bottom:12px">
-            <h2>Add Card</h2>
-            <div class="sf-actions-tight">
-              <button class="b sm${addTagsOpen?' pri':''}" data-a="togaddtags">Tags ${addTagsOpen?'▴':'▾'}</button>
-              <button class="b sm${addAiOpen?' pri':''}" data-a="togaddai">From Passage ${addAiOpen?'▴':'▾'}</button>
-            </div>
-          </div>
-          <label class="m"><b>Deck</b>
-            <input id="d" list="deckList" placeholder="General (or type a new deck name)" value="${esc(defDeck)}">
-            <datalist id="deckList">${deckOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
-          </label>
-          ${addTagsOpen?`<div class="grid-3 sf-gap-6" style="margin-bottom:4px">
-            <input id="progIn" placeholder="Program (e.g. BScN)" value="${esc(fProg!='All'?fProg:'')}">
-            <input id="crsIn" list="crsList" placeholder="Course / Year" value="${esc(fCourse!='All'?fCourse:'')}">
-            <datalist id="crsList">${crsOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
-            <input id="unitIn" placeholder="Week / Unit" value="${esc(fUnit!='All'?fUnit:'')}">
-          </div>`:''}
-          ${addAiOpen?`<div class="card-edit-box" style="margin:6px 0 12px">
-            <label class="m"><b>Paste a passage to generate 5 flashcards</b>
-              <textarea id="p" style="min-height:76px" placeholder="Paste lecture notes or textbook text…"></textarea>
-            </label>
-            <button class="b pri sm" data-a="gen"${!hasAI()||genBusy?' disabled':''}>${genBusy?'Generating…':'Generate 5 Cards'}</button>
-          </div>`:''}
-          <div class="pillbar" style="margin-bottom:2px">
-            <span class="m"><b>Front</b></span>
-            <button class="b sm" type="button" style="margin:0;min-height:28px;padding:2px 9px;font-size:12px" data-a="clozewrap" title="Wrap selection as {{c1::...}} (Ctrl+Shift+C)">[...] Cloze</button>
-          </div>
-          <textarea id="f" style="min-height:84px" placeholder="Question, prompt, or {{c1::cloze blank}}…"></textarea>
-          <label class="m"><b>Back / Rationale</b> <span style="font-weight:400">(optional for Cloze cards)</span>
-            <textarea id="b" style="min-height:80px" placeholder="Answer, mechanism, or extra notes…"></textarea>
-          </label>
-          <div class="pillbar" style="margin-top:8px">
-            <div class="sf-actions-tight">
-              <button class="b pri" data-a="add">Add Card</button>
-              <span class="m" style="font-size:12.5px">⌘/Ctrl + Enter</span>
-            </div>
-            <button class="b sm" style="margin:0" data-a="libtab" data-v="import">Import CSV →</button>
-          </div>
-          ${addMsg?`<div class="m" style="margin-top:10px">${esc(addMsg)}</div>`:''}
-        </div>
-      </div>`;
-      return;
-    }
-
-    if(libTab==='import'){
-      v.innerHTML=`<div class="sf-narrow">${tabsBar}
-        <div class="c sq-card">
-          <h2>Import Flashcards</h2>
-          <div class="sf-meta">Paste lines as <code>Front, Back</code> or tab-separated Anki/Quizlet exports, or load a <code>.csv</code> / <code>.tsv</code> / <code>.txt</code> file.</div>
-          <label class="m"><b>Target Deck</b>
-            <input id="d" list="deckList" placeholder="Imported" value="${esc(deck!=='All'?deck:(fCourse!=='All'?fCourse:''))}">
-            <datalist id="deckList">${deckOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
-          </label>
-          <div class="grid-3 sf-gap-6">
-            <input id="progIn" placeholder="Program (optional)" value="${esc(fProg!='All'?fProg:'')}">
-            <input id="crsIn" list="crsList" placeholder="Course (optional)" value="${esc(fCourse!='All'?fCourse:'')}">
-            <datalist id="crsList">${crsOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
-            <input id="unitIn" placeholder="Unit (optional)" value="${esc(fUnit!='All'?fUnit:'')}">
-          </div>
-          <div class="sf-actions" style="margin-bottom:8px">
-            <label class="b sm">Choose .csv / .tsv / .txt File<input type="file" id="impFile" accept=".csv,.tsv,.txt" style="display:none"></label>
-          </div>
-          <textarea id="impTxt" style="min-height:110px" placeholder="Term [tab or comma] Definition"></textarea>
-          <button class="b pri" data-a="impcsv">Import Cards</button>
-          ${addMsg?`<div class="m" style="margin-top:8px">${esc(addMsg)}</div>`:''}
-        </div>
-        <div class="c sq-card">
-          <h2>Import Custom 3D Models (.glb / .gltf)</h2>
-          <input id="v3Name" placeholder="Model name (e.g. Realistic Heart)">
-          <input type="file" id="v3File" accept=".glb,.gltf">
-          <div id="v3Msg" class="m"></div>
-          ${(S.models3d||[]).length?`<div style="margin-top:8px">${S.models3d.map(m=>`<div class="row"><div class="row-body"><b>${esc(m.name)}</b></div><div class="sf-actions-tight"><button class="b sm pri" data-a="v3open" data-v="custom:${esc(m.id)}">Open in Models</button><button class="b sm" data-a="v3del" data-id="${esc(m.id)}">✕</button></div></div>`).join('')}</div>`:''}
-        </div>
-      </div>`;
-      return;
-    }
-
-    if(libTab==='notes'){
-      const libDocs=S.lib||[];
-      v.innerHTML=`<div class="sf-wide-panel">${tabsBar}
-        <div class="c">
-          <div class="pillbar" style="margin-bottom:10px">
-            <h2>Notes &amp; Slides (Reader Shelf)</h2>
-            <div class="sf-actions-tight">
-              <label class="b sm" style="margin:0">+ Import .pdf / .pptx / .txt<input type="file" id="noteReaderFile" accept=".pdf,.pptx,.docx,.txt,.md" style="display:none"></label>
-              <button class="b sm pri" style="margin:0" data-a="libtab" data-v="import">Import Tab →</button>
-            </div>
-          </div>
-          ${rMsg?`<div class="m" style="margin-bottom:8px">${esc(rMsg)}</div>`:''}
-          ${libDocs.length?`<div class="grid-3">${libDocs.map(d=>{
-            const badge=d.ext||(d.isPdf?'PDF':'TXT');
-            return `<div class="c" style="margin:0">
-              <div class="pillbar"><b>${esc(d.title)}</b><span class="badge info">${esc(badge)}</span></div>
-              <div class="m" style="margin:6px 0">Page ${(d.pos||0)+1}/${d.n} · ~${estMinutesLeft(d)} min left</div>
-              <div class="sf-actions-tight">
-                <button class="b pri sm" data-a="ropen" data-id="${d.id}">Open in Reader</button>
-                <button class="b sm" data-a="libdocgen" data-id="${d.id}"${bookGenBusyId==='n:'+d.id?' disabled':''}>${bookGenBusyId==='n:'+d.id?'…':'→ Cards'}</button>
-                <button class="b sm" data-a="rdel" data-id="${d.id}">✕</button>
-              </div>
-            </div>`;
-          }).join('')}</div>`:'<div class="m">No imported slides or notes yet. Use Import to add .pptx, .pdf, .docx, or .txt files to read here.</div>'}
-        </div>
-        ${S.docs.length?`<div class="c">
-          <h3>Saved Quick Notes &amp; Links (${S.docs.length})</h3>
-          <div class="sf-scroll-q">
-            ${S.docs.map(d=>`<div class="row">
-              <div class="row-body">
-                <b>${esc(d.title)}</b>
-                ${d.body?`<div class="m" style="margin-top:2px">${esc(String(d.body).slice(0,110))}${String(d.body).length>110?'…':''}</div>`:''}
-                ${/^https?:\/\//.test(d.url||'')?`<div class="m"><a href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">Open Link ↗</a></div>`:''}
-              </div>
-              <div class="sf-actions-tight">
-                ${d.body?`<button class="b sm" data-a="docread" data-id="${d.id}">Open in Reader</button>`:''}
-                <button class="b sm" data-a="ndel" data-id="${d.id}">✕</button>
-              </div>
-            </div>`).join('')}
-          </div>
-        </div>`:''}
-      </div>`;
-      return;
-    }
-
-    const q=libQuery.trim().toLowerCase();
-    const hasActiveFilter=(fProg!=='All'||fCourse!=='All'||fUnit!=='All');
-    const filt=S.cards.filter(c=>{
-      if(!matchHier(c))return false;
-      if(!q)return true;
-      return `${c.front||''} ${c.back||''} ${c.deck||''} ${c.course||''} ${c.unit||''}`.toLowerCase().includes(q);
-    });
-    v.innerHTML=`<div class="sf-wide-panel">${tabsBar}
-      <div class="sf-toolbar">
-        <div class="sf-actions-tight" style="flex:1;min-width:220px">
-          <input id="libSearch" placeholder="Search front, back, or deck…" value="${esc(libQuery)}" style="margin:0;flex:1;min-width:160px">
-          <button class="b sm${studyFilterOpen||hasActiveFilter?' pri':''}" data-a="togstudyfilt">Filter${hasActiveFilter?' ●':''} ${studyFilterOpen?'▴':'▾'}</button>
-        </div>
-        <button class="b pri sm" style="margin:0" data-a="libtab" data-v="add">+ Add Card</button>
-      </div>
-      ${studyFilterOpen?hierBarHTML():''}
+  if(sub=='import'){
+    const progOpts=progList();
+    const yearOpts=[...new Set(['Year 1','Year 2','Year 3','Year 4',...yearList()])];
+    const crsOpts=courseList();
+    const unitOpts=unitList();
+    const defProg=prefillProg||(fProg!=='All'?fProg:'');
+    const defYear=prefillYear||(fYear!=='All'?fYear:'Year 1');
+    const defCrs=prefillCourse||(fCourse!=='All'?fCourse:'');
+    const defUnit=prefillUnit||(fUnit!=='All'?fUnit:'');
+    v.innerHTML=`<div class="sf-narrow">
       <div class="c sq-card">
-        <div class="pillbar" style="margin-bottom:6px">
-          <h3>Card Library</h3>
-          <span class="m">${filt.length} of ${S.cards.length}</span>
+        <div class="pillbar" style="margin-bottom:8px">
+          <h2>Import Notes &amp; Slides</h2>
+          <button class="b sm" style="margin:0" data-a="navgo" data-g="study" data-s="notes">Open Notes Reader →</button>
         </div>
-        <div class="sf-scroll-q">
-          ${filt.map(c=>`<div class="sq-tile" style="margin-bottom:6px;display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
-            <div class="row-body">
-              <b>${esc(c.front)}</b>${(c.leech||(c.lapses||0)>=4)?' <span class="m">[Tricky]</span>':''}${c.testSeed?' <span class="m">[Test]</span>':''}
-              <div class="m">${esc(c.deck||c.course||'General')}${c.unit?' · '+esc(c.unit):''} — ${esc(c.back)}</div>
-            </div>
-            <div class="sf-actions-tight">
-              <button class="b sm" data-a="libedit" data-id="${c.id}">${esc(tr('editCard'))}</button>
-              <button class="b sm" data-a="del" data-id="${c.id}">✕</button>
-            </div>
-          </div>`).join('')||'<div class="m">No cards match this search or filter.</div>'}
+        <div class="sf-meta">Import <code>.pdf</code>, <code>.pptx</code>, <code>.docx</code>, <code>.txt</code>, or <code>.md</code> files to read in Study → Notes (with Original Layout &amp; Continuous Scroll) and organize in Library.</div>
+        <div class="grid-2 sf-gap-6" style="margin-bottom:6px">
+          <input id="impNoteProg" list="impProgList" placeholder="Program (optional, e.g. BScN)" value="${esc(defProg)}">
+          <input id="impNoteYear" list="impYearList" placeholder="Year (optional, e.g. Year 1)" value="${esc(defYear)}">
+          <input id="impNoteCrs" list="impCrsList" placeholder="Class (optional)" value="${esc(defCrs)}">
+          <input id="impNoteUnit" list="impUnitList" placeholder="Unit / Module (optional)" value="${esc(defUnit)}">
         </div>
+        <div class="sf-actions">
+          <label class="b pri sm" style="cursor:pointer">+ Import Note / Slide Deck<input type="file" id="noteReaderFile" accept=".pdf,.pptx,.docx,.txt,.md" style="display:none"></label>
+        </div>
+        ${rMsg?`<div class="m" style="margin-top:8px">${esc(rMsg)}</div>`:''}
+        ${(S.lib||[]).length?`<div style="margin-top:10px">${(S.lib||[]).slice(-4).reverse().map(d=>`<div class="row">
+          <div class="row-body">
+            <b>${esc(d.title)}</b> <span class="m">· ${esc(d.ext||(d.isPdf?'PDF':'TXT'))} · ${d.n} page${d.n===1?'':'s'}</span>
+            ${(d.program||d.course||d.unit)?`<div class="m">${esc(d.program||'General')} › ${esc(d.year||'Year 1')} › ${esc(d.course||'General')}${d.unit?' › '+esc(d.unit):''}</div>`:''}
+          </div>
+          <button class="b sm pri" data-a="libopenote" data-id="${esc(d.id)}">Open in Reader</button>
+        </div>`).join('')}</div>`:''}
       </div>
+      <div class="c sq-card">
+        <h2>Import Flashcards</h2>
+        <div class="sf-meta">Paste lines as <code>Front, Back</code> or tab-separated Anki/Quizlet exports, or load a <code>.csv</code> / <code>.tsv</code> / <code>.txt</code> file.</div>
+        <div class="grid-2 sf-gap-6">
+          <input id="progIn" list="impProgList" placeholder="Program (e.g. BScN)" value="${esc(defProg)}">
+          <input id="yearIn" list="impYearList" placeholder="Year (e.g. Year 1)" value="${esc(defYear)}">
+          <input id="crsIn" list="impCrsList" placeholder="Class (e.g. Pharmacology)" value="${esc(defCrs)}">
+          <input id="unitIn" list="impUnitList" placeholder="Unit / Module (e.g. Unit 1)" value="${esc(defUnit)}">
+        </div>
+        <input id="d" list="impCrsList" placeholder="Deck label (defaults to Class)" value="${esc(defCrs|| (deck!=='All'?deck:''))}">
+        <div class="sf-actions" style="margin-bottom:8px">
+          <label class="b sm">Choose .csv / .tsv / .txt File<input type="file" id="impFile" accept=".csv,.tsv,.txt" style="display:none"></label>
+        </div>
+        <textarea id="impTxt" style="min-height:110px" placeholder="Term [tab or comma] Definition"></textarea>
+        <button class="b pri" data-a="impcsv">Import Cards</button>
+        ${addMsg?`<div class="m" style="margin-top:8px">${esc(addMsg)}</div>`:''}
+      </div>
+      <div class="c sq-card">
+        <h2>Import Custom 3D Models (.glb / .gltf)</h2>
+        <input id="v3Name" placeholder="Model name (e.g. Realistic Heart)">
+        <input type="file" id="v3File" accept=".glb,.gltf">
+        <div id="v3Msg" class="m"></div>
+        ${(S.models3d||[]).length?`<div style="margin-top:8px">${S.models3d.map(m=>`<div class="row"><div class="row-body"><b>${esc(m.name)}</b></div><div class="sf-actions-tight"><button class="b sm pri" data-a="v3open" data-v="custom:${esc(m.id)}">Open in Models</button><button class="b sm" data-a="v3del" data-id="${esc(m.id)}">✕</button></div></div>`).join('')}</div>`:''}
+      </div>
+      <datalist id="impProgList">${progOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+      <datalist id="impYearList">${yearOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+      <datalist id="impCrsList">${crsOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+      <datalist id="impUnitList">${unitOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
     </div>`;
     return;
   }
-  // Default Study: Select a single class -> preview its cards (no multi-select, no bubbles, no visible timer) -> Full-Screen Review
-  const qRev=String(reviewQuery||'').trim().toLowerCase();
-  const availClasses=[...new Set((S.cards||[]).map(c=>c.course||c.deck||'General').filter(Boolean))].sort();
-  if(!Array.isArray(selectedClasses))selectedClasses=[];
-  const activeClass=(selectedClasses.length&&availClasses.includes(selectedClasses[0]))?selectedClasses[0]:'';
+  if(sub=='library'||sub=='lib'){
+    const progOpts=progList();
+    const yearOpts=[...new Set(['Year 1','Year 2','Year 3','Year 4',...yearList()])];
+    const crsOpts=courseList();
+    const unitOpts=unitList();
+    const defProg=prefillProg||(fProg!=='All'?fProg:'');
+    const defYear=prefillYear||(fYear!=='All'?fYear:'Year 1');
+    const defCrs=prefillCourse||(fCourse!=='All'?fCourse:'');
+    const defUnit=prefillUnit||(fUnit!=='All'?fUnit:'');
+    const q=libQuery.trim().toLowerCase();
 
-  const classCards=activeClass?(S.cards||[]).filter(c=>{
-    const cn=c.course||c.deck||'General';
-    if(cn!==activeClass)return false;
-    if(!matchHier(c))return false;
-    if(qRev&&!`${c.front||''} ${c.back||''} ${c.deck||''} ${c.course||''} ${c.unit||''} ${c.program||''}`.toLowerCase().includes(qRev))return false;
-    return true;
-  }):[];
-  const basePool=classCards.filter(c=>(c.due||0)<=Date.now());
+    // Build Program -> Year -> Class -> Unit/Module tree from cards, empty Anki-style units, and classified notes
+    const tree={};
+    const ensureNode=(pr,yr,cr,un)=>{
+      const P=String(pr||'General').trim()||'General';
+      const Y=String(yr||'Year 1').trim()||'Year 1';
+      const C=String(cr||'General').trim()||'General';
+      const U=String(un||'Unit 1').trim()||'Unit 1';
+      tree[P]=tree[P]||{};
+      tree[P][Y]=tree[P][Y]||{};
+      tree[P][Y][C]=tree[P][Y][C]||{units:{},notes:[]};
+      if(U){
+        tree[P][Y][C].units[U]=tree[P][Y][C].units[U]||{cards:[],notes:[],unitId:''};
+      }
+      return tree[P][Y][C];
+    };
+
+    (S.studyUnits||[]).forEach(u=>{
+      const cls=ensureNode(u.program,u.year,u.course,u.unit);
+      const un=String(u.unit||'Unit 1').trim()||'Unit 1';
+      cls.units[un].unitId=u.id;
+    });
+
+    const filtCards=(S.cards||[]).filter(c=>{
+      if(!q)return true;
+      return `${c.front||''} ${c.back||''} ${c.program||''} ${c.year||''} ${c.course||c.deck||''} ${c.unit||''}`.toLowerCase().includes(q);
+    });
+    filtCards.forEach(c=>{
+      const un=String(c.unit||'Unit 1').trim()||'Unit 1';
+      const cls=ensureNode(c.program,c.year,c.course||c.deck,un);
+      cls.units[un].cards.push(c);
+    });
+
+    const unassignedNotes=[];
+    (S.lib||[]).forEach(d=>{
+      const matchQ=!q||`${d.title||''} ${d.program||''} ${d.year||''} ${d.course||''} ${d.unit||''}`.toLowerCase().includes(q);
+      if(!matchQ)return;
+      if(d.program||d.course||d.unit){
+        const un=String(d.unit||'General Notes').trim()||'General Notes';
+        const cls=ensureNode(d.program||'General',d.year||'Year 1',d.course||'General',un);
+        cls.units[un].notes.push(d);
+      }else{
+        unassignedNotes.push(d);
+      }
+    });
+
+    const progNames=Object.keys(tree).sort((a,b)=>a.localeCompare(b));
+    const countClass=(clsObj)=>Object.values(clsObj.units).reduce((a,u)=>({cards:a.cards+u.cards.length,notes:a.notes+u.notes.length}),{cards:0,notes:0});
+    const countYear=(yrObj)=>Object.values(yrObj).reduce((a,c)=>{const cc=countClass(c);return{cards:a.cards+cc.cards,notes:a.notes+cc.notes}},{cards:0,notes:0});
+    const countProg=(prObj)=>Object.values(prObj).reduce((a,y)=>{const yc=countYear(y);return{cards:a.cards+yc.cards,notes:a.notes+yc.notes}},{cards:0,notes:0});
+
+    v.innerHTML=`<div class="sf-wide-panel">
+      <div class="sf-toolbar">
+        <div>
+          <h2 style="margin:0">Library</h2>
+          <div class="m">${S.cards.length} card${S.cards.length===1?'':'s'} · ${(S.lib||[]).length} note${(S.lib||[]).length===1?'':'s'} · ${(S.studyUnits||[]).length} created unit${(S.studyUnits||[]).length===1?'':'s'}</div>
+        </div>
+        <div class="sf-actions-tight">
+          <button class="b sm${newUnitOpen?' pri':''}" data-a="tognewunit">+ New Unit / Module</button>
+          <button class="b sm" data-a="navgo" data-g="study" data-s="import">Import →</button>
+        </div>
+      </div>
+
+      ${newUnitOpen?`<div class="c sq-card" style="margin-bottom:12px">
+        <div class="pillbar" style="margin-bottom:8px">
+          <h3 style="margin:0">Create Unit / Module (Anki-style)</h3>
+          <button class="b sm" style="margin:0" data-a="tognewunit">Close</button>
+        </div>
+        <div class="grid-2 sf-gap-6">
+          <input id="nuProg" list="libProgList" placeholder="Program (e.g. BScN)" value="${esc(defProg)}">
+          <input id="nuYear" list="libYearList" placeholder="Year (e.g. Year 1)" value="${esc(defYear)}">
+          <input id="nuCrs" list="libCrsList" placeholder="Class (e.g. Pharmacology)" value="${esc(defCrs)}">
+          <input id="nuUnit" list="libUnitList" placeholder="Unit / Module (e.g. Autonomic Drugs)">
+        </div>
+        <div class="sf-actions">
+          <button class="b pri sm" data-a="createunit" data-ctx="library">Create Unit / Module</button>
+        </div>
+      </div>`:''}
+
+      <div class="lib-collapse${noteToCardsOpen?' is-open':''}">
+        <button type="button" class="lib-collapse-head" data-a="tognotecards" aria-expanded="${noteToCardsOpen?'true':'false'}">
+          <span><b>Note to Cards</b> <span class="m">· Generate cards from notes &amp; add new classified cards</span></span>
+          <span class="m">${noteToCardsOpen?'▴':'▾'}</span>
+        </button>
+        ${noteToCardsOpen?`<div class="lib-collapse-body">
+          <div class="m" style="margin-bottom:6px"><b>Target Classification</b> (applied to generated &amp; new cards)</div>
+          <div class="grid-2 sf-gap-6" style="margin-bottom:8px">
+            <input id="progIn" list="libProgList" placeholder="Program (e.g. BScN)" value="${esc(defProg)}">
+            <input id="yearIn" list="libYearList" placeholder="Year (e.g. Year 1)" value="${esc(defYear)}">
+            <input id="crsIn" list="libCrsList" placeholder="Class (e.g. Pharmacology)" value="${esc(defCrs)}">
+            <input id="unitIn" list="libUnitList" placeholder="Unit / Module (e.g. Unit 1)" value="${esc(defUnit)}">
+          </div>
+          <div class="grid-2 sf-gap-6" style="margin-bottom:8px">
+            <label class="m" style="margin:0"><b>Pick an imported note (optional)</b>
+              <select id="ntcNoteSel" style="margin-top:4px">
+                <option value="">— Paste text below or choose a note —</option>
+                ${(S.lib||[]).map(d=>`<option value="lib:${esc(d.id)}"${ntcNoteId==='lib:'+d.id?' selected':''}>${esc(d.title)} (${esc(d.ext||'TXT')})</option>`).join('')}
+                ${(S.docs||[]).filter(d=>d.body).map(d=>`<option value="doc:${esc(d.id)}"${ntcNoteId==='doc:'+d.id?' selected':''}>${esc(d.title)} (Note)</option>`).join('')}
+              </select>
+            </label>
+            <div style="display:flex;align-items:flex-end">
+              <button class="b pri sm" style="width:100%;margin-bottom:10px" data-a="ntcgen"${genBusy?' disabled':''}>${genBusy?'Generating Cards…':'Generate Cards from Note'}</button>
+            </div>
+          </div>
+          <textarea id="ntcText" style="min-height:80px" placeholder="Paste lecture notes or textbook excerpts here to turn them into flashcards…">${esc(ntcTextDraft)}</textarea>
+          ${addMsg?`<div class="m" style="margin:4px 0 8px">${esc(addMsg)}</div>`:''}
+
+          <div class="lib-collapse lib-collapse-sub${newCardOpen?' is-open':''}">
+            <button type="button" class="lib-collapse-head" data-a="tognewcard" aria-expanded="${newCardOpen?'true':'false'}">
+              <span><b>New Card</b> <span class="m">· Create a card using the classification above</span></span>
+              <span class="m">${newCardOpen?'▴':'▾'}</span>
+            </button>
+            ${newCardOpen?`<div class="lib-collapse-body">
+              <input id="d" list="libCrsList" placeholder="Deck label (defaults to Class)" value="${esc(defCrs)}">
+              <div class="pillbar" style="margin-bottom:2px">
+                <span class="m"><b>Front</b></span>
+                <button class="b sm" type="button" style="margin:0;min-height:28px;padding:2px 9px;font-size:12px" data-a="clozewrap" title="Wrap selection as {{c1::...}} (Ctrl+Shift+C)">[...] Cloze</button>
+              </div>
+              <textarea id="f" style="min-height:76px" placeholder="Question, prompt, or {{c1::cloze blank}}…"></textarea>
+              <label class="m"><b>Back / Rationale</b> <span style="font-weight:400">(optional for Cloze cards)</span>
+                <textarea id="b" style="min-height:72px" placeholder="Answer, mechanism, or extra notes…"></textarea>
+              </label>
+              <div class="pillbar" style="margin-top:6px">
+                <div class="sf-actions-tight">
+                  <button class="b pri" data-a="add">Add Card</button>
+                  <span class="m" style="font-size:12px">⌘/Ctrl + Enter</span>
+                </div>
+              </div>
+            </div>`:''}
+          </div>
+        </div>`:''}
+      </div>
+
+      <div class="sf-toolbar" style="margin-top:12px">
+        <input id="libSearch" placeholder="Filter cards or notes by text, class, year, program…" value="${esc(libQuery)}" style="margin:0;flex:1;min-width:200px">
+      </div>
+
+      <div class="lib-tree-wrap">
+        ${progNames.length?progNames.map(pr=>{
+          const pc=countProg(tree[pr]);
+          const yrNames=Object.keys(tree[pr]).sort((a,b)=>a.localeCompare(b));
+          return `<details class="lib-tree-node lib-tree-prog" open>
+            <summary class="lib-tree-sum">
+              <b>${esc(pr)}</b>
+              <span class="m">${pc.cards} card${pc.cards===1?'':'s'}${pc.notes?' · '+pc.notes+' note'+(pc.notes===1?'':'s'):''}</span>
+            </summary>
+            <div class="lib-tree-children">
+              ${yrNames.map(yr=>{
+                const yc=countYear(tree[pr][yr]);
+                const crsNames=Object.keys(tree[pr][yr]).sort((a,b)=>a.localeCompare(b));
+                return `<details class="lib-tree-node lib-tree-year" open>
+                  <summary class="lib-tree-sum">
+                    <b>${esc(yr)}</b>
+                    <span class="m">${yc.cards} card${yc.cards===1?'':'s'}${yc.notes?' · '+yc.notes+' note'+(yc.notes===1?'':'s'):''}</span>
+                  </summary>
+                  <div class="lib-tree-children">
+                    ${crsNames.map(cr=>{
+                      const clsObj=tree[pr][yr][cr];
+                      const cc=countClass(clsObj);
+                      const unNames=Object.keys(clsObj.units).sort((a,b)=>a.localeCompare(b));
+                      return `<details class="lib-tree-node lib-tree-class">
+                        <summary class="lib-tree-sum">
+                          <b>${esc(cr)}</b>
+                          <span class="m">${cc.cards} card${cc.cards===1?'':'s'}${cc.notes?' · '+cc.notes+' note'+(cc.notes===1?'':'s'):''}</span>
+                        </summary>
+                        <div class="lib-tree-children">
+                          ${unNames.map(un=>{
+                            const uObj=clsObj.units[un];
+                            return `<details class="lib-tree-node lib-tree-unit">
+                              <summary class="lib-tree-sum">
+                                <span><b>${esc(un)}</b> <span class="m">(${uObj.cards.length} card${uObj.cards.length===1?'':'s'}${uObj.notes.length?' · '+uObj.notes.length+' note'+(uObj.notes.length===1?'':'s'):''})</span></span>
+                                <span class="sf-actions-tight" onclick="event.stopPropagation()">
+                                  <button class="b sm" style="margin:0;min-height:26px;padding:2px 8px;font-size:12px" data-a="libstudyunit" data-prog="${esc(pr)}" data-year="${esc(yr)}" data-crs="${esc(cr)}" data-unit="${esc(un)}">Review</button>
+                                  <button class="b sm" style="margin:0;min-height:26px;padding:2px 8px;font-size:12px" data-a="libprefillcard" data-prog="${esc(pr)}" data-year="${esc(yr)}" data-crs="${esc(cr)}" data-unit="${esc(un)}">+ Card</button>
+                                  ${uObj.unitId&&!uObj.cards.length&&!uObj.notes.length?`<button class="b sm" style="margin:0;min-height:26px;padding:2px 7px;font-size:12px" data-a="delunit" data-id="${esc(uObj.unitId)}">✕</button>`:''}
+                                </span>
+                              </summary>
+                              <div class="lib-tree-children">
+                                ${uObj.notes.map(d=>`<div class="lib-item-row">
+                                  <div class="row-body"><b>[Note · ${esc(d.ext||'TXT')}]</b> ${esc(d.title)} <span class="m">· ${d.n}p</span></div>
+                                  <div class="sf-actions-tight">
+                                    <button class="b sm" data-a="libopenote" data-id="${esc(d.id)}">Read</button>
+                                    <button class="b sm" data-a="libdocgen" data-id="${esc(d.id)}">→ Cards</button>
+                                    <button class="b sm" data-a="rdel" data-id="${esc(d.id)}">✕</button>
+                                  </div>
+                                </div>`).join('')}
+                                ${uObj.cards.map(c=>`<div class="lib-item-row">
+                                  <div class="row-body">
+                                    <b>${esc(c.front)}</b>${(c.leech||(c.lapses||0)>=4)?' <span class="m">[Tricky]</span>':''}
+                                    <div class="m">${esc(c.back)}</div>
+                                  </div>
+                                  <div class="sf-actions-tight">
+                                    <button class="b sm" data-a="libedit" data-id="${c.id}">${esc(tr('editCard'))}</button>
+                                    <button class="b sm" data-a="del" data-id="${c.id}">✕</button>
+                                  </div>
+                                </div>`).join('')||(!uObj.notes.length?'<div class="m" style="padding:4px 2px">Empty unit — click + Card to add flashcards here.</div>':'')}
+                              </div>
+                            </details>`;
+                          }).join('')}
+                        </div>
+                      </details>`;
+                    }).join('')}
+                  </div>
+                </details>`;
+              }).join('')}
+            </div>
+          </details>`;
+        }).join(''):'<div class="m" style="padding:12px 0">No cards or units yet. Expand <b>Note to Cards</b> above or click <b>+ New Unit / Module</b> to create your first Anki-style deck hierarchy.</div>'}
+
+        ${unassignedNotes.length?`<details class="lib-tree-node lib-tree-prog" style="margin-top:8px">
+          <summary class="lib-tree-sum">
+            <b>Notes &amp; Slides (Unclassified)</b>
+            <span class="m">${unassignedNotes.length} note${unassignedNotes.length===1?'':'s'}</span>
+          </summary>
+          <div class="lib-tree-children">
+            ${unassignedNotes.map(d=>`<div class="lib-item-row">
+              <div class="row-body"><b>[${esc(d.ext||(d.isPdf?'PDF':'TXT'))}]</b> ${esc(d.title)} <span class="m">· Page ${(d.pos||0)+1}/${d.n}</span></div>
+              <div class="sf-actions-tight">
+                <button class="b sm pri" data-a="libopenote" data-id="${esc(d.id)}">Open in Study Reader</button>
+                <button class="b sm" data-a="libdocgen" data-id="${esc(d.id)}">→ Cards</button>
+                <button class="b sm" data-a="rdel" data-id="${esc(d.id)}">✕</button>
+              </div>
+            </div>`).join('')}
+          </div>
+        </details>`:''}
+
+        ${(S.docs||[]).length?`<details class="lib-tree-node lib-tree-prog" style="margin-top:8px">
+          <summary class="lib-tree-sum">
+            <b>Saved Quick Notes &amp; Links</b>
+            <span class="m">${S.docs.length} item${S.docs.length===1?'':'s'}</span>
+          </summary>
+          <div class="lib-tree-children">
+            ${S.docs.map(d=>`<div class="lib-item-row">
+              <div class="row-body">
+                <b>${esc(d.title)}</b>
+                ${d.body?`<div class="m">${esc(String(d.body).slice(0,110))}${String(d.body).length>110?'…':''}</div>`:''}
+                ${/^https?:\/\//.test(d.url||'')?`<div class="m"><a href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">Open Link ↗</a></div>`:''}
+              </div>
+              <div class="sf-actions-tight">
+                ${d.body?`<button class="b sm" data-a="notetxtread" data-id="${esc(d.id)}">Read</button>`:''}
+                <button class="b sm" data-a="ndel" data-id="${esc(d.id)}">✕</button>
+              </div>
+            </div>`).join('')}
+          </div>
+        </details>`:''}
+      </div>
+
+      <datalist id="libProgList">${progOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+      <datalist id="libYearList">${yearOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+      <datalist id="libCrsList">${crsOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+      <datalist id="libUnitList">${unitOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+    </div>`;
+    return;
+  }
+  // Default Study: Uniform contour-free lobby with Selectable Bar (Program -> Year -> Class -> Unit/Module) + Anki-style + New Unit/Module
+  const selProgOpts=progList();
+  const selYearOpts=yearList();
+  const selCrsOpts=courseList();
+  const selUnitOpts=unitList();
+  const allYearSuggestions=[...new Set(['Year 1','Year 2','Year 3','Year 4',...selYearOpts])];
+  const hasScope=revScopeChosen||(fProg!=='All'||fYear!=='All'||fCourse!=='All'||fUnit!=='All'||interleaveMode);
+  const matchingCards=hasScope?(S.cards||[]).filter(c=>matchHier(c)):[];
+  const duePool=matchingCards.filter(c=>(c.due||0)<=Date.now());
+  const basePool=(revPracticeAll&&!duePool.length)?matchingCards:duePool;
   const focused=focusCardId?S.cards.find(c=>c.id==focusCardId):null;
-  const alerts=upcomingExamAlerts();
 
   if(!reviewActive&&!focused){
-    // [FEATURE_FLAG: DECK_CONFIRM_GRID] Potential future feature: multi-deck grid confirmation matrix
-    v.innerHTML=`<div class="sf-wide-panel" style="max-width:980px;margin:0 auto">
-      ${alerts.length?alerts.slice(0,2).map(al=>{
-        const pace=window.SFBrain&&SFBrain.examPaceFor?SFBrain.examPaceFor(al):null;
-        return `<div class="sq-tile" style="margin-bottom:10px"><div class="pillbar">
-          <div><b>${esc(tr('examPrep'))}:</b> ${esc(pace?pace.summary:al.ev.title)} <span class="m">· ${esc(al.ev.date)}</span></div>
-          ${al.matched.length?`<button class="b sm pri" style="margin:0" data-a="examprep" data-id="${al.ev.id}">${esc(tr('filterStudy'))}</button>`:''}
-        </div></div>`;
-      }).join(''):''}
-      <div class="c sq-card">
-        <div class="pillbar" style="margin-bottom:10px">
-          <h2>Flashcard Review</h2>
-          <div class="sf-actions-tight">
-            <button class="b sm" data-a="libaddopen">+ Add Card</button>
-            <button class="b pri" data-a="revstart"${!basePool.length?' disabled':''}>Start Review (${basePool.length} due)</button>
-          </div>
+    const scopeLabel=[fProg,fYear,fCourse,fUnit].filter(x=>x&&x!=='All').join(' › ')||(interleaveMode?'Interleaved All Due':revScopeChosen?'All Cards':'');
+    v.innerHTML=`<div class="study-flat-lobby">
+      <div class="pillbar" style="margin-bottom:14px">
+        <h2 style="margin:0">Flashcard Review</h2>
+        <div class="sf-actions-tight">
+          <button class="b sm${newUnitOpen?' pri':''}" data-a="tognewunit">+ New Unit / Module</button>
+          <button class="b sm" data-a="libaddopen">+ Add Card</button>
+          <button class="b pri" data-a="revstart"${!duePool.length?' disabled':''}>Start Review (${duePool.length} due)</button>
         </div>
-        <div class="sf-toolbar" style="margin-bottom:10px">
-          <input id="revSearch" placeholder="Search cards in selected class…" value="${esc(reviewQuery)}" style="margin:0;flex:1;min-width:180px">
-          <button class="b sm${interleaveMode?' pri':''}" data-a="toginterleave">${tr('interleave')}</button>
-        </div>
-        <div class="m" style="margin-bottom:6px"><b>Classes</b></div>
-        <div class="sq-class-strip" style="margin-bottom:14px">
-          ${availClasses.map(cl=>{
-            const cnt=(S.cards||[]).filter(c=>(c.course||c.deck||'General')===cl).length;
-            const on=cl===activeClass;
-            return `<button class="b sm sq-class-btn${on?' pri':''}" data-a="revclass" data-v="${esc(cl)}">${esc(cl)} (${cnt})</button>`;
-          }).join('')||'<span class="m">No classes yet. Add cards in Study → Cards.</span>'}
-        </div>
-        ${activeClass?`<div class="pillbar" style="margin-bottom:8px">
-          <h3 style="margin:0">Card Preview (${classCards.length})</h3>
-          <span class="m">${basePool.length} due now</span>
-        </div>
-        ${classCards.length?`<div class="sq-preview-grid">${classCards.slice(0,60).map(c=>`<button type="button" class="sq-preview-card" data-a="revfocuscard" data-id="${c.id}">
-          <div class="sq-preview-front">${esc(c.front)}</div>
-          <div class="m" style="font-size:11.5px;margin-top:6px">${esc(c.course||c.deck||'General')}</div>
-        </button>`).join('')}</div>`:`<div class="m">No cards match your search in this class.</div>`}`:`<div class="m">Select a class above to preview its cards.</div>`}
       </div>
+
+      <div class="study-flat-bar" aria-label="Select study hierarchy">
+        <select data-revfilt="prog" aria-label="Program">
+          <option value="All"${fProg==='All'?' selected':''}>Program: All</option>
+          ${selProgOpts.map(x=>`<option value="${esc(x)}"${x===fProg?' selected':''}>${esc(x)}</option>`).join('')}
+        </select>
+        <select data-revfilt="year" aria-label="Year">
+          <option value="All"${fYear==='All'?' selected':''}>Year: All</option>
+          ${selYearOpts.map(x=>`<option value="${esc(x)}"${x===fYear?' selected':''}>${esc(x)}</option>`).join('')}
+        </select>
+        <select data-revfilt="course" aria-label="Class">
+          <option value="All"${fCourse==='All'?' selected':''}>Class: All</option>
+          ${selCrsOpts.map(x=>`<option value="${esc(x)}"${x===fCourse?' selected':''}>${esc(x)}</option>`).join('')}
+        </select>
+        <select data-revfilt="unit" aria-label="Unit or Module">
+          <option value="All"${fUnit==='All'?' selected':''}>Unit / Module: All</option>
+          ${selUnitOpts.map(x=>`<option value="${esc(x)}"${x===fUnit?' selected':''}>${esc(x)}</option>`).join('')}
+        </select>
+        <button class="b sm${interleaveMode?' pri':''}" style="margin:0" data-a="toginterleave">${tr('interleave')}</button>
+      </div>
+
+      ${newUnitOpen?`<div class="study-flat-panel" style="margin-bottom:16px">
+        <div class="pillbar" style="margin-bottom:8px">
+          <h3 style="margin:0">New Unit / Module</h3>
+          <button class="b sm" style="margin:0" data-a="tognewunit">Close</button>
+        </div>
+        <div class="grid-2 sf-gap-6">
+          <input id="nuProg" list="nuProgList" placeholder="Program (e.g. BScN)" value="${esc(fProg!=='All'?fProg:'')}">
+          <input id="nuYear" list="nuYearList" placeholder="Year (e.g. Year 1)" value="${esc(fYear!=='All'?fYear:'Year 1')}">
+          <input id="nuCrs" list="nuCrsList" placeholder="Class (e.g. Pharmacology)" value="${esc(fCourse!=='All'?fCourse:'')}">
+          <input id="nuUnit" list="nuUnitList" placeholder="Unit / Module (e.g. Unit 1)">
+        </div>
+        <div class="sf-actions" style="margin-top:6px">
+          <button class="b pri sm" data-a="createunit" data-ctx="review">Create Unit / Module</button>
+        </div>
+        <datalist id="nuProgList">${selProgOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+        <datalist id="nuYearList">${allYearSuggestions.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+        <datalist id="nuCrsList">${selCrsOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+        <datalist id="nuUnitList">${selUnitOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+      </div>`:''}
+
+      ${hasScope?`<div class="pillbar" style="margin:12px 0 10px">
+        <div>
+          <b>${esc(scopeLabel||'Selected Cards')}</b>
+          <span class="m"> · ${matchingCards.length} card${matchingCards.length===1?'':'s'} · ${duePool.length} due</span>
+        </div>
+        ${!duePool.length&&matchingCards.length?`<button class="b sm" style="margin:0" data-a="revpracticeall">Practice All (${matchingCards.length})</button>`:''}
+      </div>
+      ${matchingCards.length?`<div class="sq-preview-grid">${matchingCards.slice(0,60).map(c=>`<button type="button" class="study-flat-tile" data-a="revfocuscard" data-id="${c.id}">
+        <div class="sq-preview-front">${esc(c.front)}</div>
+        <div class="m" style="font-size:11.5px;margin-top:8px">${esc(c.course||c.deck||'General')} · ${esc(c.unit||'Unit 1')}</div>
+      </button>`).join('')}</div>`:`<div class="m" style="padding:14px 0">No cards in this unit yet. Click <b>+ Add Card</b> to add cards to ${esc(scopeLabel||'this unit')}.</div>`}`:`<div class="m" style="padding:16px 0">Use the selectable bar above to pick a Program, Year, Class, or Unit / Module to preview cards — or click <b>+ New Unit / Module</b> to create one.</div>`}
     </div>`;
     return;
   }
@@ -5366,7 +5600,7 @@ function renderStudy(v){
     ${focused?`<div class="sq-tile" style="max-width:760px;width:100%;margin:0 auto 10px"><div class="pillbar"><span><b>${esc(tr('focusedLeech'))}</b></span><button class="b sm" style="margin:0" data-a="exitfocus">${esc(tr('exitFocus'))}</button></div></div>`:''}
     ${curCard?`<div class="c sq-card sf-study-card" style="max-width:760px;width:100%;margin:0 auto">
       <div class="pillbar">
-        <span class="m">${esc(curCard.program||'General')} › ${esc(curCard.course||curCard.deck)} › ${esc(curCard.unit||'Unit 1')}</span>
+        <span class="m">${esc(curCard.program||'General')} › ${esc(curCard.year||'Year 1')} › ${esc(curCard.course||curCard.deck)} › ${esc(curCard.unit||'Unit 1')}</span>
         <div class="sf-actions-tight">
           <span class="m">${focused?'Focused':d.length+' due'}</span>
           <button class="b sm" data-a="cedit">${esc(tr('editCard'))}</button>
@@ -5374,10 +5608,11 @@ function renderStudy(v){
       </div>
       ${isLeech?`<div class="sq-tile" style="margin:8px 0"><div class="pillbar"><span><b>Tricky card (${curCard.lapses||0} lapses):</b> ${esc(tr('leechWarn'))}</span><button class="b sm" style="margin:0" data-a="leechreset" data-id="${curCard.id}">${esc(tr('resetLeech'))}</button></div></div>`:''}
       ${cardEditOpen?`<div class="card-edit-box">
-        <div class="grid-3 sf-gap-6">
+        <div class="grid-2 sf-gap-6">
           <input id="ceProg" value="${esc(curCard.program||'General')}" placeholder="Program">
-          <input id="ceCrs" value="${esc(curCard.course||curCard.deck||'General')}" placeholder="Course">
-          <input id="ceUnit" value="${esc(curCard.unit||'Unit 1')}" placeholder="Unit">
+          <input id="ceYear" value="${esc(curCard.year||'Year 1')}" placeholder="Year">
+          <input id="ceCrs" value="${esc(curCard.course||curCard.deck||'General')}" placeholder="Class">
+          <input id="ceUnit" value="${esc(curCard.unit||'Unit 1')}" placeholder="Unit / Module">
         </div>
         <input id="ceDeck" value="${esc(curCard.deck||'General')}" placeholder="Deck">
         <textarea id="ceFront" style="min-height:68px" placeholder="Front">${esc(curCard.front)}</textarea>
@@ -6476,24 +6711,60 @@ function renderStudyNotes(v){
   </aside>`;
 
   if(noteReaderActive&&activeDoc&&cd&&cd.id===activeDoc.id){
-    const R=S.rd, isOrig=cd.isPdf&&R.pdfMode=='orig';
-    const pg=(rtx[cd.pos]||'').replace(/-\n/g,'');
-    const paras=pg.split(/\n\s*\n/).filter(Boolean);
+    const R=S.rd;
+    const isOrig=(R.pdfMode||'orig')=='orig';
+    const isCont=(R.contScroll!==false);
+    const tintCls=R.th=='cream'?'tint-cream':R.th=='blue'?'tint-blue':R.th=='dark'?'tint-dark':'';
     const thMap={paper:['#fbfaf7','#111315'],cream:['#f4ecd8','#2a2219'],blue:['#e6eef6','#102136'],dark:['#121417','#f2f0e8']};
     const th=thMap[R.th]||thMap.cream;
-    const bodyContent=isOrig
-      ?`<div class="pdf-wrap"><canvas id="pdfCanvas" class="pdf-canvas ${R.th=='cream'?'tint-cream':R.th=='blue'?'tint-blue':R.th=='dark'?'tint-dark':''}"></canvas></div>`
-      :`<div class="reader-fs-page" style="background:${th[0]};color:${th[1]};font-family:${R.f=='Atkinson'?"'Atkinson Hyperlegible'":R.f},sans-serif;font-size:${R.s}px;line-height:${R.l};padding:22px;border:1px solid var(--bd);margin:10px auto;max-width:780px">${paras.length?paras.map(p=>`<p>${esc(p)}</p>`).join(''):'<i>No selectable text on this page.</i>'}</div>`;
+    const totalPages=Math.max(1,+cd.n||(Array.isArray(rtx)?rtx.length:1));
+    const renderReflowPage=(i)=>{
+      const pg=(rtx[i]||'').replace(/-\n/g,'');
+      const paras=pg.split(/\n\s*\n/).filter(Boolean);
+      return `<div class="reader-fs-page note-reflow-sheet" data-page="${i+1}" style="background:${th[0]};color:${th[1]};font-family:${R.f=='Atkinson'?"'Atkinson Hyperlegible'":R.f},sans-serif;font-size:${R.s}px;line-height:${R.l};padding:22px;max-width:780px">
+        ${isCont?`<div class="note-page-lbl" style="color:${th[1]};opacity:.6">Page ${i+1} of ${totalPages}</div>`:''}
+        ${paras.length?paras.map(p=>`<p>${esc(p)}</p>`).join(''):'<i>No selectable text on this page.</i>'}
+      </div>`;
+    };
+    const renderOrigDocPage=(i)=>{
+      const raw=String(rtx[i]||'');
+      return `<div class="orig-doc-sheet" data-page="${i+1}">
+        <div class="note-page-lbl">${esc(cd.ext||'Slide / Page')} ${i+1} of ${totalPages}</div>
+        <div class="orig-doc-body">${raw?esc(raw):'<i>No text extracted for this page.</i>'}</div>
+      </div>`;
+    };
+    let bodyContent='';
+    if(cd.isPdf&&isOrig){
+      if(isCont){
+        bodyContent=`<div class="note-cont-scroll pdf-cont-stack" id="noteReaderScroll">${Array.from({length:totalPages},(_,i)=>`<div class="pdf-page-frame" data-page="${i+1}"><div class="note-page-lbl">Page ${i+1} of ${totalPages}</div><canvas id="pdfPageCanvas_${i+1}" class="pdf-canvas ${tintCls}"></canvas></div>`).join('')}</div>`;
+      }else{
+        bodyContent=`<div class="pdf-wrap"><canvas id="pdfCanvas" class="pdf-canvas ${tintCls}"></canvas></div>`;
+      }
+    }else if(isOrig){
+      if(isCont){
+        bodyContent=`<div class="note-cont-scroll" id="noteReaderScroll">${Array.from({length:totalPages},(_,i)=>renderOrigDocPage(i)).join('')}</div>`;
+      }else{
+        bodyContent=renderOrigDocPage(cd.pos||0);
+      }
+    }else{
+      if(isCont){
+        bodyContent=`<div class="note-cont-scroll" id="noteReaderScroll">${Array.from({length:totalPages},(_,i)=>renderReflowPage(i)).join('')}</div>`;
+      }else{
+        bodyContent=renderReflowPage(cd.pos||0);
+      }
+    }
     v.innerHTML=`<div class="models-shell">
       ${sideMenu}
-      <div class="c sq-card">
-        <div class="pillbar" style="border-bottom:1px solid var(--bd);padding-bottom:8px">
+      <div class="c sq-card" style="min-width:0">
+        <div class="pillbar" style="border-bottom:1px solid var(--bd);padding-bottom:8px;gap:8px">
           <div>
             <b>${esc(cd.title)}</b>
-            <span class="m"> · Page ${cd.pos+1}/${cd.n}</span>
+            <span class="m" id="notePageStat"> · Page ${(cd.pos||0)+1}/${totalPages}</span>
           </div>
           <div class="sf-actions-tight">
-            ${cd.isPdf?`<button class="b sm" data-a="rtogpdf">${isOrig?esc(tr('reflow')):esc(tr('origPdf'))}</button>`:''}
+            <button class="b sm${isOrig?' pri':''}" data-a="rtogpdf" title="Toggle Original Layout vs Reflow">${isOrig?esc(tr('origLayout')):esc(tr('reflow'))}</button>
+            <button class="b sm${isCont?' pri':''}" data-a="rtogscroll" title="Toggle Continuous Vertical Scroll">${isCont?esc(tr('contScroll'))+' ↕':esc(tr('singlePage'))}</button>
+            ${cd.isPdf&&isOrig?`<button class="b sm" data-a="rzoom" data-v="-0.2" title="Zoom Out">−</button><button class="b sm" data-a="rzoom" data-v="reset" title="Reset Zoom">${Math.round((R.pdfZoom||1.5)*100)}%</button><button class="b sm" data-a="rzoom" data-v="0.2" title="Zoom In">+</button>`:''}
             <button class="b sm" data-a="rtts">${rSpk?'Stop':'Listen'}</button>
             <button class="b sm" data-a="rhl">+ Highlight</button>
             <button class="b sm" data-a="libdocgen" data-id="${esc(cd.id)}">→ Cards</button>
@@ -6501,14 +6772,17 @@ function renderStudyNotes(v){
           </div>
         </div>
         ${bodyContent}
-        <div style="display:flex;gap:8px;align-items:center;margin-top:10px">
+        ${!isCont?`<div style="display:flex;gap:8px;align-items:center;margin-top:10px">
           <button class="b sm" data-a="rprev"${cd.pos<=0?' disabled':''}>‹ Prev</button>
-          <input id="rj" type="range" min="1" max="${cd.n}" value="${cd.pos+1}" style="flex:1">
-          <button class="b sm" data-a="rnext"${cd.pos>=cd.n-1?' disabled':''}>Next ›</button>
-        </div>
+          <input id="rj" type="range" min="1" max="${totalPages}" value="${(cd.pos||0)+1}" style="flex:1">
+          <button class="b sm" data-a="rnext"${cd.pos>=totalPages-1?' disabled':''}>Next ›</button>
+        </div>`:`<div class="m" style="margin-top:6px;text-align:center">Continuous vertical scroll · ${totalPages} page${totalPages===1?'':'s'}</div>`}
       </div>
     </div>`;
-    if(isOrig&&typeof renderPdfPageCanvas==='function')setTimeout(renderPdfPageCanvas,20);
+    if(cd.isPdf&&isOrig){
+      if(isCont&&typeof renderPdfContinuousCanvases==='function')setTimeout(renderPdfContinuousCanvases,20);
+      else if(typeof renderPdfPageCanvas==='function')setTimeout(renderPdfPageCanvas,20);
+    }
     return;
   }
 
@@ -6859,8 +7133,119 @@ const ACTIONS={
   togaddtags:()=>{addTagsOpen=!addTagsOpen;render()},
   togaddai:()=>{addAiOpen=!addAiOpen;render()},
   libtab:t=>{libTab=t.dataset.v||'cards';addMsg='';render()},
-  libaddopen:()=>{libTab='add';addMsg='';setRoute('study','lib')},
-  libimport:()=>{libTab='import';addMsg='';setRoute('study','lib')},
+  libaddopen:()=>{prefillProg=fProg!=='All'?fProg:'';prefillYear=fYear!=='All'?fYear:'Year 1';prefillCourse=fCourse!=='All'?fCourse:'';prefillUnit=fUnit!=='All'?fUnit:'';noteToCardsOpen=true;newCardOpen=true;addMsg='';setRoute('study','library')},
+  libimport:()=>{addMsg='';setRoute('study','import')},
+  tognewunit:()=>{newUnitOpen=!newUnitOpen;render()},
+  tognotecards:()=>{noteToCardsOpen=!noteToCardsOpen;render()},
+  tognewcard:()=>{newCardOpen=!newCardOpen;if(newCardOpen)noteToCardsOpen=true;render()},
+  createunit:t=>{
+    const pr=(val('nuProg')||'General').trim()||'General';
+    const yr=(val('nuYear')||'Year 1').trim()||'Year 1';
+    const cr=(val('nuCrs')||'General').trim()||'General';
+    const un=(val('nuUnit')||'').trim();
+    if(!un){toast('Enter a Unit / Module name');return}
+    S.studyUnits=Array.isArray(S.studyUnits)?S.studyUnits:[];
+    const exists=S.studyUnits.find(u=>u.program===pr&&u.year===yr&&u.course===cr&&u.unit===un);
+    if(!exists){
+      S.studyUnits.push({id:rid(),program:pr,year:yr,course:cr,unit:un});
+      save();
+    }
+    fProg=pr;fYear=yr;fCourse=cr;fUnit=un;
+    prefillProg=pr;prefillYear=yr;prefillCourse=cr;prefillUnit=un;
+    revScopeChosen=true;revPracticeAll=false;newUnitOpen=false;interleaveMode=false;
+    toast(`Created ${pr} › ${yr} › ${cr} › ${un}`);
+    render();
+  },
+  delunit:t=>{
+    const id=t.dataset.id;
+    S.studyUnits=(S.studyUnits||[]).filter(u=>u.id!==id);
+    save();toast('Removed empty unit');render();
+  },
+  libprefillcard:t=>{
+    prefillProg=t.dataset.prog||'General';
+    prefillYear=t.dataset.year||'Year 1';
+    prefillCourse=t.dataset.crs||'General';
+    prefillUnit=t.dataset.unit||'Unit 1';
+    noteToCardsOpen=true;newCardOpen=true;
+    render();
+    setTimeout(()=>{const el=$('f');if(el)el.focus()},20);
+  },
+  libstudyunit:t=>{
+    fProg=t.dataset.prog||'All';
+    fYear=t.dataset.year||'All';
+    fCourse=t.dataset.crs||'All';
+    fUnit=t.dataset.unit||'All';
+    deck='All';interleaveMode=false;revScopeChosen=true;revPracticeAll=false;
+    reviewActive=false;reviewFs=false;focusCardId=null;curCard=null;cardShown=false;
+    setRoute('study','review');
+  },
+  libopenote:async t=>{
+    const doc=(S.lib||[]).find(x=>x.id==t.dataset.id);if(!doc)return;
+    noteActiveId=doc.id;
+    setRoute('study','notes');
+    openGoalGate('Notes',doc.title,async(goal,min)=>{
+      cd=doc;rtx=(await tget(doc.id))||[];pdfDocObj=null;
+      readerFs=false;readerChrome=true;rsOpen=false;rHlOpen=false;rToolsOpen=false;rQuickMode='';rLastDocKey='';
+      if(doc.isPdf){const raw=await tget(doc.id+'_raw');if(raw&&typeof loadPdfJs==='function'){await loadPdfJs();pdfDocObj=await pdfjsLib.getDocument({data:new Uint8Array(raw)}).promise}}
+      pageActiveMs=0;if(typeof resumeReaderClock==='function')resumeReaderClock();else pageStartTs=Date.now();
+      noteReaderActive=true;
+      activeSession={kind:'Notes',title:doc.title,goal,targetMin:min,t0:Date.now(),sample:(rtx[doc.pos||0]||'').slice(0,400)};
+      render();
+    });
+  },
+  ntcgen:async()=>{
+    let sample=val('ntcText').trim()||ntcTextDraft.trim();
+    const selVal=val('ntcNoteSel')||ntcNoteId||'';
+    if(!sample&&selVal){
+      if(selVal.startsWith('lib:')){
+        const d=(S.lib||[]).find(x=>x.id===selVal.slice(4));
+        if(d){const pgs=(await tget(d.id))||[];sample=pgs.join('\n\n').slice(0,4000)}
+      }else if(selVal.startsWith('doc:')){
+        const d=(S.docs||[]).find(x=>x.id===selVal.slice(4));
+        if(d&&d.body)sample=String(d.body).slice(0,4000);
+      }
+    }
+    if(!sample){addMsg='Paste note text or pick an imported note first.';render();return}
+    const pr=(val('progIn')||'General').trim()||'General';
+    const yr=(val('yearIn')||'Year 1').trim()||'Year 1';
+    const cr=(val('crsIn')||'General').trim()||'General';
+    const un=(val('unitIn')||'Unit 1').trim()||'Unit 1';
+    prefillProg=pr;prefillYear=yr;prefillCourse=cr;prefillUnit=un;
+    genBusy=true;addMsg='Generating cards…';render();
+    try{
+      let made=[];
+      if(hasAI()){
+        const r=await askGemini(`Turn these notes into 5 concise, high-yield flashcards. Return ONLY JSON array [{"front":"","back":""}]:\n${sample.slice(0,4000)}`,{json:true,bg:false,maxOut:700});
+        if(Array.isArray(r.data))made=r.data.filter(x=>x&&x.front&&x.back);
+      }
+      if(!made.length){
+        const lines=sample.split(/\r?\n|(?<=[.!?])\s+/).map(x=>x.trim()).filter(x=>x.length>22);
+        lines.slice(0,5).forEach((ln,i)=>{
+          const colon=ln.indexOf(':');
+          if(colon>3&&colon<60)made.push({front:ln.slice(0,colon).trim()+'?',back:ln.slice(colon+1).trim()});
+          else made.push({front:`${cr} (${un}) — Key point ${i+1}?`,back:ln});
+        });
+      }
+      if(!made.length)made=[{front:`${cr} (${un}) — Main concept?`,back:sample.slice(0,220)}];
+      made.forEach(item=>{
+        addCard(String(item.front).trim(),String(item.back).trim(),cr);
+        const nc=S.cards[S.cards.length-1];
+        nc.program=pr;nc.year=yr;nc.course=cr;nc.unit=un;
+      });
+      S.studyUnits=Array.isArray(S.studyUnits)?S.studyUnits:[];
+      if(!S.studyUnits.some(u=>u.program===pr&&u.year===yr&&u.course===cr&&u.unit===un)){
+        S.studyUnits.push({id:rid(),program:pr,year:yr,course:cr,unit:un});
+      }
+      save();emitCardChange({source:'note_to_cards',count:made.length,deck:cr});
+      if(window.SFBrain&&SFBrain.preloadDeckOptions)SFBrain.preloadDeckOptions(cr);
+      ntcTextDraft='';
+      addMsg=`Created ${made.length} card${made.length===1?'':'s'} in ${pr} › ${yr} › ${cr} › ${un}.`;
+      toast(addMsg);
+    }catch(x){
+      addMsg='Generation failed: '+(x.message||x);
+    }
+    genBusy=false;render();
+  },
 
   // PIN Lock
   setpin:async()=>{const p=val('newPin').trim();if(!/^\d{4}$/.test(p))return;if(window.SFSecurity&&SFSecurity.setPin){await SFSecurity.setPin(p);toast('PIN updated (PBKDF2-SHA256 210k)')}else{S.sec.pinHash=await sha256(p);save()}render()},
@@ -7068,7 +7453,8 @@ const ACTIONS={
   rdel:t=>{const id=t.dataset.id;S.lib=S.lib.filter(x=>x.id!=id);tdel(id);tdel(id+'_raw');save();render()},
   rback:()=>{recordPagePace(cd,cd.pos);stopTTS();exitNativeFs();rSpk=false;cd=null;rHlOpen=false;rToolsOpen=false;rQuickMode='';rsOpen=false;render()},
   rfinish:()=>{recordPagePace(cd,cd.pos);stopTTS();exitNativeFs();rSpk=false;if(activeSession)activeSession.wpm=cd.wpm;cd=null;rHlOpen=false;rToolsOpen=false;rQuickMode='';rsOpen=false;openPostReflect();render()},
-  rtogpdf:()=>{S.rd.pdfMode=S.rd.pdfMode=='orig'?'reflow':'orig';save();render()},
+  rtogpdf:()=>{S.rd.pdfMode=(S.rd.pdfMode||'orig')=='orig'?'reflow':'orig';save();render()},
+  rtogscroll:()=>{S.rd.contScroll=!(S.rd.contScroll!==false);save();render()},
   rset:()=>{rsOpen=!rsOpen;if(rsOpen){rHlOpen=false;rToolsOpen=false;rQuickMode=''}render()},
   rhlview:()=>{rHlOpen=!rHlOpen;if(rHlOpen){rsOpen=false;rToolsOpen=false;rQuickMode=''}render()},
   rhlgo:t=>{if(!cd)return;recordPagePace(cd,cd.pos);stopTTS();rSpk=false;cd.pos=Math.max(0,Math.min(cd.n-1,+t.dataset.p||0));rHlOpen=false;save();render();const sc=$('readerScroll');if(sc)sc.scrollTop=0},
@@ -7146,14 +7532,15 @@ const ACTIONS={
   show:()=>{cardShown=true;render()},
   conf:t=>{curConf=t.dataset.v;render()},
   toginterleave:()=>{interleaveMode=!interleaveMode;curCard=null;qz=null;mt=null;render()},
-  revstart:()=>{if(window.SFLink)SFLink.startDeckReview(deck,reviewQuery);else{reviewActive=true;reviewFs=true;cardStartedTs=Date.now();render()}},
+  revstart:()=>{revPracticeAll=false;if(window.SFLink)SFLink.startDeckReview(deck,reviewQuery);else{reviewActive=true;reviewFs=true;cardStartedTs=Date.now();render()}},
+  revpracticeall:()=>{revPracticeAll=true;if(window.SFLink)SFLink.startDeckReview(deck,'');else{reviewActive=true;reviewFs=true;cardStartedTs=Date.now();render()}},
   revpickdeck:t=>{const d=t.dataset.d||'All';if(window.SFLink)SFLink.startDeckReview(d,'');else{deck=d;reviewActive=true;reviewFs=true;cardStartedTs=Date.now();render()}},
   revfocuscard:t=>{const c=S.cards.find(x=>x.id==t.dataset.id);if(c){focusCardId=c.id;curCard=c;reviewActive=true;reviewFs=true;cardShown=false;cardEditOpen=false;cardFb='';cardAns='';curConf='';whyNote='';cardStartedTs=Date.now();render()}},
   leechfix:t=>{const c=S.cards.find(x=>x.id==t.dataset.id);if(c){focusCardId=c.id;reviewActive=true;reviewFs=true;cardStartedTs=Date.now();sec='study';sub='review';openNavGrp='study';curCard=c;cardShown=false;cardEditOpen=false;cardFb='';cardAns='';curConf='';whyNote='';render()}},
   leechreset:t=>{const c=S.cards.find(x=>x.id==t.dataset.id);if(c){c.lapses=0;c.leech=false;save();emitCardChange({id:c.id});toast('Leech status reset');render()}},
   exitfocus:()=>{focusCardId=null;reviewActive=false;reviewFs=false;cardStartedTs=0;curCard=null;cardShown=false;cardEditOpen=false;render()},
   cedit:()=>{cardEditOpen=!cardEditOpen;render()},
-  csave:()=>{if(!curCard)return;curCard.program=val('ceProg').trim()||'General';curCard.course=val('ceCrs').trim()||curCard.deck||'General';curCard.unit=val('ceUnit').trim()||'Unit 1';curCard.deck=val('ceDeck').trim()||'General';const nf=val('ceFront').trim(),nb=val('ceBack').trim();if(nf)curCard.front=nf;if(nb)curCard.back=nb;curCard.aiExplain='';curCard.aiMnemonic='';curCard._aiPreloaded=0;if(window.SFBrain&&SFBrain.observeWriting)SFBrain.observeWriting(nf+' '+nb,'Card Edit');cardEditOpen=false;save();emitCardChange({id:curCard.id,deck:curCard.deck});toast('Card updated');render()},
+  csave:()=>{if(!curCard)return;curCard.program=val('ceProg').trim()||'General';curCard.year=($('ceYear')?val('ceYear').trim():curCard.year||'Year 1')||'Year 1';curCard.course=val('ceCrs').trim()||curCard.deck||'General';curCard.unit=val('ceUnit').trim()||'Unit 1';curCard.deck=val('ceDeck').trim()||'General';const nf=val('ceFront').trim(),nb=val('ceBack').trim();if(nf)curCard.front=nf;if(nb)curCard.back=nb;curCard.aiExplain='';curCard.aiMnemonic='';curCard._aiPreloaded=0;if(window.SFBrain&&SFBrain.observeWriting)SFBrain.observeWriting(nf+' '+nb,'Card Edit');cardEditOpen=false;save();emitCardChange({id:curCard.id,deck:curCard.deck});toast('Card updated');render()},
   examprep:t=>{const ev=S.plan.events.find(x=>x.id==t.dataset.id);if(ev){const mc=matchCardsForEvent(ev);if(mc.length){const c0=mc[0];fProg='All';fCourse=c0.course||c0.deck||'All';fUnit='All';deck='All';interleaveMode=false;reviewActive=false;reviewFs=false;focusCardId=null;curCard=null;cardShown=false;sec='study';sub='review';openNavGrp='study';render();toast('Filtered to '+fCourse)}}},
   libedit:t=>{const c=S.cards.find(x=>x.id==t.dataset.id);if(c){focusCardId=c.id;reviewActive=true;reviewFs=false;cardEditOpen=true;sec='study';sub='review';openNavGrp='study';curCard=c;cardShown=false;render()}},
   rate:t=>{if(!curCard)return;bumpRev();const q=+t.dataset.q;const secSpent=cardStartedTs?(Date.now()-cardStartedTs)/1000:0;if($('whyIn'))whyNote=$('whyIn').value.trim();if(whyNote){curCard.whyNote=whyNote;if(window.SFBrain&&SFBrain.observeWriting)SFBrain.observeWriting(whyNote,'Why Recall')}rateCard(curCard,q,curConf,secSpent);const totR=Object.values(S.mind.rev||{}).reduce((a,n)=>a+(+n||0),0);if(totR>0&&totR%25===0&&window.SFBrain&&SFBrain.recordMilestone)SFBrain.recordMilestone('cards',`${totR} flashcard reviews reached`,{total:totR});save();if(window.SFBus)SFBus.emit('card:reviewed',{q,sec:secSpent});focusCardId=null;curCard=null;cardShown=false;cardFb='';cardAns='';curConf='';whyNote='';cardOptOpen=false;cardEditOpen=false;cardStartedTs=Date.now();render()},
@@ -7256,23 +7643,33 @@ const ACTIONS={
     if(!f)return;
     if(!b&&typeof hasCloze==='function'&&hasCloze(f))b=extractClozeAnswers(f)||'Cloze';
     if(!b)return;
-    const dk=val('d').trim()||val('crsIn').trim()||'General';
+    const pr=(val('progIn')||'General').trim()||'General';
+    const yr=(val('yearIn')||'Year 1').trim()||'Year 1';
+    const cr=(val('crsIn')||val('d')||'General').trim()||'General';
+    const un=(val('unitIn')||'Unit 1').trim()||'Unit 1';
+    const dk=(val('d')||cr||'General').trim()||'General';
     addCard(f,b,dk);
     const c=S.cards[S.cards.length-1];
-    c.program=(val('progIn')||'General').trim();
-    c.course=(val('crsIn')||dk||'General').trim();
-    c.unit=(val('unitIn')||'Unit 1').trim();
+    c.program=pr;
+    c.year=yr;
+    c.course=cr;
+    c.unit=un;
+    prefillProg=pr;prefillYear=yr;prefillCourse=cr;prefillUnit=un;
+    S.studyUnits=Array.isArray(S.studyUnits)?S.studyUnits:[];
+    if(!S.studyUnits.some(u=>u.program===pr&&u.year===yr&&u.course===cr&&u.unit===un)){
+      S.studyUnits.push({id:rid(),program:pr,year:yr,course:cr,unit:un});
+    }
     if(window.SFBrain&&SFBrain.observeWriting)SFBrain.observeWriting(f+' '+b,'Flashcard');
     save();emitCardChange({source:'add',count:1,deck:dk});
     if(window.SFBrain&&SFBrain.preloadDeckOptions)SFBrain.preloadDeckOptions(dk);
-    addMsg=`Added to “${dk}”.`;
+    addMsg=`Added to ${pr} › ${yr} › ${cr} › ${un}.`;
     render();
     if($('d'))$('d').value=dk;
     if($('f')){$('f').value='';$('f').focus()}
     if($('b'))$('b').value='';
   },
-  impcsv:()=>{const lines=val('impTxt').split(/\r?\n/).filter(Boolean);const pr=(val('progIn')||'General').trim(),cr=(val('crsIn')||val('d')||'Imported').trim(),un=(val('unitIn')||'Unit 1').trim(),dk=(val('d')||cr||'Imported').trim();let n=0;lines.forEach(l=>{const p=l.includes('\t')?l.split('\t'):l.split(',');if(p.length>=2){addCard(p[0].trim(),p.slice(1).join(',').trim(),dk);const c=S.cards[S.cards.length-1];c.program=pr;c.course=cr;c.unit=un;n++}});save();emitCardChange({source:'csv',count:n,deck:dk});addMsg=`Imported ${n} card${n===1?'':'s'} into ${dk}.`;render()},
-  gen:async()=>{if(!hasAI())return;const p=val('p').trim();if(!p)return;const pr=(val('progIn')||'General').trim(),cr=(val('crsIn')||val('d')||'AI Generated').trim(),un=(val('unitIn')||'Unit 1').trim(),dk=(val('d')||cr||'AI Generated').trim();genBusy=true;render();try{const r=await askGemini(`Turn into 5 flashcards. Return ONLY JSON array [{"front":"","back":""}]:\n${p.slice(0,4000)}`,{json:true,bg:false,maxOut:700});if(Array.isArray(r.data)){r.data.forEach(c=>{addCard(c.front,c.back,dk);const nc=S.cards[S.cards.length-1];nc.program=pr;nc.course=cr;nc.unit=un});save();emitCardChange({source:'ai',count:r.data.length,deck:dk});addMsg=`Generated ${r.data.length} cards into ${dk}.`}}catch(x){addMsg='Generation failed: '+x.message}genBusy=false;render()},
+  impcsv:()=>{const lines=val('impTxt').split(/\r?\n/).filter(Boolean);const pr=(val('progIn')||'General').trim()||'General',yr=(val('yearIn')||'Year 1').trim()||'Year 1',cr=(val('crsIn')||val('d')||'Imported').trim()||'Imported',un=(val('unitIn')||'Unit 1').trim()||'Unit 1',dk=(val('d')||cr||'Imported').trim()||'Imported';let n=0;lines.forEach(l=>{const p=l.includes('\t')?l.split('\t'):l.split(',');if(p.length>=2){addCard(p[0].trim(),p.slice(1).join(',').trim(),dk);const c=S.cards[S.cards.length-1];c.program=pr;c.year=yr;c.course=cr;c.unit=un;n++}});if(n){S.studyUnits=Array.isArray(S.studyUnits)?S.studyUnits:[];if(!S.studyUnits.some(u=>u.program===pr&&u.year===yr&&u.course===cr&&u.unit===un))S.studyUnits.push({id:rid(),program:pr,year:yr,course:cr,unit:un})}save();emitCardChange({source:'csv',count:n,deck:dk});addMsg=`Imported ${n} card${n===1?'':'s'} into ${pr} › ${yr} › ${cr} › ${un}.`;render()},
+  gen:async()=>{if(!hasAI())return;const p=val('p').trim();if(!p)return;const pr=(val('progIn')||'General').trim()||'General',yr=(val('yearIn')||'Year 1').trim()||'Year 1',cr=(val('crsIn')||val('d')||'AI Generated').trim()||'AI Generated',un=(val('unitIn')||'Unit 1').trim()||'Unit 1',dk=(val('d')||cr||'AI Generated').trim()||'AI Generated';genBusy=true;render();try{const r=await askGemini(`Turn into 5 flashcards. Return ONLY JSON array [{"front":"","back":""}]:\n${p.slice(0,4000)}`,{json:true,bg:false,maxOut:700});if(Array.isArray(r.data)){r.data.forEach(c=>{addCard(c.front,c.back,dk);const nc=S.cards[S.cards.length-1];nc.program=pr;nc.year=yr;nc.course=cr;nc.unit=un});save();emitCardChange({source:'ai',count:r.data.length,deck:dk});addMsg=`Generated ${r.data.length} cards into ${dk}.`}}catch(x){addMsg='Generation failed: '+x.message}genBusy=false;render()},
   nadd:()=>{const ti=val('nt').trim();if(!ti)return;const body=val('noteBody').trim();S.docs.push({id:rid(),title:ti,url:val('nu').trim(),body});if(window.SFBrain&&SFBrain.observeWriting)SFBrain.observeWriting(ti+' '+body,'Note');save();toast('Note saved to Library');render()},
   notetoreader:async()=>{
     const ti=val('nt').trim()||'Imported Note', body=val('noteBody').trim();
@@ -7775,10 +8172,10 @@ document.addEventListener('keydown',e=>{
     e.preventDefault();ACTIONS.labsubmit();return;
   }
   if(sec==='read'&&cd&&typeof touchReaderActivity==='function')touchReaderActivity();
-  if(sec==='study'&&sub==='lib'&&libTab==='add'&&e.target.id==='f'&&(e.metaKey||e.ctrlKey)&&e.shiftKey&&(e.key==='c'||e.key==='C')){
+  if(sec==='study'&&(sub==='library'||sub==='lib')&&e.target.id==='f'&&(e.metaKey||e.ctrlKey)&&e.shiftKey&&(e.key==='c'||e.key==='C')){
     e.preventDefault();ACTIONS.clozewrap();return;
   }
-  if(sec==='study'&&sub==='lib'&&libTab==='add'&&(e.target.id==='f'||e.target.id==='b')&&(e.metaKey||e.ctrlKey)&&e.key==='Enter'){
+  if(sec==='study'&&(sub==='library'||sub==='lib')&&(e.target.id==='f'||e.target.id==='b')&&(e.metaKey||e.ctrlKey)&&e.key==='Enter'){
     e.preventDefault();ACTIONS.add();return;
   }
   if(e.code=='Space'&&sec=='mind'&&sub=='eye'&&eyeRunning&&eyeMode=='peripheral'){e.preventDefault();if(performance.now()<=eyeFlashUntil&&!eyeFlashHit){eyeHits++;eyeFlashHit=true;eyeFlashUntil=0}return}
@@ -7809,13 +8206,31 @@ let _lastRScrollY=0;
 document.addEventListener('input',e=>{
   if(e.target.id==='libSearch'){libQuery=e.target.value;render(true)}
   else if(e.target.id==='revSearch'){reviewQuery=e.target.value;render(true)}
+  else if(e.target.id==='ntcText'){ntcTextDraft=e.target.value}
   else if(e.target.id==='labTypeIn'){labTyped=e.target.value}
   else if(e.target.id==='ans'){cardAns=e.target.value}
 },{passive:true});
 document.addEventListener('scroll',e=>{
+  const sc=e.target;
+  if(sc&&sc.id==='noteReaderScroll'&&cd&&sec==='study'&&sub==='notes'){
+    const frames=sc.querySelectorAll('[data-page]');
+    if(frames.length){
+      const mid=sc.scrollTop+sc.clientHeight*0.35;
+      let curP=cd.pos||0;
+      for(let i=0;i<frames.length;i++){
+        if(frames[i].offsetTop<=mid)curP=Math.max(0,(+frames[i].dataset.page||1)-1);
+      }
+      if(curP!==cd.pos){
+        cd.pos=curP;
+        const st=$('notePageStat');
+        if(st)st.textContent=` · Page ${curP+1}/${cd.n}`;
+        save();
+      }
+    }
+    return;
+  }
   if(sec==='read'&&cd){
     if(typeof touchReaderActivity==='function')touchReaderActivity();
-    const sc=e.target;
     if(sc&&sc.id==='readerScroll'&&readerFs&&readerChrome){
       const fsEl=sc.closest('.reader-fs');
       if(fsEl){
@@ -7901,10 +8316,34 @@ document.addEventListener('change',async e=>{
   else if((id=='rf'||id=='noteReaderFile')&&e.target.files[0]){
     const file=e.target.files[0];rMsg='Importing '+file.name+'…';render();
     try{
-      const doc=window.SFLink?await SFLink.importFileToReader(file):null;
+      const meta={
+        program:$('impNoteProg')?val('impNoteProg').trim():'',
+        year:$('impNoteYear')?val('impNoteYear').trim():'',
+        course:$('impNoteCrs')?val('impNoteCrs').trim():'',
+        unit:$('impNoteUnit')?val('impNoteUnit').trim():''
+      };
+      const doc=window.SFLink?await SFLink.importFileToReader(file,meta):null;
       rMsg=doc?`Added ${file.name} (${doc.n} page${doc.n===1?'':'s'})`:'Import unavailable';
       if(doc&&id=='noteReaderFile'){toast(`Imported ${doc.title} (${doc.ext})`);noteActiveId=doc.id;}
     }catch(x){rMsg='Import error: '+x.message}
+    render();
+  }
+  else if(id=='ntcNoteSel'){
+    ntcNoteId=e.target.value||'';
+    if(ntcNoteId.startsWith('lib:')){
+      const d=(S.lib||[]).find(x=>x.id===ntcNoteId.slice(4));
+      if(d){
+        const pgs=(await tget(d.id))||[];
+        ntcTextDraft=pgs.join('\n\n').slice(0,4000);
+        if(d.program)prefillProg=d.program;
+        if(d.year)prefillYear=d.year;
+        if(d.course)prefillCourse=d.course;
+        if(d.unit)prefillUnit=d.unit;
+      }
+    }else if(ntcNoteId.startsWith('doc:')){
+      const d=(S.docs||[]).find(x=>x.id===ntcNoteId.slice(4));
+      if(d&&d.body)ntcTextDraft=String(d.body).slice(0,4000);
+    }
     render();
   }
   else if(id=='labChartIn'&&e.target.files[0]){
@@ -7934,7 +8373,8 @@ document.addEventListener('change',async e=>{
   }
   else if(id=='rj'){recordPagePace(cd,cd.pos);stopTTS();cd.pos=+e.target.value-1;save();render()}
   else if(e.target.dataset.k){const k=e.target.dataset.k;S.rd[k]=e.target.type=='range'?+e.target.value:e.target.value;save();render()}
-  else if(e.target.dataset.hfilt){const hf=e.target.dataset.hfilt;if(hf=='prog'){fProg=e.target.value;fCourse='All';fUnit='All'}else if(hf=='course'){fCourse=e.target.value;fUnit='All'}else fUnit=e.target.value;interleaveMode=false;curCard=null;qz=null;mt=null;render()}
+  else if(e.target.dataset.hfilt){const hf=e.target.dataset.hfilt;if(hf=='prog'){fProg=e.target.value;fYear='All';fCourse='All';fUnit='All'}else if(hf=='year'){fYear=e.target.value;fCourse='All';fUnit='All'}else if(hf=='course'){fCourse=e.target.value;fUnit='All'}else fUnit=e.target.value;interleaveMode=false;curCard=null;qz=null;mt=null;render()}
+  else if(e.target.dataset.revfilt){const rf=e.target.dataset.revfilt;if(rf=='prog'){fProg=e.target.value;fYear='All';fCourse='All';fUnit='All'}else if(rf=='year'){fYear=e.target.value;fCourse='All';fUnit='All'}else if(rf=='course'){fCourse=e.target.value;fUnit='All'}else fUnit=e.target.value;revScopeChosen=true;revPracticeAll=false;interleaveMode=false;deck='All';curCard=null;qz=null;mt=null;render()}
   else if(e.target.dataset.a=='deck'){deck=e.target.value;curCard=null;qz=null;mt=null;render()}
   else if(e.target.dataset.layer&&t3.layers[e.target.dataset.layer]){anatLayerVis[e.target.dataset.layer]=e.target.checked;t3.layers[e.target.dataset.layer].visible=e.target.checked}
   else if(e.target.dataset.clip!=null&&t3.clips[+e.target.dataset.clip])t3.clips[+e.target.dataset.clip].constant=+e.target.value;
@@ -8162,7 +8602,7 @@ function merge(a,b){
   const n=a.t>=b.t?a:b,o=n===a?b:a,m=JSON.parse(JSON.stringify(n)),k=i=>i.id||JSON.stringify(i);
   const U=(x,y)=>{x=x||[];const s=new Set(x.map(k));return x.concat((y||[]).filter(i=>!s.has(k(i))))};
   const MMax=(x,y)=>{const r=Object.assign({},y||{});Object.entries(x||{}).forEach(([dk,v])=>{r[dk]=Math.max(+r[dk]||0,+v||0)});return r};
-  ['cards','words','books','docs','labs','sessions','models3d'].forEach(f=>m[f]=U(m[f],o[f]));
+  ['cards','studyUnits','words','books','docs','labs','sessions','models3d'].forEach(f=>m[f]=U(m[f],o[f]));
   m.plan=m.plan||{};['events','goals','courses'].forEach(f=>m.plan[f]=U(m.plan[f],(o.plan||{})[f]));
   m.mind=m.mind||{};const om=o.mind||{};
   ['journal','wins','echoes','milestones','milestoneLedger','reminders'].forEach(f=>m.mind[f]=U(m.mind[f],om[f]));
@@ -8371,7 +8811,9 @@ if(surl()&&gpw())setTimeout(sync,2500);
       {group:'Quick Capture',label:'+ Quick Capture: Matrix Task',hint:'⌘⇧F',run:()=>openQC('matrix')},
       {group:'Quick Capture',label:'+ Quick Capture: Flashcard',hint:'⌘⇧F',run:()=>openQC('card')},
       {group:'Quick Capture',label:'+ Quick Capture: Journal Note',hint:'⌘⇧F',run:()=>openQC('journal')},
-      {group:'Cards',label:'Cards: Add Card',hint:'Tab',run:()=>{libTab='add';setRoute('study','lib')}},
+      {group:'Library',label:'Library: Add Card',hint:'Library',run:()=>{noteToCardsOpen=true;newCardOpen=true;setRoute('study','library')}},
+      {group:'Study',label:'Study → Library',hint:'Browse',run:()=>setRoute('study','library')},
+      {group:'Study',label:'Study → Import',hint:'Import',run:()=>setRoute('study','import')},
       {group:'Study',label:'Study → Notes Reader',hint:'Notes',run:()=>setRoute('study','notes')},
       {group:'Journal',label:'Journal → Tracking',hint:'Goals/Cal',run:()=>setRoute('journal','tracking')},
       {group:'Finance',label:'Finance → Research & Recommendations',hint:'Finance',run:()=>setRoute('finance','research')},
@@ -8431,16 +8873,16 @@ if(surl()&&gpw())setTimeout(sync,2500);
         group:'Study Decks',
         label:`Deck: ${dn}`,
         hint:'Lobby',
-        run:()=>{fProg='All';fCourse='All';fUnit='All';deck=dn;interleaveMode=false;reviewActive=false;reviewFs=false;focusCardId=null;curCard=null;cardShown=false;setRoute('study','review')}
+        run:()=>{fProg='All';fYear='All';fCourse='All';fUnit='All';deck=dn;revScopeChosen=true;interleaveMode=false;reviewActive=false;reviewFs=false;focusCardId=null;curCard=null;cardShown=false;setRoute('study','review')}
       });
     });
     const courseNames=[...new Set((S.cards||[]).map(c=>c.course).filter(c=>c&&!deckNames.includes(c)))];
     courseNames.slice(0,15).forEach(cn=>{
       items.push({
         group:'Study Courses',
-        label:`Course: ${cn}`,
+        label:`Class: ${cn}`,
         hint:'Review',
-        run:()=>{fProg='All';fCourse=cn;fUnit='All';deck='All';interleaveMode=false;focusCardId=null;curCard=null;cardShown=false;setRoute('study','review')}
+        run:()=>{fProg='All';fYear='All';fCourse=cn;fUnit='All';deck='All';revScopeChosen=true;interleaveMode=false;focusCardId=null;curCard=null;cardShown=false;setRoute('study','review')}
       });
     });
 
@@ -10939,7 +11381,7 @@ window.SFLink = (() => {
     return true;
   }
 
-  async function importFileToReader(file) {
+  async function importFileToReader(file, meta = {}) {
     if (!file) return null;
     const name = file.name || 'Imported Note';
     const extMatch = name.match(/\.([a-z0-9]+)$/i);
@@ -10990,7 +11432,11 @@ window.SFLink = (() => {
       hl: [],
       isPdf,
       ext: extBadge,
-      wpm: (S.rd && S.rd.baseWpm) || 210
+      wpm: (S.rd && S.rd.baseWpm) || 210,
+      program: String((meta && meta.program) || '').trim(),
+      year: String((meta && meta.year) || '').trim(),
+      course: String((meta && meta.course) || '').trim(),
+      unit: String((meta && meta.unit) || '').trim()
     };
     S.lib.push(doc);
     save();
@@ -14782,10 +15228,109 @@ input[type="date"], input[type="time"], input[type="number"]{
 }
 .models-sidebar,.prob-sidebar{border-radius:4px}
 
+/* ==================== UNIFORM FLAT STUDY LOBBY (NO WHITE CONTOURS) ==================== */
+.study-flat-lobby{
+  width:100%;max-width:100%;
+  background:transparent;border:0;box-shadow:none;padding:4px 0 24px;
+}
+.study-flat-bar{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:8px;align-items:center;
+  margin-bottom:14px;
+}
+.study-flat-bar select{
+  margin:0;border:0;border-radius:4px;box-shadow:none;
+  background:var(--surf);color:var(--fg);min-height:40px;padding:8px 10px;
+}
+.study-flat-bar select:hover{background:color-mix(in srgb,var(--fg) 8%,var(--surf));border:0}
+.study-flat-panel{
+  background:var(--surf);border:0;border-radius:4px;box-shadow:none;padding:14px;
+}
+.study-flat-panel input{
+  border:0;background:var(--card);border-radius:4px;box-shadow:none;
+}
+.study-flat-tile{
+  text-align:left;padding:14px;border:0;border-radius:4px;box-shadow:none;
+  background:var(--surf);color:var(--fg);cursor:pointer;font-family:var(--app-font);
+  display:flex;flex-direction:column;justify-content:space-between;min-height:88px;
+  transition:background-color .14s ease;
+}
+.study-flat-tile:hover{background:color-mix(in srgb,var(--fg) 9%,var(--surf))}
+@media(max-width:860px){
+  .study-flat-bar{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:520px){
+  .study-flat-bar{grid-template-columns:minmax(0,1fr)}
+}
+
+/* ==================== LIBRARY COLLAPSIBLE HIERARCHY & NOTE-TO-CARDS ==================== */
+.lib-collapse{
+  border:1px solid var(--bd);border-radius:4px;background:var(--card);margin-bottom:10px;overflow:hidden;
+}
+.lib-collapse-sub{
+  margin-top:10px;margin-bottom:0;background:var(--surf);
+}
+.lib-collapse-head{
+  width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:11px 14px;border:0;background:transparent;color:var(--fg);cursor:pointer;
+  font-family:var(--app-font);font-size:14.5px;text-align:left;
+}
+.lib-collapse-head:hover{background:var(--surf)}
+.lib-collapse-body{
+  padding:12px 14px 14px;border-top:1px solid var(--bd);
+}
+.lib-tree-wrap{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.lib-tree-node{
+  border:1px solid var(--bd);border-radius:4px;background:var(--card);
+}
+.lib-tree-year,.lib-tree-class,.lib-tree-unit{
+  border:0;border-top:1px solid var(--bd);border-radius:0;background:transparent;
+}
+.lib-tree-sum{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:9px 12px;cursor:pointer;list-style:none;user-select:none;
+}
+.lib-tree-sum::-webkit-details-marker{display:none}
+.lib-tree-sum:hover{background:var(--surf)}
+.lib-tree-children{
+  padding:0 0 4px 14px;border-left:2px solid var(--bd);margin-left:12px;
+}
+.lib-item-row{
+  display:flex;align-items:flex-start;justify-content:space-between;gap:10px;
+  padding:8px 10px 8px 4px;border-top:1px solid var(--bd);
+}
+.lib-item-row:first-child{border-top:0}
+
+/* ==================== STUDY READER: ORIGINAL LAYOUT & CONTINUOUS VERTICAL SCROLL ==================== */
+.note-cont-scroll{
+  max-height:74vh;overflow-y:auto;overflow-x:auto;-webkit-overflow-scrolling:touch;
+  padding:12px 8px;display:flex;flex-direction:column;gap:16px;align-items:center;
+}
+.pdf-cont-stack{
+  background:color-mix(in srgb,var(--fg) 4%,var(--bg));border-radius:4px;
+}
+.pdf-page-frame{
+  display:flex;flex-direction:column;align-items:center;gap:4px;width:100%;
+}
+.note-page-lbl{
+  font-size:11.5px;font-weight:600;color:var(--mut);letter-spacing:.02em;align-self:flex-start;
+  padding-left:4px;
+}
+.orig-doc-sheet{
+  width:100%;max-width:860px;margin:0 auto;padding:20px 24px;
+  background:#fbfaf7;color:#111315;border:1px solid var(--bd);border-radius:3px;
+}
+.orig-doc-body{
+  white-space:pre-wrap;font-family:var(--app-font);font-size:14.5px;line-height:1.55;
+  overflow-wrap:anywhere;
+}
+.note-reflow-sheet{
+  border:1px solid var(--bd);border-radius:3px;margin:0 auto;
+}
+
 
 ===== sw.js =====
 /* StudyForge v8 Offline-First App Shell + CDN Runtime/Pre-Warm Cache Service Worker */
-const SHELL_CACHE = 'studyforge-v8-shell-v23';
+const SHELL_CACHE = 'studyforge-v8-shell-v24';
 const CDN_CACHE = 'studyforge-v8-cdn-v1';
 const APP_SHELL = [
   './',

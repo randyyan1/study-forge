@@ -146,234 +146,410 @@ function renderStudy(v){
   if(sub=='problems'){
     if(window.SFProblems){SFProblems.render(v);return}
   }
-  if(sub=='lib'){
-    const crsOpts=[...new Set([...(S.plan.courses||[]).map(c=>c.name).filter(Boolean),...courseList()])];
-    const deckOpts=[...new Set([...decks(),...(S.plan.courses||[]).map(c=>c.name).filter(Boolean)])];
-    const tabsBar=`<div class="settings-tabs" role="tablist">
-      <button class="b sm${libTab==='cards'?' pri':''}" role="tab" data-a="libtab" data-v="cards">Browse (${S.cards.length})</button>
-      <button class="b sm${libTab==='add'?' pri':''}" role="tab" data-a="libtab" data-v="add">Add Card</button>
-      <button class="b sm${libTab==='import'?' pri':''}" role="tab" data-a="libtab" data-v="import">Import</button>
-    </div>`;
-
-    if(libTab==='add'){
-      const defDeck=deck!=='All'?deck:(fCourse!=='All'?fCourse:'');
-      v.innerHTML=`<div class="sf-compact">${tabsBar}
-        <div class="c">
-          <div class="pillbar" style="margin-bottom:12px">
-            <h2>Add Card</h2>
-            <div class="sf-actions-tight">
-              <button class="b sm${addTagsOpen?' pri':''}" data-a="togaddtags">Tags ${addTagsOpen?'▴':'▾'}</button>
-              <button class="b sm${addAiOpen?' pri':''}" data-a="togaddai">From Passage ${addAiOpen?'▴':'▾'}</button>
-            </div>
-          </div>
-          <label class="m"><b>Deck</b>
-            <input id="d" list="deckList" placeholder="General (or type a new deck name)" value="${esc(defDeck)}">
-            <datalist id="deckList">${deckOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
-          </label>
-          ${addTagsOpen?`<div class="grid-3 sf-gap-6" style="margin-bottom:4px">
-            <input id="progIn" placeholder="Program (e.g. BScN)" value="${esc(fProg!='All'?fProg:'')}">
-            <input id="crsIn" list="crsList" placeholder="Course / Year" value="${esc(fCourse!='All'?fCourse:'')}">
-            <datalist id="crsList">${crsOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
-            <input id="unitIn" placeholder="Week / Unit" value="${esc(fUnit!='All'?fUnit:'')}">
-          </div>`:''}
-          ${addAiOpen?`<div class="card-edit-box" style="margin:6px 0 12px">
-            <label class="m"><b>Paste a passage to generate 5 flashcards</b>
-              <textarea id="p" style="min-height:76px" placeholder="Paste lecture notes or textbook text…"></textarea>
-            </label>
-            <button class="b pri sm" data-a="gen"${!hasAI()||genBusy?' disabled':''}>${genBusy?'Generating…':'Generate 5 Cards'}</button>
-          </div>`:''}
-          <div class="pillbar" style="margin-bottom:2px">
-            <span class="m"><b>Front</b></span>
-            <button class="b sm" type="button" style="margin:0;min-height:28px;padding:2px 9px;font-size:12px" data-a="clozewrap" title="Wrap selection as {{c1::...}} (Ctrl+Shift+C)">[...] Cloze</button>
-          </div>
-          <textarea id="f" style="min-height:84px" placeholder="Question, prompt, or {{c1::cloze blank}}…"></textarea>
-          <label class="m"><b>Back / Rationale</b> <span style="font-weight:400">(optional for Cloze cards)</span>
-            <textarea id="b" style="min-height:80px" placeholder="Answer, mechanism, or extra notes…"></textarea>
-          </label>
-          <div class="pillbar" style="margin-top:8px">
-            <div class="sf-actions-tight">
-              <button class="b pri" data-a="add">Add Card</button>
-              <span class="m" style="font-size:12.5px">⌘/Ctrl + Enter</span>
-            </div>
-            <button class="b sm" style="margin:0" data-a="libtab" data-v="import">Import CSV →</button>
-          </div>
-          ${addMsg?`<div class="m" style="margin-top:10px">${esc(addMsg)}</div>`:''}
-        </div>
-      </div>`;
-      return;
-    }
-
-    if(libTab==='import'){
-      v.innerHTML=`<div class="sf-narrow">${tabsBar}
-        <div class="c sq-card">
-          <h2>Import Flashcards</h2>
-          <div class="sf-meta">Paste lines as <code>Front, Back</code> or tab-separated Anki/Quizlet exports, or load a <code>.csv</code> / <code>.tsv</code> / <code>.txt</code> file.</div>
-          <label class="m"><b>Target Deck</b>
-            <input id="d" list="deckList" placeholder="Imported" value="${esc(deck!=='All'?deck:(fCourse!=='All'?fCourse:''))}">
-            <datalist id="deckList">${deckOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
-          </label>
-          <div class="grid-3 sf-gap-6">
-            <input id="progIn" placeholder="Program (optional)" value="${esc(fProg!='All'?fProg:'')}">
-            <input id="crsIn" list="crsList" placeholder="Course (optional)" value="${esc(fCourse!='All'?fCourse:'')}">
-            <datalist id="crsList">${crsOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
-            <input id="unitIn" placeholder="Unit (optional)" value="${esc(fUnit!='All'?fUnit:'')}">
-          </div>
-          <div class="sf-actions" style="margin-bottom:8px">
-            <label class="b sm">Choose .csv / .tsv / .txt File<input type="file" id="impFile" accept=".csv,.tsv,.txt" style="display:none"></label>
-          </div>
-          <textarea id="impTxt" style="min-height:110px" placeholder="Term [tab or comma] Definition"></textarea>
-          <button class="b pri" data-a="impcsv">Import Cards</button>
-          ${addMsg?`<div class="m" style="margin-top:8px">${esc(addMsg)}</div>`:''}
-        </div>
-        <div class="c sq-card">
-          <h2>Import Custom 3D Models (.glb / .gltf)</h2>
-          <input id="v3Name" placeholder="Model name (e.g. Realistic Heart)">
-          <input type="file" id="v3File" accept=".glb,.gltf">
-          <div id="v3Msg" class="m"></div>
-          ${(S.models3d||[]).length?`<div style="margin-top:8px">${S.models3d.map(m=>`<div class="row"><div class="row-body"><b>${esc(m.name)}</b></div><div class="sf-actions-tight"><button class="b sm pri" data-a="v3open" data-v="custom:${esc(m.id)}">Open in Models</button><button class="b sm" data-a="v3del" data-id="${esc(m.id)}">✕</button></div></div>`).join('')}</div>`:''}
-        </div>
-      </div>`;
-      return;
-    }
-
-    if(libTab==='notes'){
-      const libDocs=S.lib||[];
-      v.innerHTML=`<div class="sf-wide-panel">${tabsBar}
-        <div class="c">
-          <div class="pillbar" style="margin-bottom:10px">
-            <h2>Notes &amp; Slides (Reader Shelf)</h2>
-            <div class="sf-actions-tight">
-              <label class="b sm" style="margin:0">+ Import .pdf / .pptx / .txt<input type="file" id="noteReaderFile" accept=".pdf,.pptx,.docx,.txt,.md" style="display:none"></label>
-              <button class="b sm pri" style="margin:0" data-a="libtab" data-v="import">Import Tab →</button>
-            </div>
-          </div>
-          ${rMsg?`<div class="m" style="margin-bottom:8px">${esc(rMsg)}</div>`:''}
-          ${libDocs.length?`<div class="grid-3">${libDocs.map(d=>{
-            const badge=d.ext||(d.isPdf?'PDF':'TXT');
-            return `<div class="c" style="margin:0">
-              <div class="pillbar"><b>${esc(d.title)}</b><span class="badge info">${esc(badge)}</span></div>
-              <div class="m" style="margin:6px 0">Page ${(d.pos||0)+1}/${d.n} · ~${estMinutesLeft(d)} min left</div>
-              <div class="sf-actions-tight">
-                <button class="b pri sm" data-a="ropen" data-id="${d.id}">Open in Reader</button>
-                <button class="b sm" data-a="libdocgen" data-id="${d.id}"${bookGenBusyId==='n:'+d.id?' disabled':''}>${bookGenBusyId==='n:'+d.id?'…':'→ Cards'}</button>
-                <button class="b sm" data-a="rdel" data-id="${d.id}">✕</button>
-              </div>
-            </div>`;
-          }).join('')}</div>`:'<div class="m">No imported slides or notes yet. Use Import to add .pptx, .pdf, .docx, or .txt files to read here.</div>'}
-        </div>
-        ${S.docs.length?`<div class="c">
-          <h3>Saved Quick Notes &amp; Links (${S.docs.length})</h3>
-          <div class="sf-scroll-q">
-            ${S.docs.map(d=>`<div class="row">
-              <div class="row-body">
-                <b>${esc(d.title)}</b>
-                ${d.body?`<div class="m" style="margin-top:2px">${esc(String(d.body).slice(0,110))}${String(d.body).length>110?'…':''}</div>`:''}
-                ${/^https?:\/\//.test(d.url||'')?`<div class="m"><a href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">Open Link ↗</a></div>`:''}
-              </div>
-              <div class="sf-actions-tight">
-                ${d.body?`<button class="b sm" data-a="docread" data-id="${d.id}">Open in Reader</button>`:''}
-                <button class="b sm" data-a="ndel" data-id="${d.id}">✕</button>
-              </div>
-            </div>`).join('')}
-          </div>
-        </div>`:''}
-      </div>`;
-      return;
-    }
-
-    const q=libQuery.trim().toLowerCase();
-    const hasActiveFilter=(fProg!=='All'||fCourse!=='All'||fUnit!=='All');
-    const filt=S.cards.filter(c=>{
-      if(!matchHier(c))return false;
-      if(!q)return true;
-      return `${c.front||''} ${c.back||''} ${c.deck||''} ${c.course||''} ${c.unit||''}`.toLowerCase().includes(q);
-    });
-    v.innerHTML=`<div class="sf-wide-panel">${tabsBar}
-      <div class="sf-toolbar">
-        <div class="sf-actions-tight" style="flex:1;min-width:220px">
-          <input id="libSearch" placeholder="Search front, back, or deck…" value="${esc(libQuery)}" style="margin:0;flex:1;min-width:160px">
-          <button class="b sm${studyFilterOpen||hasActiveFilter?' pri':''}" data-a="togstudyfilt">Filter${hasActiveFilter?' ●':''} ${studyFilterOpen?'▴':'▾'}</button>
-        </div>
-        <button class="b pri sm" style="margin:0" data-a="libtab" data-v="add">+ Add Card</button>
-      </div>
-      ${studyFilterOpen?hierBarHTML():''}
+  if(sub=='import'){
+    const progOpts=progList();
+    const yearOpts=[...new Set(['Year 1','Year 2','Year 3','Year 4',...yearList()])];
+    const crsOpts=courseList();
+    const unitOpts=unitList();
+    const defProg=prefillProg||(fProg!=='All'?fProg:'');
+    const defYear=prefillYear||(fYear!=='All'?fYear:'Year 1');
+    const defCrs=prefillCourse||(fCourse!=='All'?fCourse:'');
+    const defUnit=prefillUnit||(fUnit!=='All'?fUnit:'');
+    v.innerHTML=`<div class="sf-narrow">
       <div class="c sq-card">
-        <div class="pillbar" style="margin-bottom:6px">
-          <h3>Card Library</h3>
-          <span class="m">${filt.length} of ${S.cards.length}</span>
+        <div class="pillbar" style="margin-bottom:8px">
+          <h2>Import Notes &amp; Slides</h2>
+          <button class="b sm" style="margin:0" data-a="navgo" data-g="study" data-s="notes">Open Notes Reader →</button>
         </div>
-        <div class="sf-scroll-q">
-          ${filt.map(c=>`<div class="sq-tile" style="margin-bottom:6px;display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
-            <div class="row-body">
-              <b>${esc(c.front)}</b>${(c.leech||(c.lapses||0)>=4)?' <span class="m">[Tricky]</span>':''}${c.testSeed?' <span class="m">[Test]</span>':''}
-              <div class="m">${esc(c.deck||c.course||'General')}${c.unit?' · '+esc(c.unit):''} — ${esc(c.back)}</div>
-            </div>
-            <div class="sf-actions-tight">
-              <button class="b sm" data-a="libedit" data-id="${c.id}">${esc(tr('editCard'))}</button>
-              <button class="b sm" data-a="del" data-id="${c.id}">✕</button>
-            </div>
-          </div>`).join('')||'<div class="m">No cards match this search or filter.</div>'}
+        <div class="sf-meta">Import <code>.pdf</code>, <code>.pptx</code>, <code>.docx</code>, <code>.txt</code>, or <code>.md</code> files to read in Study → Notes (with Original Layout &amp; Continuous Scroll) and organize in Library.</div>
+        <div class="grid-2 sf-gap-6" style="margin-bottom:6px">
+          <input id="impNoteProg" list="impProgList" placeholder="Program (optional, e.g. BScN)" value="${esc(defProg)}">
+          <input id="impNoteYear" list="impYearList" placeholder="Year (optional, e.g. Year 1)" value="${esc(defYear)}">
+          <input id="impNoteCrs" list="impCrsList" placeholder="Class (optional)" value="${esc(defCrs)}">
+          <input id="impNoteUnit" list="impUnitList" placeholder="Unit / Module (optional)" value="${esc(defUnit)}">
         </div>
+        <div class="sf-actions">
+          <label class="b pri sm" style="cursor:pointer">+ Import Note / Slide Deck<input type="file" id="noteReaderFile" accept=".pdf,.pptx,.docx,.txt,.md" style="display:none"></label>
+        </div>
+        ${rMsg?`<div class="m" style="margin-top:8px">${esc(rMsg)}</div>`:''}
+        ${(S.lib||[]).length?`<div style="margin-top:10px">${(S.lib||[]).slice(-4).reverse().map(d=>`<div class="row">
+          <div class="row-body">
+            <b>${esc(d.title)}</b> <span class="m">· ${esc(d.ext||(d.isPdf?'PDF':'TXT'))} · ${d.n} page${d.n===1?'':'s'}</span>
+            ${(d.program||d.course||d.unit)?`<div class="m">${esc(d.program||'General')} › ${esc(d.year||'Year 1')} › ${esc(d.course||'General')}${d.unit?' › '+esc(d.unit):''}</div>`:''}
+          </div>
+          <button class="b sm pri" data-a="libopenote" data-id="${esc(d.id)}">Open in Reader</button>
+        </div>`).join('')}</div>`:''}
       </div>
+      <div class="c sq-card">
+        <h2>Import Flashcards</h2>
+        <div class="sf-meta">Paste lines as <code>Front, Back</code> or tab-separated Anki/Quizlet exports, or load a <code>.csv</code> / <code>.tsv</code> / <code>.txt</code> file.</div>
+        <div class="grid-2 sf-gap-6">
+          <input id="progIn" list="impProgList" placeholder="Program (e.g. BScN)" value="${esc(defProg)}">
+          <input id="yearIn" list="impYearList" placeholder="Year (e.g. Year 1)" value="${esc(defYear)}">
+          <input id="crsIn" list="impCrsList" placeholder="Class (e.g. Pharmacology)" value="${esc(defCrs)}">
+          <input id="unitIn" list="impUnitList" placeholder="Unit / Module (e.g. Unit 1)" value="${esc(defUnit)}">
+        </div>
+        <input id="d" list="impCrsList" placeholder="Deck label (defaults to Class)" value="${esc(defCrs|| (deck!=='All'?deck:''))}">
+        <div class="sf-actions" style="margin-bottom:8px">
+          <label class="b sm">Choose .csv / .tsv / .txt File<input type="file" id="impFile" accept=".csv,.tsv,.txt" style="display:none"></label>
+        </div>
+        <textarea id="impTxt" style="min-height:110px" placeholder="Term [tab or comma] Definition"></textarea>
+        <button class="b pri" data-a="impcsv">Import Cards</button>
+        ${addMsg?`<div class="m" style="margin-top:8px">${esc(addMsg)}</div>`:''}
+      </div>
+      <div class="c sq-card">
+        <h2>Import Custom 3D Models (.glb / .gltf)</h2>
+        <input id="v3Name" placeholder="Model name (e.g. Realistic Heart)">
+        <input type="file" id="v3File" accept=".glb,.gltf">
+        <div id="v3Msg" class="m"></div>
+        ${(S.models3d||[]).length?`<div style="margin-top:8px">${S.models3d.map(m=>`<div class="row"><div class="row-body"><b>${esc(m.name)}</b></div><div class="sf-actions-tight"><button class="b sm pri" data-a="v3open" data-v="custom:${esc(m.id)}">Open in Models</button><button class="b sm" data-a="v3del" data-id="${esc(m.id)}">✕</button></div></div>`).join('')}</div>`:''}
+      </div>
+      <datalist id="impProgList">${progOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+      <datalist id="impYearList">${yearOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+      <datalist id="impCrsList">${crsOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+      <datalist id="impUnitList">${unitOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
     </div>`;
     return;
   }
-  // Default Study: Select a single class -> preview its cards (no multi-select, no bubbles, no visible timer) -> Full-Screen Review
-  const qRev=String(reviewQuery||'').trim().toLowerCase();
-  const availClasses=[...new Set((S.cards||[]).map(c=>c.course||c.deck||'General').filter(Boolean))].sort();
-  if(!Array.isArray(selectedClasses))selectedClasses=[];
-  const activeClass=(selectedClasses.length&&availClasses.includes(selectedClasses[0]))?selectedClasses[0]:'';
+  if(sub=='library'||sub=='lib'){
+    const progOpts=progList();
+    const yearOpts=[...new Set(['Year 1','Year 2','Year 3','Year 4',...yearList()])];
+    const crsOpts=courseList();
+    const unitOpts=unitList();
+    const defProg=prefillProg||(fProg!=='All'?fProg:'');
+    const defYear=prefillYear||(fYear!=='All'?fYear:'Year 1');
+    const defCrs=prefillCourse||(fCourse!=='All'?fCourse:'');
+    const defUnit=prefillUnit||(fUnit!=='All'?fUnit:'');
+    const q=libQuery.trim().toLowerCase();
 
-  const classCards=activeClass?(S.cards||[]).filter(c=>{
-    const cn=c.course||c.deck||'General';
-    if(cn!==activeClass)return false;
-    if(!matchHier(c))return false;
-    if(qRev&&!`${c.front||''} ${c.back||''} ${c.deck||''} ${c.course||''} ${c.unit||''} ${c.program||''}`.toLowerCase().includes(qRev))return false;
-    return true;
-  }):[];
-  const basePool=classCards.filter(c=>(c.due||0)<=Date.now());
+    // Build Program -> Year -> Class -> Unit/Module tree from cards, empty Anki-style units, and classified notes
+    const tree={};
+    const ensureNode=(pr,yr,cr,un)=>{
+      const P=String(pr||'General').trim()||'General';
+      const Y=String(yr||'Year 1').trim()||'Year 1';
+      const C=String(cr||'General').trim()||'General';
+      const U=String(un||'Unit 1').trim()||'Unit 1';
+      tree[P]=tree[P]||{};
+      tree[P][Y]=tree[P][Y]||{};
+      tree[P][Y][C]=tree[P][Y][C]||{units:{},notes:[]};
+      if(U){
+        tree[P][Y][C].units[U]=tree[P][Y][C].units[U]||{cards:[],notes:[],unitId:''};
+      }
+      return tree[P][Y][C];
+    };
+
+    (S.studyUnits||[]).forEach(u=>{
+      const cls=ensureNode(u.program,u.year,u.course,u.unit);
+      const un=String(u.unit||'Unit 1').trim()||'Unit 1';
+      cls.units[un].unitId=u.id;
+    });
+
+    const filtCards=(S.cards||[]).filter(c=>{
+      if(!q)return true;
+      return `${c.front||''} ${c.back||''} ${c.program||''} ${c.year||''} ${c.course||c.deck||''} ${c.unit||''}`.toLowerCase().includes(q);
+    });
+    filtCards.forEach(c=>{
+      const un=String(c.unit||'Unit 1').trim()||'Unit 1';
+      const cls=ensureNode(c.program,c.year,c.course||c.deck,un);
+      cls.units[un].cards.push(c);
+    });
+
+    const unassignedNotes=[];
+    (S.lib||[]).forEach(d=>{
+      const matchQ=!q||`${d.title||''} ${d.program||''} ${d.year||''} ${d.course||''} ${d.unit||''}`.toLowerCase().includes(q);
+      if(!matchQ)return;
+      if(d.program||d.course||d.unit){
+        const un=String(d.unit||'General Notes').trim()||'General Notes';
+        const cls=ensureNode(d.program||'General',d.year||'Year 1',d.course||'General',un);
+        cls.units[un].notes.push(d);
+      }else{
+        unassignedNotes.push(d);
+      }
+    });
+
+    const progNames=Object.keys(tree).sort((a,b)=>a.localeCompare(b));
+    const countClass=(clsObj)=>Object.values(clsObj.units).reduce((a,u)=>({cards:a.cards+u.cards.length,notes:a.notes+u.notes.length}),{cards:0,notes:0});
+    const countYear=(yrObj)=>Object.values(yrObj).reduce((a,c)=>{const cc=countClass(c);return{cards:a.cards+cc.cards,notes:a.notes+cc.notes}},{cards:0,notes:0});
+    const countProg=(prObj)=>Object.values(prObj).reduce((a,y)=>{const yc=countYear(y);return{cards:a.cards+yc.cards,notes:a.notes+yc.notes}},{cards:0,notes:0});
+
+    v.innerHTML=`<div class="sf-wide-panel">
+      <div class="sf-toolbar">
+        <div>
+          <h2 style="margin:0">Library</h2>
+          <div class="m">${S.cards.length} card${S.cards.length===1?'':'s'} · ${(S.lib||[]).length} note${(S.lib||[]).length===1?'':'s'} · ${(S.studyUnits||[]).length} created unit${(S.studyUnits||[]).length===1?'':'s'}</div>
+        </div>
+        <div class="sf-actions-tight">
+          <button class="b sm${newUnitOpen?' pri':''}" data-a="tognewunit">+ New Unit / Module</button>
+          <button class="b sm" data-a="navgo" data-g="study" data-s="import">Import →</button>
+        </div>
+      </div>
+
+      ${newUnitOpen?`<div class="c sq-card" style="margin-bottom:12px">
+        <div class="pillbar" style="margin-bottom:8px">
+          <h3 style="margin:0">Create Unit / Module (Anki-style)</h3>
+          <button class="b sm" style="margin:0" data-a="tognewunit">Close</button>
+        </div>
+        <div class="grid-2 sf-gap-6">
+          <input id="nuProg" list="libProgList" placeholder="Program (e.g. BScN)" value="${esc(defProg)}">
+          <input id="nuYear" list="libYearList" placeholder="Year (e.g. Year 1)" value="${esc(defYear)}">
+          <input id="nuCrs" list="libCrsList" placeholder="Class (e.g. Pharmacology)" value="${esc(defCrs)}">
+          <input id="nuUnit" list="libUnitList" placeholder="Unit / Module (e.g. Autonomic Drugs)">
+        </div>
+        <div class="sf-actions">
+          <button class="b pri sm" data-a="createunit" data-ctx="library">Create Unit / Module</button>
+        </div>
+      </div>`:''}
+
+      <div class="lib-collapse${noteToCardsOpen?' is-open':''}">
+        <button type="button" class="lib-collapse-head" data-a="tognotecards" aria-expanded="${noteToCardsOpen?'true':'false'}">
+          <span><b>Note to Cards</b> <span class="m">· Generate cards from notes &amp; add new classified cards</span></span>
+          <span class="m">${noteToCardsOpen?'▴':'▾'}</span>
+        </button>
+        ${noteToCardsOpen?`<div class="lib-collapse-body">
+          <div class="m" style="margin-bottom:6px"><b>Target Classification</b> (applied to generated &amp; new cards)</div>
+          <div class="grid-2 sf-gap-6" style="margin-bottom:8px">
+            <input id="progIn" list="libProgList" placeholder="Program (e.g. BScN)" value="${esc(defProg)}">
+            <input id="yearIn" list="libYearList" placeholder="Year (e.g. Year 1)" value="${esc(defYear)}">
+            <input id="crsIn" list="libCrsList" placeholder="Class (e.g. Pharmacology)" value="${esc(defCrs)}">
+            <input id="unitIn" list="libUnitList" placeholder="Unit / Module (e.g. Unit 1)" value="${esc(defUnit)}">
+          </div>
+          <div class="grid-2 sf-gap-6" style="margin-bottom:8px">
+            <label class="m" style="margin:0"><b>Pick an imported note (optional)</b>
+              <select id="ntcNoteSel" style="margin-top:4px">
+                <option value="">— Paste text below or choose a note —</option>
+                ${(S.lib||[]).map(d=>`<option value="lib:${esc(d.id)}"${ntcNoteId==='lib:'+d.id?' selected':''}>${esc(d.title)} (${esc(d.ext||'TXT')})</option>`).join('')}
+                ${(S.docs||[]).filter(d=>d.body).map(d=>`<option value="doc:${esc(d.id)}"${ntcNoteId==='doc:'+d.id?' selected':''}>${esc(d.title)} (Note)</option>`).join('')}
+              </select>
+            </label>
+            <div style="display:flex;align-items:flex-end">
+              <button class="b pri sm" style="width:100%;margin-bottom:10px" data-a="ntcgen"${genBusy?' disabled':''}>${genBusy?'Generating Cards…':'Generate Cards from Note'}</button>
+            </div>
+          </div>
+          <textarea id="ntcText" style="min-height:80px" placeholder="Paste lecture notes or textbook excerpts here to turn them into flashcards…">${esc(ntcTextDraft)}</textarea>
+          ${addMsg?`<div class="m" style="margin:4px 0 8px">${esc(addMsg)}</div>`:''}
+
+          <div class="lib-collapse lib-collapse-sub${newCardOpen?' is-open':''}">
+            <button type="button" class="lib-collapse-head" data-a="tognewcard" aria-expanded="${newCardOpen?'true':'false'}">
+              <span><b>New Card</b> <span class="m">· Create a card using the classification above</span></span>
+              <span class="m">${newCardOpen?'▴':'▾'}</span>
+            </button>
+            ${newCardOpen?`<div class="lib-collapse-body">
+              <input id="d" list="libCrsList" placeholder="Deck label (defaults to Class)" value="${esc(defCrs)}">
+              <div class="pillbar" style="margin-bottom:2px">
+                <span class="m"><b>Front</b></span>
+                <button class="b sm" type="button" style="margin:0;min-height:28px;padding:2px 9px;font-size:12px" data-a="clozewrap" title="Wrap selection as {{c1::...}} (Ctrl+Shift+C)">[...] Cloze</button>
+              </div>
+              <textarea id="f" style="min-height:76px" placeholder="Question, prompt, or {{c1::cloze blank}}…"></textarea>
+              <label class="m"><b>Back / Rationale</b> <span style="font-weight:400">(optional for Cloze cards)</span>
+                <textarea id="b" style="min-height:72px" placeholder="Answer, mechanism, or extra notes…"></textarea>
+              </label>
+              <div class="pillbar" style="margin-top:6px">
+                <div class="sf-actions-tight">
+                  <button class="b pri" data-a="add">Add Card</button>
+                  <span class="m" style="font-size:12px">⌘/Ctrl + Enter</span>
+                </div>
+              </div>
+            </div>`:''}
+          </div>
+        </div>`:''}
+      </div>
+
+      <div class="sf-toolbar" style="margin-top:12px">
+        <input id="libSearch" placeholder="Filter cards or notes by text, class, year, program…" value="${esc(libQuery)}" style="margin:0;flex:1;min-width:200px">
+      </div>
+
+      <div class="lib-tree-wrap">
+        ${progNames.length?progNames.map(pr=>{
+          const pc=countProg(tree[pr]);
+          const yrNames=Object.keys(tree[pr]).sort((a,b)=>a.localeCompare(b));
+          return `<details class="lib-tree-node lib-tree-prog" open>
+            <summary class="lib-tree-sum">
+              <b>${esc(pr)}</b>
+              <span class="m">${pc.cards} card${pc.cards===1?'':'s'}${pc.notes?' · '+pc.notes+' note'+(pc.notes===1?'':'s'):''}</span>
+            </summary>
+            <div class="lib-tree-children">
+              ${yrNames.map(yr=>{
+                const yc=countYear(tree[pr][yr]);
+                const crsNames=Object.keys(tree[pr][yr]).sort((a,b)=>a.localeCompare(b));
+                return `<details class="lib-tree-node lib-tree-year" open>
+                  <summary class="lib-tree-sum">
+                    <b>${esc(yr)}</b>
+                    <span class="m">${yc.cards} card${yc.cards===1?'':'s'}${yc.notes?' · '+yc.notes+' note'+(yc.notes===1?'':'s'):''}</span>
+                  </summary>
+                  <div class="lib-tree-children">
+                    ${crsNames.map(cr=>{
+                      const clsObj=tree[pr][yr][cr];
+                      const cc=countClass(clsObj);
+                      const unNames=Object.keys(clsObj.units).sort((a,b)=>a.localeCompare(b));
+                      return `<details class="lib-tree-node lib-tree-class">
+                        <summary class="lib-tree-sum">
+                          <b>${esc(cr)}</b>
+                          <span class="m">${cc.cards} card${cc.cards===1?'':'s'}${cc.notes?' · '+cc.notes+' note'+(cc.notes===1?'':'s'):''}</span>
+                        </summary>
+                        <div class="lib-tree-children">
+                          ${unNames.map(un=>{
+                            const uObj=clsObj.units[un];
+                            return `<details class="lib-tree-node lib-tree-unit">
+                              <summary class="lib-tree-sum">
+                                <span><b>${esc(un)}</b> <span class="m">(${uObj.cards.length} card${uObj.cards.length===1?'':'s'}${uObj.notes.length?' · '+uObj.notes.length+' note'+(uObj.notes.length===1?'':'s'):''})</span></span>
+                                <span class="sf-actions-tight" onclick="event.stopPropagation()">
+                                  <button class="b sm" style="margin:0;min-height:26px;padding:2px 8px;font-size:12px" data-a="libstudyunit" data-prog="${esc(pr)}" data-year="${esc(yr)}" data-crs="${esc(cr)}" data-unit="${esc(un)}">Review</button>
+                                  <button class="b sm" style="margin:0;min-height:26px;padding:2px 8px;font-size:12px" data-a="libprefillcard" data-prog="${esc(pr)}" data-year="${esc(yr)}" data-crs="${esc(cr)}" data-unit="${esc(un)}">+ Card</button>
+                                  ${uObj.unitId&&!uObj.cards.length&&!uObj.notes.length?`<button class="b sm" style="margin:0;min-height:26px;padding:2px 7px;font-size:12px" data-a="delunit" data-id="${esc(uObj.unitId)}">✕</button>`:''}
+                                </span>
+                              </summary>
+                              <div class="lib-tree-children">
+                                ${uObj.notes.map(d=>`<div class="lib-item-row">
+                                  <div class="row-body"><b>[Note · ${esc(d.ext||'TXT')}]</b> ${esc(d.title)} <span class="m">· ${d.n}p</span></div>
+                                  <div class="sf-actions-tight">
+                                    <button class="b sm" data-a="libopenote" data-id="${esc(d.id)}">Read</button>
+                                    <button class="b sm" data-a="libdocgen" data-id="${esc(d.id)}">→ Cards</button>
+                                    <button class="b sm" data-a="rdel" data-id="${esc(d.id)}">✕</button>
+                                  </div>
+                                </div>`).join('')}
+                                ${uObj.cards.map(c=>`<div class="lib-item-row">
+                                  <div class="row-body">
+                                    <b>${esc(c.front)}</b>${(c.leech||(c.lapses||0)>=4)?' <span class="m">[Tricky]</span>':''}
+                                    <div class="m">${esc(c.back)}</div>
+                                  </div>
+                                  <div class="sf-actions-tight">
+                                    <button class="b sm" data-a="libedit" data-id="${c.id}">${esc(tr('editCard'))}</button>
+                                    <button class="b sm" data-a="del" data-id="${c.id}">✕</button>
+                                  </div>
+                                </div>`).join('')||(!uObj.notes.length?'<div class="m" style="padding:4px 2px">Empty unit — click + Card to add flashcards here.</div>':'')}
+                              </div>
+                            </details>`;
+                          }).join('')}
+                        </div>
+                      </details>`;
+                    }).join('')}
+                  </div>
+                </details>`;
+              }).join('')}
+            </div>
+          </details>`;
+        }).join(''):'<div class="m" style="padding:12px 0">No cards or units yet. Expand <b>Note to Cards</b> above or click <b>+ New Unit / Module</b> to create your first Anki-style deck hierarchy.</div>'}
+
+        ${unassignedNotes.length?`<details class="lib-tree-node lib-tree-prog" style="margin-top:8px">
+          <summary class="lib-tree-sum">
+            <b>Notes &amp; Slides (Unclassified)</b>
+            <span class="m">${unassignedNotes.length} note${unassignedNotes.length===1?'':'s'}</span>
+          </summary>
+          <div class="lib-tree-children">
+            ${unassignedNotes.map(d=>`<div class="lib-item-row">
+              <div class="row-body"><b>[${esc(d.ext||(d.isPdf?'PDF':'TXT'))}]</b> ${esc(d.title)} <span class="m">· Page ${(d.pos||0)+1}/${d.n}</span></div>
+              <div class="sf-actions-tight">
+                <button class="b sm pri" data-a="libopenote" data-id="${esc(d.id)}">Open in Study Reader</button>
+                <button class="b sm" data-a="libdocgen" data-id="${esc(d.id)}">→ Cards</button>
+                <button class="b sm" data-a="rdel" data-id="${esc(d.id)}">✕</button>
+              </div>
+            </div>`).join('')}
+          </div>
+        </details>`:''}
+
+        ${(S.docs||[]).length?`<details class="lib-tree-node lib-tree-prog" style="margin-top:8px">
+          <summary class="lib-tree-sum">
+            <b>Saved Quick Notes &amp; Links</b>
+            <span class="m">${S.docs.length} item${S.docs.length===1?'':'s'}</span>
+          </summary>
+          <div class="lib-tree-children">
+            ${S.docs.map(d=>`<div class="lib-item-row">
+              <div class="row-body">
+                <b>${esc(d.title)}</b>
+                ${d.body?`<div class="m">${esc(String(d.body).slice(0,110))}${String(d.body).length>110?'…':''}</div>`:''}
+                ${/^https?:\/\//.test(d.url||'')?`<div class="m"><a href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">Open Link ↗</a></div>`:''}
+              </div>
+              <div class="sf-actions-tight">
+                ${d.body?`<button class="b sm" data-a="notetxtread" data-id="${esc(d.id)}">Read</button>`:''}
+                <button class="b sm" data-a="ndel" data-id="${esc(d.id)}">✕</button>
+              </div>
+            </div>`).join('')}
+          </div>
+        </details>`:''}
+      </div>
+
+      <datalist id="libProgList">${progOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+      <datalist id="libYearList">${yearOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+      <datalist id="libCrsList">${crsOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+      <datalist id="libUnitList">${unitOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+    </div>`;
+    return;
+  }
+  // Default Study: Uniform contour-free lobby with Selectable Bar (Program -> Year -> Class -> Unit/Module) + Anki-style + New Unit/Module
+  const selProgOpts=progList();
+  const selYearOpts=yearList();
+  const selCrsOpts=courseList();
+  const selUnitOpts=unitList();
+  const allYearSuggestions=[...new Set(['Year 1','Year 2','Year 3','Year 4',...selYearOpts])];
+  const hasScope=revScopeChosen||(fProg!=='All'||fYear!=='All'||fCourse!=='All'||fUnit!=='All'||interleaveMode);
+  const matchingCards=hasScope?(S.cards||[]).filter(c=>matchHier(c)):[];
+  const duePool=matchingCards.filter(c=>(c.due||0)<=Date.now());
+  const basePool=(revPracticeAll&&!duePool.length)?matchingCards:duePool;
   const focused=focusCardId?S.cards.find(c=>c.id==focusCardId):null;
-  const alerts=upcomingExamAlerts();
 
   if(!reviewActive&&!focused){
-    // [FEATURE_FLAG: DECK_CONFIRM_GRID] Potential future feature: multi-deck grid confirmation matrix
-    v.innerHTML=`<div class="sf-wide-panel" style="max-width:980px;margin:0 auto">
-      ${alerts.length?alerts.slice(0,2).map(al=>{
-        const pace=window.SFBrain&&SFBrain.examPaceFor?SFBrain.examPaceFor(al):null;
-        return `<div class="sq-tile" style="margin-bottom:10px"><div class="pillbar">
-          <div><b>${esc(tr('examPrep'))}:</b> ${esc(pace?pace.summary:al.ev.title)} <span class="m">· ${esc(al.ev.date)}</span></div>
-          ${al.matched.length?`<button class="b sm pri" style="margin:0" data-a="examprep" data-id="${al.ev.id}">${esc(tr('filterStudy'))}</button>`:''}
-        </div></div>`;
-      }).join(''):''}
-      <div class="c sq-card">
-        <div class="pillbar" style="margin-bottom:10px">
-          <h2>Flashcard Review</h2>
-          <div class="sf-actions-tight">
-            <button class="b sm" data-a="libaddopen">+ Add Card</button>
-            <button class="b pri" data-a="revstart"${!basePool.length?' disabled':''}>Start Review (${basePool.length} due)</button>
-          </div>
+    const scopeLabel=[fProg,fYear,fCourse,fUnit].filter(x=>x&&x!=='All').join(' › ')||(interleaveMode?'Interleaved All Due':revScopeChosen?'All Cards':'');
+    v.innerHTML=`<div class="study-flat-lobby">
+      <div class="pillbar" style="margin-bottom:14px">
+        <h2 style="margin:0">Flashcard Review</h2>
+        <div class="sf-actions-tight">
+          <button class="b sm${newUnitOpen?' pri':''}" data-a="tognewunit">+ New Unit / Module</button>
+          <button class="b sm" data-a="libaddopen">+ Add Card</button>
+          <button class="b pri" data-a="revstart"${!duePool.length?' disabled':''}>Start Review (${duePool.length} due)</button>
         </div>
-        <div class="sf-toolbar" style="margin-bottom:10px">
-          <input id="revSearch" placeholder="Search cards in selected class…" value="${esc(reviewQuery)}" style="margin:0;flex:1;min-width:180px">
-          <button class="b sm${interleaveMode?' pri':''}" data-a="toginterleave">${tr('interleave')}</button>
-        </div>
-        <div class="m" style="margin-bottom:6px"><b>Classes</b></div>
-        <div class="sq-class-strip" style="margin-bottom:14px">
-          ${availClasses.map(cl=>{
-            const cnt=(S.cards||[]).filter(c=>(c.course||c.deck||'General')===cl).length;
-            const on=cl===activeClass;
-            return `<button class="b sm sq-class-btn${on?' pri':''}" data-a="revclass" data-v="${esc(cl)}">${esc(cl)} (${cnt})</button>`;
-          }).join('')||'<span class="m">No classes yet. Add cards in Study → Cards.</span>'}
-        </div>
-        ${activeClass?`<div class="pillbar" style="margin-bottom:8px">
-          <h3 style="margin:0">Card Preview (${classCards.length})</h3>
-          <span class="m">${basePool.length} due now</span>
-        </div>
-        ${classCards.length?`<div class="sq-preview-grid">${classCards.slice(0,60).map(c=>`<button type="button" class="sq-preview-card" data-a="revfocuscard" data-id="${c.id}">
-          <div class="sq-preview-front">${esc(c.front)}</div>
-          <div class="m" style="font-size:11.5px;margin-top:6px">${esc(c.course||c.deck||'General')}</div>
-        </button>`).join('')}</div>`:`<div class="m">No cards match your search in this class.</div>`}`:`<div class="m">Select a class above to preview its cards.</div>`}
       </div>
+
+      <div class="study-flat-bar" aria-label="Select study hierarchy">
+        <select data-revfilt="prog" aria-label="Program">
+          <option value="All"${fProg==='All'?' selected':''}>Program: All</option>
+          ${selProgOpts.map(x=>`<option value="${esc(x)}"${x===fProg?' selected':''}>${esc(x)}</option>`).join('')}
+        </select>
+        <select data-revfilt="year" aria-label="Year">
+          <option value="All"${fYear==='All'?' selected':''}>Year: All</option>
+          ${selYearOpts.map(x=>`<option value="${esc(x)}"${x===fYear?' selected':''}>${esc(x)}</option>`).join('')}
+        </select>
+        <select data-revfilt="course" aria-label="Class">
+          <option value="All"${fCourse==='All'?' selected':''}>Class: All</option>
+          ${selCrsOpts.map(x=>`<option value="${esc(x)}"${x===fCourse?' selected':''}>${esc(x)}</option>`).join('')}
+        </select>
+        <select data-revfilt="unit" aria-label="Unit or Module">
+          <option value="All"${fUnit==='All'?' selected':''}>Unit / Module: All</option>
+          ${selUnitOpts.map(x=>`<option value="${esc(x)}"${x===fUnit?' selected':''}>${esc(x)}</option>`).join('')}
+        </select>
+        <button class="b sm${interleaveMode?' pri':''}" style="margin:0" data-a="toginterleave">${tr('interleave')}</button>
+      </div>
+
+      ${newUnitOpen?`<div class="study-flat-panel" style="margin-bottom:16px">
+        <div class="pillbar" style="margin-bottom:8px">
+          <h3 style="margin:0">New Unit / Module</h3>
+          <button class="b sm" style="margin:0" data-a="tognewunit">Close</button>
+        </div>
+        <div class="grid-2 sf-gap-6">
+          <input id="nuProg" list="nuProgList" placeholder="Program (e.g. BScN)" value="${esc(fProg!=='All'?fProg:'')}">
+          <input id="nuYear" list="nuYearList" placeholder="Year (e.g. Year 1)" value="${esc(fYear!=='All'?fYear:'Year 1')}">
+          <input id="nuCrs" list="nuCrsList" placeholder="Class (e.g. Pharmacology)" value="${esc(fCourse!=='All'?fCourse:'')}">
+          <input id="nuUnit" list="nuUnitList" placeholder="Unit / Module (e.g. Unit 1)">
+        </div>
+        <div class="sf-actions" style="margin-top:6px">
+          <button class="b pri sm" data-a="createunit" data-ctx="review">Create Unit / Module</button>
+        </div>
+        <datalist id="nuProgList">${selProgOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+        <datalist id="nuYearList">${allYearSuggestions.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+        <datalist id="nuCrsList">${selCrsOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+        <datalist id="nuUnitList">${selUnitOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+      </div>`:''}
+
+      ${hasScope?`<div class="pillbar" style="margin:12px 0 10px">
+        <div>
+          <b>${esc(scopeLabel||'Selected Cards')}</b>
+          <span class="m"> · ${matchingCards.length} card${matchingCards.length===1?'':'s'} · ${duePool.length} due</span>
+        </div>
+        ${!duePool.length&&matchingCards.length?`<button class="b sm" style="margin:0" data-a="revpracticeall">Practice All (${matchingCards.length})</button>`:''}
+      </div>
+      ${matchingCards.length?`<div class="sq-preview-grid">${matchingCards.slice(0,60).map(c=>`<button type="button" class="study-flat-tile" data-a="revfocuscard" data-id="${c.id}">
+        <div class="sq-preview-front">${esc(c.front)}</div>
+        <div class="m" style="font-size:11.5px;margin-top:8px">${esc(c.course||c.deck||'General')} · ${esc(c.unit||'Unit 1')}</div>
+      </button>`).join('')}</div>`:`<div class="m" style="padding:14px 0">No cards in this unit yet. Click <b>+ Add Card</b> to add cards to ${esc(scopeLabel||'this unit')}.</div>`}`:`<div class="m" style="padding:16px 0">Use the selectable bar above to pick a Program, Year, Class, or Unit / Module to preview cards — or click <b>+ New Unit / Module</b> to create one.</div>`}
     </div>`;
     return;
   }
@@ -388,7 +564,7 @@ function renderStudy(v){
     ${focused?`<div class="sq-tile" style="max-width:760px;width:100%;margin:0 auto 10px"><div class="pillbar"><span><b>${esc(tr('focusedLeech'))}</b></span><button class="b sm" style="margin:0" data-a="exitfocus">${esc(tr('exitFocus'))}</button></div></div>`:''}
     ${curCard?`<div class="c sq-card sf-study-card" style="max-width:760px;width:100%;margin:0 auto">
       <div class="pillbar">
-        <span class="m">${esc(curCard.program||'General')} › ${esc(curCard.course||curCard.deck)} › ${esc(curCard.unit||'Unit 1')}</span>
+        <span class="m">${esc(curCard.program||'General')} › ${esc(curCard.year||'Year 1')} › ${esc(curCard.course||curCard.deck)} › ${esc(curCard.unit||'Unit 1')}</span>
         <div class="sf-actions-tight">
           <span class="m">${focused?'Focused':d.length+' due'}</span>
           <button class="b sm" data-a="cedit">${esc(tr('editCard'))}</button>
@@ -396,10 +572,11 @@ function renderStudy(v){
       </div>
       ${isLeech?`<div class="sq-tile" style="margin:8px 0"><div class="pillbar"><span><b>Tricky card (${curCard.lapses||0} lapses):</b> ${esc(tr('leechWarn'))}</span><button class="b sm" style="margin:0" data-a="leechreset" data-id="${curCard.id}">${esc(tr('resetLeech'))}</button></div></div>`:''}
       ${cardEditOpen?`<div class="card-edit-box">
-        <div class="grid-3 sf-gap-6">
+        <div class="grid-2 sf-gap-6">
           <input id="ceProg" value="${esc(curCard.program||'General')}" placeholder="Program">
-          <input id="ceCrs" value="${esc(curCard.course||curCard.deck||'General')}" placeholder="Course">
-          <input id="ceUnit" value="${esc(curCard.unit||'Unit 1')}" placeholder="Unit">
+          <input id="ceYear" value="${esc(curCard.year||'Year 1')}" placeholder="Year">
+          <input id="ceCrs" value="${esc(curCard.course||curCard.deck||'General')}" placeholder="Class">
+          <input id="ceUnit" value="${esc(curCard.unit||'Unit 1')}" placeholder="Unit / Module">
         </div>
         <input id="ceDeck" value="${esc(curCard.deck||'General')}" placeholder="Deck">
         <textarea id="ceFront" style="min-height:68px" placeholder="Front">${esc(curCard.front)}</textarea>

@@ -463,7 +463,7 @@ function renderReading(v){
     return;
   }
   if(cd){
-    const R=S.rd, isOrig=cd.isPdf&&R.pdfMode=='orig';
+    const R=S.rd, isOrig=false;
     const docKey=`${cd.id}:${cd.pos}`;
     const prevEl=$('readerScroll');
     const savedScroll=(prevEl&&rLastDocKey===docKey)?prevEl.scrollTop:0;
@@ -486,14 +486,7 @@ function renderReading(v){
         <label class="m">${esc(tr('letterSpace'))}: <b>${Number(R.ls||0).toFixed(2)}em</b><input type="range" data-k="ls" min="0" max="0.16" step="0.01" value="${R.ls||0}"></label>
         <label class="m">${esc(tr('wordSpace'))}: <b>${Number(R.ws||0).toFixed(2)}em</b><input type="range" data-k="ws" min="0" max="0.35" step="0.02" value="${R.ws||0}"></label>
         <label class="m">${esc(tr('voiceSpeed'))}: <b>${S.tts.rate.toFixed(2)}x</b><input type="range" id="rTtsRate" min="0.7" max="2.0" step="0.05" value="${S.tts.rate}"></label>
-        ${cd.isPdf?`<label class="m">${esc(tr('pdfZoom'))}: <b>${Math.round((R.pdfZoom||1.5)*100)}%</b><input type="range" data-k="pdfZoom" min="0.8" max="2.8" step="0.1" value="${R.pdfZoom||1.5}"></label>`:''}
       </div>
-      ${isOrig?`<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px">
-        <button class="b sm" data-a="rzoom" data-v="-0.2">− Zoom</button>
-        <button class="b sm" data-a="rzoom" data-v="reset">100% Fit</button>
-        <button class="b sm" data-a="rzoom" data-v="0.2">+ Zoom</button>
-        <span class="m" style="margin-left:6px">Switch to <b>${esc(tr('reflow'))}</b> to select &amp; highlight text.</span>
-      </div>`:''}
     </div>`;
     const hlPanelHTML=`<div class="reader-quick-panel">
       <div class="pillbar"><b>${esc(tr('highlights'))} (${cd.hl.length})</b><button class="b sm" style="margin:0" data-a="rhlview">✕ ${esc(tr('close'))}</button></div>
@@ -531,7 +524,6 @@ function renderReading(v){
       <button class="b sm${rHlOpen?' pri':''}" data-a="rhlview">${esc(tr('highlights'))} (${cd.hl.length})</button>
     </div>`:'';
     const headerButtonsHTML=`<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-      ${cd.isPdf?`<button class="b sm" style="margin:0" data-a="rtogpdf">${isOrig?esc(tr('reflow')):esc(tr('origPdf'))}</button>`:''}
       <button class="b sm${rsOpen?' pri':''}" style="margin:0" data-a="rset">Aa</button>
       <button class="b sm${rSpk?' pri':''}" style="margin:0" data-a="rtts">${rSpk?'Stop':esc(tr('listen'))}</button>
       <button class="b sm${rToolsOpen||rHlOpen||rQuickMode?' pri':''}" style="margin:0" data-a="rtools">Study &amp; Capture ${rToolsOpen?'▴':'▾'}</button>

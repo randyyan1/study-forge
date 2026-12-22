@@ -2,8 +2,8 @@
 const NAV=[
   {id:'plan',labelKey:'hub',subs:[['cal','today'],['grades','grades']]},
   {id:'study',labelKey:'study',noteKey:'study',subs:[
-    ['review','review'],['notes','notes'],['problems','problems'],['qm','qm'],
-    ['anat','anat'],['labs','labs'],['lib','cardsOnly']
+    ['review','review'],['notes','notes'],['library','library'],['import','importSub'],
+    ['problems','problems'],['qm','qm'],['anat','anat'],['labs','labs']
   ]},
   {id:'read',labelKey:'read',subs:[['reader','reader'],['books','books']]},
   {id:'journal',labelKey:'journal',subs:[
@@ -41,7 +41,8 @@ function setRoute(g,s){
   if(g=='tracking'&&s=='finance'){g='finance';s='budget'}
   else if(g=='tracking'){journalTrackTab=s||'goals';g='journal';s='tracking'}
   if(g=='plan'&&s=='matrix'){s='cal'}
-  if(g=='study'&&s=='add'){libTab='add';s='lib'}
+  if(g=='study'&&s=='add'){noteToCardsOpen=true;newCardOpen=true;s='library'}
+  if(g=='study'&&s=='lib'){s='library'}
   if(sec!=g)openNavGrp=g;
   sec=g; sub=s||''; drawerOpen=false;
   try{if(history&&history.replaceState)history.replaceState(null,'',`#${sec}${sub?'/'+sub:''}`)}catch(e){}
@@ -82,6 +83,8 @@ function renderDrawer(){
 // ==================== VIEW & SESSION STATE ====================
 let deck='All', curCard=null, cardShown=false, cardAns='', cardFb='', cardOptOpen=false, cardEditOpen=false, focusCardId=null, studyFilterOpen=false, studyPregameDone=false, reviewActive=false, reviewFs=false, reviewQuery='', cardStartedTs=0, selectedClasses=[], journalTrackTab='goals', noteActiveId='', noteReaderActive=false, probMode='practice', calColor='#145343';
 let addTagsOpen=false, addAiOpen=false, libTab='cards', libQuery='';
+let newUnitOpen=false, noteToCardsOpen=false, newCardOpen=false, revScopeChosen=false;
+let prefillProg='', prefillYear='', prefillCourse='', prefillUnit='', ntcTextDraft='', ntcNoteId='', revPracticeAll=false;
 let qmTab='quiz', qz=null, mt=null, addMsg='', genBusy=false;
 let jSparkOpen=false, jSpark='', jEchoOn=false, jPaperBusy=false, jPaperRes='', jQuickId='', jQuickMode='', jQuickTitle='', jQuickDate='', lastJournalId='', demoEcho=null, recapBusy=false, recapTxt='';
 let wFilter='all', wAiBusy=false, wDrill=null;

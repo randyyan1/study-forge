@@ -840,3 +840,102 @@ input[type="date"], input[type="time"], input[type="number"]{
   width:118px;font-weight:600;background:var(--card);color:var(--mut);white-space:nowrap;
 }
 .models-sidebar,.prob-sidebar{border-radius:4px}
+
+/* ==================== UNIFORM FLAT STUDY LOBBY (NO WHITE CONTOURS) ==================== */
+.study-flat-lobby{
+  width:100%;max-width:100%;
+  background:transparent;border:0;box-shadow:none;padding:4px 0 24px;
+}
+.study-flat-bar{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:8px;align-items:center;
+  margin-bottom:14px;
+}
+.study-flat-bar select{
+  margin:0;border:0;border-radius:4px;box-shadow:none;
+  background:var(--surf);color:var(--fg);min-height:40px;padding:8px 10px;
+}
+.study-flat-bar select:hover{background:color-mix(in srgb,var(--fg) 8%,var(--surf));border:0}
+.study-flat-panel{
+  background:var(--surf);border:0;border-radius:4px;box-shadow:none;padding:14px;
+}
+.study-flat-panel input{
+  border:0;background:var(--card);border-radius:4px;box-shadow:none;
+}
+.study-flat-tile{
+  text-align:left;padding:14px;border:0;border-radius:4px;box-shadow:none;
+  background:var(--surf);color:var(--fg);cursor:pointer;font-family:var(--app-font);
+  display:flex;flex-direction:column;justify-content:space-between;min-height:88px;
+  transition:background-color .14s ease;
+}
+.study-flat-tile:hover{background:color-mix(in srgb,var(--fg) 9%,var(--surf))}
+@media(max-width:860px){
+  .study-flat-bar{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:520px){
+  .study-flat-bar{grid-template-columns:minmax(0,1fr)}
+}
+
+/* ==================== LIBRARY COLLAPSIBLE HIERARCHY & NOTE-TO-CARDS ==================== */
+.lib-collapse{
+  border:1px solid var(--bd);border-radius:4px;background:var(--card);margin-bottom:10px;overflow:hidden;
+}
+.lib-collapse-sub{
+  margin-top:10px;margin-bottom:0;background:var(--surf);
+}
+.lib-collapse-head{
+  width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:11px 14px;border:0;background:transparent;color:var(--fg);cursor:pointer;
+  font-family:var(--app-font);font-size:14.5px;text-align:left;
+}
+.lib-collapse-head:hover{background:var(--surf)}
+.lib-collapse-body{
+  padding:12px 14px 14px;border-top:1px solid var(--bd);
+}
+.lib-tree-wrap{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.lib-tree-node{
+  border:1px solid var(--bd);border-radius:4px;background:var(--card);
+}
+.lib-tree-year,.lib-tree-class,.lib-tree-unit{
+  border:0;border-top:1px solid var(--bd);border-radius:0;background:transparent;
+}
+.lib-tree-sum{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:9px 12px;cursor:pointer;list-style:none;user-select:none;
+}
+.lib-tree-sum::-webkit-details-marker{display:none}
+.lib-tree-sum:hover{background:var(--surf)}
+.lib-tree-children{
+  padding:0 0 4px 14px;border-left:2px solid var(--bd);margin-left:12px;
+}
+.lib-item-row{
+  display:flex;align-items:flex-start;justify-content:space-between;gap:10px;
+  padding:8px 10px 8px 4px;border-top:1px solid var(--bd);
+}
+.lib-item-row:first-child{border-top:0}
+
+/* ==================== STUDY READER: ORIGINAL LAYOUT & CONTINUOUS VERTICAL SCROLL ==================== */
+.note-cont-scroll{
+  max-height:74vh;overflow-y:auto;overflow-x:auto;-webkit-overflow-scrolling:touch;
+  padding:12px 8px;display:flex;flex-direction:column;gap:16px;align-items:center;
+}
+.pdf-cont-stack{
+  background:color-mix(in srgb,var(--fg) 4%,var(--bg));border-radius:4px;
+}
+.pdf-page-frame{
+  display:flex;flex-direction:column;align-items:center;gap:4px;width:100%;
+}
+.note-page-lbl{
+  font-size:11.5px;font-weight:600;color:var(--mut);letter-spacing:.02em;align-self:flex-start;
+  padding-left:4px;
+}
+.orig-doc-sheet{
+  width:100%;max-width:860px;margin:0 auto;padding:20px 24px;
+  background:#fbfaf7;color:#111315;border:1px solid var(--bd);border-radius:3px;
+}
+.orig-doc-body{
+  white-space:pre-wrap;font-family:var(--app-font);font-size:14.5px;line-height:1.55;
+  overflow-wrap:anywhere;
+}
+.note-reflow-sheet{
+  border:1px solid var(--bd);border-radius:3px;margin:0 auto;
+}

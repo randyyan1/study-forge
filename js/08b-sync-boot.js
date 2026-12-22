@@ -134,7 +134,7 @@ function merge(a,b){
   const n=a.t>=b.t?a:b,o=n===a?b:a,m=JSON.parse(JSON.stringify(n)),k=i=>i.id||JSON.stringify(i);
   const U=(x,y)=>{x=x||[];const s=new Set(x.map(k));return x.concat((y||[]).filter(i=>!s.has(k(i))))};
   const MMax=(x,y)=>{const r=Object.assign({},y||{});Object.entries(x||{}).forEach(([dk,v])=>{r[dk]=Math.max(+r[dk]||0,+v||0)});return r};
-  ['cards','words','books','docs','labs','sessions','models3d'].forEach(f=>m[f]=U(m[f],o[f]));
+  ['cards','studyUnits','words','books','docs','labs','sessions','models3d'].forEach(f=>m[f]=U(m[f],o[f]));
   m.plan=m.plan||{};['events','goals','courses'].forEach(f=>m.plan[f]=U(m.plan[f],(o.plan||{})[f]));
   m.mind=m.mind||{};const om=o.mind||{};
   ['journal','wins','echoes','milestones','milestoneLedger','reminders'].forEach(f=>m.mind[f]=U(m.mind[f],om[f]));

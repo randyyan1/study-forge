@@ -47,7 +47,7 @@ window.SFLink = (() => {
     return true;
   }
 
-  async function importFileToReader(file) {
+  async function importFileToReader(file, meta = {}) {
     if (!file) return null;
     const name = file.name || 'Imported Note';
     const extMatch = name.match(/\.([a-z0-9]+)$/i);
@@ -98,7 +98,11 @@ window.SFLink = (() => {
       hl: [],
       isPdf,
       ext: extBadge,
-      wpm: (S.rd && S.rd.baseWpm) || 210
+      wpm: (S.rd && S.rd.baseWpm) || 210,
+      program: String((meta && meta.program) || '').trim(),
+      year: String((meta && meta.year) || '').trim(),
+      course: String((meta && meta.course) || '').trim(),
+      unit: String((meta && meta.unit) || '').trim()
     };
     S.lib.push(doc);
     save();
