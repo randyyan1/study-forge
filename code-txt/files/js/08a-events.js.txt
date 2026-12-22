@@ -1413,9 +1413,21 @@ document.addEventListener('change',async e=>{
     const raw=await e.target.files[0].text();
     try{
       const txt=raw.includes('"sfenc"')?await decryptBackup(raw,val('encPass')):raw;
-      const o=JSON.parse(txt);if(!Array.isArray(o.cards))throw 0;
+      let o=JSON.parse(txt);
+      let verifiedMsg='';
+      if(o&&o.sfBackupEnvelope===1&&o.data){
+        if(o.sha256&&crypto&&crypto.subtle){
+          const canon=JSON.stringify(o.data);
+          const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(canon));
+          const hex=[...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
+          if(hex!==String(o.sha256).toLowerCase())throw new Error('Integrity checksum mismatch');
+          verifiedMsg=' (SHA-256 verified)';
+        }
+        o=o.data;
+      }
+      if(!o||!Array.isArray(o.cards))throw new Error('Invalid backup structure');
       S=o;normState();await persistHeavyToIdb();save();render();
-      if($('bkMsg'))$('bkMsg').innerHTML='<div class="notice ok">Backup restored!</div>';
-    }catch(x){if($('bkMsg'))$('bkMsg').innerHTML='<div class="notice err">Restore failed. Check password if encrypted.</div>'}
+      if($('bkMsg'))$('bkMsg').innerHTML='<div class="notice ok">Backup restored!'+verifiedMsg+'</div>';
+    }catch(x){if($('bkMsg'))$('bkMsg').innerHTML='<div class="notice err">Restore failed: '+esc((x&&x.message)||'Check password if encrypted.')+'</div>'}
   }
 });

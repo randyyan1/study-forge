@@ -24,7 +24,7 @@ Your iPad / iPhone / MacBook (Tailscale VPN)
 - `Caddyfile`: Serves static files (including `model/gltf-binary` `.glb` organs) and reverse-proxies `/ibkr/*` to `127.0.0.1:8787`.
 - `studyforge-relay.service`: Hardened `systemd` unit (`ProtectSystem=strict`, `NoNewPrivileges=true`) running `desktop/ibkr-relay-template.mjs`.
 - `studyforge-sync.service` & `studyforge-sync.timer`: Auto-pulls updates from your private/public GitHub repo every 5 minutes.
-- `relay.env.example`: Secret template copied to `/etc/studyforge/relay.env` (`chmod 640`, never committed to Git).
+- `relay.env.example`: Secret template copied to `/etc/studyforge/relay.env` (`chmod 640`, never committed to Git). Includes `MAX_ORDER_CAD`, rolling 24h `MAX_DAILY_CAD`, persistent `RELAY_STATE_FILE` (`/var/lib/studyforge/relay-state.json`), and redaction-safe JSONL `RELAY_AUDIT_LOG` (`/var/log/studyforge/ibkr-audit.jsonl`, enforced outside `/var/www`).
 
 ---
 

@@ -339,15 +339,15 @@ ${tk === 'code'
     return { ok: results.every(r => r.pass), results, logs };
   }
 
-  // Isolated ephemeral Web Worker sandbox (1500ms timeout, zero access to window/DOM/localStorage/IndexedDB/S)
+  // Isolated ephemeral Web Worker sandbox (zero eval / zero new Function, 1500ms timeout, zero access to window/DOM/localStorage/IndexedDB/S)
   function runCodeTestsIsolated(prob, codeStr, timeoutMs = 1500) {
+    const tests = Array.isArray(prob.tests) ? prob.tests : [];
+    const fnName = String(prob.fnName || '');
+    if (!/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(fnName) || !tests.length) {
+      return Promise.resolve({ ok: false, isolated: true, results: [{ name: 'Suite check', pass: false, detail: 'Missing or invalid test suite.' }], logs: [] });
+    }
     if (typeof Worker !== 'function' || typeof Blob !== 'function' || !URL.createObjectURL) {
       return Promise.resolve(Object.assign(runCodeTests(prob, codeStr), { isolated: false }));
-    }
-    const tests = Array.isArray(prob.tests) ? prob.tests : [];
-    const fnName = prob.fnName;
-    if (!fnName || !tests.length) {
-      return Promise.resolve({ ok: false, isolated: true, results: [{ name: 'Suite check', pass: false, detail: 'Missing test suite.' }], logs: [] });
     }
     const workerSrc = `
       function deepEqual(a, b) {
@@ -360,21 +360,21 @@ ${tk === 'code'
         return a === b;
       }
       self.onmessage = function(ev) {
-        const { codeStr, fnName, tests } = ev.data || {};
+        const { codeBlobUrl, fnName, tests } = ev.data || {};
         const logs = [];
-        const mockConsole = {
+        self.__sfMockConsole = {
           log: (...args) => { if (logs.length < 25) logs.push(args.map(x => typeof x === 'object' ? JSON.stringify(x) : String(x)).join(' ')); },
           warn: (...args) => { if (logs.length < 25) logs.push(args.map(String).join(' ')); },
           error: (...args) => { if (logs.length < 25) logs.push('ERROR: ' + args.map(String).join(' ')); }
         };
-        let fn = null;
+        self.__sfUserFn = null;
         try {
-          const factory = new Function('console', codeStr + '\\n;return (typeof ' + fnName + ' === "function") ? ' + fnName + ' : null;');
-          fn = factory(mockConsole);
+          importScripts(codeBlobUrl);
         } catch (e) {
           self.postMessage({ ok: false, results: [{ name: 'Syntax / Load Error', pass: false, detail: e.message || String(e) }], logs });
           return;
         }
+        const fn = self.__sfUserFn;
         if (typeof fn !== 'function') {
           self.postMessage({ ok: false, results: [{ name: 'Function Missing', pass: false, detail: 'Expected function ' + fnName }], logs });
           return;
@@ -392,15 +392,18 @@ ${tk === 'code'
         self.postMessage({ ok: results.every(r => r.pass), results, logs });
       };
     `;
+    const userCodeSrc = `(function(console){\n${String(codeStr || '')}\n;self.__sfUserFn = (typeof ${fnName} === "function") ? ${fnName} : null;\n})(self.__sfMockConsole);`;
     return new Promise(resolve => {
-      let url = '', w = null, done = false;
+      let url = '', codeBlobUrl = '', w = null, done = false;
       const cleanup = () => {
         if (w) { try { w.terminate(); } catch (_) {} w = null; }
         if (url) { try { URL.revokeObjectURL(url); } catch (_) {} url = ''; }
+        if (codeBlobUrl) { try { URL.revokeObjectURL(codeBlobUrl); } catch (_) {} codeBlobUrl = ''; }
       };
       let timer = null;
       try {
         url = URL.createObjectURL(new Blob([workerSrc], { type: 'application/javascript' }));
+        codeBlobUrl = URL.createObjectURL(new Blob([userCodeSrc], { type: 'application/javascript' }));
         w = new Worker(url);
       } catch (_) {
         cleanup();
@@ -422,7 +425,7 @@ ${tk === 'code'
         done = true; clearTimeout(timer); cleanup();
         resolve({ ok: false, isolated: true, results: [{ name: 'Worker Error', pass: false, detail: (ev && ev.message) || 'Execution error' }], logs: [] });
       };
-      w.postMessage({ codeStr, fnName, tests });
+      w.postMessage({ codeBlobUrl, fnName, tests });
     });
   }
 

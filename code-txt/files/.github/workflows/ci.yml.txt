@@ -45,6 +45,13 @@ jobs:
             const filter = pkg.build.files.find(x => x && Array.isArray(x.filter)).filter;
             if (!filter.includes("models/**/*")) throw new Error("desktop/package.json missing models/**/*");
             if (!pkg.build.files.includes("preload.js")) throw new Error("desktop/package.json missing preload.js");
+            if (!pkg.build.files.includes("entitlements.mac.plist")) throw new Error("desktop/package.json missing entitlements.mac.plist");
+            if (!fs.existsSync("desktop/entitlements.mac.plist")) throw new Error("Missing desktop/entitlements.mac.plist");
+            const mainJs = fs.readFileSync("desktop/main.js", "utf8");
+            if (mainJs.includes("unsafe-eval")) throw new Error("DESKTOP_CSP must not contain unsafe-eval");
+            if (mainJs.includes("/__desktop/backup")) throw new Error("Remove legacy loopback HTTP backup endpoint");
+            const winPs1 = fs.readFileSync("desktop/Start-StudyForge-Windows.ps1", "utf8");
+            if (winPs1.includes("Access-Control-Allow-Origin: *")) throw new Error("Start-StudyForge-Windows.ps1 must not emit wildcard CORS");
             const glbs = fs.readdirSync("models/nih").filter(f => f.endsWith(".glb"));
             if (glbs.length < 7) throw new Error("Expected 7 NIH GLB organs");
             for (const g of glbs) {

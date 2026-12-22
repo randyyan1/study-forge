@@ -150,17 +150,12 @@ window.SFSecurity = (() => {
   }
 
   function getAppsScriptKillSwitchSnippet() {
-    return `// Paste into Google Apps Script (Code.gs) — Script Properties required:
-// SF_TOKEN, SF_PANIC_KEY, SF_KILL_SWITCH ("0"|"1"), SF_FULL_FREEZE ("0"|"1"), SF_REVOKED_DEVICES ("dev_a,dev_b")
-function doGet(e) {
-  var p = PropertiesService.getScriptProperties();
-  if (e && e.parameter && e.parameter.panic && e.parameter.panic === p.getProperty('SF_PANIC_KEY')) {
-    p.setProperty('SF_KILL_SWITCH', '1');
-    p.setProperty('SF_FULL_FREEZE', '1');
-    return ContentService.createTextOutput(JSON.stringify({ ok: true, killSwitch: true, fullFreeze: true, ts: new Date().toISOString() })).setMimeType(ContentService.MimeType.JSON);
-  }
-  return ContentService.createTextOutput(JSON.stringify({ ok: true, killSwitch: p.getProperty('SF_KILL_SWITCH') === '1', fullFreeze: p.getProperty('SF_FULL_FREEZE') === '1' })).setMimeType(ContentService.MimeType.JSON);
-}`;
+    return `// Paste desktop/apps-script-killswitch.gs into Google Apps Script (Code.gs)
+// Required Script Properties: SF_TOKEN, SF_PANIC_KEY, optional SF_UNFREEZE_KEY
+// Status poll URL: https://script.google.com/macros/s/<ID>/exec?mode=status
+// Panic URL:       https://script.google.com/macros/s/<ID>/exec?mode=panic&panic=<SF_PANIC_KEY>&revoke=<DEV_ID>&actor=phone
+// Uses LockService.getScriptLock(), constant-time HMAC equality, normalized UPPERCASE SF_REVOKED_DEVICES,
+// and redacted SF_LAST_PANIC_AT / SF_PANIC_ACTOR audit properties.`;
   }
 
   async function sha256Hex(str) {

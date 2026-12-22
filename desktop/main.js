@@ -1,10 +1,9 @@
-const { app, BrowserWindow, Menu, globalShortcut, shell, ipcMain } = require('electron');
+const { app, BrowserWindow, Menu, globalShortcut, shell, ipcMain, session } = require('electron');
 const crypto = require('crypto');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 
-const DESKTOP_TOKEN = crypto.randomBytes(24).toString('hex');
 const CRASH_LOG_PATH = path.join(app.getPath('userData'), 'crash.log');
 
 function logCrash(kind, err) {
@@ -26,6 +25,7 @@ const MIME = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
   '.ico': 'image/x-icon',
   '.icns': 'image/icns',
   '.woff2': 'font/woff2',
@@ -37,18 +37,40 @@ const MIME = {
 const appDir = fs.existsSync(path.join(__dirname, 'app', 'index.html'))
   ? path.join(__dirname, 'app')
   : path.join(__dirname, '..');
+const appRoot = path.resolve(appDir) + path.sep;
 
 const BACKUP_DIR = path.join(app.getPath('documents'), 'StudyForge Backups');
 const WIN_STATE_PATH = path.join(app.getPath('userData'), 'window-state.json');
 const MAX_BACKUP_BYTES = 25 * 1024 * 1024;
 const WEEKLY_MS = 7 * 86400 * 1000;
+const ALLOWED_PERMISSIONS = new Set(['media', 'fullscreen', 'clipboard-sanitized-write']);
 
 let server = null;
 let mainWindow = null;
 let backupTimer = null;
+let allowedOrigin = '';
 
 function ensureBackupDir() {
   try { fs.mkdirSync(BACKUP_DIR, { recursive: true }); } catch (_) {}
+}
+
+function writeFileAtomicSync(targetPath, utf8Content) {
+  const dir = path.dirname(targetPath);
+  fs.mkdirSync(dir, { recursive: true });
+  const tmpPath = `${targetPath}.${process.pid}.${Date.now()}.tmp`;
+  let fd = null;
+  try {
+    fd = fs.openSync(tmpPath, 'w', 0o600);
+    fs.writeFileSync(fd, utf8Content, 'utf8');
+    fs.fsyncSync(fd);
+    fs.closeSync(fd);
+    fd = null;
+    fs.renameSync(tmpPath, targetPath);
+  } catch (err) {
+    if (fd !== null) { try { fs.closeSync(fd); } catch (_) {} }
+    try { if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath); } catch (_) {}
+    throw err;
+  }
 }
 
 function getBackupInfo() {
@@ -95,15 +117,39 @@ function pruneOldAutoBackups(keepCount = 12) {
 
 function handleBackupWrite(rawData, force) {
   ensureBackupDir();
+  const mode = force ? 'manual' : 'auto';
   const info = getBackupInfo();
   if (!force && info.lastBackupTs && (Date.now() - info.lastBackupTs) < WEEKLY_MS) {
-    return { saved: false, skipped: true, file: info.lastBackupFile, dir: BACKUP_DIR, ts: info.lastBackupTs };
+    return {
+      ok: true,
+      mode,
+      saved: false,
+      skipped: true,
+      file: info.lastBackupFile,
+      dir: BACKUP_DIR,
+      ts: info.lastBackupTs
+    };
   }
   const str = typeof rawData === 'string' ? rawData : JSON.stringify(rawData);
+  if (Buffer.byteLength(str, 'utf8') > MAX_BACKUP_BYTES) {
+    throw new Error('Backup payload too large (max 25 MB)');
+  }
   const parsed = JSON.parse(str);
   if (!parsed || !Array.isArray(parsed.cards)) {
     throw new Error('Invalid StudyForge backup payload (missing cards array)');
   }
+  const canonicalData = JSON.stringify(parsed);
+  const sha256 = crypto.createHash('sha256').update(canonicalData, 'utf8').digest('hex');
+  const schemaVersion = +parsed._schemaVersion || 9;
+  const createdAt = new Date().toISOString();
+  const envelope = JSON.stringify({
+    sfBackupEnvelope: 1,
+    schemaVersion,
+    createdAt,
+    cardCount: parsed.cards.length,
+    sha256,
+    data: parsed
+  });
   const now = new Date();
   const pad = n => String(n).padStart(2, '0');
   const dateStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
@@ -112,9 +158,19 @@ function handleBackupWrite(rawData, force) {
     ? `studyforge-manual-${dateStr}-${timeStr}.json`
     : `studyforge-auto-${dateStr}.json`;
   const target = path.join(BACKUP_DIR, file);
-  fs.writeFileSync(target, str, 'utf8');
+  writeFileAtomicSync(target, envelope);
   if (!force) pruneOldAutoBackups(12);
-  return { saved: true, file, dir: BACKUP_DIR, ts: Date.now() };
+  return {
+    ok: true,
+    mode,
+    saved: true,
+    skipped: false,
+    file,
+    dir: BACKUP_DIR,
+    schemaVersion,
+    sha256,
+    ts: Date.now()
+  };
 }
 
 function loadWindowState() {
@@ -141,74 +197,78 @@ function saveWindowState(win) {
       y: typeof bounds.y === 'number' ? bounds.y : undefined,
       isMaximized
     };
-    fs.mkdirSync(path.dirname(WIN_STATE_PATH), { recursive: true });
-    fs.writeFileSync(WIN_STATE_PATH, JSON.stringify(payload), 'utf8');
+    writeFileAtomicSync(WIN_STATE_PATH, JSON.stringify(payload));
   } catch (_) {}
 }
 
-function sendJson(res, status, obj) {
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-  res.end(JSON.stringify(obj));
+function assertTrustedIpcSender(event) {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    throw new Error('Untrusted IPC sender (no active window)');
+  }
+  if (!event || event.sender !== mainWindow.webContents) {
+    throw new Error('Untrusted IPC sender (webContents mismatch)');
+  }
+  const frame = event.senderFrame;
+  if (!frame || frame !== mainWindow.webContents.mainFrame) {
+    throw new Error('Untrusted IPC sender (subframe rejected)');
+  }
+  let frameOrigin = '';
+  try { frameOrigin = new URL(frame.url).origin; } catch (_) {}
+  if (!allowedOrigin || frameOrigin !== allowedOrigin) {
+    throw new Error('Untrusted IPC sender (origin mismatch)');
+  }
 }
 
-function isAuthorizedLoopback(req) {
-  const origin = String(req.headers.origin || '');
-  const referer = String(req.headers.referer || '');
-  const host = String(req.headers.host || '');
-  const tok = String(req.headers['x-sf-desktop-token'] || '');
-  if (tok !== DESKTOP_TOKEN) return false;
-  if (origin && !/^https?:\/\/127\.0\.0\.1:\d+$/.test(origin)) return false;
-  if (!origin && referer && !/^https?:\/\/127\.0\.0\.1:\d+\//.test(referer)) return false;
-  if (!/^127\.0\.0\.1:\d+$/.test(host)) return false;
+function isSafeExternalUrl(rawUrl) {
+  if (typeof rawUrl !== 'string' || !rawUrl || rawUrl.length > 2048) return false;
+  if (/[\u0000-\u001f\u007f]/.test(rawUrl)) return false;
+  let u;
+  try { u = new URL(rawUrl); } catch (_) { return false; }
+  if (u.username || u.password) return false;
+  const isLocalHttp = u.protocol === 'http:' && (u.hostname === '127.0.0.1' || u.hostname === 'localhost');
+  if (u.protocol !== 'https:' && !isLocalHttp) return false;
+  if (/[?&](redirect_uri|return_to|continue|next|callback|url|target)=(https?:|%2f%2f|https?%3a)/i.test(u.search)) {
+    return false;
+  }
   return true;
 }
 
-const DESKTOP_CSP = "default-src 'self'; script-src 'self' 'unsafe-eval' blob: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; worker-src 'self' blob:; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; frame-src 'self' https:; object-src 'none'; base-uri 'self'; frame-ancestors 'self';";
+const DESKTOP_CSP = [
+  "default-src 'self'",
+  "script-src 'self' blob: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' https://fonts.gstatic.com data:",
+  "img-src 'self' data: blob: https:",
+  "worker-src 'self' blob:",
+  "connect-src 'self' https://generativelanguage.googleapis.com https://script.google.com https://script.googleusercontent.com https://api.dictionaryapi.dev https://en.wiktionary.org https://fr.wiktionary.org https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://fonts.googleapis.com https://fonts.gstatic.com https://raw.githubusercontent.com https://*.ts.net http://127.0.0.1:11434 http://localhost:11434 http://127.0.0.1:8787 http://localhost:8787",
+  "frame-src 'self' https:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "frame-ancestors 'self'"
+].join('; ') + ';';
 
 function startLocalServer() {
   return new Promise((resolve) => {
     const srv = http.createServer((req, res) => {
-      const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
-
-      // Loopback-only desktop bridge endpoints (Origin-guarded; prefer IPC SFDesktopBridge)
-      if (urlPath === '/__desktop/status' && req.method === 'GET') {
-        if (!isAuthorizedLoopback(req)) { sendJson(res, 403, { error: 'Forbidden origin' }); return; }
-        sendJson(res, 200, getBackupInfo());
+      let urlPath = '/';
+      try {
+        urlPath = decodeURIComponent(new URL(req.url || '/', 'http://127.0.0.1').pathname);
+      } catch (_) {
+        res.writeHead(400);
+        res.end('Bad Request');
         return;
       }
 
-      if (urlPath === '/__desktop/backup' && req.method === 'POST') {
-        if (!isAuthorizedLoopback(req)) { sendJson(res, 403, { error: 'Forbidden origin' }); return; }
-        let size = 0;
-        const chunks = [];
-        let aborted = false;
-        req.on('data', chunk => {
-          size += chunk.length;
-          if (size > MAX_BACKUP_BYTES) {
-            aborted = true;
-            sendJson(res, 413, { error: 'Backup payload too large (max 25 MB)' });
-            req.destroy();
-            return;
-          }
-          chunks.push(chunk);
-        });
-        req.on('end', () => {
-          if (aborted) return;
-          try {
-            const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-            const result = handleBackupWrite(body.data, !!body.force);
-            sendJson(res, 200, result);
-          } catch (err) {
-            sendJson(res, 400, { error: err.message || 'Backup failed' });
-          }
-        });
+      if (urlPath.startsWith('/__desktop/')) {
+        res.writeHead(404);
+        res.end('Not Found');
         return;
       }
 
       const safeRel = urlPath === '/' ? 'index.html' : urlPath.replace(/^\/+/, '');
       const fullPath = path.resolve(appDir, safeRel);
 
-      if (!fullPath.startsWith(path.resolve(appDir))) {
+      if (!fullPath.startsWith(appRoot)) {
         res.writeHead(403);
         res.end('Forbidden');
         return;
@@ -225,13 +285,18 @@ function startLocalServer() {
           'Content-Type': MIME[ext] || 'application/octet-stream',
           'Cache-Control': 'no-store',
           'X-Content-Type-Options': 'nosniff',
-          'X-Frame-Options': 'SAMEORIGIN'
+          'X-Frame-Options': 'SAMEORIGIN',
+          'Referrer-Policy': 'no-referrer'
         };
         if (ext === '.html') hdrs['Content-Security-Policy'] = DESKTOP_CSP;
         res.writeHead(200, hdrs);
         res.end(data);
       });
     });
+
+    srv.headersTimeout = 10000;
+    srv.requestTimeout = 15000;
+    srv.keepAliveTimeout = 5000;
 
     // Fixed localhost port preserves localStorage/IndexedDB across app restarts
     srv.on('error', () => srv.listen(0, '127.0.0.1', () => resolve(srv)));
@@ -242,6 +307,14 @@ function startLocalServer() {
 function sendCmd(cmd) {
   if (!mainWindow || mainWindow.isDestroyed()) return;
   mainWindow.webContents.send('sf:cmd', cmd);
+}
+
+function emitBackupResult(targetWebContents, result) {
+  try {
+    if (targetWebContents && !targetWebContents.isDestroyed()) {
+      targetWebContents.send('sf:backup-result', result);
+    }
+  } catch (_) {}
 }
 
 function focusOrCreateAndRun(cmd) {
@@ -255,6 +328,25 @@ function focusOrCreateAndRun(cmd) {
   mainWindow.show();
   mainWindow.focus();
   sendCmd(cmd);
+}
+
+function configureSessionPermissions() {
+  const ses = session.defaultSession;
+  if (!ses) return;
+  const isAllowedOriginUrl = raw => {
+    if (!raw || !allowedOrigin) return false;
+    try { return new URL(raw).origin === allowedOrigin; } catch (_) { return false; }
+  };
+  ses.setPermissionRequestHandler((webContents, permission, callback, details) => {
+    const reqUrl = (details && details.requestingUrl) || (webContents && webContents.getURL()) || '';
+    if (!isAllowedOriginUrl(reqUrl)) { callback(false); return; }
+    callback(ALLOWED_PERMISSIONS.has(permission));
+  });
+  ses.setPermissionCheckHandler((webContents, permission, requestingOrigin) => {
+    const reqUrl = requestingOrigin || (webContents && webContents.getURL()) || '';
+    if (!isAllowedOriginUrl(reqUrl)) return false;
+    return ALLOWED_PERMISSIONS.has(permission);
+  });
 }
 
 function buildAppMenu() {
@@ -363,6 +455,7 @@ function buildAppMenu() {
 async function createWindow() {
   if (!server) server = await startLocalServer();
   const { port } = server.address();
+  allowedOrigin = `http://127.0.0.1:${port}`;
   const state = loadWindowState();
 
   const winOpts = {
@@ -410,8 +503,17 @@ async function createWindow() {
   });
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:\/\//.test(url)) shell.openExternal(url);
+    if (isSafeExternalUrl(url)) shell.openExternal(url);
     return { action: 'deny' };
+  });
+
+  mainWindow.webContents.on('will-navigate', (ev, navUrl) => {
+    let navOrigin = '';
+    try { navOrigin = new URL(navUrl).origin; } catch (_) {}
+    if (navOrigin !== allowedOrigin) {
+      ev.preventDefault();
+      if (isSafeExternalUrl(navUrl)) shell.openExternal(navUrl);
+    }
   });
 
   mainWindow.webContents.once('did-finish-load', () => {
@@ -422,12 +524,36 @@ async function createWindow() {
     }, 6 * 3600 * 1000);
   });
 
-  await mainWindow.loadURL(`http://127.0.0.1:${port}/`);
+  await mainWindow.loadURL(`${allowedOrigin}/`);
 }
 
 app.whenReady().then(() => {
-  ipcMain.handle('sf:desktop-status', () => getBackupInfo());
-  ipcMain.handle('sf:desktop-backup', (_ev, { data, force }) => handleBackupWrite(data, !!force));
+  configureSessionPermissions();
+  ipcMain.handle('sf:desktop-status', (event) => {
+    assertTrustedIpcSender(event);
+    return getBackupInfo();
+  });
+  ipcMain.handle('sf:desktop-backup', (event, payload) => {
+    assertTrustedIpcSender(event);
+    const data = payload && payload.data;
+    const force = !!(payload && payload.force);
+    let result;
+    try {
+      result = handleBackupWrite(data, force);
+    } catch (err) {
+      logCrash('desktop-backup-failed', err);
+      result = {
+        ok: false,
+        mode: force ? 'manual' : 'auto',
+        saved: false,
+        skipped: false,
+        error: (err && err.message) || 'Backup failed',
+        ts: Date.now()
+      };
+    }
+    emitBackupResult(event.sender, result);
+    return result;
+  });
   buildAppMenu();
   createWindow();
 

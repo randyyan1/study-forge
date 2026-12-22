@@ -5,7 +5,7 @@ $filesDir = Join-Path $outDir 'files'
 $bundlePath = Join-Path $outDir 'studyforge-full-code.txt'
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 
-$includeExt = @('.html', '.js', '.mjs', '.css', '.json', '.webmanifest', '.gs', '.sh', '.yml', '.yaml', '.md', '.ps1', '.command', '.bat', '.service', '.timer', '.example')
+$includeExt = @('.html', '.js', '.mjs', '.css', '.json', '.webmanifest', '.gs', '.sh', '.yml', '.yaml', '.md', '.ps1', '.command', '.bat', '.service', '.timer', '.example', '.plist')
 $includeNames = @('Caddyfile', '.gitignore')
 
 if (Test-Path $filesDir) { Remove-Item $filesDir -Recurse -Force }

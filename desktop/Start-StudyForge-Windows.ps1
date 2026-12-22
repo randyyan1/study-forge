@@ -1,7 +1,13 @@
+param(
+  [switch]$Lan,
+  [int]$Port = 4173
+)
+
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$port = 4173
-$localUrl = "http://127.0.0.1:$port/"
+$rootFull = [System.IO.Path]::GetFullPath($root).TrimEnd('\', '/')
+$rootPrefix = $rootFull + [System.IO.Path]::DirectorySeparatorChar
+$localUrl = "http://127.0.0.1:$Port/"
 
 function Get-LanIPv4 {
   try {
@@ -31,6 +37,17 @@ function Test-PortOpen([string]$hostName, [int]$p) {
   }
 }
 
+function Test-StudyForgeHealth([int]$p) {
+  try {
+    $resp = Invoke-WebRequest -Uri "http://127.0.0.1:$p/manifest.webmanifest" -UseBasicParsing -TimeoutSec 2
+    if ($resp.StatusCode -ne 200) { return $false }
+    $body = if ($resp.Content -is [byte[]]) { [System.Text.Encoding]::UTF8.GetString($resp.Content) } else { [string]$resp.Content }
+    return ($body -match 'Study\s?Forge')
+  } catch {
+    return $false
+  }
+}
+
 function Open-StudyForgeBrowser([string]$targetUrl) {
   $chromePaths = @(
     "$env:ProgramFiles\Google\Chrome\Application\chrome.exe",
@@ -47,11 +64,16 @@ function Open-StudyForgeBrowser([string]$targetUrl) {
 }
 
 $lanIp = Get-LanIPv4
-if (Test-PortOpen '127.0.0.1' $port) {
-  Write-Host "StudyForge server is already running at $localUrl"
-  if ($lanIp) { Write-Host "iPad (same Wi-Fi): http://${lanIp}:$port/" }
-  Open-StudyForgeBrowser $localUrl
-  exit 0
+if (Test-PortOpen '127.0.0.1' $Port) {
+  if (Test-StudyForgeHealth $Port) {
+    Write-Host "StudyForge server is already running and healthy at $localUrl"
+    if ($Lan -and $lanIp) { Write-Host "LAN hint: http://${lanIp}:$Port/ (only reachable if existing server was started with -Lan)" }
+    Open-StudyForgeBrowser $localUrl
+    exit 0
+  } else {
+    Write-Error "Port $Port is already occupied by another process (not StudyForge). Stop it or re-run with -Port <other>."
+    exit 1
+  }
 }
 
 $mime = @{
@@ -63,28 +85,27 @@ $mime = @{
   '.svg' = 'image/svg+xml'
   '.png' = 'image/png'
   '.jpg' = 'image/jpeg'
+  '.jpeg' = 'image/jpeg'
   '.ico' = 'image/x-icon'
   '.icns' = 'image/icns'
   '.woff2' = 'font/woff2'
+  '.glb' = 'model/gltf-binary'
+  '.gltf' = 'model/gltf+json'
 }
 
-$listener = $null
-$boundAll = $false
-try {
-  $listener = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Any, $port)
-  $listener.Start()
-  $boundAll = $true
-} catch {
-  $listener = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Loopback, $port)
-  $listener.Start()
-}
+$csp = "default-src 'self'; script-src 'self' blob: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; worker-src 'self' blob:; connect-src 'self' https://generativelanguage.googleapis.com https://script.google.com https://script.googleusercontent.com https://api.dictionaryapi.dev https://en.wiktionary.org https://fr.wiktionary.org https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://fonts.googleapis.com https://fonts.gstatic.com https://raw.githubusercontent.com https://*.ts.net http://127.0.0.1:11434 http://localhost:11434 http://127.0.0.1:8787 http://localhost:8787; frame-src 'self' https:; object-src 'none'; base-uri 'self'; frame-ancestors 'self';"
 
-Write-Host "StudyForge v8 serving:"
-Write-Host "  Laptop: $localUrl"
-if ($boundAll -and $lanIp) {
-  Write-Host "  iPad (same Wi-Fi): http://${lanIp}:$port/"
+$bindAddr = if ($Lan) { [System.Net.IPAddress]::Any } else { [System.Net.IPAddress]::Loopback }
+$listener = New-Object System.Net.Sockets.TcpListener($bindAddr, $Port)
+$listener.Start()
+
+Write-Host "StudyForge v9 serving:"
+Write-Host "  Local: $localUrl"
+if ($Lan -and $lanIp) {
+  Write-Host "  LAN (-Lan enabled, same Wi-Fi): http://${lanIp}:$Port/"
+  Write-Host "  Security note: No wildcard CORS header is sent; stop when finished."
 } else {
-  Write-Host "  Note: Bound to localhost only (run or check firewall for LAN iPad access)."
+  Write-Host "  Mode: Loopback-only (pass -Lan explicitly for same-Wi-Fi iPad access)."
 }
 Write-Host "Keep this window open while using StudyForge. Press Ctrl+C to stop."
 
@@ -101,7 +122,6 @@ try {
       $reader = New-Object System.IO.StreamReader($stream, $ascii, $false, 4096, $true)
       $reqLine = $reader.ReadLine()
       if (-not $reqLine) { $client.Close(); continue }
-      # Drain remaining request headers
       while ($true) {
         $hline = $reader.ReadLine()
         if ([string]::IsNullOrEmpty($hline)) { break }
@@ -112,21 +132,23 @@ try {
       $pathOnly = ($rawPath -split '\?')[0]
       $rel = [Uri]::UnescapeDataString($pathOnly).TrimStart('/')
       if (-not $rel) { $rel = 'index.html' }
-      $full = [System.IO.Path]::GetFullPath((Join-Path $root ($rel -replace '/', '\')))
+      $full = [System.IO.Path]::GetFullPath((Join-Path $rootFull ($rel -replace '/', '\')))
 
-      if (-not $full.StartsWith($root, [System.StringComparison]::OrdinalIgnoreCase) -or -not (Test-Path $full -PathType Leaf)) {
-        $body = $ascii.GetBytes('Not Found')
-        $hdr = $ascii.GetBytes("HTTP/1.1 404 Not Found`r`nContent-Type: text/plain`r`nContent-Length: $($body.Length)`r`nConnection: close`r`n`r`n")
+      if (-not $full.StartsWith($rootPrefix, [System.StringComparison]::OrdinalIgnoreCase) -or -not (Test-Path $full -PathType Leaf)) {
+        $statusLine = if (-not $full.StartsWith($rootPrefix, [System.StringComparison]::OrdinalIgnoreCase)) { '403 Forbidden' } else { '404 Not Found' }
+        $body = $ascii.GetBytes($statusLine)
+        $hdr = $ascii.GetBytes("HTTP/1.1 $statusLine`r`nContent-Type: text/plain`r`nContent-Length: $($body.Length)`r`nConnection: close`r`n`r`n")
         $stream.Write($hdr, 0, $hdr.Length)
         if ($method -ne 'HEAD') { $stream.Write($body, 0, $body.Length) }
         $client.Close()
         continue
       }
 
-      $ext = [System.IO.Path]::GetExtension($full).ToLower()
+      $ext = [System.IO.Path]::GetExtension($full).ToLowerInvariant()
       $ctype = if ($mime.ContainsKey($ext)) { $mime[$ext] } else { 'application/octet-stream' }
       $bytes = [System.IO.File]::ReadAllBytes($full)
-      $hdrText = "HTTP/1.1 200 OK`r`nContent-Type: $ctype`r`nContent-Length: $($bytes.Length)`r`nCache-Control: no-store`r`nAccess-Control-Allow-Origin: *`r`nConnection: close`r`n`r`n"
+      $extraCsp = if ($ext -eq '.html') { "Content-Security-Policy: $csp`r`n" } else { '' }
+      $hdrText = "HTTP/1.1 200 OK`r`nContent-Type: $ctype`r`nContent-Length: $($bytes.Length)`r`nCache-Control: no-store`r`nX-Content-Type-Options: nosniff`r`nX-Frame-Options: SAMEORIGIN`r`nReferrer-Policy: no-referrer`r`n$extraCsp" + "Connection: close`r`n`r`n"
       $hdr = $ascii.GetBytes($hdrText)
       $stream.Write($hdr, 0, $hdr.Length)
       if ($method -ne 'HEAD') { $stream.Write($bytes, 0, $bytes.Length) }

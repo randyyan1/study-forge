@@ -7,5 +7,9 @@ contextBridge.exposeInMainWorld('SFDesktopBridge', {
   onCommand: fn => {
     if (typeof fn !== 'function') return;
     ipcRenderer.on('sf:cmd', (_ev, cmd) => fn(cmd));
+  },
+  onBackupResult: fn => {
+    if (typeof fn !== 'function') return;
+    ipcRenderer.on('sf:backup-result', (_ev, res) => fn(res));
   }
 });

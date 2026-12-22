@@ -242,29 +242,55 @@ async function sync(manual){
 
 // ---- Desktop Electron Auto-Backup Bridge (Typed IPC via preload.js) ----
 window.SFDesktopStatus=null;
+let _sfAutoSkipNotified=false;
+function applyDesktopBackupResult(j,fromEvent){
+  if(!j||typeof j!=='object')return;
+  if(!window.SFDesktopStatus)window.SFDesktopStatus={desktop:true};
+  window.SFDesktopStatus.lastMode=j.mode||'auto';
+  window.SFDesktopStatus.lastStatus=!j.ok&&j.ok!==undefined?'failed':j.saved?'saved':j.skipped?'skipped':'unknown';
+  window.SFDesktopStatus.lastError=j.error||'';
+  if(j.file)window.SFDesktopStatus.lastBackupFile=j.file;
+  if(j.ts)window.SFDesktopStatus.lastBackupTs=j.ts;
+  if(j.sha256)window.SFDesktopStatus.lastSha256=j.sha256;
+  if(j.dir)window.SFDesktopStatus.backupDir=j.dir;
+  if(window.SFBus)window.SFBus.emit('desktop:backup-result',j);
+  if(j.ok===false){
+    toast('Desktop backup failed: '+(j.error||'Unknown error'));
+  }else if(j.saved){
+    toast((j.mode==='auto'?'Weekly auto-backup saved: ':'Saved backup: ')+(j.file||''));
+  }else if(j.skipped&&(j.mode==='manual'||!_sfAutoSkipNotified)){
+    if(j.mode!=='manual')_sfAutoSkipNotified=true;
+    toast('Weekly auto-backup skipped (recent backup: '+(j.file||'up to date')+')');
+  }
+  if(!fromEvent||j.ok===false||j.saved||j.skipped){
+    if(sec==='settings'&&typeof renderBg==='function')renderBg();
+  }
+}
 window.SFDesktopBackup=async function(force=false){
   if(!window.SFDesktopBridge||!window.SFDesktopBridge.isDesktop)return null;
   try{
     const j=await window.SFDesktopBridge.writeBackup(JSON.stringify(S),!!force);
     if(!j)return null;
-    if(window.SFDesktopStatus&&j.file){
-      window.SFDesktopStatus.lastBackupFile=j.file;
-      window.SFDesktopStatus.lastBackupTs=j.ts||Date.now();
-    }
-    if(force&&j.saved){
-      toast('Saved backup: '+j.file);
-      if(sec==='settings'&&typeof renderBg==='function')renderBg();
+    if(typeof window.SFDesktopBridge.onBackupResult!=='function'){
+      applyDesktopBackupResult(j,false);
     }
     return j;
-  }catch(_){return null}
+  }catch(err){
+    const fail={ok:false,mode:force?'manual':'auto',saved:false,skipped:false,error:(err&&err.message)||'IPC error',ts:Date.now()};
+    applyDesktopBackupResult(fail,false);
+    return fail;
+  }
 };
 if(window.SFDesktopBridge&&window.SFDesktopBridge.isDesktop){
   window.SFDesktopBridge.getStatus().then(st=>{
     if(st&&st.desktop){
-      window.SFDesktopStatus=st;
+      window.SFDesktopStatus=Object.assign(window.SFDesktopStatus||{},st);
       if(sec==='settings'&&typeof renderBg==='function')renderBg();
     }
   }).catch(()=>{});
+  if(typeof window.SFDesktopBridge.onBackupResult==='function'){
+    window.SFDesktopBridge.onBackupResult(res=>applyDesktopBackupResult(res,true));
+  }
   if(typeof window.SFDesktopBridge.onCommand==='function'){
     window.SFDesktopBridge.onCommand(cmd=>{
       if(cmd==='backup:now')window.SFDesktopBackup(true);

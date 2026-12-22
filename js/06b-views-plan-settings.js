@@ -202,8 +202,8 @@ function renderSettings(v){
     </div>`;
   }else if(activeTab==='sync'){
     const backupText=dk&&dk.desktop
-      ?`Folder: ${dk.backupDir}${dk.lastBackupFile?' · Last: '+dk.lastBackupFile:''}`
-      :'Available automatically inside the StudyForge Mac Desktop app.';
+      ?`Folder: ${dk.backupDir}${dk.lastBackupFile?' · Last: '+dk.lastBackupFile:''}${dk.lastStatus?' · Status: '+dk.lastStatus.toUpperCase()+(dk.lastSha256?' ('+dk.lastSha256.slice(0,10)+'…)':dk.lastError?' ('+dk.lastError+')':''):''}`
+      :'Available automatically inside the StudyForge Desktop app.';
     body=`<div class="grid-2">
       <div class="c">
         <h2>Security &amp; Backups</h2>

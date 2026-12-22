@@ -1,6 +1,6 @@
 # Study Forge Full Code Bundle (.txt)
-# Exported: 2026-12-21 22:35:34 -05:00
-# File count: 52
+# Exported: 2026-12-21 22:50:28 -05:00
+# File count: 53
 
 ===== .github/workflows/ci.yml =====
 name: StudyForge CI Quality Gate
@@ -50,6 +50,13 @@ jobs:
             const filter = pkg.build.files.find(x => x && Array.isArray(x.filter)).filter;
             if (!filter.includes("models/**/*")) throw new Error("desktop/package.json missing models/**/*");
             if (!pkg.build.files.includes("preload.js")) throw new Error("desktop/package.json missing preload.js");
+            if (!pkg.build.files.includes("entitlements.mac.plist")) throw new Error("desktop/package.json missing entitlements.mac.plist");
+            if (!fs.existsSync("desktop/entitlements.mac.plist")) throw new Error("Missing desktop/entitlements.mac.plist");
+            const mainJs = fs.readFileSync("desktop/main.js", "utf8");
+            if (mainJs.includes("unsafe-eval")) throw new Error("DESKTOP_CSP must not contain unsafe-eval");
+            if (mainJs.includes("/__desktop/backup")) throw new Error("Remove legacy loopback HTTP backup endpoint");
+            const winPs1 = fs.readFileSync("desktop/Start-StudyForge-Windows.ps1", "utf8");
+            if (winPs1.includes("Access-Control-Allow-Origin: *")) throw new Error("Start-StudyForge-Windows.ps1 must not emit wildcard CORS");
             const glbs = fs.readdirSync("models/nih").filter(f => f.endsWith(".glb"));
             if (glbs.length < 7) throw new Error("Expected 7 NIH GLB organs");
             for (const g of glbs) {
@@ -178,87 +185,222 @@ studyforge-manual-*.json
 
 ===== desktop/apps-script-killswitch.gs =====
 /**
- * Study Forge — Cloud Kill Switch & Phone-Breach Guard (Google Apps Script Code.gs)
+ * Study Forge v9 — Cloud Kill Switch & Phone-Breach Guard (Google Apps Script Code.gs)
  *
  * Setup in Apps Script -> Project Settings -> Script Properties:
  *   SF_TOKEN           = <your secret sync token from Settings -> Sync & Backup>
- *   SF_PANIC_KEY       = <long random URL panic passphrase for 1-tap bookmark on phone/watch>
+ *   SF_PANIC_KEY       = <long random passphrase for 1-tap bookmark on phone/watch>
+ *   SF_UNFREEZE_KEY    = <optional separate recovery passphrase required to unfreeze>
  *   SF_KILL_SWITCH     = "0"   ("1" halts all IBKR relay orders & Study Forge autonomous controls)
  *   SF_FULL_FREEZE     = "0"   ("1" freezes the website UI until unlocked with Host Recovery Code)
- *   SF_REVOKED_DEVICES = ""    (comma-separated device IDs to revoke, e.g. "dev_stolen123")
+ *   SF_REVOKED_DEVICES = ""    (comma-separated UPPERCASE device IDs, e.g. "DEV_STOLEN123")
+ *   SF_LAST_PANIC_AT   = ""    (audit timestamp, auto-populated on panic)
+ *   SF_PANIC_ACTOR     = ""    (sanitized label, never stores SF_PANIC_KEY)
  *
- * 1-Tap Emergency URL (open from any trusted device if phone is lost/breached):
- *   https://script.google.com/macros/s/<DEPLOYMENT_ID>/exec?panic=<SF_PANIC_KEY>&revoke=<PHONE_DEV_ID>
+ * Read-Only Status Check (safe for IBKR VPS relay polling):
+ *   https://script.google.com/macros/s/<DEPLOYMENT_ID>/exec?mode=status
+ *
+ * 1-Tap Emergency Panic URL (open from any trusted device if phone is lost/breached):
+ *   https://script.google.com/macros/s/<DEPLOYMENT_ID>/exec?mode=panic&panic=<SF_PANIC_KEY>&revoke=<PHONE_DEV_ID>&actor=phone
+ *
+ * Optional Dual-Key Unfreeze URL (requires BOTH SF_PANIC_KEY and SF_UNFREEZE_KEY):
+ *   https://script.google.com/macros/s/<DEPLOYMENT_ID>/exec?mode=unfreeze&panic=<SF_PANIC_KEY>&unfreezeKey=<SF_UNFREEZE_KEY>&actor=desktop
  */
 
 function jsonOut(obj) {
+  var payload = Object.assign({ cacheControl: 'no-store' }, obj || {});
+  // Note: Apps Script ContentService does not expose custom HTTP Cache-Control headers;
+  // callers (VPS relay & browser sync) should pass cache: 'no-store' and respect cacheControl metadata.
   return ContentService
-    .createTextOutput(JSON.stringify(obj))
+    .createTextOutput(JSON.stringify(payload))
     .setMimeType(ContentService.MimeType.JSON);
 }
 
-function doGet(e) {
-  var p = PropertiesService.getScriptProperties();
-  var params = (e && e.parameter) || {};
-  var panicKey = p.getProperty('SF_PANIC_KEY') || '';
+function constantTimeSecretEqual(provided, expected) {
+  var exp = String(expected || '');
+  if (!exp) return false;
+  var prov = String(provided || '');
+  // Fixed-key HMAC-SHA256 normalizes length to 32 bytes for constant-time XOR comparison
+  var k = 'studyforge-ct-v9';
+  var a = Utilities.computeHmacSha256Signature(prov, k);
+  var b = Utilities.computeHmacSha256Signature(exp, k);
+  if (a.length !== b.length || a.length === 0) return false;
+  var diff = 0;
+  for (var i = 0; i < a.length; i++) {
+    diff |= (a[i] & 0xff) ^ (b[i] & 0xff);
+  }
+  return diff === 0;
+}
 
-  // 1-tap authenticated panic latch (works from phone shortcut, watch, or spare laptop)
-  if (panicKey && params.panic && params.panic === panicKey) {
-    p.setProperty('SF_KILL_SWITCH', '1');
-    p.setProperty('SF_FULL_FREEZE', '1');
-    if (params.revoke) {
-      var prev = p.getProperty('SF_REVOKED_DEVICES') || '';
-      var list = prev ? prev.split(',').map(function (s) { return s.trim(); }).filter(Boolean) : [];
-      if (list.indexOf(params.revoke.trim()) < 0) list.push(params.revoke.trim());
-      p.setProperty('SF_REVOKED_DEVICES', list.join(','));
+function normalizeDeviceId(raw) {
+  return String(raw || '')
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9_.-]/g, '')
+    .slice(0, 64);
+}
+
+function parseRevokedSet(csv) {
+  var parts = String(csv || '').split(',');
+  var seen = {};
+  var out = [];
+  for (var i = 0; i < parts.length; i++) {
+    var norm = normalizeDeviceId(parts[i]);
+    if (norm && !seen[norm]) {
+      seen[norm] = true;
+      out.push(norm);
     }
-    return jsonOut({
-      ok: true,
-      killSwitch: true,
-      fullFreeze: true,
-      wipeSecrets: true,
-      reason: 'Remote panic trigger invoked via webhook',
-      ts: new Date().toISOString()
-    });
+  }
+  out.sort();
+  return out;
+}
+
+function sanitizeActor(rawActor, secretToRedact) {
+  var clean = String(rawActor || 'remote-webhook')
+    .replace(/[^a-zA-Z0-9_.:@ -]/g, '')
+    .trim()
+    .slice(0, 32);
+  if (!clean) return 'remote-webhook';
+  if (secretToRedact && clean.indexOf(String(secretToRedact)) >= 0) {
+    return 'redacted';
+  }
+  return clean;
+}
+
+function buildStatusPayload(p) {
+  return {
+    ok: true,
+    mode: 'status',
+    killSwitch: p.getProperty('SF_KILL_SWITCH') === '1',
+    fullFreeze: p.getProperty('SF_FULL_FREEZE') === '1',
+    lastPanicAt: p.getProperty('SF_LAST_PANIC_AT') || '',
+    panicActor: p.getProperty('SF_PANIC_ACTOR') || '',
+    lastUnfreezeAt: p.getProperty('SF_LAST_UNFREEZE_AT') || '',
+    ts: new Date().toISOString()
+  };
+}
+
+function doGet(e) {
+  var params = (e && e.parameter) || {};
+  var mode = String(params.mode || '').trim().toLowerCase();
+  var p = PropertiesService.getScriptProperties();
+
+  // Explicit read-only status branch — never triggers panic/mutation logic
+  if (mode === 'status' || (!mode && !params.panic && !params.unfreezeKey)) {
+    return jsonOut(buildStatusPayload(p));
   }
 
-  return jsonOut({
-    ok: true,
-    killSwitch: p.getProperty('SF_KILL_SWITCH') === '1',
-    fullFreeze: p.getProperty('SF_FULL_FREEZE') === '1'
-  });
+  var lock = LockService.getScriptLock();
+  var locked = false;
+  try {
+    lock.waitLock(10000);
+    locked = true;
+  } catch (_) {
+    // Fail-closed on lock contention during security mutations
+    return jsonOut({ ok: false, err: 'LOCK_BUSY', killSwitch: true, fullFreeze: true });
+  }
+
+  try {
+    var panicKey = p.getProperty('SF_PANIC_KEY') || '';
+    var unfreezeKey = p.getProperty('SF_UNFREEZE_KEY') || '';
+    var nowIso = new Date().toISOString();
+
+    if (mode === 'unfreeze') {
+      if (!panicKey || !unfreezeKey ||
+          !constantTimeSecretEqual(params.panic, panicKey) ||
+          !constantTimeSecretEqual(params.unfreezeKey, unfreezeKey)) {
+        return jsonOut({ ok: false, err: 'UNAUTHORIZED' });
+      }
+      var unfreezeActor = sanitizeActor(params.actor, unfreezeKey);
+      p.setProperty('SF_KILL_SWITCH', '0');
+      p.setProperty('SF_FULL_FREEZE', '0');
+      p.setProperty('SF_LAST_UNFREEZE_AT', nowIso);
+      p.setProperty('SF_UNFREEZE_ACTOR', unfreezeActor);
+      return jsonOut({
+        ok: true,
+        mode: 'unfreeze',
+        killSwitch: false,
+        fullFreeze: false,
+        unfreezeActor: unfreezeActor,
+        ts: nowIso
+      });
+    }
+
+    if ((mode === 'panic' || !mode) && params.panic && constantTimeSecretEqual(params.panic, panicKey)) {
+      var actor = sanitizeActor(params.actor, panicKey);
+      p.setProperty('SF_KILL_SWITCH', '1');
+      p.setProperty('SF_FULL_FREEZE', '1');
+      p.setProperty('SF_LAST_PANIC_AT', nowIso);
+      p.setProperty('SF_PANIC_ACTOR', actor);
+
+      var revoked = parseRevokedSet(p.getProperty('SF_REVOKED_DEVICES'));
+      var devNorm = normalizeDeviceId(params.revoke);
+      if (devNorm && revoked.indexOf(devNorm) < 0) {
+        revoked.push(devNorm);
+        revoked.sort();
+        p.setProperty('SF_REVOKED_DEVICES', revoked.join(','));
+      }
+
+      return jsonOut({
+        ok: true,
+        mode: 'panic',
+        killSwitch: true,
+        fullFreeze: true,
+        wipeSecrets: true,
+        revokedCount: revoked.length,
+        lastPanicAt: nowIso,
+        panicActor: actor,
+        reason: 'Remote panic trigger invoked via webhook',
+        ts: nowIso
+      });
+    }
+
+    return jsonOut({ ok: false, err: 'UNAUTHORIZED' });
+  } finally {
+    if (locked) lock.releaseLock();
+  }
 }
 
 function checkSecurityGate(body) {
-  var p = PropertiesService.getScriptProperties();
-  var token = p.getProperty('SF_TOKEN') || '';
-  if (!token || !body || body.k !== token) {
-    return { err: 'UNAUTHORIZED' };
+  var lock = LockService.getScriptLock();
+  var locked = false;
+  try {
+    lock.waitLock(5000);
+    locked = true;
+  } catch (_) {
+    return { err: 'LOCK_BUSY', killSwitch: true, fullFreeze: true };
   }
-  var dev = String(body.dev || '').trim();
-  var revoked = (p.getProperty('SF_REVOKED_DEVICES') || '')
-    .split(',')
-    .map(function (s) { return s.trim(); })
-    .filter(Boolean);
+  try {
+    var p = PropertiesService.getScriptProperties();
+    var token = p.getProperty('SF_TOKEN') || '';
+    if (!token || !body || !constantTimeSecretEqual(body.k, token)) {
+      return { err: 'UNAUTHORIZED' };
+    }
+    var dev = normalizeDeviceId(body.dev);
+    var revoked = parseRevokedSet(p.getProperty('SF_REVOKED_DEVICES'));
 
-  if (dev && revoked.indexOf(dev) >= 0) {
-    return {
-      err: 'DEVICE_REVOKED',
-      killSwitch: true,
-      fullFreeze: true,
-      wipeSecrets: true,
-      reason: 'Device ' + dev + ' has been revoked for phone breach protection'
-    };
+    if (dev && revoked.indexOf(dev) >= 0) {
+      return {
+        err: 'DEVICE_REVOKED',
+        killSwitch: true,
+        fullFreeze: true,
+        wipeSecrets: true,
+        reason: 'Device ' + dev + ' has been revoked for phone breach protection'
+      };
+    }
+    if (p.getProperty('SF_KILL_SWITCH') === '1') {
+      return {
+        err: 'KILL_SWITCH',
+        killSwitch: true,
+        fullFreeze: p.getProperty('SF_FULL_FREEZE') === '1',
+        lastPanicAt: p.getProperty('SF_LAST_PANIC_AT') || '',
+        reason: 'Cloud emergency kill switch is engaged in Apps Script Properties'
+      };
+    }
+    return null;
+  } finally {
+    if (locked) lock.releaseLock();
   }
-  if (p.getProperty('SF_KILL_SWITCH') === '1') {
-    return {
-      err: 'KILL_SWITCH',
-      killSwitch: true,
-      fullFreeze: p.getProperty('SF_FULL_FREEZE') === '1',
-      reason: 'Cloud emergency kill switch is engaged in Apps Script Properties'
-    };
-  }
-  return null;
 }
 
 // Inside your existing doPost(e), parse JSON `body` and run:
@@ -266,26 +408,51 @@ function checkSecurityGate(body) {
 //   if (blocked) return jsonOut(blocked);
 
 
+===== desktop/entitlements.mac.plist =====
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>com.apple.security.cs.allow-jit</key>
+  <true/>
+  <key>com.apple.security.cs.allow-unsigned-executable-memory</key>
+  <true/>
+  <key>com.apple.security.device.audio-input</key>
+  <true/>
+  <key>com.apple.security.device.camera</key>
+  <true/>
+  <key>com.apple.security.network.client</key>
+  <true/>
+  <key>com.apple.security.network.server</key>
+  <true/>
+</dict>
+</plist>
+
+
 ===== desktop/ibkr-relay-template.mjs =====
 /**
- * Interactive Brokers Canada (IBKR) — Headless VPS Trade-Only Relay Template
+ * Interactive Brokers Canada (IBKR) — Hardened Headless VPS Trade-Only Relay Template
  * Run on a dedicated private Linux VPS behind Tailscale + Caddy + IBKR Client Portal Gateway.
  * NEVER run inside the browser; NEVER grant withdrawal permissions on IBKR API credentials.
  *
  * Environment variables (/etc/studyforge/relay.env):
  *   PORT                   = 8787
  *   RELAY_HMAC_SECRET      = shared secret sealed in Study Forge's AES-256-GCM Vault (relay_hmac_key)
- *   APPS_SCRIPT_STATUS_URL = your Apps Script GET ?status endpoint to check SF_KILL_SWITCH remotely
+ *   APPS_SCRIPT_STATUS_URL = your Apps Script GET ?mode=status endpoint to check SF_KILL_SWITCH remotely
  *   HOST_KILL_FILE         = /etc/studyforge/HOST_KILL_SWITCH
  *   IBKR_GATEWAY_URL       = https://127.0.0.1:5000/v1/api
  *   IBKR_ACCOUNT_ID        = DU... (Paper) or U... (Live)
  *   MAX_ORDER_CAD          = 500
+ *   MAX_DAILY_CAD          = 1000
  *   ALLOWED_TICKERS        = XEQT,VOO,CBIL,USD.CAD
+ *   RELAY_STATE_FILE       = /var/lib/studyforge/relay-state.json
+ *   RELAY_AUDIT_LOG        = /var/log/studyforge/ibkr-audit.jsonl
  */
 
 import http from 'node:http';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import path from 'node:path';
 
 const PORT = +(process.env.PORT || 8787);
 const HMAC_SECRET = process.env.RELAY_HMAC_SECRET || '';
@@ -293,14 +460,122 @@ const APPS_SCRIPT_URL = process.env.APPS_SCRIPT_STATUS_URL || '';
 const KILL_FILE = process.env.HOST_KILL_FILE || '/etc/studyforge/HOST_KILL_SWITCH';
 const IBKR_GATEWAY_URL = (process.env.IBKR_GATEWAY_URL || 'https://127.0.0.1:5000/v1/api').replace(/\/+$/, '');
 const IBKR_ACCOUNT_ID = process.env.IBKR_ACCOUNT_ID || '';
-const MAX_ORDER_CAD = +(process.env.MAX_ORDER_CAD || 500);
+const MAX_ORDER_CAD = Math.max(1, +(process.env.MAX_ORDER_CAD || 500));
+const MAX_DAILY_CAD = Math.max(MAX_ORDER_CAD, +(process.env.MAX_DAILY_CAD || 1000));
+const STATE_FILE = process.env.RELAY_STATE_FILE || '/var/lib/studyforge/relay-state.json';
+const AUDIT_LOG_FILE = process.env.RELAY_AUDIT_LOG || '/var/log/studyforge/ibkr-audit.jsonl';
 const ALLOWED_TICKERS = new Set(
   String(process.env.ALLOWED_TICKERS || 'XEQT,VOO,CBIL,USD.CAD')
     .split(',')
     .map(s => s.trim().toUpperCase())
     .filter(Boolean)
 );
-const seenNonces = new Set();
+
+const NONCE_TTL_MS = 5 * 60 * 1000;
+const MAX_NONCES = 10000;
+const IDEMPOTENCY_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// TTL-evicting nonce Map<nonce, expiresAtMs> (never flushes valid nonces on burst)
+const seenNonces = new Map();
+
+function ensureSafeLogPath(filePath) {
+  const resolved = path.resolve(filePath);
+  if (resolved.startsWith('/var/www' + path.sep) || resolved === '/var/www') {
+    throw new Error('RELAY_AUDIT_LOG must reside outside /var/www web root');
+  }
+  return resolved;
+}
+
+const SAFE_AUDIT_LOG = ensureSafeLogPath(AUDIT_LOG_FILE);
+
+function writeFileAtomicSync(targetPath, utf8Content) {
+  fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+  const tmpPath = `${targetPath}.${process.pid}.${Date.now()}.tmp`;
+  let fd = null;
+  try {
+    fd = fs.openSync(tmpPath, 'w', 0o600);
+    fs.writeFileSync(fd, utf8Content, 'utf8');
+    fs.fsyncSync(fd);
+    fs.closeSync(fd);
+    fd = null;
+    fs.renameSync(tmpPath, targetPath);
+  } catch (err) {
+    if (fd !== null) { try { fs.closeSync(fd); } catch (_) {} }
+    try { if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath); } catch (_) {}
+    throw err;
+  }
+}
+
+function loadState() {
+  try {
+    const raw = fs.readFileSync(STATE_FILE, 'utf8');
+    const parsed = JSON.parse(raw);
+    return {
+      idempotency: (parsed && parsed.idempotency && typeof parsed.idempotency === 'object') ? parsed.idempotency : {},
+      spendLedger: (parsed && Array.isArray(parsed.spendLedger)) ? parsed.spendLedger : []
+    };
+  } catch (_) {
+    return { idempotency: {}, spendLedger: [] };
+  }
+}
+
+const relayState = loadState();
+
+function pruneState(now = Date.now()) {
+  let dirty = false;
+  for (const [k, v] of Object.entries(relayState.idempotency)) {
+    if (!v || !Number.isFinite(v.ts) || now - v.ts > IDEMPOTENCY_TTL_MS) {
+      delete relayState.idempotency[k];
+      dirty = true;
+    }
+  }
+  const before = relayState.spendLedger.length;
+  relayState.spendLedger = relayState.spendLedger.filter(
+    x => x && Number.isFinite(x.ts) && Number.isFinite(x.amount) && now - x.ts < DAY_MS
+  );
+  if (relayState.spendLedger.length !== before) dirty = true;
+  return dirty;
+}
+
+function saveState() {
+  try {
+    pruneState();
+    writeFileAtomicSync(STATE_FILE, JSON.stringify(relayState));
+  } catch (err) {
+    console.error('Failed to persist relay state:', err && err.message ? err.message : err);
+  }
+}
+
+function rolling24hSpend(now = Date.now()) {
+  pruneState(now);
+  const sum = relayState.spendLedger.reduce((acc, x) => acc + Math.max(0, +x.amount || 0), 0);
+  return Math.round(sum * 100) / 100;
+}
+
+// Structured, redaction-safe JSONL audit log (never logs HMAC secrets, signatures, tokens, or auth headers)
+function appendAudit(entry) {
+  try {
+    fs.mkdirSync(path.dirname(SAFE_AUDIT_LOG), { recursive: true });
+    const clean = {
+      ts: new Date().toISOString(),
+      event: String(entry.event || 'order_event'),
+      idempotencyKey: entry.idempotencyKey ? String(entry.idempotencyKey).slice(0, 128) : '',
+      ticker: entry.ticker ? String(entry.ticker).toUpperCase().slice(0, 24) : '',
+      side: entry.side ? String(entry.side).toUpperCase().slice(0, 8) : '',
+      amount: Number.isFinite(+entry.amount) ? Math.round(+entry.amount * 100) / 100 : 0,
+      httpStatus: +entry.httpStatus || 0,
+      blockedReason: entry.blockedReason ? String(entry.blockedReason).slice(0, 120) : ''
+    };
+    fs.appendFileSync(SAFE_AUDIT_LOG, JSON.stringify(clean) + '\n', { encoding: 'utf8', mode: 0o600 });
+  } catch (_) {}
+}
+
+function evictExpiredNonces(now = Date.now()) {
+  for (const [nonce, exp] of seenNonces.entries()) {
+    if (exp <= now) seenNonces.delete(nonce);
+  }
+}
 
 function timingSafeHexEqual(a, b) {
   const ba = Buffer.from(String(a || ''), 'hex');
@@ -308,11 +583,27 @@ function timingSafeHexEqual(a, b) {
   return ba.length > 0 && ba.length === bb.length && crypto.timingSafeEqual(ba, bb);
 }
 
+function buildStatusPollUrl(rawUrl) {
+  if (!rawUrl) return '';
+  try {
+    const u = new URL(rawUrl);
+    if (!u.searchParams.has('mode')) u.searchParams.set('mode', 'status');
+    return u.toString();
+  } catch (_) {
+    return rawUrl;
+  }
+}
+
 async function isKilledRemotely() {
   if (fs.existsSync(KILL_FILE)) return 'HOST_SENTINEL_FILE';
-  if (!APPS_SCRIPT_URL) return '';
+  const pollUrl = buildStatusPollUrl(APPS_SCRIPT_URL);
+  if (!pollUrl) return '';
   try {
-    const res = await fetch(APPS_SCRIPT_URL, { signal: AbortSignal.timeout(4000) });
+    const res = await fetch(pollUrl, {
+      cache: 'no-store',
+      headers: { 'Cache-Control': 'no-store' },
+      signal: AbortSignal.timeout(4000)
+    });
     const j = await res.json();
     if (j && (j.killSwitch || j.fullFreeze)) return 'APPS_SCRIPT_KILL_SWITCH';
   } catch (_) {
@@ -328,20 +619,32 @@ function sendJson(res, status, obj) {
 }
 
 const server = http.createServer(async (req, res) => {
-  if (req.method === 'GET' && req.url === '/ibkr/health') {
+  let pathname = '/';
+  try {
+    pathname = new URL(req.url || '/', 'http://127.0.0.1').pathname;
+  } catch (_) {
+    sendJson(res, 400, { ok: false, error: 'Bad URL' });
+    return;
+  }
+
+  if (req.method === 'GET' && pathname === '/ibkr/health') {
     const killReason = await isKilledRemotely();
+    const used24h = rolling24hSpend();
     sendJson(res, killReason ? 423 : 200, {
       ok: !killReason,
       blocked: killReason || null,
       account: IBKR_ACCOUNT_ID || 'UNSET',
       maxOrderCad: MAX_ORDER_CAD,
+      maxDailyCad: MAX_DAILY_CAD,
+      rolling24hUsedCad: used24h,
+      remainingDailyCad: Math.max(0, Math.round((MAX_DAILY_CAD - used24h) * 100) / 100),
       allowedTickers: [...ALLOWED_TICKERS],
       ts: new Date().toISOString()
     });
     return;
   }
 
-  if (req.method !== 'POST' || req.url !== '/ibkr/orders') {
+  if (req.method !== 'POST' || pathname !== '/ibkr/orders') {
     sendJson(res, 404, { ok: false, error: 'Not found' });
     return;
   }
@@ -349,74 +652,141 @@ const server = http.createServer(async (req, res) => {
   let raw = '';
   for await (const chunk of req) {
     raw += chunk;
-    if (raw.length > 32768) { sendJson(res, 413, { ok: false, error: 'Payload too large' }); return; }
+    if (raw.length > 32768) {
+      appendAudit({ event: 'order_rejected', httpStatus: 413, blockedReason: 'PAYLOAD_TOO_LARGE' });
+      sendJson(res, 413, { ok: false, error: 'Payload too large' });
+      return;
+    }
   }
 
   let body;
-  try { body = JSON.parse(raw); } catch (_) { sendJson(res, 400, { ok: false, error: 'Bad JSON' }); return; }
+  try { body = JSON.parse(raw); } catch (_) {
+    appendAudit({ event: 'order_rejected', httpStatus: 400, blockedReason: 'BAD_JSON' });
+    sendJson(res, 400, { ok: false, error: 'Bad JSON' });
+    return;
+  }
 
-  // 1. Fail-closed Kill Switch check (local VPS sentinel + Apps Script remote latch)
+  // 1. Fail-closed Kill Switch check (local VPS sentinel + Apps Script remote status latch)
   const killReason = await isKilledRemotely();
   if (killReason) {
+    appendAudit({ event: 'order_blocked', httpStatus: 423, blockedReason: killReason });
     sendJson(res, 423, { ok: false, blocked: killReason });
     return;
   }
 
-  // 2. Verify HMAC-SHA256 envelope & replay protection
+  // 2. Verify HMAC-SHA256 envelope & TTL-evicting replay protection
   if (!HMAC_SECRET || !body.payload || !body.signature) {
+    appendAudit({ event: 'order_rejected', httpStatus: 401, blockedReason: 'MISSING_HMAC_AUTH' });
     sendJson(res, 401, { ok: false, error: 'Missing HMAC auth' });
     return;
   }
   const expectedSig = crypto.createHmac('sha256', HMAC_SECRET).update(body.payload).digest('hex');
   if (!timingSafeHexEqual(expectedSig, body.signature)) {
+    appendAudit({ event: 'order_rejected', httpStatus: 403, blockedReason: 'INVALID_HMAC_SIGNATURE' });
     sendJson(res, 403, { ok: false, error: 'Invalid HMAC signature' });
     return;
   }
 
   let env;
-  try { env = JSON.parse(body.payload); } catch (_) { sendJson(res, 400, { ok: false, error: 'Bad envelope' }); return; }
-  const ageMs = Math.abs(Date.now() - Date.parse(env.ts || 0));
-  if (!Number.isFinite(ageMs) || ageMs > 120000 || seenNonces.has(env.nonce)) {
+  try { env = JSON.parse(body.payload); } catch (_) {
+    appendAudit({ event: 'order_rejected', httpStatus: 400, blockedReason: 'BAD_ENVELOPE' });
+    sendJson(res, 400, { ok: false, error: 'Bad envelope' });
+    return;
+  }
+
+  const now = Date.now();
+  evictExpiredNonces(now);
+
+  const ord = env.order || {};
+  const ticker = String(ord.ticker || '').toUpperCase();
+  const side = String(ord.side || 'BUY').toUpperCase();
+  const estAmt = Math.round((+ord.estAmount || 0) * 100) / 100;
+  const nonce = String(env.nonce || '').trim();
+  const idempotencyKey = String(env.idempotencyKey || '').trim();
+
+  const ageMs = Math.abs(now - Date.parse(env.ts || 0));
+  if (!nonce || !Number.isFinite(ageMs) || ageMs > 120000 || seenNonces.has(nonce)) {
+    appendAudit({ event: 'order_rejected', idempotencyKey, ticker, side, amount: estAmt, httpStatus: 409, blockedReason: 'STALE_OR_REPLAYED_NONCE' });
     sendJson(res, 409, { ok: false, error: 'Stale or replayed nonce' });
     return;
   }
-  seenNonces.add(env.nonce);
-  if (seenNonces.size > 1000) seenNonces.clear();
+  if (seenNonces.size >= MAX_NONCES) {
+    appendAudit({ event: 'order_rejected', idempotencyKey, ticker, side, amount: estAmt, httpStatus: 429, blockedReason: 'NONCE_CACHE_FULL' });
+    sendJson(res, 429, { ok: false, error: 'Rate limit: nonce window full' });
+    return;
+  }
+  seenNonces.set(nonce, now + NONCE_TTL_MS);
 
-  // 3. Server-side hard risk validation before forwarding to IBKR Client Portal Gateway
-  const ord = env.order || {};
-  const ticker = String(ord.ticker || '').toUpperCase();
-  const estAmt = +ord.estAmount || 0;
-  if (!ALLOWED_TICKERS.has(ticker) || estAmt <= 0 || estAmt > MAX_ORDER_CAD) {
+  // 3. Validate & check persistent idempotency store across restarts
+  if (!/^[A-Za-z0-9_.:-]{6,128}$/.test(idempotencyKey)) {
+    appendAudit({ event: 'order_rejected', idempotencyKey, ticker, side, amount: estAmt, httpStatus: 400, blockedReason: 'INVALID_IDEMPOTENCY_KEY' });
+    sendJson(res, 400, { ok: false, error: 'Missing or invalid idempotencyKey' });
+    return;
+  }
+  pruneState(now);
+  const existing = relayState.idempotency[idempotencyKey];
+  if (existing && existing.response) {
+    appendAudit({ event: 'order_deduplicated', idempotencyKey, ticker, side, amount: estAmt, httpStatus: existing.status || 200 });
+    sendJson(res, existing.status || 200, Object.assign({}, existing.response, { deduplicated: true }));
+    return;
+  }
+
+  // 4. Server-side hard risk validation: allowlist, per-order cap, and rolling 24h CAD notional cap
+  if (!ALLOWED_TICKERS.has(ticker) || !Number.isFinite(estAmt) || estAmt <= 0 || estAmt > MAX_ORDER_CAD) {
+    appendAudit({ event: 'order_blocked', idempotencyKey, ticker, side, amount: estAmt, httpStatus: 422, blockedReason: 'ALLOWLIST_OR_ORDER_CAP' });
     sendJson(res, 422, { ok: false, error: 'Order blocked by server-side allowlist or max order cap' });
     return;
   }
 
-  // 4. Forward validated order to local IBKR Client Portal Gateway:
+  const used24h = rolling24hSpend(now);
+  if (used24h + estAmt > MAX_DAILY_CAD) {
+    appendAudit({ event: 'order_blocked', idempotencyKey, ticker, side, amount: estAmt, httpStatus: 422, blockedReason: 'DAILY_CAP_EXCEEDED' });
+    sendJson(res, 422, {
+      ok: false,
+      error: `Order blocked by rolling 24h CAD cap ($${used24h.toFixed(2)} + $${estAmt.toFixed(2)} > $${MAX_DAILY_CAD.toFixed(2)})`
+    });
+    return;
+  }
+
+  // 5. Forward validated order to local IBKR Client Portal Gateway:
   // Map ticker -> contract conid cleanly before turning on real capital.
   // POST `${IBKR_GATEWAY_URL}/iserver/account/${IBKR_ACCOUNT_ID}/orders`
-  sendJson(res, 200, {
+  const responseBody = {
     ok: true,
     gatewayConfigured: !!IBKR_ACCOUNT_ID && !!IBKR_GATEWAY_URL,
-    idempotencyKey: env.idempotencyKey,
+    idempotencyKey,
     accepted: ticker,
-    estAmount: estAmt
-  });
+    side,
+    estAmount: estAmt,
+    rolling24hUsedCad: Math.round((used24h + estAmt) * 100) / 100,
+    maxDailyCad: MAX_DAILY_CAD
+  };
+
+  relayState.idempotency[idempotencyKey] = { ts: now, status: 200, response: responseBody };
+  relayState.spendLedger.push({ ts: now, amount: estAmt, idempotencyKey, ticker });
+  saveState();
+  appendAudit({ event: 'order_accepted', idempotencyKey, ticker, side, amount: estAmt, httpStatus: 200 });
+
+  sendJson(res, 200, responseBody);
 });
 
+server.headersTimeout = 10000;
+server.requestTimeout = 15000;
+server.keepAliveTimeout = 5000;
+server.maxHeadersCount = 64;
+
 server.listen(PORT, '127.0.0.1', () => {
-  console.log(`IBKR relay listening on 127.0.0.1:${PORT}`);
+  console.log(`IBKR relay listening on 127.0.0.1:${PORT} (maxOrder=$${MAX_ORDER_CAD}, maxDaily24h=$${MAX_DAILY_CAD})`);
 });
 
 
 ===== desktop/main.js =====
-const { app, BrowserWindow, Menu, globalShortcut, shell, ipcMain } = require('electron');
+const { app, BrowserWindow, Menu, globalShortcut, shell, ipcMain, session } = require('electron');
 const crypto = require('crypto');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 
-const DESKTOP_TOKEN = crypto.randomBytes(24).toString('hex');
 const CRASH_LOG_PATH = path.join(app.getPath('userData'), 'crash.log');
 
 function logCrash(kind, err) {
@@ -438,6 +808,7 @@ const MIME = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
   '.ico': 'image/x-icon',
   '.icns': 'image/icns',
   '.woff2': 'font/woff2',
@@ -449,18 +820,40 @@ const MIME = {
 const appDir = fs.existsSync(path.join(__dirname, 'app', 'index.html'))
   ? path.join(__dirname, 'app')
   : path.join(__dirname, '..');
+const appRoot = path.resolve(appDir) + path.sep;
 
 const BACKUP_DIR = path.join(app.getPath('documents'), 'StudyForge Backups');
 const WIN_STATE_PATH = path.join(app.getPath('userData'), 'window-state.json');
 const MAX_BACKUP_BYTES = 25 * 1024 * 1024;
 const WEEKLY_MS = 7 * 86400 * 1000;
+const ALLOWED_PERMISSIONS = new Set(['media', 'fullscreen', 'clipboard-sanitized-write']);
 
 let server = null;
 let mainWindow = null;
 let backupTimer = null;
+let allowedOrigin = '';
 
 function ensureBackupDir() {
   try { fs.mkdirSync(BACKUP_DIR, { recursive: true }); } catch (_) {}
+}
+
+function writeFileAtomicSync(targetPath, utf8Content) {
+  const dir = path.dirname(targetPath);
+  fs.mkdirSync(dir, { recursive: true });
+  const tmpPath = `${targetPath}.${process.pid}.${Date.now()}.tmp`;
+  let fd = null;
+  try {
+    fd = fs.openSync(tmpPath, 'w', 0o600);
+    fs.writeFileSync(fd, utf8Content, 'utf8');
+    fs.fsyncSync(fd);
+    fs.closeSync(fd);
+    fd = null;
+    fs.renameSync(tmpPath, targetPath);
+  } catch (err) {
+    if (fd !== null) { try { fs.closeSync(fd); } catch (_) {} }
+    try { if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath); } catch (_) {}
+    throw err;
+  }
 }
 
 function getBackupInfo() {
@@ -507,15 +900,39 @@ function pruneOldAutoBackups(keepCount = 12) {
 
 function handleBackupWrite(rawData, force) {
   ensureBackupDir();
+  const mode = force ? 'manual' : 'auto';
   const info = getBackupInfo();
   if (!force && info.lastBackupTs && (Date.now() - info.lastBackupTs) < WEEKLY_MS) {
-    return { saved: false, skipped: true, file: info.lastBackupFile, dir: BACKUP_DIR, ts: info.lastBackupTs };
+    return {
+      ok: true,
+      mode,
+      saved: false,
+      skipped: true,
+      file: info.lastBackupFile,
+      dir: BACKUP_DIR,
+      ts: info.lastBackupTs
+    };
   }
   const str = typeof rawData === 'string' ? rawData : JSON.stringify(rawData);
+  if (Buffer.byteLength(str, 'utf8') > MAX_BACKUP_BYTES) {
+    throw new Error('Backup payload too large (max 25 MB)');
+  }
   const parsed = JSON.parse(str);
   if (!parsed || !Array.isArray(parsed.cards)) {
     throw new Error('Invalid StudyForge backup payload (missing cards array)');
   }
+  const canonicalData = JSON.stringify(parsed);
+  const sha256 = crypto.createHash('sha256').update(canonicalData, 'utf8').digest('hex');
+  const schemaVersion = +parsed._schemaVersion || 9;
+  const createdAt = new Date().toISOString();
+  const envelope = JSON.stringify({
+    sfBackupEnvelope: 1,
+    schemaVersion,
+    createdAt,
+    cardCount: parsed.cards.length,
+    sha256,
+    data: parsed
+  });
   const now = new Date();
   const pad = n => String(n).padStart(2, '0');
   const dateStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
@@ -524,9 +941,19 @@ function handleBackupWrite(rawData, force) {
     ? `studyforge-manual-${dateStr}-${timeStr}.json`
     : `studyforge-auto-${dateStr}.json`;
   const target = path.join(BACKUP_DIR, file);
-  fs.writeFileSync(target, str, 'utf8');
+  writeFileAtomicSync(target, envelope);
   if (!force) pruneOldAutoBackups(12);
-  return { saved: true, file, dir: BACKUP_DIR, ts: Date.now() };
+  return {
+    ok: true,
+    mode,
+    saved: true,
+    skipped: false,
+    file,
+    dir: BACKUP_DIR,
+    schemaVersion,
+    sha256,
+    ts: Date.now()
+  };
 }
 
 function loadWindowState() {
@@ -553,74 +980,78 @@ function saveWindowState(win) {
       y: typeof bounds.y === 'number' ? bounds.y : undefined,
       isMaximized
     };
-    fs.mkdirSync(path.dirname(WIN_STATE_PATH), { recursive: true });
-    fs.writeFileSync(WIN_STATE_PATH, JSON.stringify(payload), 'utf8');
+    writeFileAtomicSync(WIN_STATE_PATH, JSON.stringify(payload));
   } catch (_) {}
 }
 
-function sendJson(res, status, obj) {
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-  res.end(JSON.stringify(obj));
+function assertTrustedIpcSender(event) {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    throw new Error('Untrusted IPC sender (no active window)');
+  }
+  if (!event || event.sender !== mainWindow.webContents) {
+    throw new Error('Untrusted IPC sender (webContents mismatch)');
+  }
+  const frame = event.senderFrame;
+  if (!frame || frame !== mainWindow.webContents.mainFrame) {
+    throw new Error('Untrusted IPC sender (subframe rejected)');
+  }
+  let frameOrigin = '';
+  try { frameOrigin = new URL(frame.url).origin; } catch (_) {}
+  if (!allowedOrigin || frameOrigin !== allowedOrigin) {
+    throw new Error('Untrusted IPC sender (origin mismatch)');
+  }
 }
 
-function isAuthorizedLoopback(req) {
-  const origin = String(req.headers.origin || '');
-  const referer = String(req.headers.referer || '');
-  const host = String(req.headers.host || '');
-  const tok = String(req.headers['x-sf-desktop-token'] || '');
-  if (tok !== DESKTOP_TOKEN) return false;
-  if (origin && !/^https?:\/\/127\.0\.0\.1:\d+$/.test(origin)) return false;
-  if (!origin && referer && !/^https?:\/\/127\.0\.0\.1:\d+\//.test(referer)) return false;
-  if (!/^127\.0\.0\.1:\d+$/.test(host)) return false;
+function isSafeExternalUrl(rawUrl) {
+  if (typeof rawUrl !== 'string' || !rawUrl || rawUrl.length > 2048) return false;
+  if (/[\u0000-\u001f\u007f]/.test(rawUrl)) return false;
+  let u;
+  try { u = new URL(rawUrl); } catch (_) { return false; }
+  if (u.username || u.password) return false;
+  const isLocalHttp = u.protocol === 'http:' && (u.hostname === '127.0.0.1' || u.hostname === 'localhost');
+  if (u.protocol !== 'https:' && !isLocalHttp) return false;
+  if (/[?&](redirect_uri|return_to|continue|next|callback|url|target)=(https?:|%2f%2f|https?%3a)/i.test(u.search)) {
+    return false;
+  }
   return true;
 }
 
-const DESKTOP_CSP = "default-src 'self'; script-src 'self' 'unsafe-eval' blob: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; worker-src 'self' blob:; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; frame-src 'self' https:; object-src 'none'; base-uri 'self'; frame-ancestors 'self';";
+const DESKTOP_CSP = [
+  "default-src 'self'",
+  "script-src 'self' blob: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' https://fonts.gstatic.com data:",
+  "img-src 'self' data: blob: https:",
+  "worker-src 'self' blob:",
+  "connect-src 'self' https://generativelanguage.googleapis.com https://script.google.com https://script.googleusercontent.com https://api.dictionaryapi.dev https://en.wiktionary.org https://fr.wiktionary.org https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://fonts.googleapis.com https://fonts.gstatic.com https://raw.githubusercontent.com https://*.ts.net http://127.0.0.1:11434 http://localhost:11434 http://127.0.0.1:8787 http://localhost:8787",
+  "frame-src 'self' https:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "frame-ancestors 'self'"
+].join('; ') + ';';
 
 function startLocalServer() {
   return new Promise((resolve) => {
     const srv = http.createServer((req, res) => {
-      const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
-
-      // Loopback-only desktop bridge endpoints (Origin-guarded; prefer IPC SFDesktopBridge)
-      if (urlPath === '/__desktop/status' && req.method === 'GET') {
-        if (!isAuthorizedLoopback(req)) { sendJson(res, 403, { error: 'Forbidden origin' }); return; }
-        sendJson(res, 200, getBackupInfo());
+      let urlPath = '/';
+      try {
+        urlPath = decodeURIComponent(new URL(req.url || '/', 'http://127.0.0.1').pathname);
+      } catch (_) {
+        res.writeHead(400);
+        res.end('Bad Request');
         return;
       }
 
-      if (urlPath === '/__desktop/backup' && req.method === 'POST') {
-        if (!isAuthorizedLoopback(req)) { sendJson(res, 403, { error: 'Forbidden origin' }); return; }
-        let size = 0;
-        const chunks = [];
-        let aborted = false;
-        req.on('data', chunk => {
-          size += chunk.length;
-          if (size > MAX_BACKUP_BYTES) {
-            aborted = true;
-            sendJson(res, 413, { error: 'Backup payload too large (max 25 MB)' });
-            req.destroy();
-            return;
-          }
-          chunks.push(chunk);
-        });
-        req.on('end', () => {
-          if (aborted) return;
-          try {
-            const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-            const result = handleBackupWrite(body.data, !!body.force);
-            sendJson(res, 200, result);
-          } catch (err) {
-            sendJson(res, 400, { error: err.message || 'Backup failed' });
-          }
-        });
+      if (urlPath.startsWith('/__desktop/')) {
+        res.writeHead(404);
+        res.end('Not Found');
         return;
       }
 
       const safeRel = urlPath === '/' ? 'index.html' : urlPath.replace(/^\/+/, '');
       const fullPath = path.resolve(appDir, safeRel);
 
-      if (!fullPath.startsWith(path.resolve(appDir))) {
+      if (!fullPath.startsWith(appRoot)) {
         res.writeHead(403);
         res.end('Forbidden');
         return;
@@ -637,13 +1068,18 @@ function startLocalServer() {
           'Content-Type': MIME[ext] || 'application/octet-stream',
           'Cache-Control': 'no-store',
           'X-Content-Type-Options': 'nosniff',
-          'X-Frame-Options': 'SAMEORIGIN'
+          'X-Frame-Options': 'SAMEORIGIN',
+          'Referrer-Policy': 'no-referrer'
         };
         if (ext === '.html') hdrs['Content-Security-Policy'] = DESKTOP_CSP;
         res.writeHead(200, hdrs);
         res.end(data);
       });
     });
+
+    srv.headersTimeout = 10000;
+    srv.requestTimeout = 15000;
+    srv.keepAliveTimeout = 5000;
 
     // Fixed localhost port preserves localStorage/IndexedDB across app restarts
     srv.on('error', () => srv.listen(0, '127.0.0.1', () => resolve(srv)));
@@ -654,6 +1090,14 @@ function startLocalServer() {
 function sendCmd(cmd) {
   if (!mainWindow || mainWindow.isDestroyed()) return;
   mainWindow.webContents.send('sf:cmd', cmd);
+}
+
+function emitBackupResult(targetWebContents, result) {
+  try {
+    if (targetWebContents && !targetWebContents.isDestroyed()) {
+      targetWebContents.send('sf:backup-result', result);
+    }
+  } catch (_) {}
 }
 
 function focusOrCreateAndRun(cmd) {
@@ -667,6 +1111,25 @@ function focusOrCreateAndRun(cmd) {
   mainWindow.show();
   mainWindow.focus();
   sendCmd(cmd);
+}
+
+function configureSessionPermissions() {
+  const ses = session.defaultSession;
+  if (!ses) return;
+  const isAllowedOriginUrl = raw => {
+    if (!raw || !allowedOrigin) return false;
+    try { return new URL(raw).origin === allowedOrigin; } catch (_) { return false; }
+  };
+  ses.setPermissionRequestHandler((webContents, permission, callback, details) => {
+    const reqUrl = (details && details.requestingUrl) || (webContents && webContents.getURL()) || '';
+    if (!isAllowedOriginUrl(reqUrl)) { callback(false); return; }
+    callback(ALLOWED_PERMISSIONS.has(permission));
+  });
+  ses.setPermissionCheckHandler((webContents, permission, requestingOrigin) => {
+    const reqUrl = requestingOrigin || (webContents && webContents.getURL()) || '';
+    if (!isAllowedOriginUrl(reqUrl)) return false;
+    return ALLOWED_PERMISSIONS.has(permission);
+  });
 }
 
 function buildAppMenu() {
@@ -775,6 +1238,7 @@ function buildAppMenu() {
 async function createWindow() {
   if (!server) server = await startLocalServer();
   const { port } = server.address();
+  allowedOrigin = `http://127.0.0.1:${port}`;
   const state = loadWindowState();
 
   const winOpts = {
@@ -822,8 +1286,17 @@ async function createWindow() {
   });
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:\/\//.test(url)) shell.openExternal(url);
+    if (isSafeExternalUrl(url)) shell.openExternal(url);
     return { action: 'deny' };
+  });
+
+  mainWindow.webContents.on('will-navigate', (ev, navUrl) => {
+    let navOrigin = '';
+    try { navOrigin = new URL(navUrl).origin; } catch (_) {}
+    if (navOrigin !== allowedOrigin) {
+      ev.preventDefault();
+      if (isSafeExternalUrl(navUrl)) shell.openExternal(navUrl);
+    }
   });
 
   mainWindow.webContents.once('did-finish-load', () => {
@@ -834,12 +1307,36 @@ async function createWindow() {
     }, 6 * 3600 * 1000);
   });
 
-  await mainWindow.loadURL(`http://127.0.0.1:${port}/`);
+  await mainWindow.loadURL(`${allowedOrigin}/`);
 }
 
 app.whenReady().then(() => {
-  ipcMain.handle('sf:desktop-status', () => getBackupInfo());
-  ipcMain.handle('sf:desktop-backup', (_ev, { data, force }) => handleBackupWrite(data, !!force));
+  configureSessionPermissions();
+  ipcMain.handle('sf:desktop-status', (event) => {
+    assertTrustedIpcSender(event);
+    return getBackupInfo();
+  });
+  ipcMain.handle('sf:desktop-backup', (event, payload) => {
+    assertTrustedIpcSender(event);
+    const data = payload && payload.data;
+    const force = !!(payload && payload.force);
+    let result;
+    try {
+      result = handleBackupWrite(data, force);
+    } catch (err) {
+      logCrash('desktop-backup-failed', err);
+      result = {
+        ok: false,
+        mode: force ? 'manual' : 'auto',
+        saved: false,
+        skipped: false,
+        error: (err && err.message) || 'Backup failed',
+        ts: Date.now()
+      };
+    }
+    emitBackupResult(event.sender, result);
+    return result;
+  });
   buildAppMenu();
   createWindow();
 
@@ -893,6 +1390,7 @@ app.on('window-all-closed', () => {
       "preload.js",
       "package.json",
       "icon.icns",
+      "entitlements.mac.plist",
       {
         "from": "..",
         "to": "app",
@@ -918,7 +1416,14 @@ app.on('window-all-closed', () => {
       "icon": "icon.icns",
       "target": ["dmg", "zip"],
       "darkModeSupport": true,
-      "hardenedRuntime": true
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false,
+      "entitlements": "entitlements.mac.plist",
+      "entitlementsInherit": "entitlements.mac.plist",
+      "extendInfo": {
+        "NSCameraUsageDescription": "StudyForge uses the camera locally for optional OSCE lab kinetic practice snapshots.",
+        "NSMicrophoneUsageDescription": "StudyForge uses the microphone locally for Speak & Read Coach and OSCE lab talk-through practice."
+      }
     },
     "win": {
       "target": ["nsis"]
@@ -941,17 +1446,21 @@ contextBridge.exposeInMainWorld('SFDesktopBridge', {
   onCommand: fn => {
     if (typeof fn !== 'function') return;
     ipcRenderer.on('sf:cmd', (_ev, cmd) => fn(cmd));
+  },
+  onBackupResult: fn => {
+    if (typeof fn !== 'function') return;
+    ipcRenderer.on('sf:backup-result', (_ev, res) => fn(res));
   }
 });
 
 
 ===== desktop/README-MAC.md =====
-# StudyForge v8 — MacBook App Setup
+# StudyForge v9 — MacBook App Setup & Release Signing
 
-StudyForge stays **100% browser-accessible**, while running primarily as a standalone app on your MacBook so **Camera, Microphone, Web Crypto (PIN & `.sfenc` encryption), and offline Service Worker caching** all work without `file://` restrictions.
+StudyForge v9 (`9.0.0`) stays **100% browser-accessible**, while running primarily as a standalone app on your MacBook so **Camera, Microphone, Web Crypto (PIN & `.sfenc` encryption), and offline Service Worker caching** all work without `file://` restrictions.
 
 ## Option 1 — Fastest: Safari "Add to Dock" (macOS Sonoma+)
-1. Run `python3 -m http.server 4173 --bind 127.0.0.1` in the `studyforge-v8-modular` folder (or host on your private GitHub Pages/HTTPS URL).
+1. Run `python3 -m http.server 4173 --bind 127.0.0.1` in the `studyforge-v8-modular` folder (or host on your private Linux VPS / HTTPS URL).
 2. Open it in **Safari**.
 3. Click **File → Add to Dock…** and name it **StudyForge**.
 4. You now have a real Dock icon (`icons/icon-192.png` / `icon-512.png`) and standalone app window.
@@ -964,57 +1473,101 @@ StudyForge stays **100% browser-accessible**, while running primarily as a stand
    chmod +x desktop/Start-StudyForge-Mac.command
    ```
 2. Double-click `desktop/Start-StudyForge-Mac.command` anytime.
-3. It starts the local server on `127.0.0.1:4173` (preserving your `localStorage` & `IndexedDB`) and opens StudyForge in a clean, chromeless app window.
+3. It checks `/manifest.webmanifest` before reusing port `4173` (refusing to hijack an unrelated server), rotates logs at 1 MB under `~/Library/Logs/StudyForge/server.log`, binds strictly to `127.0.0.1:4173`, and opens StudyForge in a chromeless app window.
 
-## Option 3 — Native macOS `.app` / `.dmg` (Electron)
-If you want a standalone `.dmg` you can drag into `/Applications` (with **no manual server**):
+## Option 3 — Native macOS `.app` / `.dmg` (Electron 9.0.0)
+To build a standalone `.dmg` you can drag into `/Applications`:
 ```bash
 cd desktop
 npm install
 npm run dist:mac
 ```
-The built app lands in `desktop/dist/` using `desktop/icon.icns`. Inside Electron, `main.js` automatically provides:
-- Internal `127.0.0.1:4173` server so storage stays consistent and all browser APIs (Mic, Camera, Crypto, Service Worker) work natively.
-- Standard macOS app menu (`StudyForge`, `Edit`, `Go`, `View`, `Window`).
-- Window size & position persistence across launches.
-- Global Quick-Capture shortcut (`⌘⇧F` / `Ctrl+Shift+F`) from anywhere on your Mac.
-- Automatic weekly JSON backups saved to `~/Documents/StudyForge Backups/` (plus manual `⌘⇧B`).
+The built app lands in `desktop/dist/` using `desktop/icon.icns` and `desktop/entitlements.mac.plist`. Inside Electron, `main.js` provides:
+- Internal loopback-only `127.0.0.1:4173` server with strict `path.sep`-guarded static serving, no wildcard CORS, tightened `Content-Security-Policy` (no `'unsafe-eval'`), and explicit session permission gating (camera/mic/fullscreen only).
+- Hardened IPC (`contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, strict `event.senderFrame` origin validation — no loopback HTTP admin routes).
+- Safe external-link handling (`setWindowOpenHandler` + `will-navigate` guards blocking suspicious auth/redirect patterns).
+- Atomic weekly JSON auto-backups saved to `~/Documents/StudyForge Backups/` (`.tmp` + `fsync` + `rename`) wrapped in a SHA-256 integrity envelope (`sfBackupEnvelope: 1`, `schemaVersion: 9`), plus live `sf:backup-result` status notifications (`saved` / `skipped` / `failed`).
+- Global Quick-Capture shortcut (`⌘⇧F` / `Ctrl+Shift+F`) and manual backup (`⌘⇧B` / `Ctrl+Shift+B`).
+
+### Signed & Notarized macOS Releases
+`desktop/package.json` ships with `hardenedRuntime: true`, `entitlements.mac.plist`, and camera/mic `extendInfo` descriptions. To produce Apple-notarized `.dmg` / `.zip` builds in CI (`.github/workflows/release.yml`), configure these GitHub Actions secrets:
+- `CSC_LINK` (base64 `.p12` Developer ID Application certificate)
+- `CSC_KEY_PASSWORD` (certificate password)
+- `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` (for `notarytool` notarization)
 
 ## Local Private AI (Ollama)
 To run Live Chat Journal, flashcards, and recaps 100% locally on your MacBook:
 ```bash
-OLLAMA_ORIGINS="*" ollama serve
+OLLAMA_ORIGINS="http://127.0.0.1:4173" ollama serve
 ```
 Then open **Settings → AI & Voice**, switch Provider to **Ollama**, and verify `http://127.0.0.1:11434` and your model name (e.g. `llama3.2`).
 
 ## Keyboard Shortcuts
-- `⌘K` / `Ctrl+K` — Command Palette (jump to any view, deck, course, book, lab, or action)
+- `⌘K` / `Ctrl+K` — Command Palette (jump to any view, deck, class, book, lab, or action)
 - `⌘⇧F` / `Ctrl+Shift+F` — Quick Capture (Matrix Task, Flashcard, or Journal Note)
 - `Space` — Flip flashcard / speak Word Drill word
 - `1`–`4` — Rate Again / Hard / Good / Easy
 - `←` / `→`, `F`, `Esc` — Reader navigation, full screen, and panel close
 
-> **Tip:** Moving data between the browser and the app? Use **Settings → Sync & Backup → Download JSON / `.sfenc` → Restore File**, or connect your personal Google Drive Cloud Sync.
+> **Tip:** Moving data between the browser and the app? Use **Settings → Sync & Backup → Download JSON / `.sfenc` → Restore File** (supports both plain JSON and SHA-256 desktop backup envelopes), or connect your personal Google Drive Cloud Sync.
 
 
 ===== desktop/Start-StudyForge-Mac.command =====
 #!/bin/bash
-# StudyForge v8 — Zero-Install MacBook App Mode Launcher
-# Starts a local HTTP server (for camera, mic, crypto & offline cache) and opens in app mode.
+# StudyForge v9 — Zero-Install MacBook App Mode Launcher
+# Starts a loopback-only HTTP server (for camera, mic, crypto & offline cache) and opens in app mode.
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 APP_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 PORT=4173
 URL="http://127.0.0.1:$PORT/"
+LOG_DIR="$HOME/Library/Logs/StudyForge"
+LOG_FILE="$LOG_DIR/server.log"
+MAX_LOG_BYTES=1048576
 
-# Check if already running on port
-if ! lsof -iTCP:$PORT -sTCP:LISTEN -t >/dev/null 2>&1; then
-  cd "$APP_DIR" || exit 1
-  nohup python3 -m http.server $PORT --bind 127.0.0.1 >/tmp/studyforge-server.log 2>&1 &
-  sleep 0.6
+mkdir -p "$LOG_DIR"
+chmod 700 "$LOG_DIR" 2>/dev/null || true
+rm -f /tmp/studyforge-server.log 2>/dev/null || true
+
+# Rotate server.log once it exceeds 1 MB (keep at most 1 backup)
+if [ -f "$LOG_FILE" ]; then
+  LOG_SIZE=$(wc -c < "$LOG_FILE" 2>/dev/null | tr -d ' ')
+  if [ "${LOG_SIZE:-0}" -gt "$MAX_LOG_BYTES" ]; then
+    mv -f "$LOG_FILE" "$LOG_FILE.1"
+  fi
 fi
 
-# Prefer standalone app window via Chrome/Brave/Arc/Edge, fall back to default browser
+is_studyforge_up() {
+  curl -fsS --max-time 2 "${URL}manifest.webmanifest" 2>/dev/null | grep -Eqi '"name"[[:space:]]*:[[:space:]]*"Study ?Forge'
+}
+
+if lsof -iTCP:$PORT -sTCP:LISTEN -t >/dev/null 2>&1; then
+  if ! is_studyforge_up; then
+    MSG="Port $PORT is already used by another app (not StudyForge). Stop it and retry."
+    echo "$MSG" >&2
+    osascript -e "display dialog \"$MSG\" buttons {\"OK\"} default button \"OK\" with icon caution" >/dev/null 2>&1 || true
+    exit 1
+  fi
+else
+  cd "$APP_DIR" || exit 1
+  nohup python3 -m http.server "$PORT" --bind 127.0.0.1 >>"$LOG_FILE" 2>&1 &
+  STARTED=0
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    if is_studyforge_up; then
+      STARTED=1
+      break
+    fi
+    sleep 0.25
+  done
+  if [ "$STARTED" -ne 1 ]; then
+    MSG="StudyForge server failed to respond on $URL. Check $LOG_FILE."
+    echo "$MSG" >&2
+    osascript -e "display dialog \"$MSG\" buttons {\"OK\"} default button \"OK\" with icon caution" >/dev/null 2>&1 || true
+    exit 1
+  fi
+fi
+
+# Prefer standalone app window via Chrome/Brave/Edge, fall back to default browser
 if [ -d "/Applications/Google Chrome.app" ]; then
   open -na "Google Chrome" --args --app="$URL"
 elif [ -d "/Applications/Brave Browser.app" ]; then
@@ -1027,10 +1580,16 @@ fi
 
 
 ===== desktop/Start-StudyForge-Windows.ps1 =====
+param(
+  [switch]$Lan,
+  [int]$Port = 4173
+)
+
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$port = 4173
-$localUrl = "http://127.0.0.1:$port/"
+$rootFull = [System.IO.Path]::GetFullPath($root).TrimEnd('\', '/')
+$rootPrefix = $rootFull + [System.IO.Path]::DirectorySeparatorChar
+$localUrl = "http://127.0.0.1:$Port/"
 
 function Get-LanIPv4 {
   try {
@@ -1060,6 +1619,17 @@ function Test-PortOpen([string]$hostName, [int]$p) {
   }
 }
 
+function Test-StudyForgeHealth([int]$p) {
+  try {
+    $resp = Invoke-WebRequest -Uri "http://127.0.0.1:$p/manifest.webmanifest" -UseBasicParsing -TimeoutSec 2
+    if ($resp.StatusCode -ne 200) { return $false }
+    $body = if ($resp.Content -is [byte[]]) { [System.Text.Encoding]::UTF8.GetString($resp.Content) } else { [string]$resp.Content }
+    return ($body -match 'Study\s?Forge')
+  } catch {
+    return $false
+  }
+}
+
 function Open-StudyForgeBrowser([string]$targetUrl) {
   $chromePaths = @(
     "$env:ProgramFiles\Google\Chrome\Application\chrome.exe",
@@ -1076,11 +1646,16 @@ function Open-StudyForgeBrowser([string]$targetUrl) {
 }
 
 $lanIp = Get-LanIPv4
-if (Test-PortOpen '127.0.0.1' $port) {
-  Write-Host "StudyForge server is already running at $localUrl"
-  if ($lanIp) { Write-Host "iPad (same Wi-Fi): http://${lanIp}:$port/" }
-  Open-StudyForgeBrowser $localUrl
-  exit 0
+if (Test-PortOpen '127.0.0.1' $Port) {
+  if (Test-StudyForgeHealth $Port) {
+    Write-Host "StudyForge server is already running and healthy at $localUrl"
+    if ($Lan -and $lanIp) { Write-Host "LAN hint: http://${lanIp}:$Port/ (only reachable if existing server was started with -Lan)" }
+    Open-StudyForgeBrowser $localUrl
+    exit 0
+  } else {
+    Write-Error "Port $Port is already occupied by another process (not StudyForge). Stop it or re-run with -Port <other>."
+    exit 1
+  }
 }
 
 $mime = @{
@@ -1092,28 +1667,27 @@ $mime = @{
   '.svg' = 'image/svg+xml'
   '.png' = 'image/png'
   '.jpg' = 'image/jpeg'
+  '.jpeg' = 'image/jpeg'
   '.ico' = 'image/x-icon'
   '.icns' = 'image/icns'
   '.woff2' = 'font/woff2'
+  '.glb' = 'model/gltf-binary'
+  '.gltf' = 'model/gltf+json'
 }
 
-$listener = $null
-$boundAll = $false
-try {
-  $listener = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Any, $port)
-  $listener.Start()
-  $boundAll = $true
-} catch {
-  $listener = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Loopback, $port)
-  $listener.Start()
-}
+$csp = "default-src 'self'; script-src 'self' blob: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; worker-src 'self' blob:; connect-src 'self' https://generativelanguage.googleapis.com https://script.google.com https://script.googleusercontent.com https://api.dictionaryapi.dev https://en.wiktionary.org https://fr.wiktionary.org https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://fonts.googleapis.com https://fonts.gstatic.com https://raw.githubusercontent.com https://*.ts.net http://127.0.0.1:11434 http://localhost:11434 http://127.0.0.1:8787 http://localhost:8787; frame-src 'self' https:; object-src 'none'; base-uri 'self'; frame-ancestors 'self';"
 
-Write-Host "StudyForge v8 serving:"
-Write-Host "  Laptop: $localUrl"
-if ($boundAll -and $lanIp) {
-  Write-Host "  iPad (same Wi-Fi): http://${lanIp}:$port/"
+$bindAddr = if ($Lan) { [System.Net.IPAddress]::Any } else { [System.Net.IPAddress]::Loopback }
+$listener = New-Object System.Net.Sockets.TcpListener($bindAddr, $Port)
+$listener.Start()
+
+Write-Host "StudyForge v9 serving:"
+Write-Host "  Local: $localUrl"
+if ($Lan -and $lanIp) {
+  Write-Host "  LAN (-Lan enabled, same Wi-Fi): http://${lanIp}:$Port/"
+  Write-Host "  Security note: No wildcard CORS header is sent; stop when finished."
 } else {
-  Write-Host "  Note: Bound to localhost only (run or check firewall for LAN iPad access)."
+  Write-Host "  Mode: Loopback-only (pass -Lan explicitly for same-Wi-Fi iPad access)."
 }
 Write-Host "Keep this window open while using StudyForge. Press Ctrl+C to stop."
 
@@ -1130,7 +1704,6 @@ try {
       $reader = New-Object System.IO.StreamReader($stream, $ascii, $false, 4096, $true)
       $reqLine = $reader.ReadLine()
       if (-not $reqLine) { $client.Close(); continue }
-      # Drain remaining request headers
       while ($true) {
         $hline = $reader.ReadLine()
         if ([string]::IsNullOrEmpty($hline)) { break }
@@ -1141,21 +1714,23 @@ try {
       $pathOnly = ($rawPath -split '\?')[0]
       $rel = [Uri]::UnescapeDataString($pathOnly).TrimStart('/')
       if (-not $rel) { $rel = 'index.html' }
-      $full = [System.IO.Path]::GetFullPath((Join-Path $root ($rel -replace '/', '\')))
+      $full = [System.IO.Path]::GetFullPath((Join-Path $rootFull ($rel -replace '/', '\')))
 
-      if (-not $full.StartsWith($root, [System.StringComparison]::OrdinalIgnoreCase) -or -not (Test-Path $full -PathType Leaf)) {
-        $body = $ascii.GetBytes('Not Found')
-        $hdr = $ascii.GetBytes("HTTP/1.1 404 Not Found`r`nContent-Type: text/plain`r`nContent-Length: $($body.Length)`r`nConnection: close`r`n`r`n")
+      if (-not $full.StartsWith($rootPrefix, [System.StringComparison]::OrdinalIgnoreCase) -or -not (Test-Path $full -PathType Leaf)) {
+        $statusLine = if (-not $full.StartsWith($rootPrefix, [System.StringComparison]::OrdinalIgnoreCase)) { '403 Forbidden' } else { '404 Not Found' }
+        $body = $ascii.GetBytes($statusLine)
+        $hdr = $ascii.GetBytes("HTTP/1.1 $statusLine`r`nContent-Type: text/plain`r`nContent-Length: $($body.Length)`r`nConnection: close`r`n`r`n")
         $stream.Write($hdr, 0, $hdr.Length)
         if ($method -ne 'HEAD') { $stream.Write($body, 0, $body.Length) }
         $client.Close()
         continue
       }
 
-      $ext = [System.IO.Path]::GetExtension($full).ToLower()
+      $ext = [System.IO.Path]::GetExtension($full).ToLowerInvariant()
       $ctype = if ($mime.ContainsKey($ext)) { $mime[$ext] } else { 'application/octet-stream' }
       $bytes = [System.IO.File]::ReadAllBytes($full)
-      $hdrText = "HTTP/1.1 200 OK`r`nContent-Type: $ctype`r`nContent-Length: $($bytes.Length)`r`nCache-Control: no-store`r`nAccess-Control-Allow-Origin: *`r`nConnection: close`r`n`r`n"
+      $extraCsp = if ($ext -eq '.html') { "Content-Security-Policy: $csp`r`n" } else { '' }
+      $hdrText = "HTTP/1.1 200 OK`r`nContent-Type: $ctype`r`nContent-Length: $($bytes.Length)`r`nCache-Control: no-store`r`nX-Content-Type-Options: nosniff`r`nX-Frame-Options: SAMEORIGIN`r`nReferrer-Policy: no-referrer`r`n$extraCsp" + "Connection: close`r`n`r`n"
       $hdr = $ascii.GetBytes($hdrText)
       $stream.Write($hdr, 0, $hdr.Length)
       if ($method -ne 'HEAD') { $stream.Write($bytes, 0, $bytes.Length) }
@@ -1311,7 +1886,7 @@ Your iPad / iPhone / MacBook (Tailscale VPN)
 - `Caddyfile`: Serves static files (including `model/gltf-binary` `.glb` organs) and reverse-proxies `/ibkr/*` to `127.0.0.1:8787`.
 - `studyforge-relay.service`: Hardened `systemd` unit (`ProtectSystem=strict`, `NoNewPrivileges=true`) running `desktop/ibkr-relay-template.mjs`.
 - `studyforge-sync.service` & `studyforge-sync.timer`: Auto-pulls updates from your private/public GitHub repo every 5 minutes.
-- `relay.env.example`: Secret template copied to `/etc/studyforge/relay.env` (`chmod 640`, never committed to Git).
+- `relay.env.example`: Secret template copied to `/etc/studyforge/relay.env` (`chmod 640`, never committed to Git). Includes `MAX_ORDER_CAD`, rolling 24h `MAX_DAILY_CAD`, persistent `RELAY_STATE_FILE` (`/var/lib/studyforge/relay-state.json`), and redaction-safe JSONL `RELAY_AUDIT_LOG` (`/var/log/studyforge/ibkr-audit.jsonl`, enforced outside `/var/www`).
 
 ---
 
@@ -1329,12 +1904,15 @@ Your iPad / iPhone / MacBook (Tailscale VPN)
 ===== desktop/vps/relay.env.example =====
 PORT=8787
 RELAY_HMAC_SECRET=REPLACE_WITH_64_CHAR_HEX_FROM_OPENSSL_RAND_HEX_32
-APPS_SCRIPT_STATUS_URL=https://script.google.com/macros/s/REPLACE_WITH_DEPLOYMENT_ID/exec
+APPS_SCRIPT_STATUS_URL=https://script.google.com/macros/s/REPLACE_WITH_DEPLOYMENT_ID/exec?mode=status
 HOST_KILL_FILE=/etc/studyforge/HOST_KILL_SWITCH
 IBKR_GATEWAY_URL=https://127.0.0.1:5000/v1/api
 IBKR_ACCOUNT_ID=DU0000000
 MAX_ORDER_CAD=500
+MAX_DAILY_CAD=1000
 ALLOWED_TICKERS=XEQT,VOO,CBIL,USD.CAD
+RELAY_STATE_FILE=/var/lib/studyforge/relay-state.json
+RELAY_AUDIT_LOG=/var/log/studyforge/ibkr-audit.jsonl
 
 
 ===== desktop/vps/studyforge-relay.service =====
@@ -1355,6 +1933,10 @@ RestartSec=5
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
+StateDirectory=studyforge
+StateDirectoryMode=0750
+LogsDirectory=studyforge
+LogsDirectoryMode=0750
 ReadOnlyPaths=/etc/studyforge /opt/studyforge
 PrivateTmp=true
 MemoryMax=256M
@@ -5959,8 +6541,8 @@ function renderSettings(v){
     </div>`;
   }else if(activeTab==='sync'){
     const backupText=dk&&dk.desktop
-      ?`Folder: ${dk.backupDir}${dk.lastBackupFile?' · Last: '+dk.lastBackupFile:''}`
-      :'Available automatically inside the StudyForge Mac Desktop app.';
+      ?`Folder: ${dk.backupDir}${dk.lastBackupFile?' · Last: '+dk.lastBackupFile:''}${dk.lastStatus?' · Status: '+dk.lastStatus.toUpperCase()+(dk.lastSha256?' ('+dk.lastSha256.slice(0,10)+'…)':dk.lastError?' ('+dk.lastError+')':''):''}`
+      :'Available automatically inside the StudyForge Desktop app.';
     body=`<div class="grid-2">
       <div class="c">
         <h2>Security &amp; Backups</h2>
@@ -8457,10 +9039,22 @@ document.addEventListener('change',async e=>{
     const raw=await e.target.files[0].text();
     try{
       const txt=raw.includes('"sfenc"')?await decryptBackup(raw,val('encPass')):raw;
-      const o=JSON.parse(txt);if(!Array.isArray(o.cards))throw 0;
+      let o=JSON.parse(txt);
+      let verifiedMsg='';
+      if(o&&o.sfBackupEnvelope===1&&o.data){
+        if(o.sha256&&crypto&&crypto.subtle){
+          const canon=JSON.stringify(o.data);
+          const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(canon));
+          const hex=[...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
+          if(hex!==String(o.sha256).toLowerCase())throw new Error('Integrity checksum mismatch');
+          verifiedMsg=' (SHA-256 verified)';
+        }
+        o=o.data;
+      }
+      if(!o||!Array.isArray(o.cards))throw new Error('Invalid backup structure');
       S=o;normState();await persistHeavyToIdb();save();render();
-      if($('bkMsg'))$('bkMsg').innerHTML='<div class="notice ok">Backup restored!</div>';
-    }catch(x){if($('bkMsg'))$('bkMsg').innerHTML='<div class="notice err">Restore failed. Check password if encrypted.</div>'}
+      if($('bkMsg'))$('bkMsg').innerHTML='<div class="notice ok">Backup restored!'+verifiedMsg+'</div>';
+    }catch(x){if($('bkMsg'))$('bkMsg').innerHTML='<div class="notice err">Restore failed: '+esc((x&&x.message)||'Check password if encrypted.')+'</div>'}
   }
 });
 
@@ -8710,29 +9304,55 @@ async function sync(manual){
 
 // ---- Desktop Electron Auto-Backup Bridge (Typed IPC via preload.js) ----
 window.SFDesktopStatus=null;
+let _sfAutoSkipNotified=false;
+function applyDesktopBackupResult(j,fromEvent){
+  if(!j||typeof j!=='object')return;
+  if(!window.SFDesktopStatus)window.SFDesktopStatus={desktop:true};
+  window.SFDesktopStatus.lastMode=j.mode||'auto';
+  window.SFDesktopStatus.lastStatus=!j.ok&&j.ok!==undefined?'failed':j.saved?'saved':j.skipped?'skipped':'unknown';
+  window.SFDesktopStatus.lastError=j.error||'';
+  if(j.file)window.SFDesktopStatus.lastBackupFile=j.file;
+  if(j.ts)window.SFDesktopStatus.lastBackupTs=j.ts;
+  if(j.sha256)window.SFDesktopStatus.lastSha256=j.sha256;
+  if(j.dir)window.SFDesktopStatus.backupDir=j.dir;
+  if(window.SFBus)window.SFBus.emit('desktop:backup-result',j);
+  if(j.ok===false){
+    toast('Desktop backup failed: '+(j.error||'Unknown error'));
+  }else if(j.saved){
+    toast((j.mode==='auto'?'Weekly auto-backup saved: ':'Saved backup: ')+(j.file||''));
+  }else if(j.skipped&&(j.mode==='manual'||!_sfAutoSkipNotified)){
+    if(j.mode!=='manual')_sfAutoSkipNotified=true;
+    toast('Weekly auto-backup skipped (recent backup: '+(j.file||'up to date')+')');
+  }
+  if(!fromEvent||j.ok===false||j.saved||j.skipped){
+    if(sec==='settings'&&typeof renderBg==='function')renderBg();
+  }
+}
 window.SFDesktopBackup=async function(force=false){
   if(!window.SFDesktopBridge||!window.SFDesktopBridge.isDesktop)return null;
   try{
     const j=await window.SFDesktopBridge.writeBackup(JSON.stringify(S),!!force);
     if(!j)return null;
-    if(window.SFDesktopStatus&&j.file){
-      window.SFDesktopStatus.lastBackupFile=j.file;
-      window.SFDesktopStatus.lastBackupTs=j.ts||Date.now();
-    }
-    if(force&&j.saved){
-      toast('Saved backup: '+j.file);
-      if(sec==='settings'&&typeof renderBg==='function')renderBg();
+    if(typeof window.SFDesktopBridge.onBackupResult!=='function'){
+      applyDesktopBackupResult(j,false);
     }
     return j;
-  }catch(_){return null}
+  }catch(err){
+    const fail={ok:false,mode:force?'manual':'auto',saved:false,skipped:false,error:(err&&err.message)||'IPC error',ts:Date.now()};
+    applyDesktopBackupResult(fail,false);
+    return fail;
+  }
 };
 if(window.SFDesktopBridge&&window.SFDesktopBridge.isDesktop){
   window.SFDesktopBridge.getStatus().then(st=>{
     if(st&&st.desktop){
-      window.SFDesktopStatus=st;
+      window.SFDesktopStatus=Object.assign(window.SFDesktopStatus||{},st);
       if(sec==='settings'&&typeof renderBg==='function')renderBg();
     }
   }).catch(()=>{});
+  if(typeof window.SFDesktopBridge.onBackupResult==='function'){
+    window.SFDesktopBridge.onBackupResult(res=>applyDesktopBackupResult(res,true));
+  }
   if(typeof window.SFDesktopBridge.onCommand==='function'){
     window.SFDesktopBridge.onCommand(cmd=>{
       if(cmd==='backup:now')window.SFDesktopBackup(true);
@@ -10567,15 +11187,15 @@ ${tk === 'code'
     return { ok: results.every(r => r.pass), results, logs };
   }
 
-  // Isolated ephemeral Web Worker sandbox (1500ms timeout, zero access to window/DOM/localStorage/IndexedDB/S)
+  // Isolated ephemeral Web Worker sandbox (zero eval / zero new Function, 1500ms timeout, zero access to window/DOM/localStorage/IndexedDB/S)
   function runCodeTestsIsolated(prob, codeStr, timeoutMs = 1500) {
+    const tests = Array.isArray(prob.tests) ? prob.tests : [];
+    const fnName = String(prob.fnName || '');
+    if (!/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(fnName) || !tests.length) {
+      return Promise.resolve({ ok: false, isolated: true, results: [{ name: 'Suite check', pass: false, detail: 'Missing or invalid test suite.' }], logs: [] });
+    }
     if (typeof Worker !== 'function' || typeof Blob !== 'function' || !URL.createObjectURL) {
       return Promise.resolve(Object.assign(runCodeTests(prob, codeStr), { isolated: false }));
-    }
-    const tests = Array.isArray(prob.tests) ? prob.tests : [];
-    const fnName = prob.fnName;
-    if (!fnName || !tests.length) {
-      return Promise.resolve({ ok: false, isolated: true, results: [{ name: 'Suite check', pass: false, detail: 'Missing test suite.' }], logs: [] });
     }
     const workerSrc = `
       function deepEqual(a, b) {
@@ -10588,21 +11208,21 @@ ${tk === 'code'
         return a === b;
       }
       self.onmessage = function(ev) {
-        const { codeStr, fnName, tests } = ev.data || {};
+        const { codeBlobUrl, fnName, tests } = ev.data || {};
         const logs = [];
-        const mockConsole = {
+        self.__sfMockConsole = {
           log: (...args) => { if (logs.length < 25) logs.push(args.map(x => typeof x === 'object' ? JSON.stringify(x) : String(x)).join(' ')); },
           warn: (...args) => { if (logs.length < 25) logs.push(args.map(String).join(' ')); },
           error: (...args) => { if (logs.length < 25) logs.push('ERROR: ' + args.map(String).join(' ')); }
         };
-        let fn = null;
+        self.__sfUserFn = null;
         try {
-          const factory = new Function('console', codeStr + '\\n;return (typeof ' + fnName + ' === "function") ? ' + fnName + ' : null;');
-          fn = factory(mockConsole);
+          importScripts(codeBlobUrl);
         } catch (e) {
           self.postMessage({ ok: false, results: [{ name: 'Syntax / Load Error', pass: false, detail: e.message || String(e) }], logs });
           return;
         }
+        const fn = self.__sfUserFn;
         if (typeof fn !== 'function') {
           self.postMessage({ ok: false, results: [{ name: 'Function Missing', pass: false, detail: 'Expected function ' + fnName }], logs });
           return;
@@ -10620,15 +11240,18 @@ ${tk === 'code'
         self.postMessage({ ok: results.every(r => r.pass), results, logs });
       };
     `;
+    const userCodeSrc = `(function(console){\n${String(codeStr || '')}\n;self.__sfUserFn = (typeof ${fnName} === "function") ? ${fnName} : null;\n})(self.__sfMockConsole);`;
     return new Promise(resolve => {
-      let url = '', w = null, done = false;
+      let url = '', codeBlobUrl = '', w = null, done = false;
       const cleanup = () => {
         if (w) { try { w.terminate(); } catch (_) {} w = null; }
         if (url) { try { URL.revokeObjectURL(url); } catch (_) {} url = ''; }
+        if (codeBlobUrl) { try { URL.revokeObjectURL(codeBlobUrl); } catch (_) {} codeBlobUrl = ''; }
       };
       let timer = null;
       try {
         url = URL.createObjectURL(new Blob([workerSrc], { type: 'application/javascript' }));
+        codeBlobUrl = URL.createObjectURL(new Blob([userCodeSrc], { type: 'application/javascript' }));
         w = new Worker(url);
       } catch (_) {
         cleanup();
@@ -10650,7 +11273,7 @@ ${tk === 'code'
         done = true; clearTimeout(timer); cleanup();
         resolve({ ok: false, isolated: true, results: [{ name: 'Worker Error', pass: false, detail: (ev && ev.message) || 'Execution error' }], logs: [] });
       };
-      w.postMessage({ codeStr, fnName, tests });
+      w.postMessage({ codeBlobUrl, fnName, tests });
     });
   }
 
@@ -12101,17 +12724,12 @@ window.SFSecurity = (() => {
   }
 
   function getAppsScriptKillSwitchSnippet() {
-    return `// Paste into Google Apps Script (Code.gs) — Script Properties required:
-// SF_TOKEN, SF_PANIC_KEY, SF_KILL_SWITCH ("0"|"1"), SF_FULL_FREEZE ("0"|"1"), SF_REVOKED_DEVICES ("dev_a,dev_b")
-function doGet(e) {
-  var p = PropertiesService.getScriptProperties();
-  if (e && e.parameter && e.parameter.panic && e.parameter.panic === p.getProperty('SF_PANIC_KEY')) {
-    p.setProperty('SF_KILL_SWITCH', '1');
-    p.setProperty('SF_FULL_FREEZE', '1');
-    return ContentService.createTextOutput(JSON.stringify({ ok: true, killSwitch: true, fullFreeze: true, ts: new Date().toISOString() })).setMimeType(ContentService.MimeType.JSON);
-  }
-  return ContentService.createTextOutput(JSON.stringify({ ok: true, killSwitch: p.getProperty('SF_KILL_SWITCH') === '1', fullFreeze: p.getProperty('SF_FULL_FREEZE') === '1' })).setMimeType(ContentService.MimeType.JSON);
-}`;
+    return `// Paste desktop/apps-script-killswitch.gs into Google Apps Script (Code.gs)
+// Required Script Properties: SF_TOKEN, SF_PANIC_KEY, optional SF_UNFREEZE_KEY
+// Status poll URL: https://script.google.com/macros/s/<ID>/exec?mode=status
+// Panic URL:       https://script.google.com/macros/s/<ID>/exec?mode=panic&panic=<SF_PANIC_KEY>&revoke=<DEV_ID>&actor=phone
+// Uses LockService.getScriptLock(), constant-time HMAC equality, normalized UPPERCASE SF_REVOKED_DEVICES,
+// and redacted SF_LAST_PANIC_AT / SF_PANIC_ACTOR audit properties.`;
   }
 
   async function sha256Hex(str) {
@@ -14152,7 +14770,7 @@ window.sfV8EnsureNightlyMatrix = () => {
 
 
 ===== README.md =====
-# StudyForge v8 — Modular App Build
+# StudyForge v9 — Modular App Build (Desktop 9.0.0)
 
 An offline-first, connected study, reading, journaling, and decision matrix workspace built to run **primarily as an app** (MacBook standalone PWA / Electron `.dmg` / iPad Home Screen) while remaining **fully accessible in any browser**.
 
@@ -14176,7 +14794,7 @@ An offline-first, connected study, reading, journaling, and decision matrix work
 - `js/08a-events.js` — Declarative `ACTIONS` map delegation, closed-loop Reading → Cards/Lab generator, full `SFBus` mutator wiring, pointer/keyboard handlers.
 - `js/08b-sync-boot.js` — `SFHub` Cloud Sync, Electron weekly auto-backup bridge, PWA install / SW registration, IndexedDB hydration, and boot.
 - `js/09-palette-shortcuts.js` — `⌘K` / `Ctrl+K` Command Palette, `⌘⇧F` / `Ctrl+Shift+F` Quick Capture modal, and flashcard/word-drill shortcuts (`Space`, `1–4`).
-- `desktop/` — MacBook app launcher (`Start-StudyForge-Mac.command`), `.icns` icon bundle (`desktop/icon.icns`), and Electron `.dmg` wrapper (`package.json`, `main.js`, `README-MAC.md`).
+- `desktop/` — Hardened OS launchers (`Start-StudyForge-Mac.command`, `Start-StudyForge-Windows.ps1` loopback-by-default with `-Lan` opt-in), Electron `9.0.0` wrapper (`package.json`, `main.js`, `preload.js`, `entitlements.mac.plist`, `README-MAC.md`), Apps Script Kill Switch (`apps-script-killswitch.gs`), IBKR VPS Relay (`ibkr-relay-template.mjs`), and Linux VPS scripts (`vps/`).
 
 ## Running Locally
 
@@ -14214,7 +14832,7 @@ Open `http://127.0.0.1:4173` — or see [desktop/README-MAC.md](desktop/README-M
 
 ===== Start-StudyForge-Windows.bat =====
 @echo off
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0desktop\Start-StudyForge-Windows.ps1"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0desktop\Start-StudyForge-Windows.ps1" %*
 
 
 ===== styles/reader.css =====
@@ -15330,7 +15948,7 @@ input[type="date"], input[type="time"], input[type="number"]{
 
 ===== sw.js =====
 /* StudyForge v8 Offline-First App Shell + CDN Runtime/Pre-Warm Cache Service Worker */
-const SHELL_CACHE = 'studyforge-v8-shell-v24';
+const SHELL_CACHE = 'studyforge-v8-shell-v25';
 const CDN_CACHE = 'studyforge-v8-cdn-v1';
 const APP_SHELL = [
   './',

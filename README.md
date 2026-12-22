@@ -1,4 +1,4 @@
-# StudyForge v8 — Modular App Build
+# StudyForge v9 — Modular App Build (Desktop 9.0.0)
 
 An offline-first, connected study, reading, journaling, and decision matrix workspace built to run **primarily as an app** (MacBook standalone PWA / Electron `.dmg` / iPad Home Screen) while remaining **fully accessible in any browser**.
 
@@ -22,7 +22,7 @@ An offline-first, connected study, reading, journaling, and decision matrix work
 - `js/08a-events.js` — Declarative `ACTIONS` map delegation, closed-loop Reading → Cards/Lab generator, full `SFBus` mutator wiring, pointer/keyboard handlers.
 - `js/08b-sync-boot.js` — `SFHub` Cloud Sync, Electron weekly auto-backup bridge, PWA install / SW registration, IndexedDB hydration, and boot.
 - `js/09-palette-shortcuts.js` — `⌘K` / `Ctrl+K` Command Palette, `⌘⇧F` / `Ctrl+Shift+F` Quick Capture modal, and flashcard/word-drill shortcuts (`Space`, `1–4`).
-- `desktop/` — MacBook app launcher (`Start-StudyForge-Mac.command`), `.icns` icon bundle (`desktop/icon.icns`), and Electron `.dmg` wrapper (`package.json`, `main.js`, `README-MAC.md`).
+- `desktop/` — Hardened OS launchers (`Start-StudyForge-Mac.command`, `Start-StudyForge-Windows.ps1` loopback-by-default with `-Lan` opt-in), Electron `9.0.0` wrapper (`package.json`, `main.js`, `preload.js`, `entitlements.mac.plist`, `README-MAC.md`), Apps Script Kill Switch (`apps-script-killswitch.gs`), IBKR VPS Relay (`ibkr-relay-template.mjs`), and Linux VPS scripts (`vps/`).
 
 ## Running Locally
 
