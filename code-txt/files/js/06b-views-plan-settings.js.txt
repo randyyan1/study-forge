@@ -251,7 +251,6 @@ function renderSettings(v){
     const avgCardSec=timed.length?(timed.reduce((a,c)=>a+(+c.avgSec||0),0)/timed.length).toFixed(1)+'s':'—';
     const slowCards=timed.filter(c=>+c.avgSec>=12).length;
     const totalReviews=Object.values((S.mind&&S.mind.rev)||{}).reduce((a,n)=>a+(+n||0),0);
-    const testSeedCnt=cards.filter(c=>c.testSeed).length;
     const pTracks=(S.problems&&S.problems.tracks)||{};
     const ptrs=(S.problems&&S.problems.matrixPointers)||[];
     const mc=window.SFBrain&&SFBrain.milestoneCounts?SFBrain.milestoneCounts():{total:0,byKind:{}};
@@ -301,8 +300,6 @@ function renderSettings(v){
             <div class="m" style="margin-bottom:8px"><b>[TESTING ONLY]</b> Synthetic 3,650-day stress simulator &amp; seeded test-deck controls. Does not affect real decisions or overwrite your live data.</div>
             <div class="sf-actions">
               <button class="b pri sm sq-btn" data-a="runsim10y">Run 10-Year (3,650-Day) Simulation</button>
-              <button class="b sm sq-btn" data-a="loadtestdecks">Load 5 Test Decks</button>
-              ${testSeedCnt?`<button class="b sm sq-btn" data-a="cleartestdecks">Remove ${testSeedCnt} Test Cards</button>`:''}
             </div>
             <div id="sim10yOut">${simHtml}</div>
           </div>`:''}

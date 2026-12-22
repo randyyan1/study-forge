@@ -389,29 +389,8 @@ const ACTIONS={
   rate:t=>{if(!curCard)return;bumpRev();const q=+t.dataset.q;const secSpent=cardStartedTs?(Date.now()-cardStartedTs)/1000:0;if($('whyIn'))whyNote=$('whyIn').value.trim();if(whyNote){curCard.whyNote=whyNote;if(window.SFBrain&&SFBrain.observeWriting)SFBrain.observeWriting(whyNote,'Why Recall')}rateCard(curCard,q,curConf,secSpent);const totR=Object.values(S.mind.rev||{}).reduce((a,n)=>a+(+n||0),0);if(totR>0&&totR%25===0&&window.SFBrain&&SFBrain.recordMilestone)SFBrain.recordMilestone('cards',`${totR} flashcard reviews reached`,{total:totR});save();if(window.SFBus)SFBus.emit('card:reviewed',{q,sec:secSpent});focusCardId=null;curCard=null;cardShown=false;cardFb='';cardAns='';curConf='';whyNote='';cardOptOpen=false;cardEditOpen=false;cardStartedTs=Date.now();render()},
   revclass:t=>{
     const cl=t.dataset.v||'';if(!cl)return;
-    if(!Array.isArray(selectedClasses))selectedClasses=[];
-    const idx=selectedClasses.indexOf(cl);
-    if(idx>=0){if(selectedClasses.length>1)selectedClasses.splice(idx,1)}
-    else selectedClasses.push(cl);
+    selectedClasses=(Array.isArray(selectedClasses)&&selectedClasses[0]===cl)?[]:[cl];
     curCard=null;render();
-  },
-  loadtestdecks:()=>{
-    if(typeof window.loadTestDecks!=='function'){toast('Test deck loader unavailable');return}
-    const res=window.loadTestDecks();
-    if(Array.isArray(res.decks)&&res.decks.length){
-      selectedClasses=[res.decks[0]];
-    }
-    curCard=null;
-    if(window.SFBrain&&SFBrain.preloadDeckOptions)SFBrain.preloadDeckOptions('');
-    save();if(window.SFBus)SFBus.emit('cards:changed',{source:'testdecks',count:res.added});
-    toast(res.added?`Loaded ${res.added} card(s) across 5 test decks`:'All 5 test decks already loaded');
-    render();
-  },
-  cleartestdecks:()=>{
-    const before=(S.cards||[]).length;
-    S.cards=(S.cards||[]).filter(c=>!c.testSeed);
-    selectedClasses=[];curCard=null;
-    save();toast(`Removed ${before-S.cards.length} test card(s)`);render();
   },
   runsim10y:()=>{
     if(!window.SFSimulator||!SFSimulator.runTenYearSimulation){toast('Simulator not loaded');return}

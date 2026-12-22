@@ -318,29 +318,25 @@ function renderStudy(v){
     </div>`;
     return;
   }
-  // Default Study: Class-filtered square Card Preview (no bubbles, no visible timer) -> Full-Screen Review
+  // Default Study: Select a single class -> preview its cards (no multi-select, no bubbles, no visible timer) -> Full-Screen Review
   const qRev=String(reviewQuery||'').trim().toLowerCase();
   const availClasses=[...new Set((S.cards||[]).map(c=>c.course||c.deck||'General').filter(Boolean))].sort();
   if(!Array.isArray(selectedClasses))selectedClasses=[];
-  // Only show cards from selected class(es); default to first class when none chosen
-  if(!selectedClasses.length&&availClasses.length)selectedClasses=[availClasses[0]];
-  const selSet=new Set(selectedClasses.filter(cl=>availClasses.includes(cl)));
-  if(!selSet.size&&availClasses.length){selSet.add(availClasses[0]);selectedClasses=[availClasses[0]]}
+  const activeClass=(selectedClasses.length&&availClasses.includes(selectedClasses[0]))?selectedClasses[0]:'';
 
-  const classCards=(S.cards||[]).filter(c=>{
+  const classCards=activeClass?(S.cards||[]).filter(c=>{
     const cn=c.course||c.deck||'General';
-    if(selSet.size&&!selSet.has(cn))return false;
+    if(cn!==activeClass)return false;
     if(!matchHier(c))return false;
     if(qRev&&!`${c.front||''} ${c.back||''} ${c.deck||''} ${c.course||''} ${c.unit||''} ${c.program||''}`.toLowerCase().includes(qRev))return false;
     return true;
-  });
+  }):[];
   const basePool=classCards.filter(c=>(c.due||0)<=Date.now());
   const focused=focusCardId?S.cards.find(c=>c.id==focusCardId):null;
   const alerts=upcomingExamAlerts();
 
   if(!reviewActive&&!focused){
     // [FEATURE_FLAG: DECK_CONFIRM_GRID] Potential future feature: multi-deck grid confirmation matrix
-    const hasTestDecks=(S.cards||[]).some(c=>c.testSeed);
     v.innerHTML=`<div class="sf-wide-panel" style="max-width:980px;margin:0 auto">
       ${alerts.length?alerts.slice(0,2).map(al=>{
         const pace=window.SFBrain&&SFBrain.examPaceFor?SFBrain.examPaceFor(al):null;
@@ -353,31 +349,30 @@ function renderStudy(v){
         <div class="pillbar" style="margin-bottom:10px">
           <h2>Flashcard Review</h2>
           <div class="sf-actions-tight">
-            ${hasTestDecks?'<button class="b sm" data-a="cleartestdecks">Remove Test Decks</button>':'<button class="b sm" data-a="loadtestdecks">Load 5 Test Decks</button>'}
             <button class="b sm" data-a="libaddopen">+ Add Card</button>
             <button class="b pri" data-a="revstart"${!basePool.length?' disabled':''}>Start Review (${basePool.length} due)</button>
           </div>
         </div>
         <div class="sf-toolbar" style="margin-bottom:10px">
-          <input id="revSearch" placeholder="Search cards in selected classes…" value="${esc(reviewQuery)}" style="margin:0;flex:1;min-width:180px">
+          <input id="revSearch" placeholder="Search cards in selected class…" value="${esc(reviewQuery)}" style="margin:0;flex:1;min-width:180px">
           <button class="b sm${interleaveMode?' pri':''}" data-a="toginterleave">${tr('interleave')}</button>
         </div>
-        <div class="m" style="margin-bottom:6px"><b>Classes</b> (select one or more)</div>
+        <div class="m" style="margin-bottom:6px"><b>Classes</b></div>
         <div class="sq-class-strip" style="margin-bottom:14px">
           ${availClasses.map(cl=>{
             const cnt=(S.cards||[]).filter(c=>(c.course||c.deck||'General')===cl).length;
-            const on=selSet.has(cl);
+            const on=cl===activeClass;
             return `<button class="b sm sq-class-btn${on?' pri':''}" data-a="revclass" data-v="${esc(cl)}">${esc(cl)} (${cnt})</button>`;
           }).join('')||'<span class="m">No classes yet. Add cards in Study → Cards.</span>'}
         </div>
-        <div class="pillbar" style="margin-bottom:8px">
+        ${activeClass?`<div class="pillbar" style="margin-bottom:8px">
           <h3 style="margin:0">Card Preview (${classCards.length})</h3>
           <span class="m">${basePool.length} due now</span>
         </div>
         ${classCards.length?`<div class="sq-preview-grid">${classCards.slice(0,60).map(c=>`<button type="button" class="sq-preview-card" data-a="revfocuscard" data-id="${c.id}">
           <div class="sq-preview-front">${esc(c.front)}</div>
           <div class="m" style="font-size:11.5px;margin-top:6px">${esc(c.course||c.deck||'General')}</div>
-        </button>`).join('')}</div>`:`<div class="m">No cards in the selected classes.</div>`}
+        </button>`).join('')}</div>`:`<div class="m">No cards match your search in this class.</div>`}`:`<div class="m">Select a class above to preview its cards.</div>`}
       </div>
     </div>`;
     return;

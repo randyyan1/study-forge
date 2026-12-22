@@ -119,64 +119,7 @@ function normState(){
   S.uiLang=(S.uiLang=='fr')?'fr':'en';
   S.cards.forEach(c=>{c.program=c.program||'General';c.course=c.course||c.deck||'General';c.unit=c.unit||'Unit 1';c.lapses=c.lapses||0;c.leech=!!c.leech;c.confHist=Array.isArray(c.confHist)?c.confHist:[];c.timeHist=Array.isArray(c.timeHist)?c.timeHist:[];c.avgSec=+c.avgSec||0;c.aiExplain=c.aiExplain||'';c.aiMnemonic=c.aiMnemonic||''});
   S.books.forEach(b=>{b.page=+b.page||0;b.pages=+b.pages||0;b.log=Array.isArray(b.log)?b.log:[];b.st=b.st||(b.fin?'done':'read')});
-  seedTestDecksIfEmpty();
   applyApprovedEvos();
-}
-// 5 removable test decks strictly for testing review, class filtering, latency & AI preloading
-const TEST_DECK_DEFS=[
-  {program:'Nursing',course:'Cardiology & Hemodynamics',unit:'Cardiac Cycle',deck:'Cardiology & Hemodynamics',cards:[
-    ['Define Preload','End-diastolic volume (and stretch) of the ventricular myocardium right before systole.'],
-    ['Define Afterload','Resistance/pressure the left ventricle must overcome to eject blood into the aorta.'],
-    ['Formula for Mean Arterial Pressure (MAP)','MAP = (SBP + 2 × DBP) / 3. Minimum 65 mmHg needed for organ perfusion.'],
-    ['Left vs. Right Heart Failure signs','Left: pulmonary congestion (crackles, orthopnea). Right: systemic venous congestion (JVD, edema, hepatomegaly).']
-  ]},
-  {program:'Nursing',course:'Clinical Pharmacology',unit:'Autonomic & Vasoactive',deck:'Clinical Pharmacology',cards:[
-    ['Beta-1 vs Beta-2 adrenergic action','Beta-1: ↑ HR & contractility (heart). Beta-2: bronchodilation (lungs) & uterine relaxation.'],
-    ['First-pass hepatic metabolism','Oral drug enters portal circulation and is metabolized by the liver before reaching systemic circulation.'],
-    ['Narrow therapeutic index monitoring','Drugs like digoxin, lithium, and warfarin require routine serum/lab level checks to avoid toxicity.'],
-    ['Loop diuretic (Furosemide) priority lab','Monitor serum potassium (K⁺) for hypokalemia and daily weights / strict I&O.']
-  ]},
-  {program:'Sciences',course:'Organic & Buffer Chemistry',unit:'Acid-Base & Kinetics',deck:'Organic & Buffer Chemistry',cards:[
-    ['Henderson–Hasselbalch equation','pH = pKa + log₁₀([A⁻] / [HA]). Blood pH ≈ 6.1 + log₁₀([HCO₃⁻] / [0.03 × PaCO₂]).'],
-    ['SN1 vs SN2 reaction hallmark','SN1: 3° substrate, polar protic, carbocation intermediate (racemic). SN2: 1° substrate, backside attack (inversion).'],
-    ['Michaelis–Menten Km meaning','Substrate concentration [S] at which reaction velocity reaches exactly ½ Vmax.'],
-    ['Gibbs Free Energy spontaneity','ΔG = ΔH − TΔS; reaction is spontaneous (exergonic) when ΔG < 0.']
-  ]},
-  {program:'Engineering',course:'Aerospace & Structural Engineering',unit:'Propulsion & Statics',deck:'Aerospace & Structural Engineering',cards:[
-    ['Tsiolkovsky Rocket Equation','Δv = Isp · g₀ · ln(m₀ / mf). Relates stage velocity change to exhaust efficiency and propellant mass ratio.'],
-    ['Axial stress formula in truss members','σ = F / A (force per cross-sectional area, commonly measured in MPa = N/mm²).'],
-    ['High-bypass turbofan efficiency','Accelerating a large mass of air slightly yields higher propulsive efficiency than a narrow high-velocity jet.'],
-    ['BIBO stability criterion (s-plane)','All closed-loop transfer function poles must lie strictly in the open left-half plane (Re(s) < 0).']
-  ]},
-  {program:'Mathematics',course:'Multivariable & Differential Math',unit:'Vector & ODEs',deck:'Multivariable & Differential Math',cards:[
-    ['Gradient vector geometric meaning','∇f points in the direction of steepest ascent, perpendicular to level curves/surfaces.'],
-    ['Second-order ODE critically damped roots','Repeated real root r = −b yields y(t) = (C₁ + C₂t)e^(−bt).'],
-    ['Eigenvalue trace & determinant relation','For a 2×2 matrix, tr(A) = λ₁ + λ₂ and det(A) = λ₁ · λ₂.'],
-    ['Riesz Representation Theorem (Hilbert)','Every bounded linear functional f on Hilbert space H is uniquely written f(x) = ⟨x, y⟩.']
-  ]}
-];
-window.loadTestDecks=function(){
-  S.cards=Array.isArray(S.cards)?S.cards:[];
-  const existing=new Set(S.cards.map(c=>`${c.course||c.deck||''}|${c.front||''}`));
-  let added=0;
-  TEST_DECK_DEFS.forEach(d=>{
-    d.cards.forEach(([front,back])=>{
-      const key=`${d.course}|${front}`;
-      if(!existing.has(key)){
-        existing.add(key);
-        S.cards.push({id:'tst_'+rid(),front,back,deck:d.deck,program:d.program,course:d.course,unit:d.unit,ease:2.5,int:0,reps:0,due:0,lapses:0,leech:false,confHist:[],timeHist:[],avgSec:0,aiExplain:'',aiMnemonic:'',testSeed:true});
-        added++;
-      }
-    });
-  });
-  S._v9TestSeeded=1;
-  return {added,decks:TEST_DECK_DEFS.map(d=>d.course)};
-};
-function seedTestDecksIfEmpty(){
-  if(S._v9TestSeeded)return;
-  S._v9TestSeeded=1;
-  if(S.cards.length>0)return;
-  window.loadTestDecks();
 }
 // Expansion placeholder registry for external/future tabs, 3D subjects, and problem sources
 window.SFModules=window.SFModules||{tabs:[],models:[],problems:[],registerTab(m){if(m&&m.id)this.tabs.push(m)},registerModel(m){if(m&&m.id)this.models.push(m)},registerProblem(m){if(m&&m.track)this.problems.push(m)}};

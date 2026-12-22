@@ -51,9 +51,7 @@ function setRoute(g,s){
 function activeTitle(){
   const g=NAV.find(x=>x.id==sec);
   if(!g)return '';
-  const gl=tr(g.labelKey);
-  const s=g.subs.find(x=>x[0]==sub);
-  return s?`${gl} · ${tr(s[1])}`:gl;
+  return tr(g.labelKey);
 }
 function renderDrawer(){
   $('activeSecLabel').textContent=activeTitle();
