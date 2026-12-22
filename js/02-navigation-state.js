@@ -159,8 +159,7 @@ function stopAllRec(){
   [spRec,rcRec,labVRec].forEach(r=>{if(r){try{r.abort()}catch(e){}}});
   spRec=null;rcRec=null;labVRec=null;
   spListening=false;rcRunning=false;labListening=false;
-  if(typeof hdRec!=='undefined'&&hdRec){try{hdRec.stop()}catch(e){}}
-  if(typeof hdStream!=='undefined'&&hdStream){try{hdStream.getTracks().forEach(t=>t.stop())}catch(e){}hdStream=null}
+  if(typeof abortHDEar==='function')abortHDEar();
   if(typeof stopLabCam==='function')stopLabCam();
 }
 function bumpRev(){const d=today();S.mind.rev[d]=(S.mind.rev[d]||0)+1}

@@ -337,19 +337,22 @@ const ACTIONS={
   spspell:()=>runSpeakCheck('spell'),
   rcstart:async()=>{
     if(rcRunning){stopAllRec();render();return}
-    if(S.tts.hearMode=='hd'&&hasAI()&&!hasOllama()){
+    if(S.tts.hearMode=='hd'&&hasGeminiKey()&&!hasOllama()){
       try{await startHDEar();rcRunning=true;rcT0=Date.now();rcLive='Recording with AI HD Ear…';render()}catch(x){rcManual=true;render()}
       return;
     }
     const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){rcManual=true;render();return}
-    stopAllRec();const rec=new SR();rcRec=rec;rcRunning=true;rcT0=Date.now();rcLive='';rcReport=null;
-    rec.lang=rcLang=='fr'?'fr-CA':'en-US';rec.continuous=true;rec.interimResults=true;
+    stopAllRec();rcRunning=true;rcT0=Date.now();rcLive='';rcReport=null;
     let done=false;
-    const finish=()=>{if(done)return;done=true;rcRunning=false;if(rcRec===rec)rcRec=null;render()};
-    rec.onresult=ev=>{let s='';for(let i=0;i<ev.results.length;i++)s+=ev.results[i][0].transcript+' ';rcLive=s.trim();if($('rcLiveEl'))$('rcLiveEl').textContent=rcLive};
-    rec.onerror=()=>{finish()};
-    rec.onend=()=>{finish()};
-    render();try{rec.start()}catch(x){finish()}
+    const finish=()=>{if(done)return;done=true;rcRunning=false;rcRec=null;render()};
+    render();
+    startSpeechRecognizer({
+      lang:rcLang=='fr'?'fr-CA':'en-US',continuous:true,interimResults:true,
+      onAssign:r=>{rcRec=r},
+      onResult:ev=>{let s='';for(let i=0;i<ev.results.length;i++)s+=ev.results[i][0].transcript+' ';rcLive=s.trim();if($('rcLiveEl'))$('rcLiveEl').textContent=rcLive},
+      onError:()=>finish(),
+      onEnd:()=>finish()
+    });
   },
   rcstop:async()=>{
     const secTaken=Math.max(1,(Date.now()-rcT0)/1000);
@@ -419,7 +422,7 @@ const ACTIONS={
   rhlc:t=>{if(!cd)return;const h=cd.hl[+t.dataset.i];if(h){rQuickMode='card';rQuickText=h.txt;rQuickBack='';rQuickDeck=cd.title||'Reading';rHlOpen=false;rsOpen=false;render()}},
   rprev:()=>{if(!cd)return;recordPagePace(cd,cd.pos);stopTTS();rSpk=false;cd.pos=Math.max(0,cd.pos-1);save();render();const sc=$('readerScroll');if(sc)sc.scrollTop=0},
   rnext:()=>{if(!cd)return;recordPagePace(cd,cd.pos);stopTTS();rSpk=false;cd.pos=Math.min(cd.n-1,cd.pos+1);save();render();const sc=$('readerScroll');if(sc)sc.scrollTop=0},
-  rtts:()=>{if(rSpk){rSpk=false;stopTTS();render()}else{rSpk=true;render();speakText(rtx[cd.pos]||'',null,()=>{rSpk=false;render()})}},
+  rtts:()=>{if(rSpk){rSpk=false;stopTTS();render()}else{const txt=(rtx[cd.pos]||'').trim();if(!txt){toast('No readable text on this page');return}rSpk=true;render();speakText(txt,null,()=>{rSpk=false;render()})}},
   rhl:()=>{
     if(!cd)return;
     const sel=(String(window.getSelection?getSelection():'').trim()||lastSel).trim();
@@ -1043,6 +1046,37 @@ async function runCardAI(kind){
   }
 }
 
+function startSpeechRecognizer({lang,continuous=false,interimResults=false,maxAlternatives=1,onAssign,onResult,onError,onEnd}){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR)return false;
+  const altLang=lang==='fr-CA'?'fr-FR':lang==='en-CA'?'en-US':'';
+  let triedAlt=false, cur=null;
+  const launch=useLang=>{
+    const r=new SR();
+    cur=r;
+    if(onAssign)onAssign(r);
+    r.lang=useLang;
+    r.continuous=continuous;
+    r.interimResults=interimResults;
+    r.maxAlternatives=maxAlternatives;
+    r.onresult=ev=>{if(r===cur&&onResult)onResult(ev,r)};
+    r.onerror=ev=>{
+      if(r!==cur)return;
+      if(!triedAlt&&altLang&&ev&&ev.error==='language-not-supported'){
+        triedAlt=true;cur=null;
+        try{r.abort()}catch(_){}
+        launch(altLang);
+        return;
+      }
+      if(onError)onError(ev,r);
+    };
+    r.onend=()=>{if(r===cur&&onEnd)onEnd(r)};
+    try{r.start()}catch(x){if(r===cur&&onError)onError({error:'start-failed',cause:x},r)}
+  };
+  launch(lang);
+  return true;
+}
+
 async function runSpeakCheck(mode){
   spStep=mode;
   if(S.tts.hearMode=='hd'&&hasGeminiKey()&&!hasOllama()){
@@ -1075,26 +1109,26 @@ async function runSpeakCheck(mode){
   if(!SR){spRes='Speech recognition unavailable on this browser. Switch to AI HD Ear in Settings.';render();return}
   stopAllRec();
   let done=false;
-  const rec=new SR();spRec=rec;spListening=true;spRes='Listening… tap again to stop.';
-  rec.lang=spLang=='fr'?'fr-CA':'en-US';
-  rec.interimResults=false;
-  rec.maxAlternatives=1;
+  spListening=true;spRes='Listening… tap again to stop.';
   const finish=()=>{if(done)return;done=true;clearTimeout(guard);spListening=false;spRec=null};
-  const guard=setTimeout(()=>{if(!done){try{rec.abort()}catch(_){}finish();spRes='Listening timed out — tap to try again.';render()}},12000);
-  rec.onresult=ev=>{
-    const heard=((ev.results&&ev.results[0]&&ev.results[0][0])?ev.results[0][0].transcript:'').trim();
-    finish();
-    if(!heard){spRes='Did not catch that — try again.';render();return}
-    const tgt=normWord(spCur.word),ok=normWord(heard).includes(tgt);
-    updateWordMetric(spCur.word,mode=='say'?'r':'w',ok?92:25);
-    if(mode=='spell'){S.mind.spellStats.tot++;if(ok)S.mind.spellStats.ok++;const sp=tgt.toUpperCase().split('').join(', ');spRes=ok?`Correct! ${sp} spells ${spCur.word}.`:`Heard “${heard}”. Correct: ${sp}.`;speakText(spRes,spLang)}
-    else spRes=ok?`Heard “${heard}” — clear!`:`Heard “${heard}”. Try again.`;
-    save();render();
-  };
-  rec.onerror=ev=>{finish();spRes='Mic error ('+((ev&&ev.error)||'unavailable')+'). Tap to retry.';render()};
-  rec.onend=()=>{if(!done){finish();render()}};
+  const guard=setTimeout(()=>{if(!done){try{if(spRec)spRec.abort()}catch(_){}finish();spRes='Listening timed out — tap to try again.';render()}},12000);
   render();
-  try{rec.start()}catch(x){finish();spRes='Could not start mic. Check Safari microphone permissions.';render()}
+  startSpeechRecognizer({
+    lang:spLang=='fr'?'fr-CA':'en-US',interimResults:false,maxAlternatives:1,
+    onAssign:r=>{spRec=r},
+    onResult:ev=>{
+      const heard=((ev.results&&ev.results[0]&&ev.results[0][0])?ev.results[0][0].transcript:'').trim();
+      finish();
+      if(!heard){spRes='Did not catch that — try again.';render();return}
+      const tgt=normWord(spCur.word),ok=normWord(heard).includes(tgt);
+      updateWordMetric(spCur.word,mode=='say'?'r':'w',ok?92:25);
+      if(mode=='spell'){S.mind.spellStats.tot++;if(ok)S.mind.spellStats.ok++;const sp=tgt.toUpperCase().split('').join(', ');spRes=ok?`Correct! ${sp} spells ${spCur.word}.`:`Heard “${heard}”. Correct: ${sp}.`;speakText(spRes,spLang)}
+      else spRes=ok?`Heard “${heard}” — clear!`:`Heard “${heard}”. Try again.`;
+      save();render();
+    },
+    onError:ev=>{finish();spRes=ev&&ev.error==='start-failed'?'Could not start mic. Check Safari microphone permissions.':'Mic error ('+((ev&&ev.error)||'unavailable')+'). Tap to retry.';render()},
+    onEnd:()=>{if(!done){finish();render()}}
+  });
 }
 
 document.addEventListener('click',async e=>{

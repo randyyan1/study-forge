@@ -18,7 +18,7 @@ function unmount3D(){
   if(t3.sc){dispose3DObject(t3.sc)}
   if(t3.ctl&&typeof t3.ctl.dispose==='function'){try{t3.ctl.dispose()}catch(_){}}
   if(t3.ren){try{t3.ren.dispose()}catch(_){}t3.ren=null}
-  t3.sc=null;t3.ctl=null;t3.root=null;t3.chemGrp=null;t3.physGrp=null;t3.engGrp=null;t3.customGrp=null;t3.sel=null;t3.morphCache=[];
+  t3.sc=null;t3.ctl=null;t3.root=null;t3.heart=null;t3.nihHeart=null;t3.chemGrp=null;t3.physGrp=null;t3.engGrp=null;t3.customGrp=null;t3.sel=null;t3.morphCache=[];
 }
 function mount3D(box){
   if(!box)return;
@@ -31,10 +31,11 @@ function mount3D(box){
 function loadNihOrgans(){
   if(!t3.sc||!window.THREE||!THREE.GLTFLoader||typeof NIH_ORGANS==='undefined')return;
   const loader=new THREE.GLTFLoader();
-  let loaded=0;
+  let loaded=0, settled=0;
   const total=NIH_ORGANS.length;
   NIH_ORGANS.forEach(spec=>{
     loader.load(spec.file,gltf=>{
+      settled++;
       if(!t3.sc||!t3.layers||!t3.layers[spec.layer])return;
       const grp=gltf.scene;
       const box=new THREE.Box3().setFromObject(grp);
@@ -43,6 +44,7 @@ function loadNihOrgans(){
       const sc=spec.targetSize/maxDim;
       const ctr=box.getCenter(new THREE.Vector3());
       grp.scale.setScalar(sc);
+      grp.userData.baseScale=sc;
       grp.position.set(spec.pos[0]-ctr.x*sc,spec.pos[1]-ctr.y*sc,spec.pos[2]-ctr.z*sc);
       grp.traverse(n=>{
         if(!n.isMesh)return;
@@ -69,7 +71,10 @@ function loadNihOrgans(){
       // Hide procedural stand-in once real NIH organ loads cleanly
       const standIn=t3.layers[spec.layer].getObjectByName('standin_'+spec.id);
       if(standIn)standIn.visible=false;
-    },undefined,()=>{});
+    },undefined,()=>{
+      settled++;
+      if(settled===total&&loaded===0&&$('nihStatusBadge'))$('nihStatusBadge').textContent='Procedural 3D active';
+    });
   });
 }
 
@@ -563,13 +568,15 @@ function mount3Dnow(box){
         if(ph)ph.textContent=u<0.22?'1. Thrombus forms in Deep Femoral Vein':u<0.48?'2. Embolus ascends Inferior Vena Cava':u<0.72?'3. Passes Right Atrium → Right Ventricle':'4. Lodges in Pulmonary Artery → Pulmonary Embolism (PE)';
       }else if(t3.dvtEmb)t3.dvtEmb.visible=false;
 
-      if(anatPathId=='arrhythmia'&&t3.heart){
+      if(anatPathId=='arrhythmia'&&(t3.nihHeart||t3.heart)){
         const rate=anatArr=='nsr'?1.2:anatArr=='afib'?2.4:anatArr=='vtach'?3.8:0.6;
         const p=1+0.11*Math.abs(Math.sin(t3.t*rate*Math.PI));
-        t3.heart.scale.set(0.92*p,1.18*p,0.84*p);
+        if(t3.nihHeart){const bs=t3.nihHeart.userData.baseScale||1;t3.nihHeart.scale.setScalar(bs*p)}
+        if(t3.heart)t3.heart.scale.set(0.92*p,1.18*p,0.84*p);
         drawECG(t3.t);
-      }else if(t3.heart){
-        t3.heart.scale.set(0.92,1.18,0.84);
+      }else{
+        if(t3.nihHeart){const bs=t3.nihHeart.userData.baseScale||1;t3.nihHeart.scale.setScalar(bs)}
+        if(t3.heart)t3.heart.scale.set(0.92,1.18,0.84);
       }
     }else if(anatModel=='chem'&&t3.chemGrp){
       if(anatChemMode=='atom'){

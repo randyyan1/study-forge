@@ -170,12 +170,17 @@ function stopHDEar(){
       const mime=hdRec.mimeType||'audio/webm';
       const blob=new Blob(hdChunks,{type:mime});
       if(hdStream){hdStream.getTracks().forEach(t=>t.stop());hdStream=null}
-      hdRec=null;
+      hdRec=null;hdChunks=[];
       const b64=await new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.readAsDataURL(blob)});
       resolve({mime,data:b64});
     };
     hdRec.stop();
   });
+}
+function abortHDEar(){
+  if(hdRec){try{hdRec.onstop=null;hdRec.ondataavailable=null;if(hdRec.state!=='inactive')hdRec.stop()}catch(_){}hdRec=null}
+  hdChunks=[];
+  if(hdStream){try{hdStream.getTracks().forEach(t=>t.stop())}catch(_){}hdStream=null}
 }
 
 // ==================== SECURITY: PIN & AES-GCM ====================
