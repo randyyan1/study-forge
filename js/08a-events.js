@@ -780,6 +780,13 @@ const ACTIONS={
     try{navigator.clipboard.writeText(code);toast('Copied Apps Script Kill-Switch Code.gs')}
     catch(_){toast('Snippet ready in desktop/apps-script-killswitch.gs')}
   },
+  afping:async()=>{
+    if(!window.SFAutoFund||!SFAutoFund.checkRelayHealth)return;
+    const af=SFAutoFund.ensureFundState();
+    if($('afRelay'))af.relayUrl=val('afRelay').trim();
+    const res=await SFAutoFund.checkRelayHealth();
+    toast(res.msg||(res.ok?'Relay Online':'Relay Offline'));
+  },
   // Autonomous Selective Fund & Security Framework actions
   afsave:()=>{
     if(!window.SFAutoFund)return;

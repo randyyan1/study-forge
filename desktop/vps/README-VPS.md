@@ -1,0 +1,39 @@
+# Study Forge — Private Linux VPS + GitHub Auto-Sync Architecture
+
+## Does GitHub Need to Be Public?
+**No — keeping your GitHub repository PRIVATE is strictly better and works seamlessly.**
+- **Why you might have thought Public was needed:** GitHub's *free GitHub Pages* plan requires a public repository.
+- **When you host on your own Linux VPS:** Your VPS pulls directly from your **private** GitHub repo over SSH using a **read-only Deploy Key** (`desktop/vps/install-vps.sh` generates this key automatically). Every time you commit & push from your MacBook or Windows PC, `studyforge-sync.timer` pulls the update every 5 minutes and updates `/var/www/studyforge` + restarts `studyforge-relay.service` only if needed.
+
+---
+
+## Architecture on the VPS
+```text
+Your iPad / iPhone / MacBook (Tailscale VPN)
+   └── HTTPS (Tailscale Serve -> Caddy :8080)
+         ├── /           ──▶ Static PWA (/var/www/studyforge)
+         └── /ibkr/*     ──▶ Node.js Relay (127.0.0.1:8787, HMAC + Kill Switch)
+                                   └──▶ IBKR Client Portal Gateway (127.0.0.1:5000)
+```
+
+---
+
+## Files Included
+- `install-vps.sh`: Installs `git`, `nodejs`, `caddy`, `ufw`, generates a read-only GitHub SSH Deploy Key, clones your private/public repo into `/opt/studyforge`, generates a random 64-char hex `RELAY_HMAC_SECRET`, and enables `systemd` services.
+- `update-from-git.sh`: Pulls `main` cleanly and copies `index.html`, `js/`, `styles/`, `icons/`, `models/`, `manifest.webmanifest`, and `sw.js` to `/var/www/studyforge`.
+- `Caddyfile`: Serves static files (including `model/gltf-binary` `.glb` organs) and reverse-proxies `/ibkr/*` to `127.0.0.1:8787`.
+- `studyforge-relay.service`: Hardened `systemd` unit (`ProtectSystem=strict`, `NoNewPrivileges=true`) running `desktop/ibkr-relay-template.mjs`.
+- `studyforge-sync.service` & `studyforge-sync.timer`: Auto-pulls updates from your private/public GitHub repo every 5 minutes.
+- `relay.env.example`: Secret template copied to `/etc/studyforge/relay.env` (`chmod 640`, never committed to Git).
+
+---
+
+## Emergency Kill Switch Commands (VPS Side)
+- **Instant VPS Halt (over SSH from phone/laptop):**
+  ```bash
+  sudo touch /etc/studyforge/HOST_KILL_SWITCH
+  ```
+- **Resume only after verifying security:**
+  ```bash
+  sudo rm /etc/studyforge/HOST_KILL_SWITCH
+  ```

@@ -1,0 +1,28 @@
+{
+  auto_https off
+}
+
+# Option A (Recommended): Tailscale Serve HTTPS handles TLS privately on your tailnet
+# Run: tailscale serve --bg http://127.0.0.1:8080
+:8080 {
+  encode zstd gzip
+
+  header {
+    X-Content-Type-Options "nosniff"
+    X-Frame-Options "SAMEORIGIN"
+    Referrer-Policy "strict-origin-when-cross-origin"
+  }
+
+  @glb path *.glb *.gltf
+  header @glb Content-Type "model/gltf-binary"
+
+  handle /ibkr/* {
+    reverse_proxy 127.0.0.1:8787
+  }
+
+  handle {
+    root * /var/www/studyforge
+    file_server
+    try_files {path} /index.html
+  }
+}

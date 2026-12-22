@@ -1,0 +1,10 @@
+[Unit]
+Description=Poll GitHub every 5 minutes for Study Forge updates
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

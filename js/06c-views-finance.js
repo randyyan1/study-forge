@@ -148,7 +148,10 @@ function renderFinance(v){
             </label>
           </div>
           <label class="m"><b>Headless IBKR Relay Endpoint (VPS URL)</b>
-            <input id="afRelay" placeholder="https://relay.yourdomain.ca/ibkr/orders" value="${esc(af.relayUrl||'')}">
+            <div class="sf-inline-pair">
+              <input id="afRelay" placeholder="https://your-vps.ts.net/ibkr/orders" value="${esc(af.relayUrl||'')}" style="margin:0">
+              <button class="b sm sq-btn" style="margin:0;flex-shrink:0" data-a="afping">Ping VPS</button>
+            </div>
           </label>
           <div style="border-top:1px solid var(--bd);margin:10px 0 8px;padding-top:10px">
             <h3 style="margin:0 0 6px">Non-Custodial EFT / Bill-Pay → IBKR Deposit Ledger</h3>

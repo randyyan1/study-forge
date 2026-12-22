@@ -737,13 +737,44 @@ window.SFAutoFund = (() => {
       if (window.SFSecurity) await SFSecurity.appendAudit('fund:ticket_logged', `Manual IBKR ticket confirmed: ${order.side} ${order.ticker} $${order.estAmount}`);
       return { ok: true, msg: `Logged manual ticket for ${order.ticker}. Execute in IBKR Client Portal.` };
     }
-    // If relay secret is sealed in Vault and mode === 'relay', sign HMAC-SHA256 envelope
-    if (af.mode === 'relay' && window.SFSecurity && SFSecurity.isVaultUnlocked()) {
-      const hmacKey = SFSecurity.getConnectorSecret('relay_hmac_key');
-      if (hmacKey) {
-        const env = await SFSecurity.signOrderEnvelope(order, hmacKey);
-        order.signed = true;
-        order.sigPrefix = env.signature.slice(0, 12);
+    // If relay mode with live IBKR target, require Vault unlock + relay_hmac_key + Relay URL and dispatch signed POST
+    if (af.broker === 'ibkr' && af.mode === 'relay') {
+      if (!af.relayUrl) {
+        af.stagedOrders.unshift(order);
+        return { ok: false, msg: 'Set your VPS Relay URL (e.g. https://.../ibkr/orders) and Save Config first.' };
+      }
+      const hmacKey = (window.SFSecurity && SFSecurity.isVaultUnlocked()) ? SFSecurity.getConnectorSecret('relay_hmac_key') : '';
+      if (!hmacKey) {
+        af.stagedOrders.unshift(order);
+        return { ok: false, msg: 'Unlock AES-256-GCM Vault and seal `relay_hmac_key` before live relay dispatch.' };
+      }
+      const env = await SFSecurity.signOrderEnvelope(order, hmacKey);
+      order.signed = true;
+      order.sigPrefix = env.signature.slice(0, 12);
+      try {
+        const resp = await fetch(af.relayUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ payload: env.payload, signature: env.signature })
+        });
+        const rj = await resp.json().catch(() => ({}));
+        if (resp.status === 423 && window.SFSecurity) {
+          await SFSecurity.engageEmergencyKillSwitch('IBKR VPS Relay', rj.blocked || 'Relay Kill Switch latched', { fullFreeze: false });
+          af.stagedOrders.unshift(order);
+          return { ok: false, msg: `Blocked by VPS Relay (${rj.blocked || 423})` };
+        }
+        if (!resp.ok || !rj.ok) {
+          af.stagedOrders.unshift(order);
+          return { ok: false, msg: rj.error || `Relay rejected order (HTTP ${resp.status})` };
+        }
+        order.status = 'DISPATCHED_IBKR_RELAY';
+        af.orderHistory.push(order);
+        if (af.orderHistory.length > 120) af.orderHistory = af.orderHistory.slice(-120);
+        if (window.SFSecurity) await SFSecurity.appendAudit('fund:relay_dispatched', `${order.side} ${order.ticker} $${order.estAmount.toFixed(2)} [HMAC ${order.sigPrefix}]`);
+        return { ok: true, msg: `Signed order dispatched to IBKR VPS Relay (${order.ticker})` };
+      } catch (err) {
+        af.stagedOrders.unshift(order);
+        return { ok: false, msg: `Relay unreachable (${err && err.message ? err.message : 'network error'}) — order kept staged.` };
       }
     }
     const res = applyPaperOrder(af, order);
@@ -781,6 +812,22 @@ window.SFAutoFund = (() => {
     return { ok: true, rec };
   }
 
+  async function checkRelayHealth() {
+    const af = ensureFundState();
+    const base = String(af.relayUrl || '').trim().replace(/\/orders\/?$/, '');
+    if (!base) return { ok: false, msg: 'Enter VPS Relay URL first.' };
+    const healthUrl = /\/health$/.test(base) ? base : `${base}/health`;
+    try {
+      const r = await fetch(healthUrl, { method: 'GET' });
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 423) return { ok: false, msg: `Relay latched CLOSED (${j.blocked || 'Kill Switch'})` };
+      if (!r.ok) return { ok: false, msg: `HTTP ${r.status}` };
+      return { ok: true, msg: `Online · Account ${j.account || '—'} · Cap $${j.maxOrderCad || '—'}` };
+    } catch (e) {
+      return { ok: false, msg: 'Unreachable: ' + (e && e.message ? e.message : 'network') };
+    }
+  }
+
   return {
     BROKERS,
     ensureFundState,
@@ -791,6 +838,7 @@ window.SFAutoFund = (() => {
     runCycle,
     approveStagedOrder,
     rejectStagedOrder,
-    recordFundingTransfer
+    recordFundingTransfer,
+    checkRelayHealth
   };
 })();

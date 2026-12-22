@@ -1,0 +1,23 @@
+[Unit]
+Description=Study Forge IBKR Trade-Only VPS Relay
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=studyforge
+Group=studyforge
+WorkingDirectory=/opt/studyforge/desktop
+EnvironmentFile=/etc/studyforge/relay.env
+ExecStart=/usr/bin/node /opt/studyforge/desktop/ibkr-relay-template.mjs
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadOnlyPaths=/etc/studyforge /opt/studyforge
+PrivateTmp=true
+MemoryMax=256M
+
+[Install]
+WantedBy=multi-user.target
