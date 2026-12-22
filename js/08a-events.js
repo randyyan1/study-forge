@@ -395,6 +395,18 @@ const ACTIONS={
     else selectedClasses.push(cl);
     curCard=null;render();
   },
+  loadtestdecks:()=>{
+    if(typeof window.loadTestDecks!=='function'){toast('Test deck loader unavailable');return}
+    const res=window.loadTestDecks();
+    if(Array.isArray(res.decks)&&res.decks.length){
+      selectedClasses=[res.decks[0]];
+    }
+    curCard=null;
+    if(window.SFBrain&&SFBrain.preloadDeckOptions)SFBrain.preloadDeckOptions('');
+    save();if(window.SFBus)SFBus.emit('cards:changed',{source:'testdecks',count:res.added});
+    toast(res.added?`Loaded ${res.added} card(s) across 5 test decks`:'All 5 test decks already loaded');
+    render();
+  },
   cleartestdecks:()=>{
     const before=(S.cards||[]).length;
     S.cards=(S.cards||[]).filter(c=>!c.testSeed);

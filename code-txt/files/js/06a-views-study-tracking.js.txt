@@ -353,7 +353,7 @@ function renderStudy(v){
         <div class="pillbar" style="margin-bottom:10px">
           <h2>Flashcard Review</h2>
           <div class="sf-actions-tight">
-            ${hasTestDecks?'<button class="b sm" data-a="cleartestdecks">Remove Test Decks</button>':''}
+            ${hasTestDecks?'<button class="b sm" data-a="cleartestdecks">Remove Test Decks</button>':'<button class="b sm" data-a="loadtestdecks">Load 5 Test Decks</button>'}
             <button class="b sm" data-a="libaddopen">+ Add Card</button>
             <button class="b pri" data-a="revstart"${!basePool.length?' disabled':''}>Start Review (${basePool.length} due)</button>
           </div>

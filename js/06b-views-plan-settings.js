@@ -301,6 +301,7 @@ function renderSettings(v){
             <div class="m" style="margin-bottom:8px"><b>[TESTING ONLY]</b> Synthetic 3,650-day stress simulator &amp; seeded test-deck controls. Does not affect real decisions or overwrite your live data.</div>
             <div class="sf-actions">
               <button class="b pri sm sq-btn" data-a="runsim10y">Run 10-Year (3,650-Day) Simulation</button>
+              <button class="b sm sq-btn" data-a="loadtestdecks">Load 5 Test Decks</button>
               ${testSeedCnt?`<button class="b sm sq-btn" data-a="cleartestdecks">Remove ${testSeedCnt} Test Cards</button>`:''}
             </div>
             <div id="sim10yOut">${simHtml}</div>
