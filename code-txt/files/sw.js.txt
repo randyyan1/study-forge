@@ -1,0 +1,110 @@
+/* StudyForge v8 Offline-First App Shell + CDN Runtime/Pre-Warm Cache Service Worker */
+const SHELL_CACHE = 'studyforge-v8-shell-v21';
+const CDN_CACHE = 'studyforge-v8-cdn-v1';
+const APP_SHELL = [
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  './icons/icon.svg',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './styles/theme.css',
+  './styles/reader.css',
+  './js/01a-core-ai.js',
+  './js/01b-tts-words-i18n.js',
+  './js/02-navigation-state.js',
+  './js/brain-matrix.js',
+  './js/11-research-engine.js',
+  './js/03-wordhunt-eye-coach.js',
+  './js/04a-anatomy-data.js',
+  './js/04b-3d-labs-pdf.js',
+  './js/05-views-journal-mind-read.js',
+  './js/05b-views-journal-tracking.js',
+  './js/06a-views-study-tracking.js',
+  './js/06b-views-plan-settings.js',
+  './js/06c-views-finance.js',
+  './js/06d-views-models.js',
+  './js/06e-views-notes.js',
+  './js/07-home-hub.js',
+  './js/08a-events.js',
+  './js/08b-sync-boot.js',
+  './js/09-palette-shortcuts.js',
+  './js/10a-problems-catalog.js',
+  './js/10b-problems-engine.js',
+  './js/12-cross-link-router.js',
+  './js/14-autonomous-fund-security.js',
+  './js/13-worker-sim.js'
+];
+const CDN_PREWARM = [
+  'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
+  'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js',
+  'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js',
+  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
+  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',
+  'https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500&family=Lexend:wght@300;400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap'
+];
+const CDN_HOSTS = new Set([
+  'cdnjs.cloudflare.com',
+  'cdn.jsdelivr.net',
+  'fonts.googleapis.com',
+  'fonts.gstatic.com'
+]);
+
+self.addEventListener('install', event => {
+  event.waitUntil(
+    caches.open(SHELL_CACHE)
+      .then(cache => cache.addAll(APP_SHELL))
+      .then(() => caches.open(CDN_CACHE).then(cache =>
+        Promise.allSettled(CDN_PREWARM.map(u => cache.add(u).catch(() => {})))
+      ))
+      .then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener('activate', event => {
+  const keep = new Set([SHELL_CACHE, CDN_CACHE]);
+  event.waitUntil(
+    caches.keys()
+      .then(keys => Promise.all(keys.filter(k => !keep.has(k)).map(k => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', event => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+
+  const url = new URL(req.url);
+
+  // Skip Electron desktop loopback bridge endpoints
+  if (url.pathname.startsWith('/__desktop/')) return;
+
+  // Cache Three.js, PDF.js, Fonts, and EN/FR Scrabble dictionaries once fetched so offline launches work 100%
+  if (url.origin !== self.location.origin) {
+    if (!CDN_HOSTS.has(url.hostname)) return;
+    event.respondWith(
+      caches.open(CDN_CACHE).then(async cache => {
+        const hit = await cache.match(req);
+        const net = fetch(req).then(res => {
+          if (res && (res.ok || res.type === 'opaque')) cache.put(req, res.clone()).catch(() => {});
+          return res;
+        }).catch(() => hit);
+        return hit || net;
+      })
+    );
+    return;
+  }
+
+  // Same-origin app shell: network-first so updates appear fast, offline cache fallback always ready
+  event.respondWith(
+    fetch(req)
+      .then(res => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(SHELL_CACHE).then(cache => cache.put(req, copy)).catch(() => {});
+        }
+        return res;
+      })
+      .catch(() => caches.match(req).then(hit => hit || (req.mode === 'navigate' ? caches.match('./index.html') : undefined)))
+  );
+});

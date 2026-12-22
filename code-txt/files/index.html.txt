@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Study Forge</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#145343">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Study Forge">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/icon-192.png">
+<link rel="apple-touch-icon" sizes="512x512" href="icons/icon-512.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500&family=Lexend:wght@300;400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="styles/theme.css">
+<link rel="stylesheet" href="styles/reader.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="b sm topbar-home" data-act="goHome" title="Home" aria-label="Home">⌂ <span class="home-lbl">Home</span></button>
+  <button class="menu-btn" id="menuToggle" aria-label="Open menu">
+    <span></span><span></span><span></span>
+  </button>
+  <img class="logo" id="logoMark" alt="" width="34" height="34">
+  <div class="brand-title">
+    <span class="brand-name" data-act="goHome" title="Return to Home">Study Forge</span>
+    <span class="brand-sec" id="activeSecLabel"></span>
+  </div>
+  <button class="b sm cmd-btn" id="cmdBtn" data-cmd="open" title="Quick Jump (Cmd+K / Ctrl+K)" aria-label="Quick Jump">⌘K</button>
+  <div class="lang-tog" aria-label="Language">
+    <button id="langEn" data-a="setlang" data-v="en">EN</button>
+    <button id="langFr" data-a="setlang" data-v="fr">FR</button>
+  </div>
+</header>
+
+<div class="drawer-backdrop" id="drawerBg"></div>
+<aside class="drawer" id="drawer"></aside>
+<main class="main" id="v"></main>
+<div id="modalRoot"></div>
+<div id="cmdRoot"></div>
+<div id="pinRoot"></div>
+
+<script src="js/01a-core-ai.js"></script>
+<script src="js/01b-tts-words-i18n.js"></script>
+<script src="js/02-navigation-state.js"></script>
+<script src="js/brain-matrix.js"></script>
+<script src="js/11-research-engine.js"></script>
+<script src="js/03-wordhunt-eye-coach.js"></script>
+<script src="js/04a-anatomy-data.js"></script>
+<script src="js/04b-3d-labs-pdf.js"></script>
+<script src="js/05-views-journal-mind-read.js"></script>
+<script src="js/05b-views-journal-tracking.js"></script>
+<script src="js/06a-views-study-tracking.js"></script>
+<script src="js/06b-views-plan-settings.js"></script>
+<script src="js/06c-views-finance.js"></script>
+<script src="js/06d-views-models.js"></script>
+<script src="js/06e-views-notes.js"></script>
+<script src="js/07-home-hub.js"></script>
+<script src="js/08a-events.js"></script>
+<script src="js/10a-problems-catalog.js"></script>
+<script src="js/10b-problems-engine.js"></script>
+<script src="js/12-cross-link-router.js"></script>
+<script src="js/14-autonomous-fund-security.js"></script>
+<script src="js/13-worker-sim.js"></script>
+<script src="js/08b-sync-boot.js"></script>
+<script src="js/09-palette-shortcuts.js"></script>
+</body>
+</html>

@@ -1,7 +1,21 @@
-const { app, BrowserWindow, Menu, globalShortcut, shell } = require('electron');
+const { app, BrowserWindow, Menu, globalShortcut, shell, ipcMain } = require('electron');
+const crypto = require('crypto');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+
+const DESKTOP_TOKEN = crypto.randomBytes(24).toString('hex');
+const CRASH_LOG_PATH = path.join(app.getPath('userData'), 'crash.log');
+
+function logCrash(kind, err) {
+  try {
+    const msg = `[${new Date().toISOString()}] ${kind}: ${(err && (err.stack || err.message)) || String(err)}\n`;
+    fs.mkdirSync(path.dirname(CRASH_LOG_PATH), { recursive: true });
+    fs.appendFileSync(CRASH_LOG_PATH, msg.slice(0, 4000), 'utf8');
+  } catch (_) {}
+}
+process.on('uncaughtException', err => logCrash('uncaughtException', err));
+process.on('unhandledRejection', err => logCrash('unhandledRejection', err));
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -14,7 +28,9 @@ const MIME = {
   '.jpg': 'image/jpeg',
   '.ico': 'image/x-icon',
   '.icns': 'image/icns',
-  '.woff2': 'font/woff2'
+  '.woff2': 'font/woff2',
+  '.glb': 'model/gltf-binary',
+  '.gltf': 'model/gltf+json'
 };
 
 // Packaged builds place web assets under ./app; local dev uses parent folder
@@ -135,18 +151,34 @@ function sendJson(res, status, obj) {
   res.end(JSON.stringify(obj));
 }
 
+function isAuthorizedLoopback(req) {
+  const origin = String(req.headers.origin || '');
+  const referer = String(req.headers.referer || '');
+  const host = String(req.headers.host || '');
+  const tok = String(req.headers['x-sf-desktop-token'] || '');
+  if (tok !== DESKTOP_TOKEN) return false;
+  if (origin && !/^https?:\/\/127\.0\.0\.1:\d+$/.test(origin)) return false;
+  if (!origin && referer && !/^https?:\/\/127\.0\.0\.1:\d+\//.test(referer)) return false;
+  if (!/^127\.0\.0\.1:\d+$/.test(host)) return false;
+  return true;
+}
+
+const DESKTOP_CSP = "default-src 'self'; script-src 'self' 'unsafe-eval' blob: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; worker-src 'self' blob:; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; frame-src 'self' https:; object-src 'none'; base-uri 'self'; frame-ancestors 'self';";
+
 function startLocalServer() {
   return new Promise((resolve) => {
     const srv = http.createServer((req, res) => {
       const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
 
-      // Loopback-only desktop bridge endpoints
+      // Loopback-only desktop bridge endpoints (Origin-guarded; prefer IPC SFDesktopBridge)
       if (urlPath === '/__desktop/status' && req.method === 'GET') {
+        if (!isAuthorizedLoopback(req)) { sendJson(res, 403, { error: 'Forbidden origin' }); return; }
         sendJson(res, 200, getBackupInfo());
         return;
       }
 
       if (urlPath === '/__desktop/backup' && req.method === 'POST') {
+        if (!isAuthorizedLoopback(req)) { sendJson(res, 403, { error: 'Forbidden origin' }); return; }
         let size = 0;
         const chunks = [];
         let aborted = false;
@@ -189,10 +221,14 @@ function startLocalServer() {
           return;
         }
         const ext = path.extname(fullPath).toLowerCase();
-        res.writeHead(200, {
+        const hdrs = {
           'Content-Type': MIME[ext] || 'application/octet-stream',
-          'Cache-Control': 'no-store'
-        });
+          'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff',
+          'X-Frame-Options': 'SAMEORIGIN'
+        };
+        if (ext === '.html') hdrs['Content-Security-Policy'] = DESKTOP_CSP;
+        res.writeHead(200, hdrs);
         res.end(data);
       });
     });
@@ -203,22 +239,22 @@ function startLocalServer() {
   });
 }
 
-function runInPage(js) {
+function sendCmd(cmd) {
   if (!mainWindow || mainWindow.isDestroyed()) return;
-  mainWindow.webContents.executeJavaScript(js).catch(() => {});
+  mainWindow.webContents.send('sf:cmd', cmd);
 }
 
-function focusOrCreateAndRun(js) {
+function focusOrCreateAndRun(cmd) {
   if (!mainWindow || mainWindow.isDestroyed()) {
     createWindow().then(() => {
-      mainWindow.webContents.once('did-finish-load', () => setTimeout(() => runInPage(js), 250));
+      mainWindow.webContents.once('did-finish-load', () => setTimeout(() => sendCmd(cmd), 250));
     });
     return;
   }
   if (mainWindow.isMinimized()) mainWindow.restore();
   mainWindow.show();
   mainWindow.focus();
-  runInPage(js);
+  sendCmd(cmd);
 }
 
 function buildAppMenu() {
@@ -228,7 +264,7 @@ function buildAppMenu() {
     {
       label: 'Back Up Now to Documents',
       accelerator: 'CmdOrCtrl+Shift+B',
-      click: () => runInPage('window.SFDesktopBackup && window.SFDesktopBackup(true)')
+      click: () => sendCmd('backup:now')
     },
     {
       label: 'Open Backups Folder',
@@ -237,7 +273,7 @@ function buildAppMenu() {
     {
       label: 'Preferences…',
       accelerator: 'CmdOrCtrl+,',
-      click: () => runInPage("typeof setRoute==='function' && setRoute('settings','')")
+      click: () => sendCmd('route:settings')
     },
     { type: 'separator' },
     ...(isMac
@@ -265,38 +301,38 @@ function buildAppMenu() {
         {
           label: 'Command Palette…',
           accelerator: 'CmdOrCtrl+K',
-          click: () => runInPage('window.SFPalette && window.SFPalette.toggle()')
+          click: () => sendCmd('palette')
         },
         {
           label: 'Quick Capture…',
           accelerator: 'CmdOrCtrl+Shift+F',
-          click: () => runInPage('window.SFQuickCapture && window.SFQuickCapture.open()')
+          click: () => sendCmd('quickcapture')
         },
         { type: 'separator' },
         {
           label: 'Today Hub',
           accelerator: 'CmdOrCtrl+1',
-          click: () => runInPage("typeof setRoute==='function' && setRoute('plan','cal')")
+          click: () => sendCmd('route:plan:cal')
         },
         {
           label: 'Decision Matrix',
           accelerator: 'CmdOrCtrl+2',
-          click: () => runInPage("typeof setRoute==='function' && setRoute('plan','matrix')")
+          click: () => sendCmd('route:plan:matrix')
         },
         {
           label: 'Flashcard Review',
           accelerator: 'CmdOrCtrl+3',
-          click: () => runInPage("typeof setRoute==='function' && setRoute('study','review')")
+          click: () => sendCmd('route:study:review')
         },
         {
           label: 'Reader',
           accelerator: 'CmdOrCtrl+4',
-          click: () => runInPage("typeof setRoute==='function' && setRoute('read','reader')")
+          click: () => sendCmd('route:read:reader')
         },
         {
           label: 'Journal',
           accelerator: 'CmdOrCtrl+5',
-          click: () => runInPage("typeof setRoute==='function' && setRoute('journal','write')")
+          click: () => sendCmd('route:journal:write')
         }
       ]
     },
@@ -338,8 +374,10 @@ async function createWindow() {
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     backgroundColor: '#0f1215',
     webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
-      nodeIntegration: false
+      nodeIntegration: false,
+      sandbox: true
     }
   };
   if (typeof state.x === 'number' && typeof state.y === 'number') {
@@ -367,16 +405,20 @@ async function createWindow() {
     mainWindow = null;
   });
 
+  mainWindow.webContents.on('render-process-gone', (_ev, details) => {
+    logCrash('render-process-gone', details && details.reason ? details.reason : 'unknown');
+  });
+
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//.test(url)) shell.openExternal(url);
     return { action: 'deny' };
   });
 
   mainWindow.webContents.once('did-finish-load', () => {
-    setTimeout(() => runInPage('window.SFDesktopBackup && window.SFDesktopBackup(false)'), 8000);
+    setTimeout(() => sendCmd('backup:auto'), 8000);
     if (backupTimer) clearInterval(backupTimer);
     backupTimer = setInterval(() => {
-      runInPage('window.SFDesktopBackup && window.SFDesktopBackup(false)');
+      sendCmd('backup:auto');
     }, 6 * 3600 * 1000);
   });
 
@@ -384,12 +426,14 @@ async function createWindow() {
 }
 
 app.whenReady().then(() => {
+  ipcMain.handle('sf:desktop-status', () => getBackupInfo());
+  ipcMain.handle('sf:desktop-backup', (_ev, { data, force }) => handleBackupWrite(data, !!force));
   buildAppMenu();
   createWindow();
 
   try {
     globalShortcut.register('CommandOrControl+Shift+F', () => {
-      focusOrCreateAndRun('window.SFQuickCapture && window.SFQuickCapture.open()');
+      focusOrCreateAndRun('quickcapture');
     });
   } catch (_) {}
 

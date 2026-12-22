@@ -1,0 +1,358 @@
+// ==================== RENDER: PLAN (COURSES & WEIGHTED GPA) ====================
+function renderPlan(v){
+  const courses=(S.plan&&S.plan.courses)||[];
+  let weightedSum=0, totalCredits=0;
+  courses.forEach(c=>{
+    const st=courseStats(c);
+    if(st.curAvg!=null){
+      const cr=+c.credits||3;
+      weightedSum+=st.curAvg*cr;
+      totalCredits+=cr;
+    }
+  });
+  const cumAvg=totalCredits>0?(weightedSum/totalCredits):null;
+  const approxGpa=cumAvg==null?'—':(cumAvg>=90?'4.0':cumAvg>=85?'3.9':cumAvg>=80?'3.7':cumAvg>=77?'3.3':cumAvg>=73?'3.0':cumAvg>=70?'2.7':cumAvg>=65?'2.3':cumAvg>=60?'2.0':'<2.0');
+
+  v.innerHTML=`<div class="mgrid">
+      <div class="mbox"><b>${courses.length}</b><span>Courses</span></div>
+      <div class="mbox"><b>${cumAvg!=null?cumAvg.toFixed(1)+'%':'—'}</b><span>Weighted Average</span></div>
+      <div class="mbox"><b>${approxGpa}</b><span>Est. GPA (4.0)</span></div>
+    </div>
+    <div class="grid-asym">
+      <div>
+        ${courses.map(c=>{
+          const st=courseStats(c);
+          const avgTxt=st.curAvg!=null?`${st.curAvg.toFixed(1)}%`:'No grades yet';
+          const needTxt=st.needed==null?'All 100% graded':st.needed<=0?'Target locked ✓':st.needed>100?`Need ${st.needed.toFixed(1)}% (above 100%)`:`Need ${st.needed.toFixed(1)}% on remaining ${st.remW}%`;
+          const gapOk=st.curAvg==null||st.curAvg>=c.target;
+          return `<div class="c">
+            <div class="pillbar">
+              <div>
+                <h3>${esc(c.name)} <span class="badge info">${+c.credits||3} cr</span></h3>
+                <div class="m">Target: ${c.target}% · Graded: ${st.wSum}% · ${esc(needTxt)}</div>
+              </div>
+              <div class="sf-actions-tight">
+                <span class="badge ${gapOk?'ok':'warn'}">${esc(avgTxt)}</span>
+                <button class="b sm" data-a="crdel" data-id="${c.id}" aria-label="Remove course">✕</button>
+              </div>
+            </div>
+            ${(c.items||[]).length?`<div style="margin-top:8px">${c.items.map((it,idx)=>`<div class="row" style="padding:6px 0">
+              <div class="row-body"><b>${esc(it.name)}</b> <span class="m">· ${it.weight}% weight</span></div>
+              <div class="sf-actions-tight">
+                <span class="badge">${it.score}%</span>
+                <button class="b sm" data-a="asdel" data-cid="${c.id}" data-i="${idx}" aria-label="Remove item">✕</button>
+              </div>
+            </div>`).join('')}</div>`:''}
+            <div class="grid-3 sf-gap-6" style="margin-top:8px">
+              <input id="an${c.id}" placeholder="Assessment (e.g. Midterm)" style="margin:0">
+              <input id="aw${c.id}" type="number" min="1" max="100" placeholder="Weight %" style="margin:0">
+              <input id="as${c.id}" type="number" min="0" max="120" placeholder="Score %" style="margin:0">
+            </div>
+            <button class="b pri sm" style="margin-top:8px" data-a="asadd" data-id="${c.id}">+ Add Grade</button>
+          </div>`;
+        }).join('')||'<div class="c m">Add a course on the right to track weighted grades and live exam target pacing.</div>'}
+      </div>
+      <div class="c">
+        <h2>Add Course</h2>
+        <input id="crName" placeholder="Course name (e.g. Pathophysiology)">
+        <div class="grid-2 sf-gap-8">
+          <input id="crCred" type="number" min="1" max="12" value="3" placeholder="Credits">
+          <input id="crTgt" type="number" min="50" max="100" value="85" placeholder="Target %">
+        </div>
+        <button class="b pri" data-a="cradd">+ Add Course</button>
+      </div>
+    </div>`;
+}
+
+// ==================== RENDER: TABBED SETTINGS ====================
+function renderSettings(v){
+  const vs=window.speechSynthesis?(speechSynthesis.getVoices()||[]):[];
+  const enV=vs.filter(x=>x.lang.toLowerCase().startsWith('en'));
+  const frV=vs.filter(x=>x.lang.toLowerCase().startsWith('fr'));
+  const P=(S.brain&&S.brain.policy)||{};
+  const proposals=(S.brain&&S.brain.proposals)||[];
+  const applied=(S.brain&&S.brain.appliedEvo)||[];
+  const H=window.SFHub||null;
+  const dk=window.SFDesktopStatus||null;
+  const tabs=[
+    ['app','General & App'],
+    ['ai','AI & Voice'],
+    ['sync','Sync & Backup'],
+    ['brain','Brain'],
+    ['stats','Stats']
+  ];
+  const activeTab=tabs.some(t=>t[0]===settingsTab)?settingsTab:'app';
+  const tabsBar=`<div class="settings-tabs" role="tablist">
+    ${tabs.map(([k,lbl])=>`<button class="b sm${activeTab===k?' pri':''}" role="tab" aria-selected="${activeTab===k}" data-a="settab" data-v="${k}">${lbl}</button>`).join('')}
+  </div>`;
+
+  let body='';
+  if(activeTab==='app'){
+    body=`<div class="grid-2">
+      <div class="c">
+        <h2>Appearance &amp; Typography</h2>
+        <label class="m"><b>App Font</b>
+          <select id="fontSel">
+            <option value="lexend"${appFont=='lexend'?' selected':''}>Lexend — Dyslexia-Friendly &amp; Clean (Default)</option>
+            <option value="jakarta"${appFont=='jakarta'?' selected':''}>Plus Jakarta Sans — Executive Editorial</option>
+            <option value="atkinson"${appFont=='atkinson'?' selected':''}>Atkinson Hyperlegible — High Disambiguation</option>
+            <option value="verdana"${appFont=='verdana'?' selected':''}>Verdana — Wide Screen Sans</option>
+          </select>
+        </label>
+        <label class="m"><b>Color Theme</b>
+          <select id="themeSel">
+            <option value="auto"${themeMode=='auto'?' selected':''}>Follow System (Auto)</option>
+            <option value="light"${themeMode=='light'?' selected':''}>Light Mode</option>
+            <option value="dark"${themeMode=='dark'?' selected':''}>Dark Mode</option>
+          </select>
+        </label>
+        <div class="sf-actions" style="margin-top:6px">
+          <button class="b sm${S.uiLang=='en'?' pri':''}" data-a="setlang" data-v="en">English (EN)</button>
+          <button class="b sm${S.uiLang=='fr'?' pri':''}" data-a="setlang" data-v="fr">Français (FR)</button>
+        </div>
+        <div class="app-mode-box">
+          <b>iPad &amp; MacBook Standalone App</b>
+          <div class="m" style="margin-top:4px">${window.SFApp&&window.SFApp.isStandalone()?'Running in standalone app mode ✓':dk&&dk.desktop?'Running in StudyForge Desktop (Electron) ✓':'Install on iPad in 3 steps:<br>1. Open StudyForge in <b>Safari</b> on iPad (same Wi-Fi LAN link or your GitHub Pages HTTPS link).<br>2. Tap <b>Share → Add to Home Screen</b>.<br>3. Launch from the Home Screen for full-screen, offline-ready study.'}</div>
+          ${window.SFApp&&window.SFApp.canPrompt()?'<button class="b pri sm" style="margin-top:8px" data-app="install">Install StudyForge App</button>':''}
+        </div>
+        <div class="m" style="margin-top:10px">
+          <b>Keyboard Shortcuts</b><br>
+          <code>⌘K</code> / <code>Ctrl+K</code> Command Palette · <code>⌘⇧F</code> / <code>Ctrl+Shift+F</code> Quick Capture<br>
+          <code>Space</code> Flip flashcard · <code>1–4</code> Rate Again / Hard / Good / Easy<br>
+          <code>← / →</code> Reader pages · <code>F</code> Reader full screen · <code>Esc</code> Close panel
+        </div>
+      </div>
+      <div class="c">
+        <h2>Learner Background</h2>
+        <div class="m" style="margin-bottom:6px">Optional context quietly attached to AI prompts (never quoted back or required).</div>
+        <textarea id="bgTxt" style="min-height:140px" placeholder="e.g. Bilingual nursing student preparing for OSCEs and pathophysiology exams…">${esc((S.me&&S.me.bg)||'')}</textarea>
+        <div class="m">Auto-saved locally as you type.</div>
+      </div>
+    </div>`;
+  }else if(activeTab==='ai'){
+    const isOllama=(cfg.engine==='ollama');
+    body=`<div class="grid-2">
+      <div class="c">
+        <h2>AI Engine</h2>
+        <label class="m"><b>Provider</b>
+          <select id="aiEng">
+            <option value="gemini"${!isOllama?' selected':''}>Google Gemini (Cloud API)</option>
+            <option value="ollama"${isOllama?' selected':''}>Ollama (100% Local Private AI on MacBook)</option>
+          </select>
+        </label>
+        ${isOllama?`
+          <label class="m"><b>Ollama Server URL</b>
+            <input id="ollamaUrl" value="${esc(cfg.ollamaUrl||'http://127.0.0.1:11434')}" placeholder="http://127.0.0.1:11434">
+          </label>
+          <label class="m"><b>Local Model Name</b>
+            <input id="ollamaModel" list="ollamaModels" value="${esc(cfg.ollamaModel||'llama3.2')}" placeholder="llama3.2">
+            <datalist id="ollamaModels"><option value="llama3.2"><option value="llama3.1:8b"><option value="qwen2.5:7b"><option value="mistral"><option value="gemma3:4b"></datalist>
+          </label>
+          <div class="notice info sf-note-body" style="font-size:13px">All text/JSON prompts stay 100% local on your MacBook with zero API quota or cloud exposure. Start Ollama with <code>OLLAMA_ORIGINS="*" ollama serve</code> so StudyForge can reach it.</div>
+        `:`
+          <label class="m"><b>Gemini API Key</b> (stored in <code>sf-ai</code>, never in backups)
+            <input id="ck" type="password" value="${esc(cfg.key||'')}" placeholder="AIza…">
+          </label>
+          <label class="m"><b>Primary Model</b>
+            <input id="cm" list="gemModels" value="${esc(cfg.model||'gemini-3.5-flash-lite')}" placeholder="gemini-3.5-flash-lite">
+            <datalist id="gemModels"><option value="gemini-3.5-flash-lite"><option value="gemini-3.1-flash-lite"><option value="gemini-helium"><option value="gemini-4-hydrogen"><option value="gemini-3.8-flash"></datalist>
+          </label>
+        `}
+        <div class="sf-actions">
+          <button class="b pri sm" data-a="cfg">Save AI Settings</button>
+          <button class="b sm" data-a="testai"${hasAI()?'':' disabled'}>Test Connection</button>
+        </div>
+        <div class="m" style="margin-top:6px">Status: ${esc(lastAiStatus||(hasOllama()?'Ollama local mode active':hasGeminiKey()?'Gemini key ready':'Not configured'))} · Network: ${navigator.onLine?'Online':'Offline'}</div>
+      </div>
+
+      <div class="c">
+        <h2>Voice, Speech &amp; AI HD Ear</h2>
+        <label class="m"><b>TTS Engine</b>
+          <select id="ttsEng">
+            <option value="browser"${S.tts.engine=='browser'?' selected':''}>Device / Browser Voices (Instant &amp; Offline)</option>
+            <option value="gemini"${S.tts.engine=='gemini'?' selected':''}>Gemini Neural Voices (Cloud PCM)</option>
+          </select>
+        </label>
+        <div class="grid-2 sf-gap-8">
+          <label class="m"><b>English Voice</b>
+            <select id="ttsEn"><option value="">Auto best</option>${enV.map(x=>`<option value="${esc(x.name)}"${S.tts.enVoice==x.name?' selected':''}>${esc(x.name)}</option>`).join('')}</select>
+          </label>
+          <label class="m"><b>French Voice</b>
+            <select id="ttsFr"><option value="">Auto best</option>${frV.map(x=>`<option value="${esc(x.name)}"${S.tts.frVoice==x.name?' selected':''}>${esc(x.name)}</option>`).join('')}</select>
+          </label>
+        </div>
+        <div class="grid-2 sf-gap-8">
+          <label class="m"><b>Gemini EN Voice</b><input id="gemEn" value="${esc(S.tts.gemEn||'Aoede')}"></label>
+          <label class="m"><b>Gemini FR Voice</b><input id="gemFr" value="${esc(S.tts.gemFr||'Kore')}"></label>
+        </div>
+        <label class="m"><b>Gemini TTS Model</b><input id="ttsMod" value="${esc(S.tts.ttsModel||'gemini-3.8-flash-lite-tts')}"></label>
+        <label class="m"><b>Speech Rate: ${Number(S.tts.rate||1.05).toFixed(2)}x</b><input type="range" id="ttsRate" min="0.7" max="2.0" step="0.05" value="${S.tts.rate||1.05}"></label>
+        <label class="row" style="border:0;padding:4px 0"><input type="checkbox" id="ttsAutoLang"${S.tts.autoLang!==false?' checked':''}><span>${esc(tr('autoDetectLang'))}</span></label>
+        <label class="m"><b>Listening Ear Mode</b>
+          <select id="hearMode">
+            <option value="live"${S.tts.hearMode=='live'?' selected':''}>Live Browser Speech Recognition</option>
+            <option value="hd"${S.tts.hearMode=='hd'?' selected':''}>AI HD Ear (Gemini Audio Transcription)</option>
+          </select>
+        </label>
+        <div class="sf-actions">
+          <button class="b sm" data-a="testen">Test EN</button>
+          <button class="b sm" data-a="testfr">Test FR</button>
+        </div>
+      </div>
+    </div>`;
+  }else if(activeTab==='sync'){
+    const backupText=dk&&dk.desktop
+      ?`Folder: ${dk.backupDir}${dk.lastBackupFile?' · Last: '+dk.lastBackupFile:''}`
+      :'Available automatically inside the StudyForge Mac Desktop app.';
+    body=`<div class="grid-2">
+      <div class="c">
+        <h2>Security &amp; Backups</h2>
+        <div class="sf-inline-pair">
+          <input id="newPin" type="password" inputmode="numeric" maxlength="4" placeholder="4-digit PIN">
+          <button class="b sm pri" data-a="setpin">Set PIN</button>
+          ${S.sec.pinHash?'<button class="b sm" data-a="clrpin">Clear</button><button class="b sm" data-a="locknow">Lock Now</button>':''}
+        </div>
+        <div class="m" style="margin-bottom:10px">PIN status: ${S.sec.pinHash?'Enabled':'Off'}</div>
+        <label class="m"><b>Encryption Password (for .sfenc backup/restore)</b>
+          <input id="encPass" type="password" placeholder="Optional passphrase">
+        </label>
+        <div class="sf-actions">
+          <button class="b pri sm" data-a="dlb">Download JSON</button>
+          <button class="b sm" data-a="dlenc">Download Encrypted (.sfenc)</button>
+          <label class="b sm">Restore File<input type="file" id="bkf" accept=".json,.sfenc" style="display:none"></label>
+        </div>
+        <div id="bkMsg"></div>
+        ${dk&&dk.desktop?`<div class="app-mode-box">
+          <b>Weekly Auto-Backup (Mac Desktop)</b>
+          <div class="m" style="margin-top:4px">${esc(backupText)}</div>
+          <button class="b sm pri" style="margin-top:8px" data-a="macbackup">Back Up to Documents Now</button>
+        </div>`:''}
+      </div>
+
+      <div class="c">
+        <h2>Hub &amp; Cloud Sync (Personal Account)</h2>
+        <label class="m"><b>Day rolls over at (hour 0–11)</b><input id="hRoll" type="number" min="0" max="11" value="${H?H.roll():4}"></label>
+        <label class="m"><b>Secret code (SF_TOKEN for Apps Script Properties)</b>
+          <div class="sf-inline-pair"><input id="hStk" value="${esc(H?H.stk():'')}"><button class="b sm" data-h="cptok">Copy</button></div>
+        </label>
+        <label class="m"><b>Web app link (/exec)</b><input id="hUrl" value="${esc(H?H.surl():'')}" placeholder="https://script.google.com/macros/s/…/exec"></label>
+        <label class="m"><b>Passphrase (encrypts sync file on this device only)</b><input id="hGpw" type="password" value="${esc(H?H.gpw():'')}"></label>
+        <div class="sf-actions">
+          <button class="b pri sm" data-h="sync">Save &amp; Sync Now</button>
+          <button class="b sm" data-a="runsynth"${SFBrain.isBusy()?' disabled':''}>${SFBrain.isBusy()?'Synthesizing…':'Run Overnight Brief Now'}</button>
+        </div>
+        <div class="m" style="margin-top:6px">${esc(H?H.status():'')}</div>
+        ${SFBrain.getStatus()?`<div class="m" style="margin-top:4px">Nightly Run: ${esc(SFBrain.getStatus())}</div>`:''}
+      </div>
+    </div>`;
+  }else if(activeTab==='stats'){
+    const cards=S.cards||[];
+    const timed=cards.filter(c=>+c.avgSec>0);
+    const avgCardSec=timed.length?(timed.reduce((a,c)=>a+(+c.avgSec||0),0)/timed.length).toFixed(1)+'s':'—';
+    const slowCards=timed.filter(c=>+c.avgSec>=12).length;
+    const totalReviews=Object.values((S.mind&&S.mind.rev)||{}).reduce((a,n)=>a+(+n||0),0);
+    const testSeedCnt=cards.filter(c=>c.testSeed).length;
+    const pTracks=(S.problems&&S.problems.tracks)||{};
+    const ptrs=(S.problems&&S.problems.matrixPointers)||[];
+    const mc=window.SFBrain&&SFBrain.milestoneCounts?SFBrain.milestoneCounts():{total:0,byKind:{}};
+    const kindRows=Object.entries(mc.byKind||{}).sort((a,b)=>b[1]-a[1]);
+    const modCount=(window.SFModules?SFModules.tabs.length+SFModules.models.length+SFModules.problems.length:0);
+    const testOpen=!!(window._sfTestToolsOpen||/[?&]test=1/.test(location.search||''));
+    const simRep=window._lastSim10yReport||null;
+    const simHtml=simRep?`<div class="sq-tile" style="margin-top:10px">
+      <div class="pillbar" style="margin-bottom:6px"><b>${simRep.allPassed?'PASS':'FAIL'} — ${simRep.days.toLocaleString()}-Day Simulation (${esc(simRep.runtimeMs)} ms)</b><span class="m">${simRep.checksPassed}/${simRep.checksTotal} invariants</span></div>
+      <div class="mgrid m4" style="margin:6px 0">
+        <div class="mbox"><b>${simRep.cardReviews.toLocaleString()}</b><span>Card Reviews</span></div>
+        <div class="mbox"><b>${simRep.problemsSolved.toLocaleString()}</b><span>Problems Solved</span></div>
+        <div class="mbox"><b>${simRep.milestones}</b><span>Dynamic Milestones</span></div>
+        <div class="mbox"><b>${(simRep.compactBytes/1024).toFixed(1)} KB</b><span>Compact Storage</span></div>
+      </div>
+      <div class="m" style="line-height:1.55">
+        Cards: ${simRep.totalCards} · Journals: ${simRep.journals} · Reminders: ${simRep.remindersDone}/${simRep.remindersTotal} done · Calendar Events: ${simRep.calEvents} · Goals: ${simRep.goals} · Notes: ${simRep.notes} · Books (Trophies): ${simRep.booksDone} · Labs: ${simRep.labsDone}<br>
+        Finance (120 mo): Net Worth $${Math.round(simRep.finalNetWorth).toLocaleString()} · Recs: ${simRep.recCuts} cuts / ${simRep.recInvest} invest / ${simRep.recPapers} papers · Matrix Pointers: ${simRep.pointersKept} (bounded)<br>
+        State Restored Cleanly: <b>${simRep.restoredCleanly?'Yes':'No'}</b> · Errors/NaN: <b>${simRep.errors.length}</b>
+      </div>
+      ${simRep.checks.map(ck=>`<div class="m" style="font-size:12px;margin-top:3px">${ck.pass?'[PASS]':'[FAIL]'} ${esc(ck.name)} — ${esc(ck.detail)}</div>`).join('')}
+    </div>`:'<div class="m" style="margin-top:8px">Runs 3,650 logical days locally on a cloned state snapshot (zero API calls, restores your real data immediately).</div>';
+
+    body=`<div class="grid-2">
+      <div class="c sq-card">
+        <div class="pillbar" style="margin-bottom:8px">
+          <h2>Silent Review &amp; Latency Telemetry</h2>
+        </div>
+        <div class="mgrid m4">
+          <div class="mbox"><b>${avgCardSec}</b><span>Avg Card Time</span></div>
+          <div class="mbox"><b>${slowCards}</b><span>Slow (&ge;12s)</span></div>
+          <div class="mbox"><b>${timed.length}/${cards.length}</b><span>Timed Cards</span></div>
+          <div class="mbox"><b>${totalReviews}</b><span>Total Reviews</span></div>
+        </div>
+        <div class="m" style="margin-top:6px">Timers remain strictly hidden during active Flashcard Review and feed background scheduling here.</div>
+        <h3 style="margin-top:12px">Silent Problem Ratings &amp; Pointers</h3>
+        <div class="m" style="margin-bottom:6px">Active matrix pointers (7-day half-life decay): <b>${ptrs.length}</b> · Saved Q&amp;A: <b>${((S.problems&&S.problems.qaDb)||[]).length}</b> · Expansion hooks: <b>${modCount}</b> · Schema: <b>v${+S._schemaVersion||9}</b></div>
+        ${Object.entries(pTracks).map(([tk,t])=>`<div class="row" style="padding:5px 0"><div class="row-body"><b>${esc(tk.toUpperCase())}</b></div><span class="m">Tier ${t.lvl||1} · Rating ${t.rating||1050} · ${t.solved||0}/${t.attempted||0} · ${t.avgSec||0}s avg</span></div>`).join('')}
+      </div>
+      <div class="c sq-card">
+        <h2>Background Milestone Ledger (${mc.total})</h2>
+        <div class="m" style="margin-bottom:8px">Dynamic unlimited kinds sorted silently — never shown as preprogrammed achievements.</div>
+        ${kindRows.length?kindRows.map(([k,n])=>`<div class="row" style="padding:5px 0"><div class="row-body"><b>${esc(k)}</b></div><span class="m">${n}</span></div>`).join(''):'<div class="m">Milestones accumulate automatically as you study, write, finish books, and complete labs.</div>'}
+        <div style="border-top:1px solid var(--bd);margin-top:14px;padding-top:10px">
+          <button class="b sm sq-btn" data-a="togtesttools">${testOpen?'Hide Testing-Only Diagnostics ▴':'TESTING ONLY · Diagnostics &amp; 10-Year Sim ▾'}</button>
+          ${testOpen?`<div class="sq-tile" style="margin-top:8px">
+            <div class="m" style="margin-bottom:8px"><b>[TESTING ONLY]</b> Synthetic 3,650-day stress simulator &amp; seeded test-deck controls. Does not affect real decisions or overwrite your live data.</div>
+            <div class="sf-actions">
+              <button class="b pri sm sq-btn" data-a="runsim10y">Run 10-Year (3,650-Day) Simulation</button>
+              ${testSeedCnt?`<button class="b sm sq-btn" data-a="cleartestdecks">Remove ${testSeedCnt} Test Cards</button>`:''}
+            </div>
+            <div id="sim10yOut">${simHtml}</div>
+          </div>`:''}
+        </div>
+      </div>
+    </div>`;
+  }else{
+    body=`<div class="grid-2">
+      <div class="c">
+        <div class="pillbar">
+          <h2>Adaptive Brain Policy</h2>
+          <button class="b sm" data-a="runsynth"${SFBrain.isBusy()?' disabled':''}>${SFBrain.isBusy()?'Synthesizing…':'Run Brief Now'}</button>
+        </div>
+        <div class="grid-2 sf-gap-8">
+          <label class="m"><b>Spacing Modifier (0.7–1.4)</b><input id="bpSpace" type="number" step="0.05" min="0.7" max="1.4" value="${P.spacingMod??1.0}"></label>
+          <label class="m"><b>Word Hunt Planted Words (1–4)</b><input id="bpPlant" type="number" min="1" max="4" value="${P.wordHuntPlant??2}"></label>
+          <label class="m"><b>Default Focus Sprint (min)</b><input id="bpFocus" type="number" min="5" max="90" value="${P.defaultFocusMin??25}"></label>
+          <label class="m"><b>Eye Training Speed (0.5–2.4)</b><input id="bpEye" type="number" step="0.1" min="0.5" max="2.4" value="${P.eyeSpeed??1.0}"></label>
+          <label class="m"><b>Daily Problem Target (1–15)</b><input id="bpProb" type="number" min="1" max="15" value="${P.dailyProblemGoal??3}"></label>
+        </div>
+        <label class="m"><b>Adaptive Prompt Guidance</b><textarea id="bpRules" style="min-height:80px" placeholder="Optional instruction woven into AI prompts…">${esc(P.promptRules||'')}</textarea></label>
+        <button class="b pri sm" data-a="bpsave">Save Policy</button>
+        <div class="m" style="margin-top:6px">${esc(SFBrain.getStatus()||'Ready.')}</div>
+      </div>
+
+      <div class="c">
+        <h2>Proposals (${proposals.length}) &amp; Applied (${applied.length})</h2>
+        ${proposals.map(p=>`<div class="row">
+          <div class="row-body">
+            <b>${esc(p.title)}</b> <span class="badge info">${esc(p.kind)}</span>
+            <div class="m">${esc(p.rationale||'')}</div>
+            ${p.code?`<pre class="evo-code">${esc(p.code)}</pre>`:''}
+          </div>
+          <div class="sf-actions-tight">
+            <button class="b pri sm" data-a="evoapprove" data-id="${p.id}">Approve</button>
+            <button class="b sm" data-a="evodismiss" data-id="${p.id}">Dismiss</button>
+          </div>
+        </div>`).join('')||'<div class="m">No pending proposals right now.</div>'}
+        ${applied.length?`<h3 style="margin-top:12px">Applied Evolutions</h3>${applied.map(a=>`<div class="row">
+          <div class="row-body"><b>${esc(a.title)}</b> <span class="badge ok">${esc(a.appliedAt||'Applied')}</span></div>
+          <button class="b sm" data-a="evorollback" data-id="${a.id}">Rollback</button>
+        </div>`).join('')}`:''}
+      </div>
+    </div>`;
+  }
+
+  v.innerHTML=`<div class="sf-wide-panel">
+    <div style="margin-bottom:4px">
+      <h2>${esc(tr('settings'))}</h2>
+    </div>
+    ${tabsBar}
+    ${body}
+  </div>`;
+}

@@ -1,0 +1,1294 @@
+// ==================== CENTRAL EVENT BUS (CROSS-SECTION COMMUNICATION) ====================
+window.SFBus = (() => {
+  const listeners = new Map();
+  return {
+    on(event, fn) {
+      if (!listeners.has(event)) listeners.set(event, new Set());
+      listeners.get(event).add(fn);
+      return () => listeners.get(event)?.delete(fn);
+    },
+    emit(event, payload) {
+      const set = listeners.get(event);
+      if (set) set.forEach(fn => { try { fn(payload); } catch (e) { console.warn('SFBus handler error:', event, e); } });
+      const wild = listeners.get('*');
+      if (wild) wild.forEach(fn => { try { fn({ event, payload }); } catch (e) {} });
+    }
+  };
+})();
+
+window.SF_V8_DECISION_MATRIX_MODELS = {
+  decisionPrimary: 'gemini-decision-2',
+  researchPrimary: 'deep-research-pro-preview',
+  defaultPrimary: 'gemini-decision-2',
+  fallbacks: ['deep-research-pro-preview', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-helium', 'gemini-4-hydrogen', 'gemini-3.8-flash'],
+  reasoning: ['gemini-decision-2', 'deep-research-pro-preview', 'gemini-4-neon', 'gemini-4-carbon', 'gemini-helium']
+};
+
+// ==================== CENTRAL DECISION MATRIX BRAIN ====================
+window.SFBrain = (() => {
+  const hub = () => {
+    S.hub = S.hub || {};
+    if (S.hub.roll == null) S.hub.roll = 4;
+    S.hub.wotd = S.hub.wotd || {};
+    S.hub.st = S.hub.st || {};
+    S.hub.defs = S.hub.defs || {};
+    S.hub.pass = S.hub.pass || {};
+    S.hub.last = S.hub.last || '';
+    S.hub.matrixGoals = Array.isArray(S.hub.matrixGoals) ? S.hub.matrixGoals : [];
+    return S.hub;
+  };
+  const ensureMatrix = () => {
+    const H = hub();
+    H.nightlyActive = true;
+    H.matrixGoals = Array.isArray(H.matrixGoals) ? H.matrixGoals : [];
+    return H.matrixGoals;
+  };
+
+  function seedDefaultMatrixGoals() {
+    const list = ensureMatrix();
+    // Drop legacy confusing placeholder goal if still present and untouched
+    if (list.some(x => x.id === 'dm-r-1' && !x.done)) {
+      const H = hub();
+      H.matrixGoals = list.filter(x => x.id !== 'dm-r-1');
+    }
+    const curList = ensureMatrix();
+    if (curList.length) return;
+    const courses = (S.plan && Array.isArray(S.plan.courses)) ? S.plan.courses : [];
+    courses.slice(0, 2).forEach((c, idx) => {
+      curList.push({
+        id: 'dm-c-' + idx,
+        title: 'Close gap in ' + (c.name || 'Course'),
+        lane: 'academic',
+        quadrant: idx === 0 ? 'do' : 'schedule',
+        rationale: 'Weighted course target & exam readiness',
+        done: false,
+        custom: true
+      });
+    });
+    curList.push(
+      {
+        id: 'dm-v-1',
+        title: 'Clear due flashcards & tricky cards',
+        lane: 'academic',
+        quadrant: 'quick',
+        rationale: 'Protects retention streak',
+        done: false,
+        custom: true
+      }
+    );
+  }
+
+  function daysBetween(fromStr, toStr) {
+    const a = new Date(fromStr + 'T12:00:00').getTime();
+    const b = new Date(toStr + 'T12:00:00').getTime();
+    return Math.round((b - a) / 864e5);
+  }
+
+  // Chronological temporality parser: deciphers natural text ("tomorrow", "next month", "in 10 days", "2027-02-01")
+  function parseTemporality(expr, baseDate) {
+    const base = baseDate || logicalDay();
+    const raw = String(expr || '').trim();
+    const low = raw.toLowerCase();
+    let targetDate = '';
+    if (!low) return { expr: '', date: '', daysLeft: null, urgency: 0, horizon: 'unscheduled' };
+    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+      targetDate = raw;
+    } else if (/\b(today|tonight|now)\b/.test(low)) {
+      targetDate = base;
+    } else if (/\b(tomorrow|demain)\b/.test(low)) {
+      targetDate = addDays(base, 1);
+    } else if (/\b(this weekend|ce week-end)\b/.test(low)) {
+      const dow = new Date(base + 'T12:00:00').getDay();
+      targetDate = addDays(base, (6 - dow + 7) % 7 || 1);
+    } else if (/\b(next week|semaine prochaine)\b/.test(low)) {
+      targetDate = addDays(base, 7);
+    } else if (/\b(end of month|fin du mois)\b/.test(low)) {
+      const dt = new Date(base + 'T12:00:00');
+      const eom = new Date(dt.getFullYear(), dt.getMonth() + 1, 0);
+      targetDate = eom.toLocaleDateString('en-CA');
+    } else if (/\b(next month|mois prochain)\b/.test(low)) {
+      targetDate = addDays(base, 30);
+    } else if (/\b(next year|an prochain|année prochaine)\b/.test(low)) {
+      targetDate = addDays(base, 365);
+    } else {
+      const mIn = low.match(/(?:in|dans)\s+(\d+)\s*(day|days|jour|jours|week|weeks|semaine|semaines|month|months|mois|year|years|an|ans)/);
+      if (mIn) {
+        const n = +mIn[1] || 0, u = mIn[2];
+        const mul = /year|an/.test(u) ? 365 : /month|mois/.test(u) ? 30 : /week|semaine/.test(u) ? 7 : 1;
+        targetDate = addDays(base, n * mul);
+      } else {
+        const months = ['january','february','march','april','may','june','july','august','september','october','november','december'];
+        const mName = months.findIndex(mn => low.includes(mn) || low.includes(mn.slice(0, 3) + ' '));
+        if (mName >= 0) {
+          const dt = new Date(base + 'T12:00:00');
+          let yr = dt.getFullYear();
+          const dayM = low.match(/\b(\d{1,2})\b/);
+          const dy = dayM ? Math.min(28, Math.max(1, +dayM[1])) : 1;
+          const cand = new Date(yr, mName, dy);
+          if (cand.getTime() < dt.getTime() - 864e5) cand.setFullYear(yr + 1);
+          targetDate = cand.toLocaleDateString('en-CA');
+        }
+      }
+    }
+    if (!targetDate) return { expr: raw, date: '', daysLeft: null, urgency: 1, horizon: 'flexible' };
+    const daysLeft = daysBetween(base, targetDate);
+    const urgency = daysLeft <= 0 ? 5 : daysLeft <= 2 ? 4 : daysLeft <= 7 ? 3 : daysLeft <= 30 ? 2 : 1;
+    const horizon = daysLeft < 0 ? 'overdue' : daysLeft === 0 ? 'today' : daysLeft === 1 ? 'tomorrow' : daysLeft <= 7 ? 'week' : daysLeft <= 31 ? 'month' : 'long-term';
+    return { expr: raw, date: targetDate, daysLeft, urgency, horizon };
+  }
+
+  // ---- Major-Pinned Reminder System ("things said to remember" across Journals & Goals) ----
+  window.SFReminderOutputs = window.SFReminderOutputs || [];
+  function pinReminder(text, temporality = 'next week', source = 'Journal') {
+    const clean = String(text || '').trim().slice(0, 280);
+    if (!clean) return null;
+    S.mind = S.mind || {};
+    S.mind.reminders = Array.isArray(S.mind.reminders) ? S.mind.reminders : [];
+    const parsed = parseTemporality(temporality || 'next week', logicalDay());
+    const rem = {
+      id: 'rem_' + rid(),
+      text: clean,
+      source: source || 'Journal',
+      temporality: parsed.expr || 'next week',
+      dueDate: parsed.date || addDays(logicalDay(), 7),
+      pinned: true,
+      priority: 'major',
+      done: false,
+      created: logicalDay()
+    };
+    S.mind.reminders.push(rem);
+    if (S.mind.reminders.length > 250) S.mind.reminders = S.mind.reminders.slice(-250);
+    save();
+    window.SFReminderOutputs.forEach(fn => { try { fn(rem); } catch (_) {} });
+    SFBus.emit('reminder:pinned', rem);
+    return rem;
+  }
+  function extractRemindersFromText(text, source = 'Journal') {
+    const raw = String(text || '').trim();
+    if (!raw) return 0;
+    const cueRe = /(?:remember to|don't forget to|do not forget|remind me to|need to remember|note to self|ne pas oublier de|rappelle-moi de)\s+([^.!?\n]{4,140})/gi;
+    let m, added = 0;
+    while ((m = cueRe.exec(raw)) !== null && added < 3) {
+      const phrase = m[1].trim();
+      const tempMatch = phrase.match(/\b(today|tomorrow|tonight|this weekend|next week|next month|end of month|next year|in \d+ (?:days?|weeks?|months?))\b/i);
+      const tExpr = tempMatch ? tempMatch[1] : 'next week';
+      if (!(S.mind.reminders || []).some(r => !r.done && r.text.toLowerCase() === phrase.toLowerCase())) {
+        pinReminder(phrase, tExpr, source);
+        added++;
+      }
+    }
+    return added;
+  }
+  function dueReminders(refDay) {
+    const d = refDay || logicalDay();
+    return ((S.mind && S.mind.reminders) || [])
+      .filter(r => !r.done && (!r.dueDate || r.dueDate <= d))
+      .sort((a, b) => String(a.dueDate || '').localeCompare(String(b.dueDate || '')));
+  }
+
+  // ---- Unlimited Background Milestone Ledger (no preprogrammed achievements, sorted silently by kind) ----
+  function recordMilestone(kind, title, meta = {}) {
+    const k = String(kind || 'General').trim();
+    const ti = String(title || '').trim();
+    if (!ti) return null;
+    S.mind = S.mind || {};
+    S.mind.milestoneLedger = Array.isArray(S.mind.milestoneLedger) ? S.mind.milestoneLedger : [];
+    const entry = {
+      id: 'ms_' + rid(),
+      kind: k,
+      title: ti,
+      d: meta.d || logicalDay(),
+      val: meta.val != null ? meta.val : null,
+      src: meta.src || ''
+    };
+    S.mind.milestoneLedger.push(entry);
+    // Keep ledger bounded in compact memory across multi-year usage while counting totals
+    S.mind.milestoneTotals = S.mind.milestoneTotals && typeof S.mind.milestoneTotals === 'object' ? S.mind.milestoneTotals : {};
+    S.mind.milestoneTotals[k] = (+S.mind.milestoneTotals[k] || 0) + 1;
+    if (S.mind.milestoneLedger.length > 400) S.mind.milestoneLedger = S.mind.milestoneLedger.slice(-400);
+    return entry;
+  }
+  function milestoneCounts() {
+    const byKind = Object.assign({}, (S.mind && S.mind.milestoneTotals) || {});
+    if (!Object.keys(byKind).length && S.mind && Array.isArray(S.mind.milestoneLedger)) {
+      S.mind.milestoneLedger.forEach(m => { byKind[m.kind] = (byKind[m.kind] || 0) + 1; });
+    }
+    const total = Object.values(byKind).reduce((a, n) => a + (+n || 0), 0);
+    return { total, byKind };
+  }
+
+  // ---- 7-Day Half-Life Decay for Matrix Search Pointers ----
+  function decayMatrixPointers(refDay) {
+    if (!S.problems || !Array.isArray(S.problems.matrixPointers)) return [];
+    const nowMs = refDay ? new Date(refDay + 'T12:00:00').getTime() : Date.now();
+    const halfLifeMs = 7 * 864e5;
+    S.problems.matrixPointers = S.problems.matrixPointers
+      .map(pt => {
+        const age = Math.max(0, nowMs - (+pt.ts || nowMs));
+        const decayed = (+pt.weight || 1) * Math.pow(0.5, age / halfLifeMs);
+        return Object.assign({}, pt, { score: Math.round(decayed * 100) / 100 });
+      })
+      .filter(pt => pt.score >= 0.08)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 24);
+    return S.problems.matrixPointers;
+  }
+
+  function computeExamPace(al, d) {
+    if (!al || !al.ev) return null;
+    const daysLeft = Math.max(0, daysBetween(d, al.ev.date));
+    const paceDays = Math.max(1, daysLeft);
+    const when = daysLeft === 0 ? 'today' : daysLeft === 1 ? 'in 1d' : `in ${daysLeft}d`;
+    const remaining = al.due > 0 ? al.due : al.matched.length;
+    const perDay = remaining > 0 ? Math.ceil(remaining / paceDays) : 0;
+
+    // Match exam title tokens against S.plan.courses for live courseStats() gap context
+    const courses = (S.plan && Array.isArray(S.plan.courses)) ? S.plan.courses : [];
+    const q = String(al.ev.title || '').toLowerCase();
+    const toks = q.split(/[^a-z0-9à-ÿ]+/i).filter(x => x.length >= 3 && !['exam','test','quiz','midterm','final','deadline','due','paper','lab','review','study','class','course'].includes(x));
+    const matchedCourse = courses.find(c => {
+      const cn = String(c.name || '').toLowerCase();
+      return cn && (q.includes(cn) || toks.some(t => cn.includes(t)));
+    }) || null;
+    const cStats = matchedCourse ? courseStats(matchedCourse) : null;
+    const courseNote = (matchedCourse && cStats && cStats.curAvg != null)
+      ? ` · Course ${cStats.curAvg.toFixed(0)}% / ${matchedCourse.target}% target`
+      : '';
+
+    const paceNote = perDay > 0
+      ? ` · ${perDay} card${perDay === 1 ? '' : 's'}/day to clear linked deck`
+      : (al.matched.length ? ' · Linked deck caught up' : ' · Prep checklist & key concepts');
+
+    return {
+      daysLeft,
+      targetCount: remaining,
+      perDay,
+      title: al.ev.title,
+      date: al.ev.date,
+      courseName: matchedCourse ? matchedCourse.name : '',
+      courseAvg: cStats ? cStats.curAvg : null,
+      courseTarget: matchedCourse ? matchedCourse.target : null,
+      summary: `${al.ev.title} ${when}${paceNote}${courseNote}`
+    };
+  }
+
+  function computeSignals() {
+    const d = logicalDay();
+    const now = Date.now();
+    const hr = new Date().getHours();
+    const cards = S.cards || [];
+    const dueCardsList = cards.filter(c => (c.due || 0) <= now);
+    const leeches = cards.filter(c => c.leech || (c.lapses || 0) >= 4);
+
+    const words = S.words || [];
+    const dueWords = words.filter(w => (w.due || 0) <= now);
+    const weakWords = words.filter(w => w.lvl <= 2);
+
+    const events = (S.plan && S.plan.events) || [];
+    const todayEvents = events.filter(e => e.date === d).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+    const upcomingExams = upcomingExamAlerts();
+    const examPaces = upcomingExams.map(al => computeExamPace(al, d)).filter(Boolean);
+    const nextExam = upcomingExams[0] || null;
+    const examPace = examPaces[0] || null;
+
+    const booksActive = (S.books || []).filter(b => b.st !== 'done');
+    const primaryBook = booksActive[0] || null;
+    const readerDocs = S.lib || [];
+    const primaryDoc = readerDocs[readerDocs.length - 1] || null;
+
+    const journals = (S.mind && S.mind.journal) || [];
+    const journaledToday = journals.some(j => j.d === d || j.d === today());
+    const lastJournal = journals.length ? journals[journals.length - 1] : null;
+    const daysSinceJournal = lastJournal ? Math.max(0, daysBetween(lastJournal.d, today())) : null;
+    const dueEchoes = ((S.mind && S.mind.echoes) || []).filter(e => !e.seen && e.resurfaceDate <= today());
+
+    const focusToday = ((S.mind && S.mind.focus) || {})[today()] || 0;
+    const revToday = ((S.mind && S.mind.rev) || {})[today()] || 0;
+    const probSum = (window.SFProblems && SFProblems.getSummary)
+      ? SFProblems.getSummary()
+      : { today: 0, goal: +(S.brain && S.brain.policy && S.brain.policy.dailyProblemGoal) || 3, remaining: 3, weak: [], summary: '0/3 solved today' };
+
+    const courses = (S.plan && S.plan.courses) || [];
+    const courseGaps = courses.map(c => {
+      const st = courseStats(c);
+      const gap = st.curAvg != null ? (c.target - st.curAvg) : null;
+      return { course: c, st, gap };
+    }).filter(x => x.gap != null && x.gap > 0).sort((a, b) => b.gap - a.gap);
+
+    const goals = (S.plan && S.plan.goals) || [];
+    goals.forEach(g => {
+      if (g.temporality) {
+        const tp = parseTemporality(g.temporality, d);
+        if (tp.date) g.date = tp.date;
+        g._urgency = tp.urgency;
+        g._daysLeft = tp.daysLeft;
+        g._horizon = tp.horizon;
+      } else if (g.date) {
+        const tp = parseTemporality(g.date, d);
+        g._urgency = tp.urgency;
+        g._daysLeft = tp.daysLeft;
+        g._horizon = tp.horizon;
+      }
+    });
+    const stalledGoals = goals.filter(g => (+g.prog || 0) < 100).sort((a, b) => (b._urgency || 0) - (a._urgency || 0) || (+a.prog || 0) - (+b.prog || 0));
+    const pinnedDue = dueReminders(d);
+    decayMatrixPointers(d);
+
+    const H = hub();
+    const stToday = (H.st && H.st[d] || []).reduce((a, x) => a + (+x.m || 0), 0);
+    const stAvg = Math.round([...Array(7)].reduce((s, _, i) => s + ((H.st && H.st[addDays(d, -i)]) || []).reduce((a, x) => a + (+x.m || 0), 0), 0) / 7);
+    const wotd = (H.wotd && H.wotd[d]) || null;
+
+    // Card response-time dimension (Anki latency + cognitive load signals)
+    const timedCards = cards.filter(c => +c.avgSec > 0);
+    const avgCardSec = timedCards.length ? Math.round((timedCards.reduce((a, c) => a + (+c.avgSec || 0), 0) / timedCards.length) * 10) / 10 : 0;
+    const slowCards = timedCards.filter(c => (+c.avgSec || 0) >= 18).length;
+    const tToday = today();
+    const todayLapses = cards.reduce((acc, c) => acc + (c.confHist || []).filter(x => x.d === tToday && x.q === 0).length, 0);
+    const highLapses = cards.filter(c => (c.lapses || 0) >= 3).length;
+    const isLateNight = (hr >= 22 || hr < 4);
+    const screenSpike = (stToday >= 90 && isLateNight) || (stToday > 0 && stAvg > 0 && stToday > stAvg * 1.25);
+    const fatigueRisk = (todayLapses >= 3 && (isLateNight || screenSpike || focusToday >= 60))
+      || (highLapses >= 4 && (screenSpike || (isLateNight && stToday >= 45) || focusToday >= 90))
+      || (focusToday >= 100 && !journaledToday);
+
+    return {
+      day: d,
+      dueCardsCount: dueCardsList.length,
+      totalCards: cards.length,
+      avgCardSec,
+      slowCards,
+      leeches,
+      dueWords,
+      weakWords,
+      todayEvents,
+      upcomingExams,
+      examPaces,
+      nextExam,
+      examPace,
+      fatigueRisk,
+      todayLapses,
+      highLapses,
+      isLateNight,
+      screenSpike,
+      booksActive,
+      primaryBook,
+      primaryDoc,
+      journaledToday,
+      daysSinceJournal,
+      dueEchoes,
+      focusToday,
+      revToday,
+      probToday: probSum.today,
+      probGoal: probSum.goal,
+      probRemaining: probSum.remaining,
+      probWeak: probSum.weak,
+      probSummary: probSum.summary,
+      probQaCount: (S.problems && Array.isArray(S.problems.qaDb)) ? S.problems.qaDb.length : 0,
+      probQaRecent: (S.problems && Array.isArray(S.problems.qaDb)) ? S.problems.qaDb.slice(0, 8) : [],
+      courseGaps,
+      stalledGoals,
+      pinnedDue,
+      milestoneCounts: milestoneCounts(),
+      stToday,
+      stAvg,
+      wotd,
+      hasBrief: !!(S.brain && S.brain.brief && (S.brain.brief.studyCue || S.brain.brief.journalThread))
+    };
+  }
+
+  function getMatrix() {
+    const sig = computeSignals();
+    const quads = { do: [], schedule: [], quick: [], reflect: [] };
+
+    // === AUTO-DERIVED CROSS-SECTION SIGNALS ===
+    if (sig.nextExam) {
+      const daysLeft = Math.max(0, daysBetween(sig.day, sig.nextExam.ev.date));
+      const when = daysLeft === 0 ? 'Today' : daysLeft === 1 ? 'Tomorrow' : `in ${daysLeft}d`;
+      quads.do.push({
+        id: 'auto-exam-' + sig.nextExam.ev.id,
+        auto: true,
+        source: 'Plan ↔ Study',
+        title: `${sig.nextExam.ev.title} (${when})`,
+        detail: sig.examPace ? sig.examPace.summary : `Prep checklist & key concepts`,
+        cta: sig.nextExam.matched.length ? 'Study Linked' : 'Open Plan',
+        action: sig.nextExam.matched.length
+          ? { type: 'examPrep', id: sig.nextExam.ev.id }
+          : { type: 'route', g: 'plan', s: 'agenda' }
+      });
+    }
+
+    if (sig.leeches.length) {
+      const c0 = sig.leeches[0];
+      quads.do.push({
+        id: 'auto-leech',
+        auto: true,
+        source: 'Study ↔ Tracking',
+        title: `${sig.leeches.length} leech card${sig.leeches.length > 1 ? 's' : ''} stalling`,
+        detail: `Hardest: ${String(c0.front || '').slice(0, 52)}`,
+        cta: 'Fix Now',
+        action: { type: 'leechFix', id: c0.id }
+      });
+    }
+
+    if (sig.dueEchoes.length) {
+      quads.do.push({
+        id: 'auto-echo',
+        auto: true,
+        source: 'Journal',
+        title: `${sig.dueEchoes.length} Memory Echo surfaced`,
+        detail: sig.dueEchoes[0].title || 'Saved moment ready for perspective',
+        cta: 'Read Echo',
+        action: { type: 'route', g: 'journal', s: 'recaps' }
+      });
+    }
+
+    if (sig.dueCardsCount > 0 && !sig.nextExam) {
+      quads.do.push({
+        id: 'auto-due',
+        auto: true,
+        source: 'Study',
+        title: `Clear ${sig.dueCardsCount} due flashcard${sig.dueCardsCount > 1 ? 's' : ''}`,
+        detail: sig.revToday ? `${sig.revToday} reviewed today` : 'Protect your daily retention rhythm',
+        cta: 'Review',
+        action: { type: 'route', g: 'study', s: 'review' }
+      });
+    }
+
+    if (sig.courseGaps.length) {
+      const top = sig.courseGaps[0];
+      quads.schedule.push({
+        id: 'auto-gpa-' + top.course.id,
+        auto: true,
+        source: 'Grades ↔ Study',
+        title: `${top.course.name}: ${top.gap.toFixed(1)}% below target`,
+        detail: `Now ${top.st.curAvg.toFixed(1)}% / Goal ${top.course.target}%`,
+        cta: 'Open GPA',
+        action: { type: 'route', g: 'plan', s: 'grades' }
+      });
+    }
+
+    if (sig.primaryBook) {
+      const pc = sig.primaryBook.pages ? Math.min(100, Math.round(sig.primaryBook.page / sig.primaryBook.pages * 100)) : 0;
+      quads.schedule.push({
+        id: 'auto-book-' + sig.primaryBook.id,
+        auto: true,
+        source: 'Reading ↔ Journal',
+        title: `Continue “${sig.primaryBook.title}”`,
+        detail: sig.primaryBook.pages ? `${pc}% · p.${sig.primaryBook.page}/${sig.primaryBook.pages}` : `p.${sig.primaryBook.page || 0} logged`,
+        cta: 'Log Pages',
+        action: { type: 'route', g: 'read', s: 'books' }
+      });
+    } else if (sig.primaryDoc) {
+      quads.schedule.push({
+        id: 'auto-doc-' + sig.primaryDoc.id,
+        auto: true,
+        source: 'Reader',
+        title: `Resume “${sig.primaryDoc.title}”`,
+        detail: `Page ${(sig.primaryDoc.pos || 0) + 1}/${sig.primaryDoc.n}`,
+        cta: 'Open Reader',
+        action: { type: 'route', g: 'read', s: 'reader' }
+      });
+    }
+
+    if (sig.stalledGoals.length) {
+      const g0 = sig.stalledGoals[0];
+      quads.schedule.push({
+        id: 'auto-goal-' + g0.id,
+        auto: true,
+        source: 'Tracking',
+        title: `Advance: ${g0.title}`,
+        detail: `${g0.prog || 0}% complete · ${g0.cat || 'Goal'}`,
+        cta: 'Update Goal',
+        action: { type: 'route', g: 'tracking', s: 'goals' }
+      });
+    }
+
+    if (sig.probWeak && sig.probWeak.length) {
+      const pw = sig.probWeak[0];
+      quads.schedule.push({
+        id: 'auto-prob-weak-' + pw.track,
+        auto: true,
+        source: 'Problems ↔ Brain',
+        title: `Remediate ${pw.label}: ${pw.unit}`,
+        detail: `Adaptive practice to clear weak unit`,
+        cta: 'Practice',
+        action: { type: 'problemPractice', track: pw.track, unit: pw.unit }
+      });
+    }
+
+    if (sig.probQaRecent && sig.probQaRecent.length) {
+      const qa0 = sig.probQaRecent[0];
+      quads.schedule.push({
+        id: 'auto-prob-qa',
+        auto: true,
+        source: 'Problems Q&A ↔ Matrix',
+        title: `Reinforce ${qa0.unit} (${sig.probQaCount} Q&A logged)`,
+        detail: `Recent question: "${String(qa0.q || '').slice(0, 68)}"`,
+        cta: 'Practice Topic',
+        action: { type: 'problemPractice', track: qa0.track, unit: qa0.unit }
+      });
+    }
+
+    if (sig.probRemaining > 0) {
+      quads.quick.push({
+        id: 'auto-prob-daily',
+        auto: true,
+        source: 'Problems',
+        title: `Solve ${sig.probRemaining} problem${sig.probRemaining === 1 ? '' : 's'} today`,
+        detail: sig.probSummary,
+        cta: 'Open Problems',
+        action: { type: 'route', g: 'study', s: 'problems' }
+      });
+    }
+
+    if (!sig.journaledToday) {
+      quads.quick.push({
+        id: 'auto-journal',
+        auto: true,
+        source: 'Journal',
+        title: '1-minute daily check-in',
+        detail: sig.daysSinceJournal ? `Last entry ${sig.daysSinceJournal}d ago` : 'Capture one clear thought or paper photo',
+        cta: 'Write',
+        action: { type: 'route', g: 'journal', s: 'write' }
+      });
+    }
+
+    if (sig.dueWords.length) {
+      quads.quick.push({
+        id: 'auto-words',
+        auto: true,
+        source: 'Mind ↔ Study',
+        title: `${sig.dueWords.length} word${sig.dueWords.length > 1 ? 's' : ''} ready to drill`,
+        detail: sig.weakWords.length ? `${sig.weakWords.length} still at Level 1–2` : 'Quick pronunciation & recall check',
+        cta: 'Drill',
+        action: { type: 'route', g: 'mind', s: 'words' }
+      });
+    }
+
+    if (sig.focusToday < 25) {
+      quads.quick.push({
+        id: 'auto-focus',
+        auto: true,
+        source: 'Mind',
+        title: `Start a ${(S.brain && S.brain.policy && S.brain.policy.defaultFocusMin) || 25}m focus sprint`,
+        detail: sig.focusToday ? `${sig.focusToday}m logged today` : 'No focus session logged yet today',
+        cta: 'Focus',
+        action: { type: 'route', g: 'mind', s: 'focus' }
+      });
+    }
+
+    if (sig.fatigueRisk) {
+      const cues = [];
+      if (sig.todayLapses) cues.push(`${sig.todayLapses} lapse${sig.todayLapses === 1 ? '' : 's'} today`);
+      else if (sig.highLapses) cues.push(`${sig.highLapses} tricky cards`);
+      if (sig.focusToday) cues.push(`${sig.focusToday}m focus`);
+      if (sig.screenSpike) cues.push(`${sig.stToday}m screen time`);
+      if (sig.isLateNight) cues.push('late night');
+      quads.quick.unshift({
+        id: 'auto-fatigue',
+        auto: true,
+        source: 'Load Guard',
+        title: 'Lighten load: 10m reset or Quick Wins',
+        detail: `${cues.join(' · ')} — protect retention with a brief pause before pushing harder.`,
+        cta: '10m Reset',
+        action: { type: 'route', g: 'mind', s: 'focus' }
+      });
+    }
+
+    if (sig.stToday > 0 && sig.stAvg > 0 && sig.stToday > sig.stAvg * 1.15) {
+      quads.reflect.push({
+        id: 'auto-st',
+        auto: true,
+        source: 'Screen Time',
+        title: `Screen time trending high (${sig.stToday}m)`,
+        detail: `Above your 7-day avg (${sig.stAvg}m/day)`,
+        cta: 'Review',
+        action: { type: 'route', g: 'tracking', s: 'screentime' }
+      });
+    }
+
+    quads.reflect.push({
+      id: 'auto-daily',
+      auto: true,
+      source: 'Daily Matrix',
+      title: 'Today’s Read & Literature',
+      detail: sig.hasBrief ? (S.brain.brief.studyCue || 'Fresh brief ready') : 'Curated reading & research',
+      cta: 'Open',
+      action: { type: 'route', g: 'journal', s: 'daily' }
+    });
+
+    // === USER CUSTOM MATRIX TASKS ===
+    ensureMatrix().forEach(item => {
+      const q = quads[item.quadrant] ? item.quadrant : 'schedule';
+      quads[q].push({
+        id: item.id,
+        auto: false,
+        done: !!item.done,
+        lane: item.lane || 'academic',
+        source: item.lane === 'personal' ? 'Personal' : 'Academic',
+        title: item.title,
+        detail: item.rationale || '',
+        quadrant: q
+      });
+    });
+
+    return { signals: sig, quads };
+  }
+
+  function topAction() {
+    const { signals, quads } = getMatrix();
+    const pick = list => list.find(x => !x.done && x.action) || list.find(x => !x.done);
+    const guardItem = quads.quick.find(x => x.id === 'auto-fatigue');
+    const examToday = !!(signals.examPace && signals.examPace.daysLeft === 0);
+    const chosen = (signals.fatigueRisk && guardItem && !examToday)
+      ? guardItem
+      : (pick(quads.do) || pick(quads.schedule) || pick(quads.quick) || pick(quads.reflect));
+    if (chosen) {
+      return Object.assign({}, chosen, {
+        cta: chosen.cta || (chosen.action ? 'Start Now' : 'Open Matrix'),
+        action: chosen.action || { type: 'route', g: 'plan', s: 'matrix' }
+      });
+    }
+    return {
+      title: 'All clear for today',
+      detail: signals.totalCards ? 'Review ahead or read a chapter at your pace.' : 'Add flashcards, a book, or an event to activate cross-section guidance.',
+      source: 'StudyForge Brain',
+      cta: 'Open Study',
+      action: { type: 'route', g: 'study', s: 'review' }
+    };
+  }
+
+  function addGoal(title, quadrant = 'do', lane = 'academic', rationale = '') {
+    const clean = String(title || '').trim();
+    if (!clean) return;
+    ensureMatrix().push({
+      id: 'dm-' + rid(),
+      title: clean,
+      quadrant: ['do', 'schedule', 'quick', 'reflect'].includes(quadrant) ? quadrant : 'schedule',
+      lane: lane === 'personal' ? 'personal' : 'academic',
+      rationale: String(rationale || '').trim(),
+      done: false,
+      custom: true
+    });
+    save();
+    SFBus.emit('matrix:updated');
+  }
+
+  function toggleGoal(id) {
+    const g = ensureMatrix().find(x => x.id === id);
+    if (!g) return;
+    g.done = !g.done;
+    save();
+    SFBus.emit('matrix:updated');
+  }
+
+  function moveGoal(id, quadrant) {
+    const g = ensureMatrix().find(x => x.id === id);
+    if (!g || !['do', 'schedule', 'quick', 'reflect'].includes(quadrant)) return;
+    g.quadrant = quadrant;
+    save();
+    SFBus.emit('matrix:updated');
+  }
+
+  function removeGoal(id) {
+    const H = hub();
+    H.matrixGoals = H.matrixGoals.filter(x => x.id !== id);
+    save();
+    SFBus.emit('matrix:updated');
+  }
+
+  function executeAction(action) {
+    if (!action) return;
+    if (action.type === 'examPrep') {
+      const ev = (S.plan.events || []).find(x => x.id === action.id);
+      if (ev) {
+        const mc = matchCardsForEvent(ev);
+        if (mc.length) {
+          const c0 = mc[0];
+          fProg = 'All'; fCourse = c0.course || c0.deck || 'All'; fUnit = 'All';
+          deck = 'All'; interleaveMode = false; focusCardId = null; curCard = null; cardShown = false;
+          setRoute('study', 'review');
+          toast('Filtered to ' + fCourse);
+          return;
+        }
+      }
+      setRoute('plan', 'cal');
+      return;
+    }
+    if (action.type === 'leechFix') {
+      const c = (S.cards || []).find(x => x.id === action.id);
+      if (c) {
+        focusCardId = c.id; curCard = c; cardShown = false; cardEditOpen = false;
+        cardFb = ''; cardAns = ''; curConf = ''; whyNote = '';
+        setRoute('study', 'review');
+        return;
+      }
+    }
+    if (action.type === 'problemPractice') {
+      if (window.SFProblems && SFProblems.selectTrack) {
+        SFProblems.selectTrack(action.track || 'math', action.unit || 'all');
+      }
+      setRoute('study', 'problems');
+      return;
+    }
+    if (action.type === 'route') {
+      setRoute(action.g, action.s || '');
+    }
+  }
+
+  // Subtle 1-line exam awareness bar ONLY in Study when an upcoming exam exists
+  function contextBanner(section) {
+    if (section !== 'study') return '';
+    const sig = computeSignals();
+    if (!sig.nextExam) return '';
+    const msg = `<b>${esc(sig.examPace ? sig.examPace.summary : sig.nextExam.ev.title)}</b>`;
+    const cta = sig.nextExam.matched && sig.nextExam.matched.length ? 'Filter & Study' : 'Calendar';
+    const actionAttr = sig.nextExam.matched && sig.nextExam.matched.length
+      ? `data-a="examprep" data-id="${sig.nextExam.ev.id}"`
+      : 'data-a="navgo" data-g="plan" data-s="agenda"';
+    return `<div class="sf-ctx-bar"><span>${msg}</span><button class="b sm" ${actionAttr}>${cta} →</button></div>`;
+  }
+
+  // ---- Shared Non-Writing Decision Matrix Payload ----
+  function buildNonWritingMatrix() {
+    const d = logicalDay(), d14 = addDays(d, 14);
+    const currentlyReading = (S.books || []).filter(b => b.st !== 'done').map(b => ({
+      title: b.title,
+      author: b.author || '',
+      page: +b.page || 0,
+      pages: +b.pages || 0,
+      pct: b.pages ? Math.min(100, Math.round((+b.page || 0) / b.pages * 100)) : 0,
+      recentSessions: (b.log || []).slice(-3)
+    }));
+    const finishedBooks = (S.books || []).filter(b => b.st === 'done').slice(-8).map(b => ({
+      title: b.title, author: b.author || '', rating: b.rt || 0
+    }));
+    const activeDocs = (S.lib || []).slice(-5).map(x => ({ title: x.title, page: x.pos + 1, total: x.n }));
+    return {
+      day: d,
+      bg: (S.me && S.me.bg || '').slice(0, 500),
+      policy: (S.brain && S.brain.policy) || {},
+      matrixGoals: ensureMatrix().filter(g => !g.done).slice(0, 8).map(g => ({ title: g.title, quadrant: g.quadrant, lane: g.lane })),
+      currentlyReading,
+      finishedBooks,
+      activeReaderDocs: activeDocs,
+      courses: (S.plan.courses || []).map(c => c.name).filter(Boolean),
+      upcomingEvents: (S.plan.events || []).filter(e => e.date >= d && e.date <= d14).slice(0, 10).map(e => ({ d: e.date, title: e.title, cat: e.cat })),
+      goals: (S.plan.goals || []).slice(0, 8).map(g => ({ title: g.title, cat: g.cat, prog: g.prog })),
+      recentJournals: (S.mind.journal || []).slice(-6).map(j => ({ d: j.d, txt: String(j.txt || '').slice(0, 260) })),
+      studyGaps: {
+        leeches: (S.cards || []).filter(c => c.leech || (c.lapses || 0) >= 4).slice(0, 8).map(c => c.front),
+        slowCards: (S.cards || []).filter(c => (+c.avgSec || 0) >= 18).slice(0, 8).map(c => ({ front: c.front, avgSec: c.avgSec })),
+        avgCardSec: (() => { const tc = (S.cards || []).filter(c => +c.avgSec > 0); return tc.length ? Math.round((tc.reduce((a, c) => a + (+c.avgSec || 0), 0) / tc.length) * 10) / 10 : 0; })(),
+        weakWords: (S.words || []).filter(w => w.lvl <= 2).slice(0, 15).map(w => ({ w: w.word, lang: w.lang }))
+      },
+      problemPractice: (window.SFProblems && SFProblems.getSummary) ? SFProblems.getSummary() : null,
+      problemQaDatabase: ((S.problems && S.problems.qaDb) || []).slice(0, 8).map(x => ({ track: x.track, unit: x.unit, q: x.q, a: String(x.a || '').slice(0, 140) })),
+      matrixPointers: (S.problems && Array.isArray(S.problems.matrixPointers)) ? S.problems.matrixPointers.slice(-10) : [],
+      deliberateRecord: (S.mind.wins || []).slice(-5).map(w => ({ d: w.d, txt: w.txt })),
+      milestonesReached: Object.keys(S.mind.badges || {})
+    };
+  }
+
+  function buildDigest() {
+    const m = buildNonWritingMatrix();
+    return Object.assign({}, m, {
+      books: (S.books || []).slice(-10).map(b => ({ title: b.title, author: b.author, st: b.st, page: b.page, pages: b.pages })),
+      journals: m.recentJournals,
+      leeches: m.studyGaps.leeches,
+      weakWords: m.studyGaps.weakWords
+    });
+  }
+
+  function normalizeLitItems(arr) {
+    if (!Array.isArray(arr)) return [];
+    return arr.filter(x => x && x.title).slice(0, 5).map(x => ({
+      type: x.type || 'Book',
+      title: String(x.title).trim(),
+      author: String(x.author || '').trim(),
+      source: String(x.source || x.type || 'Book').trim(),
+      url: (x.url && /^https?:\/\//.test(x.url)) ? x.url.trim() : '',
+      why: String(x.why || '').trim()
+    }));
+  }
+
+  function applyBrief(brief) {
+    if (!brief || typeof brief !== 'object') return;
+    const H = hub(), d = brief.d || logicalDay();
+    S.brain = S.brain || { policy: {}, brief: null, proposals: [], appliedEvo: [] };
+    S.brain.brief = brief;
+    if (brief.passage) {
+      if (typeof brief.passage === 'string') H.pass[d] = brief.passage;
+      else if (brief.passage.body) H.pass[d] = (brief.passage.title ? brief.passage.title + '\n\n' : '') + brief.passage.body;
+    }
+    if (brief.wotd && brief.wotd.w && !H.wotd[d]) {
+      H.wotd[d] = { w: brief.wotd.w, def: brief.wotd.def || '', ex: brief.wotd.ex || '', fav: 0 };
+      addWord(brief.wotd.w, brief.wotd.lang || 'en', 'Word of the Day', brief.wotd.def || '');
+    }
+    if (brief.aphorism && brief.aphorism.q) {
+      S.mind.qai = { q: brief.aphorism.q, a: brief.aphorism.a || '', p: brief.aphorism.p || '', d };
+    }
+    const lit = normalizeLitItems(brief.literature || brief.books);
+    if (lit.length) S.mind.brec = { d, items: lit };
+    if (Array.isArray(brief.targetWords)) {
+      brief.targetWords.slice(0, 8).forEach(tw => {
+        const word = tw && (tw.word || tw.w);
+        if (!word) return;
+        const defTxt = String(tw.def || tw.why || '').trim();
+        const lang = tw.lang || 'en';
+        addWord(word, lang, 'Nightly Matrix', defTxt);
+        if (defTxt) {
+          const nw = normWord(word);
+          H.defs[(lang === 'fr' ? 'fr:' : 'en:') + nw] = defTxt;
+          H.defs[nw] = defTxt;
+        }
+      });
+    }
+    if (Array.isArray(brief.seedProblems) && window.SFProblems && SFProblems.queueCustomProblem) {
+      brief.seedProblems.slice(0, 3).forEach(sp => {
+        try { SFProblems.queueCustomProblem(sp); } catch (_) {}
+      });
+    }
+    const seenP = new Set((S.brain.proposals || []).map(x => x.title + '|' + (x.code || '')));
+    if (brief.policyPatch && typeof brief.policyPatch === 'object') {
+      const { reason, ...patch } = brief.policyPatch;
+      if (!seenP.has('Weekly Policy Adjustment|')) {
+        S.brain.proposals.push({ id: rid(), kind: 'policy', title: 'Weekly Policy Adjustment', rationale: reason || 'Proposed from your recent study & journal patterns.', patch });
+      }
+    }
+    if (brief.evoProposal && brief.evoProposal.title) {
+      const key = brief.evoProposal.title + '|' + (brief.evoProposal.code || '');
+      if (!seenP.has(key)) {
+        S.brain.proposals.push({ id: rid(), kind: brief.evoProposal.kind === 'widget' ? 'widget' : 'css', title: brief.evoProposal.title, rationale: brief.evoProposal.rationale || '', code: brief.evoProposal.code || '' });
+      }
+    }
+    save();
+    SFBus.emit('brief:updated', brief);
+  }
+
+  function buildSectionIPrompt(matrix) {
+    const d = matrix.day;
+    return `You are Study Forge's Nightly Decision Matrix & Research synthesis engine.
+Use ALL factors in the matrix below—especially "currentlyReading", courses, upcomingEvents, goals, recentJournals, studyGaps, problemPractice, and learner background—to generate today's cohesive suite.
+
+Decision Matrix:
+${JSON.stringify(matrix).slice(0, 4800)}
+
+Requirements:
+1. "passage": 115-145 word engaging daily read bridging their courses, research interests (chemistry, physics, medicine, nursing, research), or current reading (plain prose, no markdown).
+2. "aphorism": ONE real, verifiable quote fitting their current moment, with author and a 1-sentence grounded reflection note.
+3. "wotd": ONE useful uncommon English or French academic/clinical word relevant to their studies or reading.
+4. "targetWords": 5 pertinent academic or everyday precision words derived from their courses, weak areas, and journals, each with {"word":"","lang":"en|fr","def":"concise 1-sentence definition","why":"1-phrase link"}.
+5. "literature": 4 varied recommendations mixing formats: include at least ONE "Book" (never duplicate currentlyReading or finishedBooks), at least ONE "Poem" or "Short Story", and at least TWO "Research Paper" items curated across their interests (Chemistry, Physics, Engineering, Medicine, Nursing, Research) from trusted sources (PubMed, NIH/PMC, Mayo Clinic, Nature, NEJM, ACS, APS, NASA) with real URLs when available.
+6. "seedProblems": 2 original extrapolated practice problems matching their "matrixPointers" and "problemPractice" tracks (each: {"track":"math|chem|phys|eng|mcat|code","unit":"topic","lvl":2,"type":"mcq","prompt":"...","options":["...","...","...","..."],"ans":0,"hints":["..."],"sol":"..."}).
+
+Return ONLY valid JSON:
+{"d":"${d}","source":"nightly-matrix","journalThread":"1-2 sentences linking recent journals and current reading to today","passage":{"title":"...","body":"..."},"aphorism":{"q":"...","a":"...","p":"..."},"wotd":{"w":"...","lang":"en","def":"...","ex":"..."},"targetWords":[{"word":"...","lang":"en","def":"...","why":"..."}],"literature":[{"type":"Book|Poem|Short Story|Research Paper","title":"...","author":"...","source":"PubMed|NIH/PMC|Mayo Clinic|Nature|Book|Poetry","url":"https://... or empty","why":"..."}],"seedProblems":[],"studyCue":"1 concrete study priority for today"}`;
+  }
+
+  // ---- Background AI Pre-Analyzer for Submitted Flashcard Decks ----
+  let _preloadQueue = [];
+  let _preloadRunning = false;
+  function buildOfflineCardExplain(card) {
+    const cleanFront = String(card.front || '').replace(/\{\{c\d+::([^:}]+)(?:::[^}]+)?\}\}/gi, '$1').trim();
+    const cleanBack = String(card.back || '').trim();
+    const topic = card.unit || card.course || card.deck || 'General';
+    return `${topic}: “${cleanFront}” links directly to ${cleanBack || 'the core mechanism'}. Connect cause -> effect and verify how it differs from look-alike concepts.`;
+  }
+  function buildOfflineCardMnemonic(card) {
+    const words = String(card.back || card.front || '').replace(/[^a-zA-ZÀ-ÿ0-9\s]/g, ' ').trim().split(/\s+/).filter(w => w.length >= 3).slice(0, 5);
+    if (!words.length) return 'Chunk into 2 keywords and picture them interacting in motion.';
+    const acrostic = words.map(w => w[0].toUpperCase()).join('-');
+    return `Hook [${acrostic}]: Anchor “${words.slice(0, 3).join(' → ')}” as a sequential visual chain.`;
+  }
+  async function runPreloadWorker() {
+    if (_preloadRunning) return;
+    _preloadRunning = true;
+    try {
+      while (_preloadQueue.length) {
+        const deckName = _preloadQueue.shift();
+        const targets = (S.cards || []).filter(c => (!deckName || deckName === 'All' || c.deck === deckName) && (!c.aiExplain || !c.aiMnemonic));
+        if (!targets.length) continue;
+        // Always fill deterministic instant fallback first so buttons are never dead offline
+        targets.forEach(c => {
+          if (!c.aiExplain) c.aiExplain = buildOfflineCardExplain(c);
+          if (!c.aiMnemonic) c.aiMnemonic = buildOfflineCardMnemonic(c);
+        });
+        save();
+        if (typeof hasAI === 'function' && hasAI() && navigator.onLine) {
+          const batch = targets.filter(c => !c._aiPreloaded).slice(0, 8);
+          if (!batch.length) continue;
+          try {
+            const payload = batch.map(c => ({ id: c.id, front: String(c.front || '').slice(0, 180), back: String(c.back || '').slice(0, 180), deck: c.deck }));
+            const r = await askGemini(`Pre-analyze these flashcards in concise clinical/academic style. Return ONLY JSON array [{"id":"","explain":"<45 words","mnemonic":"<25 words"}]:\n${JSON.stringify(payload)}`, { json: true, maxOut: 900 });
+            if (r && Array.isArray(r.data)) {
+              r.data.forEach(item => {
+                const c = batch.find(x => x.id === item.id);
+                if (c) {
+                  if (item.explain) c.aiExplain = String(item.explain).trim();
+                  if (item.mnemonic) c.aiMnemonic = String(item.mnemonic).trim();
+                  c._aiPreloaded = 1;
+                }
+              });
+              save();
+            }
+          } catch (_) {}
+        }
+      }
+    } finally {
+      _preloadRunning = false;
+    }
+  }
+  function preloadDeckOptions(deckName = '') {
+    if (!_preloadQueue.includes(deckName)) _preloadQueue.push(deckName);
+    setTimeout(runPreloadWorker, 120);
+  }
+  SFBus.on('cards:changed', meta => { preloadDeckOptions((meta && meta.deck) || ''); });
+
+  // ---- Passive Writing Observer (Journal, Live Chat, Study Answers, Notes) ----
+  const COMMON_TYPOS = {
+    teh: 'the', recieve: 'receive', seperate: 'separate', definately: 'definitely',
+    occured: 'occurred', accomodate: 'accommodate', untill: 'until', thier: 'their',
+    wich: 'which', becuase: 'because', symptons: 'symptoms', medicaton: 'medication',
+    diagosis: 'diagnosis', chemestry: 'chemistry', calender: 'calendar', remeber: 'remember',
+    tounge: 'tongue', rythm: 'rhythm', phisiology: 'physiology', patophysiology: 'pathophysiology'
+  };
+  const PERTINENT_FALLBACK = [
+    { word: 'homeostasis', def: 'Maintenance of a stable internal physiological environment despite external changes.' },
+    { word: 'perfusion', def: 'Passage of fluid or blood through the circulatory system to an organ or tissue.' },
+    { word: 'titrate', def: 'Adjust a medication dose or reagent gradually until the desired clinical or chemical effect is reached.' },
+    { word: 'osmolarity', def: 'Concentration of osmotically active solute particles per liter of solution.' },
+    { word: 'entropy', def: 'Measure of molecular disorder or unavailable thermal energy in a thermodynamic system.' },
+    { word: 'etiology', def: 'The underlying cause or origin of a disease or clinical condition.' },
+    { word: 'efficacy', def: 'Capacity of an intervention or medication to produce a desired clinical effect under controlled conditions.' },
+    { word: 'stochastic', def: 'Having a random probability distribution that may be analyzed statistically.' },
+    { word: 'catalyst', def: 'A substance that increases the rate of a chemical reaction without itself being consumed.' },
+    { word: 'mitigate', def: 'Make a clinical risk, symptom, or error less severe or harmful.' },
+    { word: 'synthesis', def: 'Combination of distinct components or ideas to form a coherent whole.' },
+    { word: 'empirical', def: 'Based on verifiable observation, measurement, or experiment rather than pure theory.' }
+  ];
+
+  function observeWriting(text, source = 'Written') {
+    const raw = String(text || '').trim();
+    if (!raw || raw.length < 4) return;
+    S.brain = S.brain || { policy: {}, brief: null, proposals: [], appliedEvo: [] };
+    const ws = (S.brain.writingStats = S.brain.writingStats || { wordsLogged: 0, grammarHits: 0, lastNote: '' });
+    const tokens = raw.split(/[^a-zA-ZÀ-ÿ'-]+/).filter(Boolean);
+    ws.wordsLogged += tokens.length;
+
+    // Detect simple grammar / spelling slips silently for Brain signals
+    const lowRaw = raw.toLowerCase();
+    const repeatMatch = lowRaw.match(/\b([a-z]{2,})\s+\1\b/);
+    if (repeatMatch) { ws.grammarHits++; ws.lastNote = `Repeated word “${repeatMatch[1]}” (${source})`; }
+    if (/\bi\b/.test(raw) && !/\bI\b/.test(raw)) { ws.grammarHits++; ws.lastNote = `Capitalize “I” (${source})`; }
+
+    let added = 0;
+    const domainPool = new Set(
+      ((S.plan && S.plan.courses) || []).map(c => c.name).concat((S.books || []).map(b => b.title))
+        .join(' ').toLowerCase().split(/[^a-zÀ-ÿ]+/).filter(x => x.length >= 5)
+    );
+    tokens.forEach(tok => {
+      const lw = tok.toLowerCase();
+      if (COMMON_TYPOS[lw]) {
+        ws.grammarHits++;
+        ws.lastNote = `Spelling check: “${lw}” → “${COMMON_TYPOS[lw]}”`;
+        const w = addWord(COMMON_TYPOS[lw], detectLang(COMMON_TYPOS[lw]), source, `Observed typo: ${tok}`);
+        if (w) updateWordMetric(w.word, 'w', 30);
+        added++;
+        return;
+      }
+      const clean = normWord(tok);
+      if (clean.length < 6 || added >= 3) return;
+      const existing = (S.words || []).find(x => normWord(x.word) === clean);
+      if (existing) {
+        updateWordMetric(existing.word, 'w', 85);
+      } else if (domainPool.has(clean) || /(itis|osis|emia|pathy|metry|lysis|kinetic|pharma|cardio|neuro|thermo|quant)/.test(clean)) {
+        addWord(tok, detectLang(tok), source);
+        added++;
+      }
+    });
+    save();
+  }
+
+  function pertinentWords(limit = 14) {
+    const H = hub();
+    const corpus = [
+      ...((S.plan && S.plan.courses) || []).map(c => c.name),
+      ...((S.plan && S.plan.goals) || []).map(g => g.title),
+      ...((S.books || []).map(b => b.title)),
+      ...((S.cards || []).slice(-25).map(c => c.course + ' ' + c.front)),
+      ...((S.mind && S.mind.journal) || []).slice(-8).map(j => j.txt)
+    ].join(' ').toLowerCase();
+
+    const out = [];
+    const seen = new Set();
+    const pushW = (word, def, src) => {
+      const nw = normWord(word).toUpperCase();
+      if (nw.length < 3 || nw.length > 12 || seen.has(nw)) return;
+      seen.add(nw);
+      out.push({ word: word.toLowerCase(), norm: nw, def: def || H.defs[nw.toLowerCase()] || H.defs['en:' + nw.toLowerCase()] || '', src: src || 'Matrix' });
+    };
+
+    // 1. User's due / weak Word Database items first
+    if (typeof sortedWords === 'function') {
+      sortedWords().forEach(w => pushW(w.word, H.defs[normWord(w.word)] || w.note, w.src));
+    }
+    // 2. Nightly brief targetWords
+    if (S.brain && S.brain.brief && Array.isArray(S.brain.brief.targetWords)) {
+      S.brain.brief.targetWords.forEach(tw => pushW(tw.word || tw.w, tw.def || tw.why, 'Nightly'));
+    }
+    // 3. Matrix-pertinent academic / clinical words matching user's active topics
+    PERTINENT_FALLBACK.forEach(item => {
+      if (corpus.includes(item.word.slice(0, 5)) || out.length < limit) pushW(item.word, item.def, 'Academic');
+    });
+    return out.slice(0, limit);
+  }
+
+  // ---- Smart Decision Matrix Memory Echo ("Remember when...") Selector ----
+  function computeEchoSchedule(txt) {
+    const sig = computeSignals();
+    const negRe = /\b(hard|tough|tired|exhausted|stressed|overwhelmed|anxious|bad day|failed|burnout|alone|sad|cry|behind|struggling|difficile|épuisé|stressé)\b/i;
+    const isHeavy = negRe.test(String(txt || ''));
+    // Difficult moments resurface sooner (14d or on next heavy day); wins/insights resurface in 21-35d
+    const days = isHeavy ? 14 : (sig.fatigueRisk ? 10 : 28);
+    return { days, trigger: isHeavy ? 'support' : 'growth' };
+  }
+
+  function pickPertinentEcho({ kind = 'chat', sessionMinutes = 0, query = '' } = {}) {
+    const echoes = ((S.mind && S.mind.echoes) || []).filter(e => !e.seen);
+    if (!echoes.length) return null;
+    const tStr = today();
+    const journals = (S.mind && S.mind.journal) || [];
+    const recentText = journals.slice(-3).map(j => String(j.txt || '')).join(' ') + ' ' + String(query || '');
+    const isBadDay = /\b(bad day|rough|hard|tired|exhausted|overwhelmed|anxious|stressed|failed|burnout|struggling|sad|difficile|fatigué)\b/i.test(recentText);
+    const qToks = new Set(String(query || recentText).toLowerCase().split(/[^a-zÀ-ÿ]+/).filter(x => x.length >= 4));
+    const sig = computeSignals();
+
+    // Score each echo using Decision Matrix signals (due date, mood support, session length, keyword overlap)
+    let best = null, bestScore = 0;
+    echoes.forEach(e => {
+      let score = 0;
+      if (e.resurfaceDate && e.resurfaceDate <= tStr) score += 4;
+      if (isBadDay || sig.fatigueRisk) score += (e.trigger === 'support' ? 3 : 2);
+      if (kind === 'study_pre' && (sig.dueCardsCount >= 8 || isBadDay)) score += 2;
+      if (kind === 'study_post' && sessionMinutes >= 15) score += 3;
+      if (kind === 'chat') {
+        const eToks = `${e.title || ''} ${e.txt || ''}`.toLowerCase().split(/[^a-zÀ-ÿ]+/);
+        const overlap = eToks.filter(t => t.length >= 4 && qToks.has(t)).length;
+        score += overlap * 2;
+        if (isBadDay) score += 2;
+      }
+      if (score > bestScore && score >= 3) { bestScore = score; best = e; }
+    });
+    return best;
+  }
+
+  // Keep a small live status string for synthesis
+  let autoNightDone = '', synthBusy = 0, statusMsg = '';
+  const getSyncUrl = () => localStorage.getItem('sf-surl') || '';
+  const getSyncTok = () => localStorage.getItem('sf-stok') || '';
+
+  async function ensureSectionIAuto() {
+    const H = hub(), d = logicalDay();
+    const hasTodayPass = !!H.pass[d];
+    const hasTodayQ = !!(S.mind.qai && S.mind.qai.d === d);
+    const hasTodayLit = !!(S.mind.brec && S.mind.brec.d === d);
+    if ((hasTodayPass && hasTodayQ && hasTodayLit) || autoNightDone === d || synthBusy || !hasAI()) return;
+    if (getSyncUrl() && !hasTodayPass) return;
+    autoNightDone = d; synthBusy = 1;
+    try {
+      const res = (await askGemini(buildSectionIPrompt(buildNonWritingMatrix()), {
+        json: true,
+        search: true,
+        model: window.SF_V8_DECISION_MATRIX_MODELS.researchPrimary,
+        maxOut: 1200
+      })).data;
+      applyBrief(res);
+      if ($('pTx') && H.pass[d]) $('pTx').textContent = H.pass[d];
+      if (!isTyping() && ((sec === 'journal' && sub === 'daily') || sec === 'plan')) render();
+    } catch (e) { autoNightDone = ''; }
+    synthBusy = 0;
+  }
+
+  async function runAdaptiveSynthesis() {
+    if (synthBusy) return;
+    synthBusy = 1; statusMsg = 'Synthesizing nightly brief…'; SFBus.emit('brain:status', statusMsg); render();
+    let cloudErr = '';
+    try {
+      if (getSyncUrl()) {
+        try {
+          const r = await fetch(getSyncUrl(), {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain' },
+            body: JSON.stringify({ k: getSyncTok(), op: 'runNow', digest: buildDigest() })
+          });
+          const j = await r.json();
+          if (j.err) throw new Error(j.err);
+          if (j.brief) {
+            applyBrief(j.brief);
+            statusMsg = 'Cloud brief updated ' + new Date().toLocaleTimeString();
+            toast('Daily brief ready');
+            synthBusy = 0;
+            SFBus.emit('brain:status', statusMsg);
+            render();
+            return;
+          }
+          cloudErr = 'No digest on Drive yet';
+        } catch (ce) {
+          cloudErr = ce.message || String(ce);
+        }
+      }
+      if (hasAI()) {
+        const res = (await askGemini(buildSectionIPrompt(buildNonWritingMatrix()), {
+          json: true,
+          search: true,
+          model: window.SF_V8_DECISION_MATRIX_MODELS.researchPrimary,
+          maxOut: 1200
+        })).data;
+        applyBrief(res);
+        statusMsg = cloudErr
+          ? `Brief generated locally (${new Date().toLocaleTimeString()}) · Cloud fallback: ${cloudErr.slice(0, 80)}`
+          : 'Daily brief generated ' + new Date().toLocaleTimeString();
+        toast('Daily brief ready');
+      } else if (cloudErr) {
+        statusMsg = 'Cloud brief failed (' + cloudErr + '). Add a Gemini key in AI & Voice for local fallback.';
+      } else {
+        statusMsg = 'Add a Gemini API key or Cloud Sync link in Settings first.';
+      }
+    } catch (e) {
+      statusMsg = 'Synthesis failed (' + (e.message || e) + ')' + (cloudErr ? ' · Cloud: ' + cloudErr.slice(0, 60) : '');
+    }
+    synthBusy = 0;
+    SFBus.emit('brain:status', statusMsg);
+    render();
+  }
+
+  // React to cross-section events quietly so Brain metadata stays current
+  ['book:updated','journal:saved','cards:changed','words:changed','lab:added','lab:completed','focus:completed','coach:graded','event:added','goal:updated','grade:updated','screentime:logged','problem:solved'].forEach(ev => {
+    SFBus.on(ev, () => { autoNightDone = ''; });
+  });
+
+  return {
+    seedDefaultMatrixGoals,
+    computeSignals,
+    parseTemporality,
+    pinReminder,
+    extractRemindersFromText,
+    dueReminders,
+    registerReminderOutput: fn => { if (typeof fn === 'function') window.SFReminderOutputs.push(fn); },
+    recordMilestone,
+    milestoneCounts,
+    decayMatrixPointers,
+    examPaceFor: al => computeExamPace(al, logicalDay()),
+    getMatrix,
+    topAction,
+    addGoal,
+    toggleGoal,
+    moveGoal,
+    removeGoal,
+    executeAction,
+    contextBanner,
+    buildNonWritingMatrix,
+    buildDigest,
+    normalizeLitItems,
+    applyBrief,
+    buildSectionIPrompt,
+    observeWriting,
+    pertinentWords,
+    computeEchoSchedule,
+    pickPertinentEcho,
+    ensureSectionIAuto,
+    runAdaptiveSynthesis,
+    preloadDeckOptions,
+    buildOfflineCardExplain,
+    buildOfflineCardMnemonic,
+    isBusy: () => !!synthBusy,
+    getStatus: () => statusMsg
+  };
+})();
+
+window.SFContentBank = (() => {
+  const PASSAGES = [
+    {
+      title: 'The Quiet Architecture of Clinical Judgment',
+      field: 'Nursing & Medicine',
+      body: 'Pattern recognition begins long before a monitor alarms. Experienced clinicians notice the slight pause in a sentence, the way a patient shifts to catch a breath, or a lab trend drifting quietly toward a boundary. Mastery is rarely a sudden flash of certainty; it is the accumulation of calm, deliberate observations tested against physiology and refined at the bedside.'
+    },
+    {
+      title: 'Buffers, Equilibrium, and Living Systems',
+      field: 'Chemistry & Physiology',
+      body: 'Across both flasks and capillaries, stability relies on dynamic equilibrium rather than stillness. The bicarbonate buffer system resists sudden pH shifts by pairing a weak acid with its conjugate base, buying the body time while lungs and kidneys recalibrate. Understanding Le Chatelier’s principle turns acid-base lab values from memorized numbers into readable physiology.'
+    },
+    {
+      title: 'Pressure Gradients and Flow',
+      field: 'Physics & Hemodynamics',
+      body: 'Fluids move down gradients, whether air entering alveoli or blood returning through deep veins. Poiseuille’s law reveals how sharply radius governs resistance: halving a vessel’s radius multiplies resistance sixteenfold. Seeing vascular tone and airway caliber through physics makes clinical interventions immediately intuitive.'
+    },
+    {
+      title: 'Spacing Against Forgetting',
+      field: 'Cognitive Research',
+      body: 'Memory strengthens most when recall feels slightly effortful. Revisiting a concept right before it fades forces the brain to reconstruct the pathway rather than merely skim it. Short, spaced reviews compound far more reliably than a single marathon session, turning fragile facts into durable clinical intuition.'
+    },
+    {
+      title: 'Precision in Plain Language',
+      field: 'Medicine & Communication',
+      body: 'Clarity is a form of kindness. Explaining a complex mechanism in simple, accurate words proves you understand it deeply and helps another person feel safe. When jargon falls away, what remains is the true structure of the idea.'
+    }
+  ];
+
+  const APHORISMS = [
+    { q: 'We are what we repeatedly do. Excellence, then, is not an act, but a habit.', a: 'Will Durant', p: '' },
+    { q: 'The best way out is always through.', a: 'Robert Frost', p: '' },
+    { q: 'Small, steady steps outlast frantic sprints.', a: 'Study Forge', p: '' },
+    { q: 'To cure sometimes, to relieve often, to comfort always.', a: 'Edward Livingston Trudeau', p: '' },
+    { q: 'Clarity precedes mastery.', a: 'Robin Sharma', p: '' },
+    { q: 'Notice what endures when the rush fades.', a: 'Study Forge', p: '' }
+  ];
+
+  const LITERATURE = [
+    { type: 'Research Paper', field: 'Medicine', title: 'Heart Failure Diagnosis & Guideline-Directed Management', author: 'Mayo Clinic / PubMed', source: 'PubMed', url: 'https://pubmed.ncbi.nlm.nih.gov/?term=heart+failure+guideline+directed+medical+therapy', why: 'Core pathophysiology linking cardiac output, renal compensation, and clinical signs.' },
+    { type: 'Research Paper', field: 'Chemistry', title: 'Acid-Base Homeostasis & Clinical Buffer Systems', author: 'NIH / StatPearls', source: 'NIH/PMC', url: 'https://pmc.ncbi.nlm.nih.gov/?term=acid+base+physiology+bicarbonate+buffer', why: 'Bridges general chemistry pKa/Henderson-Hasselbalch equations with ABG interpretation.' },
+    { type: 'Research Paper', field: 'Physics', title: 'Hemodynamics: Pressure, Flow, and Vascular Resistance', author: 'NIH / NCBI Bookshelf', source: 'NIH/PMC', url: 'https://pmc.ncbi.nlm.nih.gov/?term=hemodynamics+poiseuille+vascular+resistance', why: 'Connects fluid mechanics and Poiseuille’s law to blood pressure regulation.' },
+    { type: 'Research Paper', field: 'Nursing', title: 'Clinical Reasoning & Early Recognition of Deterioration', author: 'PubMed Nursing Research', source: 'PubMed', url: 'https://pubmed.ncbi.nlm.nih.gov/?term=nursing+clinical+judgment+early+warning+signs', why: 'Evidence-based bedside surveillance and OSCE prioritization framework.' },
+    { type: 'Research Paper', field: 'Research', title: 'Strengthening Learning via Spaced Retrieval Practice', author: 'NIH / Cognitive Science', source: 'NIH/PMC', url: 'https://pmc.ncbi.nlm.nih.gov/?term=spaced+retrieval+practice+medical+education', why: 'Empirical evidence behind spaced recall, elaborative interrogation, and interleaving.' },
+    { type: 'Book', field: 'Medicine', title: 'Being Mortal', author: 'Atul Gawande', source: 'Book', url: '', why: 'Grounded clinical perspective on dignity and patient-centered care.' },
+    { type: 'Poem', field: 'Reflection', title: 'Wild Geese', author: 'Mary Oliver', source: 'Poetry', url: '', why: 'Quiet reset for perspective and steadiness during demanding study weeks.' }
+  ];
+
+  function dayIndex(dKey) {
+    return Math.abs(String(dKey || today()).split('').reduce((a, c) => a + c.charCodeAt(0), 0));
+  }
+
+  function forDay(dKey) {
+    const idx = dayIndex(dKey);
+    const passage = PASSAGES[idx % PASSAGES.length];
+    const aphorism = APHORISMS[idx % APHORISMS.length];
+    // Pick papers aligned to interests/courses + classic literature
+    const papers = LITERATURE.filter(x => x.type === 'Research Paper');
+    const paper1 = papers[idx % papers.length];
+    const paper2 = papers[(idx + 2) % papers.length];
+    const lit = [
+      paper1,
+      paper2,
+      LITERATURE.find(x => x.type === 'Book'),
+      LITERATURE.find(x => x.type === 'Poem')
+    ].filter(Boolean);
+    return { passage, aphorism, paper: paper1, literature: lit };
+  }
+
+  return { PASSAGES, APHORISMS, LITERATURE, forDay };
+})();
+
+window._sfRunSynth = () => SFBrain.runAdaptiveSynthesis();
+window.buildDigest = () => SFBrain.buildDigest();
+window.ensureSectionIAuto = () => SFBrain.ensureSectionIAuto();
+window.applyBrief = b => SFBrain.applyBrief(b);
+window.sfV8GoHome = () => setRoute('plan', 'cal');
+window.sfV8SeedDecisionMatrixGoals = () => SFBrain.seedDefaultMatrixGoals();
+window.sfV8EnsureNightlyMatrix = () => {
+  S.hub = S.hub || {};
+  S.hub.nightlyActive = true;
+  S.hub.matrixGoals = Array.isArray(S.hub.matrixGoals) ? S.hub.matrixGoals : [];
+  try { SFBrain.ensureSectionIAuto(); } catch (e) {}
+};

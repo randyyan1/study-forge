@@ -1,0 +1,55 @@
+name: StudyForge CI Quality Gate
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Syntax-check all JS modules & relay
+        run: |
+          for f in js/*.js desktop/main.js desktop/preload.js desktop/ibkr-relay-template.mjs; do
+            node --check "$f"
+          done
+      - name: Verify sw.js cache parity, UTF-8, mojibake, desktop config & NIH GLB headers
+        run: |
+          node -e '
+            const fs = require("fs");
+            const idx = fs.readFileSync("index.html", "utf8");
+            const sw = fs.readFileSync("sw.js", "utf8");
+            const jsFiles = fs.readdirSync("js").filter(f => f.endsWith(".js"));
+            const badMoj = new RegExp("\\u00c3|\\u00e2\\u20ac|\\u00e2\\u2020|\\u00f0\\u0178");
+            for (const f of jsFiles) {
+              if (!idx.includes("js/" + f)) throw new Error("Unloaded in index.html: " + f);
+              if (!sw.includes("js/" + f)) throw new Error("Uncached in sw.js: " + f);
+              const buf = fs.readFileSync("js/" + f);
+              if (buf[0] === 0xEF && buf[1] === 0xBB && buf[2] === 0xBF) throw new Error("UTF-8 BOM in: " + f);
+              const txt = buf.toString("utf8");
+              if (badMoj.test(txt)) throw new Error("Mojibake detected in: " + f);
+            }
+            if (idx.includes("code-txt") || sw.includes("code-txt")) {
+              throw new Error("code-txt must stay isolated from index.html and sw.js");
+            }
+            JSON.parse(fs.readFileSync("manifest.webmanifest", "utf8"));
+            const pkg = JSON.parse(fs.readFileSync("desktop/package.json", "utf8"));
+            const filter = pkg.build.files.find(x => x && Array.isArray(x.filter)).filter;
+            if (!filter.includes("models/**/*")) throw new Error("desktop/package.json missing models/**/*");
+            if (!pkg.build.files.includes("preload.js")) throw new Error("desktop/package.json missing preload.js");
+            const glbs = fs.readdirSync("models/nih").filter(f => f.endsWith(".glb"));
+            if (glbs.length < 7) throw new Error("Expected 7 NIH GLB organs");
+            for (const g of glbs) {
+              const hdr = fs.readFileSync("models/nih/" + g).subarray(0, 4).toString("ascii");
+              if (hdr !== "glTF") throw new Error("Invalid GLB magic in: " + g);
+            }
+            console.log("CI Audit Passed:", jsFiles.length, "JS files,", glbs.length, "NIH GLBs.");
+          '

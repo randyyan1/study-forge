@@ -1,0 +1,15 @@
+# Dependencies & build artifacts
+node_modules/
+desktop/node_modules/
+desktop/dist/
+
+# OS & logs
+.DS_Store
+Thumbs.db
+*.log
+
+# Personal backups & encrypted exports
+*.sfenc
+studyforge-backup*.json
+studyforge-auto-*.json
+studyforge-manual-*.json

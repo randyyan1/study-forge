@@ -240,18 +240,13 @@ async function sync(manual){
   else if(dirty&&typeof renderBg==='function')renderBg();
 }
 
-// ---- Desktop Electron Auto-Backup Bridge ----
+// ---- Desktop Electron Auto-Backup Bridge (Typed IPC via preload.js) ----
 window.SFDesktopStatus=null;
 window.SFDesktopBackup=async function(force=false){
-  if(!/Electron/i.test(navigator.userAgent)||!/^(127\.0\.0\.1|localhost)$/.test(location.hostname))return null;
+  if(!window.SFDesktopBridge||!window.SFDesktopBridge.isDesktop)return null;
   try{
-    const res=await fetch('/__desktop/backup',{
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({data:JSON.stringify(S),force:!!force})
-    });
-    if(!res.ok)return null;
-    const j=await res.json();
+    const j=await window.SFDesktopBridge.writeBackup(JSON.stringify(S),!!force);
+    if(!j)return null;
     if(window.SFDesktopStatus&&j.file){
       window.SFDesktopStatus.lastBackupFile=j.file;
       window.SFDesktopStatus.lastBackupTs=j.ts||Date.now();
@@ -263,13 +258,25 @@ window.SFDesktopBackup=async function(force=false){
     return j;
   }catch(_){return null}
 };
-if(/Electron/i.test(navigator.userAgent)&&/^(127\.0\.0\.1|localhost)$/.test(location.hostname)){
-  fetch('/__desktop/status').then(r=>r.ok?r.json():null).then(st=>{
+if(window.SFDesktopBridge&&window.SFDesktopBridge.isDesktop){
+  window.SFDesktopBridge.getStatus().then(st=>{
     if(st&&st.desktop){
       window.SFDesktopStatus=st;
       if(sec==='settings'&&typeof renderBg==='function')renderBg();
     }
   }).catch(()=>{});
+  if(typeof window.SFDesktopBridge.onCommand==='function'){
+    window.SFDesktopBridge.onCommand(cmd=>{
+      if(cmd==='backup:now')window.SFDesktopBackup(true);
+      else if(cmd==='backup:auto')window.SFDesktopBackup(false);
+      else if(cmd==='palette'&&window.SFPalette)window.SFPalette.toggle();
+      else if(cmd==='quickcapture'&&window.SFQuickCapture)window.SFQuickCapture.open();
+      else if(typeof cmd==='string'&&cmd.startsWith('route:')){
+        const parts=cmd.split(':');
+        if(typeof setRoute==='function')setRoute(parts[1]||'plan',parts[2]||'');
+      }
+    });
+  }
 }
 
 // ---- PWA Install & Service Worker Manager ----

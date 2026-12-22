@@ -288,7 +288,7 @@ function renderSettings(v){
         </div>
         <div class="m" style="margin-top:6px">Timers remain strictly hidden during active Flashcard Review and feed background scheduling here.</div>
         <h3 style="margin-top:12px">Silent Problem Ratings &amp; Pointers</h3>
-        <div class="m" style="margin-bottom:6px">Active matrix pointers (7-day half-life decay): <b>${ptrs.length}</b> · Saved Q&amp;A: <b>${((S.problems&&S.problems.qaDb)||[]).length}</b> · Expansion hooks: <b>${modCount}</b></div>
+        <div class="m" style="margin-bottom:6px">Active matrix pointers (7-day half-life decay): <b>${ptrs.length}</b> · Saved Q&amp;A: <b>${((S.problems&&S.problems.qaDb)||[]).length}</b> · Expansion hooks: <b>${modCount}</b> · Schema: <b>v${+S._schemaVersion||9}</b></div>
         ${Object.entries(pTracks).map(([tk,t])=>`<div class="row" style="padding:5px 0"><div class="row-body"><b>${esc(tk.toUpperCase())}</b></div><span class="m">Tier ${t.lvl||1} · Rating ${t.rating||1050} · ${t.solved||0}/${t.attempted||0} · ${t.avgSec||0}s avg</span></div>`).join('')}
       </div>
       <div class="c sq-card">

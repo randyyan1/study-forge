@@ -21,12 +21,16 @@ $('logoMark').src=LOGO;
 
 // ==================== PERSISTENCE (COMPACT LOCALSTORAGE + INDEXEDDB ARCHIVE) ====================
 const K='studyforge-v1';
-let S={cards:[],docs:[],books:[],lib:[],t:0};
+const SCHEMA_VERSION=9;
+let S={_schemaVersion:SCHEMA_VERSION,cards:[],docs:[],books:[],lib:[],t:0};
 try{const r=localStorage.getItem(K);if(r)S=JSON.parse(r)}catch(e){}
 
 function computeWordLvl(w){const avg=(w.r+w.w+w.c)/3;return avg<40?1:avg<65?2:avg<85?3:4}
 
 function normState(){
+  const prevVer=+S._schemaVersion||1;
+  S._schemaVersion=SCHEMA_VERSION;
+  if(prevVer<9){S._migratedFrom=prevVer}
   S.cards=Array.isArray(S.cards)?S.cards:[];
   S.docs=Array.isArray(S.docs)?S.docs:[];
   S.books=Array.isArray(S.books)?S.books:[];

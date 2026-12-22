@@ -1,25 +1,28 @@
 {
   "name": "studyforge-desktop",
-  "version": "8.0.0",
-  "description": "StudyForge v8 desktop app wrapper for macOS (also works on Windows/Linux).",
+  "version": "9.0.0",
+  "description": "StudyForge v9 desktop app wrapper for macOS, Windows, and Linux.",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
     "dist:mac": "electron-builder --mac",
-    "dist:dir": "electron-builder --mac --dir"
+    "dist:win": "electron-builder --win",
+    "dist:linux": "electron-builder --linux",
+    "dist:dir": "electron-builder --dir"
   },
   "devDependencies": {
     "electron": "^35.0.0",
     "electron-builder": "^25.1.8"
   },
   "build": {
-    "appId": "com.studyforge.v8",
+    "appId": "com.studyforge.app",
     "productName": "StudyForge",
     "directories": {
       "output": "dist"
     },
     "files": [
       "main.js",
+      "preload.js",
       "package.json",
       "icon.icns",
       {
@@ -31,15 +34,30 @@
           "sw.js",
           "icons/**/*",
           "styles/**/*",
-          "js/**/*"
+          "js/**/*",
+          "models/**/*"
         ]
+      }
+    ],
+    "publish": [
+      {
+        "provider": "github",
+        "releaseType": "release"
       }
     ],
     "mac": {
       "category": "public.app-category.education",
       "icon": "icon.icns",
       "target": ["dmg", "zip"],
-      "darkModeSupport": true
+      "darkModeSupport": true,
+      "hardenedRuntime": true
+    },
+    "win": {
+      "target": ["nsis"]
+    },
+    "linux": {
+      "category": "Education",
+      "target": ["AppImage"]
     }
   }
 }

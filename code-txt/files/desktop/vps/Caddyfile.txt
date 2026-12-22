@@ -1,0 +1,29 @@
+{
+  auto_https off
+}
+
+# Option A (Recommended): Tailscale Serve HTTPS handles TLS privately on your tailnet
+# Run: tailscale serve --bg http://127.0.0.1:8080
+:8080 {
+  encode zstd gzip
+
+  header {
+    X-Content-Type-Options "nosniff"
+    X-Frame-Options "SAMEORIGIN"
+    Referrer-Policy "strict-origin-when-cross-origin"
+    Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-eval' blob: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; worker-src 'self' blob:; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; frame-src 'self' https:; object-src 'none'; base-uri 'self'; frame-ancestors 'self';"
+  }
+
+  @glb path *.glb *.gltf
+  header @glb Content-Type "model/gltf-binary"
+
+  handle /ibkr/* {
+    reverse_proxy 127.0.0.1:8787
+  }
+
+  handle {
+    root * /var/www/studyforge
+    file_server
+    try_files {path} /index.html
+  }
+}
