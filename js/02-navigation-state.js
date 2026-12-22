@@ -2,8 +2,8 @@
 const NAV=[
   {id:'plan',labelKey:'hub',subs:[['cal','today'],['grades','grades']]},
   {id:'study',labelKey:'study',noteKey:'study',subs:[
-    ['review','review'],['notes','notes'],['library','library'],
-    ['problems','problems'],['qm','qm'],['anat','anat'],['labs','labs']
+    ['review','review'],['notes','notes'],
+    ['problems','problems'],['qm','qm'],['anat','anat'],['labs','labs'],['library','library']
   ]},
   {id:'read',labelKey:'read',subs:[['reader','reader'],['books','books']]},
   {id:'journal',labelKey:'journal',subs:[
@@ -17,6 +17,15 @@ const NAV=[
   {id:'settings',labelKey:'settings',subs:[]}
 ];
 let sec='plan', sub='cal', drawerOpen=false, openNavGrp='plan';
+let routeHist=[];
+function pushRouteHist(snap){
+  const cur=snap||{sec,sub,settingsTab:typeof settingsTab!=='undefined'?settingsTab:'app'};
+  const top=routeHist[routeHist.length-1];
+  if(!top||top.sec!==cur.sec||top.sub!==cur.sub||(cur.sec==='settings'&&top.settingsTab!==cur.settingsTab)){
+    routeHist.push(cur);
+    if(routeHist.length>50)routeHist.shift();
+  }
+}
 
 function exitNativeFs(){try{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}catch(e){}}
 function toggleNativeFs(){
@@ -28,22 +37,26 @@ function toggleNativeFs(){
     else toast(tr('fsFallback'));
   }catch(e){toast(tr('fsFallback'))}
 }
-function setRoute(g,s){
+function setRoute(g,s,isBack){
+  const prevSnap={sec,sub,settingsTab:typeof settingsTab!=='undefined'?settingsTab:'app'};
   stopEye();stopTTS();stopAllRec();
   if(wti){clearInterval(wti);wti=null}
   const ht=$('hTip');if(ht)ht.remove();
   if(sec=='read'&&g!='read'){exitNativeFs();rToolsOpen=false}
   if(sec=='study'&&sub=='anat')unmount3D();
-  if(g!='study'||(s&&s!='review')){focusCardId=null;cardEditOpen=false;reviewActive=false;reviewFs=false;cardStartedTs=0}
+  if(g!='study'||(s&&s!='review')){focusCardId=null;cardEditOpen=false;reviewActive=false;reviewFs=false;cardStartedTs=0;reviewQueue=[];previewDeckKey='';interleaveModalOpen=false;}
   if(g!='study')studyPregameDone=false;
   if(g=='plan'&&s=='goals'){g='journal';s='tracking';journalTrackTab='goals'}
   if(g=='plan'&&s=='agenda'){g='journal';s='tracking';journalTrackTab='calendar'}
   if(g=='tracking'&&s=='finance'){g='finance';s='budget'}
   else if(g=='tracking'){journalTrackTab=s||'goals';g='journal';s='tracking'}
   if(g=='plan'&&s=='matrix'){s='cal'}
-  if(g=='study'&&s=='add'){noteToCardsOpen=true;newCardOpen=true;s='library'}
+  if(g=='study'&&s=='add'){settingsTab='import';g='settings';s=''}
   if(g=='study'&&s=='lib'){s='library'}
   if(g=='study'&&s=='import'){settingsTab='import';g='settings';s=''}
+  if(!isBack&&(prevSnap.sec!==g||prevSnap.sub!==(s||'')||(g==='settings'&&prevSnap.settingsTab!==settingsTab))){
+    pushRouteHist(prevSnap);
+  }
   if(sec!=g)openNavGrp=g;
   sec=g; sub=s||''; drawerOpen=false;
   try{if(history&&history.replaceState)history.replaceState(null,'',`#${sec}${sub?'/'+sub:''}`)}catch(e){}
@@ -56,7 +69,8 @@ function activeTitle(){
   return tr(g.labelKey);
 }
 function renderDrawer(){
-  $('activeSecLabel').textContent=activeTitle();
+  if($('activeSecLabel'))$('activeSecLabel').textContent=activeTitle();
+  const bb=$('navBackBtn');if(bb)bb.disabled=!routeHist.length;
   $('drawerBg').classList.toggle('open',drawerOpen);
   $('drawer').classList.toggle('open',drawerOpen);
   $('drawer').innerHTML=`
@@ -86,6 +100,7 @@ let deck='All', curCard=null, cardShown=false, cardAns='', cardFb='', cardOptOpe
 let addTagsOpen=false, addAiOpen=false, libTab='cards', libQuery='';
 let newUnitOpen=false, noteToCardsOpen=false, newCardOpen=false, revScopeChosen=false;
 let prefillProg='', prefillYear='', prefillCourse='', prefillUnit='', ntcTextDraft='', ntcNoteId='', revPracticeAll=false;
+let selectedDeckKeys=[], previewDeckKey='', previewMode='review', interleaveModalOpen=false, interleaveScope='all', interleaveDeckKeys=[], reviewQueue=[];
 let qmTab='quiz', qz=null, mt=null, addMsg='', genBusy=false;
 let jSparkOpen=false, jSpark='', jEchoOn=false, jPaperBusy=false, jPaperRes='', jQuickId='', jQuickMode='', jQuickTitle='', jQuickDate='', lastJournalId='', demoEcho=null, recapBusy=false, recapTxt='';
 let wFilter='all', wAiBusy=false, wDrill=null;
@@ -115,7 +130,7 @@ function renderModal(){
       <h2>${pendingGoal.kind==='Study'?'Pregame Reflection':'Start '+esc(pendingGoal.kind)+' Session'}</h2>
       <div class="m" style="margin-bottom:10px">${esc(pendingGoal.title)}</div>
       ${echoHtml}
-      <label class="m"><b>${pendingGoal.kind==='Study'?'Intention / focus before reviewing (optional)':'Intention / goal (optional)'}</b><input id="gGoal" placeholder="e.g. Slow down on mechanisms and recall why"></label>
+      <label class="m"><b>Intention</b><input id="gGoal" placeholder=""></label>
       <label class="m"><b>Target minutes</b><input id="gMin" type="number" min="5" max="180" value="25"></label>
       <div class="modal-actions">
         <button class="b pri" data-a="gstart">Start</button>
@@ -133,10 +148,93 @@ function renderModal(){
       <h2>Session Complete · ${esc(pendingReflect.kind)}</h2>
       <div class="m" style="margin-bottom:10px">${esc(pendingReflect.title)} · ${pendingReflect.mins} min${pendingReflect.wpm?' · '+pendingReflect.wpm+' WPM':''}</div>
       ${echoHtml}
-      <label class="m"><b>Quick reflection (optional, saved to Journal)</b><textarea id="rTxt" placeholder="One takeaway or question to carry forward…"></textarea></label>
+      <label class="m"><b>Reflection</b><textarea id="rTxt" placeholder=""></textarea></label>
       <div class="modal-actions">
         <button class="b pri" data-a="rsave">Save &amp; Finish</button>
         <button class="b" data-a="rskip">Skip</button>
+      </div>
+    </div></div>`;
+    return;
+  }
+  if(previewDeckKey){
+    const isLib=previewMode==='library';
+    const src=isLib?libraryDecks():allDeckModules();
+    const d=src.find(x=>x.key===previewDeckKey);
+    if(d){
+      const isSel=selectedDeckKeys.includes(d.key);
+      const countLine=`${d.cards.length} card${d.cards.length===1?'':'s'}`+(isLib?` · ${d.notes.length} note${d.notes.length===1?'':'s'}`:'');
+      let bodyHtml='';
+      if(isLib){
+        const both=d.cards.length&&d.notes.length;
+        const cardsHtml=d.cards.length?`${both?'<div class="m"><b>Cards</b></div>':''}${d.cards.map(c=>`<div class="lib-item-row">
+          <div class="row-body"><b>${esc(c.front)}</b><div class="m">${esc(c.back)}</div></div>
+          <div class="sf-actions-tight">
+            <button class="b sm" data-a="libedit" data-id="${c.id}" data-closepv="1">${esc(tr('editCard'))}</button>
+            <button class="b sm" data-a="del" data-id="${c.id}">✕</button>
+          </div>
+        </div>`).join('')}`:'';
+        const notesHtml=d.notes.length?`${both?'<div class="m" style="margin-top:8px"><b>Notes</b></div>':''}${d.notes.map(n=>{
+          const doc=n.doc;
+          if(n.kind==='lib'){
+            return `<div class="lib-item-row">
+              <div class="row-body"><b>${esc(doc.title)}</b> <span class="m">· ${esc(doc.ext||(doc.isPdf?'PDF':'TXT'))} · ${doc.n||1}p</span></div>
+              <div class="sf-actions-tight">
+                <button class="b sm" data-a="libopenote" data-id="${esc(doc.id)}" data-closepv="1">Read</button>
+                <button class="b sm" data-a="rdel" data-id="${esc(doc.id)}">✕</button>
+              </div>
+            </div>`;
+          }
+          return `<div class="lib-item-row">
+            <div class="row-body"><b>${esc(doc.title)}</b></div>
+            <div class="sf-actions-tight">
+              ${doc.body?`<button class="b sm" data-a="notetxtread" data-id="${esc(doc.id)}" data-closepv="1">Read</button>`:''}
+              <button class="b sm" data-a="ndel" data-id="${esc(doc.id)}">✕</button>
+            </div>
+          </div>`;
+        }).join('')}`:'';
+        bodyHtml=(cardsHtml||notesHtml)?(cardsHtml+notesHtml):'<div class="m">Empty</div>';
+      }else{
+        bodyHtml=d.cards.length?d.cards.map(c=>`<div class="sq-tile"><div style="font-weight:600;margin-bottom:4px">${esc(c.front)}</div><div class="m">${esc(c.back)}</div></div>`).join(''):'<div class="m">Empty</div>';
+      }
+      mr.innerHTML=`<div class="overlay"><div class="modal modal-wide">
+        <div class="pillbar">
+          <div>
+            <h2>${esc(d.title)}</h2>
+            <div class="m">${esc(d.sub)} · ${countLine}</div>
+          </div>
+        </div>
+        <div class="deck-preview-scroll">${bodyHtml}</div>
+        <div class="modal-actions" style="justify-content:${isLib?'flex-end':'space-between'}">
+          ${isLib?'':`<button class="b${isSel?' pri':''}" data-a="revtogdeck" data-dk="${esc(d.key)}">${isSel?'✓ Selected':'Select Deck'}</button>`}
+          <button class="b" data-a="closepreview">${esc(tr('close'))}</button>
+        </div>
+      </div></div>`;
+      return;
+    }
+    previewDeckKey='';
+  }
+  if(interleaveModalOpen){
+    const decks=allDeckModules();
+    const allDue=(S.cards||[]).filter(c=>(c.due||0)<=Date.now());
+    const dueDeckCount=decks.filter(d=>d.dueCards.length>0).length;
+    const pickedDecks=decks.filter(d=>interleaveDeckKeys.includes(d.key));
+    const specDueCount=pickedDecks.reduce((n,d)=>n+d.dueCards.length,0);
+    const canStart=interleaveScope==='all'?allDue.length>0:specDueCount>0;
+    mr.innerHTML=`<div class="overlay"><div class="modal modal-wide">
+      <div class="pillbar" style="margin-bottom:10px">
+        <h2>${esc(tr('interleave'))}</h2>
+      </div>
+      <div class="sf-actions-tight" style="margin-bottom:12px">
+        <button class="b sm${interleaveScope==='all'?' pri':''}" data-a="ilscope" data-v="all">All Due (${allDue.length})</button>
+        <button class="b sm${interleaveScope==='specific'?' pri':''}" data-a="ilscope" data-v="specific">Specific Decks</button>
+      </div>
+      ${interleaveScope==='all'
+        ?`<div class="sq-tile">${allDue.length} due · ${dueDeckCount} deck${dueDeckCount===1?'':'s'}</div>`
+        :`<div class="m" style="margin-bottom:6px">${pickedDecks.length} selected · ${specDueCount} due</div>
+          <div class="deck-preview-scroll">${decks.length?decks.slice().sort((a,b)=>(b.dueCards.length-a.dueCards.length)||a.title.localeCompare(b.title)).map(d=>{const on=interleaveDeckKeys.includes(d.key);return `<button type="button" class="study-flat-tile${on?' is-sel':''}" data-a="iltogdeck" data-dk="${esc(d.key)}"><div class="sq-preview-front">${on?'✓ ':''}${esc(d.title)}<div class="m" style="font-size:12px;font-weight:400">${esc(d.sub)}</div></div><div class="sq-preview-meta">${d.dueCards.length} due</div></button>`}).join(''):'<div class="m">Empty</div>'}</div>`}
+      <div class="modal-actions">
+        <button class="b pri" data-a="ilstart"${!canStart?' disabled':''}>Start Review</button>
+        <button class="b" data-a="closeinterleave">${esc(tr('close'))}</button>
       </div>
     </div></div>`;
     return;
@@ -202,10 +300,81 @@ function renderClozeHTML(front,revealed){
   res+=esc(raw.slice(last));
   return res;
 }
+function makeDeckKey(pr,yr,cr,un){
+  const P=String(pr||'General').trim()||'General';
+  const Y=String(yr||'Year 1').trim()||'Year 1';
+  const C=String(cr||'General').trim()||'General';
+  const U=String(un||'Unit 1').trim()||'Unit 1';
+  return `${P}|||${Y}|||${C}|||${U}`;
+}
+function cardDeckKey(c){return makeDeckKey(c.program,c.year,c.course||c.deck,c.unit)}
+function allDeckModules(){
+  const now=Date.now(),map={};
+  const ensure=(pr,yr,cr,un)=>{
+    const program=String(pr||'General').trim()||'General';
+    const year=String(yr||'Year 1').trim()||'Year 1';
+    const course=String(cr||'General').trim()||'General';
+    const unit=String(un||'Unit 1').trim()||'Unit 1';
+    const key=`${program}|||${year}|||${course}|||${unit}`;
+    if(!map[key])map[key]={key,program,year,course,unit,title:`${course} · ${unit}`,sub:`${program} › ${year}`,cards:[],dueCards:[]};
+    return map[key];
+  };
+  (S.studyUnits||[]).forEach(u=>ensure(u.program,u.year,u.course,u.unit));
+  (S.cards||[]).forEach(c=>{
+    const d=ensure(c.program,c.year,c.course||c.deck,c.unit);
+    d.cards.push(c);
+    if((c.due||0)<=now)d.dueCards.push(c);
+  });
+  return Object.values(map).sort((a,b)=>a.program.localeCompare(b.program)||a.year.localeCompare(b.year)||a.course.localeCompare(b.course)||a.unit.localeCompare(b.unit));
+}
+function libraryDecks(){
+  const decks=allDeckModules().map(d=>({...d,notes:[]}));
+  const byKey={};decks.forEach(d=>{byKey[d.key]=d});
+  const ensure=(pr,yr,cr,un)=>{const key=makeDeckKey(pr,yr,cr,un);if(!byKey[key]){const [program,year,course,unit]=key.split('|||');byKey[key]={key,program,year,course,unit,title:`${course} · ${unit}`,sub:`${program} › ${year}`,cards:[],dueCards:[],notes:[]};decks.push(byKey[key])}return byKey[key]};
+  (S.lib||[]).forEach(d=>{if(d.program||d.course||d.unit)ensure(d.program,d.year,d.course,d.unit||'General Notes').notes.push({kind:'lib',doc:d});else ensure('Unclassified','Notes','Notes','Imported').notes.push({kind:'lib',doc:d})});
+  (S.docs||[]).forEach(d=>ensure('Unclassified','Notes','Notes','Quick Notes').notes.push({kind:'doc',doc:d}));
+  return decks;
+}
+function sanitizeDriveSeg(s){
+  return String(s||'General').replace(/[\\/:*?"<>|]+/g,'-').replace(/\s+/g,' ').trim().slice(0,80)||'General';
+}
+function buildDriveLibraryPlan(){
+  const items=[];
+  const folderSet=new Set();
+  const pushNote=(kind,doc,pr,yr,cr,un)=>{
+    const path=['StudyForge',sanitizeDriveSeg(pr),sanitizeDriveSeg(yr),sanitizeDriveSeg(cr),sanitizeDriveSeg(un)];
+    const pathStr=path.join(' / ');
+    folderSet.add(pathStr);
+    items.push({
+      id:doc.id,
+      kind,
+      title:sanitizeDriveSeg(doc.title||'Untitled Note'),
+      ext:String(doc.ext||(doc.isPdf?'PDF':'TXT')).toUpperCase(),
+      path,
+      pathStr,
+      n:+(doc.n||1),
+      body:kind==='doc'?String(doc.body||''):null
+    });
+  };
+  (S.lib||[]).forEach(d=>{
+    if(d&&(d.program||d.course||d.unit))pushNote('lib',d,d.program||'General',d.year||'Year 1',d.course||'General',d.unit||'General Notes');
+    else if(d)pushNote('lib',d,'Unclassified','Notes','Notes','Imported');
+  });
+  (S.docs||[]).forEach(d=>{
+    if(d)pushNote('doc',d,'Unclassified','Notes','Notes','Quick Notes');
+  });
+  return {items,folders:[...folderSet].sort((a,b)=>a.localeCompare(b))};
+}
+function stepReviewQueue(cardId,q){
+  if(!Array.isArray(reviewQueue)||!reviewQueue.length)return;
+  const qi=reviewQueue.indexOf(cardId);
+  if(qi>=0)reviewQueue.splice(qi,1);
+  if(q==0)reviewQueue.push(cardId);
+}
 const decks=()=>[...new Set(S.cards.map(c=>c.deck))];
 const dueCards=()=>{const list=S.cards.filter(c=>c.due<=Date.now()&&matchHier(c)&&(interleaveMode||deck=='All'||c.deck==deck));if(!interleaveMode)return list;const byU={};list.forEach(c=>{const k=c.unit||'Unit 1';(byU[k]=byU[k]||[]).push(c)});const keys=shuf(Object.keys(byU)),out=[];while(keys.some(k=>byU[k].length)){keys.forEach(k=>{if(byU[k].length)out.push(byU[k].shift())})}return out};
 const addCard=(f,b,d)=>S.cards.push({id:rid(),front:f,back:b,deck:d||'General',ease:2.5,int:0,reps:0,due:0});
-function rateCard(c,q,conf,secSpent){const now=Date.now(),D=864e5;c.confHist=c.confHist||[];if(conf)c.confHist.push({d:today(),conf,q});const latency=Number(secSpent)>0?Math.min(180,Math.round(Number(secSpent)*10)/10):0;if(latency>0){c.timeHist=Array.isArray(c.timeHist)?c.timeHist:[];c.timeHist.push({d:today(),sec:latency,q});if(c.timeHist.length>12)c.timeHist=c.timeHist.slice(-12);c.avgSec=Math.round((c.timeHist.reduce((a,x)=>a+(+x.sec||0),0)/c.timeHist.length)*10)/10}if(q==0){c.lapses=(c.lapses||0)+1;if(c.lapses>=4)c.leech=true;c.reps=0;c.int=0;c.ease=Math.max(1.3,c.ease-.2);c.due=now+6e5;return}const smod=Math.max(0.7,Math.min(1.4,+(S.brain&&S.brain.policy&&S.brain.policy.spacingMod)||1));const latMod=latency<=0?1:latency<=6&&q>=2?1.1:latency>=20?0.85:1.0;c.reps++;c.int=c.reps==1?(q==3?4:1):c.reps==2?(q==1?3:q==3?8:6):Math.max(1,Math.round(c.int*c.ease*smod*latMod*(q==1?.8:q==3?1.3:1)));c.ease=Math.max(1.3,c.ease+(q==3?.15:q==1?-.15:0));c.due=now+c.int*D}
+function rateCard(c,q,conf,secSpent){const now=Date.now(),D=864e5;c.confHist=c.confHist||[];if(conf)c.confHist.push({d:today(),conf,q});const latency=Number(secSpent)>0?Math.min(180,Math.round(Number(secSpent)*10)/10):0;if(latency>0){c.timeHist=Array.isArray(c.timeHist)?c.timeHist:[];c.timeHist.push({d:today(),sec:latency,q});if(c.timeHist.length>12)c.timeHist=c.timeHist.slice(-12);c.avgSec=Math.round((c.timeHist.reduce((a,x)=>a+(+x.sec||0),0)/c.timeHist.length)*10)/10}if(window.SFNoteEngine&&SFNoteEngine.observeReviewOutcome)SFNoteEngine.observeReviewOutcome(c,q,latency);if(q==0){c.lapses=(c.lapses||0)+1;if(c.lapses>=4)c.leech=true;c.reps=0;c.int=0;c.ease=Math.max(1.3,c.ease-.2);c.due=now+6e5;stepReviewQueue(c.id,0);return}const smod=Math.max(0.7,Math.min(1.4,+(S.brain&&S.brain.policy&&S.brain.policy.spacingMod)||1));const latMod=latency<=0?1:latency<=6&&q>=2?1.1:latency>=20?0.85:1.0;c.reps++;c.int=c.reps==1?(q==3?4:1):c.reps==2?(q==1?3:q==3?8:6):Math.max(1,Math.round(c.int*c.ease*smod*latMod*(q==1?.8:q==3?1.3:1)));c.ease=Math.max(1.3,c.ease+(q==3?.15:q==1?-.15:0));c.due=now+c.int*D;stepReviewQueue(c.id,q)}
 const deckSel=()=>`<select class="deck-sel" data-a="deck">${['All',...decks()].map(x=>`<option${x==deck?' selected':''}>${esc(x)}</option>`).join('')}</select>`;
 const poolCards=()=>S.cards.filter(c=>matchHier(c)&&(interleaveMode||deck=='All'||c.deck==deck));
 function matchCardsForEvent(ev){

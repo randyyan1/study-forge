@@ -49,6 +49,7 @@ function render(preserveAll=false){
   else renderSettings(v);
   const routeKey=`${sec}/${sub}/${typeof settingsTab!=='undefined'?settingsTab:''}`;
   if(window._sfLastRouteKey!==routeKey){window._sfLastRouteKey=routeKey;v.classList.remove('sf-view-in');void v.offsetWidth;v.classList.add('sf-view-in');}
+  if(window.SFOcclusion)SFOcclusion.afterRender(v);
   _lastRenderKey=rKey;
   if(snap.length){
     snap.forEach(st=>{
@@ -210,7 +211,7 @@ function renderJournal(v){
         ${jSparkOpen?`<div class="sf-meta"><i>${esc(jSpark||'What single moment today deserves to be remembered a year from now?')}</i></div>`:''}
         <textarea id="jt" style="min-height:132px" placeholder="Write freely…">${esc(jDraft)}</textarea>
         <label class="row" style="border:0;padding:4px 0"><input type="checkbox" id="jEchoChk"${jEchoOn?' checked':''}><span><b>Remember when…</b></span></label>
-        ${jEchoOn?`<input id="jEchoTitle" placeholder="Title (optional)">`:''}
+        ${jEchoOn?`<input id="jEchoTitle" placeholder="Title">`:''}
         <button class="b pri" data-a="jsave">Save</button>
         ${lastJournalId?`<div class="sf-ctx-bar" style="margin-top:10px;margin-bottom:0"><span>Saved! Turn it into an action?</span><div class="sf-actions-tight"><button class="b sm" data-a="jtocal" data-id="${lastJournalId}">${esc(tr('toCal'))}</button><button class="b sm" data-a="jtogoal" data-id="${lastJournalId}">${esc(tr('toGoal'))}</button></div></div>`:''}
       </div>
@@ -365,7 +366,7 @@ function renderMind(v){
         <button class="b" data-a="rctogman">${rcManual?'Hide Manual Box':'Manual Transcript'}</button>
       </div>
       ${rcRunning?`<div id="rcLiveEl" class="notice info">${esc(rcLive||'Listening…')}</div>`:''}
-      ${rcManual?`<textarea id="rcManTxt" placeholder="Paste or type transcript…">${esc(rcLive)}</textarea><button class="b pri" data-a="rcgrademan">Grade</button>`:''}
+      ${rcManual?`<textarea id="rcManTxt" placeholder="Transcript">${esc(rcLive)}</textarea><button class="b pri" data-a="rcgrademan">Grade</button>`:''}
       ${rcReport?`<div class="mgrid"><div class="mbox"><b>${rcReport.acc}%</b><span>Accuracy</span></div><div class="mbox"><b>${rcReport.wpm}</b><span>WPM</span></div><div class="mbox"><b>${rcReport.cwpm}</b><span>Correct WPM</span></div></div>
         <div class="rpass">${rcReport.aligned.map(w=>w.t=='ok'?`<span class="rw ok">${esc(w.w)}</span>`:w.t=='sub'?`<span class="rw sub" data-a="wsay" data-w="${esc(w.w)}">${esc(w.w)} (${esc(w.heard)})</span>`:w.t=='omi'?`<span class="rw omi" data-a="wsay" data-w="${esc(w.w)}">${esc(w.w)}</span>`:`<span class="rw ins">+${esc(w.w)}</span>`).join(' ')}</div>
         <div class="m">Missed words were automatically added to your Word Database as Level 1.</div>`:''}
@@ -380,7 +381,7 @@ function renderMind(v){
         <button class="b sm" data-a="eyeunity" style="margin-left:auto">Unity 3D ${eyeUnityOpen?'▴':'▾'}</button>
       </div>
       ${eyeUnityOpen?`<div class="notice info sf-note-body">
-        <b>Launch Custom Unity Eye-Training Build:</b> Host your Unity WebGL build (e.g. GitHub Pages) and paste its URL below.
+        <b>Unity WebGL Build</b>
         <div class="sf-inline-pair" style="margin-top:6px"><input id="eyeUnityIn" placeholder="https://…/unity-eye/index.html" value="${esc(S.unity.eyeUrl)}"><button class="b pri sm" data-a="saveeyeunity">Load</button></div>
         ${/^https?:\/\//.test(S.unity.eyeUrl)?`<iframe class="unity-frame" src="${esc(S.unity.eyeUrl)}" style="margin-top:8px"></iframe>`:''}
       </div>`:''}
@@ -500,13 +501,13 @@ function renderReading(v){
           <button class="b sm" style="margin:0" data-a="rhldel" data-i="${idx}">✕</button>
         </div></div>
         <div style="margin-top:4px;font-size:15px">${esc(h.txt)}</div>
-      </div>`}).join('')||'<div class="m" style="margin-top:6px">Select any text on a page and tap <b>+ Highlight</b>.</div>'}
+      </div>`}).join('')||''}
     </div>`;
     const quickPanelHTML=rQuickMode?`<div class="reader-quick-panel">
       <div class="pillbar"><b>${rQuickMode=='journal'?'Save Takeaway to Journal':'Create Study Flashcard'}</b><button class="b sm" style="margin:0" data-a="rqclose">✕ ${esc(tr('close'))}</button></div>
       ${rQuickMode=='journal'?`
         <textarea id="rqTxt" style="min-height:74px" placeholder="Selected excerpt or takeaway…">${esc(rQuickText)}</textarea>
-        <input id="rqNote" placeholder="Optional personal reflection…" value="${esc(rQuickNote)}">
+        <input id="rqNote" placeholder="Note" value="${esc(rQuickNote)}">
         <button class="b pri sm" data-a="rqsave">${esc(tr('save'))} → Journal</button>
       `:`
         <input id="rqDeck" placeholder="Deck name" value="${esc(rQuickDeck||cd.title)}">

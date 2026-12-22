@@ -110,6 +110,33 @@ window.SFLink = (() => {
     return doc;
   }
 
+  function startQueueReview(cardsList, label = 'Flashcard Review') {
+    const list = (cardsList || []).filter(Boolean);
+    if (!list.length) {
+      toast('Select a deck with cards first');
+      return;
+    }
+    focusCardId = null;
+    curCard = null;
+    cardShown = false;
+    cardFb = '';
+    cardAns = '';
+    curConf = '';
+    whyNote = '';
+    cardOptOpen = false;
+    cardEditOpen = false;
+    if (window.SFBrain && SFBrain.preloadDeckOptions) SFBrain.preloadDeckOptions(label);
+    openGoalGate('Study', label, (goal, min) => {
+      reviewQueue = list.map(c => c.id);
+      reviewActive = true;
+      reviewFs = true;
+      studyPregameDone = true;
+      cardStartedTs = Date.now();
+      activeSession = { kind: 'Study', title: label, goal, targetMin: min, t0: Date.now() };
+      render();
+    });
+  }
+
   function startDeckReview(targetDeck = 'All', queryFilter = '') {
     deck = targetDeck || 'All';
     if (queryFilter !== undefined) reviewQuery = queryFilter;
@@ -125,6 +152,9 @@ window.SFLink = (() => {
     if (window.SFBrain && SFBrain.preloadDeckOptions) SFBrain.preloadDeckOptions(deck);
     const label = deck === 'All' ? (reviewQuery ? `Search: ${reviewQuery}` : 'Flashcard Review') : deck;
     openGoalGate('Study', label, (goal, min) => {
+      const pool = (S.cards || []).filter(c => targetDeck === 'All' || c.deck === targetDeck || c.course === targetDeck);
+      const duePool = pool.filter(c => (c.due || 0) <= Date.now());
+      reviewQueue = (duePool.length ? duePool : pool).map(c => c.id);
       reviewActive = true;
       reviewFs = true;
       studyPregameDone = true;
@@ -135,10 +165,11 @@ window.SFLink = (() => {
   }
 
   function finishDeckReview() {
-    const label = deck === 'All' ? 'Flashcard Review' : deck;
+    const label = (activeSession && activeSession.title) || (deck === 'All' ? 'Flashcard Review' : deck);
     activeSession = activeSession || { kind: 'Study', title: label, t0: Date.now() - 60000 };
     reviewActive = false;
     reviewFs = false;
+    reviewQueue = [];
     cardStartedTs = 0;
     focusCardId = null;
     cardOptOpen = false;
@@ -162,6 +193,7 @@ window.SFLink = (() => {
   return {
     openDocInReader,
     importFileToReader,
+    startQueueReview,
     startDeckReview,
     finishDeckReview
   };

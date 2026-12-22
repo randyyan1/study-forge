@@ -131,7 +131,7 @@ function renderModelsView(v){
     ${/^https?:\/\//.test(S.unity.anatUrl)?`<iframe class="unity-frame" src="${esc(S.unity.anatUrl)}" style="margin-top:8px"></iframe>`:''}
   </div>`:''}
   <div class="v3d-wrap"><div id="v3dBox" class="v3d-box"></div></div>
-  <div id="anatInfoBox">${anatSelected?`<div class="notice info"><div class="pillbar"><b>${esc(anatSelected.name)}</b><button class="b sm pri" data-a="v3card">+ Flashcard</button></div><div style="font-weight:400;margin-top:4px">${esc(anatSelected.info)}</div></div>`:savedSpec?`<div class="notice info sf-note-body"><b>Spec (${esc(specKey)}):</b> ${esc(savedSpec)}</div>`:`<div class="m">${isBody?'Drag to rotate, pinch/scroll to zoom. Open Full Screen for Anatomical Layers, Physiopathology & Clay Morph.':isEng?'Tap any rocket, vehicle, truss, or turbine assembly to inspect.':isChem?'Tap any atom to inspect.':isPhys?'Tap objects in the live simulation.':'Drag to rotate and zoom your custom .glb model.'}</div>`}</div>`;
+  <div id="anatInfoBox">${anatSelected?`<div class="notice info"><div class="pillbar"><b>${esc(anatSelected.name)}</b><button class="b sm pri" data-a="v3card">+ Flashcard</button></div><div style="font-weight:400;margin-top:4px">${esc(anatSelected.info)}</div></div>`:savedSpec?`<div class="notice info sf-note-body"><b>Spec (${esc(specKey)}):</b> ${esc(savedSpec)}</div>`:''}</div>`;
 
   if(anatFs){
     v.innerHTML=`<div class="models-fs">

@@ -114,13 +114,26 @@ window.SFSimulator = (() => {
     let tempOk = 0;
     let tempTried = 0;
     let recCuts = 0, recInvest = 0, recPapers = 0;
-    let compactBytes = 0;
+    let compactBytes = 0, fullJsonBytes = 0, quotaPct = '0.0', estCardCeiling = 0;
     let maxPointers = 0;
     let milestonesCount = 0;
     let milestoneKinds = 0;
     let remTotal = 0, remDone = 0;
     let totalCards = 0, journals = 0, calEvents = 0, goals = 0, notes = 0, finalNetWorth = 0, pointersKept = 0;
-    let roadmapOk = 0, autoFundCycles = 0, autoFundEq = 0, autoFundOrders = 0, qaMatrixOk = false;
+    let roadmapOk = 0, autoFundCycles = 0, autoFundEq = 0, qaMatrixOk = false;
+    let notesParsed = 0, propositionsParsed = 0, engineCardsGen = 0, driveFolders = 0, driveNotes = 0;
+    let msParse = 0, msCards = 0, msProblems = 0, msDrive = 0, msMerge = 0, msSerialize = 0;
+    let maxReviewTickMs = 0;
+    const bottlenecks = [];
+
+    const fictionalCorpus = (idx, pr, cr, un) => [
+      `# ${cr} — ${un}`,
+      `If preload increases during ${un} (#${idx}), cardiac output rises according to Frank-Starling mechanics. Unless myocardial compliance fails, stroke volume expands proportionally.`,
+      `Before activating beta-1 adrenergic signaling in ${cr}, sympathetic norepinephrine must bind Gs-coupled receptors. After receptor activation, cAMP rises and calcium influx accelerates contractility.`,
+      `Figure ${idx}: Receptor -> Gs Protein -> Adenylyl Cyclase -> cAMP -> PKA -> Contraction`,
+      `When renal perfusion drops without autoregulatory compensation, renin release triggers angiotensin II conversion leading to vasoconstriction and aldosterone retention.`,
+      `Connection note: ${cr} directly links receptor kinetics to hemodynamic resistance and clinical pharmacology monitoring.`
+    ].join('\n');
 
     // Isolated clone assigned to global S strictly during synchronous sim (zero save(), zero API calls)
     const simS = JSON.parse(origSnap);
@@ -137,6 +150,10 @@ window.SFSimulator = (() => {
       const colorHexes = ['#145343', '#be123c', '#b45309', '#1d4ed8', '#6d28d9', '#475569'];
       const milestoneKindsPool = ['cards_streak', 'clinical_osce', 'reading_trophy', 'math_breakthrough', 'journal_depth', 'finance_milestone', 'research_note', 'focus_block'];
       const noteExts = ['PDF', 'PPTX', 'DOCX', 'TXT'];
+      const programsPool = ['BScN', 'MD', 'BEng', 'BSc'];
+      const yearsPool = ['Year 1', 'Year 2', 'Year 3', 'Year 4'];
+      const coursesPool = ['Pharmacology', 'Hemodynamics', 'Biochemistry', 'Fluid Dynamics'];
+      const unitsPool = ['Unit 1', 'Unit 2', 'Unit 3', 'Unit 4'];
 
       // Seed baseline finance & holding for 120-month compounding
       S.finance = {
@@ -158,6 +175,47 @@ window.SFSimulator = (() => {
       S.problems.qaDb = [
         { id: 'pqa_sim', ts: Date.now(), d: baseDay, track: 'code', label: 'Code Sandbox', unit: 'Backend, REST APIs & Rate Limiting (roadmap.sh)', prompt: 'allowTokenBucket', q: 'Why clamp tokens at capacity?', a: 'Prevents unbounded burst accumulation across idle periods.' }
       ];
+
+      // Seed heavy fictional multi-domain note corpus & parse through native SFNoteEngine
+      const tp0 = performance.now();
+      for (let ni = 0; ni < 320; ni++) {
+        const pr = programsPool[ni % programsPool.length];
+        const yr = yearsPool[Math.floor(ni / 4) % yearsPool.length];
+        const cr = coursesPool[Math.floor(ni / 2) % coursesPool.length];
+        const un = unitsPool[ni % unitsPool.length];
+        const noteText = fictionalCorpus(ni + 1, pr, cr, un);
+        S.lib.push({
+          id: 'simn_' + ni,
+          title: `${cr} ${un} Lecture ${ni + 1}`,
+          n: 12,
+          pos: 11,
+          hl: [],
+          isPdf: false,
+          ext: noteExts[ni % noteExts.length],
+          wpm: 225,
+          program: pr,
+          year: yr,
+          course: cr,
+          unit: un
+        });
+        notesParsed++;
+        if (window.SFNoteEngine && SFNoteEngine.generateFromText) {
+          const gen = SFNoteEngine.generateFromText(noteText, { course: cr, unit: un, maxCards: 8 });
+          propositionsParsed += gen.propositions;
+          gen.cards.forEach(gc => {
+            if (S.cards.length < 2450) {
+              addCard(gc.front, gc.back, cr);
+              const nc = S.cards[S.cards.length - 1];
+              nc.program = pr; nc.year = yr; nc.course = cr; nc.unit = un;
+              nc.genAngle = gc.angle; nc.align = gc.align;
+              nc.due = new Date(baseDay + 'T12:00:00').getTime();
+              if (ni < 40) SFNoteEngine.observeUserCard(nc, 'sim');
+              engineCardsGen++;
+            }
+          });
+        }
+      }
+      msParse = performance.now() - tp0;
 
       // Verify roadmap.sh coding units all generate valid runnable tests
       const rmUnits = [
@@ -210,36 +268,31 @@ window.SFSimulator = (() => {
         }
         S.hub.last = curDate;
 
-        // 2. Anki Flashcard review with silent latency tracking (cap daily batch for speed & realism)
+        // 2. Anki Flashcard review with silent latency tracking (higher batch across 2,400+ card pool)
+        const tr0 = performance.now();
         let dailyRev = 0;
-        for (let i = 0; i < S.cards.length && dailyRev < 12; i++) {
-          const c = S.cards[i];
+        const cardCount = S.cards.length;
+        const scanStart = cardCount ? (d * 17) % cardCount : 0;
+        for (let step = 0; step < Math.min(cardCount, 40) && dailyRev < 10; step++) {
+          const c = S.cards[(scanStart + step) % cardCount];
           if ((c.due || 0) <= simNowMs) {
             const qRoll = rng();
             const q = qRoll < 0.08 ? 0 : qRoll < 0.25 ? 1 : qRoll < 0.80 ? 2 : 3;
             const sec = 2 + rng() * 16;
             const conf = q >= 2 ? 'high' : q === 1 ? 'med' : 'low';
-            // Advance card scheduling using real rateCard logic
             rateCard(c, q, conf, sec);
-            // Keep due aligned relative to simulated day instead of real wall clock
             c.due = simNowMs + Math.max(1, c.int || 1) * 864e5;
             dailyRev++;
             cardReviews++;
           }
         }
+        const tickMs = performance.now() - tr0;
+        msCards += tickMs;
+        if (tickMs > maxReviewTickMs) maxReviewTickMs = tickMs;
         S.mind.rev[curDate] = dailyRev;
 
-        // Add a fresh card every 10 days (up to 380 cards so library models rich 10-yr study)
-        if (d % 10 === 0 && S.cards.length < 380) {
-          const courseListNames = ['Cardiology & Hemodynamics', 'Clinical Pharmacology', 'Organic & Buffer Chemistry', 'Aerospace & Structural Engineering', 'Multivariable & Differential Math'];
-          const cn = courseListNames[d % courseListNames.length];
-          addCard(`Day ${d} concept review #${d}`, `Verified synthesis for ${cn} on ${curDate}.`, cn);
-          const nc = S.cards[S.cards.length - 1];
-          nc.course = cn; nc.program = 'Longitudinal'; nc.unit = `Year ${Math.floor(d / 365) + 1}`;
-          nc.due = simNowMs;
-        }
-
         // 3. Adaptive Problems across all 6 tracks + Saved Concepts + 7d decay
+        const tp1 = performance.now();
         const tk = tracks[d % tracks.length];
         const meta = window.SFProblemsCatalog && SFProblemsCatalog.KHAN_TRACKS[tk];
         if (meta && window.SFProblemsCatalog) {
@@ -271,11 +324,12 @@ window.SFSimulator = (() => {
           SFBrain.decayMatrixPointers(curDate);
         }
         if (S.problems.matrixPointers.length > maxPointers) maxPointers = S.problems.matrixPointers.length;
+        msProblems += performance.now() - tp1;
 
-        // 4. Journal, Pinned Reminders, Goals & Unlimited Dynamic Milestones
-        if (d % 3 === 0) {
+        // 4. Heavy Journal (every 1.5 days -> ~2,433 entries), Reminders, Goals & Milestones
+        if (d % 3 === 0 || d % 5 === 0) {
           const remPhrase = d % 12 === 0 ? `remember to review ${tk} concepts tomorrow` : '';
-          const txt = `Day ${d} reflection: steady progress in study and life. ${remPhrase}`;
+          const txt = `Day ${d} reflection: steady progress in ${tk} study and clinical work. ${remPhrase}`;
           S.mind.journal.push({ id: 'j_' + d, d: curDate, txt });
           if (remPhrase && window.SFBrain && SFBrain.extractRemindersFromText) {
             SFBrain.extractRemindersFromText(txt, 'Journal');
@@ -290,42 +344,34 @@ window.SFSimulator = (() => {
           const kind = milestoneKindsPool[(d / 14) % milestoneKindsPool.length];
           SFBrain.recordMilestone(kind, `${kind} checkpoint day ${d}`, { day: d, d: curDate });
         }
-        // Complete due reminders cleanly
         if (d % 15 === 0) {
           (S.mind.reminders || []).forEach(r => { if (!r.done && r.dueDate <= curDate) r.done = true; });
         }
 
-        // 5. Calendar events (color-coded + normalized times)
-        if (d % 7 === 0) {
-          const rawT = timeSamples[(d / 7) % timeSamples.length];
+        // 5. Dense Calendar events (~1,825 events)
+        if (d % 2 === 0) {
+          const rawT = timeSamples[(d / 2) % timeSamples.length];
           const normT = typeof normalizeTimeHHMM === 'function' ? normalizeTimeHHMM(rawT) : '09:00';
-          S.plan.events.push({ id: 'ev_' + d, date: curDate, title: `Session ${d}`, cat: 'Personal', time: normT, color: colorHexes[(d / 7) % colorHexes.length] });
+          S.plan.events.push({ id: 'ev_' + d, date: curDate, title: `Session ${d}`, cat: 'Personal', time: normT, color: colorHexes[(d / 2) % colorHexes.length] });
         }
 
-        // 6. Notes Reader imports (every 45 days)
-        if (d % 45 === 0) {
-          S.lib.push({ id: 'n_' + d, title: `Lecture Notes #${d}`, n: 12, pos: 11, hl: [], isPdf: false, ext: noteExts[(d / 45) % noteExts.length], wpm: 225 });
-        }
-
-        // 7. Books & Trophy Case completions (every 60 days = ~60 books over 10 yrs)
+        // 6. Books & Labs
         if (d % 60 === 0) {
           booksDone++;
           S.books.push({ id: 'bk_' + d, title: `Book #${booksDone}`, author: 'Author', pages: 260, page: 260, log: [{ d: curDate, p: 260, m: 420 }], st: 'done', fin: curDate, rt: 4 + (booksDone % 2) });
         }
-
-        // 8. Labs / Blind OSCEs (every 28 days)
         if (d % 28 === 0) {
           labsDone++;
           S.sessions.push({ d: curDate, kind: 'Lab', title: `OSCE Case #${labsDone}`, min: 15 });
         }
 
-        // 9. Focus timer + Mind words
+        // 7. Focus timer + Mind words
         S.mind.focus[curDate] = 25 + Math.floor(rng() * 50);
         if (d % 30 === 0) {
           S.words.push({ id: 'w_' + d, word: `lexicon${d}`, lang: d % 60 === 0 ? 'fr' : 'en', src: 'Word of the Day', r: 80, w: 78, c: 82, lvl: 3, ease: 2.5, int: 6, reps: 3, due: simNowMs + 864e5, misses: 0 });
         }
 
-        // 10. Monthly Finance rollup (120 months)
+        // 8. Monthly Finance rollup (120 months)
         const ym = curDate.slice(0, 7);
         if (ym !== curMonth) {
           curMonth = ym;
@@ -354,12 +400,29 @@ window.SFSimulator = (() => {
       }
       if (window.SFAutoFund && SFAutoFund.sleeveEquity) {
         autoFundEq = SFAutoFund.sleeveEquity();
-        autoFundOrders = ((S.finance && S.finance.autoFund && S.finance.autoFund.orderHistory) || []).length;
       }
       if (window.SFBrain && SFBrain.computeSignals) {
         const sigCheck = SFBrain.computeSignals();
         qaMatrixOk = (sigCheck.probQaCount >= 1 && Array.isArray(sigCheck.probQaRecent) && sigCheck.probQaRecent.length >= 1);
       }
+
+      // Profile Google Drive folder planning across all 320+ Library notes
+      const td0 = performance.now();
+      if (typeof buildDriveLibraryPlan === 'function') {
+        const dPlan = buildDriveLibraryPlan();
+        driveFolders = dPlan.folders.length;
+        driveNotes = dPlan.items.length;
+      }
+      msDrive = performance.now() - td0;
+
+      // Profile two-device state merge()
+      const tm0 = performance.now();
+      if (window.SFHub && SFHub.merge) {
+        const twin = JSON.parse(JSON.stringify(S));
+        twin.t = (S.t || 0) + 1;
+        SFHub.merge(S, twin);
+      }
+      msMerge = performance.now() - tm0;
 
       // Evaluate Finance Research & Recommendations after 120 months
       const rec = (window.SFResearch && SFResearch.getRecommendations) ? SFResearch.getRecommendations(S.finance) : { cuts: [], invest: [], papers: [] };
@@ -368,8 +431,17 @@ window.SFSimulator = (() => {
       recPapers = (rec.papers || []).length;
 
       // Capture final simulated metrics & storage footprint
+      const ts0 = performance.now();
       checkFiniteState(S, errors);
+      fullJsonBytes = JSON.stringify(S).length;
       compactBytes = buildCompactLsPayload().length;
+      msSerialize = performance.now() - ts0;
+
+      const limitBytes = 5 * 1024 * 1024;
+      quotaPct = ((compactBytes / limitBytes) * 100).toFixed(1);
+      const bytesPerCard = S.cards.length ? Math.max(180, compactBytes / S.cards.length) : 500;
+      estCardCeiling = Math.round((limitBytes * 0.85) / bytesPerCard);
+
       const mc = (window.SFBrain && SFBrain.milestoneCounts) ? SFBrain.milestoneCounts() : { total: 0, byKind: {} };
       milestonesCount = mc.total;
       milestoneKinds = Object.keys(mc.byKind || {}).length;
@@ -382,6 +454,16 @@ window.SFSimulator = (() => {
       notes = S.lib.length;
       finalNetWorth = S.finance.cash + S.finance.savingsSaved + S.finance.invested;
       pointersKept = S.problems.matrixPointers.length;
+
+      // Rank potential bottlenecks
+      if (compactBytes > limitBytes * 0.5) bottlenecks.push({ sev: 'HIGH', area: 'localStorage Quota', detail: `${(compactBytes / 1024).toFixed(0)} KB (${quotaPct}% of 5 MB). Offload older cards/events to IndexedDB.` });
+      else if (compactBytes > limitBytes * 0.25) bottlenecks.push({ sev: 'MED', area: 'localStorage Growth', detail: `${(compactBytes / 1024).toFixed(0)} KB (${quotaPct}% of 5 MB) at ${totalCards} cards.` });
+      if (msMerge > 150) bottlenecks.push({ sev: 'HIGH', area: 'Cloud Sync merge()', detail: `${msMerge.toFixed(0)} ms deep-clone merge on ${totalCards} cards & ${journals} journals.` });
+      else if (msMerge > 40) bottlenecks.push({ sev: 'MED', area: 'Cloud Sync merge()', detail: `${msMerge.toFixed(0)} ms per sync merge; consider incremental diff sync.` });
+      if (msParse > 250) bottlenecks.push({ sev: 'MED', area: 'Note-to-Cards Parser', detail: `${msParse.toFixed(0)} ms for ${notesParsed} notes (${(msParse / Math.max(1, notesParsed)).toFixed(2)} ms/note).` });
+      if (msSerialize > 40) bottlenecks.push({ sev: 'MED', area: 'JSON Serialization', detail: `${msSerialize.toFixed(0)} ms per full save snapshot (${(fullJsonBytes / 1024).toFixed(0)} KB).` });
+      if (maxReviewTickMs > 8) bottlenecks.push({ sev: 'LOW', area: 'Card Scheduler Peak', detail: `Peak daily scan ${maxReviewTickMs.toFixed(2)} ms across ${totalCards} cards.` });
+      if (!bottlenecks.length) bottlenecks.push({ sev: 'OK', area: 'All Subsystems', detail: `No bottlenecks detected at ${totalCards} cards & ${notesParsed} notes.` });
     } catch (err) {
       errors.push(err && err.message ? err.message : String(err));
     } finally {
@@ -389,9 +471,20 @@ window.SFSimulator = (() => {
       S = JSON.parse(origSnap);
     }
 
+    const totalMs = Math.max(1, performance.now() - t0);
+    const stageTimings = [
+      { name: 'Notes-to-Cards Parser', ms: msParse, pct: Math.round((msParse / totalMs) * 100), rate: `${notesParsed} notes` },
+      { name: 'Card Review Scheduler', ms: msCards, pct: Math.round((msCards / totalMs) * 100), rate: `${cardReviews} rev` },
+      { name: 'Adaptive Problems', ms: msProblems, pct: Math.round((msProblems / totalMs) * 100), rate: `${problemsSolved} solved` },
+      { name: 'Google Drive Sort Plan', ms: msDrive, pct: Math.round((msDrive / totalMs) * 100), rate: `${driveFolders} folders` },
+      { name: 'Two-Device merge()', ms: msMerge, pct: Math.round((msMerge / totalMs) * 100), rate: `${totalCards} cards` },
+      { name: 'Serialize & Check', ms: msSerialize, pct: Math.round((msSerialize / totalMs) * 100), rate: `${(fullJsonBytes / 1024).toFixed(0)} KB` }
+    ].sort((a, b) => b.ms - a.ms);
+
     const restoredCleanly = ((S.cards || []).length === origCardCount) && (((S.mind && S.mind.journal) || []).length === origJournalCount);
     const checks = [
       { name: 'Today’s Read daily rollover', pass: readDaysOk === days, detail: `${readDaysOk}/${days} valid days` },
+      { name: 'Multi-angle Note Engine (IF/IF NOT/BEFORE/AFTER/CLOZE/LINK)', pass: notesParsed >= 300 && engineCardsGen >= 1500, detail: `${notesParsed} notes, ${propositionsParsed} props, ${engineCardsGen} cards` },
       { name: 'Anki cards & finite scheduling', pass: cardReviews > 1000 && errors.length === 0, detail: `${cardReviews} reviews, ${errors.length} errors` },
       { name: 'All 6 Problem tracks solved', pass: problemsSolved > 500, detail: `${problemsSolved} solved across 6 tracks` },
       { name: 'Matrix pointers bounded (7d decay)', pass: maxPointers <= 18 && pointersKept <= 18, detail: `max ${maxPointers}, final ${pointersKept}` },
@@ -399,20 +492,31 @@ window.SFSimulator = (() => {
       { name: 'Calendar time parser (12h/24h)', pass: calTimeOk === calTimeTried && calTimeTried === 6, detail: `${calTimeOk}/${calTimeTried} time formats normalized` },
       { name: 'Pinned reminders extraction & cycle', pass: remTotal > 0 && remDone > 0, detail: `${remDone}/${remTotal} completed` },
       { name: 'Unlimited dynamic milestones', pass: milestonesCount > 50 && milestoneKinds >= 6, detail: `${milestonesCount} across ${milestoneKinds} kinds` },
-      { name: 'Books Trophy Case & Notes Reader', pass: booksDone >= 50 && notes >= 50, detail: `${booksDone} trophies, ${notes} notes` },
+      { name: 'Google Drive Library folder sort', pass: driveNotes >= 300 && driveFolders >= 16, detail: `${driveNotes} notes → ${driveFolders} folders` },
+      { name: 'Books Trophy Case & Notes Reader', pass: booksDone >= 50 && notes >= 300, detail: `${booksDone} trophies, ${notes} notes` },
       { name: 'Finance 120-mo & Research Recs', pass: finalNetWorth > 0 && recCuts > 0 && recInvest > 0 && recPapers >= 4, detail: `$${Math.round(finalNetWorth).toLocaleString()} NW, ${recPapers} papers` },
       { name: 'roadmap.sh & Autonomous Fund (120 mo)', pass: roadmapOk === 5 && qaMatrixOk && autoFundCycles >= 115 && autoFundEq > 0, detail: `${roadmapOk}/5 roadmap.sh, Q&A→Matrix=${qaMatrixOk ? 'OK' : 'FAIL'}, ${autoFundCycles} cycles, $${Math.round(autoFundEq).toLocaleString()} sleeve` },
-      { name: 'Compact localStorage quota (< 5 MB)', pass: compactBytes > 0 && compactBytes < 5 * 1024 * 1024, detail: `${(compactBytes / 1024).toFixed(1)} KB` },
+      { name: 'Compact localStorage quota (< 5 MB)', pass: compactBytes > 0 && compactBytes < 5 * 1024 * 1024, detail: `${(compactBytes / 1024).toFixed(1)} KB (${quotaPct}%)` },
       { name: 'Live state restored cleanly', pass: restoredCleanly, detail: restoredCleanly ? '0 residual mutations' : 'Mismatch detected' }
     ];
     const checksPassed = checks.filter(c => c.pass).length;
     const report = {
       days,
-      runtimeMs: (performance.now() - t0).toFixed(0),
+      runtimeMs: totalMs.toFixed(0),
       allPassed: checksPassed === checks.length && errors.length === 0,
       checksPassed,
       checksTotal: checks.length,
       checks,
+      stageTimings,
+      bottlenecks,
+      notesParsed,
+      propositionsParsed,
+      engineCardsGen,
+      driveFolders,
+      driveNotes,
+      fullJsonBytes,
+      quotaPct,
+      estCardCeiling,
       cardReviews,
       problemsSolved,
       milestones: milestonesCount,

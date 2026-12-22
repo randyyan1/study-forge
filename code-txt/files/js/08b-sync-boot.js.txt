@@ -12,6 +12,8 @@ window.SFHub={
   stk,
   surl,
   gpw,
+  driveSort:()=>h().driveSortNotes!==false,
+  merge:(a,b)=>merge(a,b),
   status:()=>sm||(window.SFBrain?SFBrain.getStatus():'')
 };
 
@@ -127,7 +129,7 @@ document.addEventListener('click',async e=>{
   else if(a=='stg')stg();
   else if(a=='sga'){S.plan.goals.push({id:rid(),title:H.sg,cat:'Personal',date:addDays(d,30),prog:0});H.sg='';save();if(window.SFBus)SFBus.emit('goal:updated',{});render()}
   else if(a=='cptok'){const x=$('hStk');x.select();x.setSelectionRange(0,99999);try{navigator.clipboard.writeText(x.value)}catch(_){}try{document.execCommand('copy')}catch(_){}t.textContent='Copied ✓';toast('Secret token copied')}
-  else if(a=='sync'){H.roll=Math.min(11,Math.max(0,+val('hRoll')||0));localStorage.setItem('sf-surl',val('hUrl').trim());localStorage.setItem('sf-stok',val('hStk').trim());localStorage.setItem('sf-gpw',val('hGpw'));save();sync(1)}
+  else if(a=='sync'){H.roll=Math.min(11,Math.max(0,+val('hRoll')||0));if($('hDriveSort'))H.driveSortNotes=!!$('hDriveSort').checked;localStorage.setItem('sf-surl',val('hUrl').trim());localStorage.setItem('sf-stok',val('hStk').trim());localStorage.setItem('sf-gpw',val('hGpw'));save();sync(1)}
 });
 
 function merge(a,b){
@@ -207,15 +209,44 @@ function merge(a,b){
   return m;
 }
 
-async function rl(put,digest){
+async function rl(put,digest,driveNotes){
   const payload={k:stk(),dev:(window.SFSecurity&&SFSecurity.getDeviceId)?SFSecurity.getDeviceId():''};
   if(put)payload.put=put;
   if(digest)payload.digest=digest;
+  if(Array.isArray(driveNotes)&&driveNotes.length)payload.driveNotes=driveNotes;
   const r=await fetch(surl(),{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(payload)});
   const j=await r.json();
   if(window.SFSecurity&&SFSecurity.applyRemoteSyncSecurityFlags)SFSecurity.applyRemoteSyncSecurityFlags(j);
   if(j.err)throw new Error(j.err);
   return j;
+}
+
+async function buildDriveSyncPayload(){
+  if(h().driveSortNotes===false||typeof buildDriveLibraryPlan!=='function')return [];
+  const plan=buildDriveLibraryPlan();
+  const sigs=h().driveNoteSigs=h().driveNoteSigs||{};
+  const out=[];
+  let contentSent=0;
+  for(let i=0;i<plan.items.length;i++){
+    const it=plan.items[i];
+    const sig=`${it.pathStr}|${it.title}|${it.ext}|${it.n}`;
+    if(sigs[it.id]===sig)continue;
+    let content='';
+    const prevSig=sigs[it.id]||'';
+    const prevTail=prevSig?prevSig.split('|').slice(1).join('|'):'';
+    const curTail=`${it.title}|${it.ext}|${it.n}`;
+    const moveOnly=!!(prevSig&&prevTail===curTail);
+    if(!moveOnly&&contentSent<8){
+      if(it.kind==='doc')content=String(it.body||'').slice(0,25000);
+      else if(typeof tget==='function'){
+        const pgs=await tget(it.id);
+        if(Array.isArray(pgs))content=pgs.join('\n\n--- Page ---\n\n').slice(0,25000);
+      }
+      contentSent++;
+    }
+    out.push({id:it.id,title:it.title,ext:it.ext,path:it.path,moveOnly,content,sig});
+  }
+  return out;
 }
 
 async function sync(manual){
@@ -232,8 +263,14 @@ async function sync(manual){
       try{localStorage.setItem(K,buildCompactLsPayload())}catch(_){}
     }
     if(res.brief){SFBrain.applyBrief(res.brief);dirty=1;if(pend&&h().pass[ld()]){pend=false;setTimeout(()=>passage(),300)}}
-    await rl(await encryptBackup(JSON.stringify(S),gpw()),SFBrain.buildDigest());
-    lastSync=S.t;sm='Synced '+new Date().toLocaleTimeString();
+    const dNotes=await buildDriveSyncPayload();
+    const putRes=await rl(await encryptBackup(JSON.stringify(S),gpw()),SFBrain.buildDigest(),dNotes);
+    if(dNotes.length&&putRes&&!putRes.err){
+      const sigs=h().driveNoteSigs=h().driveNoteSigs||{};
+      dNotes.forEach(n=>{sigs[n.id]=n.sig});
+      save();
+    }
+    lastSync=S.t;sm='Synced '+new Date().toLocaleTimeString()+(putRes&&putRes.driveSynced?` · Drive: ${putRes.driveSynced}`:'');
   }catch(e){lastSync=S.t;sm='Sync failed ('+(e.message||e)+')'}
   busy=0;
   if(manual)render();

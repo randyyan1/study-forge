@@ -65,6 +65,7 @@ function renderStudyNotes(v){
             <span class="m" id="notePageStat"> · Page ${(cd.pos||0)+1}/${totalPages}</span>
           </div>
           <div class="sf-actions-tight">
+            <button class="b sm${rsOpen?' pri':''}" data-a="rset">Aa</button>
             <button class="b sm${isOrig?' pri':''}" data-a="rtogpdf" title="Toggle Original Layout vs Reflow">${isOrig?esc(tr('origLayout')):esc(tr('reflow'))}</button>
             <button class="b sm${isCont?' pri':''}" data-a="rtogscroll" title="Toggle Continuous Vertical Scroll">${isCont?esc(tr('contScroll'))+' ↕':esc(tr('singlePage'))}</button>
             ${cd.isPdf&&isOrig?`<button class="b sm" data-a="rzoom" data-v="-0.2" title="Zoom Out">−</button><button class="b sm" data-a="rzoom" data-v="reset" title="Reset Zoom">${Math.round((R.pdfZoom||1.5)*100)}%</button><button class="b sm" data-a="rzoom" data-v="0.2" title="Zoom In">+</button>`:''}
@@ -74,6 +75,14 @@ function renderStudyNotes(v){
             <button class="b sm pri" data-a="notefinish">Finish Note</button>
           </div>
         </div>
+        ${rsOpen?`<div class="c" style="margin:8px 0;background:var(--surf)">
+          <div class="opt-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;align-items:end">
+            <label class="m">${esc(tr('font'))}<select data-k="f"><option${R.f=='Lexend'?' selected':''}>Lexend</option><option${R.f=='Atkinson'?' selected':''}>Atkinson</option><option${R.f=='Verdana'?' selected':''}>Verdana</option><option${R.f=='Georgia'?' selected':''}>Georgia</option></select></label>
+            <label class="m">${esc(tr('tint'))}<select data-k="th"><option value="paper"${R.th=='paper'?' selected':''}>${esc(tr('paper'))}</option><option value="cream"${R.th=='cream'?' selected':''}>${esc(tr('cream'))}</option><option value="blue"${R.th=='blue'?' selected':''}>${esc(tr('softBlue'))}</option><option value="dark"${R.th=='dark'?' selected':''}>${esc(tr('dark'))}</option></select></label>
+            <label class="m">${esc(tr('size'))}: <b>${R.s}px</b><input type="range" data-k="s" min="14" max="36" step="1" value="${R.s}"></label>
+            <label class="m">${esc(tr('lineHeight'))}: <b>${R.l}</b><input type="range" data-k="l" min="1.3" max="2.6" step="0.05" value="${R.l}"></label>
+          </div>
+        </div>`:''}
         ${bodyContent}
         ${!isCont?`<div style="display:flex;gap:8px;align-items:center;margin-top:10px">
           <button class="b sm" data-a="rprev"${cd.pos<=0?' disabled':''}>‹ Prev</button>
@@ -93,7 +102,6 @@ function renderStudyNotes(v){
     ${sideMenu}
     <div class="c sq-card">
       <h2>Notes Reader</h2>
-      <div class="m" style="margin-bottom:12px">Select any note or slide deck from the left menu to begin with a Pregame Reflection, read in place, and close with a Post-Session Reflection.</div>
       ${libDocs.length?`<div class="grid-2">${libDocs.map(d=>`<div class="sq-tile">
         <div style="font-weight:600">${esc(d.title)}</div>
         <div class="m" style="margin:4px 0 8px">${esc(d.ext||(d.isPdf?'PDF':'TXT'))} · Page ${(d.pos||0)+1}/${d.n}</div>

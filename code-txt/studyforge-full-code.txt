@@ -1,6 +1,6 @@
 # Study Forge Full Code Bundle (.txt)
-# Exported: 2026-12-22 13:47:02 -05:00
-# File count: 54
+# Exported: 2026-12-22 14:53:41 -05:00
+# File count: 56
 
 ===== .github/workflows/ci.yml =====
 name: StudyForge CI Quality Gate
@@ -403,9 +403,88 @@ function checkSecurityGate(body) {
   }
 }
 
-// Inside your existing doPost(e), parse JSON `body` and run:
-//   var blocked = checkSecurityGate(body);
-//   if (blocked) return jsonOut(blocked);
+function getOrCreateFolderPath_(segments) {
+  var cur = DriveApp.getRootFolder();
+  for (var i = 0; i < segments.length; i++) {
+    var seg = String(segments[i] || 'General').replace(/[\\/:*?"<>|]+/g, '-').trim().slice(0, 80) || 'General';
+    var it = cur.getFoldersByName(seg);
+    cur = it.hasNext() ? it.next() : cur.createFolder(seg);
+  }
+  return cur;
+}
+
+function syncDriveNotesTree_(driveNotes) {
+  if (!driveNotes || !driveNotes.length) return 0;
+  var synced = 0;
+  for (var i = 0; i < driveNotes.length; i++) {
+    var n = driveNotes[i];
+    if (!n || !n.id || !n.path || !n.path.length) continue;
+    var folder = getOrCreateFolderPath_(n.path);
+    var tag = 'SF_NOTE_ID:' + String(n.id);
+    var fileName = String(n.title || 'Note').replace(/[\\/:*?"<>|]+/g, '-').trim().slice(0, 90) + '.txt';
+    var matches = DriveApp.searchFiles("trashed = false and description contains '" + tag.replace(/'/g, "\\'") + "'");
+    var file = matches.hasNext() ? matches.next() : null;
+    if (file) {
+      if (file.getName() !== fileName) file.setName(fileName);
+      if (!n.moveOnly && typeof n.content === 'string' && n.content.length) {
+        file.setContent(n.content);
+      }
+      var parents = file.getParents();
+      var inTarget = false;
+      while (parents.hasNext()) {
+        if (parents.next().getId() === folder.getId()) { inTarget = true; break; }
+      }
+      if (!inTarget) {
+        file.moveTo(folder);
+      }
+    } else {
+      var created = folder.createFile(fileName, String(n.content || ''), MimeType.PLAIN_TEXT);
+      created.setDescription(tag);
+    }
+    synced++;
+  }
+  return synced;
+}
+
+function doPost(e) {
+  var body = {};
+  try {
+    body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+  } catch (_) {
+    return jsonOut({ err: 'BAD_JSON' });
+  }
+  var blocked = checkSecurityGate(body);
+  if (blocked) return jsonOut(blocked);
+
+  var p = PropertiesService.getScriptProperties();
+  var root = getOrCreateFolderPath_(['StudyForge']);
+  var stateFiles = root.getFilesByName('studyforge-sync.sfenc');
+  var stateFile = stateFiles.hasNext() ? stateFiles.next() : null;
+  if (body.put) {
+    if (stateFile) stateFile.setContent(String(body.put));
+    else root.createFile('studyforge-sync.sfenc', String(body.put), MimeType.PLAIN_TEXT);
+  }
+  if (body.digest) {
+    p.setProperty('SF_LAST_DIGEST', JSON.stringify(body.digest).slice(0, 8000));
+  }
+  var driveSynced = 0;
+  if (Array.isArray(body.driveNotes) && body.driveNotes.length) {
+    driveSynced = syncDriveNotesTree_(body.driveNotes);
+  }
+  var out = {
+    ok: true,
+    driveSynced: driveSynced,
+    ts: new Date().toISOString()
+  };
+  if (stateFile && !body.put) {
+    out.data = stateFile.getBlob().getDataAsString();
+  }
+  var briefRaw = p.getProperty('SF_LAST_BRIEF') || '';
+  if (briefRaw) {
+    try { out.brief = JSON.parse(briefRaw); } catch (_) {}
+  }
+  return jsonOut(out);
+}
 
 
 ===== desktop/entitlements.mac.plist =====
@@ -2036,13 +2115,13 @@ echo "Updated Study Forge to $REMOTE_HEAD"
 <body>
 <header class="topbar">
   <button class="b sm topbar-home" data-act="goHome" title="Home" aria-label="Home">⌂ <span class="home-lbl">Home</span></button>
+  <button class="b sm topbar-back" id="navBackBtn" data-a="navback" title="Back" aria-label="Back" disabled>← <span class="back-lbl">Back</span></button>
   <button class="menu-btn" id="menuToggle" aria-label="Open menu">
     <span></span><span></span><span></span>
   </button>
   <img class="logo" id="logoMark" alt="" width="34" height="34">
   <div class="brand-title">
     <span class="brand-name" data-act="goHome" title="Return to Home">Study Forge</span>
-    <span class="brand-sec" id="activeSecLabel"></span>
   </div>
   <button class="b sm cmd-btn" id="cmdBtn" data-cmd="open" title="Quick Jump (Cmd+K / Ctrl+K)" aria-label="Quick Jump">⌘K</button>
   <div class="lang-tog" aria-label="Language">
@@ -2078,6 +2157,8 @@ echo "Updated Study Forge to $REMOTE_HEAD"
 <script src="js/10a-problems-catalog.js"></script>
 <script src="js/10b-problems-engine.js"></script>
 <script src="js/12-cross-link-router.js"></script>
+<script src="js/15-image-occlusion.js"></script>
+<script src="js/16-notes-to-cards-engine.js"></script>
 <script src="js/14-autonomous-fund-security.js"></script>
 <script src="js/13-worker-sim.js"></script>
 <script src="js/08b-sync-boot.js"></script>
@@ -2136,8 +2217,10 @@ function normState(){
   S.rd=Object.assign({f:'Lexend',s:20,l:1.85,ls:.04,ws:.12,th:'cream',pdfMode:'orig',contScroll:true,width:'comfort',pdfZoom:1.5,baseWpm:210},S.rd||{});
   S.rd.contScroll=S.rd.contScroll!==false;
   S.rd.baseWpm=Math.max(80,Math.min(500,+S.rd.baseWpm||210));
-  S.hub=Object.assign({roll:4,wotd:{},st:{},defs:{},pass:{},last:''},S.hub||{});
+  S.hub=Object.assign({roll:4,wotd:{},st:{},defs:{},pass:{},last:'',driveSortNotes:true,driveNoteSigs:{}},S.hub||{});
   S.hub.wotd=S.hub.wotd||{};S.hub.st=S.hub.st||{};S.hub.defs=S.hub.defs||{};S.hub.pass=S.hub.pass||{};
+  S.hub.driveSortNotes=S.hub.driveSortNotes!==false;
+  S.hub.driveNoteSigs=S.hub.driveNoteSigs&&typeof S.hub.driveNoteSigs==='object'?S.hub.driveNoteSigs:{};
   S.tts=Object.assign({
     engine:'browser', ttsModel:'gemini-3.8-flash-lite-tts',
     gemEn:'Aoede', gemFr:'Kore',
@@ -2194,7 +2277,8 @@ function normState(){
   S.finance.tx=Array.isArray(S.finance.tx)?S.finance.tx:[];
   S.finance.history=Array.isArray(S.finance.history)?S.finance.history:[];
   S.finance.cats=S.finance.cats&&typeof S.finance.cats==='object'?S.finance.cats:{};
-  S.brain=Object.assign({policy:{},brief:null,proposals:[],appliedEvo:[]},S.brain||{});
+  S.brain=Object.assign({policy:{},brief:null,proposals:[],appliedEvo:[],cardGenMatrix:null},S.brain||{});
+  S.brain.cardGenMatrix=S.brain.cardGenMatrix&&typeof S.brain.cardGenMatrix==='object'?S.brain.cardGenMatrix:null;
   S.brain.policy=Object.assign({spacingMod:1.0,wordHuntPlant:2,defaultFocusMin:25,eyeSpeed:1.0,dailyProblemGoal:3,promptRules:''},S.brain.policy||{});
   S.brain.policy.dailyProblemGoal=Math.max(1,Math.min(15,+S.brain.policy.dailyProblemGoal||3));
   S.brain.proposals=Array.isArray(S.brain.proposals)?S.brain.proposals:[];
@@ -2834,7 +2918,7 @@ const I18N={
     cal:'Calendar',grades:'Grades & GPA',
     program:'Program',yearLbl:'Year',classLbl:'Class',course:'Class',unitModLbl:'Unit / Module',unit:'Unit / Module',all:'All',
     confPrompt:'How confident are you before flipping?',low:'Low',med:'Medium',high:'High',
-    showAns:'Show Answer',interleave:'Interleave All Due',
+    showAns:'Show Answer',interleave:'Interleave',
     whyPrompt:'Elaborative interrogation: Why is this true or how does it apply clinically?',
     leechWarn:'Leech detected (4+ lapses). Rewrite it, add a mnemonic, or split into two smaller cards.',
     fullscreen:'Full Screen',exitFullscreen:'Exit Full Screen',osFullscreen:'Browser Full Screen',
@@ -2864,7 +2948,7 @@ const I18N={
     cal:'Calendrier',grades:'Notes et GPA',
     program:'Programme',yearLbl:'Année',classLbl:'Cours',course:'Cours',unitModLbl:'Unité / Module',unit:'Unité / Module',all:'Tous',
     confPrompt:'Quel est votre niveau de confiance avant de retourner ?',low:'Faible',med:'Moyen',high:'Élevé',
-    showAns:'Afficher la réponse',interleave:'Mélanger tout ce qui est dû',
+    showAns:'Afficher la réponse',interleave:'Mélanger',
     whyPrompt:'Interrogation élaborative : pourquoi est-ce vrai ou comment l’appliquer en clinique ?',
     leechWarn:'Carte « sangsue » détectée (4+ oublis). Reformulez-la, ajoutez un moyen mnémotechnique ou divisez-la.',
     fullscreen:'Plein écran',exitFullscreen:'Quitter plein écran',osFullscreen:'Plein écran navigateur',
@@ -2957,8 +3041,8 @@ function toast(m){let o=$('toast');if(!o){o=document.createElement('div');o.id='
 const NAV=[
   {id:'plan',labelKey:'hub',subs:[['cal','today'],['grades','grades']]},
   {id:'study',labelKey:'study',noteKey:'study',subs:[
-    ['review','review'],['notes','notes'],['library','library'],
-    ['problems','problems'],['qm','qm'],['anat','anat'],['labs','labs']
+    ['review','review'],['notes','notes'],
+    ['problems','problems'],['qm','qm'],['anat','anat'],['labs','labs'],['library','library']
   ]},
   {id:'read',labelKey:'read',subs:[['reader','reader'],['books','books']]},
   {id:'journal',labelKey:'journal',subs:[
@@ -2972,6 +3056,15 @@ const NAV=[
   {id:'settings',labelKey:'settings',subs:[]}
 ];
 let sec='plan', sub='cal', drawerOpen=false, openNavGrp='plan';
+let routeHist=[];
+function pushRouteHist(snap){
+  const cur=snap||{sec,sub,settingsTab:typeof settingsTab!=='undefined'?settingsTab:'app'};
+  const top=routeHist[routeHist.length-1];
+  if(!top||top.sec!==cur.sec||top.sub!==cur.sub||(cur.sec==='settings'&&top.settingsTab!==cur.settingsTab)){
+    routeHist.push(cur);
+    if(routeHist.length>50)routeHist.shift();
+  }
+}
 
 function exitNativeFs(){try{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}catch(e){}}
 function toggleNativeFs(){
@@ -2983,22 +3076,26 @@ function toggleNativeFs(){
     else toast(tr('fsFallback'));
   }catch(e){toast(tr('fsFallback'))}
 }
-function setRoute(g,s){
+function setRoute(g,s,isBack){
+  const prevSnap={sec,sub,settingsTab:typeof settingsTab!=='undefined'?settingsTab:'app'};
   stopEye();stopTTS();stopAllRec();
   if(wti){clearInterval(wti);wti=null}
   const ht=$('hTip');if(ht)ht.remove();
   if(sec=='read'&&g!='read'){exitNativeFs();rToolsOpen=false}
   if(sec=='study'&&sub=='anat')unmount3D();
-  if(g!='study'||(s&&s!='review')){focusCardId=null;cardEditOpen=false;reviewActive=false;reviewFs=false;cardStartedTs=0}
+  if(g!='study'||(s&&s!='review')){focusCardId=null;cardEditOpen=false;reviewActive=false;reviewFs=false;cardStartedTs=0;reviewQueue=[];previewDeckKey='';interleaveModalOpen=false;}
   if(g!='study')studyPregameDone=false;
   if(g=='plan'&&s=='goals'){g='journal';s='tracking';journalTrackTab='goals'}
   if(g=='plan'&&s=='agenda'){g='journal';s='tracking';journalTrackTab='calendar'}
   if(g=='tracking'&&s=='finance'){g='finance';s='budget'}
   else if(g=='tracking'){journalTrackTab=s||'goals';g='journal';s='tracking'}
   if(g=='plan'&&s=='matrix'){s='cal'}
-  if(g=='study'&&s=='add'){noteToCardsOpen=true;newCardOpen=true;s='library'}
+  if(g=='study'&&s=='add'){settingsTab='import';g='settings';s=''}
   if(g=='study'&&s=='lib'){s='library'}
   if(g=='study'&&s=='import'){settingsTab='import';g='settings';s=''}
+  if(!isBack&&(prevSnap.sec!==g||prevSnap.sub!==(s||'')||(g==='settings'&&prevSnap.settingsTab!==settingsTab))){
+    pushRouteHist(prevSnap);
+  }
   if(sec!=g)openNavGrp=g;
   sec=g; sub=s||''; drawerOpen=false;
   try{if(history&&history.replaceState)history.replaceState(null,'',`#${sec}${sub?'/'+sub:''}`)}catch(e){}
@@ -3011,7 +3108,8 @@ function activeTitle(){
   return tr(g.labelKey);
 }
 function renderDrawer(){
-  $('activeSecLabel').textContent=activeTitle();
+  if($('activeSecLabel'))$('activeSecLabel').textContent=activeTitle();
+  const bb=$('navBackBtn');if(bb)bb.disabled=!routeHist.length;
   $('drawerBg').classList.toggle('open',drawerOpen);
   $('drawer').classList.toggle('open',drawerOpen);
   $('drawer').innerHTML=`
@@ -3041,6 +3139,7 @@ let deck='All', curCard=null, cardShown=false, cardAns='', cardFb='', cardOptOpe
 let addTagsOpen=false, addAiOpen=false, libTab='cards', libQuery='';
 let newUnitOpen=false, noteToCardsOpen=false, newCardOpen=false, revScopeChosen=false;
 let prefillProg='', prefillYear='', prefillCourse='', prefillUnit='', ntcTextDraft='', ntcNoteId='', revPracticeAll=false;
+let selectedDeckKeys=[], previewDeckKey='', previewMode='review', interleaveModalOpen=false, interleaveScope='all', interleaveDeckKeys=[], reviewQueue=[];
 let qmTab='quiz', qz=null, mt=null, addMsg='', genBusy=false;
 let jSparkOpen=false, jSpark='', jEchoOn=false, jPaperBusy=false, jPaperRes='', jQuickId='', jQuickMode='', jQuickTitle='', jQuickDate='', lastJournalId='', demoEcho=null, recapBusy=false, recapTxt='';
 let wFilter='all', wAiBusy=false, wDrill=null;
@@ -3070,7 +3169,7 @@ function renderModal(){
       <h2>${pendingGoal.kind==='Study'?'Pregame Reflection':'Start '+esc(pendingGoal.kind)+' Session'}</h2>
       <div class="m" style="margin-bottom:10px">${esc(pendingGoal.title)}</div>
       ${echoHtml}
-      <label class="m"><b>${pendingGoal.kind==='Study'?'Intention / focus before reviewing (optional)':'Intention / goal (optional)'}</b><input id="gGoal" placeholder="e.g. Slow down on mechanisms and recall why"></label>
+      <label class="m"><b>Intention</b><input id="gGoal" placeholder=""></label>
       <label class="m"><b>Target minutes</b><input id="gMin" type="number" min="5" max="180" value="25"></label>
       <div class="modal-actions">
         <button class="b pri" data-a="gstart">Start</button>
@@ -3088,10 +3187,93 @@ function renderModal(){
       <h2>Session Complete · ${esc(pendingReflect.kind)}</h2>
       <div class="m" style="margin-bottom:10px">${esc(pendingReflect.title)} · ${pendingReflect.mins} min${pendingReflect.wpm?' · '+pendingReflect.wpm+' WPM':''}</div>
       ${echoHtml}
-      <label class="m"><b>Quick reflection (optional, saved to Journal)</b><textarea id="rTxt" placeholder="One takeaway or question to carry forward…"></textarea></label>
+      <label class="m"><b>Reflection</b><textarea id="rTxt" placeholder=""></textarea></label>
       <div class="modal-actions">
         <button class="b pri" data-a="rsave">Save &amp; Finish</button>
         <button class="b" data-a="rskip">Skip</button>
+      </div>
+    </div></div>`;
+    return;
+  }
+  if(previewDeckKey){
+    const isLib=previewMode==='library';
+    const src=isLib?libraryDecks():allDeckModules();
+    const d=src.find(x=>x.key===previewDeckKey);
+    if(d){
+      const isSel=selectedDeckKeys.includes(d.key);
+      const countLine=`${d.cards.length} card${d.cards.length===1?'':'s'}`+(isLib?` · ${d.notes.length} note${d.notes.length===1?'':'s'}`:'');
+      let bodyHtml='';
+      if(isLib){
+        const both=d.cards.length&&d.notes.length;
+        const cardsHtml=d.cards.length?`${both?'<div class="m"><b>Cards</b></div>':''}${d.cards.map(c=>`<div class="lib-item-row">
+          <div class="row-body"><b>${esc(c.front)}</b><div class="m">${esc(c.back)}</div></div>
+          <div class="sf-actions-tight">
+            <button class="b sm" data-a="libedit" data-id="${c.id}" data-closepv="1">${esc(tr('editCard'))}</button>
+            <button class="b sm" data-a="del" data-id="${c.id}">✕</button>
+          </div>
+        </div>`).join('')}`:'';
+        const notesHtml=d.notes.length?`${both?'<div class="m" style="margin-top:8px"><b>Notes</b></div>':''}${d.notes.map(n=>{
+          const doc=n.doc;
+          if(n.kind==='lib'){
+            return `<div class="lib-item-row">
+              <div class="row-body"><b>${esc(doc.title)}</b> <span class="m">· ${esc(doc.ext||(doc.isPdf?'PDF':'TXT'))} · ${doc.n||1}p</span></div>
+              <div class="sf-actions-tight">
+                <button class="b sm" data-a="libopenote" data-id="${esc(doc.id)}" data-closepv="1">Read</button>
+                <button class="b sm" data-a="rdel" data-id="${esc(doc.id)}">✕</button>
+              </div>
+            </div>`;
+          }
+          return `<div class="lib-item-row">
+            <div class="row-body"><b>${esc(doc.title)}</b></div>
+            <div class="sf-actions-tight">
+              ${doc.body?`<button class="b sm" data-a="notetxtread" data-id="${esc(doc.id)}" data-closepv="1">Read</button>`:''}
+              <button class="b sm" data-a="ndel" data-id="${esc(doc.id)}">✕</button>
+            </div>
+          </div>`;
+        }).join('')}`:'';
+        bodyHtml=(cardsHtml||notesHtml)?(cardsHtml+notesHtml):'<div class="m">Empty</div>';
+      }else{
+        bodyHtml=d.cards.length?d.cards.map(c=>`<div class="sq-tile"><div style="font-weight:600;margin-bottom:4px">${esc(c.front)}</div><div class="m">${esc(c.back)}</div></div>`).join(''):'<div class="m">Empty</div>';
+      }
+      mr.innerHTML=`<div class="overlay"><div class="modal modal-wide">
+        <div class="pillbar">
+          <div>
+            <h2>${esc(d.title)}</h2>
+            <div class="m">${esc(d.sub)} · ${countLine}</div>
+          </div>
+        </div>
+        <div class="deck-preview-scroll">${bodyHtml}</div>
+        <div class="modal-actions" style="justify-content:${isLib?'flex-end':'space-between'}">
+          ${isLib?'':`<button class="b${isSel?' pri':''}" data-a="revtogdeck" data-dk="${esc(d.key)}">${isSel?'✓ Selected':'Select Deck'}</button>`}
+          <button class="b" data-a="closepreview">${esc(tr('close'))}</button>
+        </div>
+      </div></div>`;
+      return;
+    }
+    previewDeckKey='';
+  }
+  if(interleaveModalOpen){
+    const decks=allDeckModules();
+    const allDue=(S.cards||[]).filter(c=>(c.due||0)<=Date.now());
+    const dueDeckCount=decks.filter(d=>d.dueCards.length>0).length;
+    const pickedDecks=decks.filter(d=>interleaveDeckKeys.includes(d.key));
+    const specDueCount=pickedDecks.reduce((n,d)=>n+d.dueCards.length,0);
+    const canStart=interleaveScope==='all'?allDue.length>0:specDueCount>0;
+    mr.innerHTML=`<div class="overlay"><div class="modal modal-wide">
+      <div class="pillbar" style="margin-bottom:10px">
+        <h2>${esc(tr('interleave'))}</h2>
+      </div>
+      <div class="sf-actions-tight" style="margin-bottom:12px">
+        <button class="b sm${interleaveScope==='all'?' pri':''}" data-a="ilscope" data-v="all">All Due (${allDue.length})</button>
+        <button class="b sm${interleaveScope==='specific'?' pri':''}" data-a="ilscope" data-v="specific">Specific Decks</button>
+      </div>
+      ${interleaveScope==='all'
+        ?`<div class="sq-tile">${allDue.length} due · ${dueDeckCount} deck${dueDeckCount===1?'':'s'}</div>`
+        :`<div class="m" style="margin-bottom:6px">${pickedDecks.length} selected · ${specDueCount} due</div>
+          <div class="deck-preview-scroll">${decks.length?decks.slice().sort((a,b)=>(b.dueCards.length-a.dueCards.length)||a.title.localeCompare(b.title)).map(d=>{const on=interleaveDeckKeys.includes(d.key);return `<button type="button" class="study-flat-tile${on?' is-sel':''}" data-a="iltogdeck" data-dk="${esc(d.key)}"><div class="sq-preview-front">${on?'✓ ':''}${esc(d.title)}<div class="m" style="font-size:12px;font-weight:400">${esc(d.sub)}</div></div><div class="sq-preview-meta">${d.dueCards.length} due</div></button>`}).join(''):'<div class="m">Empty</div>'}</div>`}
+      <div class="modal-actions">
+        <button class="b pri" data-a="ilstart"${!canStart?' disabled':''}>Start Review</button>
+        <button class="b" data-a="closeinterleave">${esc(tr('close'))}</button>
       </div>
     </div></div>`;
     return;
@@ -3157,10 +3339,81 @@ function renderClozeHTML(front,revealed){
   res+=esc(raw.slice(last));
   return res;
 }
+function makeDeckKey(pr,yr,cr,un){
+  const P=String(pr||'General').trim()||'General';
+  const Y=String(yr||'Year 1').trim()||'Year 1';
+  const C=String(cr||'General').trim()||'General';
+  const U=String(un||'Unit 1').trim()||'Unit 1';
+  return `${P}|||${Y}|||${C}|||${U}`;
+}
+function cardDeckKey(c){return makeDeckKey(c.program,c.year,c.course||c.deck,c.unit)}
+function allDeckModules(){
+  const now=Date.now(),map={};
+  const ensure=(pr,yr,cr,un)=>{
+    const program=String(pr||'General').trim()||'General';
+    const year=String(yr||'Year 1').trim()||'Year 1';
+    const course=String(cr||'General').trim()||'General';
+    const unit=String(un||'Unit 1').trim()||'Unit 1';
+    const key=`${program}|||${year}|||${course}|||${unit}`;
+    if(!map[key])map[key]={key,program,year,course,unit,title:`${course} · ${unit}`,sub:`${program} › ${year}`,cards:[],dueCards:[]};
+    return map[key];
+  };
+  (S.studyUnits||[]).forEach(u=>ensure(u.program,u.year,u.course,u.unit));
+  (S.cards||[]).forEach(c=>{
+    const d=ensure(c.program,c.year,c.course||c.deck,c.unit);
+    d.cards.push(c);
+    if((c.due||0)<=now)d.dueCards.push(c);
+  });
+  return Object.values(map).sort((a,b)=>a.program.localeCompare(b.program)||a.year.localeCompare(b.year)||a.course.localeCompare(b.course)||a.unit.localeCompare(b.unit));
+}
+function libraryDecks(){
+  const decks=allDeckModules().map(d=>({...d,notes:[]}));
+  const byKey={};decks.forEach(d=>{byKey[d.key]=d});
+  const ensure=(pr,yr,cr,un)=>{const key=makeDeckKey(pr,yr,cr,un);if(!byKey[key]){const [program,year,course,unit]=key.split('|||');byKey[key]={key,program,year,course,unit,title:`${course} · ${unit}`,sub:`${program} › ${year}`,cards:[],dueCards:[],notes:[]};decks.push(byKey[key])}return byKey[key]};
+  (S.lib||[]).forEach(d=>{if(d.program||d.course||d.unit)ensure(d.program,d.year,d.course,d.unit||'General Notes').notes.push({kind:'lib',doc:d});else ensure('Unclassified','Notes','Notes','Imported').notes.push({kind:'lib',doc:d})});
+  (S.docs||[]).forEach(d=>ensure('Unclassified','Notes','Notes','Quick Notes').notes.push({kind:'doc',doc:d}));
+  return decks;
+}
+function sanitizeDriveSeg(s){
+  return String(s||'General').replace(/[\\/:*?"<>|]+/g,'-').replace(/\s+/g,' ').trim().slice(0,80)||'General';
+}
+function buildDriveLibraryPlan(){
+  const items=[];
+  const folderSet=new Set();
+  const pushNote=(kind,doc,pr,yr,cr,un)=>{
+    const path=['StudyForge',sanitizeDriveSeg(pr),sanitizeDriveSeg(yr),sanitizeDriveSeg(cr),sanitizeDriveSeg(un)];
+    const pathStr=path.join(' / ');
+    folderSet.add(pathStr);
+    items.push({
+      id:doc.id,
+      kind,
+      title:sanitizeDriveSeg(doc.title||'Untitled Note'),
+      ext:String(doc.ext||(doc.isPdf?'PDF':'TXT')).toUpperCase(),
+      path,
+      pathStr,
+      n:+(doc.n||1),
+      body:kind==='doc'?String(doc.body||''):null
+    });
+  };
+  (S.lib||[]).forEach(d=>{
+    if(d&&(d.program||d.course||d.unit))pushNote('lib',d,d.program||'General',d.year||'Year 1',d.course||'General',d.unit||'General Notes');
+    else if(d)pushNote('lib',d,'Unclassified','Notes','Notes','Imported');
+  });
+  (S.docs||[]).forEach(d=>{
+    if(d)pushNote('doc',d,'Unclassified','Notes','Notes','Quick Notes');
+  });
+  return {items,folders:[...folderSet].sort((a,b)=>a.localeCompare(b))};
+}
+function stepReviewQueue(cardId,q){
+  if(!Array.isArray(reviewQueue)||!reviewQueue.length)return;
+  const qi=reviewQueue.indexOf(cardId);
+  if(qi>=0)reviewQueue.splice(qi,1);
+  if(q==0)reviewQueue.push(cardId);
+}
 const decks=()=>[...new Set(S.cards.map(c=>c.deck))];
 const dueCards=()=>{const list=S.cards.filter(c=>c.due<=Date.now()&&matchHier(c)&&(interleaveMode||deck=='All'||c.deck==deck));if(!interleaveMode)return list;const byU={};list.forEach(c=>{const k=c.unit||'Unit 1';(byU[k]=byU[k]||[]).push(c)});const keys=shuf(Object.keys(byU)),out=[];while(keys.some(k=>byU[k].length)){keys.forEach(k=>{if(byU[k].length)out.push(byU[k].shift())})}return out};
 const addCard=(f,b,d)=>S.cards.push({id:rid(),front:f,back:b,deck:d||'General',ease:2.5,int:0,reps:0,due:0});
-function rateCard(c,q,conf,secSpent){const now=Date.now(),D=864e5;c.confHist=c.confHist||[];if(conf)c.confHist.push({d:today(),conf,q});const latency=Number(secSpent)>0?Math.min(180,Math.round(Number(secSpent)*10)/10):0;if(latency>0){c.timeHist=Array.isArray(c.timeHist)?c.timeHist:[];c.timeHist.push({d:today(),sec:latency,q});if(c.timeHist.length>12)c.timeHist=c.timeHist.slice(-12);c.avgSec=Math.round((c.timeHist.reduce((a,x)=>a+(+x.sec||0),0)/c.timeHist.length)*10)/10}if(q==0){c.lapses=(c.lapses||0)+1;if(c.lapses>=4)c.leech=true;c.reps=0;c.int=0;c.ease=Math.max(1.3,c.ease-.2);c.due=now+6e5;return}const smod=Math.max(0.7,Math.min(1.4,+(S.brain&&S.brain.policy&&S.brain.policy.spacingMod)||1));const latMod=latency<=0?1:latency<=6&&q>=2?1.1:latency>=20?0.85:1.0;c.reps++;c.int=c.reps==1?(q==3?4:1):c.reps==2?(q==1?3:q==3?8:6):Math.max(1,Math.round(c.int*c.ease*smod*latMod*(q==1?.8:q==3?1.3:1)));c.ease=Math.max(1.3,c.ease+(q==3?.15:q==1?-.15:0));c.due=now+c.int*D}
+function rateCard(c,q,conf,secSpent){const now=Date.now(),D=864e5;c.confHist=c.confHist||[];if(conf)c.confHist.push({d:today(),conf,q});const latency=Number(secSpent)>0?Math.min(180,Math.round(Number(secSpent)*10)/10):0;if(latency>0){c.timeHist=Array.isArray(c.timeHist)?c.timeHist:[];c.timeHist.push({d:today(),sec:latency,q});if(c.timeHist.length>12)c.timeHist=c.timeHist.slice(-12);c.avgSec=Math.round((c.timeHist.reduce((a,x)=>a+(+x.sec||0),0)/c.timeHist.length)*10)/10}if(window.SFNoteEngine&&SFNoteEngine.observeReviewOutcome)SFNoteEngine.observeReviewOutcome(c,q,latency);if(q==0){c.lapses=(c.lapses||0)+1;if(c.lapses>=4)c.leech=true;c.reps=0;c.int=0;c.ease=Math.max(1.3,c.ease-.2);c.due=now+6e5;stepReviewQueue(c.id,0);return}const smod=Math.max(0.7,Math.min(1.4,+(S.brain&&S.brain.policy&&S.brain.policy.spacingMod)||1));const latMod=latency<=0?1:latency<=6&&q>=2?1.1:latency>=20?0.85:1.0;c.reps++;c.int=c.reps==1?(q==3?4:1):c.reps==2?(q==1?3:q==3?8:6):Math.max(1,Math.round(c.int*c.ease*smod*latMod*(q==1?.8:q==3?1.3:1)));c.ease=Math.max(1.3,c.ease+(q==3?.15:q==1?-.15:0));c.due=now+c.int*D;stepReviewQueue(c.id,q)}
 const deckSel=()=>`<select class="deck-sel" data-a="deck">${['All',...decks()].map(x=>`<option${x==deck?' selected':''}>${esc(x)}</option>`).join('')}</select>`;
 const poolCards=()=>S.cards.filter(c=>matchHier(c)&&(interleaveMode||deck=='All'||c.deck==deck));
 function matchCardsForEvent(ev){
@@ -5110,6 +5363,7 @@ function render(preserveAll=false){
   else renderSettings(v);
   const routeKey=`${sec}/${sub}/${typeof settingsTab!=='undefined'?settingsTab:''}`;
   if(window._sfLastRouteKey!==routeKey){window._sfLastRouteKey=routeKey;v.classList.remove('sf-view-in');void v.offsetWidth;v.classList.add('sf-view-in');}
+  if(window.SFOcclusion)SFOcclusion.afterRender(v);
   _lastRenderKey=rKey;
   if(snap.length){
     snap.forEach(st=>{
@@ -5271,7 +5525,7 @@ function renderJournal(v){
         ${jSparkOpen?`<div class="sf-meta"><i>${esc(jSpark||'What single moment today deserves to be remembered a year from now?')}</i></div>`:''}
         <textarea id="jt" style="min-height:132px" placeholder="Write freely…">${esc(jDraft)}</textarea>
         <label class="row" style="border:0;padding:4px 0"><input type="checkbox" id="jEchoChk"${jEchoOn?' checked':''}><span><b>Remember when…</b></span></label>
-        ${jEchoOn?`<input id="jEchoTitle" placeholder="Title (optional)">`:''}
+        ${jEchoOn?`<input id="jEchoTitle" placeholder="Title">`:''}
         <button class="b pri" data-a="jsave">Save</button>
         ${lastJournalId?`<div class="sf-ctx-bar" style="margin-top:10px;margin-bottom:0"><span>Saved! Turn it into an action?</span><div class="sf-actions-tight"><button class="b sm" data-a="jtocal" data-id="${lastJournalId}">${esc(tr('toCal'))}</button><button class="b sm" data-a="jtogoal" data-id="${lastJournalId}">${esc(tr('toGoal'))}</button></div></div>`:''}
       </div>
@@ -5426,7 +5680,7 @@ function renderMind(v){
         <button class="b" data-a="rctogman">${rcManual?'Hide Manual Box':'Manual Transcript'}</button>
       </div>
       ${rcRunning?`<div id="rcLiveEl" class="notice info">${esc(rcLive||'Listening…')}</div>`:''}
-      ${rcManual?`<textarea id="rcManTxt" placeholder="Paste or type transcript…">${esc(rcLive)}</textarea><button class="b pri" data-a="rcgrademan">Grade</button>`:''}
+      ${rcManual?`<textarea id="rcManTxt" placeholder="Transcript">${esc(rcLive)}</textarea><button class="b pri" data-a="rcgrademan">Grade</button>`:''}
       ${rcReport?`<div class="mgrid"><div class="mbox"><b>${rcReport.acc}%</b><span>Accuracy</span></div><div class="mbox"><b>${rcReport.wpm}</b><span>WPM</span></div><div class="mbox"><b>${rcReport.cwpm}</b><span>Correct WPM</span></div></div>
         <div class="rpass">${rcReport.aligned.map(w=>w.t=='ok'?`<span class="rw ok">${esc(w.w)}</span>`:w.t=='sub'?`<span class="rw sub" data-a="wsay" data-w="${esc(w.w)}">${esc(w.w)} (${esc(w.heard)})</span>`:w.t=='omi'?`<span class="rw omi" data-a="wsay" data-w="${esc(w.w)}">${esc(w.w)}</span>`:`<span class="rw ins">+${esc(w.w)}</span>`).join(' ')}</div>
         <div class="m">Missed words were automatically added to your Word Database as Level 1.</div>`:''}
@@ -5441,7 +5695,7 @@ function renderMind(v){
         <button class="b sm" data-a="eyeunity" style="margin-left:auto">Unity 3D ${eyeUnityOpen?'▴':'▾'}</button>
       </div>
       ${eyeUnityOpen?`<div class="notice info sf-note-body">
-        <b>Launch Custom Unity Eye-Training Build:</b> Host your Unity WebGL build (e.g. GitHub Pages) and paste its URL below.
+        <b>Unity WebGL Build</b>
         <div class="sf-inline-pair" style="margin-top:6px"><input id="eyeUnityIn" placeholder="https://…/unity-eye/index.html" value="${esc(S.unity.eyeUrl)}"><button class="b pri sm" data-a="saveeyeunity">Load</button></div>
         ${/^https?:\/\//.test(S.unity.eyeUrl)?`<iframe class="unity-frame" src="${esc(S.unity.eyeUrl)}" style="margin-top:8px"></iframe>`:''}
       </div>`:''}
@@ -5561,13 +5815,13 @@ function renderReading(v){
           <button class="b sm" style="margin:0" data-a="rhldel" data-i="${idx}">✕</button>
         </div></div>
         <div style="margin-top:4px;font-size:15px">${esc(h.txt)}</div>
-      </div>`}).join('')||'<div class="m" style="margin-top:6px">Select any text on a page and tap <b>+ Highlight</b>.</div>'}
+      </div>`}).join('')||''}
     </div>`;
     const quickPanelHTML=rQuickMode?`<div class="reader-quick-panel">
       <div class="pillbar"><b>${rQuickMode=='journal'?'Save Takeaway to Journal':'Create Study Flashcard'}</b><button class="b sm" style="margin:0" data-a="rqclose">✕ ${esc(tr('close'))}</button></div>
       ${rQuickMode=='journal'?`
         <textarea id="rqTxt" style="min-height:74px" placeholder="Selected excerpt or takeaway…">${esc(rQuickText)}</textarea>
-        <input id="rqNote" placeholder="Optional personal reflection…" value="${esc(rQuickNote)}">
+        <input id="rqNote" placeholder="Note" value="${esc(rQuickNote)}">
         <button class="b pri sm" data-a="rqsave">${esc(tr('save'))} → Journal</button>
       `:`
         <input id="rqDeck" placeholder="Deck name" value="${esc(rQuickDeck||cd.title)}">
@@ -5692,12 +5946,11 @@ function importPanelHTML(){
         <h2>Import Notes &amp; Slides</h2>
         <button class="b sm" style="margin:0" data-a="navgo" data-g="study" data-s="notes">Open Notes Reader →</button>
       </div>
-      <div class="sf-meta">Import <code>.pdf</code>, <code>.pptx</code>, <code>.docx</code>, <code>.txt</code>, or <code>.md</code> files to read in Study → Notes (with Original Layout &amp; Continuous Scroll) and organize in Library.</div>
       <div class="grid-2 sf-gap-6" style="margin-bottom:6px">
-        <input id="impNoteProg" list="impProgList" placeholder="Program (optional, e.g. BScN)" value="${esc(defProg)}">
-        <input id="impNoteYear" list="impYearList" placeholder="Year (optional, e.g. Year 1)" value="${esc(defYear)}">
-        <input id="impNoteCrs" list="impCrsList" placeholder="Class (optional)" value="${esc(defCrs)}">
-        <input id="impNoteUnit" list="impUnitList" placeholder="Unit / Module (optional)" value="${esc(defUnit)}">
+        <input id="impNoteProg" list="impProgList" placeholder="Program" value="${esc(defProg)}">
+        <input id="impNoteYear" list="impYearList" placeholder="Year" value="${esc(defYear)}">
+        <input id="impNoteCrs" list="impCrsList" placeholder="Class" value="${esc(defCrs)}">
+        <input id="impNoteUnit" list="impUnitList" placeholder="Unit / Module" value="${esc(defUnit)}">
       </div>
       <div class="sf-actions">
         <label class="b pri sm" style="cursor:pointer">+ Import Note / Slide Deck<input type="file" id="noteReaderFile" accept=".pdf,.pptx,.docx,.txt,.md" style="display:none"></label>
@@ -5712,34 +5965,62 @@ function importPanelHTML(){
       </div>`).join('')}</div>`:''}
     </div>
     <div class="c sq-card">
-      <h2>Import Flashcards</h2>
-      <div class="sf-meta">Paste lines as <code>Front, Back</code> or tab-separated Anki/Quizlet exports, or load a <code>.csv</code> / <code>.tsv</code> / <code>.txt</code> file.</div>
+      <h2>Add &amp; Import Flashcards</h2>
       <div class="grid-2 sf-gap-6">
-        <input id="progIn" list="impProgList" placeholder="Program (e.g. BScN)" value="${esc(defProg)}">
-        <input id="yearIn" list="impYearList" placeholder="Year (e.g. Year 1)" value="${esc(defYear)}">
-        <input id="crsIn" list="impCrsList" placeholder="Class (e.g. Pharmacology)" value="${esc(defCrs)}">
-        <input id="unitIn" list="impUnitList" placeholder="Unit / Module (e.g. Unit 1)" value="${esc(defUnit)}">
+        <input id="progIn" list="impProgList" placeholder="Program" value="${esc(defProg)}">
+        <input id="yearIn" list="impYearList" placeholder="Year" value="${esc(defYear)}">
+        <input id="crsIn" list="impCrsList" placeholder="Class" value="${esc(defCrs)}">
+        <input id="unitIn" list="impUnitList" placeholder="Unit / Module" value="${esc(defUnit)}">
       </div>
-      <input id="d" list="impCrsList" placeholder="Deck label (defaults to Class)" value="${esc(defCrs||(deck!=='All'?deck:''))}">
-      <div class="sf-actions" style="margin-bottom:8px">
-        <label class="b sm">Choose .csv / .tsv / .txt File<input type="file" id="impFile" accept=".csv,.tsv,.txt" style="display:none"></label>
+      <input id="d" list="impCrsList" placeholder="Deck" value="${esc(defCrs||(deck!=='All'?deck:''))}">
+      <div style="margin-top:8px">
+        <div class="pillbar" style="margin-bottom:2px">
+          <span class="m"><b>Front</b></span>
+          <button class="b sm" type="button" style="margin:0;min-height:28px;padding:2px 9px;font-size:12px" data-a="clozewrap">[...] Cloze</button>
+        </div>
+        <textarea id="f" style="min-height:76px" placeholder="Front"></textarea>
+        <label class="m"><b>Back</b>
+          <textarea id="b" style="min-height:72px" placeholder="Back"></textarea>
+        </label>
+        <div class="sf-actions-tight" style="margin-top:4px">
+          <select id="fAlign" class="compact-sel" aria-label="Alignment"><option value="center">Center</option><option value="left">Left</option></select>
+          <button class="b pri" data-a="add">Add Card</button>
+        </div>
       </div>
-      <textarea id="impTxt" style="min-height:110px" placeholder="Term [tab or comma] Definition"></textarea>
-      <button class="b pri" data-a="impcsv">Import Cards</button>
-      ${addMsg?`<div class="m" style="margin-top:8px">${esc(addMsg)}</div>`:''}
+      <div style="border-top:1px solid var(--bd);margin:16px 0 12px;padding-top:12px">
+        <h3 style="margin-bottom:6px">Note to Cards</h3>
+        <div class="grid-2 sf-gap-6" style="margin-bottom:8px">
+          <select id="ntcNoteSel" style="margin:0">
+            <option value="">Choose a note</option>
+            ${(S.lib||[]).map(d=>`<option value="lib:${esc(d.id)}"${ntcNoteId==='lib:'+d.id?' selected':''}>${esc(d.title)} (${esc(d.ext||'TXT')})</option>`).join('')}
+            ${(S.docs||[]).filter(d=>d.body).map(d=>`<option value="doc:${esc(d.id)}"${ntcNoteId==='doc:'+d.id?' selected':''}>${esc(d.title)}</option>`).join('')}
+          </select>
+          <button class="b pri sm" style="width:100%;margin:0" data-a="ntcgen"${genBusy?' disabled':''}>${genBusy?'Generating Cards…':'Generate Cards from Note'}</button>
+        </div>
+        <textarea id="ntcText" style="min-height:80px" placeholder="Note text">${esc(ntcTextDraft)}</textarea>
+      </div>
+      <div style="border-top:1px solid var(--bd);margin:16px 0 12px;padding-top:12px">
+        <h3 style="margin-bottom:6px">Bulk Import (.csv / .tsv / .txt)</h3>
+        <div class="sf-actions" style="margin-bottom:8px">
+          <label class="b sm">Choose .csv / .tsv / .txt File<input type="file" id="impFile" accept=".csv,.tsv,.txt" style="display:none"></label>
+        </div>
+        <textarea id="impTxt" style="min-height:110px" placeholder="Front, Back"></textarea>
+        <button class="b pri" data-a="impcsv">Import Cards</button>
+        ${addMsg?`<div class="m" style="margin-top:8px">${esc(addMsg)}</div>`:''}
+      </div>
     </div>
+    ${window.SFOcclusion?SFOcclusion.editorHTML():''}
     <div class="c sq-card">
       <div class="pillbar" style="margin-bottom:8px">
         <h2>Reader Books</h2>
         <button class="b sm" style="margin:0" data-a="navgo" data-g="read" data-s="reader">Open Reader Shelf →</button>
       </div>
-      <div class="sf-meta">Import PDF (Original Layout + Dyslexic Reflow) or .txt/.md files. Stored offline in IndexedDB.</div>
       <input type="file" id="rf" accept=".pdf,.txt,.md">
       ${rMsg?`<div class="m" style="margin-top:8px">${esc(rMsg)}</div>`:''}
     </div>
     <div class="c sq-card">
       <h2>Import Custom 3D Models (.glb / .gltf)</h2>
-      <input id="v3Name" placeholder="Model name (e.g. Realistic Heart)">
+      <input id="v3Name" placeholder="Model name">
       <input type="file" id="v3File" accept=".glb,.gltf">
       <div id="v3Msg" class="m"></div>
       ${(S.models3d||[]).length?`<div style="margin-top:8px">${S.models3d.map(m=>`<div class="row"><div class="row-body"><b>${esc(m.name)}</b></div><div class="sf-actions-tight"><button class="b sm pri" data-a="v3open" data-v="custom:${esc(m.id)}">Open in Models</button><button class="b sm" data-a="v3del" data-id="${esc(m.id)}">✕</button></div></div>`).join('')}</div>`:''}
@@ -5749,7 +6030,6 @@ function importPanelHTML(){
         <h2>Finance Statements</h2>
         <button class="b sm" style="margin:0" data-a="navgo" data-g="finance" data-s="budget">Open Budget &amp; Cash →</button>
       </div>
-      <div class="sf-meta">Import bank or card CSV/TXT statements to categorize spend in Finance.</div>
       <div class="sf-actions">
         <label class="b sm" style="cursor:pointer">Import CSV<input type="file" id="finCsv" accept=".csv,.txt" style="display:none"></label>
       </div>
@@ -5759,12 +6039,10 @@ function importPanelHTML(){
         <h2>Lab Patient Charts</h2>
         <button class="b sm" style="margin:0" data-a="navgo" data-g="study" data-s="labs">Open Labs →</button>
       </div>
-      <div class="sf-meta">Import a patient chart (.json, .txt, .md, .pdf, or image) to create a custom Blind OSCE case.</div>
       <div class="sf-actions">
         <label class="b sm" style="cursor:pointer">Upload Patient Chart<input type="file" id="labChartIn" accept=".json,.txt,.md,.pdf,image/*" style="display:none"></label>
       </div>
     </div>
-    <div class="m" style="text-align:center;margin-top:6px">Restore a full backup in Sync &amp; Backup.</div>
     <datalist id="impProgList">${progOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
     <datalist id="impYearList">${yearOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
     <datalist id="impCrsList">${crsOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
@@ -5896,12 +6174,12 @@ function renderStudy(v){
       </div>
       ${labCreateOpen?`<div class="c sq-card"><h3>Create Custom Case &amp; Chart</h3>
         <input id="lcTitle" placeholder="Technique / Case Title">
-        <input id="lcPatient" placeholder="Patient Name / Age / Sex (optional)">
+        <input id="lcPatient" placeholder="Patient Name / Age / Sex">
         <textarea id="lcScen" placeholder="Clinical Scenario / HPI"></textarea>
         <textarea id="lcSteps" placeholder="Ordered Kinetic Steps (one per line)"></textarea>
         <textarea id="lcVerb" placeholder="Required Verbalizations (one per line)"></textarea>
         <button class="b pri" data-a="lcsave">Save Case</button>
-      </div>`:'<div class="c sq-card"><h3>Blind OSCE Practice</h3><div class="m">Each lab opens a structured patient chart. Import your own patient chart in Settings → Import (.json, .txt, .md, .pdf, or image) to build a custom case.</div></div>'}
+      </div>`:''}
     </div>`;
     return;
   }
@@ -5926,291 +6204,51 @@ function renderStudy(v){
     return;
   }
   if(sub=='library'||sub=='lib'){
-    const progOpts=progList();
-    const yearOpts=[...new Set(['Year 1','Year 2','Year 3','Year 4',...yearList()])];
-    const crsOpts=courseList();
-    const unitOpts=unitList();
-    const defProg=prefillProg||(fProg!=='All'?fProg:'');
-    const defYear=prefillYear||(fYear!=='All'?fYear:'Year 1');
-    const defCrs=prefillCourse||(fCourse!=='All'?fCourse:'');
-    const defUnit=prefillUnit||(fUnit!=='All'?fUnit:'');
+    const all=libraryDecks();
     const q=libQuery.trim().toLowerCase();
-
-    // Build Program -> Year -> Class -> Unit/Module tree from cards, empty Anki-style units, and classified notes
-    const tree={};
-    const ensureNode=(pr,yr,cr,un)=>{
-      const P=String(pr||'General').trim()||'General';
-      const Y=String(yr||'Year 1').trim()||'Year 1';
-      const C=String(cr||'General').trim()||'General';
-      const U=String(un||'Unit 1').trim()||'Unit 1';
-      tree[P]=tree[P]||{};
-      tree[P][Y]=tree[P][Y]||{};
-      tree[P][Y][C]=tree[P][Y][C]||{units:{},notes:[]};
-      if(U){
-        tree[P][Y][C].units[U]=tree[P][Y][C].units[U]||{cards:[],notes:[],unitId:''};
-      }
-      return tree[P][Y][C];
-    };
-
-    (S.studyUnits||[]).forEach(u=>{
-      const cls=ensureNode(u.program,u.year,u.course,u.unit);
-      const un=String(u.unit||'Unit 1').trim()||'Unit 1';
-      cls.units[un].unitId=u.id;
-    });
-
-    const filtCards=(S.cards||[]).filter(c=>{
-      if(!q)return true;
-      return `${c.front||''} ${c.back||''} ${c.program||''} ${c.year||''} ${c.course||c.deck||''} ${c.unit||''}`.toLowerCase().includes(q);
-    });
-    filtCards.forEach(c=>{
-      const un=String(c.unit||'Unit 1').trim()||'Unit 1';
-      const cls=ensureNode(c.program,c.year,c.course||c.deck,un);
-      cls.units[un].cards.push(c);
-    });
-
-    const unassignedNotes=[];
-    (S.lib||[]).forEach(d=>{
-      const matchQ=!q||`${d.title||''} ${d.program||''} ${d.year||''} ${d.course||''} ${d.unit||''}`.toLowerCase().includes(q);
-      if(!matchQ)return;
-      if(d.program||d.course||d.unit){
-        const un=String(d.unit||'General Notes').trim()||'General Notes';
-        const cls=ensureNode(d.program||'General',d.year||'Year 1',d.course||'General',un);
-        cls.units[un].notes.push(d);
-      }else{
-        unassignedNotes.push(d);
-      }
-    });
-
-    const progNames=Object.keys(tree).sort((a,b)=>a.localeCompare(b));
-    const countClass=(clsObj)=>Object.values(clsObj.units).reduce((a,u)=>({cards:a.cards+u.cards.length,notes:a.notes+u.notes.length}),{cards:0,notes:0});
-    const countYear=(yrObj)=>Object.values(yrObj).reduce((a,c)=>{const cc=countClass(c);return{cards:a.cards+cc.cards,notes:a.notes+cc.notes}},{cards:0,notes:0});
-    const countProg=(prObj)=>Object.values(prObj).reduce((a,y)=>{const yc=countYear(y);return{cards:a.cards+yc.cards,notes:a.notes+yc.notes}},{cards:0,notes:0});
-
-    v.innerHTML=`<div class="sf-wide-panel">
-      <div class="sf-toolbar">
-        <div>
-          <h2 style="margin:0">Library</h2>
-          <div class="m">${S.cards.length} card${S.cards.length===1?'':'s'} · ${(S.lib||[]).length} note${(S.lib||[]).length===1?'':'s'} · ${(S.studyUnits||[]).length} created unit${(S.studyUnits||[]).length===1?'':'s'}</div>
-        </div>
-        <div class="sf-actions-tight">
-          <button class="b sm${newUnitOpen?' pri':''}" data-a="tognewunit">+ New Unit / Module</button>
-          <button class="b sm" data-a="libimport">Import →</button>
-        </div>
+    const uniq=a=>[...new Set(a)].sort((x,y)=>x.localeCompare(y));
+    const progs=uniq(all.map(d=>d.program));
+    const years=uniq(all.filter(d=>fProg==='All'||d.program===fProg).map(d=>d.year));
+    const crs=uniq(all.filter(d=>(fProg==='All'||d.program===fProg)&&(fYear==='All'||d.year===fYear)).map(d=>d.course));
+    const units=uniq(all.filter(d=>(fProg==='All'||d.program===fProg)&&(fYear==='All'||d.year===fYear)&&(fCourse==='All'||d.course===fCourse)).map(d=>d.unit));
+    const hasF=fProg!=='All'||fYear!=='All'||fCourse!=='All';
+    let rows=hasF?all.filter(d=>(fProg==='All'||d.program===fProg)&&(fYear==='All'||d.year===fYear)&&(fCourse==='All'||d.course===fCourse)):[];
+    if(q)rows=(hasF?rows:all).filter(d=>`${d.title} ${d.sub}`.toLowerCase().includes(q)||d.cards.some(c=>`${c.front} ${c.back}`.toLowerCase().includes(q))||d.notes.some(n=>String(n.doc.title||'').toLowerCase().includes(q)));
+    v.innerHTML=`<div class="study-flat-lobby">
+      <div class="pillbar" style="margin-bottom:14px"><h2 style="margin:0">Library</h2></div>
+      <div class="study-flat-bar lib-bar">
+        <select data-libfilt="prog" aria-label="Program"><option value="All">Program: All</option>${progs.map(x=>`<option value="${esc(x)}"${x===fProg?' selected':''}>${esc(x)}</option>`).join('')}</select>
+        <select data-libfilt="year" aria-label="Year"><option value="All">Year: All</option>${years.map(x=>`<option value="${esc(x)}"${x===fYear?' selected':''}>${esc(x)}</option>`).join('')}</select>
+        <select data-libfilt="course" aria-label="Class"><option value="All">Class: All</option>${crs.map(x=>`<option value="${esc(x)}"${x===fCourse?' selected':''}>${esc(x)}</option>`).join('')}</select>
+        <select data-libfilt="unit" aria-label="Unit or Module"><option value="All" selected>Unit / Module: Select…</option>${units.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('')}</select>
+        <input id="libSearch" placeholder="Search" value="${esc(libQuery)}" style="margin:0">
       </div>
-
-      ${newUnitOpen?`<div class="c sq-card" style="margin-bottom:12px">
-        <div class="pillbar" style="margin-bottom:8px">
-          <h3 style="margin:0">Create Unit / Module (Anki-style)</h3>
-          <button class="b sm" style="margin:0" data-a="tognewunit">Close</button>
-        </div>
-        <div class="grid-2 sf-gap-6">
-          <input id="nuProg" list="libProgList" placeholder="Program (e.g. BScN)" value="${esc(defProg)}">
-          <input id="nuYear" list="libYearList" placeholder="Year (e.g. Year 1)" value="${esc(defYear)}">
-          <input id="nuCrs" list="libCrsList" placeholder="Class (e.g. Pharmacology)" value="${esc(defCrs)}">
-          <input id="nuUnit" list="libUnitList" placeholder="Unit / Module (e.g. Autonomic Drugs)">
-        </div>
-        <div class="sf-actions">
-          <button class="b pri sm" data-a="createunit" data-ctx="library">Create Unit / Module</button>
-        </div>
-      </div>`:''}
-
-      <div class="lib-collapse${noteToCardsOpen?' is-open':''}">
-        <button type="button" class="lib-collapse-head" data-a="tognotecards" aria-expanded="${noteToCardsOpen?'true':'false'}">
-          <span><b>Note to Cards</b> <span class="m">· Generate cards from notes &amp; add new classified cards</span></span>
-          <span class="m">${noteToCardsOpen?'▴':'▾'}</span>
-        </button>
-        ${noteToCardsOpen?`<div class="lib-collapse-body">
-          <div class="m" style="margin-bottom:6px"><b>Target Classification</b> (applied to generated &amp; new cards)</div>
-          <div class="grid-2 sf-gap-6" style="margin-bottom:8px">
-            <input id="progIn" list="libProgList" placeholder="Program (e.g. BScN)" value="${esc(defProg)}">
-            <input id="yearIn" list="libYearList" placeholder="Year (e.g. Year 1)" value="${esc(defYear)}">
-            <input id="crsIn" list="libCrsList" placeholder="Class (e.g. Pharmacology)" value="${esc(defCrs)}">
-            <input id="unitIn" list="libUnitList" placeholder="Unit / Module (e.g. Unit 1)" value="${esc(defUnit)}">
-          </div>
-          <div class="grid-2 sf-gap-6" style="margin-bottom:8px">
-            <label class="m" style="margin:0"><b>Pick an imported note (optional)</b>
-              <select id="ntcNoteSel" style="margin-top:4px">
-                <option value="">— Paste text below or choose a note —</option>
-                ${(S.lib||[]).map(d=>`<option value="lib:${esc(d.id)}"${ntcNoteId==='lib:'+d.id?' selected':''}>${esc(d.title)} (${esc(d.ext||'TXT')})</option>`).join('')}
-                ${(S.docs||[]).filter(d=>d.body).map(d=>`<option value="doc:${esc(d.id)}"${ntcNoteId==='doc:'+d.id?' selected':''}>${esc(d.title)} (Note)</option>`).join('')}
-              </select>
-            </label>
-            <div style="display:flex;align-items:flex-end">
-              <button class="b pri sm" style="width:100%;margin-bottom:10px" data-a="ntcgen"${genBusy?' disabled':''}>${genBusy?'Generating Cards…':'Generate Cards from Note'}</button>
-            </div>
-          </div>
-          <textarea id="ntcText" style="min-height:80px" placeholder="Paste lecture notes or textbook excerpts here to turn them into flashcards…">${esc(ntcTextDraft)}</textarea>
-          ${addMsg?`<div class="m" style="margin:4px 0 8px">${esc(addMsg)}</div>`:''}
-
-          <div class="lib-collapse lib-collapse-sub${newCardOpen?' is-open':''}">
-            <button type="button" class="lib-collapse-head" data-a="tognewcard" aria-expanded="${newCardOpen?'true':'false'}">
-              <span><b>New Card</b> <span class="m">· Create a card using the classification above</span></span>
-              <span class="m">${newCardOpen?'▴':'▾'}</span>
-            </button>
-            ${newCardOpen?`<div class="lib-collapse-body">
-              <input id="d" list="libCrsList" placeholder="Deck label (defaults to Class)" value="${esc(defCrs)}">
-              <div class="pillbar" style="margin-bottom:2px">
-                <span class="m"><b>Front</b></span>
-                <button class="b sm" type="button" style="margin:0;min-height:28px;padding:2px 9px;font-size:12px" data-a="clozewrap" title="Wrap selection as {{c1::...}} (Ctrl+Shift+C)">[...] Cloze</button>
-              </div>
-              <textarea id="f" style="min-height:76px" placeholder="Question, prompt, or {{c1::cloze blank}}…"></textarea>
-              <label class="m"><b>Back / Rationale</b> <span style="font-weight:400">(optional for Cloze cards)</span>
-                <textarea id="b" style="min-height:72px" placeholder="Answer, mechanism, or extra notes…"></textarea>
-              </label>
-              <div class="pillbar" style="margin-top:6px">
-                <div class="sf-actions-tight">
-                  <button class="b pri" data-a="add">Add Card</button>
-                  <span class="m" style="font-size:12px">⌘/Ctrl + Enter</span>
-                </div>
-              </div>
-            </div>`:''}
-          </div>
-        </div>`:''}
-      </div>
-
-      <div class="sf-toolbar" style="margin-top:12px">
-        <input id="libSearch" placeholder="Filter cards or notes by text, class, year, program…" value="${esc(libQuery)}" style="margin:0;flex:1;min-width:200px">
-      </div>
-
-      <div class="lib-tree-wrap">
-        ${progNames.length?progNames.map(pr=>{
-          const pc=countProg(tree[pr]);
-          const yrNames=Object.keys(tree[pr]).sort((a,b)=>a.localeCompare(b));
-          return `<details class="lib-tree-node lib-tree-prog" open>
-            <summary class="lib-tree-sum">
-              <b>${esc(pr)}</b>
-              <span class="m">${pc.cards} card${pc.cards===1?'':'s'}${pc.notes?' · '+pc.notes+' note'+(pc.notes===1?'':'s'):''}</span>
-            </summary>
-            <div class="lib-tree-children">
-              ${yrNames.map(yr=>{
-                const yc=countYear(tree[pr][yr]);
-                const crsNames=Object.keys(tree[pr][yr]).sort((a,b)=>a.localeCompare(b));
-                return `<details class="lib-tree-node lib-tree-year" open>
-                  <summary class="lib-tree-sum">
-                    <b>${esc(yr)}</b>
-                    <span class="m">${yc.cards} card${yc.cards===1?'':'s'}${yc.notes?' · '+yc.notes+' note'+(yc.notes===1?'':'s'):''}</span>
-                  </summary>
-                  <div class="lib-tree-children">
-                    ${crsNames.map(cr=>{
-                      const clsObj=tree[pr][yr][cr];
-                      const cc=countClass(clsObj);
-                      const unNames=Object.keys(clsObj.units).sort((a,b)=>a.localeCompare(b));
-                      return `<details class="lib-tree-node lib-tree-class">
-                        <summary class="lib-tree-sum">
-                          <b>${esc(cr)}</b>
-                          <span class="m">${cc.cards} card${cc.cards===1?'':'s'}${cc.notes?' · '+cc.notes+' note'+(cc.notes===1?'':'s'):''}</span>
-                        </summary>
-                        <div class="lib-tree-children">
-                          ${unNames.map(un=>{
-                            const uObj=clsObj.units[un];
-                            return `<details class="lib-tree-node lib-tree-unit">
-                              <summary class="lib-tree-sum">
-                                <span><b>${esc(un)}</b> <span class="m">(${uObj.cards.length} card${uObj.cards.length===1?'':'s'}${uObj.notes.length?' · '+uObj.notes.length+' note'+(uObj.notes.length===1?'':'s'):''})</span></span>
-                                <span class="sf-actions-tight" onclick="event.stopPropagation()">
-                                  <button class="b sm" style="margin:0;min-height:26px;padding:2px 8px;font-size:12px" data-a="libstudyunit" data-prog="${esc(pr)}" data-year="${esc(yr)}" data-crs="${esc(cr)}" data-unit="${esc(un)}">Review</button>
-                                  <button class="b sm" style="margin:0;min-height:26px;padding:2px 8px;font-size:12px" data-a="libprefillcard" data-prog="${esc(pr)}" data-year="${esc(yr)}" data-crs="${esc(cr)}" data-unit="${esc(un)}">+ Card</button>
-                                  ${uObj.unitId&&!uObj.cards.length&&!uObj.notes.length?`<button class="b sm" style="margin:0;min-height:26px;padding:2px 7px;font-size:12px" data-a="delunit" data-id="${esc(uObj.unitId)}">✕</button>`:''}
-                                </span>
-                              </summary>
-                              <div class="lib-tree-children">
-                                ${uObj.notes.map(d=>`<div class="lib-item-row">
-                                  <div class="row-body"><b>[Note · ${esc(d.ext||'TXT')}]</b> ${esc(d.title)} <span class="m">· ${d.n}p</span></div>
-                                  <div class="sf-actions-tight">
-                                    <button class="b sm" data-a="libopenote" data-id="${esc(d.id)}">Read</button>
-                                    <button class="b sm" data-a="libdocgen" data-id="${esc(d.id)}">→ Cards</button>
-                                    <button class="b sm" data-a="rdel" data-id="${esc(d.id)}">✕</button>
-                                  </div>
-                                </div>`).join('')}
-                                ${uObj.cards.map(c=>`<div class="lib-item-row">
-                                  <div class="row-body">
-                                    <b>${esc(c.front)}</b>${(c.leech||(c.lapses||0)>=4)?' <span class="m">[Tricky]</span>':''}
-                                    <div class="m">${esc(c.back)}</div>
-                                  </div>
-                                  <div class="sf-actions-tight">
-                                    <button class="b sm" data-a="libedit" data-id="${c.id}">${esc(tr('editCard'))}</button>
-                                    <button class="b sm" data-a="del" data-id="${c.id}">✕</button>
-                                  </div>
-                                </div>`).join('')||(!uObj.notes.length?'<div class="m" style="padding:4px 2px">Empty unit — click + Card to add flashcards here.</div>':'')}
-                              </div>
-                            </details>`;
-                          }).join('')}
-                        </div>
-                      </details>`;
-                    }).join('')}
-                  </div>
-                </details>`;
-              }).join('')}
-            </div>
-          </details>`;
-        }).join(''):'<div class="m" style="padding:12px 0">No cards or units yet. Expand <b>Note to Cards</b> above or click <b>+ New Unit / Module</b> to create your first Anki-style deck hierarchy.</div>'}
-
-        ${unassignedNotes.length?`<details class="lib-tree-node lib-tree-prog" style="margin-top:8px">
-          <summary class="lib-tree-sum">
-            <b>Notes &amp; Slides (Unclassified)</b>
-            <span class="m">${unassignedNotes.length} note${unassignedNotes.length===1?'':'s'}</span>
-          </summary>
-          <div class="lib-tree-children">
-            ${unassignedNotes.map(d=>`<div class="lib-item-row">
-              <div class="row-body"><b>[${esc(d.ext||(d.isPdf?'PDF':'TXT'))}]</b> ${esc(d.title)} <span class="m">· Page ${(d.pos||0)+1}/${d.n}</span></div>
-              <div class="sf-actions-tight">
-                <button class="b sm pri" data-a="libopenote" data-id="${esc(d.id)}">Open in Study Reader</button>
-                <button class="b sm" data-a="libdocgen" data-id="${esc(d.id)}">→ Cards</button>
-                <button class="b sm" data-a="rdel" data-id="${esc(d.id)}">✕</button>
-              </div>
-            </div>`).join('')}
-          </div>
-        </details>`:''}
-
-        ${(S.docs||[]).length?`<details class="lib-tree-node lib-tree-prog" style="margin-top:8px">
-          <summary class="lib-tree-sum">
-            <b>Saved Quick Notes &amp; Links</b>
-            <span class="m">${S.docs.length} item${S.docs.length===1?'':'s'}</span>
-          </summary>
-          <div class="lib-tree-children">
-            ${S.docs.map(d=>`<div class="lib-item-row">
-              <div class="row-body">
-                <b>${esc(d.title)}</b>
-                ${d.body?`<div class="m">${esc(String(d.body).slice(0,110))}${String(d.body).length>110?'…':''}</div>`:''}
-                ${/^https?:\/\//.test(d.url||'')?`<div class="m"><a href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">Open Link ↗</a></div>`:''}
-              </div>
-              <div class="sf-actions-tight">
-                ${d.body?`<button class="b sm" data-a="notetxtread" data-id="${esc(d.id)}">Read</button>`:''}
-                <button class="b sm" data-a="ndel" data-id="${esc(d.id)}">✕</button>
-              </div>
-            </div>`).join('')}
-          </div>
-        </details>`:''}
-      </div>
-
-      <datalist id="libProgList">${progOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
-      <datalist id="libYearList">${yearOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
-      <datalist id="libCrsList">${crsOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
-      <datalist id="libUnitList">${unitOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+      ${rows.length?`<div class="sq-preview-grid">${rows.map(d=>`<div class="study-flat-tile" data-a="libpreviewdeck" data-dk="${esc(d.key)}">
+        <div class="deck-row-body"><div class="sq-preview-front">${esc(d.title)}</div><div class="m" style="font-size:12px">${esc(d.sub)}</div></div>
+        <div class="sq-preview-meta">${d.cards.length} card${d.cards.length===1?'':'s'} · ${d.notes.length} note${d.notes.length===1?'':'s'}</div>
+      </div>`).join('')}</div>`:''}
     </div>`;
     return;
   }
-  // Default Study: Uniform contour-free lobby with Selectable Bar (Program -> Year -> Class -> Unit/Module) + Anki-style + New Unit/Module
+  // Default Study: Multi-deck selector lobby + Scrollable deck preview + Interleave modal
   const selProgOpts=progList();
   const selYearOpts=yearList();
   const selCrsOpts=courseList();
   const selUnitOpts=unitList();
-  const allYearSuggestions=[...new Set(['Year 1','Year 2','Year 3','Year 4',...selYearOpts])];
-  const hasScope=revScopeChosen||(fProg!=='All'||fYear!=='All'||fCourse!=='All'||fUnit!=='All'||interleaveMode);
-  const matchingCards=hasScope?(S.cards||[]).filter(c=>matchHier(c)):[];
-  const duePool=matchingCards.filter(c=>(c.due||0)<=Date.now());
-  const basePool=(revPracticeAll&&!duePool.length)?matchingCards:duePool;
+  const allDecks=allDeckModules();
+  selectedDeckKeys=selectedDeckKeys.filter(k=>allDecks.some(d=>d.key===k));
+  const selDecks=allDecks.filter(d=>selectedDeckKeys.includes(d.key));
+  const selectedCardCount=selDecks.reduce((n,d)=>n+d.cards.length,0);
+  const hasFilter=(fProg!=='All'||fYear!=='All'||fCourse!=='All');
+  const filteredDecks=hasFilter?allDecks.filter(d=>(fProg==='All'||d.program===fProg)&&(fYear==='All'||d.year===fYear)&&(fCourse==='All'||d.course===fCourse)):[];
+  const visibleDecks=[...selDecks,...filteredDecks.filter(d=>!selectedDeckKeys.includes(d.key))];
   const focused=focusCardId?S.cards.find(c=>c.id==focusCardId):null;
 
   if(!reviewActive&&!focused){
-    const scopeLabel=[fProg,fYear,fCourse,fUnit].filter(x=>x&&x!=='All').join(' › ')||(interleaveMode?'Interleaved All Due':revScopeChosen?'All Cards':'');
     v.innerHTML=`<div class="study-flat-lobby">
       <div class="pillbar" style="margin-bottom:14px">
         <h2 style="margin:0">Flashcard Review</h2>
-        <div class="sf-actions-tight">
-          <button class="b sm${newUnitOpen?' pri':''}" data-a="tognewunit">+ New Unit / Module</button>
-          <button class="b sm" data-a="libaddopen">+ Add Card</button>
-          <button class="b pri" data-a="revstart"${!duePool.length?' disabled':''}>Start Review (${duePool.length} due)</button>
-        </div>
+        <button class="b pri" style="margin:0" data-a="revstart"${!selectedCardCount?' disabled':''}>Start Review</button>
       </div>
 
       <div class="study-flat-bar" aria-label="Select study hierarchy">
@@ -6227,119 +6265,111 @@ function renderStudy(v){
           ${selCrsOpts.map(x=>`<option value="${esc(x)}"${x===fCourse?' selected':''}>${esc(x)}</option>`).join('')}
         </select>
         <select data-revfilt="unit" aria-label="Unit or Module">
-          <option value="All"${fUnit==='All'?' selected':''}>Unit / Module: All</option>
-          ${selUnitOpts.map(x=>`<option value="${esc(x)}"${x===fUnit?' selected':''}>${esc(x)}</option>`).join('')}
+          <option value="All" selected>Unit / Module: Select…</option>
+          ${selUnitOpts.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('')}
         </select>
-        <button class="b sm${interleaveMode?' pri':''}" style="margin:0" data-a="toginterleave">${tr('interleave')}</button>
+        <button class="b sm" style="margin:0" data-a="openinterleave">${esc(tr('interleave'))}</button>
       </div>
 
-      ${newUnitOpen?`<div class="study-flat-panel" style="margin-bottom:16px">
-        <div class="pillbar" style="margin-bottom:8px">
-          <h3 style="margin:0">New Unit / Module</h3>
-          <button class="b sm" style="margin:0" data-a="tognewunit">Close</button>
-        </div>
-        <div class="grid-2 sf-gap-6">
-          <input id="nuProg" list="nuProgList" placeholder="Program (e.g. BScN)" value="${esc(fProg!=='All'?fProg:'')}">
-          <input id="nuYear" list="nuYearList" placeholder="Year (e.g. Year 1)" value="${esc(fYear!=='All'?fYear:'Year 1')}">
-          <input id="nuCrs" list="nuCrsList" placeholder="Class (e.g. Pharmacology)" value="${esc(fCourse!=='All'?fCourse:'')}">
-          <input id="nuUnit" list="nuUnitList" placeholder="Unit / Module (e.g. Unit 1)">
-        </div>
-        <div class="sf-actions" style="margin-top:6px">
-          <button class="b pri sm" data-a="createunit" data-ctx="review">Create Unit / Module</button>
-        </div>
-        <datalist id="nuProgList">${selProgOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
-        <datalist id="nuYearList">${allYearSuggestions.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
-        <datalist id="nuCrsList">${selCrsOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
-        <datalist id="nuUnitList">${selUnitOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
-      </div>`:''}
-
-      ${hasScope?`<div class="pillbar" style="margin:12px 0 10px">
-        <div>
-          <b>${esc(scopeLabel||'Selected Cards')}</b>
-          <span class="m"> · ${matchingCards.length} card${matchingCards.length===1?'':'s'} · ${duePool.length} due</span>
-        </div>
-        ${!duePool.length&&matchingCards.length?`<button class="b sm" style="margin:0" data-a="revpracticeall">Practice All (${matchingCards.length})</button>`:''}
-      </div>
-      ${matchingCards.length?`<div class="sq-preview-grid">${matchingCards.slice(0,60).map(c=>`<button type="button" class="study-flat-tile" data-a="revfocuscard" data-id="${c.id}">
-        <div class="sq-preview-front">${esc(c.front)}</div>
-        <div class="sq-preview-meta">${esc(c.course||c.deck||'General')} · ${esc(c.unit||'Unit 1')}</div>
-      </button>`).join('')}</div>`:`<div class="m" style="padding:14px 0">No cards in this unit yet. Click <b>+ Add Card</b> to add cards to ${esc(scopeLabel||'this unit')}.</div>`}`:''}
+      ${visibleDecks.length?`<div class="sq-preview-grid">${visibleDecks.map(dkObj=>{
+        const isSel=selectedDeckKeys.includes(dkObj.key);
+        return `<div class="study-flat-tile deck-row${isSel?' is-sel':''}" data-a="revpreviewdeck" data-dk="${esc(dkObj.key)}">
+          <button type="button" class="deck-check${isSel?' on':''}" data-a="revtogdeck" data-dk="${esc(dkObj.key)}" aria-label="Select deck">${isSel?'✓':''}</button>
+          <div class="deck-row-body">
+            <div class="sq-preview-front">${esc(dkObj.course)} · ${esc(dkObj.unit)}</div>
+            <div class="m" style="font-size:12px">${esc(dkObj.program)} › ${esc(dkObj.year)}</div>
+          </div>
+          <div class="sq-preview-meta">${dkObj.cards.length} card${dkObj.cards.length===1?'':'s'}</div>
+        </div>`;
+      }).join('')}</div>`:''}
     </div>`;
     return;
   }
 
-  const d=basePool;
+  const d=reviewQueue.map(id=>(S.cards||[]).find(c=>c.id===id)).filter(Boolean);
   if(focused){curCard=focused}
   else{focusCardId=null;if(!curCard||!d.includes(curCard)){curCard=d[0]||null;curConf='';whyNote='';cardEditOpen=false;cardStartedTs=Date.now()}}
   if(curCard&&!cardStartedTs)cardStartedTs=Date.now();
   const isLeech=curCard&&((curCard.lapses||0)>=4||curCard.leech);
+  const al=(curCard&&curCard.align==='left')?'al-left':'al-center';
+  const animCls=(curCard&&window._sfAnimCard!==curCard.id)?' sf-study-card':'';
+  if(curCard)window._sfAnimCard=curCard.id;
+  const revCls=(curCard&&cardShown&&window._sfRevealCard!==curCard.id)?' sf-study-reveal':'';
+  if(curCard&&cardShown)window._sfRevealCard=curCard.id;
+  const whyQ=curCard?(curCard.aiWhyQ||(window.SFBrain&&SFBrain.buildOfflineCardWhyQ?SFBrain.buildOfflineCardWhyQ(curCard):'')):'';
+  const isIo=!!(curCard&&curCard.io&&curCard.io.img);
+  const title=(activeSession&&activeSession.title)||'Flashcard Review';
 
-  const reviewInner=`
-    ${focused?`<div class="sq-tile" style="max-width:760px;width:100%;margin:0 auto 10px"><div class="pillbar"><span><b>${esc(tr('focusedLeech'))}</b></span><button class="b sm" style="margin:0" data-a="exitfocus">${esc(tr('exitFocus'))}</button></div></div>`:''}
-    ${curCard?`<div class="c sq-card sf-study-card" style="max-width:760px;width:100%;margin:0 auto">
-      <div class="pillbar">
-        <span class="m">${esc(curCard.program||'General')} › ${esc(curCard.year||'Year 1')} › ${esc(curCard.course||curCard.deck)} › ${esc(curCard.unit||'Unit 1')}</span>
-        <div class="sf-actions-tight">
-          <span class="m">${focused?'Focused':d.length+' due'}</span>
-          <button class="b sm" data-a="cedit">${esc(tr('editCard'))}</button>
-        </div>
+  let stageHtml='';
+  if(!curCard){
+    stageHtml=`<div class="rv-card al-center"><h2>All caught up!</h2></div>`;
+  }else if(cardEditOpen){
+    stageHtml=`<div class="rv-card al-left" style="justify-content:flex-start"><div class="card-edit-box" style="max-width:760px;width:100%;margin:0 auto">
+      <div class="grid-2 sf-gap-6">
+        <input id="ceProg" value="${esc(curCard.program||'General')}" placeholder="Program">
+        <input id="ceYear" value="${esc(curCard.year||'Year 1')}" placeholder="Year">
+        <input id="ceCrs" value="${esc(curCard.course||curCard.deck||'General')}" placeholder="Class">
+        <input id="ceUnit" value="${esc(curCard.unit||'Unit 1')}" placeholder="Unit / Module">
       </div>
-      ${isLeech?`<div class="sq-tile" style="margin:8px 0"><div class="pillbar"><span><b>Tricky card (${curCard.lapses||0} lapses):</b> ${esc(tr('leechWarn'))}</span><button class="b sm" style="margin:0" data-a="leechreset" data-id="${curCard.id}">${esc(tr('resetLeech'))}</button></div></div>`:''}
-      ${cardEditOpen?`<div class="card-edit-box">
-        <div class="grid-2 sf-gap-6">
-          <input id="ceProg" value="${esc(curCard.program||'General')}" placeholder="Program">
-          <input id="ceYear" value="${esc(curCard.year||'Year 1')}" placeholder="Year">
-          <input id="ceCrs" value="${esc(curCard.course||curCard.deck||'General')}" placeholder="Class">
-          <input id="ceUnit" value="${esc(curCard.unit||'Unit 1')}" placeholder="Unit / Module">
-        </div>
-        <input id="ceDeck" value="${esc(curCard.deck||'General')}" placeholder="Deck">
-        <textarea id="ceFront" style="min-height:68px" placeholder="Front">${esc(curCard.front)}</textarea>
-        <textarea id="ceBack" style="min-height:68px" placeholder="Back">${esc(curCard.back)}</textarea>
-        <div class="sf-actions">
-          <button class="b pri sm" data-a="csave">${esc(tr('save'))}</button>
-          <button class="b sm" data-a="cedit">${esc(tr('cancel'))}</button>
-        </div>
-      </div>`:`
-      <div class="q">${typeof renderClozeHTML==='function'?renderClozeHTML(curCard.front,cardShown):esc(curCard.front)}</div>
-      <textarea id="ans" placeholder="Type answer (optional)">${esc(cardAns)}</textarea>
-      ${!cardShown?`
-        <div class="m"><b>${esc(tr('confPrompt'))}</b></div>
-        <div class="conf-row">
-          ${[['low','low'],['med','med'],['high','high']].map(([k,lbl])=>`<button class="b sm conf-btn${curConf==k?' sel':''}" data-a="conf" data-v="${k}">${esc(tr(lbl))}</button>`).join('')}
-        </div>
-        <button class="b pri" data-a="show">${esc(tr('showAns'))}</button>
-      `:`
-        <div class="sf-study-reveal">
-          ${(!hasCloze(curCard.front)||(curCard.back&&curCard.back!==extractClozeAnswers(curCard.front)))?`<div class="q" style="border-top:1px solid var(--bd)">${esc(curCard.back)}</div>`:''}
-          ${curCard.whyNote?`<div class="sq-tile sf-note-body"><b>Saved Rationale:</b> ${esc(curCard.whyNote)}</div>`:''}
-          <label class="m" style="display:block;margin-top:6px"><b>${esc(tr('whyPrompt'))}</b>
-            <input id="whyIn" placeholder="1-line rationale / mechanism…" value="${esc(whyNote||curCard.whyNote||'')}">
-          </label>
-          <div class="r4"><button class="b err" data-a="rate" data-q="0">Again</button><button class="b" data-a="rate" data-q="1">Hard</button><button class="b pri" data-a="rate" data-q="2">Good</button><button class="b" data-a="rate" data-q="3">Easy</button></div>
-        </div>
-      `}`}
-      <div style="margin-top:10px" class="pillbar">
-        <button class="b sm" style="margin:0" data-a="togCardOpt">Card Options ${cardOptOpen?'▴':'▾'}</button>
-        <span class="m" style="font-size:12px">Keys: Space flip · 1–4 rate · Esc finish</span>
+      <input id="ceDeck" value="${esc(curCard.deck||'General')}" placeholder="Deck">
+      <textarea id="ceFront" style="min-height:68px" placeholder="Front">${esc(curCard.front)}</textarea>
+      <textarea id="ceBack" style="min-height:68px" placeholder="Back">${esc(curCard.back)}</textarea>
+      <div class="sf-actions">
+        <select id="ceAlign" class="compact-sel" aria-label="Alignment"><option value="center"${al==='al-center'?' selected':''}>Center</option><option value="left"${al==='al-left'?' selected':''}>Left</option></select>
+        <button class="b pri sm" data-a="csave">${esc(tr('save'))}</button>
+        <button class="b sm" data-a="cedit">${esc(tr('cancel'))}</button>
       </div>
-      ${cardOptOpen?`<div class="sf-actions-tight" style="margin-top:6px"><button class="b sm" data-a="gr">Check Answer</button><button class="b sm" data-a="ex">Explain</button><button class="b sm" data-a="mn">Mnemonic</button></div>`:''}
-      ${cardFb?`<div class="sq-tile sf-note-body" style="margin-top:8px">${esc(cardFb)}</div>`:''}
-    </div>`:`<div class="c sq-card" style="max-width:600px;margin:0 auto;text-align:center"><h2>All caught up!</h2><button class="b pri" style="margin-top:10px" data-a="sfinish">Finish Review</button></div>`}`;
-
-  if(reviewFs){
-    v.innerHTML=`<div class="study-review-fs">
-      <div class="study-review-fs-top">
-        <div class="sf-actions-tight">
-          <b>${esc(deck==='All'?'Flashcard Review':deck)}</b>
-          <span class="m">${d.length} remaining</span>
-        </div>
-        <button class="b sm pri" style="margin:0" data-a="sfinish">Finish</button>
+    </div></div>`;
+  }else{
+    stageHtml=`
+      ${isLeech?`<div class="sq-tile" style="max-width:760px;width:100%;margin:0 auto 12px"><div class="pillbar"><span><b>Tricky card (${curCard.lapses||0} lapses)</b></span><button class="b sm" style="margin:0" data-a="leechreset" data-id="${curCard.id}">${esc(tr('resetLeech'))}</button></div></div>`:''}
+      ${!cardShown?`<div class="rv-conf">${[['low','low'],['med','med'],['high','high']].map(([k,lbl])=>`<button class="b sm conf-btn${curConf==k?' sel':''}" data-a="conf" data-v="${k}">${esc(tr(lbl))}</button>`).join('')}</div>`:''}
+      <div class="rv-card ${al}${animCls}">
+        ${isIo?`<canvas class="io-canvas io-review" data-io-card="${esc(curCard.id)}" data-io-shown="${cardShown?1:0}"></canvas>`:`<div class="rv-q">${typeof renderClozeHTML==='function'?renderClozeHTML(curCard.front,cardShown):esc(curCard.front)}</div>`}
+        ${!cardShown&&!isIo?`<textarea id="ans" class="rv-ans" placeholder="Type answer">${esc(cardAns)}</textarea>`:''}
+        ${cardShown?`<div class="${revCls.trim()}">
+          ${(isIo||!hasCloze(curCard.front)||(curCard.back&&curCard.back!==extractClozeAnswers(curCard.front)))?`<div class="rv-a">${esc(curCard.back)}</div>`:''}
+          ${curCard.whyNote?`<div class="sq-tile sf-note-body" style="max-width:640px;margin:14px auto 0">${esc(curCard.whyNote)}</div>`:''}
+          <div class="rv-why">
+            <div class="rv-why-q">${esc(whyQ)}</div>
+            <input id="whyIn" value="${esc(whyNote||curCard.whyNote||'')}">
+          </div>
+        </div>`:''}
       </div>
-      <div class="study-review-fs-stage">${reviewInner}</div>
-    </div>`;
-    return;
+      <div class="rv-opts">
+        <button class="b sm" data-a="gr">Check Answer</button>
+        <button class="b sm" data-a="ex">Explain</button>
+        <button class="b sm" data-a="mn">Mnemonic</button>
+      </div>
+      ${cardFb?`<div class="sq-tile rv-fb">${esc(cardFb)}</div>`:''}`;
   }
-  v.innerHTML=`<div class="sf-narrow">${reviewInner}</div>`;
+
+  let botHtml='';
+  if(curCard&&!cardEditOpen){
+    botHtml=`<div class="study-review-fs-bot">${!cardShown
+      ?`<button class="b pri rv-show" data-a="show">${esc(tr('showAns'))}</button>`
+      :`<div class="r4"><button class="b err" data-a="rate" data-q="0">Again</button><button class="b" data-a="rate" data-q="1">Hard</button><button class="b pri" data-a="rate" data-q="2">Good</button><button class="b" data-a="rate" data-q="3">Easy</button></div>`}</div>`;
+  }else if(!curCard){
+    botHtml=`<div class="study-review-fs-bot"><button class="b pri rv-show" data-a="sfinish">Finish Review</button></div>`;
+  }
+
+  v.innerHTML=`<div class="study-review-fs">
+    <div class="study-review-fs-top">
+      <div class="sf-actions-tight">
+        <b>${esc(title)}</b>
+        ${focused?'':`<span class="m">${d.length} remaining</span>`}
+      </div>
+      <div class="sf-actions-tight">
+        ${curCard&&!cardEditOpen?`<button class="b sm" style="margin:0" data-a="cedit">${esc(tr('editCard'))}</button>`:''}
+        ${focused
+          ?`<button class="b sm pri" style="margin:0" data-a="exitfocus">${esc(tr('close'))}</button>`
+          :curCard?`<button class="b sm pri" style="margin:0" data-a="sfinish">Finish</button>`:''}
+      </div>
+    </div>
+    <div class="study-review-fs-stage">${stageHtml}</div>
+    ${botHtml}
+  </div>`;
+  return;
 }
 
 // ==================== RENDER: TRACKING ====================
@@ -6512,6 +6542,7 @@ function renderSettings(v){
   const tabs=[
     ['app','General & App'],
     ['import','Import'],
+    ['classes','Classes'],
     ['ai','AI & Voice'],
     ['sync','Sync & Backup'],
     ['brain','Brain'],
@@ -6546,27 +6577,76 @@ function renderSettings(v){
           <button class="b sm${S.uiLang=='en'?' pri':''}" data-a="setlang" data-v="en">English (EN)</button>
           <button class="b sm${S.uiLang=='fr'?' pri':''}" data-a="setlang" data-v="fr">Français (FR)</button>
         </div>
-        <div class="app-mode-box">
+        ${(window.SFApp&&window.SFApp.isStandalone())||(dk&&dk.desktop)|| (window.SFApp&&window.SFApp.canPrompt())?`<div class="app-mode-box">
           <b>iPad &amp; MacBook Standalone App</b>
-          <div class="m" style="margin-top:4px">${window.SFApp&&window.SFApp.isStandalone()?'Running in standalone app mode ✓':dk&&dk.desktop?'Running in StudyForge Desktop (Electron) ✓':'Install on iPad in 3 steps:<br>1. Open StudyForge in <b>Safari</b> on iPad (same Wi-Fi LAN link or your GitHub Pages HTTPS link).<br>2. Tap <b>Share → Add to Home Screen</b>.<br>3. Launch from the Home Screen for full-screen, offline-ready study.'}</div>
+          ${window.SFApp&&window.SFApp.isStandalone()?'<div class="m" style="margin-top:4px">Running in standalone app mode ✓</div>':dk&&dk.desktop?'<div class="m" style="margin-top:4px">Running in StudyForge Desktop (Electron) ✓</div>':''}
           ${window.SFApp&&window.SFApp.canPrompt()?'<button class="b pri sm" style="margin-top:8px" data-app="install">Install StudyForge App</button>':''}
-        </div>
-        <div class="m" style="margin-top:10px">
-          <b>Keyboard Shortcuts</b><br>
-          <code>⌘K</code> / <code>Ctrl+K</code> Command Palette · <code>⌘⇧F</code> / <code>Ctrl+Shift+F</code> Quick Capture<br>
-          <code>Space</code> Flip flashcard · <code>1–4</code> Rate Again / Hard / Good / Easy<br>
-          <code>← / →</code> Reader pages · <code>F</code> Reader full screen · <code>Esc</code> Close panel
-        </div>
+        </div>`:''}
       </div>
       <div class="c">
         <h2>Learner Background</h2>
-        <div class="m" style="margin-bottom:6px">Optional context quietly attached to AI prompts (never quoted back or required).</div>
-        <textarea id="bgTxt" style="min-height:140px" placeholder="e.g. Bilingual nursing student preparing for OSCEs and pathophysiology exams…">${esc((S.me&&S.me.bg)||'')}</textarea>
-        <div class="m">Auto-saved locally as you type.</div>
+        <textarea id="bgTxt" style="min-height:140px" placeholder="">${esc((S.me&&S.me.bg)||'')}</textarea>
       </div>
     </div>`;
   }else if(activeTab==='import'){
     body=(typeof importPanelHTML==='function')?importPanelHTML():'';
+  }else if(activeTab==='classes'){
+    const progOpts=progList();
+    const yearOpts=[...new Set(['Year 1','Year 2','Year 3','Year 4',...yearList()])];
+    const crsOpts=courseList();
+    const unitOpts=unitList();
+    const allDecks=allDeckModules();
+    const grouped={};
+    allDecks.forEach(d=>{
+      grouped[d.program]=grouped[d.program]||{};
+      const ck=`${d.year}|||${d.course}`;
+      grouped[d.program][ck]=grouped[d.program][ck]||{year:d.year,course:d.course,units:[]};
+      grouped[d.program][ck].units.push(d);
+    });
+    let n=0;
+    const treeHtml=Object.keys(grouped).sort((a,b)=>a.localeCompare(b)).map(P=>{
+      const pid=`hr${n++}`;
+      const clsRows=Object.values(grouped[P]).sort((a,b)=>a.year.localeCompare(b.year)||a.course.localeCompare(b.course)).map(cg=>{
+        const cid=`hr${n++}`;
+        const uRows=cg.units.map(u=>{
+          const uid=`hr${n++}`;
+          return `<div class="cls-row l3">
+            <input id="${uid}" value="${esc(u.unit)}">
+            <button class="b sm" data-a="hierrename" data-lvl="unit" data-p="${esc(P)}" data-y="${esc(cg.year)}" data-c="${esc(cg.course)}" data-u="${esc(u.unit)}" data-in="${uid}">Rename</button>
+            <button class="b sm" data-a="hierdelunit" data-p="${esc(P)}" data-y="${esc(cg.year)}" data-c="${esc(cg.course)}" data-u="${esc(u.unit)}">✕</button>
+          </div>`;
+        }).join('');
+        return `<div class="cls-row l2">
+          <span class="m" style="flex-shrink:0">${esc(cg.year)}</span>
+          <input id="${cid}" value="${esc(cg.course)}">
+          <button class="b sm" data-a="hierrename" data-lvl="course" data-p="${esc(P)}" data-y="${esc(cg.year)}" data-c="${esc(cg.course)}" data-in="${cid}">Rename</button>
+        </div>${uRows}`;
+      }).join('');
+      return `<div style="margin-bottom:10px"><div class="cls-row">
+        <input id="${pid}" value="${esc(P)}">
+        <button class="b sm" data-a="hierrename" data-lvl="program" data-p="${esc(P)}" data-in="${pid}">Rename</button>
+      </div>${clsRows}</div>`;
+    }).join('');
+    body=`<div class="grid-2">
+      <div class="c">
+        <h2>New Unit / Module</h2>
+        <input id="nuProg" list="clsProgList" placeholder="Program">
+        <input id="nuYear" list="clsYearList" placeholder="Year" value="Year 1">
+        <input id="nuCrs" list="clsCrsList" placeholder="Class">
+        <input id="nuUnit" list="clsUnitList" placeholder="Unit / Module">
+        <div class="sf-actions">
+          <button class="b pri sm" data-a="createunit" data-ctx="settings">Create</button>
+        </div>
+        <datalist id="clsProgList">${progOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+        <datalist id="clsYearList">${yearOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+        <datalist id="clsCrsList">${crsOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+        <datalist id="clsUnitList">${unitOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+      </div>
+      <div class="c">
+        <h2>Programs &amp; Classes</h2>
+        ${treeHtml||'<div class="m">None yet</div>'}
+      </div>
+    </div>`;
   }else if(activeTab==='ai'){
     const isOllama=(cfg.engine==='ollama');
     if(isOllama&&typeof probeOllamaModels==='function')probeOllamaModels();
@@ -6654,7 +6734,7 @@ function renderSettings(v){
         </div>
         <div class="m" style="margin-bottom:10px">PIN status: ${S.sec.pinHash?'Enabled':'Off'}</div>
         <label class="m"><b>Encryption Password (for .sfenc backup/restore)</b>
-          <input id="encPass" type="password" placeholder="Optional passphrase">
+          <input id="encPass" type="password" placeholder="Passphrase">
         </label>
         <div class="sf-actions">
           <button class="b pri sm" data-a="dlb">Download JSON</button>
@@ -6677,10 +6757,24 @@ function renderSettings(v){
         </label>
         <label class="m"><b>Web app link (/exec)</b><input id="hUrl" value="${esc(H?H.surl():'')}" placeholder="https://script.google.com/macros/s/…/exec"></label>
         <label class="m"><b>Passphrase (encrypts sync file on this device only)</b><input id="hGpw" type="password" value="${esc(H?H.gpw():'')}"></label>
-        <div class="sf-actions">
+        <div class="sf-actions" style="margin-top:8px">
           <button class="b pri sm" data-h="sync">Save &amp; Sync Now</button>
+          <button class="b sm" data-a="copydrivescript">Copy Drive Apps Script</button>
           <button class="b sm" data-a="runsynth"${SFBrain.isBusy()?' disabled':''}>${SFBrain.isBusy()?'Synthesizing…':'Run Overnight Brief Now'}</button>
         </div>
+        <label class="m" style="display:flex;align-items:center;gap:8px;margin-top:10px;cursor:pointer">
+          <input type="checkbox" id="hDriveSort"${(!H||H.driveSort())?' checked':''}>
+          <span>Sort Google Drive notes by Library folders</span>
+        </label>
+        ${(()=>{
+          if(typeof buildDriveLibraryPlan!=='function')return '';
+          const dp=buildDriveLibraryPlan();
+          if(!dp.folders.length)return '';
+          return `<div class="sq-tile" style="margin-top:8px">
+            <div class="m"><b>${dp.items.length}</b> note${dp.items.length===1?'':'s'} → <b>${dp.folders.length}</b> folder${dp.folders.length===1?'':'s'}</div>
+            ${dp.folders.slice(0,6).map(f=>`<div class="m" style="font-size:12px">${esc(f)}</div>`).join('')}
+          </div>`;
+        })()}
         <div class="m" style="margin-top:6px">${esc(H?H.status():'')}</div>
         ${SFBrain.getStatus()?`<div class="m" style="margin-top:4px">Nightly Run: ${esc(SFBrain.getStatus())}</div>`:''}
       </div>
@@ -6698,26 +6792,35 @@ function renderSettings(v){
     const modCount=(window.SFModules?SFModules.tabs.length+SFModules.models.length+SFModules.problems.length:0);
     const testOpen=!!(window._sfTestToolsOpen||/[?&]test=1/.test(location.search||''));
     const simRep=window._lastSim10yReport||null;
+    const gm=(S.brain&&S.brain.cardGenMatrix)||null;
     const simHtml=simRep?`<div class="sq-tile" style="margin-top:10px">
-      <div class="pillbar" style="margin-bottom:6px"><b>${simRep.allPassed?'PASS':'FAIL'} — ${simRep.days.toLocaleString()}-Day Simulation (${esc(simRep.runtimeMs)} ms)</b><span class="m">${simRep.checksPassed}/${simRep.checksTotal} invariants</span></div>
+      <div class="pillbar" style="margin-bottom:6px"><b>${simRep.allPassed?'PASS':'FAIL'} — ${simRep.days.toLocaleString()}-Day Stress Test (${esc(simRep.runtimeMs)} ms)</b><span class="m">${simRep.checksPassed}/${simRep.checksTotal} invariants</span></div>
       <div class="mgrid m4" style="margin:6px 0">
         <div class="mbox"><b>${simRep.cardReviews.toLocaleString()}</b><span>Card Reviews</span></div>
-        <div class="mbox"><b>${simRep.problemsSolved.toLocaleString()}</b><span>Problems Solved</span></div>
-        <div class="mbox"><b>${simRep.milestones}</b><span>Dynamic Milestones</span></div>
-        <div class="mbox"><b>${(simRep.compactBytes/1024).toFixed(1)} KB</b><span>Compact Storage</span></div>
+        <div class="mbox"><b>${(simRep.totalCards||0).toLocaleString()}</b><span>Total Cards</span></div>
+        <div class="mbox"><b>${(simRep.notesParsed||0).toLocaleString()}</b><span>Notes Parsed</span></div>
+        <div class="mbox"><b>${(simRep.compactBytes/1024).toFixed(1)} KB</b><span>Compact / ${simRep.quotaPct||'—'}%</span></div>
       </div>
       <div class="m" style="line-height:1.55">
-        Cards: ${simRep.totalCards} · Journals: ${simRep.journals} · Reminders: ${simRep.remindersDone}/${simRep.remindersTotal} done · Calendar Events: ${simRep.calEvents} · Goals: ${simRep.goals} · Notes: ${simRep.notes} · Books (Trophies): ${simRep.booksDone} · Labs: ${simRep.labsDone}<br>
-        Finance (120 mo): Net Worth $${Math.round(simRep.finalNetWorth).toLocaleString()} · Recs: ${simRep.recCuts} cuts / ${simRep.recInvest} invest / ${simRep.recPapers} papers · Matrix Pointers: ${simRep.pointersKept} (bounded)<br>
-        State Restored Cleanly: <b>${simRep.restoredCleanly?'Yes':'No'}</b> · Errors/NaN: <b>${simRep.errors.length}</b>
+        Propositions: ${(simRep.propositionsParsed||0).toLocaleString()} · Generated: ${(simRep.engineCardsGen||0).toLocaleString()} · Drive Folders: ${simRep.driveFolders||0} (${simRep.driveNotes||0} notes) · Full JSON: ${((simRep.fullJsonBytes||0)/1024).toFixed(1)} KB · Est. Card Ceiling: ${(simRep.estCardCeiling||0).toLocaleString()}<br>
+        Journals: ${simRep.journals} · Reminders: ${simRep.remindersDone}/${simRep.remindersTotal} · Events: ${simRep.calEvents} · Goals: ${simRep.goals} · Books: ${simRep.booksDone} · Labs: ${simRep.labsDone} · NW: $${Math.round(simRep.finalNetWorth).toLocaleString()}<br>
+        State Restored: <b>${simRep.restoredCleanly?'Yes':'No'}</b> · Errors: <b>${simRep.errors.length}</b>
       </div>
+      ${Array.isArray(simRep.stageTimings)&&simRep.stageTimings.length?`<div style="margin-top:8px">
+        <div class="m"><b>Stage Timings</b></div>
+        ${simRep.stageTimings.map(st=>`<div class="row" style="padding:3px 0"><div class="row-body" style="font-size:12px"><b>${esc(st.name)}</b></div><span class="m" style="font-size:12px">${st.ms.toFixed(1)} ms (${st.pct}%) · ${esc(st.rate||'')}</span></div>`).join('')}
+      </div>`:''}
+      ${Array.isArray(simRep.bottlenecks)&&simRep.bottlenecks.length?`<div style="margin-top:8px">
+        <div class="m"><b>Potential Bottlenecks</b></div>
+        ${simRep.bottlenecks.map(bn=>`<div class="m" style="font-size:12px;margin-top:2px">[${esc(bn.sev)}] <b>${esc(bn.area)}</b> — ${esc(bn.detail)}</div>`).join('')}
+      </div>`:''}
       ${simRep.checks.map(ck=>`<div class="m" style="font-size:12px;margin-top:3px">${ck.pass?'[PASS]':'[FAIL]'} ${esc(ck.name)} — ${esc(ck.detail)}</div>`).join('')}
-    </div>`:'<div class="m" style="margin-top:8px">Runs 3,650 logical days locally on a cloned state snapshot (zero API calls, restores your real data immediately).</div>';
+    </div>`:'';
 
     body=`<div class="grid-2">
       <div class="c sq-card">
         <div class="pillbar" style="margin-bottom:8px">
-          <h2>Silent Review &amp; Latency Telemetry</h2>
+          <h2>Review &amp; Generation Matrix</h2>
         </div>
         <div class="mgrid m4">
           <div class="mbox"><b>${avgCardSec}</b><span>Avg Card Time</span></div>
@@ -6725,21 +6828,19 @@ function renderSettings(v){
           <div class="mbox"><b>${timed.length}/${cards.length}</b><span>Timed Cards</span></div>
           <div class="mbox"><b>${totalReviews}</b><span>Total Reviews</span></div>
         </div>
-        <div class="m" style="margin-top:6px">Timers remain strictly hidden during active Flashcard Review and feed background scheduling here.</div>
-        <h3 style="margin-top:12px">Silent Problem Ratings &amp; Pointers</h3>
-        <div class="m" style="margin-bottom:6px">Active matrix pointers (7-day half-life decay): <b>${ptrs.length}</b> · Saved Q&amp;A: <b>${((S.problems&&S.problems.qaDb)||[]).length}</b> · Expansion hooks: <b>${modCount}</b> · Schema: <b>v${+S._schemaVersion||9}</b></div>
+        ${gm?`<div class="m" style="margin-top:6px">Matrix: <b>${gm.samples||0}</b> samples · Cloze ${Math.round((gm.clozeRatio||0)*100)}% · Align ${esc(gm.preferredAlign||'center')} · F/B ${gm.avgFrontWords||0}/${gm.avgBackWords||0} words</div>`:''}
+        <h3 style="margin-top:12px">Problem Ratings &amp; Pointers</h3>
+        <div class="m" style="margin-bottom:6px">Pointers: <b>${ptrs.length}</b> · Q&amp;A: <b>${((S.problems&&S.problems.qaDb)||[]).length}</b> · Hooks: <b>${modCount}</b> · Schema: <b>v${+S._schemaVersion||9}</b></div>
         ${Object.entries(pTracks).map(([tk,t])=>`<div class="row" style="padding:5px 0"><div class="row-body"><b>${esc(tk.toUpperCase())}</b></div><span class="m">Tier ${t.lvl||1} · Rating ${t.rating||1050} · ${t.solved||0}/${t.attempted||0} · ${t.avgSec||0}s avg</span></div>`).join('')}
       </div>
       <div class="c sq-card">
-        <h2>Background Milestone Ledger (${mc.total})</h2>
-        <div class="m" style="margin-bottom:8px">Dynamic unlimited kinds sorted silently — never shown as preprogrammed achievements.</div>
-        ${kindRows.length?kindRows.map(([k,n])=>`<div class="row" style="padding:5px 0"><div class="row-body"><b>${esc(k)}</b></div><span class="m">${n}</span></div>`).join(''):'<div class="m">Milestones accumulate automatically as you study, write, finish books, and complete labs.</div>'}
+        <h2>Milestone Ledger (${mc.total})</h2>
+        ${kindRows.length?kindRows.map(([k,n])=>`<div class="row" style="padding:5px 0"><div class="row-body"><b>${esc(k)}</b></div><span class="m">${n}</span></div>`).join(''):'<div class="m">None yet</div>'}
         <div style="border-top:1px solid var(--bd);margin-top:14px;padding-top:10px">
-          <button class="b sm sq-btn" data-a="togtesttools">${testOpen?'Hide Testing-Only Diagnostics ▴':'TESTING ONLY · Diagnostics &amp; 10-Year Sim ▾'}</button>
+          <button class="b sm sq-btn" data-a="togtesttools">${testOpen?'Hide Diagnostics ▴':'TESTING ONLY · Stress Test &amp; Bottlenecks ▾'}</button>
           ${testOpen?`<div class="sq-tile" style="margin-top:8px">
-            <div class="m" style="margin-bottom:8px"><b>[TESTING ONLY]</b> Synthetic 3,650-day stress simulator &amp; seeded test-deck controls. Does not affect real decisions or overwrite your live data.</div>
             <div class="sf-actions">
-              <button class="b pri sm sq-btn" data-a="runsim10y">Run 10-Year (3,650-Day) Simulation</button>
+              <button class="b pri sm sq-btn" data-a="runsim10y">Run 10-Year Stress &amp; Bottleneck Test</button>
             </div>
             <div id="sim10yOut">${simHtml}</div>
           </div>`:''}
@@ -6760,7 +6861,7 @@ function renderSettings(v){
           <label class="m"><b>Eye Training Speed (0.5–2.4)</b><input id="bpEye" type="number" step="0.1" min="0.5" max="2.4" value="${P.eyeSpeed??1.0}"></label>
           <label class="m"><b>Daily Problem Target (1–15)</b><input id="bpProb" type="number" min="1" max="15" value="${P.dailyProblemGoal??3}"></label>
         </div>
-        <label class="m"><b>Adaptive Prompt Guidance</b><textarea id="bpRules" style="min-height:80px" placeholder="Optional instruction woven into AI prompts…">${esc(P.promptRules||'')}</textarea></label>
+        <label class="m"><b>Adaptive Prompt Guidance</b><textarea id="bpRules" style="min-height:80px" placeholder="">${esc(P.promptRules||'')}</textarea></label>
         <button class="b pri sm" data-a="bpsave">Save Policy</button>
         <div class="m" style="margin-top:6px">${esc(SFBrain.getStatus()||'Ready.')}</div>
       </div>
@@ -7317,7 +7418,7 @@ function renderModelsView(v){
     ${/^https?:\/\//.test(S.unity.anatUrl)?`<iframe class="unity-frame" src="${esc(S.unity.anatUrl)}" style="margin-top:8px"></iframe>`:''}
   </div>`:''}
   <div class="v3d-wrap"><div id="v3dBox" class="v3d-box"></div></div>
-  <div id="anatInfoBox">${anatSelected?`<div class="notice info"><div class="pillbar"><b>${esc(anatSelected.name)}</b><button class="b sm pri" data-a="v3card">+ Flashcard</button></div><div style="font-weight:400;margin-top:4px">${esc(anatSelected.info)}</div></div>`:savedSpec?`<div class="notice info sf-note-body"><b>Spec (${esc(specKey)}):</b> ${esc(savedSpec)}</div>`:`<div class="m">${isBody?'Drag to rotate, pinch/scroll to zoom. Open Full Screen for Anatomical Layers, Physiopathology & Clay Morph.':isEng?'Tap any rocket, vehicle, truss, or turbine assembly to inspect.':isChem?'Tap any atom to inspect.':isPhys?'Tap objects in the live simulation.':'Drag to rotate and zoom your custom .glb model.'}</div>`}</div>`;
+  <div id="anatInfoBox">${anatSelected?`<div class="notice info"><div class="pillbar"><b>${esc(anatSelected.name)}</b><button class="b sm pri" data-a="v3card">+ Flashcard</button></div><div style="font-weight:400;margin-top:4px">${esc(anatSelected.info)}</div></div>`:savedSpec?`<div class="notice info sf-note-body"><b>Spec (${esc(specKey)}):</b> ${esc(savedSpec)}</div>`:''}</div>`;
 
   if(anatFs){
     v.innerHTML=`<div class="models-fs">
@@ -7445,6 +7546,7 @@ function renderStudyNotes(v){
             <span class="m" id="notePageStat"> · Page ${(cd.pos||0)+1}/${totalPages}</span>
           </div>
           <div class="sf-actions-tight">
+            <button class="b sm${rsOpen?' pri':''}" data-a="rset">Aa</button>
             <button class="b sm${isOrig?' pri':''}" data-a="rtogpdf" title="Toggle Original Layout vs Reflow">${isOrig?esc(tr('origLayout')):esc(tr('reflow'))}</button>
             <button class="b sm${isCont?' pri':''}" data-a="rtogscroll" title="Toggle Continuous Vertical Scroll">${isCont?esc(tr('contScroll'))+' ↕':esc(tr('singlePage'))}</button>
             ${cd.isPdf&&isOrig?`<button class="b sm" data-a="rzoom" data-v="-0.2" title="Zoom Out">−</button><button class="b sm" data-a="rzoom" data-v="reset" title="Reset Zoom">${Math.round((R.pdfZoom||1.5)*100)}%</button><button class="b sm" data-a="rzoom" data-v="0.2" title="Zoom In">+</button>`:''}
@@ -7454,6 +7556,14 @@ function renderStudyNotes(v){
             <button class="b sm pri" data-a="notefinish">Finish Note</button>
           </div>
         </div>
+        ${rsOpen?`<div class="c" style="margin:8px 0;background:var(--surf)">
+          <div class="opt-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;align-items:end">
+            <label class="m">${esc(tr('font'))}<select data-k="f"><option${R.f=='Lexend'?' selected':''}>Lexend</option><option${R.f=='Atkinson'?' selected':''}>Atkinson</option><option${R.f=='Verdana'?' selected':''}>Verdana</option><option${R.f=='Georgia'?' selected':''}>Georgia</option></select></label>
+            <label class="m">${esc(tr('tint'))}<select data-k="th"><option value="paper"${R.th=='paper'?' selected':''}>${esc(tr('paper'))}</option><option value="cream"${R.th=='cream'?' selected':''}>${esc(tr('cream'))}</option><option value="blue"${R.th=='blue'?' selected':''}>${esc(tr('softBlue'))}</option><option value="dark"${R.th=='dark'?' selected':''}>${esc(tr('dark'))}</option></select></label>
+            <label class="m">${esc(tr('size'))}: <b>${R.s}px</b><input type="range" data-k="s" min="14" max="36" step="1" value="${R.s}"></label>
+            <label class="m">${esc(tr('lineHeight'))}: <b>${R.l}</b><input type="range" data-k="l" min="1.3" max="2.6" step="0.05" value="${R.l}"></label>
+          </div>
+        </div>`:''}
         ${bodyContent}
         ${!isCont?`<div style="display:flex;gap:8px;align-items:center;margin-top:10px">
           <button class="b sm" data-a="rprev"${cd.pos<=0?' disabled':''}>‹ Prev</button>
@@ -7473,7 +7583,6 @@ function renderStudyNotes(v){
     ${sideMenu}
     <div class="c sq-card">
       <h2>Notes Reader</h2>
-      <div class="m" style="margin-bottom:12px">Select any note or slide deck from the left menu to begin with a Pregame Reflection, read in place, and close with a Post-Session Reflection.</div>
       ${libDocs.length?`<div class="grid-2">${libDocs.map(d=>`<div class="sq-tile">
         <div style="font-weight:600">${esc(d.title)}</div>
         <div class="m" style="margin:4px 0 8px">${esc(d.ext||(d.isPdf?'PDF':'TXT'))} · Page ${(d.pos||0)+1}/${d.n}</div>
@@ -7737,7 +7846,13 @@ async function generateReadingPractice({sourceTitle,course,unit,excerpt,mode,bus
   const sample=String(excerpt||'').trim().slice(0,3200);
   try{
     if(mode==='cards'){
-      if(hasAI()){
+      if(window.SFNoteEngine&&SFNoteEngine.generateCardsFromNote){
+        const res=await SFNoteEngine.generateCardsFromNote({
+          text:sample||sourceTitle,program:'General',year:'Year 1',course:cleanCourse,unit:cleanUnit,maxCards:12
+        });
+        save();if(window.SFBus)SFBus.emit('cards:changed',{source:sourceTitle,count:res.created.length});
+        toast(`Generated ${res.created.length} multi-angle card(s) in ${cleanCourse}`);
+      }else if(hasAI()){
         const r=await askGemini(`Create 4 concise, high-yield active-recall flashcards from this reading source.\nSource: "${sourceTitle}" (${cleanUnit})\nExcerpt/Notes:\n${sample||sourceTitle}\nReturn ONLY JSON array: [{"front":"","back":""}]`,{json:true,bg:false,maxOut:700});
         const items=Array.isArray(r.data)?r.data.filter(x=>x&&x.front&&x.back):[];
         if(items.length){
@@ -7748,21 +7863,6 @@ async function generateReadingPractice({sourceTitle,course,unit,excerpt,mode,bus
           save();if(window.SFBus)SFBus.emit('cards:changed',{source:sourceTitle,count:items.length});
           toast(`Added ${items.length} card(s) to Study → ${cleanCourse}`);
         }else throw new Error('EMPTY');
-      }else{
-        const sents=sample.split(/(?<=[.!?])\s+/).filter(x=>x.length>25).slice(0,3);
-        if(sents.length){
-          sents.forEach((s,i)=>{
-            addCard(`${sourceTitle} (${cleanUnit}) — Key idea ${i+1}?`,s,cleanCourse);
-            const nc=S.cards[S.cards.length-1];nc.program='General';nc.course=cleanCourse;nc.unit=cleanUnit;
-          });
-          save();if(window.SFBus)SFBus.emit('cards:changed',{source:sourceTitle,count:sents.length});
-          toast(`Offline: saved ${sents.length} starter card(s) to ${cleanCourse}`);
-        }else{
-          addCard(`Core clinical takeaway from "${sourceTitle}" (${cleanUnit})?`,`Summarize mechanism, priority signs, and nursing actions from ${sourceTitle}.`,cleanCourse);
-          const nc=S.cards[S.cards.length-1];nc.program='General';nc.course=cleanCourse;nc.unit=cleanUnit;
-          save();if(window.SFBus)SFBus.emit('cards:changed',{source:sourceTitle,count:1});
-          toast(`Offline: created 1 template card in ${cleanCourse}`);
-        }
       }
     }else{
       let lab=null;
@@ -7811,12 +7911,31 @@ const ACTIONS={
   closedrawer:()=>{drawerOpen=false;renderDrawer()},
   navgrp:t=>{openNavGrp=openNavGrp==t.dataset.g?'':t.dataset.g;renderDrawer()},
   navgo:t=>setRoute(t.dataset.g,t.dataset.s),
-  settab:t=>{settingsTab=t.dataset.v;render()},
+  navback:()=>{
+    if(!routeHist.length)return;
+    const prev=routeHist.pop();
+    if(prev.sec==='settings'&&prev.settingsTab)settingsTab=prev.settingsTab;
+    setRoute(prev.sec,prev.sub,true);
+  },
+  settab:t=>{
+    const nv=t.dataset.v;
+    if(nv&&nv!==settingsTab)pushRouteHist();
+    settingsTab=nv;
+    renderDrawer();render();
+  },
+  copydrivescript:async()=>{
+    try{
+      const r=await fetch('./desktop/apps-script-killswitch.gs');
+      const txt=r.ok?await r.text():'';
+      if(txt&&navigator.clipboard){await navigator.clipboard.writeText(txt);toast('Copied Apps Script with Drive folder sync')}
+      else toast('Script ready in desktop/apps-script-killswitch.gs');
+    }catch(_){toast('Open desktop/apps-script-killswitch.gs to copy')}
+  },
   togstudyfilt:()=>{studyFilterOpen=!studyFilterOpen;render()},
   togaddtags:()=>{addTagsOpen=!addTagsOpen;render()},
   togaddai:()=>{addAiOpen=!addAiOpen;render()},
   libtab:t=>{libTab=t.dataset.v||'cards';addMsg='';render()},
-  libaddopen:()=>{prefillProg=fProg!=='All'?fProg:'';prefillYear=fYear!=='All'?fYear:'Year 1';prefillCourse=fCourse!=='All'?fCourse:'';prefillUnit=fUnit!=='All'?fUnit:'';noteToCardsOpen=true;newCardOpen=true;addMsg='';setRoute('study','library')},
+  libaddopen:()=>{prefillProg=fProg!=='All'?fProg:'';prefillYear=fYear!=='All'?fYear:'Year 1';prefillCourse=fCourse!=='All'?fCourse:'';prefillUnit=fUnit!=='All'?fUnit:'';addMsg='';settingsTab='import';setRoute('settings','');setTimeout(()=>{const el=$('f');if(el)el.focus()},20)},
   libimport:()=>{addMsg='';settingsTab='import';setRoute('settings','')},
   tognewunit:()=>{newUnitOpen=!newUnitOpen;render()},
   tognotecards:()=>{noteToCardsOpen=!noteToCardsOpen;render()},
@@ -7833,11 +7952,43 @@ const ACTIONS={
       S.studyUnits.push({id:rid(),program:pr,year:yr,course:cr,unit:un});
       save();
     }
-    fProg=pr;fYear=yr;fCourse=cr;fUnit=un;
+    if(t.dataset.ctx==='settings'){
+      toast(`Created ${pr} › ${yr} › ${cr} › ${un}`);
+      render();
+      return;
+    }
+    fProg=pr;fYear=yr;fCourse=cr;fUnit='All';
     prefillProg=pr;prefillYear=yr;prefillCourse=cr;prefillUnit=un;
+    const dk=makeDeckKey(pr,yr,cr,un);
+    if(!selectedDeckKeys.includes(dk))selectedDeckKeys.push(dk);
     revScopeChosen=true;revPracticeAll=false;newUnitOpen=false;interleaveMode=false;
     toast(`Created ${pr} › ${yr} › ${cr} › ${un}`);
     render();
+  },
+  hierrename:t=>{
+    const lvl=t.dataset.lvl,P=t.dataset.p||'',Y=t.dataset.y||'',C=t.dataset.c||'',U=t.dataset.u||'';
+    const nv=val(t.dataset.in).trim();if(!nv)return;
+    const ap=(o,isCard)=>{
+      const op=o.program||'General',oy=o.year||'Year 1',oc=(isCard?(o.course||o.deck):o.course)||'General',ou=o.unit||'Unit 1';
+      if(lvl==='program'&&op===P)o.program=nv;
+      else if(lvl==='course'&&op===P&&oy===Y&&oc===C){o.course=nv;if(isCard&&o.deck===C)o.deck=nv}
+      else if(lvl==='unit'&&op===P&&oy===Y&&oc===C&&ou===U)o.unit=nv;
+    };
+    (S.cards||[]).forEach(c=>ap(c,true));
+    (S.studyUnits||[]).forEach(u=>ap(u,false));
+    (S.lib||[]).forEach(d=>{if(d.program||d.course||d.unit)ap(d,false)});
+    selectedDeckKeys=[];save();toast('Renamed');render();
+  },
+  hierdelunit:t=>{
+    const P=t.dataset.p,Y=t.dataset.y,C=t.dataset.c,U=t.dataset.u;
+    const k=makeDeckKey(P,Y,C,U);
+    const n=(S.cards||[]).filter(c=>cardDeckKey(c)===k).length;
+    if(n&&!confirm(`Delete ${U} and its ${n} cards?`))return;
+    S.cards=(S.cards||[]).filter(c=>cardDeckKey(c)!==k);
+    S.studyUnits=(S.studyUnits||[]).filter(u=>makeDeckKey(u.program,u.year,u.course,u.unit)!==k);
+    (S.lib||[]).forEach(d=>{if((d.program||d.course||d.unit)&&makeDeckKey(d.program,d.year,d.course,d.unit)===k)d.unit=''});
+    selectedDeckKeys=selectedDeckKeys.filter(x=>x!==k);
+    save();emitCardChange({source:'delunit'});render();
   },
   delunit:t=>{
     const id=t.dataset.id;
@@ -7849,15 +8000,15 @@ const ACTIONS={
     prefillYear=t.dataset.year||'Year 1';
     prefillCourse=t.dataset.crs||'General';
     prefillUnit=t.dataset.unit||'Unit 1';
-    noteToCardsOpen=true;newCardOpen=true;
-    render();
+    addMsg='';settingsTab='import';setRoute('settings','');
     setTimeout(()=>{const el=$('f');if(el)el.focus()},20);
   },
   libstudyunit:t=>{
     fProg=t.dataset.prog||'All';
     fYear=t.dataset.year||'All';
     fCourse=t.dataset.crs||'All';
-    fUnit=t.dataset.unit||'All';
+    fUnit='All';
+    selectedDeckKeys=[makeDeckKey(t.dataset.prog,t.dataset.year,t.dataset.crs,t.dataset.unit)];
     deck='All';interleaveMode=false;revScopeChosen=true;revPracticeAll=false;
     reviewActive=false;reviewFs=false;focusCardId=null;curCard=null;cardShown=false;
     setRoute('study','review');
@@ -7894,36 +8045,22 @@ const ACTIONS={
     const cr=(val('crsIn')||'General').trim()||'General';
     const un=(val('unitIn')||'Unit 1').trim()||'Unit 1';
     prefillProg=pr;prefillYear=yr;prefillCourse=cr;prefillUnit=un;
-    genBusy=true;addMsg='Generating cards…';render();
+    genBusy=true;addMsg='Analyzing propositions…';render();
     try{
-      let made=[];
-      if(hasAI()){
-        const r=await askGemini(`Turn these notes into 5 concise, high-yield flashcards. Return ONLY JSON array [{"front":"","back":""}]:\n${sample.slice(0,4000)}`,{json:true,bg:false,maxOut:700});
-        if(Array.isArray(r.data))made=r.data.filter(x=>x&&x.front&&x.back);
-      }
-      if(!made.length){
-        const lines=sample.split(/\r?\n|(?<=[.!?])\s+/).map(x=>x.trim()).filter(x=>x.length>22);
-        lines.slice(0,5).forEach((ln,i)=>{
-          const colon=ln.indexOf(':');
-          if(colon>3&&colon<60)made.push({front:ln.slice(0,colon).trim()+'?',back:ln.slice(colon+1).trim()});
-          else made.push({front:`${cr} (${un}) — Key point ${i+1}?`,back:ln});
+      let madeCount=0, detail='';
+      if(window.SFNoteEngine&&SFNoteEngine.generateCardsFromNote){
+        const res=await SFNoteEngine.generateCardsFromNote({
+          text:sample,program:pr,year:yr,course:cr,unit:un,maxCards:24
         });
+        madeCount=res.created.length;
+        const angles=Object.entries(res.angleCounts||{}).map(([k,n])=>`${k.replace('_',' ')}:${n}`).join(', ');
+        detail=` (${res.propositions} propositions${res.visuals?' · '+res.visuals+' visual':''}${angles?' · '+angles:''})`;
       }
-      if(!made.length)made=[{front:`${cr} (${un}) — Main concept?`,back:sample.slice(0,220)}];
-      made.forEach(item=>{
-        addCard(String(item.front).trim(),String(item.back).trim(),cr);
-        const nc=S.cards[S.cards.length-1];
-        nc.program=pr;nc.year=yr;nc.course=cr;nc.unit=un;
-      });
-      S.studyUnits=Array.isArray(S.studyUnits)?S.studyUnits:[];
-      if(!S.studyUnits.some(u=>u.program===pr&&u.year===yr&&u.course===cr&&u.unit===un)){
-        S.studyUnits.push({id:rid(),program:pr,year:yr,course:cr,unit:un});
-      }
-      save();emitCardChange({source:'note_to_cards',count:made.length,deck:cr});
+      save();emitCardChange({source:'note_to_cards',count:madeCount,deck:cr});
       if(window.SFBrain&&SFBrain.preloadDeckOptions)SFBrain.preloadDeckOptions(cr);
       ntcTextDraft='';
-      addMsg=`Created ${made.length} card${made.length===1?'':'s'} in ${pr} › ${yr} › ${cr} › ${un}.`;
-      toast(addMsg);
+      addMsg=`Created ${madeCount} card${madeCount===1?'':'s'} in ${pr} › ${yr} › ${cr} › ${un}${detail}.`;
+      toast(`Created ${madeCount} multi-angle cards`);
     }catch(x){
       addMsg='Generation failed: '+(x.message||x);
     }
@@ -8218,7 +8355,48 @@ const ACTIONS={
   show:()=>{cardShown=true;render()},
   conf:t=>{curConf=t.dataset.v;render()},
   toginterleave:()=>{interleaveMode=!interleaveMode;curCard=null;qz=null;mt=null;render()},
-  revstart:()=>{revPracticeAll=false;if(window.SFLink)SFLink.startDeckReview(deck,reviewQuery);else{reviewActive=true;reviewFs=true;cardStartedTs=Date.now();render()}},
+  revtogdeck:t=>{const k=t.dataset.dk;if(!k)return;if(selectedDeckKeys.includes(k))selectedDeckKeys=selectedDeckKeys.filter(x=>x!==k);else selectedDeckKeys.push(k);renderModal();render()},
+  revcleardecks:()=>{selectedDeckKeys=[];render()},
+  revpreviewdeck:t=>{const k=t.dataset.dk;if(!k)return;previewMode='review';previewDeckKey=k;renderModal()},
+  libpreviewdeck:t=>{const k=t.dataset.dk;if(!k)return;previewMode='library';previewDeckKey=k;renderModal()},
+  closepreview:()=>{previewDeckKey='';renderModal()},
+  openinterleave:()=>{interleaveModalOpen=true;renderModal()},
+  closeinterleave:()=>{interleaveModalOpen=false;renderModal()},
+  ilscope:t=>{interleaveScope=t.dataset.v==='specific'?'specific':'all';renderModal()},
+  iltogdeck:t=>{const k=t.dataset.dk;if(!k)return;if(interleaveDeckKeys.includes(k))interleaveDeckKeys=interleaveDeckKeys.filter(x=>x!==k);else interleaveDeckKeys.push(k);renderModal()},
+  ilstart:()=>{
+    const now=Date.now();
+    let pool=[], label=tr('interleave');
+    if(interleaveScope==='all'){
+      pool=(S.cards||[]).filter(c=>(c.due||0)<=now);
+    }else{
+      const picked=allDeckModules().filter(d=>interleaveDeckKeys.includes(d.key));
+      pool=picked.flatMap(d=>d.dueCards);
+      label=picked.length===1?`${picked[0].title} (Due)`:`Interleaved Due (${picked.length} decks)`;
+    }
+    if(!pool.length){toast('No due cards in selection');return}
+    const queued=shuf(pool.slice());
+    interleaveModalOpen=false;renderModal();
+    if(window.SFLink&&SFLink.startQueueReview)SFLink.startQueueReview(queued,label);
+  },
+  revstart:()=>{
+    const selDecks=allDeckModules().filter(d=>selectedDeckKeys.includes(d.key));
+    if(!selDecks.length){toast('Select at least one deck first');return}
+    const now=Date.now();
+    let queued=[];
+    if(selDecks.length===1){
+      const due=selDecks[0].cards.filter(c=>(c.due||0)<=now);
+      const rest=selDecks[0].cards.filter(c=>(c.due||0)>now);
+      queued=[...due,...rest];
+    }else{
+      const buckets=selDecks.map(d=>[...d.cards.filter(c=>(c.due||0)<=now),...d.cards.filter(c=>(c.due||0)>now)]);
+      const maxLen=Math.max(0,...buckets.map(b=>b.length));
+      for(let i=0;i<maxLen;i++)buckets.forEach(b=>{if(b[i])queued.push(b[i])});
+    }
+    if(!queued.length){toast('Selected deck has no cards yet');return}
+    const label=selDecks.length===1?selDecks[0].title:`${selDecks.length} Selected Decks`;
+    if(window.SFLink&&SFLink.startQueueReview)SFLink.startQueueReview(queued,label);
+  },
   revpracticeall:()=>{revPracticeAll=true;if(window.SFLink)SFLink.startDeckReview(deck,'');else{reviewActive=true;reviewFs=true;cardStartedTs=Date.now();render()}},
   revpickdeck:t=>{const d=t.dataset.d||'All';if(window.SFLink)SFLink.startDeckReview(d,'');else{deck=d;reviewActive=true;reviewFs=true;cardStartedTs=Date.now();render()}},
   revfocuscard:t=>{const c=S.cards.find(x=>x.id==t.dataset.id);if(c){focusCardId=c.id;curCard=c;reviewActive=true;reviewFs=true;cardShown=false;cardEditOpen=false;cardFb='';cardAns='';curConf='';whyNote='';cardStartedTs=Date.now();render()}},
@@ -8226,8 +8404,8 @@ const ACTIONS={
   leechreset:t=>{const c=S.cards.find(x=>x.id==t.dataset.id);if(c){c.lapses=0;c.leech=false;save();emitCardChange({id:c.id});toast('Leech status reset');render()}},
   exitfocus:()=>{focusCardId=null;reviewActive=false;reviewFs=false;cardStartedTs=0;curCard=null;cardShown=false;cardEditOpen=false;render()},
   cedit:()=>{cardEditOpen=!cardEditOpen;render()},
-  csave:()=>{if(!curCard)return;curCard.program=val('ceProg').trim()||'General';curCard.year=($('ceYear')?val('ceYear').trim():curCard.year||'Year 1')||'Year 1';curCard.course=val('ceCrs').trim()||curCard.deck||'General';curCard.unit=val('ceUnit').trim()||'Unit 1';curCard.deck=val('ceDeck').trim()||'General';const nf=val('ceFront').trim(),nb=val('ceBack').trim();if(nf)curCard.front=nf;if(nb)curCard.back=nb;curCard.aiExplain='';curCard.aiMnemonic='';curCard._aiPreloaded=0;if(window.SFBrain&&SFBrain.observeWriting)SFBrain.observeWriting(nf+' '+nb,'Card Edit');cardEditOpen=false;save();emitCardChange({id:curCard.id,deck:curCard.deck});toast('Card updated');render()},
-  examprep:t=>{const ev=S.plan.events.find(x=>x.id==t.dataset.id);if(ev){const mc=matchCardsForEvent(ev);if(mc.length){const c0=mc[0];fProg='All';fCourse=c0.course||c0.deck||'All';fUnit='All';deck='All';interleaveMode=false;reviewActive=false;reviewFs=false;focusCardId=null;curCard=null;cardShown=false;sec='study';sub='review';openNavGrp='study';render();toast('Filtered to '+fCourse)}}},
+  csave:()=>{if(!curCard)return;curCard.program=val('ceProg').trim()||'General';curCard.year=($('ceYear')?val('ceYear').trim():curCard.year||'Year 1')||'Year 1';curCard.course=val('ceCrs').trim()||curCard.deck||'General';curCard.unit=val('ceUnit').trim()||'Unit 1';curCard.deck=val('ceDeck').trim()||'General';const nf=val('ceFront').trim(),nb=val('ceBack').trim();if(nf)curCard.front=nf;if(nb)curCard.back=nb;curCard.align=(val('ceAlign')||'center')==='left'?'left':'center';curCard.aiExplain='';curCard.aiMnemonic='';curCard.aiWhyQ='';curCard._aiPreloaded=0;if(window.SFNoteEngine&&SFNoteEngine.observeUserCard)SFNoteEngine.observeUserCard(curCard,'edit');if(window.SFBrain&&SFBrain.observeWriting)SFBrain.observeWriting(nf+' '+nb,'Card Edit');cardEditOpen=false;save();emitCardChange({id:curCard.id,deck:curCard.deck});toast('Card updated');render()},
+  examprep:t=>{const ev=S.plan.events.find(x=>x.id==t.dataset.id);if(ev){const mc=matchCardsForEvent(ev);if(mc.length){const c0=mc[0];fProg='All';fCourse=c0.course||c0.deck||'All';fUnit='All';selectedDeckKeys=[...new Set(mc.map(c=>cardDeckKey(c)))];deck='All';interleaveMode=false;reviewActive=false;reviewFs=false;focusCardId=null;curCard=null;cardShown=false;sec='study';sub='review';openNavGrp='study';render();toast('Filtered to '+fCourse)}}},
   libedit:t=>{const c=S.cards.find(x=>x.id==t.dataset.id);if(c){focusCardId=c.id;reviewActive=true;reviewFs=false;cardEditOpen=true;sec='study';sub='review';openNavGrp='study';curCard=c;cardShown=false;render()}},
   rate:t=>{if(!curCard)return;bumpRev();const q=+t.dataset.q;const secSpent=cardStartedTs?(Date.now()-cardStartedTs)/1000:0;if($('whyIn'))whyNote=$('whyIn').value.trim();if(whyNote){curCard.whyNote=whyNote;if(window.SFBrain&&SFBrain.observeWriting)SFBrain.observeWriting(whyNote,'Why Recall')}rateCard(curCard,q,curConf,secSpent);const totR=Object.values(S.mind.rev||{}).reduce((a,n)=>a+(+n||0),0);if(totR>0&&totR%25===0&&window.SFBrain&&SFBrain.recordMilestone)SFBrain.recordMilestone('cards',`${totR} flashcard reviews reached`,{total:totR});save();if(window.SFBus)SFBus.emit('card:reviewed',{q,sec:secSpent});focusCardId=null;curCard=null;cardShown=false;cardFb='';cardAns='';curConf='';whyNote='';cardOptOpen=false;cardEditOpen=false;cardStartedTs=Date.now();render()},
   revclass:t=>{
@@ -8340,11 +8518,13 @@ const ACTIONS={
     c.year=yr;
     c.course=cr;
     c.unit=un;
+    c.align=(val('fAlign')||'center')==='left'?'left':'center';
     prefillProg=pr;prefillYear=yr;prefillCourse=cr;prefillUnit=un;
     S.studyUnits=Array.isArray(S.studyUnits)?S.studyUnits:[];
     if(!S.studyUnits.some(u=>u.program===pr&&u.year===yr&&u.course===cr&&u.unit===un)){
       S.studyUnits.push({id:rid(),program:pr,year:yr,course:cr,unit:un});
     }
+    if(window.SFNoteEngine&&SFNoteEngine.observeUserCard)SFNoteEngine.observeUserCard(c,'add');
     if(window.SFBrain&&SFBrain.observeWriting)SFBrain.observeWriting(f+' '+b,'Flashcard');
     save();emitCardChange({source:'add',count:1,deck:dk});
     if(window.SFBrain&&SFBrain.preloadDeckOptions)SFBrain.preloadDeckOptions(dk);
@@ -8354,7 +8534,7 @@ const ACTIONS={
     if($('f')){$('f').value='';$('f').focus()}
     if($('b'))$('b').value='';
   },
-  impcsv:()=>{const lines=val('impTxt').split(/\r?\n/).filter(Boolean);const pr=(val('progIn')||'General').trim()||'General',yr=(val('yearIn')||'Year 1').trim()||'Year 1',cr=(val('crsIn')||val('d')||'Imported').trim()||'Imported',un=(val('unitIn')||'Unit 1').trim()||'Unit 1',dk=(val('d')||cr||'Imported').trim()||'Imported';let n=0;lines.forEach(l=>{const p=l.includes('\t')?l.split('\t'):l.split(',');if(p.length>=2){addCard(p[0].trim(),p.slice(1).join(',').trim(),dk);const c=S.cards[S.cards.length-1];c.program=pr;c.year=yr;c.course=cr;c.unit=un;n++}});if(n){S.studyUnits=Array.isArray(S.studyUnits)?S.studyUnits:[];if(!S.studyUnits.some(u=>u.program===pr&&u.year===yr&&u.course===cr&&u.unit===un))S.studyUnits.push({id:rid(),program:pr,year:yr,course:cr,unit:un})}save();emitCardChange({source:'csv',count:n,deck:dk});addMsg=`Imported ${n} card${n===1?'':'s'} into ${pr} › ${yr} › ${cr} › ${un}.`;render()},
+  impcsv:()=>{const lines=val('impTxt').split(/\r?\n/).filter(Boolean);const pr=(val('progIn')||'General').trim()||'General',yr=(val('yearIn')||'Year 1').trim()||'Year 1',cr=(val('crsIn')||val('d')||'Imported').trim()||'Imported',un=(val('unitIn')||'Unit 1').trim()||'Unit 1',dk=(val('d')||cr||'Imported').trim()||'Imported';let n=0;lines.forEach(l=>{const p=l.includes('\t')?l.split('\t'):l.split(',');if(p.length>=2){addCard(p[0].trim(),p.slice(1).join(',').trim(),dk);const c=S.cards[S.cards.length-1];c.program=pr;c.year=yr;c.course=cr;c.unit=un;if(window.SFNoteEngine&&SFNoteEngine.observeUserCard)SFNoteEngine.observeUserCard(c,'csv');n++}});if(n){S.studyUnits=Array.isArray(S.studyUnits)?S.studyUnits:[];if(!S.studyUnits.some(u=>u.program===pr&&u.year===yr&&u.course===cr&&u.unit===un))S.studyUnits.push({id:rid(),program:pr,year:yr,course:cr,unit:un})}save();emitCardChange({source:'csv',count:n,deck:dk});addMsg=`Imported ${n} card${n===1?'':'s'} into ${pr} › ${yr} › ${cr} › ${un}.`;render()},
   gen:async()=>{if(!hasAI())return;const p=val('p').trim();if(!p)return;const pr=(val('progIn')||'General').trim()||'General',yr=(val('yearIn')||'Year 1').trim()||'Year 1',cr=(val('crsIn')||val('d')||'AI Generated').trim()||'AI Generated',un=(val('unitIn')||'Unit 1').trim()||'Unit 1',dk=(val('d')||cr||'AI Generated').trim()||'AI Generated';genBusy=true;render();try{const r=await askGemini(`Turn into 5 flashcards. Return ONLY JSON array [{"front":"","back":""}]:\n${p.slice(0,4000)}`,{json:true,bg:false,maxOut:700});if(Array.isArray(r.data)){r.data.forEach(c=>{addCard(c.front,c.back,dk);const nc=S.cards[S.cards.length-1];nc.program=pr;nc.year=yr;nc.course=cr;nc.unit=un});save();emitCardChange({source:'ai',count:r.data.length,deck:dk});addMsg=`Generated ${r.data.length} cards into ${dk}.`}}catch(x){addMsg='Generation failed: '+x.message}genBusy=false;render()},
   nadd:()=>{const ti=val('nt').trim();if(!ti)return;const body=val('noteBody').trim();S.docs.push({id:rid(),title:ti,url:val('nu').trim(),body});if(window.SFBrain&&SFBrain.observeWriting)SFBrain.observeWriting(ti+' '+body,'Note');save();toast('Note saved to Library');render()},
   notetoreader:async()=>{
@@ -8861,8 +9041,10 @@ async function runSpeakCheck(mode){
 document.addEventListener('click',async e=>{
   const t=e.target.closest('[data-a]');if(!t||t.disabled)return;
   const a=t.dataset.a,an=$('ans');if(an)cardAns=an.value;
+  if(t.dataset.closepv)previewDeckKey='';
   const fn=ACTIONS[a];
   if(fn)await fn(t,e);
+  if(previewDeckKey||interleaveModalOpen)renderModal();
 });
 
 // Word Hunt fluid pointer swipe
@@ -8889,10 +9071,10 @@ document.addEventListener('keydown',e=>{
     e.preventDefault();ACTIONS.labsubmit();return;
   }
   if(sec==='read'&&cd&&typeof touchReaderActivity==='function')touchReaderActivity();
-  if(sec==='study'&&(sub==='library'||sub==='lib')&&e.target.id==='f'&&(e.metaKey||e.ctrlKey)&&e.shiftKey&&(e.key==='c'||e.key==='C')){
+  if((sec==='settings'&&settingsTab==='import')&&e.target.id==='f'&&(e.metaKey||e.ctrlKey)&&e.shiftKey&&(e.key==='c'||e.key==='C')){
     e.preventDefault();ACTIONS.clozewrap();return;
   }
-  if(sec==='study'&&(sub==='library'||sub==='lib')&&(e.target.id==='f'||e.target.id==='b')&&(e.metaKey||e.ctrlKey)&&e.key==='Enter'){
+  if((sec==='settings'&&settingsTab==='import')&&(e.target.id==='f'||e.target.id==='b')&&(e.metaKey||e.ctrlKey)&&e.key==='Enter'){
     e.preventDefault();ACTIONS.add();return;
   }
   if(e.code=='Space'&&sec=='mind'&&sub=='eye'&&eyeRunning&&eyeMode=='peripheral'){e.preventDefault();if(performance.now()<=eyeFlashUntil&&!eyeFlashHit){eyeHits++;eyeFlashHit=true;eyeFlashUntil=0}return}
@@ -9091,7 +9273,37 @@ document.addEventListener('change',async e=>{
   else if(id=='rj'){recordPagePace(cd,cd.pos);stopTTS();cd.pos=+e.target.value-1;save();render()}
   else if(e.target.dataset.k){const k=e.target.dataset.k;S.rd[k]=e.target.type=='range'?+e.target.value:e.target.value;save();render()}
   else if(e.target.dataset.hfilt){const hf=e.target.dataset.hfilt;if(hf=='prog'){fProg=e.target.value;fYear='All';fCourse='All';fUnit='All'}else if(hf=='year'){fYear=e.target.value;fCourse='All';fUnit='All'}else if(hf=='course'){fCourse=e.target.value;fUnit='All'}else fUnit=e.target.value;interleaveMode=false;curCard=null;qz=null;mt=null;render()}
-  else if(e.target.dataset.revfilt){const rf=e.target.dataset.revfilt;if(rf=='prog'){fProg=e.target.value;fYear='All';fCourse='All';fUnit='All'}else if(rf=='year'){fYear=e.target.value;fCourse='All';fUnit='All'}else if(rf=='course'){fCourse=e.target.value;fUnit='All'}else fUnit=e.target.value;revScopeChosen=(fProg!=='All'||fYear!=='All'||fCourse!=='All'||fUnit!=='All');revPracticeAll=false;interleaveMode=false;deck='All';curCard=null;qz=null;mt=null;render()}
+  else if(e.target.dataset.revfilt){
+    const rf=e.target.dataset.revfilt;
+    if(rf=='prog'){fProg=e.target.value;fYear='All';fCourse='All';fUnit='All'}
+    else if(rf=='year'){fYear=e.target.value;fCourse='All';fUnit='All'}
+    else if(rf=='course'){fCourse=e.target.value;fUnit='All'}
+    else{
+      const chosen=e.target.value;
+      if(chosen&&chosen!=='All'){
+        const matches=allDeckModules().filter(d=>(fProg==='All'||d.program===fProg)&&(fYear==='All'||d.year===fYear)&&(fCourse==='All'||d.course===fCourse)&&d.unit===chosen);
+        matches.forEach(d=>{if(!selectedDeckKeys.includes(d.key))selectedDeckKeys.push(d.key)});
+      }
+      fUnit='All';
+    }
+    revScopeChosen=selectedDeckKeys.length>0||(fProg!=='All'||fYear!=='All'||fCourse!=='All');
+    revPracticeAll=false;interleaveMode=false;deck='All';curCard=null;qz=null;mt=null;render();
+  }
+  else if(e.target.dataset.libfilt){
+    const lf=e.target.dataset.libfilt;
+    if(lf=='prog'){fProg=e.target.value;fYear='All';fCourse='All';fUnit='All'}
+    else if(lf=='year'){fYear=e.target.value;fCourse='All';fUnit='All'}
+    else if(lf=='course'){fCourse=e.target.value;fUnit='All'}
+    else{
+      const chosen=e.target.value;
+      if(chosen&&chosen!=='All'){
+        const d=libraryDecks().find(x=>x.unit===chosen&&(fProg==='All'||x.program===fProg)&&(fYear==='All'||x.year===fYear)&&(fCourse==='All'||x.course===fCourse));
+        if(d){previewMode='library';previewDeckKey=d.key;renderModal()}
+      }
+      fUnit='All';
+    }
+    render();
+  }
   else if(e.target.dataset.a=='deck'){deck=e.target.value;curCard=null;qz=null;mt=null;render()}
   else if(e.target.dataset.layer&&t3.layers[e.target.dataset.layer]){anatLayerVis[e.target.dataset.layer]=e.target.checked;t3.layers[e.target.dataset.layer].visible=e.target.checked}
   else if(e.target.dataset.clip!=null&&t3.clips[+e.target.dataset.clip])t3.clips[+e.target.dataset.clip].constant=+e.target.value;
@@ -9209,6 +9421,8 @@ window.SFHub={
   stk,
   surl,
   gpw,
+  driveSort:()=>h().driveSortNotes!==false,
+  merge:(a,b)=>merge(a,b),
   status:()=>sm||(window.SFBrain?SFBrain.getStatus():'')
 };
 
@@ -9324,7 +9538,7 @@ document.addEventListener('click',async e=>{
   else if(a=='stg')stg();
   else if(a=='sga'){S.plan.goals.push({id:rid(),title:H.sg,cat:'Personal',date:addDays(d,30),prog:0});H.sg='';save();if(window.SFBus)SFBus.emit('goal:updated',{});render()}
   else if(a=='cptok'){const x=$('hStk');x.select();x.setSelectionRange(0,99999);try{navigator.clipboard.writeText(x.value)}catch(_){}try{document.execCommand('copy')}catch(_){}t.textContent='Copied ✓';toast('Secret token copied')}
-  else if(a=='sync'){H.roll=Math.min(11,Math.max(0,+val('hRoll')||0));localStorage.setItem('sf-surl',val('hUrl').trim());localStorage.setItem('sf-stok',val('hStk').trim());localStorage.setItem('sf-gpw',val('hGpw'));save();sync(1)}
+  else if(a=='sync'){H.roll=Math.min(11,Math.max(0,+val('hRoll')||0));if($('hDriveSort'))H.driveSortNotes=!!$('hDriveSort').checked;localStorage.setItem('sf-surl',val('hUrl').trim());localStorage.setItem('sf-stok',val('hStk').trim());localStorage.setItem('sf-gpw',val('hGpw'));save();sync(1)}
 });
 
 function merge(a,b){
@@ -9404,15 +9618,44 @@ function merge(a,b){
   return m;
 }
 
-async function rl(put,digest){
+async function rl(put,digest,driveNotes){
   const payload={k:stk(),dev:(window.SFSecurity&&SFSecurity.getDeviceId)?SFSecurity.getDeviceId():''};
   if(put)payload.put=put;
   if(digest)payload.digest=digest;
+  if(Array.isArray(driveNotes)&&driveNotes.length)payload.driveNotes=driveNotes;
   const r=await fetch(surl(),{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(payload)});
   const j=await r.json();
   if(window.SFSecurity&&SFSecurity.applyRemoteSyncSecurityFlags)SFSecurity.applyRemoteSyncSecurityFlags(j);
   if(j.err)throw new Error(j.err);
   return j;
+}
+
+async function buildDriveSyncPayload(){
+  if(h().driveSortNotes===false||typeof buildDriveLibraryPlan!=='function')return [];
+  const plan=buildDriveLibraryPlan();
+  const sigs=h().driveNoteSigs=h().driveNoteSigs||{};
+  const out=[];
+  let contentSent=0;
+  for(let i=0;i<plan.items.length;i++){
+    const it=plan.items[i];
+    const sig=`${it.pathStr}|${it.title}|${it.ext}|${it.n}`;
+    if(sigs[it.id]===sig)continue;
+    let content='';
+    const prevSig=sigs[it.id]||'';
+    const prevTail=prevSig?prevSig.split('|').slice(1).join('|'):'';
+    const curTail=`${it.title}|${it.ext}|${it.n}`;
+    const moveOnly=!!(prevSig&&prevTail===curTail);
+    if(!moveOnly&&contentSent<8){
+      if(it.kind==='doc')content=String(it.body||'').slice(0,25000);
+      else if(typeof tget==='function'){
+        const pgs=await tget(it.id);
+        if(Array.isArray(pgs))content=pgs.join('\n\n--- Page ---\n\n').slice(0,25000);
+      }
+      contentSent++;
+    }
+    out.push({id:it.id,title:it.title,ext:it.ext,path:it.path,moveOnly,content,sig});
+  }
+  return out;
 }
 
 async function sync(manual){
@@ -9429,8 +9672,14 @@ async function sync(manual){
       try{localStorage.setItem(K,buildCompactLsPayload())}catch(_){}
     }
     if(res.brief){SFBrain.applyBrief(res.brief);dirty=1;if(pend&&h().pass[ld()]){pend=false;setTimeout(()=>passage(),300)}}
-    await rl(await encryptBackup(JSON.stringify(S),gpw()),SFBrain.buildDigest());
-    lastSync=S.t;sm='Synced '+new Date().toLocaleTimeString();
+    const dNotes=await buildDriveSyncPayload();
+    const putRes=await rl(await encryptBackup(JSON.stringify(S),gpw()),SFBrain.buildDigest(),dNotes);
+    if(dNotes.length&&putRes&&!putRes.err){
+      const sigs=h().driveNoteSigs=h().driveNoteSigs||{};
+      dNotes.forEach(n=>{sigs[n.id]=n.sig});
+      save();
+    }
+    lastSync=S.t;sm='Synced '+new Date().toLocaleTimeString()+(putRes&&putRes.driveSynced?` · Drive: ${putRes.driveSynced}`:'');
   }catch(e){lastSync=S.t;sm='Sync failed ('+(e.message||e)+')'}
   busy=0;
   if(manual)render();
@@ -9566,7 +9815,7 @@ if(surl()&&gpw())setTimeout(sync,2500);
       {group:'Quick Capture',label:'+ Quick Capture: Matrix Task',hint:'⌘⇧F',run:()=>openQC('matrix')},
       {group:'Quick Capture',label:'+ Quick Capture: Flashcard',hint:'⌘⇧F',run:()=>openQC('card')},
       {group:'Quick Capture',label:'+ Quick Capture: Journal Note',hint:'⌘⇧F',run:()=>openQC('journal')},
-      {group:'Library',label:'Library: Add Card',hint:'Library',run:()=>{noteToCardsOpen=true;newCardOpen=true;setRoute('study','library')}},
+      {group:'Settings',label:'Settings → Import: Add Card',hint:'Add Card',run:()=>{settingsTab='import';setRoute('settings','');setTimeout(()=>{const el=$('f');if(el)el.focus()},20)}},
       {group:'Study',label:'Study → Library',hint:'Browse',run:()=>setRoute('study','library')},
       {group:'Settings',label:'Settings → Import',hint:'Import',run:()=>{settingsTab='import';setRoute('settings','')}},
       {group:'Study',label:'Study → Notes Reader',hint:'Notes',run:()=>setRoute('study','notes')},
@@ -9609,6 +9858,7 @@ if(surl()&&gpw())setTimeout(sync,2500);
     [
       ['app','General & App'],
       ['import','Import'],
+      ['classes','Classes'],
       ['ai','AI & Voice (Ollama / Gemini)'],
       ['sync','Sync & Backup'],
       ['brain','Adaptive Brain Policy'],
@@ -9629,7 +9879,7 @@ if(surl()&&gpw())setTimeout(sync,2500);
         group:'Study Decks',
         label:`Deck: ${dn}`,
         hint:'Lobby',
-        run:()=>{fProg='All';fYear='All';fCourse='All';fUnit='All';deck=dn;revScopeChosen=true;interleaveMode=false;reviewActive=false;reviewFs=false;focusCardId=null;curCard=null;cardShown=false;setRoute('study','review')}
+        run:()=>{fProg='All';fYear='All';fCourse='All';fUnit='All';deck=dn;selectedDeckKeys=allDeckModules().filter(d=>d.cards.some(c=>c.deck===dn)).map(d=>d.key);revScopeChosen=true;interleaveMode=false;reviewActive=false;reviewFs=false;focusCardId=null;curCard=null;cardShown=false;setRoute('study','review')}
       });
     });
     const courseNames=[...new Set((S.cards||[]).map(c=>c.course).filter(c=>c&&!deckNames.includes(c)))];
@@ -9638,7 +9888,7 @@ if(surl()&&gpw())setTimeout(sync,2500);
         group:'Study Courses',
         label:`Class: ${cn}`,
         hint:'Review',
-        run:()=>{fProg='All';fYear='All';fCourse=cn;fUnit='All';deck='All';revScopeChosen=true;interleaveMode=false;focusCardId=null;curCard=null;cardShown=false;setRoute('study','review')}
+        run:()=>{fProg='All';fYear='All';fCourse=cn;fUnit='All';deck='All';selectedDeckKeys=allDeckModules().filter(d=>d.course===cn).map(d=>d.key);revScopeChosen=true;interleaveMode=false;focusCardId=null;curCard=null;cardShown=false;setRoute('study','review')}
       });
     });
 
@@ -9895,6 +10145,14 @@ if(surl()&&gpw())setTimeout(sync,2500);
     if(qcOpen){
       if(e.key==='Escape'){e.preventDefault();closeQC();return}
       if((e.metaKey||e.ctrlKey)&&e.key==='Enter'){e.preventDefault();saveQC();return}
+      return;
+    }
+    if(previewDeckKey){
+      if(e.key==='Escape'){e.preventDefault();previewDeckKey='';renderModal();return}
+      return;
+    }
+    if(interleaveModalOpen){
+      if(e.key==='Escape'){e.preventDefault();interleaveModalOpen=false;renderModal();return}
       return;
     }
     // Skip study shortcuts when typing, holding modifiers, locked, or in modal
@@ -12203,6 +12461,33 @@ window.SFLink = (() => {
     return doc;
   }
 
+  function startQueueReview(cardsList, label = 'Flashcard Review') {
+    const list = (cardsList || []).filter(Boolean);
+    if (!list.length) {
+      toast('Select a deck with cards first');
+      return;
+    }
+    focusCardId = null;
+    curCard = null;
+    cardShown = false;
+    cardFb = '';
+    cardAns = '';
+    curConf = '';
+    whyNote = '';
+    cardOptOpen = false;
+    cardEditOpen = false;
+    if (window.SFBrain && SFBrain.preloadDeckOptions) SFBrain.preloadDeckOptions(label);
+    openGoalGate('Study', label, (goal, min) => {
+      reviewQueue = list.map(c => c.id);
+      reviewActive = true;
+      reviewFs = true;
+      studyPregameDone = true;
+      cardStartedTs = Date.now();
+      activeSession = { kind: 'Study', title: label, goal, targetMin: min, t0: Date.now() };
+      render();
+    });
+  }
+
   function startDeckReview(targetDeck = 'All', queryFilter = '') {
     deck = targetDeck || 'All';
     if (queryFilter !== undefined) reviewQuery = queryFilter;
@@ -12218,6 +12503,9 @@ window.SFLink = (() => {
     if (window.SFBrain && SFBrain.preloadDeckOptions) SFBrain.preloadDeckOptions(deck);
     const label = deck === 'All' ? (reviewQuery ? `Search: ${reviewQuery}` : 'Flashcard Review') : deck;
     openGoalGate('Study', label, (goal, min) => {
+      const pool = (S.cards || []).filter(c => targetDeck === 'All' || c.deck === targetDeck || c.course === targetDeck);
+      const duePool = pool.filter(c => (c.due || 0) <= Date.now());
+      reviewQueue = (duePool.length ? duePool : pool).map(c => c.id);
       reviewActive = true;
       reviewFs = true;
       studyPregameDone = true;
@@ -12228,10 +12516,11 @@ window.SFLink = (() => {
   }
 
   function finishDeckReview() {
-    const label = deck === 'All' ? 'Flashcard Review' : deck;
+    const label = (activeSession && activeSession.title) || (deck === 'All' ? 'Flashcard Review' : deck);
     activeSession = activeSession || { kind: 'Study', title: label, t0: Date.now() - 60000 };
     reviewActive = false;
     reviewFs = false;
+    reviewQueue = [];
     cardStartedTs = 0;
     focusCardId = null;
     cardOptOpen = false;
@@ -12255,6 +12544,7 @@ window.SFLink = (() => {
   return {
     openDocInReader,
     importFileToReader,
+    startQueueReview,
     startDeckReview,
     finishDeckReview
   };
@@ -12378,13 +12668,26 @@ window.SFSimulator = (() => {
     let tempOk = 0;
     let tempTried = 0;
     let recCuts = 0, recInvest = 0, recPapers = 0;
-    let compactBytes = 0;
+    let compactBytes = 0, fullJsonBytes = 0, quotaPct = '0.0', estCardCeiling = 0;
     let maxPointers = 0;
     let milestonesCount = 0;
     let milestoneKinds = 0;
     let remTotal = 0, remDone = 0;
     let totalCards = 0, journals = 0, calEvents = 0, goals = 0, notes = 0, finalNetWorth = 0, pointersKept = 0;
-    let roadmapOk = 0, autoFundCycles = 0, autoFundEq = 0, autoFundOrders = 0, qaMatrixOk = false;
+    let roadmapOk = 0, autoFundCycles = 0, autoFundEq = 0, qaMatrixOk = false;
+    let notesParsed = 0, propositionsParsed = 0, engineCardsGen = 0, driveFolders = 0, driveNotes = 0;
+    let msParse = 0, msCards = 0, msProblems = 0, msDrive = 0, msMerge = 0, msSerialize = 0;
+    let maxReviewTickMs = 0;
+    const bottlenecks = [];
+
+    const fictionalCorpus = (idx, pr, cr, un) => [
+      `# ${cr} — ${un}`,
+      `If preload increases during ${un} (#${idx}), cardiac output rises according to Frank-Starling mechanics. Unless myocardial compliance fails, stroke volume expands proportionally.`,
+      `Before activating beta-1 adrenergic signaling in ${cr}, sympathetic norepinephrine must bind Gs-coupled receptors. After receptor activation, cAMP rises and calcium influx accelerates contractility.`,
+      `Figure ${idx}: Receptor -> Gs Protein -> Adenylyl Cyclase -> cAMP -> PKA -> Contraction`,
+      `When renal perfusion drops without autoregulatory compensation, renin release triggers angiotensin II conversion leading to vasoconstriction and aldosterone retention.`,
+      `Connection note: ${cr} directly links receptor kinetics to hemodynamic resistance and clinical pharmacology monitoring.`
+    ].join('\n');
 
     // Isolated clone assigned to global S strictly during synchronous sim (zero save(), zero API calls)
     const simS = JSON.parse(origSnap);
@@ -12401,6 +12704,10 @@ window.SFSimulator = (() => {
       const colorHexes = ['#145343', '#be123c', '#b45309', '#1d4ed8', '#6d28d9', '#475569'];
       const milestoneKindsPool = ['cards_streak', 'clinical_osce', 'reading_trophy', 'math_breakthrough', 'journal_depth', 'finance_milestone', 'research_note', 'focus_block'];
       const noteExts = ['PDF', 'PPTX', 'DOCX', 'TXT'];
+      const programsPool = ['BScN', 'MD', 'BEng', 'BSc'];
+      const yearsPool = ['Year 1', 'Year 2', 'Year 3', 'Year 4'];
+      const coursesPool = ['Pharmacology', 'Hemodynamics', 'Biochemistry', 'Fluid Dynamics'];
+      const unitsPool = ['Unit 1', 'Unit 2', 'Unit 3', 'Unit 4'];
 
       // Seed baseline finance & holding for 120-month compounding
       S.finance = {
@@ -12422,6 +12729,47 @@ window.SFSimulator = (() => {
       S.problems.qaDb = [
         { id: 'pqa_sim', ts: Date.now(), d: baseDay, track: 'code', label: 'Code Sandbox', unit: 'Backend, REST APIs & Rate Limiting (roadmap.sh)', prompt: 'allowTokenBucket', q: 'Why clamp tokens at capacity?', a: 'Prevents unbounded burst accumulation across idle periods.' }
       ];
+
+      // Seed heavy fictional multi-domain note corpus & parse through native SFNoteEngine
+      const tp0 = performance.now();
+      for (let ni = 0; ni < 320; ni++) {
+        const pr = programsPool[ni % programsPool.length];
+        const yr = yearsPool[Math.floor(ni / 4) % yearsPool.length];
+        const cr = coursesPool[Math.floor(ni / 2) % coursesPool.length];
+        const un = unitsPool[ni % unitsPool.length];
+        const noteText = fictionalCorpus(ni + 1, pr, cr, un);
+        S.lib.push({
+          id: 'simn_' + ni,
+          title: `${cr} ${un} Lecture ${ni + 1}`,
+          n: 12,
+          pos: 11,
+          hl: [],
+          isPdf: false,
+          ext: noteExts[ni % noteExts.length],
+          wpm: 225,
+          program: pr,
+          year: yr,
+          course: cr,
+          unit: un
+        });
+        notesParsed++;
+        if (window.SFNoteEngine && SFNoteEngine.generateFromText) {
+          const gen = SFNoteEngine.generateFromText(noteText, { course: cr, unit: un, maxCards: 8 });
+          propositionsParsed += gen.propositions;
+          gen.cards.forEach(gc => {
+            if (S.cards.length < 2450) {
+              addCard(gc.front, gc.back, cr);
+              const nc = S.cards[S.cards.length - 1];
+              nc.program = pr; nc.year = yr; nc.course = cr; nc.unit = un;
+              nc.genAngle = gc.angle; nc.align = gc.align;
+              nc.due = new Date(baseDay + 'T12:00:00').getTime();
+              if (ni < 40) SFNoteEngine.observeUserCard(nc, 'sim');
+              engineCardsGen++;
+            }
+          });
+        }
+      }
+      msParse = performance.now() - tp0;
 
       // Verify roadmap.sh coding units all generate valid runnable tests
       const rmUnits = [
@@ -12474,36 +12822,31 @@ window.SFSimulator = (() => {
         }
         S.hub.last = curDate;
 
-        // 2. Anki Flashcard review with silent latency tracking (cap daily batch for speed & realism)
+        // 2. Anki Flashcard review with silent latency tracking (higher batch across 2,400+ card pool)
+        const tr0 = performance.now();
         let dailyRev = 0;
-        for (let i = 0; i < S.cards.length && dailyRev < 12; i++) {
-          const c = S.cards[i];
+        const cardCount = S.cards.length;
+        const scanStart = cardCount ? (d * 17) % cardCount : 0;
+        for (let step = 0; step < Math.min(cardCount, 40) && dailyRev < 10; step++) {
+          const c = S.cards[(scanStart + step) % cardCount];
           if ((c.due || 0) <= simNowMs) {
             const qRoll = rng();
             const q = qRoll < 0.08 ? 0 : qRoll < 0.25 ? 1 : qRoll < 0.80 ? 2 : 3;
             const sec = 2 + rng() * 16;
             const conf = q >= 2 ? 'high' : q === 1 ? 'med' : 'low';
-            // Advance card scheduling using real rateCard logic
             rateCard(c, q, conf, sec);
-            // Keep due aligned relative to simulated day instead of real wall clock
             c.due = simNowMs + Math.max(1, c.int || 1) * 864e5;
             dailyRev++;
             cardReviews++;
           }
         }
+        const tickMs = performance.now() - tr0;
+        msCards += tickMs;
+        if (tickMs > maxReviewTickMs) maxReviewTickMs = tickMs;
         S.mind.rev[curDate] = dailyRev;
 
-        // Add a fresh card every 10 days (up to 380 cards so library models rich 10-yr study)
-        if (d % 10 === 0 && S.cards.length < 380) {
-          const courseListNames = ['Cardiology & Hemodynamics', 'Clinical Pharmacology', 'Organic & Buffer Chemistry', 'Aerospace & Structural Engineering', 'Multivariable & Differential Math'];
-          const cn = courseListNames[d % courseListNames.length];
-          addCard(`Day ${d} concept review #${d}`, `Verified synthesis for ${cn} on ${curDate}.`, cn);
-          const nc = S.cards[S.cards.length - 1];
-          nc.course = cn; nc.program = 'Longitudinal'; nc.unit = `Year ${Math.floor(d / 365) + 1}`;
-          nc.due = simNowMs;
-        }
-
         // 3. Adaptive Problems across all 6 tracks + Saved Concepts + 7d decay
+        const tp1 = performance.now();
         const tk = tracks[d % tracks.length];
         const meta = window.SFProblemsCatalog && SFProblemsCatalog.KHAN_TRACKS[tk];
         if (meta && window.SFProblemsCatalog) {
@@ -12535,11 +12878,12 @@ window.SFSimulator = (() => {
           SFBrain.decayMatrixPointers(curDate);
         }
         if (S.problems.matrixPointers.length > maxPointers) maxPointers = S.problems.matrixPointers.length;
+        msProblems += performance.now() - tp1;
 
-        // 4. Journal, Pinned Reminders, Goals & Unlimited Dynamic Milestones
-        if (d % 3 === 0) {
+        // 4. Heavy Journal (every 1.5 days -> ~2,433 entries), Reminders, Goals & Milestones
+        if (d % 3 === 0 || d % 5 === 0) {
           const remPhrase = d % 12 === 0 ? `remember to review ${tk} concepts tomorrow` : '';
-          const txt = `Day ${d} reflection: steady progress in study and life. ${remPhrase}`;
+          const txt = `Day ${d} reflection: steady progress in ${tk} study and clinical work. ${remPhrase}`;
           S.mind.journal.push({ id: 'j_' + d, d: curDate, txt });
           if (remPhrase && window.SFBrain && SFBrain.extractRemindersFromText) {
             SFBrain.extractRemindersFromText(txt, 'Journal');
@@ -12554,42 +12898,34 @@ window.SFSimulator = (() => {
           const kind = milestoneKindsPool[(d / 14) % milestoneKindsPool.length];
           SFBrain.recordMilestone(kind, `${kind} checkpoint day ${d}`, { day: d, d: curDate });
         }
-        // Complete due reminders cleanly
         if (d % 15 === 0) {
           (S.mind.reminders || []).forEach(r => { if (!r.done && r.dueDate <= curDate) r.done = true; });
         }
 
-        // 5. Calendar events (color-coded + normalized times)
-        if (d % 7 === 0) {
-          const rawT = timeSamples[(d / 7) % timeSamples.length];
+        // 5. Dense Calendar events (~1,825 events)
+        if (d % 2 === 0) {
+          const rawT = timeSamples[(d / 2) % timeSamples.length];
           const normT = typeof normalizeTimeHHMM === 'function' ? normalizeTimeHHMM(rawT) : '09:00';
-          S.plan.events.push({ id: 'ev_' + d, date: curDate, title: `Session ${d}`, cat: 'Personal', time: normT, color: colorHexes[(d / 7) % colorHexes.length] });
+          S.plan.events.push({ id: 'ev_' + d, date: curDate, title: `Session ${d}`, cat: 'Personal', time: normT, color: colorHexes[(d / 2) % colorHexes.length] });
         }
 
-        // 6. Notes Reader imports (every 45 days)
-        if (d % 45 === 0) {
-          S.lib.push({ id: 'n_' + d, title: `Lecture Notes #${d}`, n: 12, pos: 11, hl: [], isPdf: false, ext: noteExts[(d / 45) % noteExts.length], wpm: 225 });
-        }
-
-        // 7. Books & Trophy Case completions (every 60 days = ~60 books over 10 yrs)
+        // 6. Books & Labs
         if (d % 60 === 0) {
           booksDone++;
           S.books.push({ id: 'bk_' + d, title: `Book #${booksDone}`, author: 'Author', pages: 260, page: 260, log: [{ d: curDate, p: 260, m: 420 }], st: 'done', fin: curDate, rt: 4 + (booksDone % 2) });
         }
-
-        // 8. Labs / Blind OSCEs (every 28 days)
         if (d % 28 === 0) {
           labsDone++;
           S.sessions.push({ d: curDate, kind: 'Lab', title: `OSCE Case #${labsDone}`, min: 15 });
         }
 
-        // 9. Focus timer + Mind words
+        // 7. Focus timer + Mind words
         S.mind.focus[curDate] = 25 + Math.floor(rng() * 50);
         if (d % 30 === 0) {
           S.words.push({ id: 'w_' + d, word: `lexicon${d}`, lang: d % 60 === 0 ? 'fr' : 'en', src: 'Word of the Day', r: 80, w: 78, c: 82, lvl: 3, ease: 2.5, int: 6, reps: 3, due: simNowMs + 864e5, misses: 0 });
         }
 
-        // 10. Monthly Finance rollup (120 months)
+        // 8. Monthly Finance rollup (120 months)
         const ym = curDate.slice(0, 7);
         if (ym !== curMonth) {
           curMonth = ym;
@@ -12618,12 +12954,29 @@ window.SFSimulator = (() => {
       }
       if (window.SFAutoFund && SFAutoFund.sleeveEquity) {
         autoFundEq = SFAutoFund.sleeveEquity();
-        autoFundOrders = ((S.finance && S.finance.autoFund && S.finance.autoFund.orderHistory) || []).length;
       }
       if (window.SFBrain && SFBrain.computeSignals) {
         const sigCheck = SFBrain.computeSignals();
         qaMatrixOk = (sigCheck.probQaCount >= 1 && Array.isArray(sigCheck.probQaRecent) && sigCheck.probQaRecent.length >= 1);
       }
+
+      // Profile Google Drive folder planning across all 320+ Library notes
+      const td0 = performance.now();
+      if (typeof buildDriveLibraryPlan === 'function') {
+        const dPlan = buildDriveLibraryPlan();
+        driveFolders = dPlan.folders.length;
+        driveNotes = dPlan.items.length;
+      }
+      msDrive = performance.now() - td0;
+
+      // Profile two-device state merge()
+      const tm0 = performance.now();
+      if (window.SFHub && SFHub.merge) {
+        const twin = JSON.parse(JSON.stringify(S));
+        twin.t = (S.t || 0) + 1;
+        SFHub.merge(S, twin);
+      }
+      msMerge = performance.now() - tm0;
 
       // Evaluate Finance Research & Recommendations after 120 months
       const rec = (window.SFResearch && SFResearch.getRecommendations) ? SFResearch.getRecommendations(S.finance) : { cuts: [], invest: [], papers: [] };
@@ -12632,8 +12985,17 @@ window.SFSimulator = (() => {
       recPapers = (rec.papers || []).length;
 
       // Capture final simulated metrics & storage footprint
+      const ts0 = performance.now();
       checkFiniteState(S, errors);
+      fullJsonBytes = JSON.stringify(S).length;
       compactBytes = buildCompactLsPayload().length;
+      msSerialize = performance.now() - ts0;
+
+      const limitBytes = 5 * 1024 * 1024;
+      quotaPct = ((compactBytes / limitBytes) * 100).toFixed(1);
+      const bytesPerCard = S.cards.length ? Math.max(180, compactBytes / S.cards.length) : 500;
+      estCardCeiling = Math.round((limitBytes * 0.85) / bytesPerCard);
+
       const mc = (window.SFBrain && SFBrain.milestoneCounts) ? SFBrain.milestoneCounts() : { total: 0, byKind: {} };
       milestonesCount = mc.total;
       milestoneKinds = Object.keys(mc.byKind || {}).length;
@@ -12646,6 +13008,16 @@ window.SFSimulator = (() => {
       notes = S.lib.length;
       finalNetWorth = S.finance.cash + S.finance.savingsSaved + S.finance.invested;
       pointersKept = S.problems.matrixPointers.length;
+
+      // Rank potential bottlenecks
+      if (compactBytes > limitBytes * 0.5) bottlenecks.push({ sev: 'HIGH', area: 'localStorage Quota', detail: `${(compactBytes / 1024).toFixed(0)} KB (${quotaPct}% of 5 MB). Offload older cards/events to IndexedDB.` });
+      else if (compactBytes > limitBytes * 0.25) bottlenecks.push({ sev: 'MED', area: 'localStorage Growth', detail: `${(compactBytes / 1024).toFixed(0)} KB (${quotaPct}% of 5 MB) at ${totalCards} cards.` });
+      if (msMerge > 150) bottlenecks.push({ sev: 'HIGH', area: 'Cloud Sync merge()', detail: `${msMerge.toFixed(0)} ms deep-clone merge on ${totalCards} cards & ${journals} journals.` });
+      else if (msMerge > 40) bottlenecks.push({ sev: 'MED', area: 'Cloud Sync merge()', detail: `${msMerge.toFixed(0)} ms per sync merge; consider incremental diff sync.` });
+      if (msParse > 250) bottlenecks.push({ sev: 'MED', area: 'Note-to-Cards Parser', detail: `${msParse.toFixed(0)} ms for ${notesParsed} notes (${(msParse / Math.max(1, notesParsed)).toFixed(2)} ms/note).` });
+      if (msSerialize > 40) bottlenecks.push({ sev: 'MED', area: 'JSON Serialization', detail: `${msSerialize.toFixed(0)} ms per full save snapshot (${(fullJsonBytes / 1024).toFixed(0)} KB).` });
+      if (maxReviewTickMs > 8) bottlenecks.push({ sev: 'LOW', area: 'Card Scheduler Peak', detail: `Peak daily scan ${maxReviewTickMs.toFixed(2)} ms across ${totalCards} cards.` });
+      if (!bottlenecks.length) bottlenecks.push({ sev: 'OK', area: 'All Subsystems', detail: `No bottlenecks detected at ${totalCards} cards & ${notesParsed} notes.` });
     } catch (err) {
       errors.push(err && err.message ? err.message : String(err));
     } finally {
@@ -12653,9 +13025,20 @@ window.SFSimulator = (() => {
       S = JSON.parse(origSnap);
     }
 
+    const totalMs = Math.max(1, performance.now() - t0);
+    const stageTimings = [
+      { name: 'Notes-to-Cards Parser', ms: msParse, pct: Math.round((msParse / totalMs) * 100), rate: `${notesParsed} notes` },
+      { name: 'Card Review Scheduler', ms: msCards, pct: Math.round((msCards / totalMs) * 100), rate: `${cardReviews} rev` },
+      { name: 'Adaptive Problems', ms: msProblems, pct: Math.round((msProblems / totalMs) * 100), rate: `${problemsSolved} solved` },
+      { name: 'Google Drive Sort Plan', ms: msDrive, pct: Math.round((msDrive / totalMs) * 100), rate: `${driveFolders} folders` },
+      { name: 'Two-Device merge()', ms: msMerge, pct: Math.round((msMerge / totalMs) * 100), rate: `${totalCards} cards` },
+      { name: 'Serialize & Check', ms: msSerialize, pct: Math.round((msSerialize / totalMs) * 100), rate: `${(fullJsonBytes / 1024).toFixed(0)} KB` }
+    ].sort((a, b) => b.ms - a.ms);
+
     const restoredCleanly = ((S.cards || []).length === origCardCount) && (((S.mind && S.mind.journal) || []).length === origJournalCount);
     const checks = [
       { name: 'Today’s Read daily rollover', pass: readDaysOk === days, detail: `${readDaysOk}/${days} valid days` },
+      { name: 'Multi-angle Note Engine (IF/IF NOT/BEFORE/AFTER/CLOZE/LINK)', pass: notesParsed >= 300 && engineCardsGen >= 1500, detail: `${notesParsed} notes, ${propositionsParsed} props, ${engineCardsGen} cards` },
       { name: 'Anki cards & finite scheduling', pass: cardReviews > 1000 && errors.length === 0, detail: `${cardReviews} reviews, ${errors.length} errors` },
       { name: 'All 6 Problem tracks solved', pass: problemsSolved > 500, detail: `${problemsSolved} solved across 6 tracks` },
       { name: 'Matrix pointers bounded (7d decay)', pass: maxPointers <= 18 && pointersKept <= 18, detail: `max ${maxPointers}, final ${pointersKept}` },
@@ -12663,20 +13046,31 @@ window.SFSimulator = (() => {
       { name: 'Calendar time parser (12h/24h)', pass: calTimeOk === calTimeTried && calTimeTried === 6, detail: `${calTimeOk}/${calTimeTried} time formats normalized` },
       { name: 'Pinned reminders extraction & cycle', pass: remTotal > 0 && remDone > 0, detail: `${remDone}/${remTotal} completed` },
       { name: 'Unlimited dynamic milestones', pass: milestonesCount > 50 && milestoneKinds >= 6, detail: `${milestonesCount} across ${milestoneKinds} kinds` },
-      { name: 'Books Trophy Case & Notes Reader', pass: booksDone >= 50 && notes >= 50, detail: `${booksDone} trophies, ${notes} notes` },
+      { name: 'Google Drive Library folder sort', pass: driveNotes >= 300 && driveFolders >= 16, detail: `${driveNotes} notes → ${driveFolders} folders` },
+      { name: 'Books Trophy Case & Notes Reader', pass: booksDone >= 50 && notes >= 300, detail: `${booksDone} trophies, ${notes} notes` },
       { name: 'Finance 120-mo & Research Recs', pass: finalNetWorth > 0 && recCuts > 0 && recInvest > 0 && recPapers >= 4, detail: `$${Math.round(finalNetWorth).toLocaleString()} NW, ${recPapers} papers` },
       { name: 'roadmap.sh & Autonomous Fund (120 mo)', pass: roadmapOk === 5 && qaMatrixOk && autoFundCycles >= 115 && autoFundEq > 0, detail: `${roadmapOk}/5 roadmap.sh, Q&A→Matrix=${qaMatrixOk ? 'OK' : 'FAIL'}, ${autoFundCycles} cycles, $${Math.round(autoFundEq).toLocaleString()} sleeve` },
-      { name: 'Compact localStorage quota (< 5 MB)', pass: compactBytes > 0 && compactBytes < 5 * 1024 * 1024, detail: `${(compactBytes / 1024).toFixed(1)} KB` },
+      { name: 'Compact localStorage quota (< 5 MB)', pass: compactBytes > 0 && compactBytes < 5 * 1024 * 1024, detail: `${(compactBytes / 1024).toFixed(1)} KB (${quotaPct}%)` },
       { name: 'Live state restored cleanly', pass: restoredCleanly, detail: restoredCleanly ? '0 residual mutations' : 'Mismatch detected' }
     ];
     const checksPassed = checks.filter(c => c.pass).length;
     const report = {
       days,
-      runtimeMs: (performance.now() - t0).toFixed(0),
+      runtimeMs: totalMs.toFixed(0),
       allPassed: checksPassed === checks.length && errors.length === 0,
       checksPassed,
       checksTotal: checks.length,
       checks,
+      stageTimings,
+      bottlenecks,
+      notesParsed,
+      propositionsParsed,
+      engineCardsGen,
+      driveFolders,
+      driveNotes,
+      fullJsonBytes,
+      quotaPct,
+      estCardCeiling,
       cardReviews,
       problemsSolved,
       milestones: milestonesCount,
@@ -13545,6 +13939,730 @@ window.SFAutoFund = (() => {
     rejectStagedOrder,
     recordFundingTransfer,
     checkRelayHealth
+  };
+})();
+
+
+===== js/15-image-occlusion.js =====
+// ==================== IMAGE OCCLUSION (CLOZE MATRIX FOR PICTURES) ====================
+window.SFOcclusion = (() => {
+  let img = '', masks = [], drag = null, labels = '', imgEl = null;
+  const cache = new Map();
+
+  function updBtn() {
+    const b = $('ioCreateBtn');
+    if (!b) return;
+    b.disabled = !masks.length;
+    b.textContent = `Create ${masks.length} Card${masks.length === 1 ? '' : 's'}`;
+  }
+
+  function editorHTML() {
+    return `<div class="c sq-card">
+      <h2>Image Occlusion</h2>
+      <div class="sf-actions">
+        <label class="b sm" style="cursor:pointer">Choose Image<input type="file" id="ioFile" accept="image/*" style="display:none"></label>
+      </div>
+      ${img ? `<div class="io-editor"><canvas id="ioCanvas" class="io-canvas io-edit"></canvas></div>
+        <textarea id="ioLabels" placeholder="Labels, one per line">${esc(labels)}</textarea>
+        <div class="sf-actions">
+          <button class="b sm" data-a="ioundo">Undo</button>
+          <button class="b sm" data-a="ioclear">Clear</button>
+          <button class="b pri sm" id="ioCreateBtn" data-a="iocreate"${masks.length ? '' : ' disabled'}>Create ${masks.length} Card${masks.length === 1 ? '' : 's'}</button>
+        </div>` : ''}
+    </div>`;
+  }
+
+  function paintEditor(temp) {
+    const cv = $('ioCanvas');
+    if (!cv || !imgEl || !imgEl.complete) return;
+    const W = imgEl.naturalWidth || 1, H = imgEl.naturalHeight || 1;
+    if (cv.width !== W) cv.width = W;
+    if (cv.height !== H) cv.height = H;
+    const ctx = cv.getContext('2d');
+    ctx.clearRect(0, 0, W, H);
+    ctx.drawImage(imgEl, 0, 0, W, H);
+    const fs = Math.max(14, Math.round(W / 40));
+    ctx.font = `700 ${fs}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    masks.forEach((m, i) => {
+      const rx = m.x * W, ry = m.y * H, rw = m.w * W, rh = m.h * H;
+      ctx.fillStyle = 'rgba(245,158,11,.85)';
+      ctx.fillRect(rx, ry, rw, rh);
+      ctx.fillStyle = '#fff';
+      ctx.fillText(String(i + 1), rx + rw / 2, ry + rh / 2);
+    });
+    if (temp) {
+      ctx.save();
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = Math.max(2, Math.round(W / 280));
+      ctx.setLineDash([8, 6]);
+      ctx.strokeRect(temp.x * W, temp.y * H, temp.w * W, temp.h * H);
+      ctx.restore();
+    }
+  }
+
+  function drawEditor(temp) {
+    if (!img || !$('ioCanvas')) return;
+    if (!imgEl || imgEl.src !== img) {
+      imgEl = new Image();
+      imgEl.onload = () => paintEditor(temp);
+      imgEl.src = img;
+      return;
+    }
+    paintEditor(temp);
+  }
+
+  function normRect(a, b) {
+    const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
+    return { x, y, w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) };
+  }
+
+  function ptFromEvent(cv, e) {
+    const r = cv.getBoundingClientRect();
+    const x = Math.max(0, Math.min(1, (e.clientX - r.left) / (r.width || 1)));
+    const y = Math.max(0, Math.min(1, (e.clientY - r.top) / (r.height || 1)));
+    return { x, y };
+  }
+
+  async function hydrateReview(root) {
+    const list = (root || document).querySelectorAll('canvas[data-io-card]');
+    for (const cv of list) {
+      const id = cv.dataset.ioCard;
+      const card = (S.cards || []).find(c => String(c.id) === String(id));
+      if (!card || !card.io || !card.io.img) continue;
+      let data = cache.get(card.io.img);
+      if (!data) {
+        data = await tget(card.io.img);
+        if (data) cache.set(card.io.img, data);
+      }
+      if (!data) continue;
+      const im = new Image();
+      im.onload = () => {
+        if (!cv.isConnected) return;
+        const W = im.naturalWidth || 1, H = im.naturalHeight || 1;
+        cv.width = W;
+        cv.height = H;
+        const ctx = cv.getContext('2d');
+        ctx.clearRect(0, 0, W, H);
+        ctx.drawImage(im, 0, 0, W, H);
+        const shown = cv.dataset.ioShown === '1';
+        (card.io.masks || []).forEach((m, j) => {
+          const rx = m.x * W, ry = m.y * H, rw = m.w * W, rh = m.h * H;
+          if (j !== card.io.idx) {
+            ctx.fillStyle = '#9aa1ab';
+            ctx.fillRect(rx, ry, rw, rh);
+          } else if (shown) {
+            ctx.strokeStyle = '#f59e0b';
+            ctx.lineWidth = Math.max(4, Math.round(W / 180));
+            ctx.strokeRect(rx, ry, rw, rh);
+          } else {
+            ctx.fillStyle = '#f59e0b';
+            ctx.fillRect(rx, ry, rw, rh);
+          }
+        });
+      };
+      im.src = data;
+    }
+  }
+
+  function afterRender(v) {
+    if ($('ioCanvas') && img) drawEditor();
+    hydrateReview(v || document);
+  }
+
+  document.addEventListener('change', e => {
+    if (!e.target || e.target.id !== 'ioFile' || !e.target.files || !e.target.files[0]) return;
+    const f = e.target.files[0];
+    const url = URL.createObjectURL(f);
+    const im = new Image();
+    im.onload = () => {
+      const max = 1400;
+      const scale = Math.min(1, max / Math.max(im.naturalWidth || 1, im.naturalHeight || 1));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round((im.naturalWidth || 1) * scale));
+      c.height = Math.max(1, Math.round((im.naturalHeight || 1) * scale));
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      img = c.toDataURL('image/jpeg', 0.85);
+      masks = [];
+      labels = '';
+      imgEl = null;
+      render();
+    };
+    im.onerror = () => {
+      URL.revokeObjectURL(url);
+      toast('Could not load image');
+    };
+    im.src = url;
+  });
+
+  document.addEventListener('input', e => {
+    if (e.target && e.target.id === 'ioLabels') labels = e.target.value;
+  });
+
+  document.addEventListener('pointerdown', e => {
+    if (!e.target || e.target.id !== 'ioCanvas' || !img) return;
+    e.preventDefault();
+    const p = ptFromEvent(e.target, e);
+    drag = { start: p, cur: p };
+    drawEditor(normRect(p, p));
+  });
+
+  document.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const cv = $('ioCanvas');
+    if (!cv) { drag = null; return; }
+    drag.cur = ptFromEvent(cv, e);
+    drawEditor(normRect(drag.start, drag.cur));
+  });
+
+  document.addEventListener('pointerup', () => {
+    if (!drag) return;
+    const rect = normRect(drag.start, drag.cur);
+    drag = null;
+    if (rect.w > 0.01 && rect.h > 0.01) masks.push(rect);
+    drawEditor();
+    updBtn();
+  });
+
+  if (typeof ACTIONS !== 'undefined') {
+    Object.assign(ACTIONS, {
+      ioundo: () => { masks.pop(); drawEditor(); updBtn(); },
+      ioclear: () => { img = ''; masks = []; labels = ''; imgEl = null; render(); },
+      iocreate: async () => {
+        if (!img || !masks.length) return;
+        const pr = (val('progIn') || 'General').trim() || 'General';
+        const yr = (val('yearIn') || 'Year 1').trim() || 'Year 1';
+        const cr = (val('crsIn') || val('d') || 'General').trim() || 'General';
+        const un = (val('unitIn') || 'Unit 1').trim() || 'Unit 1';
+        const dk = (val('d') || cr || 'General').trim() || 'General';
+        const key = 'ioimg_' + rid();
+        await tput(key, img);
+        cache.set(key, img);
+        const L = labels.split(/\r?\n/);
+        const copies = masks.map(m => ({ ...m }));
+        masks.forEach((_, i) => {
+          const lbl = (L[i] || '').trim() || ('Mask ' + (i + 1));
+          addCard('[Image] ' + lbl, lbl, dk);
+          const c = S.cards[S.cards.length - 1];
+          c.program = pr;
+          c.year = yr;
+          c.course = cr;
+          c.unit = un;
+          c.io = { img: key, masks: copies.map(m => ({ ...m })), idx: i };
+          if (window.SFNoteEngine && SFNoteEngine.observeUserCard) SFNoteEngine.observeUserCard(c, 'io');
+        });
+        S.studyUnits = Array.isArray(S.studyUnits) ? S.studyUnits : [];
+        if (!S.studyUnits.some(u => u.program === pr && u.year === yr && u.course === cr && u.unit === un)) {
+          S.studyUnits.push({ id: rid(), program: pr, year: yr, course: cr, unit: un });
+        }
+        prefillProg = pr; prefillYear = yr; prefillCourse = cr; prefillUnit = un;
+        const count = masks.length;
+        save();
+        emitCardChange({ source: 'io', count, deck: dk });
+        addMsg = `Created ${count} image card${count === 1 ? '' : 's'}`;
+        toast(addMsg);
+        img = ''; masks = []; labels = ''; imgEl = null;
+        render();
+      }
+    });
+  }
+
+  return { editorHTML, afterRender };
+})();
+
+
+===== js/16-notes-to-cards-engine.js =====
+// ==================== NATIVE MULTI-ANGLE NOTES-TO-CARDS ENGINE & ADAPTIVE USER MATRIX ====================
+// Zero-API local algorithm combining:
+// 1. Wozniak / SuperMemo 20 Minimum-Information & Atomic Recall rules
+// 2. Rhetorical Structure Theory (RST) discourse markers (cause, condition, inhibition, prerequisite, sequence)
+// 3. Multi-Angle Proposition Interrogation: IF, IF NOT, BEFORE IF, AFTER IF, PICTURE/DIAGRAM CLOZE, CONNECTIONS
+// 4. Online Self-Improving User Matrix (S.brain.cardGenMatrix) updated from cards the user creates, edits, imports & rates
+window.SFNoteEngine = (() => {
+  const STOP = new Set([
+    'the','and','for','with','that','from','are','this','into','than','then','when','where','which','while',
+    'have','has','had','been','being','will','would','could','should','their','there','these','those','also',
+    'both','each','such','only','more','most','very','over','under','upon','about','after','before','because',
+    'thus','therefore','however','between','within','without','through','during','using','used','causes','cause',
+    'leads','lead','results','result','requires','require','prevents','prevent','inhibits','inhibit','blocks'
+  ]);
+
+  const DEFAULT_ANGLES = {
+    if_cond: 1.0,
+    if_not: 1.0,
+    before_if: 0.9,
+    after_if: 0.95,
+    visual_cloze: 1.0,
+    connection: 0.85
+  };
+
+  function defaultMatrix() {
+    return {
+      samples: 0,
+      clozeRatio: 0.25,
+      ioRatio: 0.08,
+      avgFrontWords: 11,
+      avgBackWords: 14,
+      preferredAlign: 'center',
+      alignCounts: { center: 1, left: 0 },
+      angleWeights: Object.assign({}, DEFAULT_ANGLES),
+      stemCounts: {},
+      termFreq: {}
+    };
+  }
+
+  function ensureMatrix() {
+    if (!S.brain || typeof S.brain !== 'object') S.brain = { policy: {}, brief: null, proposals: [], appliedEvo: [] };
+    const m = S.brain.cardGenMatrix;
+    if (!m || typeof m !== 'object') {
+      S.brain.cardGenMatrix = defaultMatrix();
+      if (Array.isArray(S.cards) && S.cards.length) {
+        S.cards.slice(-120).forEach(c => observeUserCard(c, 'bootstrap', true));
+      }
+      return S.brain.cardGenMatrix;
+    }
+    m.angleWeights = Object.assign({}, DEFAULT_ANGLES, m.angleWeights || {});
+    m.alignCounts = Object.assign({ center: 1, left: 0 }, m.alignCounts || {});
+    m.stemCounts = m.stemCounts && typeof m.stemCounts === 'object' ? m.stemCounts : {};
+    m.termFreq = m.termFreq && typeof m.termFreq === 'object' ? m.termFreq : {};
+    if (!Number.isFinite(+m.samples)) m.samples = 0;
+    if (!Number.isFinite(+m.clozeRatio)) m.clozeRatio = 0.25;
+    if (!Number.isFinite(+m.ioRatio)) m.ioRatio = 0.08;
+    if (!Number.isFinite(+m.avgFrontWords)) m.avgFrontWords = 11;
+    if (!Number.isFinite(+m.avgBackWords)) m.avgBackWords = 14;
+    if (m.preferredAlign !== 'left') m.preferredAlign = 'center';
+    return m;
+  }
+
+  function wordCount(s) {
+    const t = String(s || '').trim();
+    return t ? t.split(/\s+/).length : 0;
+  }
+
+  function extractEntities(text, limit = 6) {
+    const raw = String(text || '').replace(/\{\{c\d+::([^:}]+)(?:::[^}]+)?\}\}/gi, '$1');
+    const toks = raw.match(/[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9\-]{2,}/g) || [];
+    const seen = new Set();
+    const out = [];
+    for (let i = 0; i < toks.length; i++) {
+      const w = toks[i];
+      const lw = w.toLowerCase();
+      if (STOP.has(lw) || seen.has(lw)) continue;
+      seen.add(lw);
+      out.push(w);
+      if (out.length >= limit) break;
+    }
+    return out;
+  }
+
+  function clamp(v, lo, hi) {
+    return Math.max(lo, Math.min(hi, v));
+  }
+
+  function observeUserCard(card, source = 'add', silent = false) {
+    if (!card || typeof card !== 'object') return null;
+    const m = silent && S.brain && S.brain.cardGenMatrix ? S.brain.cardGenMatrix : ensureMatrix();
+    const alpha = m.samples < 5 ? 0.35 : 0.14;
+    const front = String(card.front || '');
+    const back = String(card.back || '');
+    const isCloze = /\{\{c\d+::/i.test(front);
+    const isIo = !!(card.io && card.io.img);
+    const fw = clamp(wordCount(front), 2, 48);
+    const bw = clamp(wordCount(back), 1, 64);
+
+    m.samples += 1;
+    m.clozeRatio = clamp(m.clozeRatio * (1 - alpha) + (isCloze ? 1 : 0) * alpha, 0.05, 0.85);
+    m.ioRatio = clamp(m.ioRatio * (1 - alpha) + (isIo ? 1 : 0) * alpha, 0.02, 0.6);
+    m.avgFrontWords = Math.round((m.avgFrontWords * (1 - alpha) + fw * alpha) * 10) / 10;
+    m.avgBackWords = Math.round((m.avgBackWords * (1 - alpha) + bw * alpha) * 10) / 10;
+
+    if (card.align === 'left') m.alignCounts.left = (m.alignCounts.left || 0) + 1;
+    else m.alignCounts.center = (m.alignCounts.center || 0) + 1;
+    m.preferredAlign = m.alignCounts.left > m.alignCounts.center ? 'left' : 'center';
+
+    const stem = front.trim().split(/\s+/).slice(0, 2).join(' ').toLowerCase().replace(/[^a-zà-ÿ ]/g, '').trim();
+    if (stem.length >= 2) {
+      m.stemCounts[stem] = (m.stemCounts[stem] || 0) + 1;
+      const sk = Object.keys(m.stemCounts);
+      if (sk.length > 40) {
+        sk.sort((a, b) => m.stemCounts[a] - m.stemCounts[b]).slice(0, sk.length - 40).forEach(k => delete m.stemCounts[k]);
+      }
+    }
+
+    extractEntities(front + ' ' + back, 4).forEach(ent => {
+      const k = ent.toLowerCase();
+      m.termFreq[k] = (m.termFreq[k] || 0) + 1;
+    });
+    const tk = Object.keys(m.termFreq);
+    if (tk.length > 80) {
+      tk.sort((a, b) => m.termFreq[a] - m.termFreq[b]).slice(0, tk.length - 80).forEach(k => delete m.termFreq[k]);
+    }
+
+    // Reinforce angle weight when user explicitly creates/edits matching style
+    if (source === 'io' || isIo) m.angleWeights.visual_cloze = clamp(m.angleWeights.visual_cloze + 0.06, 0.4, 2.0);
+    if (/\bif not\b|\bwithout\b|\babsent\b|\bdeficien|\binhibit|\bblock/i.test(front)) {
+      m.angleWeights.if_not = clamp(m.angleWeights.if_not + 0.05, 0.4, 2.0);
+    } else if (/\bbefore\b|\bprerequisite\b|\bprior\b|\bupstream/i.test(front)) {
+      m.angleWeights.before_if = clamp(m.angleWeights.before_if + 0.05, 0.4, 2.0);
+    } else if (/\bafter\b|\bnext\b|\bdownstream\b|\bconsequence/i.test(front)) {
+      m.angleWeights.after_if = clamp(m.angleWeights.after_if + 0.05, 0.4, 2.0);
+    } else if (/\bif\b|\bwhen\b/i.test(front)) {
+      m.angleWeights.if_cond = clamp(m.angleWeights.if_cond + 0.05, 0.4, 2.0);
+    } else if (/\bconnect|\blink|\brelate|\bcompare|\bdiffer/i.test(front)) {
+      m.angleWeights.connection = clamp(m.angleWeights.connection + 0.05, 0.4, 2.0);
+    }
+    return m;
+  }
+
+  function observeReviewOutcome(card, q, secSpent) {
+    if (!card || !card.genAngle) return;
+    const m = ensureMatrix();
+    const ang = card.genAngle;
+    if (!Number.isFinite(m.angleWeights[ang])) return;
+    // Reward angles that create crisp recall (Good/Easy fast) or expose useful gaps (Again/Hard slightly boosts)
+    const fast = Number(secSpent) > 0 && Number(secSpent) <= 8;
+    const delta = q === 0 ? 0.04 : q === 1 ? 0.02 : (q === 2 && fast ? 0.01 : q === 3 ? -0.02 : 0);
+    m.angleWeights[ang] = Math.round(clamp(m.angleWeights[ang] + delta, 0.45, 2.0) * 100) / 100;
+  }
+
+  function shorten(s, maxWords) {
+    const clean = String(s || '').replace(/\s+/g, ' ').trim();
+    const words = clean.split(' ');
+    if (words.length <= maxWords) return clean;
+    return words.slice(0, maxWords).join(' ').replace(/[,;:]+$/, '') + '…';
+  }
+
+  function splitSentences(rawText) {
+    const norm = String(rawText || '')
+      .replace(/\r\n/g, '\n')
+      .replace(/\b(e\.g|i\.e|vs|Dr|Mr|Mrs|Ms|Fig|Eq|St|approx|cf)\./gi, '$1__DOT__');
+    const lines = norm.split(/\n+/).map(x => x.trim()).filter(Boolean);
+    const out = [];
+    for (let i = 0; i < lines.length; i++) {
+      const ln = lines[i];
+      if (/^#{1,4}\s+/.test(ln) || ln.endsWith(':')) {
+        out.push(ln.replace(/__DOT__/g, '.'));
+        continue;
+      }
+      const parts = ln.split(/(?<=[.!?])\s+(?=[A-Z0-9!\[<])/);
+      for (let j = 0; j < parts.length; j++) {
+        const s = parts[j].replace(/__DOT__/g, '.').trim();
+        if (s.length >= 14) out.push(s);
+      }
+    }
+    return out;
+  }
+
+  function parsePropositions(rawText) {
+    const lines = splitSentences(rawText);
+    const props = [];
+    let topic = 'General';
+    for (let i = 0; i < lines.length; i++) {
+      const raw = lines[i];
+      if (/^#{1,4}\s+/.test(raw)) {
+        topic = raw.replace(/^#{1,4}\s+/, '').trim() || topic;
+        continue;
+      }
+      if (raw.length < 70 && raw.endsWith(':') && !/\b(fig|figure|diagram|image|table)\b/i.test(raw)) {
+        topic = raw.slice(0, -1).trim() || topic;
+        continue;
+      }
+      // Detect inline Markdown or HTML image tags
+      const mdImg = raw.match(/!\[([^\]]*)\]\(([^)]+)\)/);
+      const htmlImg = raw.match(/<img[^>]+alt=["']([^"']*)["'][^>]*src=["']([^"']+)["']|<img[^>]+src=["']([^"']+)["']/i);
+      const figMatch = raw.match(/^(?:fig(?:ure)?|diagram|image|chart|picture|slide\s+visual)\s*[\d.:–-]*\s*(.+)$/i);
+      const arrowPath = raw.includes('->') || raw.includes('→');
+
+      let isVisual = false, imgSrc = '', visualLabels = [];
+      if (mdImg) {
+        isVisual = true;
+        imgSrc = mdImg[2].trim();
+        if (mdImg[1]) visualLabels.push(...mdImg[1].split(/[,;|/]+/).map(x => x.trim()).filter(Boolean));
+      } else if (htmlImg) {
+        isVisual = true;
+        imgSrc = (htmlImg[2] || htmlImg[3] || '').trim();
+        if (htmlImg[1]) visualLabels.push(...htmlImg[1].split(/[,;|/]+/).map(x => x.trim()).filter(Boolean));
+      } else if (figMatch) {
+        isVisual = true;
+        visualLabels.push(...figMatch[1].split(/[,;|→]|->/).map(x => x.trim()).filter(x => x.length >= 2).slice(0, 6));
+      } else if (arrowPath) {
+        isVisual = true;
+        visualLabels.push(...raw.split(/\s*(?:->|→)\s*/).map(x => x.trim()).filter(x => x.length >= 2).slice(0, 6));
+      }
+
+      // Extract RST discourse slots: condition (IF), negation (IF NOT), prerequisite (BEFORE IF), consequence (AFTER IF)
+      let condClause = '', anchor = '', mechanism = '', beforeClause = '', afterClause = '', negOutcome = '';
+
+      const mIf = raw.match(/\b(?:if|when|whenever|assuming|suppose|given that)\s+([^,;]+)[,;]\s*(.+)/i);
+      const mUnless = raw.match(/\b(.+?)\s+\b(?:unless|except when|without)\s+(.+)/i);
+      const mBefore = raw.match(/\b(?:before|prior to|requires|prerequisite for|first)\s+([^,;]+)[,;]\s*(.+)/i);
+      const mAfter = raw.match(/\b(.+?)\s+(?:therefore|thus|consequently|leading to|leads to|results in|causing|causes|triggers|then|subsequently)\s+(.+)/i);
+      const mColon = raw.match(/^([^:]{3,60}):\s*(.+)$/);
+
+      if (mIf) {
+        condClause = mIf[1].trim();
+        mechanism = mIf[2].trim().replace(/\.$/, '');
+        anchor = condClause;
+      } else if (mUnless) {
+        mechanism = mUnless[1].trim();
+        negOutcome = mUnless[2].trim().replace(/\.$/, '');
+        condClause = negOutcome;
+        anchor = negOutcome;
+      } else if (mBefore) {
+        beforeClause = mBefore[1].trim();
+        mechanism = mBefore[2].trim().replace(/\.$/, '');
+        condClause = beforeClause;
+        anchor = beforeClause;
+      } else if (mAfter) {
+        condClause = mAfter[1].trim();
+        afterClause = mAfter[2].trim().replace(/\.$/, '');
+        anchor = condClause;
+        mechanism = afterClause;
+      } else if (mColon) {
+        anchor = mColon[1].trim();
+        condClause = anchor;
+        mechanism = mColon[2].trim().replace(/\.$/, '');
+      } else {
+        const ents = extractEntities(raw, 4);
+        anchor = ents[0] || shorten(raw, 5);
+        condClause = anchor;
+        mechanism = raw.replace(/\.$/, '');
+      }
+
+      if (!negOutcome) {
+        if (/\b(?:inhibits?|blocks?|prevents?|decreases?|reduces?|suppresses?|lowers?)\b/i.test(mechanism)) {
+          negOutcome = `Loss of inhibition / unopposed ${shorten(mechanism.replace(/\b(?:inhibits?|blocks?|prevents?|decreases?|reduces?|suppresses?|lowers?)\b/i, '').trim() || anchor, 10)}`;
+        } else if (/\b(?:increases?|activates?|promotes?|stimulates?|elevates?|drives?|triggers?)\b/i.test(mechanism)) {
+          negOutcome = `Failure to trigger / decrease in ${shorten(mechanism.replace(/\b(?:increases?|activates?|promotes?|stimulates?|elevates?|drives?|triggers?)\b/i, '').trim() || anchor, 10)}`;
+        } else {
+          negOutcome = `Absent or impaired: ${shorten(mechanism, 12)}`;
+        }
+      }
+
+      props.push({
+        topic,
+        raw,
+        anchor: shorten(anchor, 10),
+        mechanism: mechanism || raw,
+        condClause: shorten(condClause || anchor, 12),
+        negOutcome,
+        beforeClause: beforeClause ? shorten(beforeClause, 14) : '',
+        afterClause: afterClause ? shorten(afterClause, 14) : '',
+        entities: extractEntities(raw, 6),
+        isVisual,
+        visualLabels,
+        imgSrc
+      });
+    }
+
+    // Link sequential propositions to fill missing upstream (BEFORE IF) and downstream (AFTER IF) context
+    for (let i = 0; i < props.length; i++) {
+      if (!props[i].beforeClause && i > 0) {
+        props[i].beforeClause = shorten(props[i - 1].anchor + ' (' + props[i - 1].mechanism + ')', 14);
+      }
+      if (!props[i].afterClause && i < props.length - 1) {
+        props[i].afterClause = shorten(props[i + 1].anchor + ' → ' + props[i + 1].mechanism, 14);
+      }
+    }
+    return props;
+  }
+
+  function buildClozeText(text, target) {
+    const cleanTarget = String(target || '').trim();
+    if (!cleanTarget || cleanTarget.length < 3) return '';
+    const idx = text.toLowerCase().indexOf(cleanTarget.toLowerCase());
+    if (idx < 0) return '';
+    const exact = text.slice(idx, idx + cleanTarget.length);
+    return text.slice(0, idx) + `{{c1::${exact}}}` + text.slice(idx + cleanTarget.length);
+  }
+
+  function generateFromText(rawText, opts = {}) {
+    const m = ensureMatrix();
+    const course = String(opts.course || 'General').trim() || 'General';
+    const unit = String(opts.unit || 'Unit 1').trim() || 'Unit 1';
+    const maxCards = clamp(+opts.maxCards || 24, 4, 80);
+    const props = parsePropositions(rawText);
+    const candidates = [];
+    const seen = new Set();
+
+    const pushCand = (front, back, angle, extra) => {
+      const f = String(front || '').trim();
+      const b = String(back || '').trim();
+      if (!f || !b) return;
+      const key = f.toLowerCase().replace(/\s+/g, ' ');
+      if (seen.has(key)) return;
+      seen.add(key);
+      const w = (m.angleWeights && m.angleWeights[angle]) || 1.0;
+      candidates.push(Object.assign({
+        front: f,
+        back: shorten(b, Math.max(10, Math.round(m.avgBackWords * 2.2))),
+        angle,
+        score: w,
+        align: m.preferredAlign
+      }, extra || {}));
+    };
+
+    const existingTerms = (opts.existingCards || []).slice(-40).map(c => ({
+      front: c.front || '',
+      entities: extractEntities((c.front || '') + ' ' + (c.back || ''), 3)
+    }));
+
+    // Track entity index across propositions for Connections
+    const entityMap = {};
+    props.forEach((p, idx) => {
+      p.entities.forEach(ent => {
+        const k = ent.toLowerCase();
+        if (!entityMap[k]) entityMap[k] = [];
+        entityMap[k].push(idx);
+      });
+    });
+
+    props.forEach((p, idx) => {
+      const label = p.condClause || p.anchor;
+      // 1. IF (direct condition/supposition)
+      if (m.clozeRatio >= 0.45 && p.entities.length >= 2) {
+        const cz = buildClozeText(p.raw, p.entities[p.entities.length - 1]);
+        if (cz) pushCand(cz, p.entities[p.entities.length - 1], 'if_cond');
+        else pushCand(`If ${label} — what happens?`, p.mechanism, 'if_cond');
+      } else {
+        pushCand(`If ${label} — what follows?`, p.mechanism, 'if_cond');
+      }
+
+      // 2. IF NOT (counterfactual / negation / failure mode)
+      pushCand(`If NOT (${label}) — what changes or fails?`, p.negOutcome, 'if_not');
+
+      // 3. BEFORE IF (upstream prerequisite / preceding state)
+      if (p.beforeClause) {
+        pushCand(`Before ${label} — what must precede or trigger it?`, p.beforeClause, 'before_if');
+      }
+
+      // 4. AFTER IF (downstream consequence / next stage)
+      if (p.afterClause) {
+        pushCand(`After ${label} — what follows downstream?`, p.afterClause, 'after_if');
+      }
+
+      // 5. PICTURE / VISUAL CLOZE
+      if (p.isVisual && p.visualLabels.length) {
+        p.visualLabels.slice(0, 3).forEach((vl, li) => {
+          const others = p.visualLabels.filter((_, j) => j !== li).slice(0, 3).join(' · ');
+          pushCand(
+            `[Visual] ${p.topic}: {{c1::${vl}::label ${li + 1}}}${others ? ' ↔ ' + others : ''}`,
+            vl,
+            'visual_cloze',
+            p.imgSrc ? { imgSrc: p.imgSrc, maskIdx: li, maskCount: Math.min(4, p.visualLabels.length) } : null
+          );
+        });
+      }
+
+      // 6. CONNECTIONS (cross-proposition & cross-deck entity links)
+      const linkedIdx = [];
+      p.entities.forEach(ent => {
+        const hits = entityMap[ent.toLowerCase()] || [];
+        hits.forEach(h => { if (h !== idx && !linkedIdx.includes(h)) linkedIdx.push(h); });
+      });
+      if (linkedIdx.length) {
+        const other = props[linkedIdx[0]];
+        const shared = p.entities.find(e => other.entities.some(o => o.toLowerCase() === e.toLowerCase())) || p.anchor;
+        pushCand(
+          `Connection: How does “${p.anchor}” link to “${other.anchor}” via ${shared}?`,
+          `${p.mechanism} ↔ ${other.mechanism}`,
+          'connection'
+        );
+      } else {
+        const ex = existingTerms.find(ec => ec.entities.some(e => p.entities.some(pe => pe.toLowerCase() === e.toLowerCase())));
+        if (ex) {
+          pushCand(
+            `Connection (${course}): How does “${p.anchor}” relate to “${shorten(ex.front, 8)}”?`,
+            p.mechanism,
+            'connection'
+          );
+        }
+      }
+    });
+
+    // Prioritize highest-weight angles while ensuring broad angle coverage across the note
+    const byAngle = {};
+    candidates.forEach(c => { (byAngle[c.angle] = byAngle[c.angle] || []).push(c); });
+    const angleOrder = Object.keys(byAngle).sort((a, b) => (m.angleWeights[b] || 1) - (m.angleWeights[a] || 1));
+    const selected = [];
+    let round = 0;
+    while (selected.length < maxCards && angleOrder.some(a => byAngle[a][round])) {
+      for (let i = 0; i < angleOrder.length && selected.length < maxCards; i++) {
+        const item = byAngle[angleOrder[i]][round];
+        if (item) selected.push(item);
+      }
+      round++;
+    }
+
+    const angleCounts = {};
+    selected.forEach(c => { angleCounts[c.angle] = (angleCounts[c.angle] || 0) + 1; });
+
+    return {
+      cards: selected,
+      propositions: props.length,
+      visuals: props.filter(p => p.isVisual).length,
+      angleCounts,
+      matrixSamples: m.samples
+    };
+  }
+
+  async function generateCardsFromNote(opts = {}) {
+    const rawText = String(opts.text || '');
+    const res = generateFromText(rawText, Object.assign({}, opts, { existingCards: S.cards || [] }));
+    const pr = (opts.program || 'General').trim() || 'General';
+    const yr = (opts.year || 'Year 1').trim() || 'Year 1';
+    const cr = (opts.course || 'General').trim() || 'General';
+    const un = (opts.unit || 'Unit 1').trim() || 'Unit 1';
+    const made = [];
+
+    // Persist inline data-URI images as real Image Occlusion (c.io) cards with automatic grid masks
+    const ioKeyMap = {};
+    for (let i = 0; i < res.cards.length; i++) {
+      const it = res.cards[i];
+      addCard(it.front, it.back, cr);
+      const nc = S.cards[S.cards.length - 1];
+      nc.program = pr;
+      nc.year = yr;
+      nc.course = cr;
+      nc.unit = un;
+      nc.align = it.align || 'center';
+      nc.genAngle = it.angle;
+      nc.aiWhyQ = (window.SFBrain && SFBrain.buildOfflineCardWhyQ) ? SFBrain.buildOfflineCardWhyQ(nc) : '';
+      if (it.imgSrc && /^data:image\//i.test(it.imgSrc) && typeof tput === 'function') {
+        if (!ioKeyMap[it.imgSrc]) {
+          const ik = 'ioimg_' + rid();
+          await tput(ik, it.imgSrc);
+          ioKeyMap[it.imgSrc] = ik;
+        }
+        const cnt = Math.max(2, Math.min(4, it.maskCount || 2));
+        const masks = Array.from({ length: cnt }, (_, j) => ({
+          x: 0.08 + (j % 2) * 0.44,
+          y: 0.14 + Math.floor(j / 2) * 0.36,
+          w: 0.38,
+          h: 0.24
+        }));
+        nc.io = { img: ioKeyMap[it.imgSrc], masks, idx: (it.maskIdx || 0) % cnt };
+      }
+      made.push(nc);
+    }
+
+    S.studyUnits = Array.isArray(S.studyUnits) ? S.studyUnits : [];
+    if (!S.studyUnits.some(u => u.program === pr && u.year === yr && u.course === cr && u.unit === un)) {
+      S.studyUnits.push({ id: rid(), program: pr, year: yr, course: cr, unit: un });
+    }
+
+    return Object.assign({}, res, { created: made });
+  }
+
+  return {
+    ensureMatrix,
+    observeUserCard,
+    observeReviewOutcome,
+    parsePropositions,
+    generateFromText,
+    generateCardsFromNote
   };
 })();
 
@@ -14454,33 +15572,41 @@ Return ONLY valid JSON:
     const acrostic = words.map(w => w[0].toUpperCase()).join('-');
     return `Hook [${acrostic}]: Anchor “${words.slice(0, 3).join(' → ')}” as a sequential visual chain.`;
   }
+  function buildOfflineCardWhyQ(card) {
+    const f = String(card.front || '').replace(/\{\{c\d+::([^:}]+)(?:::[^}]+)?\}\}/gi, '$1').replace(/\s+/g, ' ').trim().slice(0, 90);
+    const topic = card.unit || card.course || card.deck || 'this topic';
+    if (!f) return `Why does this matter in ${topic}?`;
+    return /\?$/.test(f) ? `Why is that the answer to “${f}”?` : `Why is “${f}” true in ${topic}?`;
+  }
   async function runPreloadWorker() {
     if (_preloadRunning) return;
     _preloadRunning = true;
     try {
       while (_preloadQueue.length) {
         const deckName = _preloadQueue.shift();
-        const targets = (S.cards || []).filter(c => (!deckName || deckName === 'All' || c.deck === deckName) && (!c.aiExplain || !c.aiMnemonic));
+        const targets = (S.cards || []).filter(c => (!deckName || deckName === 'All' || c.deck === deckName) && (!c.aiExplain || !c.aiMnemonic || !c.aiWhyQ));
         if (!targets.length) continue;
         // Always fill deterministic instant fallback first so buttons are never dead offline
         targets.forEach(c => {
           if (!c.aiExplain) c.aiExplain = buildOfflineCardExplain(c);
           if (!c.aiMnemonic) c.aiMnemonic = buildOfflineCardMnemonic(c);
+          if (!c.aiWhyQ) c.aiWhyQ = buildOfflineCardWhyQ(c);
         });
         save();
         if (typeof hasAI === 'function' && hasAI() && navigator.onLine) {
-          const batch = targets.filter(c => !c._aiPreloaded).slice(0, 8);
+          const batch = targets.filter(c => (c._aiPreloaded || 0) < 2).slice(0, 8);
           if (!batch.length) continue;
           try {
             const payload = batch.map(c => ({ id: c.id, front: String(c.front || '').slice(0, 180), back: String(c.back || '').slice(0, 180), deck: c.deck }));
-            const r = await askGemini(`Pre-analyze these flashcards in concise clinical/academic style. Return ONLY JSON array [{"id":"","explain":"<45 words","mnemonic":"<25 words"}]:\n${JSON.stringify(payload)}`, { json: true, maxOut: 900 });
+            const r = await askGemini(`Pre-analyze these flashcards in concise clinical/academic style. Return ONLY JSON array [{"id":"","explain":"<45 words","mnemonic":"<25 words","whyq":"one short question (<20 words) that makes the learner explain WHY this card is true, specific to its content"}]:\n${JSON.stringify(payload)}`, { json: true, maxOut: 900 });
             if (r && Array.isArray(r.data)) {
               r.data.forEach(item => {
                 const c = batch.find(x => x.id === item.id);
                 if (c) {
                   if (item.explain) c.aiExplain = String(item.explain).trim();
                   if (item.mnemonic) c.aiMnemonic = String(item.mnemonic).trim();
-                  c._aiPreloaded = 1;
+                  if (item.whyq) c.aiWhyQ = String(item.whyq).trim();
+                  c._aiPreloaded = 2;
                 }
               });
               save();
@@ -14755,6 +15881,7 @@ Return ONLY valid JSON:
     preloadDeckOptions,
     buildOfflineCardExplain,
     buildOfflineCardMnemonic,
+    buildOfflineCardWhyQ,
     isBusy: () => !!synthBusy,
     getStatus: () => statusMsg
   };
@@ -15260,8 +16387,11 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.88em;bac
 .menu-btn:hover{background:var(--surf)}
 .menu-btn span{display:block;width:16px;height:1.5px;background:var(--fg);border-radius:2px}
 .brand-title{
-  display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;
+  display:flex;align-items:center;gap:10px;flex-wrap:nowrap;
   flex:1 1 auto;min-width:0;overflow:hidden;
+}
+.topbar-back{
+  margin:0;padding:4px 10px;min-height:30px;font-size:13px;white-space:nowrap;flex-shrink:0;
 }
 .brand-name{
   font:600 17px/1.2 var(--app-font);color:var(--fg);letter-spacing:-.02em;
@@ -15596,12 +16726,13 @@ button,.b,label.b,select,summary,[data-a],[data-h],.nav-sub,.nav-grp-btn,.cal-da
   .match-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:640px){
-  .topbar{padding:8px 10px;gap:7px}
-  .menu-btn{width:36px;height:36px;border-radius:var(--r-sm)}
+  .topbar{padding:8px 10px;gap:6px;flex-wrap:wrap}
+  .topbar-home,.topbar-back{padding:4px 8px;min-height:30px;font-size:12.5px}
+  .menu-btn{width:34px;height:34px;border-radius:var(--r-sm)}
   .menu-btn span{width:15px}
-  .logo{width:26px;height:26px;border-radius:8px}
-  .brand-title{flex-direction:column;align-items:flex-start;gap:1px}
-  .brand-name{font-size:15.5px}
+  .logo{width:24px;height:24px;border-radius:8px}
+  .brand-title{flex-direction:row;align-items:center;gap:6px}
+  .brand-name{font-size:15px}
   .brand-sec{font-size:11.5px}
   .lang-tog button{padding:4px 8px;min-height:28px;font-size:12px}
   .c{padding:14px;border-radius:var(--r-lg);margin-bottom:12px}
@@ -15615,8 +16746,7 @@ button,.b,label.b,select,summary,[data-a],[data-h],.nav-sub,.nav-grp-btn,.cal-da
   .cal-day{min-height:48px;padding:4px;border-radius:var(--r-sm);font-size:13px}
 }
 @media(max-width:480px){
-  .home-lbl{display:none}
-  .topbar-home{padding:5px 9px;min-height:34px;font-size:14px}
+  .topbar-home,.topbar-back{padding:4px 7px;min-height:28px;font-size:12px}
   .r4{grid-template-columns:repeat(2,minmax(0,1fr))}
   .mgrid.m4{grid-template-columns:repeat(2,minmax(0,1fr))}
   .audit-row{flex-direction:column;align-items:flex-start}
@@ -15940,12 +17070,41 @@ input[type="date"], input[type="time"], input[type="number"]{
 }
 .study-review-fs-top{
   display:flex;align-items:center;justify-content:space-between;gap:10px;
-  padding:12px 18px;border-bottom:1px solid var(--bd);background:var(--card);
+  padding:12px 18px;border-bottom:0;background:var(--card);
 }
 .study-review-fs-stage{
-  flex:1;min-height:0;overflow-y:auto;padding:24px 16px;
-  display:flex;flex-direction:column;justify-content:center;align-items:center;
+  flex:1;min-height:0;overflow-y:auto;padding:24px 18px;
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
 }
+.rv-conf{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:0 0 14px}
+.rv-conf .b{margin:0}
+.rv-card{width:100%;max-width:920px;flex:1 0 auto;display:flex;flex-direction:column;justify-content:center;padding:8px 4px}
+.rv-card.al-center{text-align:center}
+.rv-card.al-left{text-align:left}
+.rv-q{font-size:clamp(20px,3vw,30px);line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.rv-a{font-size:clamp(18px,2.6vw,25px);line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:20px;padding-top:20px;border-top:1px solid var(--bd)}
+.rv-why{text-align:center;margin-top:22px}
+.rv-why-q{font-weight:600;margin-bottom:8px}
+.rv-why input{max-width:560px;margin:0 auto}
+.rv-ans{max-width:560px;margin:18px auto 0;min-height:46px}
+.rv-opts{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+.rv-opts .b{margin:0}
+.rv-fb{max-width:760px;width:100%;margin:10px auto 0}
+.study-review-fs-bot{flex-shrink:0;display:flex;justify-content:center;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));background:var(--card)}
+.study-review-fs-bot .r4{width:100%;max-width:720px;margin:0}
+.rv-show{width:100%;max-width:420px;margin:0}
+.deck-check{width:24px;height:24px;border-radius:999px;border:2px solid var(--bd-strong);background:transparent;color:var(--acf);display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;cursor:pointer;font-size:13px;padding:0;transition:background-color var(--dur) var(--ease),border-color var(--dur) var(--ease)}
+.deck-check.on{background:var(--ac);border-color:var(--ac)}
+.study-flat-bar.lib-bar{grid-template-columns:repeat(4,minmax(0,1fr)) minmax(140px,1fr)}
+.io-canvas{display:block;width:100%;height:auto;border-radius:var(--r-md);background:var(--surf);touch-action:none}
+.io-edit{cursor:crosshair}
+.io-editor{margin:10px 0}
+.io-review{max-width:900px;margin:0 auto}
+.cls-row{display:flex;gap:8px;align-items:center;margin:4px 0}
+.cls-row input{margin:0;flex:1;min-width:0}
+.cls-row .b{margin:0;flex-shrink:0}
+.cls-row.l2{padding-left:16px}
+.cls-row.l3{padding-left:32px}
 .study-lobby-grid{
   display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;
 }
@@ -16129,6 +17288,12 @@ input[type="date"], input[type="time"], input[type="number"]{
   border:1px solid var(--bd);border-radius:var(--r-md);margin:0 auto;
 }
 
+.modal.modal-wide{max-width:640px}
+.deck-preview-scroll{max-height:56vh;overflow-y:auto;display:flex;flex-direction:column;gap:8px;margin:12px 0;padding-right:4px}
+.study-flat-tile.is-sel{background:color-mix(in srgb,var(--ac) 11%,var(--surf))}
+.study-flat-tile.is-sel:hover{background:color-mix(in srgb,var(--ac) 15%,var(--surf))}
+.deck-row-body{flex:1 1 auto;min-width:0;cursor:pointer}
+
 /* ==================== VIEW SWITCH MOTION (MATCHES SIDEBAR) ==================== */
 @keyframes sfViewIn{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}
 #v.sf-view-in{animation:sfViewIn var(--dur) var(--ease)}
@@ -16137,7 +17302,7 @@ input[type="date"], input[type="time"], input[type="number"]{
 
 ===== sw.js =====
 /* StudyForge v8 Offline-First App Shell + CDN Runtime/Pre-Warm Cache Service Worker */
-const SHELL_CACHE = 'studyforge-v8-shell-v28';
+const SHELL_CACHE = 'studyforge-v8-shell-v32';
 const CDN_CACHE = 'studyforge-v8-cdn-v1';
 const APP_SHELL = [
   './',
@@ -16170,6 +17335,8 @@ const APP_SHELL = [
   './js/10a-problems-catalog.js',
   './js/10b-problems-engine.js',
   './js/12-cross-link-router.js',
+  './js/15-image-occlusion.js',
+  './js/16-notes-to-cards-engine.js',
   './js/14-autonomous-fund-security.js',
   './js/13-worker-sim.js'
 ];

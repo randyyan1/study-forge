@@ -12,7 +12,7 @@
       {group:'Quick Capture',label:'+ Quick Capture: Matrix Task',hint:'⌘⇧F',run:()=>openQC('matrix')},
       {group:'Quick Capture',label:'+ Quick Capture: Flashcard',hint:'⌘⇧F',run:()=>openQC('card')},
       {group:'Quick Capture',label:'+ Quick Capture: Journal Note',hint:'⌘⇧F',run:()=>openQC('journal')},
-      {group:'Library',label:'Library: Add Card',hint:'Library',run:()=>{noteToCardsOpen=true;newCardOpen=true;setRoute('study','library')}},
+      {group:'Settings',label:'Settings → Import: Add Card',hint:'Add Card',run:()=>{settingsTab='import';setRoute('settings','');setTimeout(()=>{const el=$('f');if(el)el.focus()},20)}},
       {group:'Study',label:'Study → Library',hint:'Browse',run:()=>setRoute('study','library')},
       {group:'Settings',label:'Settings → Import',hint:'Import',run:()=>{settingsTab='import';setRoute('settings','')}},
       {group:'Study',label:'Study → Notes Reader',hint:'Notes',run:()=>setRoute('study','notes')},
@@ -55,6 +55,7 @@
     [
       ['app','General & App'],
       ['import','Import'],
+      ['classes','Classes'],
       ['ai','AI & Voice (Ollama / Gemini)'],
       ['sync','Sync & Backup'],
       ['brain','Adaptive Brain Policy'],
@@ -75,7 +76,7 @@
         group:'Study Decks',
         label:`Deck: ${dn}`,
         hint:'Lobby',
-        run:()=>{fProg='All';fYear='All';fCourse='All';fUnit='All';deck=dn;revScopeChosen=true;interleaveMode=false;reviewActive=false;reviewFs=false;focusCardId=null;curCard=null;cardShown=false;setRoute('study','review')}
+        run:()=>{fProg='All';fYear='All';fCourse='All';fUnit='All';deck=dn;selectedDeckKeys=allDeckModules().filter(d=>d.cards.some(c=>c.deck===dn)).map(d=>d.key);revScopeChosen=true;interleaveMode=false;reviewActive=false;reviewFs=false;focusCardId=null;curCard=null;cardShown=false;setRoute('study','review')}
       });
     });
     const courseNames=[...new Set((S.cards||[]).map(c=>c.course).filter(c=>c&&!deckNames.includes(c)))];
@@ -84,7 +85,7 @@
         group:'Study Courses',
         label:`Class: ${cn}`,
         hint:'Review',
-        run:()=>{fProg='All';fYear='All';fCourse=cn;fUnit='All';deck='All';revScopeChosen=true;interleaveMode=false;focusCardId=null;curCard=null;cardShown=false;setRoute('study','review')}
+        run:()=>{fProg='All';fYear='All';fCourse=cn;fUnit='All';deck='All';selectedDeckKeys=allDeckModules().filter(d=>d.course===cn).map(d=>d.key);revScopeChosen=true;interleaveMode=false;focusCardId=null;curCard=null;cardShown=false;setRoute('study','review')}
       });
     });
 
@@ -341,6 +342,14 @@
     if(qcOpen){
       if(e.key==='Escape'){e.preventDefault();closeQC();return}
       if((e.metaKey||e.ctrlKey)&&e.key==='Enter'){e.preventDefault();saveQC();return}
+      return;
+    }
+    if(previewDeckKey){
+      if(e.key==='Escape'){e.preventDefault();previewDeckKey='';renderModal();return}
+      return;
+    }
+    if(interleaveModalOpen){
+      if(e.key==='Escape'){e.preventDefault();interleaveModalOpen=false;renderModal();return}
       return;
     }
     // Skip study shortcuts when typing, holding modifiers, locked, or in modal

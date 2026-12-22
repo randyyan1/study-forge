@@ -902,33 +902,41 @@ Return ONLY valid JSON:
     const acrostic = words.map(w => w[0].toUpperCase()).join('-');
     return `Hook [${acrostic}]: Anchor “${words.slice(0, 3).join(' → ')}” as a sequential visual chain.`;
   }
+  function buildOfflineCardWhyQ(card) {
+    const f = String(card.front || '').replace(/\{\{c\d+::([^:}]+)(?:::[^}]+)?\}\}/gi, '$1').replace(/\s+/g, ' ').trim().slice(0, 90);
+    const topic = card.unit || card.course || card.deck || 'this topic';
+    if (!f) return `Why does this matter in ${topic}?`;
+    return /\?$/.test(f) ? `Why is that the answer to “${f}”?` : `Why is “${f}” true in ${topic}?`;
+  }
   async function runPreloadWorker() {
     if (_preloadRunning) return;
     _preloadRunning = true;
     try {
       while (_preloadQueue.length) {
         const deckName = _preloadQueue.shift();
-        const targets = (S.cards || []).filter(c => (!deckName || deckName === 'All' || c.deck === deckName) && (!c.aiExplain || !c.aiMnemonic));
+        const targets = (S.cards || []).filter(c => (!deckName || deckName === 'All' || c.deck === deckName) && (!c.aiExplain || !c.aiMnemonic || !c.aiWhyQ));
         if (!targets.length) continue;
         // Always fill deterministic instant fallback first so buttons are never dead offline
         targets.forEach(c => {
           if (!c.aiExplain) c.aiExplain = buildOfflineCardExplain(c);
           if (!c.aiMnemonic) c.aiMnemonic = buildOfflineCardMnemonic(c);
+          if (!c.aiWhyQ) c.aiWhyQ = buildOfflineCardWhyQ(c);
         });
         save();
         if (typeof hasAI === 'function' && hasAI() && navigator.onLine) {
-          const batch = targets.filter(c => !c._aiPreloaded).slice(0, 8);
+          const batch = targets.filter(c => (c._aiPreloaded || 0) < 2).slice(0, 8);
           if (!batch.length) continue;
           try {
             const payload = batch.map(c => ({ id: c.id, front: String(c.front || '').slice(0, 180), back: String(c.back || '').slice(0, 180), deck: c.deck }));
-            const r = await askGemini(`Pre-analyze these flashcards in concise clinical/academic style. Return ONLY JSON array [{"id":"","explain":"<45 words","mnemonic":"<25 words"}]:\n${JSON.stringify(payload)}`, { json: true, maxOut: 900 });
+            const r = await askGemini(`Pre-analyze these flashcards in concise clinical/academic style. Return ONLY JSON array [{"id":"","explain":"<45 words","mnemonic":"<25 words","whyq":"one short question (<20 words) that makes the learner explain WHY this card is true, specific to its content"}]:\n${JSON.stringify(payload)}`, { json: true, maxOut: 900 });
             if (r && Array.isArray(r.data)) {
               r.data.forEach(item => {
                 const c = batch.find(x => x.id === item.id);
                 if (c) {
                   if (item.explain) c.aiExplain = String(item.explain).trim();
                   if (item.mnemonic) c.aiMnemonic = String(item.mnemonic).trim();
-                  c._aiPreloaded = 1;
+                  if (item.whyq) c.aiWhyQ = String(item.whyq).trim();
+                  c._aiPreloaded = 2;
                 }
               });
               save();
@@ -1203,6 +1211,7 @@ Return ONLY valid JSON:
     preloadDeckOptions,
     buildOfflineCardExplain,
     buildOfflineCardMnemonic,
+    buildOfflineCardWhyQ,
     isBusy: () => !!synthBusy,
     getStatus: () => statusMsg
   };

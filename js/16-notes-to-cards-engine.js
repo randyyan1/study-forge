@@ -1,0 +1,491 @@
+// ==================== NATIVE MULTI-ANGLE NOTES-TO-CARDS ENGINE & ADAPTIVE USER MATRIX ====================
+// Zero-API local algorithm combining:
+// 1. Wozniak / SuperMemo 20 Minimum-Information & Atomic Recall rules
+// 2. Rhetorical Structure Theory (RST) discourse markers (cause, condition, inhibition, prerequisite, sequence)
+// 3. Multi-Angle Proposition Interrogation: IF, IF NOT, BEFORE IF, AFTER IF, PICTURE/DIAGRAM CLOZE, CONNECTIONS
+// 4. Online Self-Improving User Matrix (S.brain.cardGenMatrix) updated from cards the user creates, edits, imports & rates
+window.SFNoteEngine = (() => {
+  const STOP = new Set([
+    'the','and','for','with','that','from','are','this','into','than','then','when','where','which','while',
+    'have','has','had','been','being','will','would','could','should','their','there','these','those','also',
+    'both','each','such','only','more','most','very','over','under','upon','about','after','before','because',
+    'thus','therefore','however','between','within','without','through','during','using','used','causes','cause',
+    'leads','lead','results','result','requires','require','prevents','prevent','inhibits','inhibit','blocks'
+  ]);
+
+  const DEFAULT_ANGLES = {
+    if_cond: 1.0,
+    if_not: 1.0,
+    before_if: 0.9,
+    after_if: 0.95,
+    visual_cloze: 1.0,
+    connection: 0.85
+  };
+
+  function defaultMatrix() {
+    return {
+      samples: 0,
+      clozeRatio: 0.25,
+      ioRatio: 0.08,
+      avgFrontWords: 11,
+      avgBackWords: 14,
+      preferredAlign: 'center',
+      alignCounts: { center: 1, left: 0 },
+      angleWeights: Object.assign({}, DEFAULT_ANGLES),
+      stemCounts: {},
+      termFreq: {}
+    };
+  }
+
+  function ensureMatrix() {
+    if (!S.brain || typeof S.brain !== 'object') S.brain = { policy: {}, brief: null, proposals: [], appliedEvo: [] };
+    const m = S.brain.cardGenMatrix;
+    if (!m || typeof m !== 'object') {
+      S.brain.cardGenMatrix = defaultMatrix();
+      if (Array.isArray(S.cards) && S.cards.length) {
+        S.cards.slice(-120).forEach(c => observeUserCard(c, 'bootstrap', true));
+      }
+      return S.brain.cardGenMatrix;
+    }
+    m.angleWeights = Object.assign({}, DEFAULT_ANGLES, m.angleWeights || {});
+    m.alignCounts = Object.assign({ center: 1, left: 0 }, m.alignCounts || {});
+    m.stemCounts = m.stemCounts && typeof m.stemCounts === 'object' ? m.stemCounts : {};
+    m.termFreq = m.termFreq && typeof m.termFreq === 'object' ? m.termFreq : {};
+    if (!Number.isFinite(+m.samples)) m.samples = 0;
+    if (!Number.isFinite(+m.clozeRatio)) m.clozeRatio = 0.25;
+    if (!Number.isFinite(+m.ioRatio)) m.ioRatio = 0.08;
+    if (!Number.isFinite(+m.avgFrontWords)) m.avgFrontWords = 11;
+    if (!Number.isFinite(+m.avgBackWords)) m.avgBackWords = 14;
+    if (m.preferredAlign !== 'left') m.preferredAlign = 'center';
+    return m;
+  }
+
+  function wordCount(s) {
+    const t = String(s || '').trim();
+    return t ? t.split(/\s+/).length : 0;
+  }
+
+  function extractEntities(text, limit = 6) {
+    const raw = String(text || '').replace(/\{\{c\d+::([^:}]+)(?:::[^}]+)?\}\}/gi, '$1');
+    const toks = raw.match(/[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9\-]{2,}/g) || [];
+    const seen = new Set();
+    const out = [];
+    for (let i = 0; i < toks.length; i++) {
+      const w = toks[i];
+      const lw = w.toLowerCase();
+      if (STOP.has(lw) || seen.has(lw)) continue;
+      seen.add(lw);
+      out.push(w);
+      if (out.length >= limit) break;
+    }
+    return out;
+  }
+
+  function clamp(v, lo, hi) {
+    return Math.max(lo, Math.min(hi, v));
+  }
+
+  function observeUserCard(card, source = 'add', silent = false) {
+    if (!card || typeof card !== 'object') return null;
+    const m = silent && S.brain && S.brain.cardGenMatrix ? S.brain.cardGenMatrix : ensureMatrix();
+    const alpha = m.samples < 5 ? 0.35 : 0.14;
+    const front = String(card.front || '');
+    const back = String(card.back || '');
+    const isCloze = /\{\{c\d+::/i.test(front);
+    const isIo = !!(card.io && card.io.img);
+    const fw = clamp(wordCount(front), 2, 48);
+    const bw = clamp(wordCount(back), 1, 64);
+
+    m.samples += 1;
+    m.clozeRatio = clamp(m.clozeRatio * (1 - alpha) + (isCloze ? 1 : 0) * alpha, 0.05, 0.85);
+    m.ioRatio = clamp(m.ioRatio * (1 - alpha) + (isIo ? 1 : 0) * alpha, 0.02, 0.6);
+    m.avgFrontWords = Math.round((m.avgFrontWords * (1 - alpha) + fw * alpha) * 10) / 10;
+    m.avgBackWords = Math.round((m.avgBackWords * (1 - alpha) + bw * alpha) * 10) / 10;
+
+    if (card.align === 'left') m.alignCounts.left = (m.alignCounts.left || 0) + 1;
+    else m.alignCounts.center = (m.alignCounts.center || 0) + 1;
+    m.preferredAlign = m.alignCounts.left > m.alignCounts.center ? 'left' : 'center';
+
+    const stem = front.trim().split(/\s+/).slice(0, 2).join(' ').toLowerCase().replace(/[^a-zà-ÿ ]/g, '').trim();
+    if (stem.length >= 2) {
+      m.stemCounts[stem] = (m.stemCounts[stem] || 0) + 1;
+      const sk = Object.keys(m.stemCounts);
+      if (sk.length > 40) {
+        sk.sort((a, b) => m.stemCounts[a] - m.stemCounts[b]).slice(0, sk.length - 40).forEach(k => delete m.stemCounts[k]);
+      }
+    }
+
+    extractEntities(front + ' ' + back, 4).forEach(ent => {
+      const k = ent.toLowerCase();
+      m.termFreq[k] = (m.termFreq[k] || 0) + 1;
+    });
+    const tk = Object.keys(m.termFreq);
+    if (tk.length > 80) {
+      tk.sort((a, b) => m.termFreq[a] - m.termFreq[b]).slice(0, tk.length - 80).forEach(k => delete m.termFreq[k]);
+    }
+
+    // Reinforce angle weight when user explicitly creates/edits matching style
+    if (source === 'io' || isIo) m.angleWeights.visual_cloze = clamp(m.angleWeights.visual_cloze + 0.06, 0.4, 2.0);
+    if (/\bif not\b|\bwithout\b|\babsent\b|\bdeficien|\binhibit|\bblock/i.test(front)) {
+      m.angleWeights.if_not = clamp(m.angleWeights.if_not + 0.05, 0.4, 2.0);
+    } else if (/\bbefore\b|\bprerequisite\b|\bprior\b|\bupstream/i.test(front)) {
+      m.angleWeights.before_if = clamp(m.angleWeights.before_if + 0.05, 0.4, 2.0);
+    } else if (/\bafter\b|\bnext\b|\bdownstream\b|\bconsequence/i.test(front)) {
+      m.angleWeights.after_if = clamp(m.angleWeights.after_if + 0.05, 0.4, 2.0);
+    } else if (/\bif\b|\bwhen\b/i.test(front)) {
+      m.angleWeights.if_cond = clamp(m.angleWeights.if_cond + 0.05, 0.4, 2.0);
+    } else if (/\bconnect|\blink|\brelate|\bcompare|\bdiffer/i.test(front)) {
+      m.angleWeights.connection = clamp(m.angleWeights.connection + 0.05, 0.4, 2.0);
+    }
+    return m;
+  }
+
+  function observeReviewOutcome(card, q, secSpent) {
+    if (!card || !card.genAngle) return;
+    const m = ensureMatrix();
+    const ang = card.genAngle;
+    if (!Number.isFinite(m.angleWeights[ang])) return;
+    // Reward angles that create crisp recall (Good/Easy fast) or expose useful gaps (Again/Hard slightly boosts)
+    const fast = Number(secSpent) > 0 && Number(secSpent) <= 8;
+    const delta = q === 0 ? 0.04 : q === 1 ? 0.02 : (q === 2 && fast ? 0.01 : q === 3 ? -0.02 : 0);
+    m.angleWeights[ang] = Math.round(clamp(m.angleWeights[ang] + delta, 0.45, 2.0) * 100) / 100;
+  }
+
+  function shorten(s, maxWords) {
+    const clean = String(s || '').replace(/\s+/g, ' ').trim();
+    const words = clean.split(' ');
+    if (words.length <= maxWords) return clean;
+    return words.slice(0, maxWords).join(' ').replace(/[,;:]+$/, '') + '…';
+  }
+
+  function splitSentences(rawText) {
+    const norm = String(rawText || '')
+      .replace(/\r\n/g, '\n')
+      .replace(/\b(e\.g|i\.e|vs|Dr|Mr|Mrs|Ms|Fig|Eq|St|approx|cf)\./gi, '$1__DOT__');
+    const lines = norm.split(/\n+/).map(x => x.trim()).filter(Boolean);
+    const out = [];
+    for (let i = 0; i < lines.length; i++) {
+      const ln = lines[i];
+      if (/^#{1,4}\s+/.test(ln) || ln.endsWith(':')) {
+        out.push(ln.replace(/__DOT__/g, '.'));
+        continue;
+      }
+      const parts = ln.split(/(?<=[.!?])\s+(?=[A-Z0-9!\[<])/);
+      for (let j = 0; j < parts.length; j++) {
+        const s = parts[j].replace(/__DOT__/g, '.').trim();
+        if (s.length >= 14) out.push(s);
+      }
+    }
+    return out;
+  }
+
+  function parsePropositions(rawText) {
+    const lines = splitSentences(rawText);
+    const props = [];
+    let topic = 'General';
+    for (let i = 0; i < lines.length; i++) {
+      const raw = lines[i];
+      if (/^#{1,4}\s+/.test(raw)) {
+        topic = raw.replace(/^#{1,4}\s+/, '').trim() || topic;
+        continue;
+      }
+      if (raw.length < 70 && raw.endsWith(':') && !/\b(fig|figure|diagram|image|table)\b/i.test(raw)) {
+        topic = raw.slice(0, -1).trim() || topic;
+        continue;
+      }
+      // Detect inline Markdown or HTML image tags
+      const mdImg = raw.match(/!\[([^\]]*)\]\(([^)]+)\)/);
+      const htmlImg = raw.match(/<img[^>]+alt=["']([^"']*)["'][^>]*src=["']([^"']+)["']|<img[^>]+src=["']([^"']+)["']/i);
+      const figMatch = raw.match(/^(?:fig(?:ure)?|diagram|image|chart|picture|slide\s+visual)\s*[\d.:–-]*\s*(.+)$/i);
+      const arrowPath = raw.includes('->') || raw.includes('→');
+
+      let isVisual = false, imgSrc = '', visualLabels = [];
+      if (mdImg) {
+        isVisual = true;
+        imgSrc = mdImg[2].trim();
+        if (mdImg[1]) visualLabels.push(...mdImg[1].split(/[,;|/]+/).map(x => x.trim()).filter(Boolean));
+      } else if (htmlImg) {
+        isVisual = true;
+        imgSrc = (htmlImg[2] || htmlImg[3] || '').trim();
+        if (htmlImg[1]) visualLabels.push(...htmlImg[1].split(/[,;|/]+/).map(x => x.trim()).filter(Boolean));
+      } else if (figMatch) {
+        isVisual = true;
+        visualLabels.push(...figMatch[1].split(/[,;|→]|->/).map(x => x.trim()).filter(x => x.length >= 2).slice(0, 6));
+      } else if (arrowPath) {
+        isVisual = true;
+        visualLabels.push(...raw.split(/\s*(?:->|→)\s*/).map(x => x.trim()).filter(x => x.length >= 2).slice(0, 6));
+      }
+
+      // Extract RST discourse slots: condition (IF), negation (IF NOT), prerequisite (BEFORE IF), consequence (AFTER IF)
+      let condClause = '', anchor = '', mechanism = '', beforeClause = '', afterClause = '', negOutcome = '';
+
+      const mIf = raw.match(/\b(?:if|when|whenever|assuming|suppose|given that)\s+([^,;]+)[,;]\s*(.+)/i);
+      const mUnless = raw.match(/\b(.+?)\s+\b(?:unless|except when|without)\s+(.+)/i);
+      const mBefore = raw.match(/\b(?:before|prior to|requires|prerequisite for|first)\s+([^,;]+)[,;]\s*(.+)/i);
+      const mAfter = raw.match(/\b(.+?)\s+(?:therefore|thus|consequently|leading to|leads to|results in|causing|causes|triggers|then|subsequently)\s+(.+)/i);
+      const mColon = raw.match(/^([^:]{3,60}):\s*(.+)$/);
+
+      if (mIf) {
+        condClause = mIf[1].trim();
+        mechanism = mIf[2].trim().replace(/\.$/, '');
+        anchor = condClause;
+      } else if (mUnless) {
+        mechanism = mUnless[1].trim();
+        negOutcome = mUnless[2].trim().replace(/\.$/, '');
+        condClause = negOutcome;
+        anchor = negOutcome;
+      } else if (mBefore) {
+        beforeClause = mBefore[1].trim();
+        mechanism = mBefore[2].trim().replace(/\.$/, '');
+        condClause = beforeClause;
+        anchor = beforeClause;
+      } else if (mAfter) {
+        condClause = mAfter[1].trim();
+        afterClause = mAfter[2].trim().replace(/\.$/, '');
+        anchor = condClause;
+        mechanism = afterClause;
+      } else if (mColon) {
+        anchor = mColon[1].trim();
+        condClause = anchor;
+        mechanism = mColon[2].trim().replace(/\.$/, '');
+      } else {
+        const ents = extractEntities(raw, 4);
+        anchor = ents[0] || shorten(raw, 5);
+        condClause = anchor;
+        mechanism = raw.replace(/\.$/, '');
+      }
+
+      if (!negOutcome) {
+        if (/\b(?:inhibits?|blocks?|prevents?|decreases?|reduces?|suppresses?|lowers?)\b/i.test(mechanism)) {
+          negOutcome = `Loss of inhibition / unopposed ${shorten(mechanism.replace(/\b(?:inhibits?|blocks?|prevents?|decreases?|reduces?|suppresses?|lowers?)\b/i, '').trim() || anchor, 10)}`;
+        } else if (/\b(?:increases?|activates?|promotes?|stimulates?|elevates?|drives?|triggers?)\b/i.test(mechanism)) {
+          negOutcome = `Failure to trigger / decrease in ${shorten(mechanism.replace(/\b(?:increases?|activates?|promotes?|stimulates?|elevates?|drives?|triggers?)\b/i, '').trim() || anchor, 10)}`;
+        } else {
+          negOutcome = `Absent or impaired: ${shorten(mechanism, 12)}`;
+        }
+      }
+
+      props.push({
+        topic,
+        raw,
+        anchor: shorten(anchor, 10),
+        mechanism: mechanism || raw,
+        condClause: shorten(condClause || anchor, 12),
+        negOutcome,
+        beforeClause: beforeClause ? shorten(beforeClause, 14) : '',
+        afterClause: afterClause ? shorten(afterClause, 14) : '',
+        entities: extractEntities(raw, 6),
+        isVisual,
+        visualLabels,
+        imgSrc
+      });
+    }
+
+    // Link sequential propositions to fill missing upstream (BEFORE IF) and downstream (AFTER IF) context
+    for (let i = 0; i < props.length; i++) {
+      if (!props[i].beforeClause && i > 0) {
+        props[i].beforeClause = shorten(props[i - 1].anchor + ' (' + props[i - 1].mechanism + ')', 14);
+      }
+      if (!props[i].afterClause && i < props.length - 1) {
+        props[i].afterClause = shorten(props[i + 1].anchor + ' → ' + props[i + 1].mechanism, 14);
+      }
+    }
+    return props;
+  }
+
+  function buildClozeText(text, target) {
+    const cleanTarget = String(target || '').trim();
+    if (!cleanTarget || cleanTarget.length < 3) return '';
+    const idx = text.toLowerCase().indexOf(cleanTarget.toLowerCase());
+    if (idx < 0) return '';
+    const exact = text.slice(idx, idx + cleanTarget.length);
+    return text.slice(0, idx) + `{{c1::${exact}}}` + text.slice(idx + cleanTarget.length);
+  }
+
+  function generateFromText(rawText, opts = {}) {
+    const m = ensureMatrix();
+    const course = String(opts.course || 'General').trim() || 'General';
+    const unit = String(opts.unit || 'Unit 1').trim() || 'Unit 1';
+    const maxCards = clamp(+opts.maxCards || 24, 4, 80);
+    const props = parsePropositions(rawText);
+    const candidates = [];
+    const seen = new Set();
+
+    const pushCand = (front, back, angle, extra) => {
+      const f = String(front || '').trim();
+      const b = String(back || '').trim();
+      if (!f || !b) return;
+      const key = f.toLowerCase().replace(/\s+/g, ' ');
+      if (seen.has(key)) return;
+      seen.add(key);
+      const w = (m.angleWeights && m.angleWeights[angle]) || 1.0;
+      candidates.push(Object.assign({
+        front: f,
+        back: shorten(b, Math.max(10, Math.round(m.avgBackWords * 2.2))),
+        angle,
+        score: w,
+        align: m.preferredAlign
+      }, extra || {}));
+    };
+
+    const existingTerms = (opts.existingCards || []).slice(-40).map(c => ({
+      front: c.front || '',
+      entities: extractEntities((c.front || '') + ' ' + (c.back || ''), 3)
+    }));
+
+    // Track entity index across propositions for Connections
+    const entityMap = {};
+    props.forEach((p, idx) => {
+      p.entities.forEach(ent => {
+        const k = ent.toLowerCase();
+        if (!entityMap[k]) entityMap[k] = [];
+        entityMap[k].push(idx);
+      });
+    });
+
+    props.forEach((p, idx) => {
+      const label = p.condClause || p.anchor;
+      // 1. IF (direct condition/supposition)
+      if (m.clozeRatio >= 0.45 && p.entities.length >= 2) {
+        const cz = buildClozeText(p.raw, p.entities[p.entities.length - 1]);
+        if (cz) pushCand(cz, p.entities[p.entities.length - 1], 'if_cond');
+        else pushCand(`If ${label} — what happens?`, p.mechanism, 'if_cond');
+      } else {
+        pushCand(`If ${label} — what follows?`, p.mechanism, 'if_cond');
+      }
+
+      // 2. IF NOT (counterfactual / negation / failure mode)
+      pushCand(`If NOT (${label}) — what changes or fails?`, p.negOutcome, 'if_not');
+
+      // 3. BEFORE IF (upstream prerequisite / preceding state)
+      if (p.beforeClause) {
+        pushCand(`Before ${label} — what must precede or trigger it?`, p.beforeClause, 'before_if');
+      }
+
+      // 4. AFTER IF (downstream consequence / next stage)
+      if (p.afterClause) {
+        pushCand(`After ${label} — what follows downstream?`, p.afterClause, 'after_if');
+      }
+
+      // 5. PICTURE / VISUAL CLOZE
+      if (p.isVisual && p.visualLabels.length) {
+        p.visualLabels.slice(0, 3).forEach((vl, li) => {
+          const others = p.visualLabels.filter((_, j) => j !== li).slice(0, 3).join(' · ');
+          pushCand(
+            `[Visual] ${p.topic}: {{c1::${vl}::label ${li + 1}}}${others ? ' ↔ ' + others : ''}`,
+            vl,
+            'visual_cloze',
+            p.imgSrc ? { imgSrc: p.imgSrc, maskIdx: li, maskCount: Math.min(4, p.visualLabels.length) } : null
+          );
+        });
+      }
+
+      // 6. CONNECTIONS (cross-proposition & cross-deck entity links)
+      const linkedIdx = [];
+      p.entities.forEach(ent => {
+        const hits = entityMap[ent.toLowerCase()] || [];
+        hits.forEach(h => { if (h !== idx && !linkedIdx.includes(h)) linkedIdx.push(h); });
+      });
+      if (linkedIdx.length) {
+        const other = props[linkedIdx[0]];
+        const shared = p.entities.find(e => other.entities.some(o => o.toLowerCase() === e.toLowerCase())) || p.anchor;
+        pushCand(
+          `Connection: How does “${p.anchor}” link to “${other.anchor}” via ${shared}?`,
+          `${p.mechanism} ↔ ${other.mechanism}`,
+          'connection'
+        );
+      } else {
+        const ex = existingTerms.find(ec => ec.entities.some(e => p.entities.some(pe => pe.toLowerCase() === e.toLowerCase())));
+        if (ex) {
+          pushCand(
+            `Connection (${course}): How does “${p.anchor}” relate to “${shorten(ex.front, 8)}”?`,
+            p.mechanism,
+            'connection'
+          );
+        }
+      }
+    });
+
+    // Prioritize highest-weight angles while ensuring broad angle coverage across the note
+    const byAngle = {};
+    candidates.forEach(c => { (byAngle[c.angle] = byAngle[c.angle] || []).push(c); });
+    const angleOrder = Object.keys(byAngle).sort((a, b) => (m.angleWeights[b] || 1) - (m.angleWeights[a] || 1));
+    const selected = [];
+    let round = 0;
+    while (selected.length < maxCards && angleOrder.some(a => byAngle[a][round])) {
+      for (let i = 0; i < angleOrder.length && selected.length < maxCards; i++) {
+        const item = byAngle[angleOrder[i]][round];
+        if (item) selected.push(item);
+      }
+      round++;
+    }
+
+    const angleCounts = {};
+    selected.forEach(c => { angleCounts[c.angle] = (angleCounts[c.angle] || 0) + 1; });
+
+    return {
+      cards: selected,
+      propositions: props.length,
+      visuals: props.filter(p => p.isVisual).length,
+      angleCounts,
+      matrixSamples: m.samples
+    };
+  }
+
+  async function generateCardsFromNote(opts = {}) {
+    const rawText = String(opts.text || '');
+    const res = generateFromText(rawText, Object.assign({}, opts, { existingCards: S.cards || [] }));
+    const pr = (opts.program || 'General').trim() || 'General';
+    const yr = (opts.year || 'Year 1').trim() || 'Year 1';
+    const cr = (opts.course || 'General').trim() || 'General';
+    const un = (opts.unit || 'Unit 1').trim() || 'Unit 1';
+    const made = [];
+
+    // Persist inline data-URI images as real Image Occlusion (c.io) cards with automatic grid masks
+    const ioKeyMap = {};
+    for (let i = 0; i < res.cards.length; i++) {
+      const it = res.cards[i];
+      addCard(it.front, it.back, cr);
+      const nc = S.cards[S.cards.length - 1];
+      nc.program = pr;
+      nc.year = yr;
+      nc.course = cr;
+      nc.unit = un;
+      nc.align = it.align || 'center';
+      nc.genAngle = it.angle;
+      nc.aiWhyQ = (window.SFBrain && SFBrain.buildOfflineCardWhyQ) ? SFBrain.buildOfflineCardWhyQ(nc) : '';
+      if (it.imgSrc && /^data:image\//i.test(it.imgSrc) && typeof tput === 'function') {
+        if (!ioKeyMap[it.imgSrc]) {
+          const ik = 'ioimg_' + rid();
+          await tput(ik, it.imgSrc);
+          ioKeyMap[it.imgSrc] = ik;
+        }
+        const cnt = Math.max(2, Math.min(4, it.maskCount || 2));
+        const masks = Array.from({ length: cnt }, (_, j) => ({
+          x: 0.08 + (j % 2) * 0.44,
+          y: 0.14 + Math.floor(j / 2) * 0.36,
+          w: 0.38,
+          h: 0.24
+        }));
+        nc.io = { img: ioKeyMap[it.imgSrc], masks, idx: (it.maskIdx || 0) % cnt };
+      }
+      made.push(nc);
+    }
+
+    S.studyUnits = Array.isArray(S.studyUnits) ? S.studyUnits : [];
+    if (!S.studyUnits.some(u => u.program === pr && u.year === yr && u.course === cr && u.unit === un)) {
+      S.studyUnits.push({ id: rid(), program: pr, year: yr, course: cr, unit: un });
+    }
+
+    return Object.assign({}, res, { created: made });
+  }
+
+  return {
+    ensureMatrix,
+    observeUserCard,
+    observeReviewOutcome,
+    parsePropositions,
+    generateFromText,
+    generateCardsFromNote
+  };
+})();

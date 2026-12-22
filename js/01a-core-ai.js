@@ -47,8 +47,10 @@ function normState(){
   S.rd=Object.assign({f:'Lexend',s:20,l:1.85,ls:.04,ws:.12,th:'cream',pdfMode:'orig',contScroll:true,width:'comfort',pdfZoom:1.5,baseWpm:210},S.rd||{});
   S.rd.contScroll=S.rd.contScroll!==false;
   S.rd.baseWpm=Math.max(80,Math.min(500,+S.rd.baseWpm||210));
-  S.hub=Object.assign({roll:4,wotd:{},st:{},defs:{},pass:{},last:''},S.hub||{});
+  S.hub=Object.assign({roll:4,wotd:{},st:{},defs:{},pass:{},last:'',driveSortNotes:true,driveNoteSigs:{}},S.hub||{});
   S.hub.wotd=S.hub.wotd||{};S.hub.st=S.hub.st||{};S.hub.defs=S.hub.defs||{};S.hub.pass=S.hub.pass||{};
+  S.hub.driveSortNotes=S.hub.driveSortNotes!==false;
+  S.hub.driveNoteSigs=S.hub.driveNoteSigs&&typeof S.hub.driveNoteSigs==='object'?S.hub.driveNoteSigs:{};
   S.tts=Object.assign({
     engine:'browser', ttsModel:'gemini-3.8-flash-lite-tts',
     gemEn:'Aoede', gemFr:'Kore',
@@ -105,7 +107,8 @@ function normState(){
   S.finance.tx=Array.isArray(S.finance.tx)?S.finance.tx:[];
   S.finance.history=Array.isArray(S.finance.history)?S.finance.history:[];
   S.finance.cats=S.finance.cats&&typeof S.finance.cats==='object'?S.finance.cats:{};
-  S.brain=Object.assign({policy:{},brief:null,proposals:[],appliedEvo:[]},S.brain||{});
+  S.brain=Object.assign({policy:{},brief:null,proposals:[],appliedEvo:[],cardGenMatrix:null},S.brain||{});
+  S.brain.cardGenMatrix=S.brain.cardGenMatrix&&typeof S.brain.cardGenMatrix==='object'?S.brain.cardGenMatrix:null;
   S.brain.policy=Object.assign({spacingMod:1.0,wordHuntPlant:2,defaultFocusMin:25,eyeSpeed:1.0,dailyProblemGoal:3,promptRules:''},S.brain.policy||{});
   S.brain.policy.dailyProblemGoal=Math.max(1,Math.min(15,+S.brain.policy.dailyProblemGoal||3));
   S.brain.proposals=Array.isArray(S.brain.proposals)?S.brain.proposals:[];

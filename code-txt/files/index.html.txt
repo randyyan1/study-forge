@@ -23,13 +23,13 @@
 <body>
 <header class="topbar">
   <button class="b sm topbar-home" data-act="goHome" title="Home" aria-label="Home">⌂ <span class="home-lbl">Home</span></button>
+  <button class="b sm topbar-back" id="navBackBtn" data-a="navback" title="Back" aria-label="Back" disabled>← <span class="back-lbl">Back</span></button>
   <button class="menu-btn" id="menuToggle" aria-label="Open menu">
     <span></span><span></span><span></span>
   </button>
   <img class="logo" id="logoMark" alt="" width="34" height="34">
   <div class="brand-title">
     <span class="brand-name" data-act="goHome" title="Return to Home">Study Forge</span>
-    <span class="brand-sec" id="activeSecLabel"></span>
   </div>
   <button class="b sm cmd-btn" id="cmdBtn" data-cmd="open" title="Quick Jump (Cmd+K / Ctrl+K)" aria-label="Quick Jump">⌘K</button>
   <div class="lang-tog" aria-label="Language">
@@ -65,6 +65,8 @@
 <script src="js/10a-problems-catalog.js"></script>
 <script src="js/10b-problems-engine.js"></script>
 <script src="js/12-cross-link-router.js"></script>
+<script src="js/15-image-occlusion.js"></script>
+<script src="js/16-notes-to-cards-engine.js"></script>
 <script src="js/14-autonomous-fund-security.js"></script>
 <script src="js/13-worker-sim.js"></script>
 <script src="js/08b-sync-boot.js"></script>

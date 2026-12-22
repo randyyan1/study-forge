@@ -217,6 +217,85 @@ function checkSecurityGate(body) {
   }
 }
 
-// Inside your existing doPost(e), parse JSON `body` and run:
-//   var blocked = checkSecurityGate(body);
-//   if (blocked) return jsonOut(blocked);
+function getOrCreateFolderPath_(segments) {
+  var cur = DriveApp.getRootFolder();
+  for (var i = 0; i < segments.length; i++) {
+    var seg = String(segments[i] || 'General').replace(/[\\/:*?"<>|]+/g, '-').trim().slice(0, 80) || 'General';
+    var it = cur.getFoldersByName(seg);
+    cur = it.hasNext() ? it.next() : cur.createFolder(seg);
+  }
+  return cur;
+}
+
+function syncDriveNotesTree_(driveNotes) {
+  if (!driveNotes || !driveNotes.length) return 0;
+  var synced = 0;
+  for (var i = 0; i < driveNotes.length; i++) {
+    var n = driveNotes[i];
+    if (!n || !n.id || !n.path || !n.path.length) continue;
+    var folder = getOrCreateFolderPath_(n.path);
+    var tag = 'SF_NOTE_ID:' + String(n.id);
+    var fileName = String(n.title || 'Note').replace(/[\\/:*?"<>|]+/g, '-').trim().slice(0, 90) + '.txt';
+    var matches = DriveApp.searchFiles("trashed = false and description contains '" + tag.replace(/'/g, "\\'") + "'");
+    var file = matches.hasNext() ? matches.next() : null;
+    if (file) {
+      if (file.getName() !== fileName) file.setName(fileName);
+      if (!n.moveOnly && typeof n.content === 'string' && n.content.length) {
+        file.setContent(n.content);
+      }
+      var parents = file.getParents();
+      var inTarget = false;
+      while (parents.hasNext()) {
+        if (parents.next().getId() === folder.getId()) { inTarget = true; break; }
+      }
+      if (!inTarget) {
+        file.moveTo(folder);
+      }
+    } else {
+      var created = folder.createFile(fileName, String(n.content || ''), MimeType.PLAIN_TEXT);
+      created.setDescription(tag);
+    }
+    synced++;
+  }
+  return synced;
+}
+
+function doPost(e) {
+  var body = {};
+  try {
+    body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+  } catch (_) {
+    return jsonOut({ err: 'BAD_JSON' });
+  }
+  var blocked = checkSecurityGate(body);
+  if (blocked) return jsonOut(blocked);
+
+  var p = PropertiesService.getScriptProperties();
+  var root = getOrCreateFolderPath_(['StudyForge']);
+  var stateFiles = root.getFilesByName('studyforge-sync.sfenc');
+  var stateFile = stateFiles.hasNext() ? stateFiles.next() : null;
+  if (body.put) {
+    if (stateFile) stateFile.setContent(String(body.put));
+    else root.createFile('studyforge-sync.sfenc', String(body.put), MimeType.PLAIN_TEXT);
+  }
+  if (body.digest) {
+    p.setProperty('SF_LAST_DIGEST', JSON.stringify(body.digest).slice(0, 8000));
+  }
+  var driveSynced = 0;
+  if (Array.isArray(body.driveNotes) && body.driveNotes.length) {
+    driveSynced = syncDriveNotesTree_(body.driveNotes);
+  }
+  var out = {
+    ok: true,
+    driveSynced: driveSynced,
+    ts: new Date().toISOString()
+  };
+  if (stateFile && !body.put) {
+    out.data = stateFile.getBlob().getDataAsString();
+  }
+  var briefRaw = p.getProperty('SF_LAST_BRIEF') || '';
+  if (briefRaw) {
+    try { out.brief = JSON.parse(briefRaw); } catch (_) {}
+  }
+  return jsonOut(out);
+}
