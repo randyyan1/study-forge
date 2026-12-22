@@ -131,6 +131,8 @@ function renderSettings(v){
     </div>`;
   }else if(activeTab==='ai'){
     const isOllama=(cfg.engine==='ollama');
+    if(isOllama&&typeof probeOllamaModels==='function')probeOllamaModels();
+    const ollamaOpts=[...new Set([...(typeof ollamaModelsCache!=='undefined'?ollamaModelsCache:[]),'llama3.2','llama3.1:8b','qwen2.5:7b','mistral','gemma3:4b'])];
     body=`<div class="grid-2">
       <div class="c">
         <h2>AI Engine</h2>
@@ -146,9 +148,9 @@ function renderSettings(v){
           </label>
           <label class="m"><b>Local Model Name</b>
             <input id="ollamaModel" list="ollamaModels" value="${esc(cfg.ollamaModel||'llama3.2')}" placeholder="llama3.2">
-            <datalist id="ollamaModels"><option value="llama3.2"><option value="llama3.1:8b"><option value="qwen2.5:7b"><option value="mistral"><option value="gemma3:4b"></datalist>
+            <datalist id="ollamaModels">${ollamaOpts.map(m=>`<option value="${esc(m)}">`).join('')}</datalist>
           </label>
-          <div class="notice info sf-note-body" style="font-size:13px">All text/JSON prompts stay 100% local on your MacBook with zero API quota or cloud exposure. Start Ollama with <code>OLLAMA_ORIGINS="*" ollama serve</code> so StudyForge can reach it.</div>
+          <div class="notice info sf-note-body" style="font-size:13px">${typeof ollamaModelsCache!=='undefined'&&ollamaModelsCache.length?`Detected ${ollamaModelsCache.length} local model${ollamaModelsCache.length===1?'':'s'} via Ollama. `:''}All text/JSON prompts stay 100% local on your MacBook with zero API quota or cloud exposure. Start Ollama with <code>OLLAMA_ORIGINS="*" ollama serve</code> so StudyForge can reach it.</div>
         `:`
           <label class="m"><b>Gemini API Key</b> (stored in <code>sf-ai</code>, never in backups)
             <input id="ck" type="password" value="${esc(cfg.key||'')}" placeholder="AIza…">

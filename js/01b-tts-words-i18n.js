@@ -1,7 +1,7 @@
 // ==================== NATURAL NEURAL TTS (GEMINI PCM->WAV + BROWSER FALLBACK) ====================
 const TTS_CACHE_MAX=20;
 const ttsCache=new Map();
-let curAudio=null, curAudioUrl='', ttsKeepAlive=null;
+let curAudio=null, curAudioUrl='', ttsKeepAlive=null, ttsSeq=0;
 function cacheTtsUrl(key,url){
   if(ttsCache.has(key))ttsCache.delete(key);
   ttsCache.set(key,url);
@@ -52,6 +52,7 @@ function pcmToWavBlob(b64Pcm,sampleRate=24000){
   return new Blob([buf],{type:'audio/wav'});
 }
 function stopTTS(){
+  ttsSeq++;
   clearInterval(ttsKeepAlive);ttsKeepAlive=null;
   if(curAudio){try{curAudio.pause();curAudio.currentTime=0}catch(e){}curAudio=null}
   curAudioUrl='';
@@ -74,26 +75,30 @@ function pickBrowserVoice(lang){
     if(/google|microsoft.*online|ava|zoe|samantha|daniel|karen|moira|tessa|am[eé]lie|thomas|audrey|aurelie|chantal|nicolas/i.test(n))s+=12;
     if(pref==='fr'&&/fr-ca|fr_ca/.test(l))s+=6;
     if(pref==='en'&&/en-ca|en-us|en-gb/.test(l))s+=4;
+    if(v.default)s+=2;
     if(!v.localService)s+=4;
     return s;
   };
   return vs.filter(v=>v.lang.toLowerCase().startsWith(pref)).sort((a,b)=>rank(b)-rank(a))[0]||null;
 }
-function speakBrowser(text,lang,onEnd){
+function speakBrowser(text,lang,onEnd,seq=ttsSeq){
+  if(seq!==ttsSeq)return;
   if(!window.speechSynthesis||!text){if(onEnd)onEnd();return}
-  const voice=pickBrowserVoice(lang);
+  const lNorm=String(lang||'en').toLowerCase();
+  const voice=pickBrowserVoice(lNorm);
   const chunks=chunkSpeechText(text,180);
   if(!chunks.length){if(onEnd)onEnd();return}
   let idx=0;
   ttsKeepAlive=setInterval(()=>{try{if(speechSynthesis.speaking&&!speechSynthesis.paused){speechSynthesis.pause();speechSynthesis.resume()}}catch(e){}},12000);
   function next(){
+    if(seq!==ttsSeq)return;
     if(idx>=chunks.length){stopTTS();if(onEnd)onEnd();return}
     const u=new SpeechSynthesisUtterance(chunks[idx++]);
     u.rate=Math.max(0.7,Math.min(2.0,S.tts.rate||1.05));
-    u.lang=voice?voice.lang:(lang.startsWith('fr')?'fr-CA':'en-US');
+    u.lang=voice?voice.lang:(lNorm.startsWith('fr')?'fr-CA':'en-US');
     if(voice)u.voice=voice;
-    u.onend=next;
-    u.onerror=()=>{stopTTS();if(onEnd)onEnd()};
+    u.onend=()=>{if(seq===ttsSeq)next()};
+    u.onerror=()=>{if(seq===ttsSeq){stopTTS();if(onEnd)onEnd()}};
     speechSynthesis.speak(u);
   }
   next();
@@ -101,6 +106,7 @@ function speakBrowser(text,lang,onEnd){
 async function speakText(text,langHint,onEnd){
   if(!text){if(onEnd)onEnd();return}
   stopTTS();
+  const seq=ttsSeq;
   const lang=langHint||detectLang(text);
   if(S.tts.engine=='gemini'&&hasGeminiKey()){
     const voiceName=lang.startsWith('fr')?(S.tts.gemFr||'Kore'):(S.tts.gemEn||'Aoede');
@@ -120,8 +126,10 @@ async function speakText(text,langHint,onEnd){
             }
           })
         },{retryOn429:false});
+        if(seq!==ttsSeq)return;
         if(!res.ok)throw new Error('TTS_'+res.status);
         const j=await res.json();
+        if(seq!==ttsSeq)return;
         const b64=j?.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
         if(!b64)throw new Error('NO_AUDIO');
         url=URL.createObjectURL(pcmToWavBlob(b64,24000));
@@ -129,18 +137,20 @@ async function speakText(text,langHint,onEnd){
       }else{
         cacheTtsUrl(cKey,url);
       }
+      if(seq!==ttsSeq)return;
       curAudioUrl=url;
       curAudio=new Audio(url);
       curAudio.playbackRate=Math.max(0.7,Math.min(2.0,S.tts.rate||1.05));
-      curAudio.onended=()=>{curAudio=null;curAudioUrl='';if(onEnd)onEnd()};
-      curAudio.onerror=()=>{curAudio=null;curAudioUrl='';speakBrowser(text,lang,onEnd)};
+      curAudio.onended=()=>{if(seq!==ttsSeq)return;curAudio=null;curAudioUrl='';if(onEnd)onEnd()};
+      curAudio.onerror=()=>{if(seq!==ttsSeq)return;curAudio=null;curAudioUrl='';speakBrowser(text,lang,onEnd,seq)};
       await curAudio.play();
       return;
     }catch(e){
+      if(seq!==ttsSeq)return;
       // Seamless fallback to polished browser voices
     }
   }
-  speakBrowser(text,lang,onEnd);
+  if(seq===ttsSeq)speakBrowser(text,lang,onEnd,seq);
 }
 if(window.speechSynthesis)speechSynthesis.onvoiceschanged=()=>{if(typeof sec!=='undefined'&&sec=='settings'&&typeof renderBg==='function')renderBg()};
 

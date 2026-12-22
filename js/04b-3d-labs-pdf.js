@@ -210,7 +210,7 @@ function buildHumanBody(){
 
 function buildChemScene(){
   if(!t3.sc)return;
-  if(t3.chemGrp){t3.sc.remove(t3.chemGrp);t3.chemGrp=null}
+  if(t3.chemGrp){dispose3DObject(t3.chemGrp);t3.sc.remove(t3.chemGrp);t3.chemGrp=null}
   t3.chemGrp=new THREE.Group();
   t3.chemGrp.userData.els=[];
   t3.chemGrp.userData.click=[];
@@ -439,14 +439,14 @@ function applyClayAndSpec(targetGroup){
 
 async function loadSavedGlb(id){
   if(!t3.sc||!window.THREE||!THREE.GLTFLoader)return;
-  if(t3.customGrp){t3.sc.remove(t3.customGrp);t3.customGrp=null}
+  if(t3.customGrp){dispose3DObject(t3.customGrp);t3.sc.remove(t3.customGrp);t3.customGrp=null}
   const buf=await tget('glb_'+id);
   if(!buf){if($('v3Msg'))$('v3Msg').textContent='Saved model data not found on this device. Re-import the .glb file.';return}
   const blob=new Blob([buf]),url=URL.createObjectURL(blob);
   new THREE.GLTFLoader().load(url,gltf=>{
     URL.revokeObjectURL(url);
     if(!t3.sc)return;
-    if(t3.customGrp)t3.sc.remove(t3.customGrp);
+    if(t3.customGrp){dispose3DObject(t3.customGrp);t3.sc.remove(t3.customGrp)}
     t3.customGrp=gltf.scene;
     const box=new THREE.Box3().setFromObject(t3.customGrp),sz=box.getSize(new THREE.Vector3()).length()||1,ctr=box.getCenter(new THREE.Vector3());
     const baseScale=2.1/sz;
