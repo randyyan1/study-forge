@@ -76,6 +76,7 @@ function renderSettings(v){
   const dk=window.SFDesktopStatus||null;
   const tabs=[
     ['app','General & App'],
+    ['import','Import'],
     ['ai','AI & Voice'],
     ['sync','Sync & Backup'],
     ['brain','Brain'],
@@ -129,6 +130,8 @@ function renderSettings(v){
         <div class="m">Auto-saved locally as you type.</div>
       </div>
     </div>`;
+  }else if(activeTab==='import'){
+    body=(typeof importPanelHTML==='function')?importPanelHTML():'';
   }else if(activeTab==='ai'){
     const isOllama=(cfg.engine==='ollama');
     if(isOllama&&typeof probeOllamaModels==='function')probeOllamaModels();

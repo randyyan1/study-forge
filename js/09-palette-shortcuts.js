@@ -14,7 +14,7 @@
       {group:'Quick Capture',label:'+ Quick Capture: Journal Note',hint:'⌘⇧F',run:()=>openQC('journal')},
       {group:'Library',label:'Library: Add Card',hint:'Library',run:()=>{noteToCardsOpen=true;newCardOpen=true;setRoute('study','library')}},
       {group:'Study',label:'Study → Library',hint:'Browse',run:()=>setRoute('study','library')},
-      {group:'Study',label:'Study → Import',hint:'Import',run:()=>setRoute('study','import')},
+      {group:'Settings',label:'Settings → Import',hint:'Import',run:()=>{settingsTab='import';setRoute('settings','')}},
       {group:'Study',label:'Study → Notes Reader',hint:'Notes',run:()=>setRoute('study','notes')},
       {group:'Journal',label:'Journal → Tracking',hint:'Goals/Cal',run:()=>setRoute('journal','tracking')},
       {group:'Finance',label:'Finance → Research & Recommendations',hint:'Finance',run:()=>setRoute('finance','research')},
@@ -54,6 +54,7 @@
     // Settings sub-tabs
     [
       ['app','General & App'],
+      ['import','Import'],
       ['ai','AI & Voice (Ollama / Gemini)'],
       ['sync','Sync & Backup'],
       ['brain','Adaptive Brain Policy'],

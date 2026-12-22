@@ -5,8 +5,8 @@ function renderStudyNotes(v){
   const activeDoc=noteActiveId?libDocs.find(x=>x.id===noteActiveId):null;
 
   const sideMenu=`<aside class="models-sidebar">
-    <div class="pillbar" style="margin-bottom:4px"><b>Notes</b><label class="b sm" style="margin:0;cursor:pointer">+ Import<input type="file" id="noteReaderFile" accept=".pdf,.pptx,.docx,.txt,.md" style="display:none"></label></div>
-    ${libDocs.map(d=>`<button class="b sm models-nav-btn${activeDoc&&activeDoc.id===d.id?' pri':''}" data-a="notesel" data-id="${esc(d.id)}">${esc(d.title.slice(0,26))}</button>`).join('')||'<div class="m" style="font-size:12px">Import .pdf, .pptx, .docx, .txt, or .md above.</div>'}
+    <div class="pillbar" style="margin-bottom:4px"><b>Notes</b><button class="b sm" style="margin:0" data-a="libimport">Import in Settings →</button></div>
+    ${libDocs.map(d=>`<button class="b sm models-nav-btn${activeDoc&&activeDoc.id===d.id?' pri':''}" data-a="notesel" data-id="${esc(d.id)}">${esc(d.title.slice(0,26))}</button>`).join('')||'<div class="m" style="font-size:12px">Import notes in Settings → Import.</div>'}
     ${textDocs.length?`<div class="m" style="margin-top:8px"><b>Saved Links / Text</b></div>${textDocs.map(d=>`<button class="b sm models-nav-btn" data-a="notetxtread" data-id="${esc(d.id)}">${esc(d.title.slice(0,26))}</button>`).join('')}`:''}
     <div style="border-top:1px solid var(--bd);margin:8px 0 4px;padding-top:8px" class="m"><b>Transmit</b></div>
     ${activeDoc?`<button class="b sm models-nav-btn" data-a="libdocgen" data-id="${esc(activeDoc.id)}">Send → Cards</button>`:''}
@@ -103,8 +103,8 @@ function renderStudyNotes(v){
           <button class="b sm" data-a="rdel" data-id="${esc(d.id)}">✕</button>
         </div>
       </div>`).join('')}</div>`:`<div class="sq-tile">
-        <div style="font-weight:600;margin-bottom:6px">Import Slides or Notes</div>
-        <label class="b pri sm" style="margin:0;cursor:pointer">Choose .pdf / .pptx / .docx / .txt / .md<input type="file" id="noteReaderFile" accept=".pdf,.pptx,.docx,.txt,.md" style="display:none"></label>
+        <div style="font-weight:600;margin-bottom:6px">No notes yet.</div>
+        <button class="b pri sm" style="margin:0" data-a="libimport">Import in Settings →</button>
       </div>`}
     </div>
   </div>`;

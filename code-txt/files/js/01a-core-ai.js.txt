@@ -348,30 +348,66 @@ function spacedGeminiFetch(url, options, { retryOn429 = true } = {}) {
   return geminiQueue;
 }
 
+function parseAiJson(text){
+  const cl=String(text||'').replace(/```json|```/gi,'').trim();
+  const m=cl.match(/(\{[\s\S]*\}|\[[\s\S]*\])/);
+  const raw=m?m[1]:cl;
+  try{return JSON.parse(raw)}catch(_){
+    const repaired=raw.replace(/,\s*([}\]])/g,'$1');
+    return JSON.parse(repaired);
+  }
+}
+
+let ollamaModelsCache=[], ollamaProbeTs=0, ollamaProbeBusy=false;
+async function probeOllamaModels(force=false){
+  if(!hasOllama())return ollamaModelsCache;
+  if(!force&&(ollamaProbeBusy||Date.now()-ollamaProbeTs<20000))return ollamaModelsCache;
+  ollamaProbeBusy=true;
+  const base=(cfg.ollamaUrl||'http://127.0.0.1:11434').trim().replace(/\/+$/,'');
+  const ac=typeof AbortController!=='undefined'?new AbortController():null;
+  const tid=ac?setTimeout(()=>ac.abort(),2500):null;
+  try{
+    const res=await fetch(`${base}/api/tags`,ac?{signal:ac.signal}:{});
+    if(res.ok){
+      const j=await res.json();
+      const names=(Array.isArray(j.models)?j.models:[]).map(m=>m&&m.name).filter(Boolean);
+      if(names.length){
+        ollamaModelsCache=names;
+        if(typeof sec!=='undefined'&&sec==='settings'&&typeof settingsTab!=='undefined'&&settingsTab==='ai'&&typeof renderBg==='function')renderBg();
+      }
+    }
+  }catch(_){}
+  finally{if(tid)clearTimeout(tid);ollamaProbeTs=Date.now();ollamaProbeBusy=false}
+  return ollamaModelsCache;
+}
+
 async function askOllama(fullPrompt,{json=false,maxOut=900}={}){
   const base=(cfg.ollamaUrl||'http://127.0.0.1:11434').trim().replace(/\/+$/,'');
   const model=(cfg.ollamaModel||'llama3.2').trim();
   const payload={model,prompt:fullPrompt,stream:false,options:{num_predict:maxOut}};
   if(json)payload.format='json';
+  const ac=typeof AbortController!=='undefined'?new AbortController():null;
+  const tid=ac?setTimeout(()=>ac.abort(),60000):null;
   let res;
   try{
-    res=await fetch(`${base}/api/generate`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
-  }catch(_){
-    const msg=`OLLAMA_UNREACHABLE: Ensure Ollama is running at ${base}`;
+    res=await fetch(`${base}/api/generate`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:ac?ac.signal:undefined});
+  }catch(e){
+    const isTimeout=e&&e.name==='AbortError';
+    const msg=isTimeout?`OLLAMA_TIMEOUT: ${model} did not respond within 60s`:`OLLAMA_UNREACHABLE: Ensure Ollama is running at ${base}`;
     lastAiStatus=msg;
     throw new Error(msg);
-  }
+  }finally{if(tid)clearTimeout(tid)}
   if(!res.ok){
-    lastAiStatus=`Ollama HTTP ${res.status} (${model})`;
-    throw new Error('OLLAMA_HTTP_'+res.status);
+    let detail='';
+    try{const ej=await res.json();detail=ej&&ej.error?String(ej.error):''}catch(_){}
+    lastAiStatus=`Ollama HTTP ${res.status} (${model})${detail?': '+detail.slice(0,120):''}`;
+    throw new Error(`OLLAMA_HTTP_${res.status}${detail?': '+detail.slice(0,120):''}`);
   }
   const j=await res.json();
   const text=String(j.response||'').trim();
   lastAiStatus=`OK (Ollama: ${model}) at ${new Date().toLocaleTimeString()}`;
   if(json){
-    const cl=text.replace(/```json|```/gi,'').trim();
-    const m=cl.match(/(\{[\s\S]*\}|\[[\s\S]*\])/);
-    return {data:JSON.parse(m?m[1]:cl),text,sources:[]};
+    return {data:parseAiJson(text),text,sources:[]};
   }
   return {text,sources:[]};
 }
@@ -424,9 +460,7 @@ async function askGemini(prompt,{json=false,search=false,model='',partsExtra=[],
   const chunks=((cand.groundingMetadata||{}).groundingChunks)||[];
   const sources=chunks.map(c=>c.web?{title:c.web.title||c.web.uri,url:c.web.uri}:null).filter(x=>x&&/^https?:\/\//.test(x.url));
   if(json){
-    const cl=text.replace(/```json|```/gi,'').trim();
-    const m=cl.match(/(\{[\s\S]*\}|\[[\s\S]*\])/);
-    return {data:JSON.parse(m?m[1]:cl),text,sources};
+    return {data:parseAiJson(text),text,sources};
   }
   return {text,sources};
 }

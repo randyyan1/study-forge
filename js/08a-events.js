@@ -90,7 +90,7 @@ const ACTIONS={
   togaddai:()=>{addAiOpen=!addAiOpen;render()},
   libtab:t=>{libTab=t.dataset.v||'cards';addMsg='';render()},
   libaddopen:()=>{prefillProg=fProg!=='All'?fProg:'';prefillYear=fYear!=='All'?fYear:'Year 1';prefillCourse=fCourse!=='All'?fCourse:'';prefillUnit=fUnit!=='All'?fUnit:'';noteToCardsOpen=true;newCardOpen=true;addMsg='';setRoute('study','library')},
-  libimport:()=>{addMsg='';setRoute('study','import')},
+  libimport:()=>{addMsg='';settingsTab='import';setRoute('settings','')},
   tognewunit:()=>{newUnitOpen=!newUnitOpen;render()},
   tognotecards:()=>{noteToCardsOpen=!noteToCardsOpen;render()},
   tognewcard:()=>{newCardOpen=!newCardOpen;if(newCardOpen)noteToCardsOpen=true;render()},
@@ -1364,7 +1364,7 @@ document.addEventListener('change',async e=>{
   else if(id=='rj'){recordPagePace(cd,cd.pos);stopTTS();cd.pos=+e.target.value-1;save();render()}
   else if(e.target.dataset.k){const k=e.target.dataset.k;S.rd[k]=e.target.type=='range'?+e.target.value:e.target.value;save();render()}
   else if(e.target.dataset.hfilt){const hf=e.target.dataset.hfilt;if(hf=='prog'){fProg=e.target.value;fYear='All';fCourse='All';fUnit='All'}else if(hf=='year'){fYear=e.target.value;fCourse='All';fUnit='All'}else if(hf=='course'){fCourse=e.target.value;fUnit='All'}else fUnit=e.target.value;interleaveMode=false;curCard=null;qz=null;mt=null;render()}
-  else if(e.target.dataset.revfilt){const rf=e.target.dataset.revfilt;if(rf=='prog'){fProg=e.target.value;fYear='All';fCourse='All';fUnit='All'}else if(rf=='year'){fYear=e.target.value;fCourse='All';fUnit='All'}else if(rf=='course'){fCourse=e.target.value;fUnit='All'}else fUnit=e.target.value;revScopeChosen=true;revPracticeAll=false;interleaveMode=false;deck='All';curCard=null;qz=null;mt=null;render()}
+  else if(e.target.dataset.revfilt){const rf=e.target.dataset.revfilt;if(rf=='prog'){fProg=e.target.value;fYear='All';fCourse='All';fUnit='All'}else if(rf=='year'){fYear=e.target.value;fCourse='All';fUnit='All'}else if(rf=='course'){fCourse=e.target.value;fUnit='All'}else fUnit=e.target.value;revScopeChosen=(fProg!=='All'||fYear!=='All'||fCourse!=='All'||fUnit!=='All');revPracticeAll=false;interleaveMode=false;deck='All';curCard=null;qz=null;mt=null;render()}
   else if(e.target.dataset.a=='deck'){deck=e.target.value;curCard=null;qz=null;mt=null;render()}
   else if(e.target.dataset.layer&&t3.layers[e.target.dataset.layer]){anatLayerVis[e.target.dataset.layer]=e.target.checked;t3.layers[e.target.dataset.layer].visible=e.target.checked}
   else if(e.target.dataset.clip!=null&&t3.clips[+e.target.dataset.clip])t3.clips[+e.target.dataset.clip].constant=+e.target.value;

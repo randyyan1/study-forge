@@ -1,3 +1,99 @@
+// ==================== UNIFIED IMPORT PANEL (SETTINGS -> IMPORT) ====================
+function importPanelHTML(){
+  const progOpts=progList();
+  const yearOpts=[...new Set(['Year 1','Year 2','Year 3','Year 4',...yearList()])];
+  const crsOpts=courseList();
+  const unitOpts=unitList();
+  const defProg=prefillProg||(fProg!=='All'?fProg:'');
+  const defYear=prefillYear||(fYear!=='All'?fYear:'Year 1');
+  const defCrs=prefillCourse||(fCourse!=='All'?fCourse:'');
+  const defUnit=prefillUnit||(fUnit!=='All'?fUnit:'');
+  return `<div class="sf-narrow">
+    <div class="c sq-card">
+      <div class="pillbar" style="margin-bottom:8px">
+        <h2>Import Notes &amp; Slides</h2>
+        <button class="b sm" style="margin:0" data-a="navgo" data-g="study" data-s="notes">Open Notes Reader →</button>
+      </div>
+      <div class="sf-meta">Import <code>.pdf</code>, <code>.pptx</code>, <code>.docx</code>, <code>.txt</code>, or <code>.md</code> files to read in Study → Notes (with Original Layout &amp; Continuous Scroll) and organize in Library.</div>
+      <div class="grid-2 sf-gap-6" style="margin-bottom:6px">
+        <input id="impNoteProg" list="impProgList" placeholder="Program (optional, e.g. BScN)" value="${esc(defProg)}">
+        <input id="impNoteYear" list="impYearList" placeholder="Year (optional, e.g. Year 1)" value="${esc(defYear)}">
+        <input id="impNoteCrs" list="impCrsList" placeholder="Class (optional)" value="${esc(defCrs)}">
+        <input id="impNoteUnit" list="impUnitList" placeholder="Unit / Module (optional)" value="${esc(defUnit)}">
+      </div>
+      <div class="sf-actions">
+        <label class="b pri sm" style="cursor:pointer">+ Import Note / Slide Deck<input type="file" id="noteReaderFile" accept=".pdf,.pptx,.docx,.txt,.md" style="display:none"></label>
+      </div>
+      ${rMsg?`<div class="m" style="margin-top:8px">${esc(rMsg)}</div>`:''}
+      ${(S.lib||[]).length?`<div style="margin-top:10px">${(S.lib||[]).slice(-4).reverse().map(d=>`<div class="row">
+        <div class="row-body">
+          <b>${esc(d.title)}</b> <span class="m">· ${esc(d.ext||(d.isPdf?'PDF':'TXT'))} · ${d.n} page${d.n===1?'':'s'}</span>
+          ${(d.program||d.course||d.unit)?`<div class="m">${esc(d.program||'General')} › ${esc(d.year||'Year 1')} › ${esc(d.course||'General')}${d.unit?' › '+esc(d.unit):''}</div>`:''}
+        </div>
+        <button class="b sm pri" data-a="libopenote" data-id="${esc(d.id)}">Open in Reader</button>
+      </div>`).join('')}</div>`:''}
+    </div>
+    <div class="c sq-card">
+      <h2>Import Flashcards</h2>
+      <div class="sf-meta">Paste lines as <code>Front, Back</code> or tab-separated Anki/Quizlet exports, or load a <code>.csv</code> / <code>.tsv</code> / <code>.txt</code> file.</div>
+      <div class="grid-2 sf-gap-6">
+        <input id="progIn" list="impProgList" placeholder="Program (e.g. BScN)" value="${esc(defProg)}">
+        <input id="yearIn" list="impYearList" placeholder="Year (e.g. Year 1)" value="${esc(defYear)}">
+        <input id="crsIn" list="impCrsList" placeholder="Class (e.g. Pharmacology)" value="${esc(defCrs)}">
+        <input id="unitIn" list="impUnitList" placeholder="Unit / Module (e.g. Unit 1)" value="${esc(defUnit)}">
+      </div>
+      <input id="d" list="impCrsList" placeholder="Deck label (defaults to Class)" value="${esc(defCrs||(deck!=='All'?deck:''))}">
+      <div class="sf-actions" style="margin-bottom:8px">
+        <label class="b sm">Choose .csv / .tsv / .txt File<input type="file" id="impFile" accept=".csv,.tsv,.txt" style="display:none"></label>
+      </div>
+      <textarea id="impTxt" style="min-height:110px" placeholder="Term [tab or comma] Definition"></textarea>
+      <button class="b pri" data-a="impcsv">Import Cards</button>
+      ${addMsg?`<div class="m" style="margin-top:8px">${esc(addMsg)}</div>`:''}
+    </div>
+    <div class="c sq-card">
+      <div class="pillbar" style="margin-bottom:8px">
+        <h2>Reader Books</h2>
+        <button class="b sm" style="margin:0" data-a="navgo" data-g="read" data-s="reader">Open Reader Shelf →</button>
+      </div>
+      <div class="sf-meta">Import PDF (Original Layout + Dyslexic Reflow) or .txt/.md files. Stored offline in IndexedDB.</div>
+      <input type="file" id="rf" accept=".pdf,.txt,.md">
+      ${rMsg?`<div class="m" style="margin-top:8px">${esc(rMsg)}</div>`:''}
+    </div>
+    <div class="c sq-card">
+      <h2>Import Custom 3D Models (.glb / .gltf)</h2>
+      <input id="v3Name" placeholder="Model name (e.g. Realistic Heart)">
+      <input type="file" id="v3File" accept=".glb,.gltf">
+      <div id="v3Msg" class="m"></div>
+      ${(S.models3d||[]).length?`<div style="margin-top:8px">${S.models3d.map(m=>`<div class="row"><div class="row-body"><b>${esc(m.name)}</b></div><div class="sf-actions-tight"><button class="b sm pri" data-a="v3open" data-v="custom:${esc(m.id)}">Open in Models</button><button class="b sm" data-a="v3del" data-id="${esc(m.id)}">✕</button></div></div>`).join('')}</div>`:''}
+    </div>
+    <div class="c sq-card">
+      <div class="pillbar" style="margin-bottom:8px">
+        <h2>Finance Statements</h2>
+        <button class="b sm" style="margin:0" data-a="navgo" data-g="finance" data-s="budget">Open Budget &amp; Cash →</button>
+      </div>
+      <div class="sf-meta">Import bank or card CSV/TXT statements to categorize spend in Finance.</div>
+      <div class="sf-actions">
+        <label class="b sm" style="cursor:pointer">Import CSV<input type="file" id="finCsv" accept=".csv,.txt" style="display:none"></label>
+      </div>
+    </div>
+    <div class="c sq-card">
+      <div class="pillbar" style="margin-bottom:8px">
+        <h2>Lab Patient Charts</h2>
+        <button class="b sm" style="margin:0" data-a="navgo" data-g="study" data-s="labs">Open Labs →</button>
+      </div>
+      <div class="sf-meta">Import a patient chart (.json, .txt, .md, .pdf, or image) to create a custom Blind OSCE case.</div>
+      <div class="sf-actions">
+        <label class="b sm" style="cursor:pointer">Upload Patient Chart<input type="file" id="labChartIn" accept=".json,.txt,.md,.pdf,image/*" style="display:none"></label>
+      </div>
+    </div>
+    <div class="m" style="text-align:center;margin-top:6px">Restore a full backup in Sync &amp; Backup.</div>
+    <datalist id="impProgList">${progOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+    <datalist id="impYearList">${yearOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+    <datalist id="impCrsList">${crsOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+    <datalist id="impUnitList">${unitOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+  </div>`;
+}
+
 // ==================== RENDER: STUDY ====================
 function renderStudy(v){
   if(sub=='anat'){
@@ -105,7 +201,7 @@ function renderStudy(v){
         <div class="pillbar" style="margin-bottom:8px">
           <h2>Labs &amp; Patient Charts</h2>
           <div class="sf-actions-tight">
-            <label class="b sm" style="margin:0;cursor:pointer">Upload Patient Chart<input type="file" id="labChartIn" accept=".json,.txt,.md,.pdf,image/*" style="display:none"></label>
+            <button class="b sm" data-a="libimport">Import in Settings →</button>
             <button class="b sm pri" style="margin:0" data-a="labnew">+ Custom Case</button>
           </div>
         </div>
@@ -127,7 +223,7 @@ function renderStudy(v){
         <textarea id="lcSteps" placeholder="Ordered Kinetic Steps (one per line)"></textarea>
         <textarea id="lcVerb" placeholder="Required Verbalizations (one per line)"></textarea>
         <button class="b pri" data-a="lcsave">Save Case</button>
-      </div>`:'<div class="c sq-card"><h3>Blind OSCE Practice</h3><div class="m">Each lab opens a structured patient chart. Upload your own patient chart (.json, .txt, .md, .pdf, or image) to build a custom case.</div></div>'}
+      </div>`:'<div class="c sq-card"><h3>Blind OSCE Practice</h3><div class="m">Each lab opens a structured patient chart. Import your own patient chart in Settings → Import (.json, .txt, .md, .pdf, or image) to build a custom case.</div></div>'}
     </div>`;
     return;
   }
@@ -147,68 +243,8 @@ function renderStudy(v){
     if(window.SFProblems){SFProblems.render(v);return}
   }
   if(sub=='import'){
-    const progOpts=progList();
-    const yearOpts=[...new Set(['Year 1','Year 2','Year 3','Year 4',...yearList()])];
-    const crsOpts=courseList();
-    const unitOpts=unitList();
-    const defProg=prefillProg||(fProg!=='All'?fProg:'');
-    const defYear=prefillYear||(fYear!=='All'?fYear:'Year 1');
-    const defCrs=prefillCourse||(fCourse!=='All'?fCourse:'');
-    const defUnit=prefillUnit||(fUnit!=='All'?fUnit:'');
-    v.innerHTML=`<div class="sf-narrow">
-      <div class="c sq-card">
-        <div class="pillbar" style="margin-bottom:8px">
-          <h2>Import Notes &amp; Slides</h2>
-          <button class="b sm" style="margin:0" data-a="navgo" data-g="study" data-s="notes">Open Notes Reader →</button>
-        </div>
-        <div class="sf-meta">Import <code>.pdf</code>, <code>.pptx</code>, <code>.docx</code>, <code>.txt</code>, or <code>.md</code> files to read in Study → Notes (with Original Layout &amp; Continuous Scroll) and organize in Library.</div>
-        <div class="grid-2 sf-gap-6" style="margin-bottom:6px">
-          <input id="impNoteProg" list="impProgList" placeholder="Program (optional, e.g. BScN)" value="${esc(defProg)}">
-          <input id="impNoteYear" list="impYearList" placeholder="Year (optional, e.g. Year 1)" value="${esc(defYear)}">
-          <input id="impNoteCrs" list="impCrsList" placeholder="Class (optional)" value="${esc(defCrs)}">
-          <input id="impNoteUnit" list="impUnitList" placeholder="Unit / Module (optional)" value="${esc(defUnit)}">
-        </div>
-        <div class="sf-actions">
-          <label class="b pri sm" style="cursor:pointer">+ Import Note / Slide Deck<input type="file" id="noteReaderFile" accept=".pdf,.pptx,.docx,.txt,.md" style="display:none"></label>
-        </div>
-        ${rMsg?`<div class="m" style="margin-top:8px">${esc(rMsg)}</div>`:''}
-        ${(S.lib||[]).length?`<div style="margin-top:10px">${(S.lib||[]).slice(-4).reverse().map(d=>`<div class="row">
-          <div class="row-body">
-            <b>${esc(d.title)}</b> <span class="m">· ${esc(d.ext||(d.isPdf?'PDF':'TXT'))} · ${d.n} page${d.n===1?'':'s'}</span>
-            ${(d.program||d.course||d.unit)?`<div class="m">${esc(d.program||'General')} › ${esc(d.year||'Year 1')} › ${esc(d.course||'General')}${d.unit?' › '+esc(d.unit):''}</div>`:''}
-          </div>
-          <button class="b sm pri" data-a="libopenote" data-id="${esc(d.id)}">Open in Reader</button>
-        </div>`).join('')}</div>`:''}
-      </div>
-      <div class="c sq-card">
-        <h2>Import Flashcards</h2>
-        <div class="sf-meta">Paste lines as <code>Front, Back</code> or tab-separated Anki/Quizlet exports, or load a <code>.csv</code> / <code>.tsv</code> / <code>.txt</code> file.</div>
-        <div class="grid-2 sf-gap-6">
-          <input id="progIn" list="impProgList" placeholder="Program (e.g. BScN)" value="${esc(defProg)}">
-          <input id="yearIn" list="impYearList" placeholder="Year (e.g. Year 1)" value="${esc(defYear)}">
-          <input id="crsIn" list="impCrsList" placeholder="Class (e.g. Pharmacology)" value="${esc(defCrs)}">
-          <input id="unitIn" list="impUnitList" placeholder="Unit / Module (e.g. Unit 1)" value="${esc(defUnit)}">
-        </div>
-        <input id="d" list="impCrsList" placeholder="Deck label (defaults to Class)" value="${esc(defCrs|| (deck!=='All'?deck:''))}">
-        <div class="sf-actions" style="margin-bottom:8px">
-          <label class="b sm">Choose .csv / .tsv / .txt File<input type="file" id="impFile" accept=".csv,.tsv,.txt" style="display:none"></label>
-        </div>
-        <textarea id="impTxt" style="min-height:110px" placeholder="Term [tab or comma] Definition"></textarea>
-        <button class="b pri" data-a="impcsv">Import Cards</button>
-        ${addMsg?`<div class="m" style="margin-top:8px">${esc(addMsg)}</div>`:''}
-      </div>
-      <div class="c sq-card">
-        <h2>Import Custom 3D Models (.glb / .gltf)</h2>
-        <input id="v3Name" placeholder="Model name (e.g. Realistic Heart)">
-        <input type="file" id="v3File" accept=".glb,.gltf">
-        <div id="v3Msg" class="m"></div>
-        ${(S.models3d||[]).length?`<div style="margin-top:8px">${S.models3d.map(m=>`<div class="row"><div class="row-body"><b>${esc(m.name)}</b></div><div class="sf-actions-tight"><button class="b sm pri" data-a="v3open" data-v="custom:${esc(m.id)}">Open in Models</button><button class="b sm" data-a="v3del" data-id="${esc(m.id)}">✕</button></div></div>`).join('')}</div>`:''}
-      </div>
-      <datalist id="impProgList">${progOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
-      <datalist id="impYearList">${yearOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
-      <datalist id="impCrsList">${crsOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
-      <datalist id="impUnitList">${unitOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
-    </div>`;
+    settingsTab='import';
+    setRoute('settings','');
     return;
   }
   if(sub=='library'||sub=='lib'){
@@ -280,7 +316,7 @@ function renderStudy(v){
         </div>
         <div class="sf-actions-tight">
           <button class="b sm${newUnitOpen?' pri':''}" data-a="tognewunit">+ New Unit / Module</button>
-          <button class="b sm" data-a="navgo" data-g="study" data-s="import">Import →</button>
+          <button class="b sm" data-a="libimport">Import →</button>
         </div>
       </div>
 
@@ -548,8 +584,8 @@ function renderStudy(v){
       </div>
       ${matchingCards.length?`<div class="sq-preview-grid">${matchingCards.slice(0,60).map(c=>`<button type="button" class="study-flat-tile" data-a="revfocuscard" data-id="${c.id}">
         <div class="sq-preview-front">${esc(c.front)}</div>
-        <div class="m" style="font-size:11.5px;margin-top:8px">${esc(c.course||c.deck||'General')} · ${esc(c.unit||'Unit 1')}</div>
-      </button>`).join('')}</div>`:`<div class="m" style="padding:14px 0">No cards in this unit yet. Click <b>+ Add Card</b> to add cards to ${esc(scopeLabel||'this unit')}.</div>`}`:`<div class="m" style="padding:16px 0">Use the selectable bar above to pick a Program, Year, Class, or Unit / Module to preview cards — or click <b>+ New Unit / Module</b> to create one.</div>`}
+        <div class="sq-preview-meta">${esc(c.course||c.deck||'General')} · ${esc(c.unit||'Unit 1')}</div>
+      </button>`).join('')}</div>`:`<div class="m" style="padding:14px 0">No cards in this unit yet. Click <b>+ Add Card</b> to add cards to ${esc(scopeLabel||'this unit')}.</div>`}`:''}
     </div>`;
     return;
   }

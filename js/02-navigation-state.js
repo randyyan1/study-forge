@@ -2,7 +2,7 @@
 const NAV=[
   {id:'plan',labelKey:'hub',subs:[['cal','today'],['grades','grades']]},
   {id:'study',labelKey:'study',noteKey:'study',subs:[
-    ['review','review'],['notes','notes'],['library','library'],['import','importSub'],
+    ['review','review'],['notes','notes'],['library','library'],
     ['problems','problems'],['qm','qm'],['anat','anat'],['labs','labs']
   ]},
   {id:'read',labelKey:'read',subs:[['reader','reader'],['books','books']]},
@@ -43,6 +43,7 @@ function setRoute(g,s){
   if(g=='plan'&&s=='matrix'){s='cal'}
   if(g=='study'&&s=='add'){noteToCardsOpen=true;newCardOpen=true;s='library'}
   if(g=='study'&&s=='lib'){s='library'}
+  if(g=='study'&&s=='import'){settingsTab='import';g='settings';s=''}
   if(sec!=g)openNavGrp=g;
   sec=g; sub=s||''; drawerOpen=false;
   try{if(history&&history.replaceState)history.replaceState(null,'',`#${sec}${sub?'/'+sub:''}`)}catch(e){}

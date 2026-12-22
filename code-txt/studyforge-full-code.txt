@@ -1,6 +1,6 @@
 # Study Forge Full Code Bundle (.txt)
-# Exported: 2026-12-21 22:50:28 -05:00
-# File count: 53
+# Exported: 2026-12-22 13:47:02 -05:00
+# File count: 54
 
 ===== .github/workflows/ci.yml =====
 name: StudyForge CI Quality Gate
@@ -2437,30 +2437,66 @@ function spacedGeminiFetch(url, options, { retryOn429 = true } = {}) {
   return geminiQueue;
 }
 
+function parseAiJson(text){
+  const cl=String(text||'').replace(/```json|```/gi,'').trim();
+  const m=cl.match(/(\{[\s\S]*\}|\[[\s\S]*\])/);
+  const raw=m?m[1]:cl;
+  try{return JSON.parse(raw)}catch(_){
+    const repaired=raw.replace(/,\s*([}\]])/g,'$1');
+    return JSON.parse(repaired);
+  }
+}
+
+let ollamaModelsCache=[], ollamaProbeTs=0, ollamaProbeBusy=false;
+async function probeOllamaModels(force=false){
+  if(!hasOllama())return ollamaModelsCache;
+  if(!force&&(ollamaProbeBusy||Date.now()-ollamaProbeTs<20000))return ollamaModelsCache;
+  ollamaProbeBusy=true;
+  const base=(cfg.ollamaUrl||'http://127.0.0.1:11434').trim().replace(/\/+$/,'');
+  const ac=typeof AbortController!=='undefined'?new AbortController():null;
+  const tid=ac?setTimeout(()=>ac.abort(),2500):null;
+  try{
+    const res=await fetch(`${base}/api/tags`,ac?{signal:ac.signal}:{});
+    if(res.ok){
+      const j=await res.json();
+      const names=(Array.isArray(j.models)?j.models:[]).map(m=>m&&m.name).filter(Boolean);
+      if(names.length){
+        ollamaModelsCache=names;
+        if(typeof sec!=='undefined'&&sec==='settings'&&typeof settingsTab!=='undefined'&&settingsTab==='ai'&&typeof renderBg==='function')renderBg();
+      }
+    }
+  }catch(_){}
+  finally{if(tid)clearTimeout(tid);ollamaProbeTs=Date.now();ollamaProbeBusy=false}
+  return ollamaModelsCache;
+}
+
 async function askOllama(fullPrompt,{json=false,maxOut=900}={}){
   const base=(cfg.ollamaUrl||'http://127.0.0.1:11434').trim().replace(/\/+$/,'');
   const model=(cfg.ollamaModel||'llama3.2').trim();
   const payload={model,prompt:fullPrompt,stream:false,options:{num_predict:maxOut}};
   if(json)payload.format='json';
+  const ac=typeof AbortController!=='undefined'?new AbortController():null;
+  const tid=ac?setTimeout(()=>ac.abort(),60000):null;
   let res;
   try{
-    res=await fetch(`${base}/api/generate`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
-  }catch(_){
-    const msg=`OLLAMA_UNREACHABLE: Ensure Ollama is running at ${base}`;
+    res=await fetch(`${base}/api/generate`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:ac?ac.signal:undefined});
+  }catch(e){
+    const isTimeout=e&&e.name==='AbortError';
+    const msg=isTimeout?`OLLAMA_TIMEOUT: ${model} did not respond within 60s`:`OLLAMA_UNREACHABLE: Ensure Ollama is running at ${base}`;
     lastAiStatus=msg;
     throw new Error(msg);
-  }
+  }finally{if(tid)clearTimeout(tid)}
   if(!res.ok){
-    lastAiStatus=`Ollama HTTP ${res.status} (${model})`;
-    throw new Error('OLLAMA_HTTP_'+res.status);
+    let detail='';
+    try{const ej=await res.json();detail=ej&&ej.error?String(ej.error):''}catch(_){}
+    lastAiStatus=`Ollama HTTP ${res.status} (${model})${detail?': '+detail.slice(0,120):''}`;
+    throw new Error(`OLLAMA_HTTP_${res.status}${detail?': '+detail.slice(0,120):''}`);
   }
   const j=await res.json();
   const text=String(j.response||'').trim();
   lastAiStatus=`OK (Ollama: ${model}) at ${new Date().toLocaleTimeString()}`;
   if(json){
-    const cl=text.replace(/```json|```/gi,'').trim();
-    const m=cl.match(/(\{[\s\S]*\}|\[[\s\S]*\])/);
-    return {data:JSON.parse(m?m[1]:cl),text,sources:[]};
+    return {data:parseAiJson(text),text,sources:[]};
   }
   return {text,sources:[]};
 }
@@ -2513,9 +2549,7 @@ async function askGemini(prompt,{json=false,search=false,model='',partsExtra=[],
   const chunks=((cand.groundingMetadata||{}).groundingChunks)||[];
   const sources=chunks.map(c=>c.web?{title:c.web.title||c.web.uri,url:c.web.uri}:null).filter(x=>x&&/^https?:\/\//.test(x.url));
   if(json){
-    const cl=text.replace(/```json|```/gi,'').trim();
-    const m=cl.match(/(\{[\s\S]*\}|\[[\s\S]*\])/);
-    return {data:JSON.parse(m?m[1]:cl),text,sources};
+    return {data:parseAiJson(text),text,sources};
   }
   return {text,sources};
 }
@@ -2525,7 +2559,7 @@ async function askGemini(prompt,{json=false,search=false,model='',partsExtra=[],
 // ==================== NATURAL NEURAL TTS (GEMINI PCM->WAV + BROWSER FALLBACK) ====================
 const TTS_CACHE_MAX=20;
 const ttsCache=new Map();
-let curAudio=null, curAudioUrl='', ttsKeepAlive=null;
+let curAudio=null, curAudioUrl='', ttsKeepAlive=null, ttsSeq=0;
 function cacheTtsUrl(key,url){
   if(ttsCache.has(key))ttsCache.delete(key);
   ttsCache.set(key,url);
@@ -2576,6 +2610,7 @@ function pcmToWavBlob(b64Pcm,sampleRate=24000){
   return new Blob([buf],{type:'audio/wav'});
 }
 function stopTTS(){
+  ttsSeq++;
   clearInterval(ttsKeepAlive);ttsKeepAlive=null;
   if(curAudio){try{curAudio.pause();curAudio.currentTime=0}catch(e){}curAudio=null}
   curAudioUrl='';
@@ -2598,26 +2633,30 @@ function pickBrowserVoice(lang){
     if(/google|microsoft.*online|ava|zoe|samantha|daniel|karen|moira|tessa|am[eé]lie|thomas|audrey|aurelie|chantal|nicolas/i.test(n))s+=12;
     if(pref==='fr'&&/fr-ca|fr_ca/.test(l))s+=6;
     if(pref==='en'&&/en-ca|en-us|en-gb/.test(l))s+=4;
+    if(v.default)s+=2;
     if(!v.localService)s+=4;
     return s;
   };
   return vs.filter(v=>v.lang.toLowerCase().startsWith(pref)).sort((a,b)=>rank(b)-rank(a))[0]||null;
 }
-function speakBrowser(text,lang,onEnd){
+function speakBrowser(text,lang,onEnd,seq=ttsSeq){
+  if(seq!==ttsSeq)return;
   if(!window.speechSynthesis||!text){if(onEnd)onEnd();return}
-  const voice=pickBrowserVoice(lang);
+  const lNorm=String(lang||'en').toLowerCase();
+  const voice=pickBrowserVoice(lNorm);
   const chunks=chunkSpeechText(text,180);
   if(!chunks.length){if(onEnd)onEnd();return}
   let idx=0;
   ttsKeepAlive=setInterval(()=>{try{if(speechSynthesis.speaking&&!speechSynthesis.paused){speechSynthesis.pause();speechSynthesis.resume()}}catch(e){}},12000);
   function next(){
+    if(seq!==ttsSeq)return;
     if(idx>=chunks.length){stopTTS();if(onEnd)onEnd();return}
     const u=new SpeechSynthesisUtterance(chunks[idx++]);
     u.rate=Math.max(0.7,Math.min(2.0,S.tts.rate||1.05));
-    u.lang=voice?voice.lang:(lang.startsWith('fr')?'fr-CA':'en-US');
+    u.lang=voice?voice.lang:(lNorm.startsWith('fr')?'fr-CA':'en-US');
     if(voice)u.voice=voice;
-    u.onend=next;
-    u.onerror=()=>{stopTTS();if(onEnd)onEnd()};
+    u.onend=()=>{if(seq===ttsSeq)next()};
+    u.onerror=()=>{if(seq===ttsSeq){stopTTS();if(onEnd)onEnd()}};
     speechSynthesis.speak(u);
   }
   next();
@@ -2625,6 +2664,7 @@ function speakBrowser(text,lang,onEnd){
 async function speakText(text,langHint,onEnd){
   if(!text){if(onEnd)onEnd();return}
   stopTTS();
+  const seq=ttsSeq;
   const lang=langHint||detectLang(text);
   if(S.tts.engine=='gemini'&&hasGeminiKey()){
     const voiceName=lang.startsWith('fr')?(S.tts.gemFr||'Kore'):(S.tts.gemEn||'Aoede');
@@ -2644,8 +2684,10 @@ async function speakText(text,langHint,onEnd){
             }
           })
         },{retryOn429:false});
+        if(seq!==ttsSeq)return;
         if(!res.ok)throw new Error('TTS_'+res.status);
         const j=await res.json();
+        if(seq!==ttsSeq)return;
         const b64=j?.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
         if(!b64)throw new Error('NO_AUDIO');
         url=URL.createObjectURL(pcmToWavBlob(b64,24000));
@@ -2653,18 +2695,20 @@ async function speakText(text,langHint,onEnd){
       }else{
         cacheTtsUrl(cKey,url);
       }
+      if(seq!==ttsSeq)return;
       curAudioUrl=url;
       curAudio=new Audio(url);
       curAudio.playbackRate=Math.max(0.7,Math.min(2.0,S.tts.rate||1.05));
-      curAudio.onended=()=>{curAudio=null;curAudioUrl='';if(onEnd)onEnd()};
-      curAudio.onerror=()=>{curAudio=null;curAudioUrl='';speakBrowser(text,lang,onEnd)};
+      curAudio.onended=()=>{if(seq!==ttsSeq)return;curAudio=null;curAudioUrl='';if(onEnd)onEnd()};
+      curAudio.onerror=()=>{if(seq!==ttsSeq)return;curAudio=null;curAudioUrl='';speakBrowser(text,lang,onEnd,seq)};
       await curAudio.play();
       return;
     }catch(e){
+      if(seq!==ttsSeq)return;
       // Seamless fallback to polished browser voices
     }
   }
-  speakBrowser(text,lang,onEnd);
+  if(seq===ttsSeq)speakBrowser(text,lang,onEnd,seq);
 }
 if(window.speechSynthesis)speechSynthesis.onvoiceschanged=()=>{if(typeof sec!=='undefined'&&sec=='settings'&&typeof renderBg==='function')renderBg()};
 
@@ -2684,12 +2728,17 @@ function stopHDEar(){
       const mime=hdRec.mimeType||'audio/webm';
       const blob=new Blob(hdChunks,{type:mime});
       if(hdStream){hdStream.getTracks().forEach(t=>t.stop());hdStream=null}
-      hdRec=null;
+      hdRec=null;hdChunks=[];
       const b64=await new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.readAsDataURL(blob)});
       resolve({mime,data:b64});
     };
     hdRec.stop();
   });
+}
+function abortHDEar(){
+  if(hdRec){try{hdRec.onstop=null;hdRec.ondataavailable=null;if(hdRec.state!=='inactive')hdRec.stop()}catch(_){}hdRec=null}
+  hdChunks=[];
+  if(hdStream){try{hdStream.getTracks().forEach(t=>t.stop())}catch(_){}hdStream=null}
 }
 
 // ==================== SECURITY: PIN & AES-GCM ====================
@@ -2908,7 +2957,7 @@ function toast(m){let o=$('toast');if(!o){o=document.createElement('div');o.id='
 const NAV=[
   {id:'plan',labelKey:'hub',subs:[['cal','today'],['grades','grades']]},
   {id:'study',labelKey:'study',noteKey:'study',subs:[
-    ['review','review'],['notes','notes'],['library','library'],['import','importSub'],
+    ['review','review'],['notes','notes'],['library','library'],
     ['problems','problems'],['qm','qm'],['anat','anat'],['labs','labs']
   ]},
   {id:'read',labelKey:'read',subs:[['reader','reader'],['books','books']]},
@@ -2949,6 +2998,7 @@ function setRoute(g,s){
   if(g=='plan'&&s=='matrix'){s='cal'}
   if(g=='study'&&s=='add'){noteToCardsOpen=true;newCardOpen=true;s='library'}
   if(g=='study'&&s=='lib'){s='library'}
+  if(g=='study'&&s=='import'){settingsTab='import';g='settings';s=''}
   if(sec!=g)openNavGrp=g;
   sec=g; sub=s||''; drawerOpen=false;
   try{if(history&&history.replaceState)history.replaceState(null,'',`#${sec}${sub?'/'+sub:''}`)}catch(e){}
@@ -3065,8 +3115,7 @@ function stopAllRec(){
   [spRec,rcRec,labVRec].forEach(r=>{if(r){try{r.abort()}catch(e){}}});
   spRec=null;rcRec=null;labVRec=null;
   spListening=false;rcRunning=false;labListening=false;
-  if(typeof hdRec!=='undefined'&&hdRec){try{hdRec.stop()}catch(e){}}
-  if(typeof hdStream!=='undefined'&&hdStream){try{hdStream.getTracks().forEach(t=>t.stop())}catch(e){}hdStream=null}
+  if(typeof abortHDEar==='function')abortHDEar();
   if(typeof stopLabCam==='function')stopLabCam();
 }
 function bumpRev(){const d=today();S.mind.rev[d]=(S.mind.rev[d]||0)+1}
@@ -3790,7 +3839,7 @@ function unmount3D(){
   if(t3.sc){dispose3DObject(t3.sc)}
   if(t3.ctl&&typeof t3.ctl.dispose==='function'){try{t3.ctl.dispose()}catch(_){}}
   if(t3.ren){try{t3.ren.dispose()}catch(_){}t3.ren=null}
-  t3.sc=null;t3.ctl=null;t3.root=null;t3.chemGrp=null;t3.physGrp=null;t3.engGrp=null;t3.customGrp=null;t3.sel=null;t3.morphCache=[];
+  t3.sc=null;t3.ctl=null;t3.root=null;t3.heart=null;t3.nihHeart=null;t3.chemGrp=null;t3.physGrp=null;t3.engGrp=null;t3.customGrp=null;t3.sel=null;t3.morphCache=[];
 }
 function mount3D(box){
   if(!box)return;
@@ -3803,10 +3852,11 @@ function mount3D(box){
 function loadNihOrgans(){
   if(!t3.sc||!window.THREE||!THREE.GLTFLoader||typeof NIH_ORGANS==='undefined')return;
   const loader=new THREE.GLTFLoader();
-  let loaded=0;
+  let loaded=0, settled=0;
   const total=NIH_ORGANS.length;
   NIH_ORGANS.forEach(spec=>{
     loader.load(spec.file,gltf=>{
+      settled++;
       if(!t3.sc||!t3.layers||!t3.layers[spec.layer])return;
       const grp=gltf.scene;
       const box=new THREE.Box3().setFromObject(grp);
@@ -3815,6 +3865,7 @@ function loadNihOrgans(){
       const sc=spec.targetSize/maxDim;
       const ctr=box.getCenter(new THREE.Vector3());
       grp.scale.setScalar(sc);
+      grp.userData.baseScale=sc;
       grp.position.set(spec.pos[0]-ctr.x*sc,spec.pos[1]-ctr.y*sc,spec.pos[2]-ctr.z*sc);
       grp.traverse(n=>{
         if(!n.isMesh)return;
@@ -3841,7 +3892,10 @@ function loadNihOrgans(){
       // Hide procedural stand-in once real NIH organ loads cleanly
       const standIn=t3.layers[spec.layer].getObjectByName('standin_'+spec.id);
       if(standIn)standIn.visible=false;
-    },undefined,()=>{});
+    },undefined,()=>{
+      settled++;
+      if(settled===total&&loaded===0&&$('nihStatusBadge'))$('nihStatusBadge').textContent='Procedural 3D active';
+    });
   });
 }
 
@@ -3982,7 +4036,7 @@ function buildHumanBody(){
 
 function buildChemScene(){
   if(!t3.sc)return;
-  if(t3.chemGrp){t3.sc.remove(t3.chemGrp);t3.chemGrp=null}
+  if(t3.chemGrp){dispose3DObject(t3.chemGrp);t3.sc.remove(t3.chemGrp);t3.chemGrp=null}
   t3.chemGrp=new THREE.Group();
   t3.chemGrp.userData.els=[];
   t3.chemGrp.userData.click=[];
@@ -4211,14 +4265,14 @@ function applyClayAndSpec(targetGroup){
 
 async function loadSavedGlb(id){
   if(!t3.sc||!window.THREE||!THREE.GLTFLoader)return;
-  if(t3.customGrp){t3.sc.remove(t3.customGrp);t3.customGrp=null}
+  if(t3.customGrp){dispose3DObject(t3.customGrp);t3.sc.remove(t3.customGrp);t3.customGrp=null}
   const buf=await tget('glb_'+id);
   if(!buf){if($('v3Msg'))$('v3Msg').textContent='Saved model data not found on this device. Re-import the .glb file.';return}
   const blob=new Blob([buf]),url=URL.createObjectURL(blob);
   new THREE.GLTFLoader().load(url,gltf=>{
     URL.revokeObjectURL(url);
     if(!t3.sc)return;
-    if(t3.customGrp)t3.sc.remove(t3.customGrp);
+    if(t3.customGrp){dispose3DObject(t3.customGrp);t3.sc.remove(t3.customGrp)}
     t3.customGrp=gltf.scene;
     const box=new THREE.Box3().setFromObject(t3.customGrp),sz=box.getSize(new THREE.Vector3()).length()||1,ctr=box.getCenter(new THREE.Vector3());
     const baseScale=2.1/sz;
@@ -4335,13 +4389,15 @@ function mount3Dnow(box){
         if(ph)ph.textContent=u<0.22?'1. Thrombus forms in Deep Femoral Vein':u<0.48?'2. Embolus ascends Inferior Vena Cava':u<0.72?'3. Passes Right Atrium → Right Ventricle':'4. Lodges in Pulmonary Artery → Pulmonary Embolism (PE)';
       }else if(t3.dvtEmb)t3.dvtEmb.visible=false;
 
-      if(anatPathId=='arrhythmia'&&t3.heart){
+      if(anatPathId=='arrhythmia'&&(t3.nihHeart||t3.heart)){
         const rate=anatArr=='nsr'?1.2:anatArr=='afib'?2.4:anatArr=='vtach'?3.8:0.6;
         const p=1+0.11*Math.abs(Math.sin(t3.t*rate*Math.PI));
-        t3.heart.scale.set(0.92*p,1.18*p,0.84*p);
+        if(t3.nihHeart){const bs=t3.nihHeart.userData.baseScale||1;t3.nihHeart.scale.setScalar(bs*p)}
+        if(t3.heart)t3.heart.scale.set(0.92*p,1.18*p,0.84*p);
         drawECG(t3.t);
-      }else if(t3.heart){
-        t3.heart.scale.set(0.92,1.18,0.84);
+      }else{
+        if(t3.nihHeart){const bs=t3.nihHeart.userData.baseScale||1;t3.nihHeart.scale.setScalar(bs)}
+        if(t3.heart)t3.heart.scale.set(0.92,1.18,0.84);
       }
     }else if(anatModel=='chem'&&t3.chemGrp){
       if(anatChemMode=='atom'){
@@ -5052,6 +5108,8 @@ function render(preserveAll=false){
   else if(sec=='tracking'){if(typeof renderJournalTracking==='function')renderJournalTracking(v);else renderTracking(v)}
   else if(sec=='plan'){if(window.sfRenderHub)sfRenderHub(v);else renderPlan(v)}
   else renderSettings(v);
+  const routeKey=`${sec}/${sub}/${typeof settingsTab!=='undefined'?settingsTab:''}`;
+  if(window._sfLastRouteKey!==routeKey){window._sfLastRouteKey=routeKey;v.classList.remove('sf-view-in');void v.offsetWidth;v.classList.add('sf-view-in');}
   _lastRenderKey=rKey;
   if(snap.length){
     snap.forEach(st=>{
@@ -5602,10 +5660,12 @@ function renderReading(v){
   v.innerHTML=`<div class="c">
     <div class="pillbar">
       <h2>Reader Shelf</h2>
-      <button class="b sm" style="margin:0" data-a="rnatfs">Full Screen</button>
+      <div class="sf-actions-tight">
+        <button class="b sm" data-a="libimport">Import in Settings →</button>
+        <button class="b sm" style="margin:0" data-a="rnatfs">Full Screen</button>
+      </div>
     </div>
-    <div class="m" style="margin-bottom:8px">Import PDF (Original Layout + Dyslexic Reflow) or .txt/.md files. Stored offline in IndexedDB.</div>
-    <input type="file" id="rf" accept=".pdf,.txt,.md">${rMsg?`<div class="m">${esc(rMsg)}</div>`:''}
+    ${rMsg?`<div class="m" style="margin-top:6px">${esc(rMsg)}</div>`:''}
   </div><div class="grid-3">${S.lib.map(d=>`<div class="c">
     <div class="pillbar"><b>${esc(d.title)}</b><span class="m">${d.isPdf?'PDF':'TXT'}</span></div>
     <div class="m" style="margin:6px 0">~${estMinutesLeft(d)} min left · Page ${d.pos+1}/${d.n}${d.hl.length?' · '+d.hl.length+' highlights':''}</div>
@@ -5616,6 +5676,102 @@ function renderReading(v){
 
 
 ===== js/06a-views-study-tracking.js =====
+// ==================== UNIFIED IMPORT PANEL (SETTINGS -> IMPORT) ====================
+function importPanelHTML(){
+  const progOpts=progList();
+  const yearOpts=[...new Set(['Year 1','Year 2','Year 3','Year 4',...yearList()])];
+  const crsOpts=courseList();
+  const unitOpts=unitList();
+  const defProg=prefillProg||(fProg!=='All'?fProg:'');
+  const defYear=prefillYear||(fYear!=='All'?fYear:'Year 1');
+  const defCrs=prefillCourse||(fCourse!=='All'?fCourse:'');
+  const defUnit=prefillUnit||(fUnit!=='All'?fUnit:'');
+  return `<div class="sf-narrow">
+    <div class="c sq-card">
+      <div class="pillbar" style="margin-bottom:8px">
+        <h2>Import Notes &amp; Slides</h2>
+        <button class="b sm" style="margin:0" data-a="navgo" data-g="study" data-s="notes">Open Notes Reader →</button>
+      </div>
+      <div class="sf-meta">Import <code>.pdf</code>, <code>.pptx</code>, <code>.docx</code>, <code>.txt</code>, or <code>.md</code> files to read in Study → Notes (with Original Layout &amp; Continuous Scroll) and organize in Library.</div>
+      <div class="grid-2 sf-gap-6" style="margin-bottom:6px">
+        <input id="impNoteProg" list="impProgList" placeholder="Program (optional, e.g. BScN)" value="${esc(defProg)}">
+        <input id="impNoteYear" list="impYearList" placeholder="Year (optional, e.g. Year 1)" value="${esc(defYear)}">
+        <input id="impNoteCrs" list="impCrsList" placeholder="Class (optional)" value="${esc(defCrs)}">
+        <input id="impNoteUnit" list="impUnitList" placeholder="Unit / Module (optional)" value="${esc(defUnit)}">
+      </div>
+      <div class="sf-actions">
+        <label class="b pri sm" style="cursor:pointer">+ Import Note / Slide Deck<input type="file" id="noteReaderFile" accept=".pdf,.pptx,.docx,.txt,.md" style="display:none"></label>
+      </div>
+      ${rMsg?`<div class="m" style="margin-top:8px">${esc(rMsg)}</div>`:''}
+      ${(S.lib||[]).length?`<div style="margin-top:10px">${(S.lib||[]).slice(-4).reverse().map(d=>`<div class="row">
+        <div class="row-body">
+          <b>${esc(d.title)}</b> <span class="m">· ${esc(d.ext||(d.isPdf?'PDF':'TXT'))} · ${d.n} page${d.n===1?'':'s'}</span>
+          ${(d.program||d.course||d.unit)?`<div class="m">${esc(d.program||'General')} › ${esc(d.year||'Year 1')} › ${esc(d.course||'General')}${d.unit?' › '+esc(d.unit):''}</div>`:''}
+        </div>
+        <button class="b sm pri" data-a="libopenote" data-id="${esc(d.id)}">Open in Reader</button>
+      </div>`).join('')}</div>`:''}
+    </div>
+    <div class="c sq-card">
+      <h2>Import Flashcards</h2>
+      <div class="sf-meta">Paste lines as <code>Front, Back</code> or tab-separated Anki/Quizlet exports, or load a <code>.csv</code> / <code>.tsv</code> / <code>.txt</code> file.</div>
+      <div class="grid-2 sf-gap-6">
+        <input id="progIn" list="impProgList" placeholder="Program (e.g. BScN)" value="${esc(defProg)}">
+        <input id="yearIn" list="impYearList" placeholder="Year (e.g. Year 1)" value="${esc(defYear)}">
+        <input id="crsIn" list="impCrsList" placeholder="Class (e.g. Pharmacology)" value="${esc(defCrs)}">
+        <input id="unitIn" list="impUnitList" placeholder="Unit / Module (e.g. Unit 1)" value="${esc(defUnit)}">
+      </div>
+      <input id="d" list="impCrsList" placeholder="Deck label (defaults to Class)" value="${esc(defCrs||(deck!=='All'?deck:''))}">
+      <div class="sf-actions" style="margin-bottom:8px">
+        <label class="b sm">Choose .csv / .tsv / .txt File<input type="file" id="impFile" accept=".csv,.tsv,.txt" style="display:none"></label>
+      </div>
+      <textarea id="impTxt" style="min-height:110px" placeholder="Term [tab or comma] Definition"></textarea>
+      <button class="b pri" data-a="impcsv">Import Cards</button>
+      ${addMsg?`<div class="m" style="margin-top:8px">${esc(addMsg)}</div>`:''}
+    </div>
+    <div class="c sq-card">
+      <div class="pillbar" style="margin-bottom:8px">
+        <h2>Reader Books</h2>
+        <button class="b sm" style="margin:0" data-a="navgo" data-g="read" data-s="reader">Open Reader Shelf →</button>
+      </div>
+      <div class="sf-meta">Import PDF (Original Layout + Dyslexic Reflow) or .txt/.md files. Stored offline in IndexedDB.</div>
+      <input type="file" id="rf" accept=".pdf,.txt,.md">
+      ${rMsg?`<div class="m" style="margin-top:8px">${esc(rMsg)}</div>`:''}
+    </div>
+    <div class="c sq-card">
+      <h2>Import Custom 3D Models (.glb / .gltf)</h2>
+      <input id="v3Name" placeholder="Model name (e.g. Realistic Heart)">
+      <input type="file" id="v3File" accept=".glb,.gltf">
+      <div id="v3Msg" class="m"></div>
+      ${(S.models3d||[]).length?`<div style="margin-top:8px">${S.models3d.map(m=>`<div class="row"><div class="row-body"><b>${esc(m.name)}</b></div><div class="sf-actions-tight"><button class="b sm pri" data-a="v3open" data-v="custom:${esc(m.id)}">Open in Models</button><button class="b sm" data-a="v3del" data-id="${esc(m.id)}">✕</button></div></div>`).join('')}</div>`:''}
+    </div>
+    <div class="c sq-card">
+      <div class="pillbar" style="margin-bottom:8px">
+        <h2>Finance Statements</h2>
+        <button class="b sm" style="margin:0" data-a="navgo" data-g="finance" data-s="budget">Open Budget &amp; Cash →</button>
+      </div>
+      <div class="sf-meta">Import bank or card CSV/TXT statements to categorize spend in Finance.</div>
+      <div class="sf-actions">
+        <label class="b sm" style="cursor:pointer">Import CSV<input type="file" id="finCsv" accept=".csv,.txt" style="display:none"></label>
+      </div>
+    </div>
+    <div class="c sq-card">
+      <div class="pillbar" style="margin-bottom:8px">
+        <h2>Lab Patient Charts</h2>
+        <button class="b sm" style="margin:0" data-a="navgo" data-g="study" data-s="labs">Open Labs →</button>
+      </div>
+      <div class="sf-meta">Import a patient chart (.json, .txt, .md, .pdf, or image) to create a custom Blind OSCE case.</div>
+      <div class="sf-actions">
+        <label class="b sm" style="cursor:pointer">Upload Patient Chart<input type="file" id="labChartIn" accept=".json,.txt,.md,.pdf,image/*" style="display:none"></label>
+      </div>
+    </div>
+    <div class="m" style="text-align:center;margin-top:6px">Restore a full backup in Sync &amp; Backup.</div>
+    <datalist id="impProgList">${progOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+    <datalist id="impYearList">${yearOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+    <datalist id="impCrsList">${crsOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+    <datalist id="impUnitList">${unitOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+  </div>`;
+}
+
 // ==================== RENDER: STUDY ====================
 function renderStudy(v){
   if(sub=='anat'){
@@ -5723,7 +5879,7 @@ function renderStudy(v){
         <div class="pillbar" style="margin-bottom:8px">
           <h2>Labs &amp; Patient Charts</h2>
           <div class="sf-actions-tight">
-            <label class="b sm" style="margin:0;cursor:pointer">Upload Patient Chart<input type="file" id="labChartIn" accept=".json,.txt,.md,.pdf,image/*" style="display:none"></label>
+            <button class="b sm" data-a="libimport">Import in Settings →</button>
             <button class="b sm pri" style="margin:0" data-a="labnew">+ Custom Case</button>
           </div>
         </div>
@@ -5745,7 +5901,7 @@ function renderStudy(v){
         <textarea id="lcSteps" placeholder="Ordered Kinetic Steps (one per line)"></textarea>
         <textarea id="lcVerb" placeholder="Required Verbalizations (one per line)"></textarea>
         <button class="b pri" data-a="lcsave">Save Case</button>
-      </div>`:'<div class="c sq-card"><h3>Blind OSCE Practice</h3><div class="m">Each lab opens a structured patient chart. Upload your own patient chart (.json, .txt, .md, .pdf, or image) to build a custom case.</div></div>'}
+      </div>`:'<div class="c sq-card"><h3>Blind OSCE Practice</h3><div class="m">Each lab opens a structured patient chart. Import your own patient chart in Settings → Import (.json, .txt, .md, .pdf, or image) to build a custom case.</div></div>'}
     </div>`;
     return;
   }
@@ -5765,68 +5921,8 @@ function renderStudy(v){
     if(window.SFProblems){SFProblems.render(v);return}
   }
   if(sub=='import'){
-    const progOpts=progList();
-    const yearOpts=[...new Set(['Year 1','Year 2','Year 3','Year 4',...yearList()])];
-    const crsOpts=courseList();
-    const unitOpts=unitList();
-    const defProg=prefillProg||(fProg!=='All'?fProg:'');
-    const defYear=prefillYear||(fYear!=='All'?fYear:'Year 1');
-    const defCrs=prefillCourse||(fCourse!=='All'?fCourse:'');
-    const defUnit=prefillUnit||(fUnit!=='All'?fUnit:'');
-    v.innerHTML=`<div class="sf-narrow">
-      <div class="c sq-card">
-        <div class="pillbar" style="margin-bottom:8px">
-          <h2>Import Notes &amp; Slides</h2>
-          <button class="b sm" style="margin:0" data-a="navgo" data-g="study" data-s="notes">Open Notes Reader →</button>
-        </div>
-        <div class="sf-meta">Import <code>.pdf</code>, <code>.pptx</code>, <code>.docx</code>, <code>.txt</code>, or <code>.md</code> files to read in Study → Notes (with Original Layout &amp; Continuous Scroll) and organize in Library.</div>
-        <div class="grid-2 sf-gap-6" style="margin-bottom:6px">
-          <input id="impNoteProg" list="impProgList" placeholder="Program (optional, e.g. BScN)" value="${esc(defProg)}">
-          <input id="impNoteYear" list="impYearList" placeholder="Year (optional, e.g. Year 1)" value="${esc(defYear)}">
-          <input id="impNoteCrs" list="impCrsList" placeholder="Class (optional)" value="${esc(defCrs)}">
-          <input id="impNoteUnit" list="impUnitList" placeholder="Unit / Module (optional)" value="${esc(defUnit)}">
-        </div>
-        <div class="sf-actions">
-          <label class="b pri sm" style="cursor:pointer">+ Import Note / Slide Deck<input type="file" id="noteReaderFile" accept=".pdf,.pptx,.docx,.txt,.md" style="display:none"></label>
-        </div>
-        ${rMsg?`<div class="m" style="margin-top:8px">${esc(rMsg)}</div>`:''}
-        ${(S.lib||[]).length?`<div style="margin-top:10px">${(S.lib||[]).slice(-4).reverse().map(d=>`<div class="row">
-          <div class="row-body">
-            <b>${esc(d.title)}</b> <span class="m">· ${esc(d.ext||(d.isPdf?'PDF':'TXT'))} · ${d.n} page${d.n===1?'':'s'}</span>
-            ${(d.program||d.course||d.unit)?`<div class="m">${esc(d.program||'General')} › ${esc(d.year||'Year 1')} › ${esc(d.course||'General')}${d.unit?' › '+esc(d.unit):''}</div>`:''}
-          </div>
-          <button class="b sm pri" data-a="libopenote" data-id="${esc(d.id)}">Open in Reader</button>
-        </div>`).join('')}</div>`:''}
-      </div>
-      <div class="c sq-card">
-        <h2>Import Flashcards</h2>
-        <div class="sf-meta">Paste lines as <code>Front, Back</code> or tab-separated Anki/Quizlet exports, or load a <code>.csv</code> / <code>.tsv</code> / <code>.txt</code> file.</div>
-        <div class="grid-2 sf-gap-6">
-          <input id="progIn" list="impProgList" placeholder="Program (e.g. BScN)" value="${esc(defProg)}">
-          <input id="yearIn" list="impYearList" placeholder="Year (e.g. Year 1)" value="${esc(defYear)}">
-          <input id="crsIn" list="impCrsList" placeholder="Class (e.g. Pharmacology)" value="${esc(defCrs)}">
-          <input id="unitIn" list="impUnitList" placeholder="Unit / Module (e.g. Unit 1)" value="${esc(defUnit)}">
-        </div>
-        <input id="d" list="impCrsList" placeholder="Deck label (defaults to Class)" value="${esc(defCrs|| (deck!=='All'?deck:''))}">
-        <div class="sf-actions" style="margin-bottom:8px">
-          <label class="b sm">Choose .csv / .tsv / .txt File<input type="file" id="impFile" accept=".csv,.tsv,.txt" style="display:none"></label>
-        </div>
-        <textarea id="impTxt" style="min-height:110px" placeholder="Term [tab or comma] Definition"></textarea>
-        <button class="b pri" data-a="impcsv">Import Cards</button>
-        ${addMsg?`<div class="m" style="margin-top:8px">${esc(addMsg)}</div>`:''}
-      </div>
-      <div class="c sq-card">
-        <h2>Import Custom 3D Models (.glb / .gltf)</h2>
-        <input id="v3Name" placeholder="Model name (e.g. Realistic Heart)">
-        <input type="file" id="v3File" accept=".glb,.gltf">
-        <div id="v3Msg" class="m"></div>
-        ${(S.models3d||[]).length?`<div style="margin-top:8px">${S.models3d.map(m=>`<div class="row"><div class="row-body"><b>${esc(m.name)}</b></div><div class="sf-actions-tight"><button class="b sm pri" data-a="v3open" data-v="custom:${esc(m.id)}">Open in Models</button><button class="b sm" data-a="v3del" data-id="${esc(m.id)}">✕</button></div></div>`).join('')}</div>`:''}
-      </div>
-      <datalist id="impProgList">${progOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
-      <datalist id="impYearList">${yearOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
-      <datalist id="impCrsList">${crsOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
-      <datalist id="impUnitList">${unitOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
-    </div>`;
+    settingsTab='import';
+    setRoute('settings','');
     return;
   }
   if(sub=='library'||sub=='lib'){
@@ -5898,7 +5994,7 @@ function renderStudy(v){
         </div>
         <div class="sf-actions-tight">
           <button class="b sm${newUnitOpen?' pri':''}" data-a="tognewunit">+ New Unit / Module</button>
-          <button class="b sm" data-a="navgo" data-g="study" data-s="import">Import →</button>
+          <button class="b sm" data-a="libimport">Import →</button>
         </div>
       </div>
 
@@ -6166,8 +6262,8 @@ function renderStudy(v){
       </div>
       ${matchingCards.length?`<div class="sq-preview-grid">${matchingCards.slice(0,60).map(c=>`<button type="button" class="study-flat-tile" data-a="revfocuscard" data-id="${c.id}">
         <div class="sq-preview-front">${esc(c.front)}</div>
-        <div class="m" style="font-size:11.5px;margin-top:8px">${esc(c.course||c.deck||'General')} · ${esc(c.unit||'Unit 1')}</div>
-      </button>`).join('')}</div>`:`<div class="m" style="padding:14px 0">No cards in this unit yet. Click <b>+ Add Card</b> to add cards to ${esc(scopeLabel||'this unit')}.</div>`}`:`<div class="m" style="padding:16px 0">Use the selectable bar above to pick a Program, Year, Class, or Unit / Module to preview cards — or click <b>+ New Unit / Module</b> to create one.</div>`}
+        <div class="sq-preview-meta">${esc(c.course||c.deck||'General')} · ${esc(c.unit||'Unit 1')}</div>
+      </button>`).join('')}</div>`:`<div class="m" style="padding:14px 0">No cards in this unit yet. Click <b>+ Add Card</b> to add cards to ${esc(scopeLabel||'this unit')}.</div>`}`:''}
     </div>`;
     return;
   }
@@ -6415,6 +6511,7 @@ function renderSettings(v){
   const dk=window.SFDesktopStatus||null;
   const tabs=[
     ['app','General & App'],
+    ['import','Import'],
     ['ai','AI & Voice'],
     ['sync','Sync & Backup'],
     ['brain','Brain'],
@@ -6468,8 +6565,12 @@ function renderSettings(v){
         <div class="m">Auto-saved locally as you type.</div>
       </div>
     </div>`;
+  }else if(activeTab==='import'){
+    body=(typeof importPanelHTML==='function')?importPanelHTML():'';
   }else if(activeTab==='ai'){
     const isOllama=(cfg.engine==='ollama');
+    if(isOllama&&typeof probeOllamaModels==='function')probeOllamaModels();
+    const ollamaOpts=[...new Set([...(typeof ollamaModelsCache!=='undefined'?ollamaModelsCache:[]),'llama3.2','llama3.1:8b','qwen2.5:7b','mistral','gemma3:4b'])];
     body=`<div class="grid-2">
       <div class="c">
         <h2>AI Engine</h2>
@@ -6485,9 +6586,9 @@ function renderSettings(v){
           </label>
           <label class="m"><b>Local Model Name</b>
             <input id="ollamaModel" list="ollamaModels" value="${esc(cfg.ollamaModel||'llama3.2')}" placeholder="llama3.2">
-            <datalist id="ollamaModels"><option value="llama3.2"><option value="llama3.1:8b"><option value="qwen2.5:7b"><option value="mistral"><option value="gemma3:4b"></datalist>
+            <datalist id="ollamaModels">${ollamaOpts.map(m=>`<option value="${esc(m)}">`).join('')}</datalist>
           </label>
-          <div class="notice info sf-note-body" style="font-size:13px">All text/JSON prompts stay 100% local on your MacBook with zero API quota or cloud exposure. Start Ollama with <code>OLLAMA_ORIGINS="*" ollama serve</code> so StudyForge can reach it.</div>
+          <div class="notice info sf-note-body" style="font-size:13px">${typeof ollamaModelsCache!=='undefined'&&ollamaModelsCache.length?`Detected ${ollamaModelsCache.length} local model${ollamaModelsCache.length===1?'':'s'} via Ollama. `:''}All text/JSON prompts stay 100% local on your MacBook with zero API quota or cloud exposure. Start Ollama with <code>OLLAMA_ORIGINS="*" ollama serve</code> so StudyForge can reach it.</div>
         `:`
           <label class="m"><b>Gemini API Key</b> (stored in <code>sf-ai</code>, never in backups)
             <input id="ck" type="password" value="${esc(cfg.key||'')}" placeholder="AIza…">
@@ -7071,10 +7172,10 @@ function renderFinance(v){
         <button class="b pri sm" data-a="finsave">Save Budget</button>
       </div>
       <div class="c">
-        <div class="pillbar"><h2>Statements</h2><label class="b sm" style="margin:0">Import CSV<input type="file" id="finCsv" accept=".csv,.txt" style="display:none"></label></div>
+        <div class="pillbar"><h2>Statements</h2><button class="b sm" style="margin:0" data-a="libimport">Import in Settings →</button></div>
         ${catEntries.length?`<div style="margin:8px 0">${catEntries.map(([cat,amt])=>`<div style="margin-bottom:6px"><div class="pillbar"><span class="m"><b>${esc(cat)}</b></span><span class="m">$${Number(amt).toFixed(2)}</span></div><div class="prog-bar"><div class="prog-fill" style="width:${Math.round((amt/catMax)*100)}%"></div></div></div>`).join('')}</div>`:''}
         <div class="sf-scroll-q" style="margin-top:8px">
-          ${fin.tx.slice(-15).reverse().map(t=>`<div class="row"><span class="row-body">${esc(t)}</span></div>`).join('')||'<div class="m">No statements imported yet.</div>'}
+          ${fin.tx.slice(-15).reverse().map(t=>`<div class="row"><span class="row-body">${esc(t)}</span></div>`).join('')||'<div class="m">No statements imported yet — import a CSV in Settings → Import.</div>'}
         </div>
       </div>
     </div>
@@ -7263,7 +7364,7 @@ function renderModelsView(v){
           ${MODEL_SOURCES.map(src=>`<a class="m" href="${esc(src.url)}" target="_blank" rel="noopener noreferrer"><b>${esc(src.name)} ↗</b><br>${esc(src.note)}</a>`).join('')}
         </div>
       </details>
-      <label class="b sm models-nav-btn" style="margin-top:6px;cursor:pointer">+ Load .glb<input type="file" id="v3File" accept=".glb,.gltf" style="display:none"></label>
+      <button class="b sm models-nav-btn" style="margin-top:6px" data-a="libimport">+ Import .glb in Settings</button>
       ${anatSelected?`<button class="b sm models-nav-btn" data-a="v3card">Transmit → Cards</button>`:''}
       <button class="b sm models-nav-btn" data-a="v3unity">Unity Bridge ${anatUnityOpen?'▴':'▾'}</button>
     </aside>
@@ -7284,8 +7385,8 @@ function renderStudyNotes(v){
   const activeDoc=noteActiveId?libDocs.find(x=>x.id===noteActiveId):null;
 
   const sideMenu=`<aside class="models-sidebar">
-    <div class="pillbar" style="margin-bottom:4px"><b>Notes</b><label class="b sm" style="margin:0;cursor:pointer">+ Import<input type="file" id="noteReaderFile" accept=".pdf,.pptx,.docx,.txt,.md" style="display:none"></label></div>
-    ${libDocs.map(d=>`<button class="b sm models-nav-btn${activeDoc&&activeDoc.id===d.id?' pri':''}" data-a="notesel" data-id="${esc(d.id)}">${esc(d.title.slice(0,26))}</button>`).join('')||'<div class="m" style="font-size:12px">Import .pdf, .pptx, .docx, .txt, or .md above.</div>'}
+    <div class="pillbar" style="margin-bottom:4px"><b>Notes</b><button class="b sm" style="margin:0" data-a="libimport">Import in Settings →</button></div>
+    ${libDocs.map(d=>`<button class="b sm models-nav-btn${activeDoc&&activeDoc.id===d.id?' pri':''}" data-a="notesel" data-id="${esc(d.id)}">${esc(d.title.slice(0,26))}</button>`).join('')||'<div class="m" style="font-size:12px">Import notes in Settings → Import.</div>'}
     ${textDocs.length?`<div class="m" style="margin-top:8px"><b>Saved Links / Text</b></div>${textDocs.map(d=>`<button class="b sm models-nav-btn" data-a="notetxtread" data-id="${esc(d.id)}">${esc(d.title.slice(0,26))}</button>`).join('')}`:''}
     <div style="border-top:1px solid var(--bd);margin:8px 0 4px;padding-top:8px" class="m"><b>Transmit</b></div>
     ${activeDoc?`<button class="b sm models-nav-btn" data-a="libdocgen" data-id="${esc(activeDoc.id)}">Send → Cards</button>`:''}
@@ -7382,8 +7483,8 @@ function renderStudyNotes(v){
           <button class="b sm" data-a="rdel" data-id="${esc(d.id)}">✕</button>
         </div>
       </div>`).join('')}</div>`:`<div class="sq-tile">
-        <div style="font-weight:600;margin-bottom:6px">Import Slides or Notes</div>
-        <label class="b pri sm" style="margin:0;cursor:pointer">Choose .pdf / .pptx / .docx / .txt / .md<input type="file" id="noteReaderFile" accept=".pdf,.pptx,.docx,.txt,.md" style="display:none"></label>
+        <div style="font-weight:600;margin-bottom:6px">No notes yet.</div>
+        <button class="b pri sm" style="margin:0" data-a="libimport">Import in Settings →</button>
       </div>`}
     </div>
   </div>`;
@@ -7716,7 +7817,7 @@ const ACTIONS={
   togaddai:()=>{addAiOpen=!addAiOpen;render()},
   libtab:t=>{libTab=t.dataset.v||'cards';addMsg='';render()},
   libaddopen:()=>{prefillProg=fProg!=='All'?fProg:'';prefillYear=fYear!=='All'?fYear:'Year 1';prefillCourse=fCourse!=='All'?fCourse:'';prefillUnit=fUnit!=='All'?fUnit:'';noteToCardsOpen=true;newCardOpen=true;addMsg='';setRoute('study','library')},
-  libimport:()=>{addMsg='';setRoute('study','import')},
+  libimport:()=>{addMsg='';settingsTab='import';setRoute('settings','')},
   tognewunit:()=>{newUnitOpen=!newUnitOpen;render()},
   tognotecards:()=>{noteToCardsOpen=!noteToCardsOpen;render()},
   tognewcard:()=>{newCardOpen=!newCardOpen;if(newCardOpen)noteToCardsOpen=true;render()},
@@ -7963,19 +8064,22 @@ const ACTIONS={
   spspell:()=>runSpeakCheck('spell'),
   rcstart:async()=>{
     if(rcRunning){stopAllRec();render();return}
-    if(S.tts.hearMode=='hd'&&hasAI()&&!hasOllama()){
+    if(S.tts.hearMode=='hd'&&hasGeminiKey()&&!hasOllama()){
       try{await startHDEar();rcRunning=true;rcT0=Date.now();rcLive='Recording with AI HD Ear…';render()}catch(x){rcManual=true;render()}
       return;
     }
     const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){rcManual=true;render();return}
-    stopAllRec();const rec=new SR();rcRec=rec;rcRunning=true;rcT0=Date.now();rcLive='';rcReport=null;
-    rec.lang=rcLang=='fr'?'fr-CA':'en-US';rec.continuous=true;rec.interimResults=true;
+    stopAllRec();rcRunning=true;rcT0=Date.now();rcLive='';rcReport=null;
     let done=false;
-    const finish=()=>{if(done)return;done=true;rcRunning=false;if(rcRec===rec)rcRec=null;render()};
-    rec.onresult=ev=>{let s='';for(let i=0;i<ev.results.length;i++)s+=ev.results[i][0].transcript+' ';rcLive=s.trim();if($('rcLiveEl'))$('rcLiveEl').textContent=rcLive};
-    rec.onerror=()=>{finish()};
-    rec.onend=()=>{finish()};
-    render();try{rec.start()}catch(x){finish()}
+    const finish=()=>{if(done)return;done=true;rcRunning=false;rcRec=null;render()};
+    render();
+    startSpeechRecognizer({
+      lang:rcLang=='fr'?'fr-CA':'en-US',continuous:true,interimResults:true,
+      onAssign:r=>{rcRec=r},
+      onResult:ev=>{let s='';for(let i=0;i<ev.results.length;i++)s+=ev.results[i][0].transcript+' ';rcLive=s.trim();if($('rcLiveEl'))$('rcLiveEl').textContent=rcLive},
+      onError:()=>finish(),
+      onEnd:()=>finish()
+    });
   },
   rcstop:async()=>{
     const secTaken=Math.max(1,(Date.now()-rcT0)/1000);
@@ -8045,7 +8149,7 @@ const ACTIONS={
   rhlc:t=>{if(!cd)return;const h=cd.hl[+t.dataset.i];if(h){rQuickMode='card';rQuickText=h.txt;rQuickBack='';rQuickDeck=cd.title||'Reading';rHlOpen=false;rsOpen=false;render()}},
   rprev:()=>{if(!cd)return;recordPagePace(cd,cd.pos);stopTTS();rSpk=false;cd.pos=Math.max(0,cd.pos-1);save();render();const sc=$('readerScroll');if(sc)sc.scrollTop=0},
   rnext:()=>{if(!cd)return;recordPagePace(cd,cd.pos);stopTTS();rSpk=false;cd.pos=Math.min(cd.n-1,cd.pos+1);save();render();const sc=$('readerScroll');if(sc)sc.scrollTop=0},
-  rtts:()=>{if(rSpk){rSpk=false;stopTTS();render()}else{rSpk=true;render();speakText(rtx[cd.pos]||'',null,()=>{rSpk=false;render()})}},
+  rtts:()=>{if(rSpk){rSpk=false;stopTTS();render()}else{const txt=(rtx[cd.pos]||'').trim();if(!txt){toast('No readable text on this page');return}rSpk=true;render();speakText(txt,null,()=>{rSpk=false;render()})}},
   rhl:()=>{
     if(!cd)return;
     const sel=(String(window.getSelection?getSelection():'').trim()||lastSel).trim();
@@ -8669,6 +8773,37 @@ async function runCardAI(kind){
   }
 }
 
+function startSpeechRecognizer({lang,continuous=false,interimResults=false,maxAlternatives=1,onAssign,onResult,onError,onEnd}){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR)return false;
+  const altLang=lang==='fr-CA'?'fr-FR':lang==='en-CA'?'en-US':'';
+  let triedAlt=false, cur=null;
+  const launch=useLang=>{
+    const r=new SR();
+    cur=r;
+    if(onAssign)onAssign(r);
+    r.lang=useLang;
+    r.continuous=continuous;
+    r.interimResults=interimResults;
+    r.maxAlternatives=maxAlternatives;
+    r.onresult=ev=>{if(r===cur&&onResult)onResult(ev,r)};
+    r.onerror=ev=>{
+      if(r!==cur)return;
+      if(!triedAlt&&altLang&&ev&&ev.error==='language-not-supported'){
+        triedAlt=true;cur=null;
+        try{r.abort()}catch(_){}
+        launch(altLang);
+        return;
+      }
+      if(onError)onError(ev,r);
+    };
+    r.onend=()=>{if(r===cur&&onEnd)onEnd(r)};
+    try{r.start()}catch(x){if(r===cur&&onError)onError({error:'start-failed',cause:x},r)}
+  };
+  launch(lang);
+  return true;
+}
+
 async function runSpeakCheck(mode){
   spStep=mode;
   if(S.tts.hearMode=='hd'&&hasGeminiKey()&&!hasOllama()){
@@ -8701,26 +8836,26 @@ async function runSpeakCheck(mode){
   if(!SR){spRes='Speech recognition unavailable on this browser. Switch to AI HD Ear in Settings.';render();return}
   stopAllRec();
   let done=false;
-  const rec=new SR();spRec=rec;spListening=true;spRes='Listening… tap again to stop.';
-  rec.lang=spLang=='fr'?'fr-CA':'en-US';
-  rec.interimResults=false;
-  rec.maxAlternatives=1;
+  spListening=true;spRes='Listening… tap again to stop.';
   const finish=()=>{if(done)return;done=true;clearTimeout(guard);spListening=false;spRec=null};
-  const guard=setTimeout(()=>{if(!done){try{rec.abort()}catch(_){}finish();spRes='Listening timed out — tap to try again.';render()}},12000);
-  rec.onresult=ev=>{
-    const heard=((ev.results&&ev.results[0]&&ev.results[0][0])?ev.results[0][0].transcript:'').trim();
-    finish();
-    if(!heard){spRes='Did not catch that — try again.';render();return}
-    const tgt=normWord(spCur.word),ok=normWord(heard).includes(tgt);
-    updateWordMetric(spCur.word,mode=='say'?'r':'w',ok?92:25);
-    if(mode=='spell'){S.mind.spellStats.tot++;if(ok)S.mind.spellStats.ok++;const sp=tgt.toUpperCase().split('').join(', ');spRes=ok?`Correct! ${sp} spells ${spCur.word}.`:`Heard “${heard}”. Correct: ${sp}.`;speakText(spRes,spLang)}
-    else spRes=ok?`Heard “${heard}” — clear!`:`Heard “${heard}”. Try again.`;
-    save();render();
-  };
-  rec.onerror=ev=>{finish();spRes='Mic error ('+((ev&&ev.error)||'unavailable')+'). Tap to retry.';render()};
-  rec.onend=()=>{if(!done){finish();render()}};
+  const guard=setTimeout(()=>{if(!done){try{if(spRec)spRec.abort()}catch(_){}finish();spRes='Listening timed out — tap to try again.';render()}},12000);
   render();
-  try{rec.start()}catch(x){finish();spRes='Could not start mic. Check Safari microphone permissions.';render()}
+  startSpeechRecognizer({
+    lang:spLang=='fr'?'fr-CA':'en-US',interimResults:false,maxAlternatives:1,
+    onAssign:r=>{spRec=r},
+    onResult:ev=>{
+      const heard=((ev.results&&ev.results[0]&&ev.results[0][0])?ev.results[0][0].transcript:'').trim();
+      finish();
+      if(!heard){spRes='Did not catch that — try again.';render();return}
+      const tgt=normWord(spCur.word),ok=normWord(heard).includes(tgt);
+      updateWordMetric(spCur.word,mode=='say'?'r':'w',ok?92:25);
+      if(mode=='spell'){S.mind.spellStats.tot++;if(ok)S.mind.spellStats.ok++;const sp=tgt.toUpperCase().split('').join(', ');spRes=ok?`Correct! ${sp} spells ${spCur.word}.`:`Heard “${heard}”. Correct: ${sp}.`;speakText(spRes,spLang)}
+      else spRes=ok?`Heard “${heard}” — clear!`:`Heard “${heard}”. Try again.`;
+      save();render();
+    },
+    onError:ev=>{finish();spRes=ev&&ev.error==='start-failed'?'Could not start mic. Check Safari microphone permissions.':'Mic error ('+((ev&&ev.error)||'unavailable')+'). Tap to retry.';render()},
+    onEnd:()=>{if(!done){finish();render()}}
+  });
 }
 
 document.addEventListener('click',async e=>{
@@ -8956,7 +9091,7 @@ document.addEventListener('change',async e=>{
   else if(id=='rj'){recordPagePace(cd,cd.pos);stopTTS();cd.pos=+e.target.value-1;save();render()}
   else if(e.target.dataset.k){const k=e.target.dataset.k;S.rd[k]=e.target.type=='range'?+e.target.value:e.target.value;save();render()}
   else if(e.target.dataset.hfilt){const hf=e.target.dataset.hfilt;if(hf=='prog'){fProg=e.target.value;fYear='All';fCourse='All';fUnit='All'}else if(hf=='year'){fYear=e.target.value;fCourse='All';fUnit='All'}else if(hf=='course'){fCourse=e.target.value;fUnit='All'}else fUnit=e.target.value;interleaveMode=false;curCard=null;qz=null;mt=null;render()}
-  else if(e.target.dataset.revfilt){const rf=e.target.dataset.revfilt;if(rf=='prog'){fProg=e.target.value;fYear='All';fCourse='All';fUnit='All'}else if(rf=='year'){fYear=e.target.value;fCourse='All';fUnit='All'}else if(rf=='course'){fCourse=e.target.value;fUnit='All'}else fUnit=e.target.value;revScopeChosen=true;revPracticeAll=false;interleaveMode=false;deck='All';curCard=null;qz=null;mt=null;render()}
+  else if(e.target.dataset.revfilt){const rf=e.target.dataset.revfilt;if(rf=='prog'){fProg=e.target.value;fYear='All';fCourse='All';fUnit='All'}else if(rf=='year'){fYear=e.target.value;fCourse='All';fUnit='All'}else if(rf=='course'){fCourse=e.target.value;fUnit='All'}else fUnit=e.target.value;revScopeChosen=(fProg!=='All'||fYear!=='All'||fCourse!=='All'||fUnit!=='All');revPracticeAll=false;interleaveMode=false;deck='All';curCard=null;qz=null;mt=null;render()}
   else if(e.target.dataset.a=='deck'){deck=e.target.value;curCard=null;qz=null;mt=null;render()}
   else if(e.target.dataset.layer&&t3.layers[e.target.dataset.layer]){anatLayerVis[e.target.dataset.layer]=e.target.checked;t3.layers[e.target.dataset.layer].visible=e.target.checked}
   else if(e.target.dataset.clip!=null&&t3.clips[+e.target.dataset.clip])t3.clips[+e.target.dataset.clip].constant=+e.target.value;
@@ -9433,7 +9568,7 @@ if(surl()&&gpw())setTimeout(sync,2500);
       {group:'Quick Capture',label:'+ Quick Capture: Journal Note',hint:'⌘⇧F',run:()=>openQC('journal')},
       {group:'Library',label:'Library: Add Card',hint:'Library',run:()=>{noteToCardsOpen=true;newCardOpen=true;setRoute('study','library')}},
       {group:'Study',label:'Study → Library',hint:'Browse',run:()=>setRoute('study','library')},
-      {group:'Study',label:'Study → Import',hint:'Import',run:()=>setRoute('study','import')},
+      {group:'Settings',label:'Settings → Import',hint:'Import',run:()=>{settingsTab='import';setRoute('settings','')}},
       {group:'Study',label:'Study → Notes Reader',hint:'Notes',run:()=>setRoute('study','notes')},
       {group:'Journal',label:'Journal → Tracking',hint:'Goals/Cal',run:()=>setRoute('journal','tracking')},
       {group:'Finance',label:'Finance → Research & Recommendations',hint:'Finance',run:()=>setRoute('finance','research')},
@@ -9473,6 +9608,7 @@ if(surl()&&gpw())setTimeout(sync,2500);
     // Settings sub-tabs
     [
       ['app','General & App'],
+      ['import','Import'],
       ['ai','AI & Voice (Ollama / Gemini)'],
       ['sync','Sync & Backup'],
       ['brain','Adaptive Brain Policy'],
@@ -14806,28 +14942,50 @@ Open `http://127.0.0.1:4173` — or see [desktop/README-MAC.md](desktop/README-M
 
 
 ===== reports/nightly-2026-12-21.md =====
-# StudyForge Nightly TTS & Models Audit — 2026-12-21
+# StudyForge Nightly Audit — 2026-12-21
 
-**Mode:** Lightweight test run (<5% daily budget)
-
-## Static Check Results
+## Static Check Results (`study-forge`)
 - **Local asset references (`index.html` + `sw.js` `APP_SHELL`):** 0 missing
-- **Text files checked (`.js`, `.html`, `.css`, `.webmanifest`, `.json`, `.md`):** clean
 - **UTF-8 BOMs:** 0
 - **Double-encoded UTF-8 / mojibake:** 0
 
 ## Improvements Applied
-1. **TTS & Voice Lifecycle (`js/01b-tts-words-i18n.js`)**
-   - Added bounded LRU/FIFO cache (`TTS_CACHE_MAX = 20`) via `cacheTtsUrl()` with `URL.revokeObjectURL()` eviction (skipping the currently playing URL) to prevent WAV blob memory growth during long sessions.
-   - Added `chunkSpeechText(text, 180)` to split overly long sentences on clause boundaries so Safari/macOS WebSpeech does not silently cut off mid-paragraph.
-2. **3D Models Memory & Resize Reliability (`js/04b-3d-labs-pdf.js`)**
-   - Added `dispose3DObject()` traversal in `unmount3D()` to dispose geometries, materials, and `OrbitControls` cleanly when switching away or changing models.
-   - Added a `ResizeObserver` on `#v3dBox` in `mount3Dnow()` so the Three.js camera aspect ratio and renderer size track window resizes smoothly (disconnected in `unmount3D()`).
-3. **Offline Service Worker Cache (`sw.js`)**
-   - Bumped `SHELL_CACHE` to `studyforge-v8-shell-v6`.
+1. **AI Models & Ollama Local Routing (`js/01a-core-ai.js`, `js/06b-views-plan-settings.js`)**
+   - Added `probeOllamaModels()` (`GET /api/tags` with a 2.5s timeout and 20s cache) so Settings → AI & Voice automatically populates `#ollamaModels` with locally installed Ollama models alongside defaults.
+   - Added shared `parseAiJson()` helper (with trailing-comma repair) across `askOllama()` and `askGemini()`, plus a 60s timeout and detailed HTTP error surfacing in `askOllama()`.
+2. **TTS Playback Race Guard & Voice Ranking (`js/01b-tts-words-i18n.js`)**
+   - Added monotonic `ttsSeq` token checked across `stopTTS()`, `speakBrowser()`, and `speakText()` async Gemini/audio callbacks so aborted utterances or rapid Reader page turns cannot cancel or mis-toggle subsequent speech.
+   - Added tie-breaker preference for OS `default` voices in `pickBrowserVoice()`.
+3. **3D Scene Disposal (`js/04b-3d-labs-pdf.js`)**
+   - Added `dispose3DObject()` calls when replacing `t3.chemGrp` in `buildChemScene()` and `t3.customGrp` in `loadSavedGlb()` to prevent GPU geometry/material leaks.
+4. **Service Worker Cache (`sw.js`)**
+   - Bumped `SHELL_CACHE` to `studyforge-v8-shell-v26`.
 
 ## Suggested Focus for Next Nightly Run
-- Inspect **AI Models routing** (`js/01a-core-ai.js` and `js/06b-views-plan-settings.js`): add a lightweight `GET /api/tags` probe for Ollama so users see their actually installed local models in the `#ollamaModel` datalist automatically, and tighten TTS voice auto-pick ranking for bilingual `fr-CA` / `en-CA` voices.
+- Inspect **3D Anatomy NIH GLB animation & Speak/Read Coach mic cleanup** (`js/04b-3d-labs-pdf.js` `t3.nihHeart` arrhythmia scaling + `js/08a-events.js` `spRec`/`rcRec` language fallback when `fr-CA` speech recognition is unavailable).
+
+
+===== reports/nightly-2026-12-22.md =====
+# StudyForge Nightly Audit — 2026-12-22
+
+## Static Check Results (`study-forge`)
+- **Local asset references (`index.html` + `sw.js` `APP_SHELL`):** 0 missing
+- **UTF-8 BOMs:** 0
+- **Double-encoded UTF-8 / mojibake:** 0
+
+## Improvements Applied
+1. **3D Anatomy NIH GLB Arrhythmia Scaling & Cleanup (`js/04b-3d-labs-pdf.js`)**
+   - Stored `baseScale` on loaded NIH GLB organ groups in `loadNihOrgans()` and updated the `arrhythmia` loop so `t3.nihHeart` pulses smoothly alongside `drawECG()` (not only the hidden procedural stand-in `t3.heart`), and resets cleanly when switching pathologies.
+   - Added settled/error tracking for `#nihStatusBadge` (showing `Procedural 3D active` if all GLB loads fail offline) and cleared `t3.heart` / `t3.nihHeart` in `unmount3D()`.
+2. **TTS & Speak/Read Coach Mic Cleanup + FR Fallback (`js/01b-tts-words-i18n.js`, `js/02-navigation-state.js`, `js/08a-events.js`)**
+   - Added shared `startSpeechRecognizer()` helper used by both Reading Aloud Grader (`rcstart`) and Speak & Spell (`runSpeakCheck`), automatically retrying `fr-FR` when `fr-CA` fails with `language-not-supported` and keeping `spRec` synchronized with the timeout guard.
+   - Added `abortHDEar()` in `js/01b-tts-words-i18n.js` and called it from `stopAllRec()` in `js/02-navigation-state.js` so `MediaRecorder` handlers, chunks, and mic tracks are cleanly torn down on route switches or cancellations.
+   - Guarded empty Reader pages in `rtts` (`js/08a-events.js`) so tapping Listen on a blank/image-only page shows a brief notice instead of toggling silently, and aligned `rcstart` HD-Ear check with `hasGeminiKey()`.
+3. **Service Worker Cache (`sw.js`)**
+   - Bumped `SHELL_CACHE` to `studyforge-v8-shell-v27`.
+
+## Suggested Focus for Next Nightly Run
+- Inspect **Custom `.glb` raycasting, centering & Reader `continuous` scroll TTS sync** (`js/04b-3d-labs-pdf.js` `loadSavedGlb` click selection + scale-aware centering, and `js/06e-views-notes.js` / `js/08a-events.js` `noteReaderScroll` TTS interaction).
 
 
 ===== Start-StudyForge-Windows.bat =====
@@ -14939,15 +15097,15 @@ html.reader-lock,html.reader-lock body{overflow:hidden!important;overscroll-beha
 }
 .reader-fs-fab .b{box-shadow:0 4px 16px rgba(0,0,0,.22);margin:0}
 .reader-hl-item{
-  padding:8px 10px;border-radius:10px;border:1px solid var(--r-bd);
+  padding:8px 10px;border-radius:var(--r-sm);border:0;
   background:var(--r-bg);margin-top:6px;
 }
 .reader-inline-wrap .pdf-wrap{margin:10px 0}
 .reader-inline-wrap .reader-fs-tools{
-  border:1px solid var(--bd);border-radius:10px;background:var(--surf);padding:6px;
+  border:0;border-radius:var(--r-md);background:var(--surf);padding:6px;
 }
 .reader-inline-wrap .reader-fs-bot{
-  border:1px solid var(--bd);border-radius:10px;background:var(--surf);margin-top:10px;padding:8px 10px;
+  border:0;border-radius:var(--r-md);background:var(--surf);margin-top:10px;padding:8px 10px;
 }
 .pdf-wrap.fs-pdf{
   border:0;border-radius:0;background:transparent;overflow:auto;
@@ -14955,32 +15113,32 @@ html.reader-lock,html.reader-lock body{overflow:hidden!important;overscroll-beha
 }
 .pdf-canvas.zoomed{max-width:none;height:auto}
 .exam-prep-banner{
-  background:var(--info-bg);border:1.5px solid var(--info-bd);color:var(--info-fg);
-  border-radius:12px;padding:10px 12px;margin-bottom:10px;
+  background:var(--info-bg);border:0;color:var(--info-fg);
+  border-radius:var(--r-md);padding:11px 14px;margin-bottom:10px;
 }
 .h-tip-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-.b.warn{background:var(--warn-bg);color:var(--warn-fg);border-color:var(--warn-bd)}
+.b.warn{background:var(--warn-bg);color:var(--warn-fg);border-color:transparent}
 .cal-due-badge{
-  display:inline-flex;align-items:center;padding:1px 7px;border-radius:999px;
+  display:inline-flex;align-items:center;padding:1px 8px;border-radius:999px;
   font-size:11px;font-weight:700;background:var(--warn-bg);color:var(--warn-fg);
-  border:1px solid var(--warn-bd);cursor:pointer;margin-left:4px;
+  border:0;cursor:pointer;margin-left:4px;
 }
 .j-quick-box{
-  margin-top:8px;padding:10px;border-radius:10px;
-  background:var(--surf);border:1.5px solid var(--bd);width:100%;
+  margin-top:8px;padding:12px;border-radius:var(--r-md);
+  background:var(--surf);border:0;width:100%;
 }
 .model-bar,.path-sys-bar{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
-.path-card{padding:10px 12px;border-radius:12px;background:var(--surf);border:1.5px solid var(--bd);margin-top:8px}
+.path-card{padding:12px 14px;border-radius:var(--r-md);background:var(--surf);border:0;margin-top:8px}
 .audit-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--bd);flex-wrap:wrap}
 .audit-row:last-child{border-bottom:0}
 .audit-btns{display:flex;gap:4px;flex-wrap:wrap}
-.audit-btn{padding:4px 8px;border-radius:8px;border:1.5px solid var(--bd);background:var(--card);color:var(--fg);font:600 12px inherit;cursor:pointer}
-.audit-btn.ok{background:var(--ok-bg);border-color:var(--ok-bd);color:var(--ok-fg)}
-.audit-btn.no{background:var(--err-bg);border-color:var(--err-bd);color:var(--err-fg)}
-.audit-btn.st{background:var(--warn-bg);border-color:var(--warn-bd);color:var(--warn-fg)}
-.cam-preview{width:100%;max-height:180px;border-radius:10px;background:#0b1014;object-fit:cover;border:1.5px solid var(--bd);margin-top:6px}
-.evo-code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;background:var(--surf);padding:8px;border-radius:8px;overflow:auto;max-height:160px;border:1px solid var(--bd);white-space:pre-wrap}
-.brief-banner{background:var(--ok-bg);border:1.5px solid var(--ok-bd);color:var(--ok-fg);border-radius:12px;padding:10px 12px;margin-bottom:10px}
+.audit-btn{padding:5px 9px;border-radius:var(--r-sm);border:0;background:var(--surf);color:var(--fg);font:600 12px inherit;cursor:pointer;transition:background-color var(--dur) var(--ease)}
+.audit-btn.ok{background:var(--ok-bg);color:var(--ok-fg)}
+.audit-btn.no{background:var(--err-bg);color:var(--err-fg)}
+.audit-btn.st{background:var(--warn-bg);color:var(--warn-fg)}
+.cam-preview{width:100%;max-height:180px;border-radius:var(--r-md);background:#0b1014;object-fit:cover;border:0;margin-top:6px}
+.evo-code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;background:var(--surf);padding:10px;border-radius:var(--r-sm);overflow:auto;max-height:160px;border:0;white-space:pre-wrap}
+.brief-banner{background:var(--ok-bg);border:0;color:var(--ok-fg);border-radius:var(--r-md);padding:11px 14px;margin-bottom:10px}
 .brief-banner .m{color:var(--ok-fg);opacity:.9}
 @media(max-width:640px){
   .reader-fs-top{padding:calc(6px + env(safe-area-inset-top,0px)) 10px 6px}
@@ -14993,13 +15151,13 @@ html.reader-lock,html.reader-lock body{overflow:hidden!important;overscroll-beha
 
 /* ==================== READER & CLINICAL HUB POLISH ==================== */
 .cal-grid-7{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
-.cal-cell-sq{aspect-ratio:1/1;min-height:44px;border-radius:10px;border:1px solid var(--bd);background:var(--surf);padding:6px;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer;text-align:left;overflow:hidden}
-.cal-cell-sq.today{border-color:var(--ac);box-shadow:inset 0 0 0 1px var(--ac)}
-.cal-cell-sq.sel{background:var(--card);border-color:var(--ac2);border-width:2px}
-@media(max-width:640px){.cal-grid-7{gap:4px}.cal-cell-sq{padding:4px;border-radius:8px}}
+.cal-cell-sq{aspect-ratio:1/1;min-height:44px;border-radius:var(--r-sm);border:0;background:var(--surf);padding:6px;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer;text-align:left;overflow:hidden;transition:background-color var(--dur) var(--ease),box-shadow var(--dur) var(--ease)}
+.cal-cell-sq.today{box-shadow:inset 0 0 0 2px var(--ac)}
+.cal-cell-sq.sel{background:var(--card);box-shadow:inset 0 0 0 2px var(--ac2)}
+@media(max-width:640px){.cal-grid-7{gap:4px}.cal-cell-sq{padding:4px;border-radius:var(--r-sm)}}
 .matrix-board{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
 @media(max-width:860px){.matrix-board{grid-template-columns:minmax(0,1fr)}}
-.matrix-quad{border:1px solid var(--bd);border-radius:12px;padding:12px;background:var(--surf)}
+.matrix-quad{border:0;border-radius:var(--r-lg);padding:14px;background:var(--surf)}
 
 
 ===== styles/theme.css =====
@@ -15023,6 +15181,13 @@ html.reader-lock,html.reader-lock body{overflow:hidden!important;overscroll-beha
   --dis-bg:#f1f1ee; --dis-fg:#71717a; --dis-bd:#e4e4e0;
   --shadow-sm:0 1px 2px rgba(15,23,42,.04);
   --shadow:0 6px 20px rgba(15,23,42,.06),0 1px 3px rgba(15,23,42,.04);
+  --ease:cubic-bezier(.2,0,0,1);
+  --dur:.22s;
+  --dur-fast:.16s;
+  --r-lg:18px;
+  --r-md:14px;
+  --r-sm:12px;
+  --r-pill:999px;
 }
 :root[data-font="jakarta"]{--app-font:"Plus Jakarta Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 :root[data-font="atkinson"]{--app-font:"Atkinson Hyperlegible",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
@@ -15073,7 +15238,7 @@ h3{font-size:15px;margin-bottom:6px;line-height:1.35}
 a{color:var(--ac2);text-decoration:none;font-weight:500}
 a:hover{text-decoration:underline;text-underline-offset:2px}
 button,select,input,textarea{font-family:var(--app-font);font-size:inherit;line-height:inherit;color:var(--fg)}
-code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.88em;background:var(--surf);padding:1px 5px;border-radius:5px;border:1px solid var(--bd)}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.88em;background:var(--surf);padding:1px 6px;border-radius:6px;border:0}
 
 /* ==================== CALM TOP BAR & BORDERLESS DRAWER ==================== */
 .topbar{
@@ -15086,13 +15251,13 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.88em;bac
 }
 .topbar-home{margin:0;white-space:nowrap;flex-shrink:0}
 .menu-btn{
-  width:38px;height:38px;border-radius:9px;border:1px solid var(--bd);
+  width:38px;height:38px;border-radius:var(--r-sm);border:0;
   background:transparent;color:var(--fg);cursor:pointer;
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
   flex-shrink:0;padding:0;
-  transition:background-color .16s cubic-bezier(.2,0,0,1),border-color .16s cubic-bezier(.2,0,0,1);
+  transition:background-color var(--dur) var(--ease);
 }
-.menu-btn:hover{background:var(--surf);border-color:var(--bd-strong)}
+.menu-btn:hover{background:var(--surf)}
 .menu-btn span{display:block;width:16px;height:1.5px;background:var(--fg);border-radius:2px}
 .brand-title{
   display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;
@@ -15116,7 +15281,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.88em;bac
   position:fixed;top:0;left:0;bottom:0;width:276px;max-width:84vw;z-index:201;
   background:var(--card);border-right:1px solid var(--bd);box-shadow:var(--shadow);
   padding:calc(14px + env(safe-area-inset-top,0px)) 14px calc(20px + env(safe-area-inset-bottom,0px));
-  overflow-y:auto;transform:translateX(-105%);transition:transform .22s cubic-bezier(.2,0,0,1);
+  overflow-y:auto;transform:translateX(-105%);transition:transform var(--dur) var(--ease);
 }
 .drawer.open{transform:translateX(0)}
 .drawer-head{
@@ -15131,11 +15296,11 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.88em;bac
   margin-bottom:2px;border:0;border-radius:0;background:transparent;
 }
 .nav-grp-btn{
-  width:100%;padding:9px 10px;background:transparent;border:0;border-radius:8px;color:var(--fg);
+  width:100%;padding:9px 10px;background:transparent;border:0;border-radius:var(--r-sm);color:var(--fg);
   font:500 14.5px/1.35 var(--app-font);letter-spacing:.005em;
   text-align:left;cursor:pointer;display:flex;align-items:center;justify-content:space-between;
   gap:8px;min-height:38px;
-  transition:background-color .14s cubic-bezier(.2,0,0,1),color .14s cubic-bezier(.2,0,0,1);
+  transition:background-color var(--dur) var(--ease),color var(--dur) var(--ease);
 }
 .nav-grp-btn:hover{background:var(--surf)}
 .nav-grp-btn.active{background:var(--surf);color:var(--fg);font-weight:600}
@@ -15145,10 +15310,10 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.88em;bac
   margin:2px 0 8px 14px;padding:2px 0 2px 10px;border-left:1px solid var(--bd);
 }
 .nav-sub{
-  width:100%;padding:7px 10px;border-radius:7px;border:1px solid transparent;
+  width:100%;padding:7px 10px;border-radius:var(--r-sm);border:0;
   background:transparent;color:var(--mut);text-align:left;cursor:pointer;
   font:400 14px/1.4 var(--app-font);min-height:34px;
-  transition:background-color .14s cubic-bezier(.2,0,0,1),color .14s cubic-bezier(.2,0,0,1);
+  transition:background-color var(--dur) var(--ease),color var(--dur) var(--ease);
 }
 .nav-sub:hover{background:var(--surf);color:var(--fg)}
 .nav-sub.on{
@@ -15169,11 +15334,11 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.88em;bac
 
 /* ==================== SURFACES, CONTROLS & BADGES ==================== */
 .c{
-  background:var(--card);border:1px solid var(--bd);border-radius:12px;
+  background:var(--card);border:0;border-radius:var(--r-lg);
   padding:18px;margin-bottom:16px;overflow-wrap:break-word;
-  box-shadow:var(--shadow-sm);
+  box-shadow:none;
 }
-.sf-card-ac,.sf-card-ac2{border-color:var(--bd);border-width:1px}
+.sf-card-ac,.sf-card-ac2{border:0}
 .sf-narrow{max-width:760px;margin:0 auto}
 .sf-compact{max-width:620px;margin:0 auto}
 .sf-wide-panel{max-width:900px;margin:0 auto}
@@ -15199,12 +15364,14 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.88em;bac
 
 .q{font-size:clamp(17px,3vw,20px);min-height:42px;white-space:pre-wrap;padding:10px 0;color:var(--fg);overflow-wrap:break-word;line-height:1.55}
 input,textarea,select{
-  width:100%;max-width:100%;min-width:0;padding:9px 12px;border:1px solid var(--bd-strong);border-radius:9px;
-  background:var(--card);color:var(--fg);margin:4px 0 10px;min-height:40px;font-weight:400;
-  transition:border-color .15s cubic-bezier(.2,0,0,1),box-shadow .15s cubic-bezier(.2,0,0,1);
+  width:100%;max-width:100%;min-width:0;padding:9px 12px;border:1px solid transparent;border-radius:var(--r-sm);
+  background:var(--surf);color:var(--fg);margin:4px 0 10px;min-height:40px;font-weight:400;
+  transition:border-color var(--dur) var(--ease),background-color var(--dur) var(--ease),box-shadow var(--dur) var(--ease);
 }
-input:hover,textarea:hover,select:hover{border-color:color-mix(in srgb,var(--fg) 24%,var(--bd-strong))}
+input:hover,textarea:hover,select:hover{background:color-mix(in srgb,var(--fg) 6%,var(--surf));border-color:transparent}
+input:focus,textarea:focus,select:focus{outline:none;border-color:color-mix(in srgb,var(--ac) 45%,transparent);background:var(--card)}
 input[type=range]{min-height:28px;padding:0;accent-color:var(--ac);border:0;background:transparent}
+input[type=range]:hover,input[type=range]:focus{border:0;background:transparent}
 input[type=checkbox]{width:18px;height:18px;min-height:18px;margin:0;accent-color:var(--ac);flex-shrink:0}
 textarea{min-height:88px;resize:vertical}
 input::placeholder,textarea::placeholder{color:color-mix(in srgb,var(--mut) 75%,transparent)}
@@ -15212,36 +15379,40 @@ input::placeholder,textarea::placeholder{color:color-mix(in srgb,var(--mut) 75%,
 .deck-sel{width:auto;max-width:100%;min-width:140px;margin:0;min-height:36px}
 .compact-sel{width:auto;max-width:100%;min-height:36px;margin:0}
 .card-edit-box{
-  margin:10px 0;padding:14px;border-radius:10px;
-  background:var(--surf);border:1px solid var(--bd);
+  margin:10px 0;padding:14px;border-radius:var(--r-md);
+  background:var(--surf);border:0;
 }
 
 /* ==================== NATURAL TACTILE BUTTONS ==================== */
 .b{
-  padding:8px 14px;border:1px solid var(--bd-strong);background:var(--card);
-  color:var(--fg);border-radius:9px;margin:2px 6px 4px 0;cursor:pointer;
+  padding:8px 14px;border:1px solid transparent;background:var(--surf);
+  color:var(--fg);border-radius:var(--r-sm);margin:2px 6px 4px 0;cursor:pointer;
   font-weight:500;font-size:14.5px;min-height:38px;
   display:inline-flex;align-items:center;justify-content:center;gap:6px;
   max-width:100%;text-align:center;line-height:1.25;
-  box-shadow:var(--shadow-sm);
+  box-shadow:none;
   transition:
-    background-color .16s cubic-bezier(.2,0,0,1),
-    border-color .16s cubic-bezier(.2,0,0,1),
-    color .16s cubic-bezier(.2,0,0,1),
-    box-shadow .16s cubic-bezier(.2,0,0,1),
-    transform .12s cubic-bezier(.2,0,0,1);
+    background-color var(--dur) var(--ease),
+    color var(--dur) var(--ease),
+    border-color var(--dur) var(--ease),
+    box-shadow var(--dur) var(--ease),
+    filter var(--dur) var(--ease);
 }
 .b:hover:not(:disabled){
-  background:var(--surf);
-  border-color:color-mix(in srgb,var(--fg) 22%,var(--bd-strong));
+  background:color-mix(in srgb,var(--fg) 8%,var(--surf));
+  border-color:transparent;
 }
-.b.pri{background:var(--ac);color:var(--acf);border-color:var(--ac);font-weight:500}
-.b.pri:hover:not(:disabled){filter:brightness(1.08);background:var(--ac);border-color:var(--ac)}
-.b.sm{padding:5px 11px;font-size:13.5px;min-height:34px;border-radius:8px}
-.b.err{background:var(--err-bg);color:var(--err-fg);border-color:var(--err-bd)}
-.b.warn{background:var(--warn-bg);color:var(--warn-fg);border-color:var(--warn-bd)}
-.b:disabled{background:var(--dis-bg);color:var(--dis-fg);border-color:var(--dis-bd);cursor:not-allowed;box-shadow:none;opacity:.75}
-.b:active:not(:disabled){transform:translateY(1px);box-shadow:none}
+.b:active:not(:disabled){
+  background:color-mix(in srgb,var(--fg) 12%,var(--surf));
+  box-shadow:none;
+}
+.b.pri{background:var(--ac);color:var(--acf);border-color:transparent;font-weight:500}
+.b.pri:hover:not(:disabled){filter:brightness(1.08);background:var(--ac);border-color:transparent}
+.b.pri:active:not(:disabled){filter:brightness(.95);background:var(--ac);border-color:transparent}
+.b.sm{padding:5px 11px;font-size:13.5px;min-height:34px;border-radius:var(--r-sm)}
+.b.err{background:var(--err-bg);color:var(--err-fg);border-color:transparent}
+.b.warn{background:var(--warn-bg);color:var(--warn-fg);border-color:transparent}
+.b:disabled{background:var(--dis-bg);color:var(--dis-fg);border-color:transparent;cursor:not-allowed;box-shadow:none;opacity:.7}
 .r4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
 .r4 .b{margin:0;width:100%}
 .m{color:var(--mut);font-size:13.5px;line-height:1.5}
@@ -15252,91 +15423,92 @@ input::placeholder,textarea::placeholder{color:color-mix(in srgb,var(--mut) 75%,
 .row-body{flex:1;min-width:0;overflow-wrap:break-word}
 .journal-entry{flex-direction:column;gap:6px}
 .opt{display:block;width:100%;text-align:left;margin:6px 0;justify-content:flex-start}
-.opt.ok{background:var(--ok-bg);color:var(--ok-fg);border-color:var(--ok-bd)}
-.opt.no{background:var(--err-bg);color:var(--err-fg);border-color:var(--err-bd);text-decoration:line-through}
+.opt.ok{background:var(--ok-bg);color:var(--ok-fg);border-color:transparent}
+.opt.no{background:var(--err-bg);color:var(--err-fg);border-color:transparent;text-decoration:line-through}
 
 .badge{
-  display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;
-  font-size:12px;font-weight:500;background:var(--surf);border:1px solid var(--bd);color:var(--mut);
+  display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:var(--r-pill);
+  font-size:12px;font-weight:500;background:var(--surf);border:0;color:var(--mut);
   max-width:100%;line-height:1.35;
 }
-.badge.ok{background:var(--ok-bg);border-color:var(--ok-bd);color:var(--ok-fg)}
-.badge.warn{background:var(--warn-bg);border-color:var(--warn-bd);color:var(--warn-fg)}
-.badge.err{background:var(--err-bg);border-color:var(--err-bd);color:var(--err-fg)}
-.badge.info{background:var(--info-bg);border-color:var(--info-bd);color:var(--info-fg)}
+.badge.ok{background:var(--ok-bg);color:var(--ok-fg)}
+.badge.warn{background:var(--warn-bg);color:var(--warn-fg)}
+.badge.err{background:var(--err-bg);color:var(--err-fg)}
+.badge.info{background:var(--info-bg);color:var(--info-fg)}
 
 .notice{
-  padding:11px 14px;border-radius:10px;border:1px solid var(--bd);margin:8px 0;
+  padding:12px 15px;border-radius:var(--r-md);border:0;margin:8px 0;
   font-weight:500;font-size:14px;overflow-wrap:break-word;background:var(--surf);
 }
-.notice.ok{background:var(--ok-bg);border-color:var(--ok-bd);color:var(--ok-fg)}
-.notice.err{background:var(--err-bg);border-color:var(--err-bd);color:var(--err-fg)}
-.notice.warn{background:var(--warn-bg);border-color:var(--warn-bd);color:var(--warn-fg)}
-.notice.info{background:var(--info-bg);border-color:var(--info-bd);color:var(--info-fg)}
+.notice.ok{background:var(--ok-bg);color:var(--ok-fg)}
+.notice.err{background:var(--err-bg);color:var(--err-fg)}
+.notice.warn{background:var(--warn-bg);color:var(--warn-fg)}
+.notice.info{background:var(--info-bg);color:var(--info-fg)}
 .qbox{border-left:3px solid var(--bd-strong);padding:6px 0 6px 14px;margin:10px 0;font-family:var(--app-font);font-size:17.5px;line-height:1.6;color:var(--fg);font-style:italic}
-.prog-bar{height:7px;border-radius:999px;background:var(--surf);border:1px solid var(--bd);overflow:hidden;margin:8px 0}
-.prog-fill{height:100%;background:var(--ac);transition:width .25s cubic-bezier(.2,0,0,1)}
+.prog-bar{height:7px;border-radius:var(--r-pill);background:var(--surf);border:0;overflow:hidden;margin:8px 0}
+.prog-fill{height:100%;background:var(--ac);transition:width var(--dur) var(--ease)}
 
 /* ==================== FLUID WORD HUNT ==================== */
 .wh-stage{position:relative;max-width:min(360px,100%);margin:10px auto;user-select:none;-webkit-user-select:none}
 .wh-float{text-align:center;min-height:40px;display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:8px}
 .wh-word-pill{
-  display:inline-flex;align-items:center;gap:6px;padding:6px 16px;border-radius:999px;
-  font-size:clamp(16px,4.5vw,20px);font-weight:600;letter-spacing:1.4px;border:1px solid var(--bd-strong);
-  background:var(--surf);color:var(--fg);transition:transform .14s,background .14s;max-width:100%;
+  display:inline-flex;align-items:center;gap:6px;padding:6px 16px;border-radius:var(--r-pill);
+  font-size:clamp(16px,4.5vw,20px);font-weight:600;letter-spacing:1.4px;border:0;
+  background:var(--surf);color:var(--fg);transition:transform var(--dur-fast) var(--ease),background-color var(--dur) var(--ease);max-width:100%;
 }
-.wh-word-pill.ok{background:var(--ok-bg);color:var(--ok-fg);border-color:var(--ok-bd);transform:scale(1.04)}
-.wh-word-pill.tw{background:var(--warn-bg);color:var(--warn-fg);border-color:var(--warn-bd);transform:scale(1.06)}
-.wh-word-pill.dup{background:var(--warn-bg);color:var(--warn-fg);border-color:var(--warn-bd)}
-.wh-word-pill.bad{background:var(--err-bg);color:var(--err-fg);border-color:var(--err-bd);animation:shake .28s}
+.wh-word-pill.ok{background:var(--ok-bg);color:var(--ok-fg);transform:scale(1.04)}
+.wh-word-pill.tw{background:var(--warn-bg);color:var(--warn-fg);transform:scale(1.06)}
+.wh-word-pill.dup{background:var(--warn-bg);color:var(--warn-fg)}
+.wh-word-pill.bad{background:var(--err-bg);color:var(--err-fg);animation:shake .28s}
 @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
-.wh-board-wrap{position:relative;padding:12px;border-radius:16px;background:var(--surf);border:1px solid var(--bd-strong);touch-action:none}
+.wh-board-wrap{position:relative;padding:12px;border-radius:var(--r-lg);background:var(--surf);border:0;touch-action:none}
 .wh-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
 .wg{position:relative;z-index:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .wt{
   aspect-ratio:1;display:flex;align-items:center;justify-content:center;
   font-size:clamp(22px,6.5vw,28px);font-weight:600;background:var(--card);color:var(--fg);
-  border:1px solid var(--bd-strong);border-radius:12px;cursor:pointer;
-  transition:transform .1s,background .12s,border-color .12s;box-shadow:var(--shadow-sm);
+  border:0;border-radius:var(--r-md);cursor:pointer;
+  transition:transform var(--dur-fast) var(--ease),background-color var(--dur) var(--ease);box-shadow:none;
 }
-.wt.on{background:var(--ac);color:var(--acf);border-color:var(--ac);transform:scale(.95);box-shadow:none}
-.wchip{display:inline-block;padding:3px 9px;margin:3px 4px 3px 0;border-radius:8px;font-size:13px;font-weight:500;background:var(--surf);color:var(--fg);border:1px solid var(--bd)}
-.wchip.ok{background:var(--ok-bg);color:var(--ok-fg);border-color:var(--ok-bd)}
-.wchip.tw{background:var(--warn-bg);color:var(--warn-fg);border-color:var(--warn-bd)}
+.wt.on{background:var(--ac);color:var(--acf);transform:scale(.95);box-shadow:none}
+.wchip{display:inline-block;padding:3px 10px;margin:3px 4px 3px 0;border-radius:var(--r-sm);font-size:13px;font-weight:500;background:var(--surf);color:var(--fg);border:0}
+.wchip.ok{background:var(--ok-bg);color:var(--ok-fg)}
+.wchip.tw{background:var(--warn-bg);color:var(--warn-fg)}
 
 /* ==================== SPEAK, READ, EYE, 3D, HUB & CALENDAR ==================== */
 .mgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:10px 0}
-.mbox{background:var(--card);border:1px solid var(--bd);border-radius:11px;padding:12px 10px;text-align:center;box-shadow:var(--shadow-sm)}
+.mbox{background:var(--card);border:0;border-radius:var(--r-md);padding:12px 10px;text-align:center;box-shadow:none}
 .mbox b{display:block;font-size:clamp(18px,3.6vw,22px);font-weight:600;color:var(--fg)}
 .mbox span{font-size:12.5px;color:var(--mut);font-weight:400}
 .mgrid.m4{grid-template-columns:repeat(4,minmax(0,1fr))}
-.rpass{line-height:1.95;font-size:16px;padding:14px;background:var(--surf);border:1px solid var(--bd);border-radius:11px;margin:10px 0;color:var(--fg)}
+.rpass{line-height:1.95;font-size:16px;padding:14px;background:var(--surf);border:0;border-radius:var(--r-md);margin:10px 0;color:var(--fg)}
 .rw{display:inline-block;padding:2px 6px;margin:2px;border-radius:6px;font-weight:500}
-.rw.ok{background:var(--ok-bg);color:var(--ok-fg);border:1px solid var(--ok-bd)}
-.rw.sub{background:var(--err-bg);color:var(--err-fg);border:1px solid var(--err-bd);cursor:pointer}
+.rw.ok{background:var(--ok-bg);color:var(--ok-fg);border:0}
+.rw.sub{background:var(--err-bg);color:var(--err-fg);border:0;cursor:pointer}
 .rw.omi{background:var(--warn-bg);color:var(--warn-fg);border:1px dashed var(--warn-bd);text-decoration:line-through;cursor:pointer}
-.rw.ins{background:var(--info-bg);color:var(--info-fg);border:1px solid var(--info-bd);font-style:italic}
+.rw.ins{background:var(--info-bg);color:var(--info-fg);border:0;font-style:italic}
 
-.pdf-wrap{width:100%;overflow:auto;border-radius:10px;border:1px solid var(--bd);background:#fff;text-align:center;margin:10px 0}
+.pdf-wrap{width:100%;overflow:auto;border-radius:var(--r-md);border:0;background:#fff;text-align:center;margin:10px 0}
 .pdf-canvas{display:block;max-width:100%;height:auto;margin:0 auto}
 .tint-cream{filter:sepia(.24) brightness(.98) contrast(.96)}
 .tint-blue{filter:sepia(.10) hue-rotate(175deg) brightness(.98) contrast(.96)}
 .tint-dark{filter:invert(.92) hue-rotate(180deg) contrast(1.04)}
 
-.eye-wrap,.v3d-wrap{width:100%;border-radius:12px;overflow:hidden;border:1px solid var(--bd-strong);margin:10px 0;position:relative;background:#0f1419}
+.eye-wrap,.v3d-wrap{width:100%;border-radius:var(--r-lg);overflow:hidden;border:0;margin:10px 0;position:relative;background:#0f1419}
 .eye-canvas{display:block;width:100%;height:340px;cursor:pointer;touch-action:manipulation}
 .v3d-box{width:100%;height:420px;background:#0f1419;touch-action:none}
-.ecg-canvas{display:block;width:100%;height:115px;background:#09140f;border-radius:10px;border:1px solid var(--bd);margin-top:8px}
-.unity-frame{width:100%;height:420px;border:0;border-radius:12px;background:#000}
+.ecg-canvas{display:block;width:100%;height:115px;background:#09140f;border-radius:var(--r-md);border:0;margin-top:8px}
+.unity-frame{width:100%;height:420px;border:0;border-radius:var(--r-lg);background:#000}
 
 .cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:10px}
 .cal-head{text-align:center;font-weight:500;font-size:12.5px;color:var(--mut);padding:4px 0}
 .cal-day{
-  min-height:64px;padding:6px;border-radius:9px;border:1px solid var(--bd);
-  background:var(--bg);cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;
+  min-height:64px;padding:6px;border-radius:var(--r-sm);border:0;
+  background:var(--surf);cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;
+  transition:background-color var(--dur) var(--ease),box-shadow var(--dur) var(--ease);
 }
-.cal-day.today{border-color:var(--ac);border-width:1.5px}
-.cal-day.sel{background:var(--surf);border-color:var(--ac2)}
+.cal-day.today{box-shadow:0 0 0 2px var(--ac)}
+.cal-day.sel{background:color-mix(in srgb,var(--ac) 12%,var(--surf));box-shadow:0 0 0 2px var(--ac2)}
 .cal-dots{display:flex;gap:4px;flex-wrap:wrap}
 .cal-dot{width:8px;height:8px;border-radius:50%}
 
@@ -15378,13 +15550,13 @@ input::placeholder,textarea::placeholder{color:color-mix(in srgb,var(--mut) 75%,
   padding:max(14px,env(safe-area-inset-top,0px)) 14px max(14px,env(safe-area-inset-bottom,0px));
 }
 .modal{
-  background:var(--card);border:1px solid var(--bd-strong);border-radius:14px;padding:22px;
+  background:var(--card);border:0;border-radius:var(--r-lg);padding:22px;
   width:100%;max-width:480px;max-height:min(88vh,88dvh);overflow-y:auto;box-shadow:var(--shadow);
 }
 .modal-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .modal-actions .b{margin:0}
 .frame-strip{display:flex;gap:8px;overflow-x:auto;padding:6px 0}
-.frame-strip img{height:84px;border-radius:8px;border:1px solid var(--bd)}
+.frame-strip img{height:84px;border-radius:var(--r-sm);border:0}
 
 button,.b,label.b,select,summary,[data-a],[data-h],.nav-sub,.nav-grp-btn,.cal-day,.dayr{
   touch-action:manipulation;-webkit-tap-highlight-color:transparent;
@@ -15393,8 +15565,8 @@ button,.b,label.b,select,summary,[data-a],[data-h],.nav-sub,.nav-grp-btn,.cal-da
 .logo{width:30px;height:30px;border-radius:8px;flex-shrink:0;display:block}
 .logo.lg{width:64px;height:64px;border-radius:14px;margin:0 auto 12px}
 .chat-log{max-height:44vh;overflow:auto;display:flex;flex-direction:column;gap:8px;margin:8px 0}
-.msg{padding:9px 13px;border-radius:12px;max-width:88%;white-space:pre-wrap;border:1px solid var(--bd);overflow-wrap:anywhere}
-.msg.u{align-self:flex-end;background:var(--ac);color:var(--acf);border-color:var(--ac)}
+.msg{padding:10px 14px;border-radius:var(--r-md);max-width:88%;white-space:pre-wrap;border:0;overflow-wrap:anywhere}
+.msg.u{align-self:flex-end;background:var(--ac);color:var(--acf)}
 .msg.a{align-self:flex-start;background:var(--surf)}
 .ach{display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--bd)}
 .ach .ic{font-size:22px;width:34px;text-align:center;filter:grayscale(1);opacity:.4}
@@ -15402,19 +15574,19 @@ button,.b,label.b,select,summary,[data-a],[data-h],.nav-sub,.nav-grp-btn,.cal-da
 #toast{
   position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));
   transform:translateX(-50%);z-index:1200;max-width:92vw;box-shadow:var(--shadow);
-  background:var(--card);color:var(--fg);border:1px solid var(--bd-strong);
+  background:var(--card);color:var(--fg);border:0;border-radius:var(--r-pill);
   font-weight:500;
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
-.lang-tog{display:inline-flex;border:1px solid var(--bd);border-radius:8px;overflow:hidden;flex-shrink:0;background:var(--surf)}
-.lang-tog button{border:0;background:transparent;color:var(--mut);padding:5px 9px;font-weight:500;cursor:pointer;min-height:32px;font-size:12.5px;transition:background-color .14s,color .14s}
+.lang-tog{display:inline-flex;border:0;border-radius:var(--r-sm);overflow:hidden;flex-shrink:0;background:var(--surf);padding:2px}
+.lang-tog button{border:0;border-radius:10px;background:transparent;color:var(--mut);padding:5px 9px;font-weight:500;cursor:pointer;min-height:30px;font-size:12.5px;transition:background-color var(--dur) var(--ease),color var(--dur) var(--ease)}
 .lang-tog button.on{background:var(--card);color:var(--fg);box-shadow:var(--shadow-sm)}
 .hier-bar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px}
 .hier-bar select{margin:0;min-height:38px}
 .conf-row{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
-.conf-btn.sel{background:var(--ac);color:var(--acf);border-color:var(--ac)}
-.leech-box{background:var(--warn-bg);color:var(--warn-fg);border:1px solid var(--warn-bd);border-radius:10px;padding:10px 12px;margin:8px 0}
+.conf-btn.sel{background:var(--ac);color:var(--acf);border-color:transparent}
+.leech-box{background:var(--warn-bg);color:var(--warn-fg);border:0;border-radius:var(--r-md);padding:11px 14px;margin:8px 0}
 .match-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
 .match-tile{margin:0;min-height:56px;font-size:14px}
 
@@ -15425,14 +15597,14 @@ button,.b,label.b,select,summary,[data-a],[data-h],.nav-sub,.nav-grp-btn,.cal-da
 }
 @media(max-width:640px){
   .topbar{padding:8px 10px;gap:7px}
-  .menu-btn{width:36px;height:36px;border-radius:8px}
+  .menu-btn{width:36px;height:36px;border-radius:var(--r-sm)}
   .menu-btn span{width:15px}
-  .logo{width:26px;height:26px;border-radius:7px}
+  .logo{width:26px;height:26px;border-radius:8px}
   .brand-title{flex-direction:column;align-items:flex-start;gap:1px}
   .brand-name{font-size:15.5px}
   .brand-sec{font-size:11.5px}
-  .lang-tog button{padding:4px 8px;min-height:30px;font-size:12px}
-  .c{padding:14px;border-radius:11px;margin-bottom:12px}
+  .lang-tog button{padding:4px 8px;min-height:28px;font-size:12px}
+  .c{padding:14px;border-radius:var(--r-lg);margin-bottom:12px}
   .eye-canvas{height:260px}
   .v3d-box{height:310px}
   .unity-frame{height:300px}
@@ -15440,7 +15612,7 @@ button,.b,label.b,select,summary,[data-a],[data-h],.nav-sub,.nav-grp-btn,.cal-da
   .hub-event-form #hTitle{grid-column:1 / -1}
   .hub-event-form [data-h="add"]{grid-column:1 / -1}
   .cal-grid{gap:4px}
-  .cal-day{min-height:48px;padding:4px;border-radius:8px;font-size:13px}
+  .cal-day{min-height:48px;padding:4px;border-radius:var(--r-sm);font-size:13px}
 }
 @media(max-width:480px){
   .home-lbl{display:none}
@@ -15448,7 +15620,7 @@ button,.b,label.b,select,summary,[data-a],[data-h],.nav-sub,.nav-grp-btn,.cal-da
   .r4{grid-template-columns:repeat(2,minmax(0,1fr))}
   .mgrid.m4{grid-template-columns:repeat(2,minmax(0,1fr))}
   .audit-row{flex-direction:column;align-items:flex-start}
-  .modal{padding:16px;border-radius:12px}
+  .modal{padding:16px;border-radius:var(--r-lg)}
   .modal-actions .b{flex:1 1 auto}
 }
 @media(max-width:400px){
@@ -15461,7 +15633,7 @@ button,.b,label.b,select,summary,[data-a],[data-h],.nav-sub,.nav-grp-btn,.cal-da
 /* ==================== CALM HOME HUB, DECISION MATRIX & APP MODE ==================== */
 .sf-focus-card{
   background:var(--card);
-  border:1px solid var(--bd);
+  border:0;
   padding:clamp(18px,2.5vw,26px);
 }
 .sf-focus-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}
@@ -15470,23 +15642,23 @@ button,.b,label.b,select,summary,[data-a],[data-h],.nav-sub,.nav-grp-btn,.cal-da
 .sf-kpi-strip{margin:0 0 16px}
 .sf-kpi-btn{
   cursor:pointer;font:inherit;color:var(--fg);width:100%;
-  border:1px solid var(--bd);background:var(--card);border-radius:11px;
-  transition:border-color .16s cubic-bezier(.2,0,0,1),background-color .16s cubic-bezier(.2,0,0,1),transform .12s cubic-bezier(.2,0,0,1);
+  border:0;background:var(--card);border-radius:var(--r-md);
+  transition:background-color var(--dur) var(--ease);
 }
-.sf-kpi-btn:hover{border-color:var(--bd-strong);background:var(--surf)}
-.sf-kpi-btn:active{transform:translateY(1px)}
+.sf-kpi-btn:hover{background:color-mix(in srgb,var(--fg) 5%,var(--card))}
+.sf-kpi-btn:active{background:color-mix(in srgb,var(--fg) 9%,var(--card))}
 
 .sf-ctx-bar{
   display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
-  padding:9px 13px;margin-bottom:14px;border-radius:10px;
-  background:var(--surf);border:1px solid var(--bd);
+  padding:10px 14px;margin-bottom:14px;border-radius:var(--r-md);
+  background:var(--surf);border:0;
   font-size:13.5px;color:var(--fg);
 }
 .sf-ctx-bar .b{margin:0;min-height:32px;padding:4px 10px;font-size:12.5px}
 
 .app-mode-box{
-  margin:14px 0 4px;padding:12px 14px;border-radius:10px;
-  background:var(--surf);border:1px solid var(--bd);
+  margin:14px 0 4px;padding:12px 14px;border-radius:var(--r-md);
+  background:var(--surf);border:0;
 }
 
 .dm-hero{margin-bottom:16px}
@@ -15502,7 +15674,8 @@ button,.b,label.b,select,summary,[data-a],[data-h],.nav-sub,.nav-grp-btn,.cal-da
 .dm-list{display:flex;flex-direction:column;gap:8px}
 .dm-item{
   display:flex;align-items:center;justify-content:space-between;gap:10px;
-  padding:10px 12px;border-radius:10px;background:var(--card);border:1px solid var(--bd);
+  padding:10px 14px;border-radius:var(--r-md);background:var(--surf);border:0;
+  transition:background-color var(--dur) var(--ease);
 }
 .dm-item.dm-auto{background:var(--bg)}
 .dm-item.is-done{opacity:.55}
@@ -15538,9 +15711,9 @@ button,.b,label.b,select,summary,[data-a],[data-h],.nav-sub,.nav-grp-btn,.cal-da
 .cmd-btn{
   margin:0;flex-shrink:0;padding:5px 10px;min-height:32px;font-size:12.5px;
   font-family:var(--app-font);font-weight:500;margin-left:auto;
-  background:var(--surf);border:1px solid var(--bd);color:var(--mut);box-shadow:none;
+  background:var(--surf);border:0;color:var(--mut);box-shadow:none;border-radius:var(--r-sm);
 }
-.cmd-btn:hover{border-color:var(--bd-strong);color:var(--fg)}
+.cmd-btn:hover{color:var(--fg)}
 .cmd-overlay{
   position:fixed;inset:0;z-index:1100;background:rgba(15,23,42,.48);
   backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
@@ -15548,28 +15721,28 @@ button,.b,label.b,select,summary,[data-a],[data-h],.nav-sub,.nav-grp-btn,.cal-da
   padding:min(12vh,88px) 14px 16px;
 }
 .cmd-box{
-  width:100%;max-width:600px;background:var(--card);border:1px solid var(--bd-strong);
-  border-radius:14px;box-shadow:var(--shadow);overflow:hidden;
+  width:100%;max-width:600px;background:var(--card);border:0;
+  border-radius:var(--r-lg);box-shadow:var(--shadow);overflow:hidden;
 }
 .cmd-head{
   display:flex;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--bd);
 }
-.cmd-input{margin:0;flex:1;min-height:40px;font-size:15px;border-color:var(--bd)}
+.cmd-input{margin:0;flex:1;min-height:40px;font-size:15px;border-color:transparent}
 .cmd-list{max-height:54vh;overflow-y:auto;padding:6px}
 .cmd-item{
   width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;
-  padding:9px 11px;border-radius:8px;border:1px solid transparent;
+  padding:9px 11px;border-radius:var(--r-sm);border:0;
   background:transparent;color:var(--fg);cursor:pointer;text-align:left;
   font-family:var(--app-font);
-  transition:background-color .12s cubic-bezier(.2,0,0,1);
+  transition:background-color var(--dur) var(--ease),color var(--dur) var(--ease);
 }
 .cmd-item:hover,.cmd-item.on{
-  background:var(--surf);border-color:var(--bd);
+  background:var(--surf);
 }
 .cmd-kbd{
-  display:inline-flex;align-items:center;padding:2px 6px;border-radius:6px;
+  display:inline-flex;align-items:center;padding:2px 7px;border-radius:7px;
   font:500 11px/1.2 var(--app-font);
-  background:var(--surf);border:1px solid var(--bd);color:var(--mut);flex-shrink:0;
+  background:var(--surf);border:0;color:var(--mut);flex-shrink:0;
 }
 .cmd-foot{
   display:flex;gap:12px;flex-wrap:wrap;align-items:center;
@@ -15602,8 +15775,8 @@ button,.b,label.b,select,summary,[data-a],[data-h],.nav-sub,.nav-grp-btn,.cal-da
   from{opacity:0;transform:translateY(4px)}
   to{opacity:1;transform:translateY(0)}
 }
-.sf-study-card{animation:sfCardIn .2s cubic-bezier(.2,0,0,1)}
-.sf-study-reveal{animation:sfRevealIn .18s cubic-bezier(.2,0,0,1)}
+.sf-study-card{animation:sfCardIn var(--dur) var(--ease)}
+.sf-study-reveal{animation:sfRevealIn var(--dur) var(--ease)}
 
 /* ==================== ADAPTIVE PROBLEMS & CODE SANDBOX ==================== */
 .prob-track-bar{
@@ -15612,34 +15785,34 @@ button,.b,label.b,select,summary,[data-a],[data-h],.nav-sub,.nav-grp-btn,.cal-da
 .prob-track-bar .b{margin:0;box-shadow:none}
 .prob-meta-bar{
   display:flex;gap:14px;flex-wrap:wrap;align-items:center;
-  padding:8px 14px;margin-bottom:12px;border-radius:10px;
-  background:var(--surf);border:1px solid var(--bd);
+  padding:9px 14px;margin-bottom:12px;border-radius:var(--r-md);
+  background:var(--surf);border:0;
   font-size:13px;color:var(--mut);
 }
 .prob-meta-bar b{color:var(--fg);font-weight:600}
 .prob-passage{
-  padding:12px 14px;margin-bottom:12px;border-radius:10px;
+  padding:12px 15px;margin-bottom:12px;border-radius:var(--r-md);
   background:var(--surf);border-left:3px solid var(--ac);
   font-size:14.5px;line-height:1.65;color:var(--fg);
 }
 .prob-code-ed{
-  width:100%;min-height:170px;padding:12px 14px;border-radius:10px;
+  width:100%;min-height:170px;padding:12px 14px;border-radius:var(--r-md);
   font:400 13.5px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-  background:color-mix(in srgb,var(--fg) 4%,var(--card));
-  border:1px solid var(--bd-strong);color:var(--fg);
+  background:color-mix(in srgb,var(--fg) 4%,var(--surf));
+  border:1px solid transparent;color:var(--fg);
   resize:vertical;tab-size:2;margin:0;
 }
 .prob-tests{display:flex;flex-direction:column;gap:6px;margin-top:8px}
 .prob-test-row{
   display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;
-  padding:6px 10px;border-radius:8px;font-size:13px;
-  background:var(--card);border:1px solid var(--bd);
+  padding:8px 12px;border-radius:var(--r-sm);font-size:13px;
+  background:var(--surf);border:0;
 }
-.prob-test-row.pass{border-color:var(--ok-bd)}
-.prob-test-row.fail{border-color:var(--warn-bd)}
+.prob-test-row.pass{background:var(--ok-bg);color:var(--ok-fg)}
+.prob-test-row.fail{background:var(--warn-bg);color:var(--warn-fg)}
 .prob-hint{
-  margin-top:8px;padding:8px 12px;border-radius:8px;
-  background:var(--surf);border:1px solid var(--bd);
+  margin-top:8px;padding:10px 14px;border-radius:var(--r-sm);
+  background:var(--surf);border:0;
   font-size:13.5px;line-height:1.5;
 }
 
@@ -15667,14 +15840,14 @@ input[type="date"], input[type="time"], input[type="number"]{
   display:grid;grid-template-columns:repeat(7,1fr);gap:5px;
 }
 .apple-cal-cell{
-  min-height:76px;padding:6px;border-radius:10px;
-  border:1px solid var(--bd);background:var(--card);color:var(--fg);
+  min-height:76px;padding:7px;border-radius:var(--r-sm);
+  border:0;background:var(--surf);color:var(--fg);
   display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:3px;
   cursor:pointer;text-align:left;font-family:var(--app-font);overflow:hidden;
-  transition:border-color .14s ease,background-color .14s ease;
+  transition:background-color var(--dur) var(--ease),box-shadow var(--dur) var(--ease);
 }
 .cal-ev-chip{
-  display:block;width:100%;padding:1px 5px;border-radius:5px;
+  display:block;width:100%;padding:2px 6px;border-radius:7px;
   font-size:10.5px;font-weight:500;line-height:1.35;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   background:color-mix(in srgb,var(--ac) 16%,transparent);color:var(--fg);
@@ -15687,14 +15860,15 @@ input[type="date"], input[type="time"], input[type="number"]{
 :root[data-theme="light"] .cal-ev-chip.clinical{color:#115e59}
 :root[data-theme="light"] .cal-ev-chip.deadline{color:#92400e}
 :root[data-theme="light"] .cal-ev-chip.personal{color:#1d4ed8}
-.apple-cal-cell:hover{border-color:var(--bd-strong);background:var(--surf)}
-.apple-cal-cell.empty{background:transparent;border-color:transparent;cursor:default}
+.apple-cal-cell:hover{background:color-mix(in srgb,var(--fg) 7%,var(--surf))}
+.apple-cal-cell.empty{background:transparent;cursor:default}
 .apple-cal-cell.today .cal-num{
   background:var(--ac);color:#fff;border-radius:999px;
   width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;
 }
 .apple-cal-cell.sel{
-  border-color:var(--ac);background:color-mix(in srgb,var(--ac) 10%,var(--card));
+  background:color-mix(in srgb,var(--ac) 14%,var(--surf));
+  box-shadow:0 0 0 2px var(--ac);
 }
 .cal-num{font-size:13px;font-weight:600;line-height:1}
 .cal-dots{display:flex;gap:3px;flex-wrap:wrap;align-items:center;font-size:10px}
@@ -15714,7 +15888,7 @@ input[type="date"], input[type="time"], input[type="number"]{
   display:grid;grid-template-columns:210px minmax(0,1fr);gap:14px;align-items:start;
 }
 .models-sidebar{
-  background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;
+  background:var(--card);border:0;border-radius:var(--r-lg);padding:14px;
   display:flex;flex-direction:column;gap:6px;
 }
 .models-nav-btn{
@@ -15744,14 +15918,14 @@ input[type="date"], input[type="time"], input[type="number"]{
   display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin-top:12px;
 }
 .photo-tile{
-  border:1px solid var(--bd);border-radius:10px;padding:8px;background:var(--surf);
+  border:0;border-radius:var(--r-md);padding:8px;background:var(--surf);
 }
 .photo-thumb{
-  width:100%;height:130px;object-fit:cover;border-radius:8px;display:block;background:var(--card);
+  width:100%;height:130px;object-fit:cover;border-radius:var(--r-sm);display:block;background:var(--card);
 }
 .lab-cam-wrap{position:relative;margin-top:6px}
 .lab-kinetic-canvas{
-  position:absolute;inset:0;width:100%;height:100%;pointer-events:none;border-radius:10px;
+  position:absolute;inset:0;width:100%;height:100%;pointer-events:none;border-radius:var(--r-md);
 }
 @media(max-width:820px){
   .models-shell{grid-template-columns:minmax(0,1fr)}
@@ -15776,15 +15950,16 @@ input[type="date"], input[type="time"], input[type="number"]{
   display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;
 }
 .deck-pick-card{
-  border:1px solid var(--bd);border-radius:10px;padding:12px;background:var(--surf);
+  border:0;border-radius:var(--r-md);padding:14px;background:var(--surf);
   display:flex;flex-direction:column;gap:4px;
+  transition:background-color var(--dur) var(--ease),box-shadow var(--dur) var(--ease);
 }
-.deck-pick-card.active{border-color:var(--ac);box-shadow:0 0 0 1px var(--ac)}
+.deck-pick-card.active{box-shadow:0 0 0 2px var(--ac)}
 .prob-shell{
   display:grid;grid-template-columns:250px minmax(0,1fr);gap:14px;align-items:start;
 }
 .prob-sidebar{
-  background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;
+  background:var(--card);border:0;border-radius:var(--r-lg);padding:14px;
   display:flex;flex-direction:column;gap:6px;position:sticky;top:68px;max-height:calc(100vh - 96px);
 }
 .prob-subj-list{display:flex;flex-direction:column;gap:4px}
@@ -15792,15 +15967,15 @@ input[type="date"], input[type="time"], input[type="number"]{
   display:flex;flex-direction:column;gap:4px;overflow-y:auto;max-height:46vh;padding-right:4px;
 }
 .trophy-case{
-  background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;margin-top:12px;
+  background:var(--card);border:0;border-radius:var(--r-lg);padding:18px;margin-top:12px;
 }
 .trophy-shelf{
   display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;
 }
 .trophy-plaque{
-  border:1px solid color-mix(in srgb,#d97706 40%,var(--bd));
-  border-radius:12px;padding:14px 12px;text-align:center;
-  background:linear-gradient(180deg,color-mix(in srgb,#f59e0b 8%,var(--surf)),var(--card));
+  border:0;
+  border-radius:var(--r-md);padding:14px 12px;text-align:center;
+  background:linear-gradient(180deg,color-mix(in srgb,#f59e0b 11%,var(--surf)),var(--surf));
   display:flex;flex-direction:column;align-items:center;
 }
 .trophy-crest{font-size:22px;letter-spacing:2px;color:#d97706;margin-bottom:6px}
@@ -15811,32 +15986,33 @@ input[type="date"], input[type="time"], input[type="number"]{
   .prob-topic-scroll{max-height:220px}
 }
 
-/* ==================== V9 SQUARE-EDGED LAYOUT & PATIENT CHART ==================== */
-.sq-card{border-radius:4px!important}
-.sq-btn{border-radius:3px!important}
+/* ==================== SOFT ROUNDED BORDERLESS LAYOUT ==================== */
+.sq-card{border-radius:var(--r-lg)!important;border:0!important}
+.sq-btn{border-radius:var(--r-sm)!important}
 .sq-tile{
-  border:1px solid var(--bd);border-radius:3px;padding:10px 12px;
+  border:0;border-radius:var(--r-md);padding:12px 14px;
   background:var(--surf);color:var(--fg);
 }
 .sq-class-strip{display:flex;flex-wrap:wrap;gap:6px}
-.sq-class-btn{margin:0;border-radius:3px!important}
+.sq-class-btn{margin:0;border-radius:var(--r-sm)!important}
 .sq-preview-grid{
-  display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;
+  display:flex;flex-direction:column;gap:8px;
 }
 .sq-preview-card{
-  text-align:left;padding:12px;border:1px solid var(--bd);border-radius:3px;
+  text-align:left;padding:14px 16px;border:0;border-radius:var(--r-md);
   background:var(--surf);color:var(--fg);cursor:pointer;font-family:var(--app-font);
-  display:flex;flex-direction:column;justify-content:space-between;min-height:84px;
-  transition:border-color .14s ease,background-color .14s ease;
+  display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:14px;min-height:56px;width:100%;
+  transition:background-color var(--dur) var(--ease);
 }
-.sq-preview-card:hover{border-color:var(--ac);background:var(--card)}
-.sq-preview-front{font-size:14px;font-weight:600;line-height:1.35;overflow-wrap:anywhere}
+.sq-preview-card:hover{background:color-mix(in srgb,var(--fg) 8%,var(--surf))}
+.sq-preview-front{font-size:14.5px;font-weight:500;line-height:1.4;overflow-wrap:anywhere}
+.sq-preview-meta{flex-shrink:0;font-size:11.5px;color:var(--mut);text-align:right}
 .prob-sq-grid{
   display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px;
 }
 .chart-table{
   width:100%;border-collapse:collapse;margin-bottom:10px;font-size:13.5px;
-  border:1px solid var(--bd-strong);background:var(--surf);
+  border:0;border-radius:var(--r-md);overflow:hidden;background:var(--surf);
 }
 .chart-table th,.chart-table td{
   padding:8px 10px;border:1px solid var(--bd);text-align:left;vertical-align:top;line-height:1.45;
@@ -15844,7 +16020,7 @@ input[type="date"], input[type="time"], input[type="number"]{
 .chart-table th{
   width:118px;font-weight:600;background:var(--card);color:var(--mut);white-space:nowrap;
 }
-.models-sidebar,.prob-sidebar{border-radius:4px}
+.models-sidebar,.prob-sidebar{border-radius:var(--r-lg);border:0}
 
 /* ==================== UNIFORM FLAT STUDY LOBBY (NO WHITE CONTOURS) ==================== */
 .study-flat-lobby{
@@ -15856,56 +16032,64 @@ input[type="date"], input[type="time"], input[type="number"]{
   margin-bottom:14px;
 }
 .study-flat-bar select{
-  margin:0;border:0;border-radius:4px;box-shadow:none;
-  background:var(--surf);color:var(--fg);min-height:40px;padding:8px 10px;
+  margin:0;border:0;border-radius:var(--r-sm);box-shadow:none;
+  background:var(--surf);color:var(--fg);min-height:40px;padding:8px 12px;
+  transition:background-color var(--dur) var(--ease);
 }
 .study-flat-bar select:hover{background:color-mix(in srgb,var(--fg) 8%,var(--surf));border:0}
 .study-flat-panel{
-  background:var(--surf);border:0;border-radius:4px;box-shadow:none;padding:14px;
+  background:var(--surf);border:0;border-radius:var(--r-md);box-shadow:none;padding:16px;
 }
 .study-flat-panel input{
-  border:0;background:var(--card);border-radius:4px;box-shadow:none;
+  border:0;background:var(--card);border-radius:var(--r-sm);box-shadow:none;
 }
 .study-flat-tile{
-  text-align:left;padding:14px;border:0;border-radius:4px;box-shadow:none;
+  text-align:left;padding:14px 18px;border:0;border-radius:var(--r-md);box-shadow:none;
   background:var(--surf);color:var(--fg);cursor:pointer;font-family:var(--app-font);
-  display:flex;flex-direction:column;justify-content:space-between;min-height:88px;
-  transition:background-color .14s ease;
+  display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:14px;min-height:56px;width:100%;
+  transition:background-color var(--dur) var(--ease);
 }
-.study-flat-tile:hover{background:color-mix(in srgb,var(--fg) 9%,var(--surf))}
+.study-flat-tile .sq-preview-front{flex:1 1 auto;min-width:0}
+.study-flat-tile .sq-preview-meta{flex-shrink:0;font-size:11.5px;color:var(--mut);text-align:right}
+.study-flat-tile:hover{background:color-mix(in srgb,var(--fg) 8%,var(--surf))}
+.study-flat-tile:active{background:color-mix(in srgb,var(--fg) 12%,var(--surf))}
 @media(max-width:860px){
   .study-flat-bar{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:520px){
   .study-flat-bar{grid-template-columns:minmax(0,1fr)}
+  .study-flat-tile{flex-direction:column;align-items:flex-start;gap:4px}
+  .study-flat-tile .sq-preview-meta{text-align:left}
 }
 
 /* ==================== LIBRARY COLLAPSIBLE HIERARCHY & NOTE-TO-CARDS ==================== */
 .lib-collapse{
-  border:1px solid var(--bd);border-radius:4px;background:var(--card);margin-bottom:10px;overflow:hidden;
+  border:0;border-radius:var(--r-md);background:var(--card);margin-bottom:10px;overflow:hidden;
 }
 .lib-collapse-sub{
   margin-top:10px;margin-bottom:0;background:var(--surf);
 }
 .lib-collapse-head{
   width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;
-  padding:11px 14px;border:0;background:transparent;color:var(--fg);cursor:pointer;
+  padding:12px 16px;border:0;background:transparent;color:var(--fg);cursor:pointer;
   font-family:var(--app-font);font-size:14.5px;text-align:left;
+  transition:background-color var(--dur) var(--ease);
 }
 .lib-collapse-head:hover{background:var(--surf)}
 .lib-collapse-body{
-  padding:12px 14px 14px;border-top:1px solid var(--bd);
+  padding:12px 16px 16px;border-top:0;
 }
-.lib-tree-wrap{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.lib-tree-wrap{display:flex;flex-direction:column;gap:8px;margin-top:8px}
 .lib-tree-node{
-  border:1px solid var(--bd);border-radius:4px;background:var(--card);
+  border:0;border-radius:var(--r-md);background:var(--card);overflow:hidden;
 }
 .lib-tree-year,.lib-tree-class,.lib-tree-unit{
   border:0;border-top:1px solid var(--bd);border-radius:0;background:transparent;
 }
 .lib-tree-sum{
   display:flex;align-items:center;justify-content:space-between;gap:10px;
-  padding:9px 12px;cursor:pointer;list-style:none;user-select:none;
+  padding:10px 14px;cursor:pointer;list-style:none;user-select:none;
+  transition:background-color var(--dur) var(--ease);
 }
 .lib-tree-sum::-webkit-details-marker{display:none}
 .lib-tree-sum:hover{background:var(--surf)}
@@ -15924,7 +16108,7 @@ input[type="date"], input[type="time"], input[type="number"]{
   padding:12px 8px;display:flex;flex-direction:column;gap:16px;align-items:center;
 }
 .pdf-cont-stack{
-  background:color-mix(in srgb,var(--fg) 4%,var(--bg));border-radius:4px;
+  background:color-mix(in srgb,var(--fg) 4%,var(--bg));border-radius:var(--r-md);
 }
 .pdf-page-frame{
   display:flex;flex-direction:column;align-items:center;gap:4px;width:100%;
@@ -15935,20 +16119,25 @@ input[type="date"], input[type="time"], input[type="number"]{
 }
 .orig-doc-sheet{
   width:100%;max-width:860px;margin:0 auto;padding:20px 24px;
-  background:#fbfaf7;color:#111315;border:1px solid var(--bd);border-radius:3px;
+  background:#fbfaf7;color:#111315;border:1px solid var(--bd);border-radius:var(--r-md);
 }
 .orig-doc-body{
   white-space:pre-wrap;font-family:var(--app-font);font-size:14.5px;line-height:1.55;
   overflow-wrap:anywhere;
 }
 .note-reflow-sheet{
-  border:1px solid var(--bd);border-radius:3px;margin:0 auto;
+  border:1px solid var(--bd);border-radius:var(--r-md);margin:0 auto;
 }
+
+/* ==================== VIEW SWITCH MOTION (MATCHES SIDEBAR) ==================== */
+@keyframes sfViewIn{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}
+#v.sf-view-in{animation:sfViewIn var(--dur) var(--ease)}
+@media(prefers-reduced-motion:reduce){#v.sf-view-in{animation:none}*{transition-duration:.01ms!important}}
 
 
 ===== sw.js =====
 /* StudyForge v8 Offline-First App Shell + CDN Runtime/Pre-Warm Cache Service Worker */
-const SHELL_CACHE = 'studyforge-v8-shell-v25';
+const SHELL_CACHE = 'studyforge-v8-shell-v28';
 const CDN_CACHE = 'studyforge-v8-cdn-v1';
 const APP_SHELL = [
   './',

@@ -47,6 +47,8 @@ function render(preserveAll=false){
   else if(sec=='tracking'){if(typeof renderJournalTracking==='function')renderJournalTracking(v);else renderTracking(v)}
   else if(sec=='plan'){if(window.sfRenderHub)sfRenderHub(v);else renderPlan(v)}
   else renderSettings(v);
+  const routeKey=`${sec}/${sub}/${typeof settingsTab!=='undefined'?settingsTab:''}`;
+  if(window._sfLastRouteKey!==routeKey){window._sfLastRouteKey=routeKey;v.classList.remove('sf-view-in');void v.offsetWidth;v.classList.add('sf-view-in');}
   _lastRenderKey=rKey;
   if(snap.length){
     snap.forEach(st=>{
@@ -597,10 +599,12 @@ function renderReading(v){
   v.innerHTML=`<div class="c">
     <div class="pillbar">
       <h2>Reader Shelf</h2>
-      <button class="b sm" style="margin:0" data-a="rnatfs">Full Screen</button>
+      <div class="sf-actions-tight">
+        <button class="b sm" data-a="libimport">Import in Settings →</button>
+        <button class="b sm" style="margin:0" data-a="rnatfs">Full Screen</button>
+      </div>
     </div>
-    <div class="m" style="margin-bottom:8px">Import PDF (Original Layout + Dyslexic Reflow) or .txt/.md files. Stored offline in IndexedDB.</div>
-    <input type="file" id="rf" accept=".pdf,.txt,.md">${rMsg?`<div class="m">${esc(rMsg)}</div>`:''}
+    ${rMsg?`<div class="m" style="margin-top:6px">${esc(rMsg)}</div>`:''}
   </div><div class="grid-3">${S.lib.map(d=>`<div class="c">
     <div class="pillbar"><b>${esc(d.title)}</b><span class="m">${d.isPdf?'PDF':'TXT'}</span></div>
     <div class="m" style="margin:6px 0">~${estMinutesLeft(d)} min left · Page ${d.pos+1}/${d.n}${d.hl.length?' · '+d.hl.length+' highlights':''}</div>

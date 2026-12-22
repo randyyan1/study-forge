@@ -2,7 +2,7 @@
 const NAV=[
   {id:'plan',labelKey:'hub',subs:[['cal','today'],['grades','grades']]},
   {id:'study',labelKey:'study',noteKey:'study',subs:[
-    ['review','review'],['notes','notes'],['library','library'],['import','importSub'],
+    ['review','review'],['notes','notes'],['library','library'],
     ['problems','problems'],['qm','qm'],['anat','anat'],['labs','labs']
   ]},
   {id:'read',labelKey:'read',subs:[['reader','reader'],['books','books']]},
@@ -43,6 +43,7 @@ function setRoute(g,s){
   if(g=='plan'&&s=='matrix'){s='cal'}
   if(g=='study'&&s=='add'){noteToCardsOpen=true;newCardOpen=true;s='library'}
   if(g=='study'&&s=='lib'){s='library'}
+  if(g=='study'&&s=='import'){settingsTab='import';g='settings';s=''}
   if(sec!=g)openNavGrp=g;
   sec=g; sub=s||''; drawerOpen=false;
   try{if(history&&history.replaceState)history.replaceState(null,'',`#${sec}${sub?'/'+sub:''}`)}catch(e){}
@@ -159,8 +160,7 @@ function stopAllRec(){
   [spRec,rcRec,labVRec].forEach(r=>{if(r){try{r.abort()}catch(e){}}});
   spRec=null;rcRec=null;labVRec=null;
   spListening=false;rcRunning=false;labListening=false;
-  if(typeof hdRec!=='undefined'&&hdRec){try{hdRec.stop()}catch(e){}}
-  if(typeof hdStream!=='undefined'&&hdStream){try{hdStream.getTracks().forEach(t=>t.stop())}catch(e){}hdStream=null}
+  if(typeof abortHDEar==='function')abortHDEar();
   if(typeof stopLabCam==='function')stopLabCam();
 }
 function bumpRev(){const d=today();S.mind.rev[d]=(S.mind.rev[d]||0)+1}

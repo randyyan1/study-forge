@@ -178,7 +178,7 @@ function renderModelsView(v){
           ${MODEL_SOURCES.map(src=>`<a class="m" href="${esc(src.url)}" target="_blank" rel="noopener noreferrer"><b>${esc(src.name)} ↗</b><br>${esc(src.note)}</a>`).join('')}
         </div>
       </details>
-      <label class="b sm models-nav-btn" style="margin-top:6px;cursor:pointer">+ Load .glb<input type="file" id="v3File" accept=".glb,.gltf" style="display:none"></label>
+      <button class="b sm models-nav-btn" style="margin-top:6px" data-a="libimport">+ Import .glb in Settings</button>
       ${anatSelected?`<button class="b sm models-nav-btn" data-a="v3card">Transmit → Cards</button>`:''}
       <button class="b sm models-nav-btn" data-a="v3unity">Unity Bridge ${anatUnityOpen?'▴':'▾'}</button>
     </aside>
