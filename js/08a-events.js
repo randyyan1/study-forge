@@ -451,14 +451,11 @@ const ACTIONS={
     const list=(S.mind.brec&&S.mind.brec.items)||[];
     const it=t.dataset.title?{...t.dataset}:list[+t.dataset.i];if(!it)return;
     const kind=it.type||'Book';
-    if(/^book$/i.test(kind)){
-      S.books.push({id:rid(),title:it.title,author:it.author||'',pages:0,page:0,log:[],st:'read',add:today()});
-      toast('Added “'+it.title+'” to Book Log');
-      if(window.SFBus)SFBus.emit('book:updated',{title:it.title});
-    }else{
-      S.docs.push({id:rid(),title:`[${kind}] ${it.title}${it.author?' — '+it.author:''}`,url:(it.url&&/^https?:\/\//.test(it.url))?it.url:''});
-      toast('Saved “'+it.title+'” to Study → Linked Notes');
-    }
+    S.lib=S.lib||[];
+    const url=(it.url&&/^https?:\/\//.test(it.url))?it.url:'';
+    S.lib.push({id:rid(),title:it.title,author:it.author||'',url,body:[it.author,it.why,url].filter(Boolean).join('\n'),program:'Literature',year:'Library',course:kind||'Literature',unit:it.author||'Saved',ext:'LIT',n:1,literature:true});
+    if(/^book$/i.test(kind))S.books.push({id:rid(),title:it.title,author:it.author||'',pages:0,page:0,log:[],st:'read',add:today()});
+    toast('Saved “'+it.title+'” to Library · Literature');
     save();emitJournal({d:today()});render();
   },
   echodemo:()=>{demoEcho={id:'demo',title:'Tough Clinical Day',created:addDays(today(),-32),txt:'Felt overwhelmed during clinicals today, worried I would never remember all the protocols.'};render()},
