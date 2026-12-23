@@ -1635,10 +1635,11 @@ async function runCardAI(kind){
     if(!curCard.aiMnemonic){curCard.aiMnemonic=cardFb;save()}
     render();return;
   }
-  // Check Answer stays deterministic and grounded in the saved answer key.
+  // Check Answer grades the typed response and also generates a full answer from local material.
   const ansTxt=($('ans')?$('ans').value:cardAns||'').trim();
   cardAns=ansTxt;
   const graded=gradeWrittenFlashcardAnswer(curCard,ansTxt);
+  const generated=generateFlashcardAnswer(curCard);
   const clozeRef=graded.clozeBlanks>0;
   const inversions=graded.inversions, missedNums=graded.missedNums, nonNumMissing=graded.missing;
   // Emit structured diagnostic tags & auto-queue minimal-pair contrast card on inversions or numeric misses
@@ -1649,8 +1650,32 @@ async function runCardAI(kind){
     const mp=SFNoteEngine.queueMinimalPairCard(curCard,{inversions,missedNums});
     if(mp)graded.message+='\nQueued 1 contrast card for this trap.';
   }
-  cardFb=graded.message;
+  cardFb='Generated answer: '+generated+'\n'+graded.message;
   render();
+}
+function generateFlashcardAnswer(card){
+  const front=String(card&&card.front||'').replace(/\{\{c\d+::([^:}]+)(?:::[^}]+)?\}\}/gi,'$1').trim();
+  const back=String(card&&card.back||'').trim();
+  const terms=front.toLowerCase().replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(w=>w.length>3).slice(0,6);
+  const related=[];
+  (S.cards||[]).forEach(c=>{
+    if(!c||c===card||!c.back)return;
+    const hay=(String(c.front||'')+' '+String(c.back||'')).toLowerCase();
+    if(terms.some(t=>hay.includes(t)))related.push(String(c.back).trim());
+  });
+  (S.lib||[]).concat(S.docs||[]).forEach(d=>{
+    const body=String(d&& (d.body||d.text)||'');
+    if(body&&terms.some(t=>body.toLowerCase().includes(t)))related.push(body.replace(/\s+/g,' ').trim().slice(0,180));
+  });
+  ((S.mind&&S.mind.journal)||[]).slice(-8).forEach(j=>{
+    const txt=String(j&&j.txt||'');
+    if(txt&&terms.some(t=>txt.toLowerCase().includes(t)))related.push(txt.replace(/\s+/g,' ').trim().slice(0,140));
+  });
+  const explain=window.SFBrain&&SFBrain.buildOfflineCardExplain?SFBrain.buildOfflineCardExplain(card):'';
+  const core=back||related[0]||'';
+  if(!core)return explain||`A direct answer to “${front||'this question'}” is not in the saved notes yet.`;
+  const extra=related.filter(x=>x&&x!==core).slice(0,2);
+  return [core,explain,extra.length?('Related: '+extra.join(' ')):'',].filter(Boolean).join(' ');
 }
 
 function startSpeechRecognizer({lang,continuous=false,interimResults=false,maxAlternatives=1,onAssign,onResult,onError,onEnd}){
