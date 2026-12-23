@@ -608,6 +608,33 @@ window.SFNoteEngine = (() => {
     };
   }
 
+  function cardList(result) {
+    if (Array.isArray(result)) return result;
+    return result && Array.isArray(result.cards) ? result.cards : [];
+  }
+
+  function rewriteVersion(card, sentence) {
+    const back = String((card && card.back) || sentence || '').trim();
+    const front = String((card && card.front) || '').trim();
+    const term = extractEntities(back || sentence, 1)[0] || 'this idea';
+    return {
+      front: front ? `Why is this true: ${front.replace(/[?]+$/, '')}?` : `Why does ${term} matter here?`,
+      back: back || sentence,
+      angle: 'connection',
+      genAngle: 'connection'
+    };
+  }
+
+  function generatePair(rawText, opts = {}) {
+    const sentence = String(rawText || '').trim();
+    const made = cardList(generateFromText(sentence, Object.assign({ maxCards: 6 }, opts)));
+    const a = made[0] ? Object.assign({ genAngle: made[0].angle }, made[0]) : rewriteVersion(null, sentence);
+    const other = made.find(c => c && a && c.front !== a.front && c.angle !== a.angle) || made[1];
+    const b = other ? Object.assign({ genAngle: other.angle }, other) : rewriteVersion(a, sentence);
+    if (a && b && a.front === b.front) Object.assign(b, rewriteVersion(a, sentence));
+    return { sentence, a, b };
+  }
+
   // Only pairs the note states explicitly. Never invents a question.
   function literalPairs(text) {
     const out = [];
@@ -753,6 +780,8 @@ window.SFNoteEngine = (() => {
     rateGeneratedCard,
     parsePropositions,
     generateFromText,
+    generatePair,
+    cardList,
     generateCardsFromNote,
     scheduleBackgroundNoteSynthesis
   };

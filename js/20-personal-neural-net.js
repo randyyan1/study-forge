@@ -1395,6 +1395,14 @@ window.SFNeuralNet = (() => {
         matrixPatch
       });
       net.telemetry.suggestionsQueued = (net.telemetry.suggestionsQueued || 0) + 1;
+      if (typeof window !== 'undefined' && window.SFNoteEngine && SFNoteEngine.generatePair) {
+        const card = (S.cards || []).find(c => c && c.front && c.back);
+        const sentence = card ? `${card.front} ${card.back}` : '';
+        if (sentence && (!S.brain.matrixPair || S.brain.matrixPair.choice)) {
+          const pair = SFNoteEngine.generatePair(sentence, { existingCards: S.cards || [] });
+          S.brain.matrixPair = { at: Date.now(), sentence, a: pair.a, b: pair.b, choice: '', fromSuggestion: true };
+        }
+      }
       if (typeof save === 'function') save();
     }
     return { ok: true, suggested: true, changes, limits: WIRING_LIMITS };

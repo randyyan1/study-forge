@@ -457,6 +457,20 @@ test('review queue matches ids even when the type differs and Again returns the 
   assert.deepEqual(ctx.reviewQueue, [12]);
 });
 
+test('card generation returns a list and a two-version training pair', () => {
+  const src = fs.readFileSync(path.join(root, 'js/16-notes-to-cards-engine.js'), 'utf8');
+  const state = { cards: [], studyUnits: [], brain: {} };
+  const ctx = makeBrowserCtx({ window: {}, S: state, addCard: (f, b, d) => state.cards.push({ id: 'c' + state.cards.length, front: f, back: b, deck: d }), rid: () => 'r1', save: () => {} });
+  vm.runInContext(src, ctx);
+  const made = ctx.window.SFNoteEngine.generateFromText('If preload increases, stroke volume increases.');
+  assert.equal(Array.isArray(made), false);
+  assert.ok(made.cards.length >= 1);
+  const pair = ctx.window.SFNoteEngine.generatePair('If preload increases, stroke volume increases.');
+  assert.ok(pair.a && pair.a.front && pair.a.back);
+  assert.ok(pair.b && pair.b.front && pair.b.back);
+  assert.notEqual(pair.a.front, pair.b.front);
+});
+
 test('program transcript parser preserves transcript GPA and excludes ungraded or pass courses', () => {
   const ctx = makeBrowserCtx();
   vm.runInContext(fs.readFileSync(path.join(root, 'js/24-program-reference.js'), 'utf8'), ctx);

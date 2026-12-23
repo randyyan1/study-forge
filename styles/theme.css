@@ -1065,5 +1065,7 @@ mark.sf-hl{background:rgba(250,204,21,.42);color:inherit;padding:1px 3px;border-
 .home-briefing{display:flex;flex-direction:column;min-height:100%}
 .home-feature-stack{display:grid;gap:14px;min-width:0;align-content:start}
 .home-literature{margin-top:14px}
+.matrix-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:10px}
+@media(max-width:720px){.matrix-pair{grid-template-columns:minmax(0,1fr)}}
 .gpa-course-list{max-height:420px;overflow:auto;margin-top:8px}
 @media(max-width:640px){.home-top-grid{grid-template-columns:1fr}.home-literature{margin-top:12px}}
