@@ -187,6 +187,14 @@ function merge(a,b){
   }
   m.brain.proposals=U(m.brain.proposals,o.brain&&o.brain.proposals);
   m.brain.appliedEvo=U(m.brain.appliedEvo,o.brain&&o.brain.appliedEvo);
+  m.brain.decisionLedger=U(m.brain.decisionLedger,o.brain&&o.brain.decisionLedger).slice(-500);
+  if(o.brain&&o.brain.searchPriors&&m.brain.searchPriors){
+    Object.keys(o.brain.searchPriors).forEach(sk=>{
+      if(Number.isFinite(+o.brain.searchPriors[sk])){
+        m.brain.searchPriors[sk]=Math.round((((+m.brain.searchPriors[sk]||1)+(+o.brain.searchPriors[sk]||1))/2)*100)/100;
+      }
+    });
+  }
   const np=m.problems||{}, op=o.problems||{};
   m.problems=Object.assign({activeTrack:'math',activeUnit:'all',intertwine:false,tracks:{},daily:{},customQueue:[],seenIds:[],hist:[]},op,np);
   m.problems.daily=MMax(np.daily,op.daily);
@@ -224,6 +232,16 @@ function merge(a,b){
   m.hub.defs=Object.assign({},oh.defs,nh.defs);
   m.hub.pass=Object.assign({},oh.pass,nh.pass);
   m.hub.matrixGoals=U(nh.matrixGoals,oh.matrixGoals);
+  if(nh.matrixCriteria&&oh.matrixCriteria&&oh.matrixCriteria.empirical){
+    m.hub.matrixCriteria=Object.assign({},oh.matrixCriteria,nh.matrixCriteria);
+    const me=Object.assign({},nh.matrixCriteria.empirical||{});
+    ['impact','urgency','effort','risk'].forEach(ck=>{
+      if(Number.isFinite(+oh.matrixCriteria.empirical[ck])){
+        me[ck]=Math.round((((+me[ck]||0.25)+(+oh.matrixCriteria.empirical[ck]||0.25))/2)*1000)/1000;
+      }
+    });
+    m.hub.matrixCriteria.empirical=me;
+  }
   m.hub.wotd=Object.assign({},oh.wotd);
   Object.entries(nh.wotd||{}).forEach(([dk,v])=>{const prev=m.hub.wotd[dk];m.hub.wotd[dk]=Object.assign({},prev,v,{fav:(prev&&prev.fav)||(v&&v.fav)?1:0})});
   const mst=Object.assign({},oh.st||{});

@@ -568,7 +568,8 @@ const ACTIONS={
     const txt=(selNow||rawPage||'').trim();
     if(!txt){toast('No readable text on this page');return}
     rSpk=true;render();
-    speakText(txt,null,()=>{rSpk=false;render()});
+    const langHint=selNow?detectLang(selNow):(cd._lang||(cd._lang=detectLang(rawPage.slice(0,320))));
+    speakText(txt,langHint,()=>{rSpk=false;render()});
   },
   rhl:()=>{
     if(!cd)return;
@@ -1132,6 +1133,15 @@ const ACTIONS={
   runsynth:()=>{if(window._sfRunSynth)window._sfRunSynth()},
   testen:()=>speakText('Accurate vital signs give clinicians an early picture of patient stability.','en'),
   testfr:()=>speakText('La prise des signes vitaux permet d’évaluer rapidement l’état général du patient.','fr'),
+  dljsonl:()=>{
+    if(!window.SFBehavior||!SFBehavior.exportTrainingJSONL){toast('JSONL exporter unavailable');return}
+    const res=SFBehavior.exportTrainingJSONL();
+    window._lastJsonlExport={lines:res.count,bytes:res.jsonl.length,countsByKind:res.countsByKind};
+    const b=new Blob([res.jsonl+'\n'],{type:'application/x-ndjson'}),u=URL.createObjectURL(b),l=document.createElement('a');
+    l.href=u;l.download='studyforge-training.jsonl';l.click();
+    setTimeout(()=>URL.revokeObjectURL(u),1e3);
+    toast(`Exported ${res.count} JSONL training record${res.count===1?'':'s'}`);
+  },
   dlb:()=>{const b=new Blob([JSON.stringify(S)],{type:'application/json'}),u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download='studyforge-backup.json';l.click();setTimeout(()=>URL.revokeObjectURL(u),1e3)},
   dlenc:async()=>{const pw=val('encPass');if(!pw){if($('bkMsg'))$('bkMsg').innerHTML='<div class="notice err">Enter a password first.</div>';return}const enc=await encryptBackup(JSON.stringify(S),pw);const b=new Blob([enc],{type:'application/json'}),u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download='studyforge-backup.sfenc';l.click();setTimeout(()=>URL.revokeObjectURL(u),1e3);if($('bkMsg'))$('bkMsg').innerHTML='<div class="notice ok">Encrypted backup downloaded.</div>'},
   macbackup:()=>{if(window.SFDesktopBackup)window.SFDesktopBackup(true)},

@@ -144,8 +144,9 @@ window.SFSecurity = (() => {
     if (!hit) return false;
     const fullFreeze = !!(res.fullFreeze || res.err === 'DEVICE_REVOKED');
     const wipeSecrets = !!(res.wipeSecrets || res.err === 'DEVICE_REVOKED');
-    engageEmergencyKillSwitch('Apps Script Remote', res.reason || res.err || 'Remote Kill Switch active', { fullFreeze, wipeSecrets });
-    if (typeof render === 'function') setTimeout(() => render(), 0);
+    engageEmergencyKillSwitch('Apps Script Remote', res.reason || res.err || 'Remote Kill Switch active', { fullFreeze, wipeSecrets })
+      .then(() => { if (typeof render === 'function') render(); })
+      .catch(err => { if (window.sfLogBgError) sfLogBgError('killswitch', err); });
     return true;
   }
 
@@ -379,20 +380,25 @@ window.SFSecurity = (() => {
     return { valid: true, count: chain.length, brokenAt: -1, headHash: expectedPrev };
   }
 
-  async function signOrderEnvelope(order, secretKey) {
+  async function signOrderEnvelope(order, secretKey, opts = {}) {
     const keyStr = String(secretKey || '');
     if (!keyStr) throw new Error('Signing secret required (unlock Vault and seal relay_hmac_key).');
     const secSt = ensureSecState();
     const dev = getDeviceId();
     const seq = (+secSt.relaySeq || 0) + 1;
-    secSt.relaySeq = seq;
-    save();
+    const commitSeq = () => {
+      if ((+secSt.relaySeq || 0) < seq) {
+        secSt.relaySeq = seq;
+        save();
+      }
+    };
+    if (opts.commitSeq !== false) commitSeq();
     const nonce = toHex(crypto.getRandomValues(new Uint8Array(12)));
     const ts = new Date().toISOString();
     const canonical = JSON.stringify({ order, ts, nonce, seq, dev, idempotencyKey: order && order.id ? order.id : nonce });
     const k = await crypto.subtle.importKey('raw', te.encode(keyStr), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
     const sig = await crypto.subtle.sign('HMAC', k, te.encode(canonical));
-    return { payload: canonical, alg: 'HMAC-SHA256', ts, nonce, seq, dev, signature: toHex(sig) };
+    return { payload: canonical, alg: 'HMAC-SHA256', ts, nonce, seq, dev, signature: toHex(sig), commitSeq };
   }
 
   function auditCurrentSetup() {
@@ -751,7 +757,7 @@ window.SFAutoFund = (() => {
         af.stagedOrders.unshift(order);
         return { ok: false, msg: 'Unlock AES-256-GCM Vault and seal `relay_hmac_key` before live relay dispatch.' };
       }
-      const env = await SFSecurity.signOrderEnvelope(order, hmacKey);
+      const env = await SFSecurity.signOrderEnvelope(order, hmacKey, { commitSeq: false });
       order.signed = true;
       order.sigPrefix = env.signature.slice(0, 12);
       try {
@@ -760,6 +766,7 @@ window.SFAutoFund = (() => {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ payload: env.payload, signature: env.signature })
         });
+        if (typeof env.commitSeq === 'function') env.commitSeq();
         const rj = await resp.json().catch(() => ({}));
         if (resp.status === 423 && window.SFSecurity) {
           await SFSecurity.engageEmergencyKillSwitch('IBKR VPS Relay', rj.blocked || 'Relay Kill Switch latched', { fullFreeze: false });

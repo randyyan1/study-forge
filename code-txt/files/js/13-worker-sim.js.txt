@@ -1,66 +1,26 @@
-// ==================== INLINE WEB WORKER + 10-YEAR (3,650-DAY) LONGITUDINAL SIMULATOR ====================
-// Offloads background text/CSV stats off the main thread when available, with clean synchronous fallback.
+// ==================== CONSOLIDATED WORKER FACADE + 10-YEAR (3,650-DAY) LONGITUDINAL SIMULATOR ====================
+// Delegates heavy background text/latency stats to the single shared SFWorkload Blob Worker.
 window.SFWorker = (() => {
-  const WORKER_SRC = `
-    self.onmessage = function(e) {
-      const msg = e.data || {};
-      if (msg.type === 'textStats') {
-        const txt = String(msg.text || '');
-        const words = txt.trim() ? txt.trim().split(/\\s+/).length : 0;
-        const sentences = (txt.match(/[.!?]+/g) || []).length;
-        const uniq = new Set((txt.toLowerCase().match(/[a-zà-ÿ]{3,}/g) || [])).size;
-        self.postMessage({ id: msg.id, result: { words, sentences, uniq, chars: txt.length } });
-      } else if (msg.type === 'cardLatencyStats') {
-        const secs = Array.isArray(msg.secs) ? msg.secs.filter(x => Number.isFinite(x) && x > 0) : [];
-        const avg = secs.length ? secs.reduce((a, b) => a + b, 0) / secs.length : 0;
-        const slow = secs.filter(x => x >= 12).length;
-        self.postMessage({ id: msg.id, result: { count: secs.length, avg, slow } });
-      }
-    };
-  `;
-  let worker = null;
-  let seq = 1;
-  const pending = new Map();
-
-  function getWorker() {
-    if (worker) return worker;
-    if (typeof Worker !== 'function' || typeof Blob !== 'function' || !URL.createObjectURL) return null;
-    try {
-      const url = URL.createObjectURL(new Blob([WORKER_SRC], { type: 'application/javascript' }));
-      worker = new Worker(url);
-      worker.onmessage = ev => {
-        const { id, result } = ev.data || {};
-        const cb = pending.get(id);
-        if (cb) { pending.delete(id); cb(result); }
-      };
-      worker.onerror = () => { worker = null; };
-    } catch (_) {
-      worker = null;
+  function syncFallback(type, payload) {
+    if (type === 'textStats') {
+      const txt = String((payload && payload.text) || '');
+      const words = txt.trim() ? txt.trim().split(/\s+/).length : 0;
+      const sentences = (txt.match(/[.!?]+/g) || []).length;
+      const uniq = new Set((txt.toLowerCase().match(/[a-zà-ÿ]{3,}/g) || [])).size;
+      return { words, sentences, uniq, chars: txt.length };
     }
-    return worker;
+    const secs = Array.isArray(payload && payload.secs) ? payload.secs.filter(x => Number.isFinite(x) && x > 0) : [];
+    return { count: secs.length, avg: secs.length ? secs.reduce((a, b) => a + b, 0) / secs.length : 0, slow: secs.filter(x => x >= 12).length };
   }
 
   function run(type, payload) {
-    return new Promise(resolve => {
-      const w = getWorker();
-      if (w) {
-        const id = seq++;
-        pending.set(id, resolve);
-        w.postMessage(Object.assign({ id, type }, payload));
-        return;
-      }
-      // Synchronous fallback when Workers are restricted
-      if (type === 'textStats') {
-        const txt = String((payload && payload.text) || '');
-        const words = txt.trim() ? txt.trim().split(/\s+/).length : 0;
-        const sentences = (txt.match(/[.!?]+/g) || []).length;
-        const uniq = new Set((txt.toLowerCase().match(/[a-zà-ÿ]{3,}/g) || [])).size;
-        resolve({ words, sentences, uniq, chars: txt.length });
-      } else {
-        const secs = Array.isArray(payload && payload.secs) ? payload.secs.filter(x => Number.isFinite(x) && x > 0) : [];
-        resolve({ count: secs.length, avg: secs.length ? secs.reduce((a, b) => a + b, 0) / secs.length : 0, slow: secs.filter(x => x >= 12).length });
-      }
-    });
+    if (typeof window !== 'undefined' && window.SFWorkload && typeof SFWorkload.runWorker === 'function') {
+      return SFWorkload.runWorker(type, payload || {}).catch(err => {
+        if (window.sfLogBgError) sfLogBgError('worker', err);
+        return syncFallback(type, payload);
+      });
+    }
+    return Promise.resolve(syncFallback(type, payload));
   }
 
   return { run };
@@ -544,6 +504,30 @@ window.SFSimulator = (() => {
         bhDetail = `12-dim vec, NN permanent (v${vAfter}), angle-fp distinct=${fp1 !== fp2}`;
       }
       window._lastSimBh = { bhOk, bhDetail };
+      // Exercise calibrated Decision Matrix, Decision Search synthesis, closed-loop ledger & JSONL export
+      let dmOk = false, dmDetail = 'Unavailable';
+      if (window.SFBrain && SFBrain.getMatrix && window.SFResearch && SFResearch.runDecisionSearch && window.SFBehavior && SFBehavior.exportTrainingJSONL) {
+        const mat = SFBrain.getMatrix();
+        const syn = SFResearch.runDecisionSearch('preload cardiac output', { optionId: 'sim-opt-1', topic: 'Cardio' });
+        SFBrain.attachSearchEvidence('sim-opt-1', syn);
+        SFBehavior.recordDecisionRun({
+          optionId: 'sim-opt-1',
+          criteriaWeights: mat.criteria ? mat.criteria.blended : null,
+          estEffortMin: 15,
+          confidence: 'Med',
+          blockers: [],
+          predictedScore: 0.72,
+          section: 'study',
+          topic: 'Cardio',
+          searchCtx: syn.search_context
+        });
+        const resolved = SFBehavior.resolveActiveDecisionOutcome({ actualSecSpent: 12, recallOrPass: true, postMortemTag: 'confirmed' });
+        const exp = SFBehavior.exportTrainingJSONL();
+        const firstLine = exp.jsonl ? JSON.parse(exp.jsonl.split('\n')[0]) : null;
+        dmOk = !!(mat.criteria && mat.criteria.blended && syn.pros && syn.cons && syn.unknowns && resolved && resolved.outcome_delta && exp.count >= 1 && firstLine && typeof firstLine === 'object');
+        dmDetail = `${exp.count} JSONL rows, ev=${Math.round((syn.evidenceCoverage || 0) * 100)}%, conflicts=${syn.conflictsCount}`;
+      }
+      window._lastSimDm = { dmOk, dmDetail };
       if (window.SFWorkload && SFWorkload.stats && window.SFBrain && SFBrain.computeSignals) {
         const beforeHits = SFWorkload.stats().cacheHits || 0;
         SFBrain.computeSignals();
@@ -622,6 +606,7 @@ window.SFSimulator = (() => {
       { name: 'Compact localStorage quota (< 5 MB at 10.5k cards)', pass: compactBytes > 0 && compactBytes < 2.5 * 1024 * 1024, detail: `${(compactBytes / 1024).toFixed(1)} KB (${quotaPct}% of 5 MB)` },
       { name: 'Personal Neural Network & Workload Optimizer', pass: !!(window._lastSimNnWl && window._lastSimNnWl.nnOk && window._lastSimNnWl.wlOk), detail: window._lastSimNnWl ? `${window._lastSimNnWl.nnDetail}; cacheHits+${window._lastSimNnWl.wlHitsGain} (${window._lastSimNnWl.wlTier})` : 'Not run' },
       { name: 'SFBehavior, Permanent NN & Dedup Fingerprints', pass: !!(window._lastSimBh && window._lastSimBh.bhOk), detail: window._lastSimBh ? window._lastSimBh.bhDetail : 'Not run' },
+      { name: 'Decision Matrix, Search Synthesis & JSONL Loop', pass: !!(window._lastSimDm && window._lastSimDm.dmOk), detail: window._lastSimDm ? window._lastSimDm.dmDetail : 'Not run' },
       { name: 'Live state restored cleanly', pass: restoredCleanly, detail: restoredCleanly ? '0 residual mutations' : 'Mismatch detected' }
     ];
     const checksPassed = checks.filter(c => c.pass).length;

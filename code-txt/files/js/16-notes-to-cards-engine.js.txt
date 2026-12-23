@@ -384,11 +384,11 @@ window.SFNoteEngine = (() => {
     const trap = inv.length ? inv[0] : `exact value (${nums.slice(0, 2).join(', ')})`;
     const cleanF = String(card.front || '').replace(/\{\{c\d+::([^:}]+)(?:::[^}]+)?\}\}/gi, '$1').trim().slice(0, 120);
     const front = inv.length
-      ? `[Contrast · ${trap}] In “${cleanF}”, which direction is TRUE vs. the trap?`
-      : `[Numeric Precision] What exact value(s) govern “${cleanF}”?`;
+      ? `Which direction holds true for “${cleanF}” (${trap})?`
+      : `What exact value(s) apply to “${cleanF}”?`;
     const back = inv.length
-      ? `TRUE rule: ${card.back}\n(Watch out for ${trap} inversion.)`
-      : `Exact value(s): ${nums.join(', ')}\nFull rule: ${card.back}`;
+      ? `${card.back} (Watch out for ${trap} inversion.)`
+      : `Exact value(s): ${nums.join(', ')}\n${card.back}`;
     const fp = fingerprint(front, back, inv.length ? 'if_not' : 'if_cond');
     const cr = card.course || card.deck || 'General';
     if (hasDuplicateFingerprint(fp, cr)) return null;
@@ -415,7 +415,7 @@ window.SFNoteEngine = (() => {
     const unit = cluster[0].unit || 'General';
     cluster.slice(0, 2).forEach(qa => {
       if (!qa || !qa.q || !qa.a) return;
-      const front = `[Concept Gap · ${trackLabel}] ${String(qa.q).trim().slice(0, 160)}`;
+      const front = `${String(qa.q).trim().slice(0, 180)}`;
       const back = String(qa.a).trim().slice(0, 320);
       const fp = fingerprint(front, back, 'connection');
       if (hasDuplicateFingerprint(fp, trackLabel)) return;
@@ -496,34 +496,41 @@ window.SFNoteEngine = (() => {
 
     props.forEach((p, idx) => {
       const label = p.condClause || p.anchor;
-      // 1. IF (direct condition/supposition)
-      if (effClozeRatio >= 0.45 && p.entities.length >= 2) {
+      const isColonDef = /^[^:]{3,60}:\s+.+/.test(p.raw);
+      const hasExplicitIf = /\b(?:if|when|whenever|assuming|suppose|given that)\b/i.test(p.raw);
+
+      // 1. Direct condition / definition / natural cloze
+      if (effClozeRatio >= 0.35 && p.entities.length >= 2 && idx % 2 === 0) {
         const cz = buildClozeText(p.raw, p.entities[p.entities.length - 1]);
         if (cz) pushCand(cz, p.entities[p.entities.length - 1], 'if_cond');
-        else pushCand(`If ${label} — what happens?`, p.mechanism, 'if_cond');
+        else pushCand(hasExplicitIf ? `What happens when ${label}?` : `What is ${p.anchor}?`, p.mechanism, 'if_cond');
+      } else if (isColonDef) {
+        pushCand(`What is ${p.anchor}?`, p.mechanism, 'if_cond');
+      } else if (hasExplicitIf) {
+        pushCand(`What happens when ${label}?`, p.mechanism, 'if_cond');
       } else {
-        pushCand(`If ${label} — what follows?`, p.mechanism, 'if_cond');
+        pushCand(`What is the role or mechanism of ${p.anchor}?`, p.mechanism, 'if_cond');
       }
 
-      // 2. IF NOT (counterfactual / negation / failure mode)
-      pushCand(`If NOT (${label}) — what changes or fails?`, p.negOutcome, 'if_not');
+      // 2. Counterfactual / negation / consequence of loss
+      pushCand(`What happens if ${label} is absent or impaired?`, p.negOutcome, 'if_not');
 
-      // 3. BEFORE IF (upstream prerequisite / preceding state)
+      // 3. Upstream prerequisite
       if (p.beforeClause) {
-        pushCand(`Before ${label} — what must precede or trigger it?`, p.beforeClause, 'before_if');
+        pushCand(`What precedes or triggers ${p.anchor}?`, p.beforeClause, 'before_if');
       }
 
-      // 4. AFTER IF (downstream consequence / next stage)
+      // 4. Downstream consequence
       if (p.afterClause) {
-        pushCand(`After ${label} — what follows downstream?`, p.afterClause, 'after_if');
+        pushCand(`What does ${p.anchor} lead to downstream?`, p.afterClause, 'after_if');
       }
 
-      // 5. PICTURE / VISUAL CLOZE
+      // 5. Visual / diagram cloze
       if (p.isVisual && p.visualLabels.length) {
         p.visualLabels.slice(0, 3).forEach((vl, li) => {
           const others = p.visualLabels.filter((_, j) => j !== li).slice(0, 3).join(' · ');
           pushCand(
-            `[Visual] ${p.topic}: {{c1::${vl}::label ${li + 1}}}${others ? ' ↔ ' + others : ''}`,
+            `${p.topic}: {{c1::${vl}::label ${li + 1}}}${others ? ' (' + others + ')' : ''}`,
             vl,
             'visual_cloze',
             p.imgSrc ? { imgSrc: p.imgSrc, maskIdx: li, maskCount: Math.min(4, p.visualLabels.length) } : null
@@ -531,7 +538,7 @@ window.SFNoteEngine = (() => {
         });
       }
 
-      // 6. CONNECTIONS (cross-proposition & cross-deck entity links)
+      // 6. Connections (cross-proposition & cross-deck entity links)
       const linkedIdx = [];
       p.entities.forEach(ent => {
         const hits = entityMap[ent.toLowerCase()] || [];
@@ -541,18 +548,21 @@ window.SFNoteEngine = (() => {
         const other = props[linkedIdx[0]];
         const shared = p.entities.find(e => other.entities.some(o => o.toLowerCase() === e.toLowerCase())) || p.anchor;
         pushCand(
-          `Connection: How does “${p.anchor}” link to “${other.anchor}” via ${shared}?`,
-          `${p.mechanism} ↔ ${other.mechanism}`,
+          `How do ${p.anchor} and ${other.anchor} relate (${shared})?`,
+          `${p.mechanism} — ${other.mechanism}`,
           'connection'
         );
       } else {
-        const ex = existingTerms.find(ec => ec.entities.some(e => p.entities.some(pe => pe.toLowerCase() === e.toLowerCase())));
+        const ex = existingTerms.find(ec => ec.entities.some(e => p.entities.some(pe => pe.toLowerCase() === e.toLowerCase())) && !/^if\b.*what follows\??$/i.test(String(ec.front || '').trim()));
         if (ex) {
-          pushCand(
-            `Connection (${course}): How does “${p.anchor}” relate to “${shorten(ex.front, 8)}”?`,
-            p.mechanism,
-            'connection'
-          );
+          const cleanRef = shorten(String(ex.front || '').replace(/[?!.]+$/g, '').trim(), 8);
+          if (cleanRef && cleanRef.toLowerCase() !== String(p.anchor || '').toLowerCase()) {
+            pushCand(
+              `How does ${p.anchor} relate to “${cleanRef}”?`,
+              p.mechanism,
+              'connection'
+            );
+          }
         }
       }
     });
@@ -662,6 +672,33 @@ window.SFNoteEngine = (() => {
     return S.brain.cardGenMatrix;
   }
 
+  let _bgNoteQueue = [];
+  let _bgNoteScheduled = false;
+  function scheduleBackgroundNoteSynthesis(notePayload) {
+    if (!notePayload || !notePayload.text) return;
+    if (typeof S !== 'undefined' && S && S.sec && (S.sec.lockdown || S.sec.fullFreeze)) return;
+    _bgNoteQueue.push(notePayload);
+    if (_bgNoteQueue.length > 8) _bgNoteQueue.shift();
+    if (_bgNoteScheduled) return;
+    _bgNoteScheduled = true;
+    const runNext = () => {
+      _bgNoteScheduled = false;
+      const item = _bgNoteQueue.shift();
+      if (!item) return;
+      Promise.resolve(generateCardsFromNote(Object.assign({ maxCards: 10 }, item)))
+        .then(res => {
+          if (res && res.created && res.created.length && typeof save === 'function') save();
+          if (_bgNoteQueue.length) scheduleBackgroundNoteSynthesis(_bgNoteQueue.shift());
+        })
+        .catch(err => { if (typeof window !== 'undefined' && window.sfLogBgError) window.sfLogBgError('bg-note-gen', err); });
+    };
+    if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(runNext, { timeout: 2500 });
+    } else {
+      setTimeout(runNext, 250);
+    }
+  }
+
   return {
     ensureMatrix,
     updateMatrixConfig,
@@ -675,6 +712,7 @@ window.SFNoteEngine = (() => {
     observeReviewOutcome,
     parsePropositions,
     generateFromText,
-    generateCardsFromNote
+    generateCardsFromNote,
+    scheduleBackgroundNoteSynthesis
   };
 })();

@@ -1,5 +1,5 @@
 # Study Forge Full Code Bundle (.txt)
-# Exported: 2026-12-23 00:26:13 -05:00
+# Exported: 2026-12-23 09:34:31 -05:00
 # File count: 70
 # [1] .github/workflows/ci.yml (3698 bytes, sha256:4f7b498260ee)
 # [2] .github/workflows/pages.yml (886 bytes, sha256:3208d4db292a)
@@ -27,50 +27,50 @@
 # [24] desktop/vps/studyforge-sync.timer (166 bytes, sha256:c27dbd23f506)
 # [25] desktop/vps/update-from-git.sh (844 bytes, sha256:d7dc9cf85afd)
 # [26] index.html (4128 bytes, sha256:1fe5df354901)
-# [27] js/01a-core-ai.js (35975 bytes, sha256:f655fc11d5bc)
-# [28] js/01b-tts-words-i18n.js (23763 bytes, sha256:fe5a9ece86c7)
-# [29] js/02-navigation-state.js (35138 bytes, sha256:ccd13960c80b)
-# [30] js/03-wordhunt-eye-coach.js (18239 bytes, sha256:4bf26277cff4)
+# [27] js/01a-core-ai.js (38814 bytes, sha256:cbda9eb97c15)
+# [28] js/01b-tts-words-i18n.js (27276 bytes, sha256:bab713e76a58)
+# [29] js/02-navigation-state.js (35457 bytes, sha256:1b280750ef5d)
+# [30] js/03-wordhunt-eye-coach.js (19515 bytes, sha256:ade93ba60869)
 # [31] js/04a-anatomy-data.js (23816 bytes, sha256:66ca530ad9c2)
-# [32] js/04b-3d-labs-pdf.js (53237 bytes, sha256:3faf5572f513)
+# [32] js/04b-3d-labs-pdf.js (54662 bytes, sha256:7076c5e918e5)
 # [33] js/05b-views-journal-tracking.js (14154 bytes, sha256:a5c63debe9bd)
 # [34] js/05c-views-reader.js (17646 bytes, sha256:23654d04a14f)
-# [35] js/05-views-journal-mind-read.js (25185 bytes, sha256:fe4a82649780)
+# [35] js/05-views-journal-mind-read.js (25187 bytes, sha256:465b848dc587)
 # [36] js/06a-views-study-tracking.js (34157 bytes, sha256:e4fd4b3f37de)
-# [37] js/06b-views-plan-settings.js (40904 bytes, sha256:a41501ea1e81)
+# [37] js/06b-views-plan-settings.js (30811 bytes, sha256:643c1270ddd4)
 # [38] js/06c-views-finance.js (25768 bytes, sha256:836ac4eb2a69)
 # [39] js/06d-views-models.js (13814 bytes, sha256:eb7ca1d3c508)
 # [40] js/06e-views-notes.js (15788 bytes, sha256:d6c4e77555e6)
 # [41] js/06f-views-test-library.js (13702 bytes, sha256:0bc8c5565fa4)
-# [42] js/07-home-hub.js (12284 bytes, sha256:5e27078fed8b)
-# [43] js/08a-events.js (122510 bytes, sha256:e96e0c3db9fe)
-# [44] js/08b-sync-boot.js (26884 bytes, sha256:74d006aa19d4)
+# [42] js/07-home-hub.js (24513 bytes, sha256:99f5b0f12e81)
+# [43] js/08a-events.js (123206 bytes, sha256:02a32242abcd)
+# [44] js/08b-sync-boot.js (27780 bytes, sha256:f4de20821af8)
 # [45] js/09-palette-shortcuts.js (17865 bytes, sha256:7785b91efe6c)
 # [46] js/10a-problems-catalog.js (53454 bytes, sha256:07023a31dd11)
 # [47] js/10b-problems-engine.js (46451 bytes, sha256:b106ab9b010a)
-# [48] js/11-research-engine.js (11580 bytes, sha256:73eca252eaa4)
+# [48] js/11-research-engine.js (24069 bytes, sha256:690744cc55b3)
 # [49] js/12-cross-link-router.js (7944 bytes, sha256:95404b156839)
-# [50] js/13-worker-sim.js (36810 bytes, sha256:a574695f024f)
-# [51] js/14-autonomous-fund-security.js (37605 bytes, sha256:72c98df15512)
+# [50] js/13-worker-sim.js (37068 bytes, sha256:62f0d903d6e4)
+# [51] js/14-autonomous-fund-security.js (37938 bytes, sha256:5e3935f87c42)
 # [52] js/15-image-occlusion.js (8565 bytes, sha256:6a7dabc506e0)
-# [53] js/16-notes-to-cards-engine.js (30189 bytes, sha256:cac74832dc38)
+# [53] js/16-notes-to-cards-engine.js (31899 bytes, sha256:21eb2bce7831)
 # [54] js/17-picture-to-notes.js (11895 bytes, sha256:00ebc4256a6b)
 # [55] js/18-apple-pencil-reader.js (12980 bytes, sha256:4dd74e3b7b9b)
-# [56] js/19-workload-optimizer.js (26370 bytes, sha256:df5756efe0f4)
-# [57] js/20-personal-neural-net.js (71866 bytes, sha256:fa15b359cf80)
-# [58] js/21-behavior-telemetry.js (22519 bytes, sha256:58add8170461)
-# [59] js/brain-matrix.js (64621 bytes, sha256:7d415b77a872)
+# [56] js/19-workload-optimizer.js (26803 bytes, sha256:78a257b3bde6)
+# [57] js/20-personal-neural-net.js (75562 bytes, sha256:d99da3816cd3)
+# [58] js/21-behavior-telemetry.js (30907 bytes, sha256:da971ee7da06)
+# [59] js/brain-matrix.js (79441 bytes, sha256:0e1b458c8567)
 # [60] manifest.webmanifest (1242 bytes, sha256:76213684c302)
 # [61] README.md (3564 bytes, sha256:8d48d7e38bfd)
 # [62] reports/nightly-2026-12-21.md (1703 bytes, sha256:98e972d67320)
 # [63] reports/nightly-2026-12-22.md (2012 bytes, sha256:7869c3c16b27)
 # [64] Start-StudyForge-Windows.bat (113 bytes, sha256:140242a8bdc7)
 # [65] styles/reader.css (11592 bytes, sha256:0a8a71afe8db)
-# [66] styles/theme.css (51229 bytes, sha256:5c5c922b69c4)
-# [67] sw.js (4160 bytes, sha256:17b8f1c1e3f7)
-# [68] tests/studyforge.test.mjs (14814 bytes, sha256:dc7d27ed3f23)
-# [69] tests/verify-modules.mjs (5771 bytes, sha256:2d93049ce24a)
-# [70] types/studyforge.d.ts (7862 bytes, sha256:7ff4704b7f79)
+# [66] styles/theme.css (52000 bytes, sha256:ac7635178467)
+# [67] sw.js (4160 bytes, sha256:9241e27ee9b5)
+# [68] tests/studyforge.test.mjs (18666 bytes, sha256:6c489a5b65c1)
+# [69] tests/verify-modules.mjs (7049 bytes, sha256:031d697e0fdd)
+# [70] types/studyforge.d.ts (8931 bytes, sha256:89bb1f0d198c)
 
 ===== BEGIN .github/workflows/ci.yml (3698B, sha256:4f7b498260ee) =====
 name: StudyForge CI Quality Gate
@@ -2401,7 +2401,7 @@ echo "Updated Study Forge to $REMOTE_HEAD"
 </html>
 ===== END index.html =====
 
-===== BEGIN js/01a-core-ai.js (35975B, sha256:f655fc11d5bc) =====
+===== BEGIN js/01a-core-ai.js (38814B, sha256:cbda9eb97c15) =====
 // ==================== CORE UTILITIES ====================
 const $=id=>document.getElementById(id);
 const val=id=>{const e=$(id);return e?e.value:''};
@@ -2412,7 +2412,7 @@ const rid=()=>Math.random().toString(36).slice(2,10);
 const today=()=>new Date().toLocaleDateString('en-CA');
 const addDays=(dStr,n)=>{const d=new Date(dStr+'T12:00:00');d.setDate(d.getDate()+n);return d.toLocaleDateString('en-CA')};
 const normWord=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z]/g,'');
-const shuf=a=>a.sort(()=>Math.random()-.5);
+const shuf=a=>{const b=Array.isArray(a)?a.slice():[];for(let i=b.length-1;i>0;i--){const j=(Math.random()*(i+1))|0,t=b[i];b[i]=b[j];b[j]=t}return b};
 
 // ==================== STARTUP HELPERS: idle work, SRI-verified lazy scripts, keyed patch, logo ====================
 const idle=f=>window.requestIdleCallback?requestIdleCallback(f,{timeout:2000}):setTimeout(f,12); // Safari has no rIC
@@ -2538,10 +2538,13 @@ function normState(){
   S.finance.tx=Array.isArray(S.finance.tx)?S.finance.tx:[];
   S.finance.history=Array.isArray(S.finance.history)?S.finance.history:[];
   S.finance.cats=S.finance.cats&&typeof S.finance.cats==='object'?S.finance.cats:{};
-  S.brain=Object.assign({policy:{},brief:null,proposals:[],appliedEvo:[],cardGenMatrix:null,neuralNet:null,behavior:null},S.brain||{});
+  S.brain=Object.assign({policy:{},brief:null,proposals:[],appliedEvo:[],cardGenMatrix:null,neuralNet:null,behavior:null,decisionLedger:[],searchPriors:{},diagErrors:[]},S.brain||{});
   S.brain.cardGenMatrix=S.brain.cardGenMatrix&&typeof S.brain.cardGenMatrix==='object'?S.brain.cardGenMatrix:null;
   S.brain.neuralNet=S.brain.neuralNet&&typeof S.brain.neuralNet==='object'?S.brain.neuralNet:null;
   S.brain.behavior=S.brain.behavior&&typeof S.brain.behavior==='object'?S.brain.behavior:null;
+  S.brain.decisionLedger=Array.isArray(S.brain.decisionLedger)?S.brain.decisionLedger:[];
+  S.brain.searchPriors=Object.assign({counterEvidence:1.0,failureModes:1.0,numericBounds:1.0,prerequisites:1.0},S.brain.searchPriors&&typeof S.brain.searchPriors==='object'?S.brain.searchPriors:{});
+  S.brain.diagErrors=Array.isArray(S.brain.diagErrors)?S.brain.diagErrors.slice(-30):[];
   S.brain.policy=Object.assign({spacingMod:1.0,wordHuntPlant:2,defaultFocusMin:25,eyeSpeed:1.0,dailyProblemGoal:3,promptRules:''},S.brain.policy||{});
   S.brain.policy.dailyProblemGoal=Math.max(1,Math.min(15,+S.brain.policy.dailyProblemGoal||3));
   S.brain.proposals=Array.isArray(S.brain.proposals)?S.brain.proposals:[];
@@ -2579,8 +2582,26 @@ function applyApprovedEvos(){
 }
 normState();
 
-// IndexedDB ('sf' / 't') + High-Capacity Sharded Page/Card/Book Store (10k+ cards, 10k+ note pages, 500x500p books)
-const idb=()=>new Promise((ok,no)=>{const r=indexedDB.open('sf',1);r.onupgradeneeded=()=>r.result.createObjectStore('t');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+// IndexedDB ('sf' / 't') + cached connection + serialized heavy writes + High-Capacity Sharded Store
+window.sfLogBgError=(area,err)=>{try{S.brain=S.brain||{};S.brain.diagErrors=Array.isArray(S.brain.diagErrors)?S.brain.diagErrors:[];S.brain.diagErrors.push({ts:Date.now(),area:String(area||'bg').slice(0,32),msg:String((err&&err.message)||err||'error').slice(0,140)});if(S.brain.diagErrors.length>30)S.brain.diagErrors=S.brain.diagErrors.slice(-30)}catch(_){}};
+let _idbConn=null;
+const idb=()=>{
+  if(_idbConn)return _idbConn;
+  _idbConn=new Promise((ok,no)=>{
+    try{
+      const r=indexedDB.open('sf',1);
+      r.onupgradeneeded=()=>r.result.createObjectStore('t');
+      r.onsuccess=()=>{
+        const db=r.result;
+        db.onclose=()=>{_idbConn=null};
+        db.onversionchange=()=>{try{db.close()}catch(_){}_idbConn=null};
+        ok(db);
+      };
+      r.onerror=()=>{_idbConn=null;no(r.error)};
+    }catch(err){_idbConn=null;no(err)}
+  });
+  return _idbConn;
+};
 const tget=async k=>{try{const d=await idb();return await new Promise(ok=>{const q=d.transaction('t').objectStore('t').get(k);q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(null)})}catch(e){return null}};
 const tput=async(k,v)=>{try{const d=await idb();return await new Promise((ok,no)=>{const q=d.transaction('t','readwrite').objectStore('t').put(v,k);q.onsuccess=ok;q.onerror=()=>no(q.error)})}catch(e){}};
 const tdel=async k=>{try{const d=await idb();return await new Promise(ok=>{const q=d.transaction('t','readwrite').objectStore('t').delete(k);q.onsuccess=ok;q.onerror=ok})}catch(e){}};
@@ -2652,42 +2673,51 @@ async function tdelPages(docId){
   }
   await tdel(docId);
 }
-window.SFStorage={PAGE_CHUNK_SIZE,CARD_SHARD_SIZE,tputPages,tgetPages,tgetPageChunk,tdelPages};
+let _cardsDirtySeq=0, _cardsSliceRev='', _cardsHotCache=null;
+let _heavyDirtySeq=0, _persistChain=Promise.resolve();
+const markCardsDirty=()=>{_cardsDirtySeq++;_heavyDirtySeq++};
+const markHeavyDirty=()=>{_heavyDirtySeq++};
+window.SFStorage={PAGE_CHUNK_SIZE,CARD_SHARD_SIZE,tputPages,tgetPages,tgetPageChunk,tdelPages,markCardsDirty,markHeavyDirty,flushPromise:()=>_persistChain};
 
 // Saves are coalesced (~400 ms, and always on hide/close).
 // Full 10,000+ cards, 500+ books (250,000+ pages), 10,000+ note pages, journal, sessions & passages live in IndexedDB
 // so localStorage['studyforge-v1'] stays well under ~1.8 MB regardless of library size.
 let _sv=0, _idbHydrated=false;
 
-async function persistHeavyToIdb(){
-  try{
-    const d=await idb();
-    const cards=Array.isArray(S.cards)?S.cards:[];
-    const cardShards=Math.ceil(cards.length/CARD_SHARD_SIZE);
-    await new Promise((ok,no)=>{
-      const tx=d.transaction('t','readwrite'), st=tx.objectStore('t');
-      st.put({
-        journal:(S.mind&&S.mind.journal)||[],
-        sessions:S.sessions||[],
-        probHist:(S.problems&&S.problems.hist)||[],
-        probQa:(S.problems&&S.problems.qaDb)||[],
-        pass:(S.hub&&S.hub.pass)||{},
-        defs:(S.hub&&S.hub.defs)||{},
-        brief:(S.brain&&S.brain.brief)||null,
-        neuralHeavy:(window.SFNeuralNet&&SFNeuralNet.exportHeavyState)?SFNeuralNet.exportHeavyState():null,
-        behaviorFull:(S.brain&&S.brain.behavior)||null,
-        books:Array.isArray(S.books)?S.books:[],
-        lib:Array.isArray(S.lib)?S.lib:[],
-        cardShards,
-        cardCount:cards.length,
-        t:S.t||Date.now()
-      },'__sf_heavy');
-      for(let si=0;si<cardShards;si++){
-        st.put(cards.slice(si*CARD_SHARD_SIZE,(si+1)*CARD_SHARD_SIZE),`__sf_cards_s${si}`);
-      }
-      tx.oncomplete=ok;tx.onerror=()=>no(tx.error);
-    });
-  }catch(_){}
+function persistHeavyToIdb(){
+  const doPersist=async()=>{
+    try{
+      const d=await idb();
+      const cards=Array.isArray(S.cards)?S.cards:[];
+      const cardShards=Math.ceil(cards.length/CARD_SHARD_SIZE);
+      await new Promise((ok,no)=>{
+        const tx=d.transaction('t','readwrite'), st=tx.objectStore('t');
+        st.put({
+          journal:(S.mind&&S.mind.journal)||[],
+          sessions:S.sessions||[],
+          probHist:(S.problems&&S.problems.hist)||[],
+          probQa:(S.problems&&S.problems.qaDb)||[],
+          pass:(S.hub&&S.hub.pass)||{},
+          defs:(S.hub&&S.hub.defs)||{},
+          brief:(S.brain&&S.brain.brief)||null,
+          neuralHeavy:(window.SFNeuralNet&&SFNeuralNet.exportHeavyState)?SFNeuralNet.exportHeavyState():null,
+          behaviorFull:(S.brain&&S.brain.behavior)||null,
+          decisionLedger:(S.brain&&Array.isArray(S.brain.decisionLedger))?S.brain.decisionLedger.slice(-500):[],
+          books:Array.isArray(S.books)?S.books:[],
+          lib:Array.isArray(S.lib)?S.lib:[],
+          cardShards,
+          cardCount:cards.length,
+          t:S.t||Date.now()
+        },'__sf_heavy');
+        for(let si=0;si<cardShards;si++){
+          st.put(cards.slice(si*CARD_SHARD_SIZE,(si+1)*CARD_SHARD_SIZE),`__sf_cards_s${si}`);
+        }
+        tx.oncomplete=ok;tx.onerror=()=>no(tx.error);
+      });
+    }catch(err){if(window.sfLogBgError)sfLogBgError('idb-persist',err)}
+  };
+  _persistChain=_persistChain.then(doPersist,doPersist);
+  return _persistChain;
 }
 
 const buildCompactLsPayload=()=>{
@@ -2713,12 +2743,17 @@ const buildCompactLsPayload=()=>{
   }
   clone.hub=H;
   if(Array.isArray(S.cards)&&S.cards.length>900){
-    const now=Date.now();
-    const hot=S.cards.slice().sort((a,b)=>((a.due||0)<=now?0:1)-((b.due||0)<=now?0:1)||(+a.due||0)-(+b.due||0)).slice(0,900).map(c=>{
-      if(!c.aiExplain&&!c.aiMnemonic&&(!c.confHist||c.confHist.length<=4))return c;
-      return Object.assign({},c,{aiExplain:'',aiMnemonic:'',confHist:(c.confHist||[]).slice(-4),timeHist:(c.timeHist||[]).slice(-4)});
-    });
-    clone.cards=hot;
+    const c0=S.cards[0], cL=S.cards[S.cards.length-1];
+    const rev=`${S.cards.length}|${_cardsDirtySeq}|${(c0&&c0.id)||''}:${(c0&&c0.due)||0}|${(cL&&cL.id)||''}:${(cL&&cL.due)||0}`;
+    if(rev!==_cardsSliceRev||!Array.isArray(_cardsHotCache)){
+      const now=Date.now();
+      _cardsHotCache=S.cards.slice().sort((a,b)=>((a.due||0)<=now?0:1)-((b.due||0)<=now?0:1)||(+a.due||0)-(+b.due||0)).slice(0,900).map(c=>{
+        if(!c.aiExplain&&!c.aiMnemonic&&(!c.confHist||c.confHist.length<=4))return c;
+        return Object.assign({},c,{aiExplain:'',aiMnemonic:'',confHist:(c.confHist||[]).slice(-4),timeHist:(c.timeHist||[]).slice(-4)});
+      });
+      _cardsSliceRev=rev;
+    }
+    clone.cards=_cardsHotCache;
     clone._cardsTotal=S.cards.length;
   }
   if(Array.isArray(S.books)&&S.books.length>80){
@@ -2772,6 +2807,9 @@ const buildCompactLsPayload=()=>{
       bh.missedTestIds=Array.isArray(bh.missedTestIds)?bh.missedTestIds.slice(0,40):[];
       if(bh.dwell&&typeof bh.dwell==='object')bh.dwell={totalSec:bh.dwell.totalSec||0,revisits:bh.dwell.revisits||0,densePages:{},pageVisits:{}};
       B.behavior=bh;
+    }
+    if(Array.isArray(B.decisionLedger)&&B.decisionLedger.length>30){
+      B.decisionLedger=B.decisionLedger.slice(-30);
     }
     clone.brain=B;
   }
@@ -2851,6 +2889,13 @@ async function hydrateHeavyFromIdb(){
     if(hv.behaviorFull&&window.SFBehavior&&SFBehavior.mergeRemote){
       S.brain.behavior=SFBehavior.mergeRemote(S.brain.behavior,hv.behaviorFull);
     }
+    if(Array.isArray(hv.decisionLedger)&&hv.decisionLedger.length){
+      const cur=Array.isArray(S.brain.decisionLedger)?S.brain.decisionLedger:[];
+      const seen=new Set(cur.map(x=>x&&x.id));
+      const merged=cur.concat(hv.decisionLedger.filter(x=>x&&x.id&&!seen.has(x.id)));
+      merged.sort((a,b)=>(+a.ts||0)-(+b.ts||0));
+      if(merged.length!==cur.length){S.brain.decisionLedger=merged.slice(-500);changed=true}
+    }
   }
   _idbHydrated=true;
   if(navigator.storage&&navigator.storage.persist){navigator.storage.persist().catch(()=>{})}
@@ -2899,8 +2944,10 @@ function applyFont(){
   document.documentElement.setAttribute('data-font',appFont||'lexend');
 }
 applyFont();
-window.addEventListener('online',()=>{if(typeof sec!=='undefined'&&sec=='settings'&&typeof renderBg==='function')renderBg()});
-window.addEventListener('offline',()=>{if(typeof sec!=='undefined'&&sec=='settings'&&typeof renderBg==='function')renderBg()});
+let _lastOnlineFlag=typeof navigator!=='undefined'?!!navigator.onLine:true;
+const _onNetChange=()=>{const now=typeof navigator!=='undefined'?!!navigator.onLine:true;if(now===_lastOnlineFlag)return;_lastOnlineFlag=now;if(typeof sec!=='undefined'&&sec=='settings'&&typeof renderBg==='function')renderBg()};
+window.addEventListener('online',_onNetChange);
+window.addEventListener('offline',_onNetChange);
 
 // ==================== AI PROVIDERS (OLLAMA LOCAL + GEMINI CLOUD) ====================
 const MIN_DELAY_MS = 5000; // 5s gap (~12 RPM ceiling, safe for Flash-Lite free tier)
@@ -3058,11 +3105,16 @@ async function askGemini(prompt,{json=false,search=false,model='',partsExtra=[],
 }
 ===== END js/01a-core-ai.js =====
 
-===== BEGIN js/01b-tts-words-i18n.js (23763B, sha256:fe5a9ece86c7) =====
+===== BEGIN js/01b-tts-words-i18n.js (27276B, sha256:bab713e76a58) =====
 // ==================== NATURAL NEURAL TTS (GEMINI PCM->WAV + BROWSER FALLBACK) ====================
 const TTS_CACHE_MAX=20;
 const ttsCache=new Map();
-let curAudio=null, curAudioUrl='', ttsKeepAlive=null, ttsSeq=0;
+const ttsPcmCache=new Map();
+const activeTtsAborts=new Set();
+const failedTtsModels=new Set();
+const langDetectCache=new Map();
+const voicePickCache=new Map();
+let curAudio=null, curAudioUrl='', curTtsSource=null, ttsAudioCtx=null, ttsKeepAlive=null, ttsSeq=0, _lastVoiceSig='';
 function cacheTtsUrl(key,url){
   if(ttsCache.has(key))ttsCache.delete(key);
   ttsCache.set(key,url);
@@ -3072,6 +3124,24 @@ function cacheTtsUrl(key,url){
     ttsCache.delete(oldestKey);
     if(oldestUrl&&oldestUrl!==curAudioUrl){try{URL.revokeObjectURL(oldestUrl)}catch(_){}}
   }
+}
+function cacheTtsPcm(key,entry){
+  if(ttsPcmCache.has(key))ttsPcmCache.delete(key);
+  ttsPcmCache.set(key,entry);
+  while(ttsPcmCache.size>TTS_CACHE_MAX){
+    ttsPcmCache.delete(ttsPcmCache.keys().next().value);
+  }
+}
+function pcmToFloat32(b64Pcm){
+  const bin=atob(b64Pcm), samples=Math.floor(bin.length/2);
+  const f32=new Float32Array(samples);
+  for(let i=0;i<samples;i++){
+    const lo=bin.charCodeAt(i*2), hi=bin.charCodeAt(i*2+1);
+    let val=(hi<<8)|lo;
+    if(val&0x8000)val-=0x10000;
+    f32[i]=val/32768;
+  }
+  return f32;
 }
 function chunkSpeechText(text,maxLen=165,firstMaxLen=85){
   const raw=String(text||'').replace(/\s+/g,' ').trim();
@@ -3096,10 +3166,18 @@ function chunkSpeechText(text,maxLen=165,firstMaxLen=85){
 }
 function detectLang(text){
   if(!S.tts.autoLang)return S.uiLang||'en';
-  const t=String(text||'').toLowerCase();
-  if(/[éèêëàâùûçôîïœ]/.test(t))return 'fr';
-  const frHits=(t.match(/\b(le|la|les|des|une|est|sont|pour|dans|avec|sur|pas|plus|mais|vous|nous|cette|chez|soins|santé)\b/g)||[]).length;
-  return frHits>=2?'fr':'en';
+  const sample=String(text||'').slice(0,320);
+  if(langDetectCache.has(sample))return langDetectCache.get(sample);
+  const t=sample.toLowerCase();
+  let lang='en';
+  if(/[éèêëàâùûçôîïœ]/.test(t))lang='fr';
+  else{
+    const frHits=(t.match(/\b(le|la|les|des|une|est|sont|pour|dans|avec|sur|pas|plus|mais|vous|nous|cette|chez|soins|santé)\b/g)||[]).length;
+    lang=frHits>=2?'fr':'en';
+  }
+  if(langDetectCache.size>=64)langDetectCache.delete(langDetectCache.keys().next().value);
+  langDetectCache.set(sample,lang);
+  return lang;
 }
 function pcmToWavBlob(b64Pcm,sampleRate=24000){
   const bin=atob(b64Pcm),len=bin.length;
@@ -3116,7 +3194,15 @@ function pcmToWavBlob(b64Pcm,sampleRate=24000){
 }
 function stopTTS(){
   ttsSeq++;
-  clearInterval(ttsKeepAlive);ttsKeepAlive=null;
+  if(activeTtsAborts.size){
+    activeTtsAborts.forEach(ac=>{try{ac.abort()}catch(_){}});
+    activeTtsAborts.clear();
+  }
+  if(ttsKeepAlive){clearInterval(ttsKeepAlive);ttsKeepAlive=null}
+  if(curTtsSource){
+    try{curTtsSource.onended=null;curTtsSource.stop();curTtsSource.disconnect()}catch(_){}
+    curTtsSource=null;
+  }
   if(curAudio){try{curAudio.pause();curAudio.currentTime=0}catch(e){}curAudio=null}
   curAudioUrl='';
   try{
@@ -3126,17 +3212,18 @@ function stopTTS(){
   }catch(e){}
 }
 function pickBrowserVoice(lang){
-  const vs=window.speechSynthesis?(speechSynthesis.getVoices()||[]):[];
   const pref=lang.startsWith('fr')?'fr':'en';
   const saved=pref=='fr'?S.tts.frVoice:S.tts.enVoice;
-  if(saved){const f=vs.find(v=>v.name==saved);if(f)return f}
+  const cacheKey=`${pref}|${saved||''}`;
+  if(voicePickCache.has(cacheKey))return voicePickCache.get(cacheKey);
+  const vs=window.speechSynthesis?(speechSynthesis.getVoices()||[]):[];
+  if(saved){const f=vs.find(v=>v.name==saved);if(f){voicePickCache.set(cacheKey,f);return f}}
   const noveltyRe=/^(fred|albert|zarvox|trinoids|bells|boing|bubbles|cellos|deranged|good news|bad news|hysterical|jester|junior|organ|superstar|whisper|wobble|kathy|bahh|ralph|eddy|reed|rocko|sandy|shelley|flo|grandma|grandpa)\b/i;
   const rank=v=>{
     let s=0;
     const n=String(v.name||'');
     const l=String(v.lang||'').toLowerCase();
     if(noveltyRe.test(n))s-=50;
-    // Prefer local low-latency OS voices (<40ms startup) over buffered cloud WebSpeech voices
     if(v.localService)s+=20;
     if(/siri/i.test(n))s+=22;
     if(/premium|natural|neural/i.test(n))s+=16;
@@ -3147,7 +3234,9 @@ function pickBrowserVoice(lang){
     if(v.default)s+=4;
     return s;
   };
-  return vs.filter(v=>v.lang.toLowerCase().startsWith(pref)).sort((a,b)=>rank(b)-rank(a))[0]||null;
+  const best=vs.filter(v=>v.lang.toLowerCase().startsWith(pref)).sort((a,b)=>rank(b)-rank(a))[0]||null;
+  if(vs.length)voicePickCache.set(cacheKey,best);
+  return best;
 }
 function speakBrowser(text,lang,onEnd,seq=ttsSeq){
   if(seq!==ttsSeq)return;
@@ -3158,29 +3247,38 @@ function speakBrowser(text,lang,onEnd,seq=ttsSeq){
   const chunks=chunkSpeechText(text,165,85);
   if(!chunks.length){if(onEnd)onEnd();return}
   let idx=0;
-  ttsKeepAlive=setInterval(()=>{try{if(speechSynthesis.speaking&&!speechSynthesis.paused){speechSynthesis.pause();speechSynthesis.resume()}}catch(e){}},12000);
+  const ua=String((navigator&&navigator.userAgent)||'');
+  const needsKeepAlive=/Chrome\//.test(ua)&&!/Mobile|Android|iPhone|iPad|Electron/i.test(ua);
+  if(needsKeepAlive){
+    ttsKeepAlive=setInterval(()=>{try{if(speechSynthesis.speaking&&!speechSynthesis.paused){speechSynthesis.pause();speechSynthesis.resume()}}catch(e){}},12000);
+  }
+  const clearKa=()=>{if(ttsKeepAlive){clearInterval(ttsKeepAlive);ttsKeepAlive=null}};
   function next(){
-    if(seq!==ttsSeq)return;
-    if(idx>=chunks.length){stopTTS();if(onEnd)onEnd();return}
+    if(seq!==ttsSeq){clearKa();return}
+    if(idx>=chunks.length){clearKa();stopTTS();if(onEnd)onEnd();return}
     const u=new SpeechSynthesisUtterance(chunks[idx++]);
     u.rate=Math.max(0.7,Math.min(2.0,S.tts.rate||1.05));
     u.lang=voice?voice.lang:(lNorm.startsWith('fr')?'fr-CA':'en-US');
     if(voice)u.voice=voice;
-    u.onend=()=>{if(seq===ttsSeq)next()};
-    u.onerror=()=>{if(seq===ttsSeq){stopTTS();if(onEnd)onEnd()}};
+    u.onend=()=>{if(seq===ttsSeq)next();else clearKa()};
+    u.onerror=()=>{clearKa();if(seq===ttsSeq){stopTTS();if(onEnd)onEnd()}};
     speechSynthesis.speak(u);
   }
   next();
 }
-async function fetchGeminiTtsAudioUrl(chunkText,voiceName){
+async function fetchGeminiTtsAudio(chunkText,voiceName,isPrefetch=false){
   const cKey=`${voiceName}|${chunkText}`;
-  let url=ttsCache.get(cKey);
-  if(url){cacheTtsUrl(cKey,url);return url}
-  const model=(S.tts.ttsModel||'gemini-2.5-flash-preview-tts').trim();
-  const models=[...new Set([model,'gemini-2.5-flash-preview-tts'])];
+  const cachedPcm=ttsPcmCache.get(cKey);
+  if(cachedPcm){cacheTtsPcm(cKey,cachedPcm);return cachedPcm}
+  const primary=(S.tts.ttsModel||'gemini-3.8-flash-lite-tts').trim();
+  const dedup=[...new Set([primary,'gemini-3.8-flash-lite-tts','gemini-2.5-flash-preview-tts'].filter(Boolean))];
+  const models=dedup.filter(m=>!failedTtsModels.has(m));
+  if(!models.length)models.push(primary);
+  const timeoutMs=isPrefetch?4800:7500;
   for(const m of models){
     const ac=typeof AbortController!=='undefined'?new AbortController():null;
-    const tid=ac?setTimeout(()=>ac.abort(),2400):null;
+    if(ac)activeTtsAborts.add(ac);
+    const tid=ac?setTimeout(()=>ac.abort(),timeoutMs):null;
     try{
       const endpoint=`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(cfg.key.trim())}`;
       const res=await fetch(endpoint,{
@@ -3194,42 +3292,77 @@ async function fetchGeminiTtsAudioUrl(chunkText,voiceName){
           }
         })
       });
-      if(!res.ok)continue;
+      if(!res.ok){
+        if(res.status===404||res.status===400)failedTtsModels.add(m);
+        continue;
+      }
       const j=await res.json();
       const b64=j?.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
       if(!b64)continue;
-      url=URL.createObjectURL(pcmToWavBlob(b64,24000));
-      cacheTtsUrl(cKey,url);
-      return url;
-    }catch(_){}
-    finally{if(tid)clearTimeout(tid)}
+      const entry={f32:pcmToFloat32(b64),sampleRate:24000,b64,cKey};
+      cacheTtsPcm(cKey,entry);
+      return entry;
+    }catch(err){
+      if(ac&&ac.signal.aborted&&window.sfLogBgError)sfLogBgError('tts-abort',err);
+    }
+    finally{
+      if(tid)clearTimeout(tid);
+      if(ac)activeTtsAborts.delete(ac);
+    }
   }
   throw new Error('TTS_FAST_FALLBACK');
+}
+async function playTtsEntryGapless(entry,rate,seq){
+  const AudioCtx=window.AudioContext||window.webkitAudioContext;
+  if(AudioCtx&&entry&&entry.f32&&entry.f32.length){
+    try{
+      if(!ttsAudioCtx)ttsAudioCtx=new AudioCtx();
+      if(ttsAudioCtx.state==='suspended')await ttsAudioCtx.resume();
+      if(seq!==ttsSeq)return;
+      const buf=ttsAudioCtx.createBuffer(1,entry.f32.length,entry.sampleRate||24000);
+      buf.copyToChannel(entry.f32,0);
+      await new Promise(resolve=>{
+        const src=ttsAudioCtx.createBufferSource();
+        src.buffer=buf;
+        src.playbackRate.value=rate;
+        src.connect(ttsAudioCtx.destination);
+        curTtsSource=src;
+        src.onended=()=>{if(curTtsSource===src)curTtsSource=null;try{src.disconnect()}catch(_){}resolve()};
+        src.start(0);
+      });
+      return;
+    }catch(_){}
+  }
+  // Fallback to HTMLAudioElement if WebAudio unavailable
+  let url=ttsCache.get(entry.cKey);
+  if(!url){url=URL.createObjectURL(pcmToWavBlob(entry.b64,entry.sampleRate||24000));cacheTtsUrl(entry.cKey,url)}
+  await new Promise((resolve,reject)=>{
+    curAudioUrl=url;
+    curAudio=new Audio(url);
+    curAudio.playbackRate=rate;
+    curAudio.onended=()=>{curAudio=null;curAudioUrl='';resolve()};
+    curAudio.onerror=err=>{curAudio=null;curAudioUrl='';reject(err)};
+    curAudio.play().catch(reject);
+  });
 }
 async function speakText(text,langHint,onEnd){
   if(!text){if(onEnd)onEnd();return}
   stopTTS();
   const seq=ttsSeq;
   const lang=langHint||detectLang(text);
+  const rate=Math.max(0.7,Math.min(2.0,S.tts.rate||1.05));
   if(S.tts.engine=='gemini'&&hasGeminiKey()){
     const voiceName=lang.startsWith('fr')?(S.tts.gemFr||'Kore'):(S.tts.gemEn||'Aoede');
     const chunks=chunkSpeechText(String(text).slice(0,1200),220,95);
     if(chunks.length){
       try{
-        let nextPromise=fetchGeminiTtsAudioUrl(chunks[0],voiceName);
+        let nextPromise=fetchGeminiTtsAudio(chunks[0],voiceName,false);
         for(let i=0;i<chunks.length;i++){
-          const url=await nextPromise;
+          const entry=await nextPromise;
           if(seq!==ttsSeq)return;
-          if(i+1<chunks.length)nextPromise=fetchGeminiTtsAudioUrl(chunks[i+1],voiceName).catch(()=>null);
-          if(!url)throw new Error('NO_CHUNK');
-          await new Promise((resolve,reject)=>{
-            curAudioUrl=url;
-            curAudio=new Audio(url);
-            curAudio.playbackRate=Math.max(0.7,Math.min(2.0,S.tts.rate||1.05));
-            curAudio.onended=()=>{curAudio=null;curAudioUrl='';resolve()};
-            curAudio.onerror=err=>{curAudio=null;curAudioUrl='';reject(err)};
-            curAudio.play().catch(reject);
-          });
+          if(i+1<chunks.length)nextPromise=fetchGeminiTtsAudio(chunks[i+1],voiceName,true).catch(()=>null);
+          if(!entry)throw new Error('NO_CHUNK');
+          await playTtsEntryGapless(entry,rate,seq);
           if(seq!==ttsSeq)return;
         }
         if(onEnd)onEnd();
@@ -3243,7 +3376,14 @@ async function speakText(text,langHint,onEnd){
 }
 if(window.speechSynthesis){
   try{speechSynthesis.getVoices()}catch(_){}
-  speechSynthesis.onvoiceschanged=()=>{if(typeof sec!=='undefined'&&sec=='settings'&&typeof renderBg==='function')renderBg()};
+  speechSynthesis.onvoiceschanged=()=>{
+    voicePickCache.clear();
+    const vs=speechSynthesis.getVoices()||[];
+    const sig=vs.length+':'+(vs[0]?vs[0].name:'');
+    if(sig===_lastVoiceSig)return;
+    _lastVoiceSig=sig;
+    if(typeof sec!=='undefined'&&sec=='settings'&&typeof renderBg==='function')renderBg();
+  };
 }
 
 // ==================== AI HD EAR (MEDIARECORDER -> GEMINI AUDIO) ====================
@@ -3486,10 +3626,10 @@ function checkAch(inFlush){ // Silent milestones: quietly logged without gamifie
 function toast(m){let o=$('toast');if(!o){o=document.createElement('div');o.id='toast';o.className='notice ok';document.body.appendChild(o)}o.textContent=m;clearTimeout(o._t);o._t=setTimeout(()=>o.remove(),3500)}
 ===== END js/01b-tts-words-i18n.js =====
 
-===== BEGIN js/02-navigation-state.js (35138B, sha256:ccd13960c80b) =====
+===== BEGIN js/02-navigation-state.js (35457B, sha256:1b280750ef5d) =====
 // ==================== NAVIGATION STRUCTURE ====================
 const NAV=[
-  {id:'plan',labelKey:'hub',subs:[['cal','today'],['grades','grades']]},
+  {id:'plan',labelKey:'hub',subs:[['cal','today'],['matrix','matrix'],['grades','grades']]},
   {id:'study',labelKey:'study',noteKey:'study',subs:[
     ['review','review'],['notes','notes'],
     ['problems','problems'],['qm','qm'],['anat','anat'],['labs','labs'],['library','library']
@@ -3530,6 +3670,7 @@ function setRoute(g,s,isBack){
   const prevSnap={sec,sub,settingsTab:typeof settingsTab!=='undefined'?settingsTab:'app'};
   stopEye();stopTTS();stopAllRec();
   if(wti){clearInterval(wti);wti=null}
+  if(typeof whTimerRaf!=='undefined'&&whTimerRaf){cancelAnimationFrame(whTimerRaf);whTimerRaf=null}
   const ht=$('hTip');if(ht)ht.remove();
   if((sec=='read'||(sec=='study'&&sub=='notes'))&&(g!=sec||s!=sub)){exitNativeFs();readerFs=false;rToolsOpen=false}
   if(sec=='study'&&sub=='anat')unmount3D();
@@ -3544,7 +3685,6 @@ function setRoute(g,s,isBack){
   if(g=='plan'&&s=='agenda'){g='journal';s='tracking';journalTrackTab='calendar'}
   if(g=='tracking'&&s=='finance'){g='finance';s='budget'}
   else if(g=='tracking'){journalTrackTab=s||'goals';g='journal';s='tracking'}
-  if(g=='plan'&&s=='matrix'){s='cal'}
   if(g=='study'&&s=='add'){settingsTab='import';g='settings';s=''}
   if(g=='study'&&s=='lib'){s='library'}
   if(g=='study'&&s=='import'){settingsTab='import';g='settings';s=''}
@@ -3902,8 +4042,8 @@ function stepReviewQueue(cardId,q){
 }
 const decks=()=>[...new Set(S.cards.map(c=>c.deck))];
 const dueCards=()=>{const list=S.cards.filter(c=>c.due<=Date.now()&&matchHier(c)&&(interleaveMode||deck=='All'||c.deck==deck));if(!interleaveMode){if(window.SFBehavior&&SFBehavior.getSessionFatigue){const fat=SFBehavior.getSessionFatigue().fatigueIndex;return list.slice().sort((a,b)=>{const da=SFBehavior.getTopicDifficulty(a.course||a.deck,a.unit)+(a.leech?2:0),db=SFBehavior.getTopicDifficulty(b.course||b.deck,b.unit)+(b.leech?2:0);const ca=(a.genAngle==='if_cond'||a.genAngle==='if_not')?1:0,cb=(b.genAngle==='if_cond'||b.genAngle==='if_not')?1:0;const sa=da+(fat<0.35?ca:-ca),sb=db+(fat<0.35?cb:-cb);return sb-sa})}return list}const byU={};list.forEach(c=>{const k=c.unit||'Unit 1';(byU[k]=byU[k]||[]).push(c)});const keys=shuf(Object.keys(byU)),out=[];while(keys.some(k=>byU[k].length)){keys.forEach(k=>{if(byU[k].length)out.push(byU[k].shift())})}return out};
-const addCard=(f,b,d)=>S.cards.push({id:rid(),front:f,back:b,deck:d||'General',ease:2.5,int:0,reps:0,due:0});
-function rateCard(c,q,conf,secSpent){const now=Date.now(),D=864e5;c.confHist=c.confHist||[];if(conf)c.confHist.push({d:today(),conf,q});const latency=Number(secSpent)>0?Math.min(180,Math.round(Number(secSpent)*10)/10):0;if(latency>0){c.timeHist=Array.isArray(c.timeHist)?c.timeHist:[];c.timeHist.push({d:today(),sec:latency,q});if(c.timeHist.length>12)c.timeHist=c.timeHist.slice(-12);c.avgSec=Math.round((c.timeHist.reduce((a,x)=>a+(+x.sec||0),0)/c.timeHist.length)*10)/10}if(window.SFNoteEngine&&SFNoteEngine.observeReviewOutcome)SFNoteEngine.observeReviewOutcome(c,q,latency);if(q==0){c.lapses=(c.lapses||0)+1;if(c.lapses>=4)c.leech=true;c.reps=0;c.int=0;c.ease=Math.max(1.3,c.ease-.2);c.due=now+6e5;stepReviewQueue(c.id,0);return}const smod=Math.max(0.7,Math.min(1.4,+(S.brain&&S.brain.policy&&S.brain.policy.spacingMod)||1));const latMod=latency<=0?1:latency<=6&&q>=2?1.1:latency>=20?0.85:1.0;c.reps++;c.int=c.reps==1?(q==3?4:1):c.reps==2?(q==1?3:q==3?8:6):Math.max(1,Math.round(c.int*c.ease*smod*latMod*(q==1?.8:q==3?1.3:1)));c.ease=Math.max(1.3,c.ease+(q==3?.15:q==1?-.15:0));c.due=now+c.int*D;stepReviewQueue(c.id,q)}
+const addCard=(f,b,d)=>{S.cards.push({id:rid(),front:f,back:b,deck:d||'General',ease:2.5,int:0,reps:0,due:0});if(typeof window!=='undefined'&&window.SFStorage&&SFStorage.markCardsDirty)SFStorage.markCardsDirty()};
+function rateCard(c,q,conf,secSpent){const now=Date.now(),D=864e5;c.confHist=c.confHist||[];if(conf)c.confHist.push({d:today(),conf,q});const latency=Number(secSpent)>0?Math.min(180,Math.round(Number(secSpent)*10)/10):0;if(latency>0){c.timeHist=Array.isArray(c.timeHist)?c.timeHist:[];c.timeHist.push({d:today(),sec:latency,q});if(c.timeHist.length>12)c.timeHist=c.timeHist.slice(-12);c.avgSec=Math.round((c.timeHist.reduce((a,x)=>a+(+x.sec||0),0)/c.timeHist.length)*10)/10}if(window.SFStorage&&SFStorage.markCardsDirty)SFStorage.markCardsDirty();if(window.SFNoteEngine&&SFNoteEngine.observeReviewOutcome)SFNoteEngine.observeReviewOutcome(c,q,latency);if(q==0){c.lapses=(c.lapses||0)+1;if(c.lapses>=4)c.leech=true;c.reps=0;c.int=0;c.ease=Math.max(1.3,c.ease-.2);c.due=now+6e5;stepReviewQueue(c.id,0);return}const smod=Math.max(0.7,Math.min(1.4,+(S.brain&&S.brain.policy&&S.brain.policy.spacingMod)||1));const latMod=latency<=0?1:latency<=6&&q>=2?1.1:latency>=20?0.85:1.0;c.reps++;c.int=c.reps==1?(q==3?4:1):c.reps==2?(q==1?3:q==3?8:6):Math.max(1,Math.round(c.int*c.ease*smod*latMod*(q==1?.8:q==3?1.3:1)));c.ease=Math.max(1.3,c.ease+(q==3?.15:q==1?-.15:0));c.due=now+c.int*D;stepReviewQueue(c.id,q)}
 const deckSel=()=>`<select class="deck-sel" data-a="deck">${['All',...decks()].map(x=>`<option${x==deck?' selected':''}>${esc(x)}</option>`).join('')}</select>`;
 const poolCards=()=>S.cards.filter(c=>matchHier(c)&&(interleaveMode||deck=='All'||c.deck==deck));
 function matchCardsForEvent(ev){
@@ -4060,11 +4200,11 @@ function chatEnd(){
   if(window.SFBus)SFBus.emit('journal:saved',{d:today(),tag:'Live chat'});
   render();toast('Saved to your Journal');
 }
-document.addEventListener('input',e=>{const i=e.target.id;if(i=='jt')jDraft=e.target.value;else if(i=='chatIn'&&chat)chat.draft=e.target.value;else if(i=='bgTxt'){S.me.bg=e.target.value.slice(0,1200);save()}},{passive:true});
+document.addEventListener('input',e=>{const i=e.target.id;if(i=='jt')jDraft=e.target.value;else if(i=='chatIn'&&chat)chat.draft=e.target.value;else if(i=='bgTxt'){S.me.bg=e.target.value.slice(0,1200);clearTimeout(window._bgSaveT);window._bgSaveT=setTimeout(save,900)}},{passive:true});
 document.addEventListener('keydown',e=>{if(e.target.id=='chatIn'&&e.key=='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();chatSend()}});
 ===== END js/02-navigation-state.js =====
 
-===== BEGIN js/03-wordhunt-eye-coach.js (18239B, sha256:4bf26277cff4) =====
+===== BEGIN js/03-wordhunt-eye-coach.js (19515B, sha256:ade93ba60869) =====
 // ==================== WORD HUNT (1 PRESET + MATRIX PERTINENT WORDS + CACHED DICTS) ====================
 const WBASE=('ACID,ATOM,AXIS,BASE,BOND,CARD,CELL,CHIN,CLOT,CODE,CORE,CURE,DATA,DOSE,DRUG,DUCT,EASE,ECHO,EDIT,EXAM,FACT,FLOW,FORM,GENE,GERM,GRID,GROW,HEAL,HEAT,HOST,IDEA,IONIC,ITEM,LACE,LENS,LIFE,LOBE,LUNG,MASS,MATH,MIND,MODE,MOLE,NERF,NERVE,NODE,NORM,NOTE,PACE,PAGE,PAIN,PART,PATH,PEAK,PLAN,POEM,PORE,POUR,PURE,QUIZ,RATE,READ,REAL,RELY,REST,RISK,ROLE,ROOT,RULE,SAFE,SCAN,SEED,SELF,SIGN,SOIN,SOUL,STEP,TERM,TEST,TEXT,TIME,TONE,TOOL,TRUE,TUBE,UNIT,VEIN,VENT,VERB,VIEW,VOLT,WAVE,WEAK,WIDE,WORD,WORK,ZERO,ZONE').split(',');
 const WDICTS={en:'https://cdn.jsdelivr.net/gh/kamilmielnik/scrabble-dictionaries@master/english/sowpods.txt',fr:'https://cdn.jsdelivr.net/gh/kamilmielnik/scrabble-dictionaries@master/french/ods8.txt'};
@@ -4202,32 +4342,53 @@ function wordStart(){
   }
   wStreak=0;wFloat={text:'Swipe letters',cls:''};
   wh={g,all,allSet:new Set(all),planted,twSet:new Set(twPool),got:[],path:[],end:Date.now()+180e3,over:false};
-  clearInterval(wti);wti=setInterval(()=>{
-    if(!wh||wh.over)return;
-    const r=Math.max(0,wh.end-Date.now()),e=$('wtc');
-    if(e)e.textContent=Math.floor(r/6e4)+':'+String(Math.floor(r/1e3)%60).padStart(2,'0');
-    if(!r)wordEnd();
-  },500);
+  _whTileCenters=null;_whLastTimerTxt='';
+  if(wti){clearInterval(wti);wti=null}
+  if(whTimerRaf){cancelAnimationFrame(whTimerRaf);whTimerRaf=null}
+  const tickWh=()=>{
+    if(!wh||wh.over){whTimerRaf=null;return}
+    const r=Math.max(0,wh.end-Date.now());
+    const txt=Math.floor(r/6e4)+':'+String(Math.floor(r/1e3)%60).padStart(2,'0');
+    if(txt!==_whLastTimerTxt){_whLastTimerTxt=txt;const e=$('wtc');if(e)e.textContent=txt}
+    if(!r){whTimerRaf=null;wordEnd();return}
+    whTimerRaf=requestAnimationFrame(tickWh);
+  };
+  whTimerRaf=requestAnimationFrame(tickWh);
   render();
 }
+let whTimerRaf=null, _whLastTimerTxt='', _whTileCenters=null, _whWrapSig='', _whRibbonRaf=null;
+window.addEventListener('resize',()=>{_whTileCenters=null;_whWrapSig=''},{passive:true});
 function wordEnd(){
   if(!wh||wh.over)return;
-  wh.over=true;wh.path=[];clearInterval(wti);
+  wh.over=true;wh.path=[];if(wti){clearInterval(wti);wti=null}if(whTimerRaf){cancelAnimationFrame(whTimerRaf);whTimerRaf=null}
   const pts=wh.got.reduce((a,w)=>a+wPts(w,wh.twSet.has(w)),0);
   wh.planted.forEach(pw=>{if(!wh.got.includes(pw))updateWordMetric(pw,'w',25)});
   if(wh.got.length>(S.mind.wb||0))S.mind.wb=wh.got.length;
   if(pts>(S.mind.ws||0))S.mind.ws=pts;
   save();render();
 }
-function drawSwipeRibbon(){
-  const svg=$('whSvg'),wrap=$('whWrap');if(!svg||!wrap||!wh)return;
+function getWhTileCenters(wrap){
   const wr=wrap.getBoundingClientRect();
-  const pts=wh.path.map(i=>{
-    const el=wrap.querySelector(`.wt[data-wi="${i}"]`);if(!el)return null;
+  const sig=`${Math.round(wr.width)}x${Math.round(wr.height)}:${Math.round(wr.left)}x${Math.round(wr.top)}`;
+  if(_whTileCenters&&_whWrapSig===sig)return _whTileCenters;
+  const map=new Array(16);
+  wrap.querySelectorAll('.wt[data-wi]').forEach(el=>{
+    const idx=+el.dataset.wi;
     const r=el.getBoundingClientRect();
-    return `${(r.left-wr.left+r.width/2).toFixed(1)},${(r.top-wr.top+r.height/2).toFixed(1)}`;
-  }).filter(Boolean);
-  svg.innerHTML=pts.length>1?`<polyline points="${pts.join(' ')}" fill="none" stroke="var(--ac)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" opacity="0.58"/>`:'';
+    map[idx]=`${(r.left-wr.left+r.width/2).toFixed(1)},${(r.top-wr.top+r.height/2).toFixed(1)}`;
+  });
+  _whTileCenters=map;_whWrapSig=sig;
+  return map;
+}
+function drawSwipeRibbon(){
+  if(_whRibbonRaf)return;
+  _whRibbonRaf=requestAnimationFrame(()=>{
+    _whRibbonRaf=null;
+    const svg=$('whSvg'),wrap=$('whWrap');if(!svg||!wrap||!wh)return;
+    const centers=getWhTileCenters(wrap);
+    const pts=wh.path.map(i=>centers[i]).filter(Boolean);
+    svg.innerHTML=pts.length>1?`<polyline points="${pts.join(' ')}" fill="none" stroke="var(--ac)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" opacity="0.58"/>`:'';
+  });
 }
 function wSync(){
   if(!wh)return;
@@ -4252,11 +4413,13 @@ function wordCommit(){
 
 // ==================== EYE TRAINING (3D PERSPECTIVE VISION WORKOUT + UNITY BRIDGE) ====================
 function stopEye(){eyeRunning=false;if(eyeRaf){cancelAnimationFrame(eyeRaf);eyeRaf=null}}
+let _eyeSweepPool=[], _eyeBgGradKey='', _eyeBgGrad=null;
 function startEye(){
   stopEye();eyeRunning=true;eyeElapsed=0;eyeLast=performance.now();
   eyeFlashes=0;eyeHits=0;eyeCombo=0;eyeTrail=[];eyeFlashUntil=0;eyeNextFlash=eyeLast+1900;eyeNextJump=eyeLast;eyeSweepIdx=0;
   eyeTgt={x:.5,y:.5,z:.5};
-  const pool=sortedWords();eyeSweepWord=pool.length?pool[0].word:'FOCUS';
+  _eyeSweepPool=sortedWords();eyeSweepWord=_eyeSweepPool.length?_eyeSweepPool[0].word:'FOCUS';
+  _eyeBgGradKey='';_eyeBgGrad=null;
   render();requestAnimationFrame(eyeLoop);
 }
 function eyeLoop(now){
@@ -4272,11 +4435,15 @@ function eyeLoop(now){
   if(c.width!==W*dpr||c.height!==H*dpr){c.width=W*dpr;c.height=H*dpr}
   const ctx=c.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);
 
-  // 3D Perspective Tunnel Backdrop (Vision Workout depth cues)
+  // 3D Perspective Tunnel Backdrop (cached gradient per canvas size)
   const cx=W/2, cy=H/2;
-  const bgGrad=ctx.createRadialGradient(cx,cy,10,cx,cy,Math.max(W,H)*0.75);
-  bgGrad.addColorStop(0,'#13222b');bgGrad.addColorStop(0.6,'#0b1117');bgGrad.addColorStop(1,'#05080b');
-  ctx.fillStyle=bgGrad;ctx.fillRect(0,0,W,H);
+  const gKey=`${W}x${H}`;
+  if(_eyeBgGradKey!==gKey||!_eyeBgGrad){
+    _eyeBgGrad=ctx.createRadialGradient(cx,cy,10,cx,cy,Math.max(W,H)*0.75);
+    _eyeBgGrad.addColorStop(0,'#13222b');_eyeBgGrad.addColorStop(0.6,'#0b1117');_eyeBgGrad.addColorStop(1,'#05080b');
+    _eyeBgGradKey=gKey;
+  }
+  ctx.fillStyle=_eyeBgGrad;ctx.fillRect(0,0,W,H);
 
   const flow=(eyeElapsed*eyeSpeed*0.55)%1;
   ctx.strokeStyle='rgba(94,196,166,0.16)';
@@ -4308,7 +4475,7 @@ function eyeLoop(now){
   }else if(eyeMode=='sweep'){
     const ld=2.4/eyeSpeed,ln=Math.floor(eyeElapsed/ld),fr=(eyeElapsed%ld)/ld;
     eyeTgt.x=.1+.8*fr;eyeTgt.y=.24+(ln%4)*.18;eyeTgt.z=.7;
-    if(ln!==eyeSweepIdx){eyeSweepIdx=ln;const pool=sortedWords();eyeSweepWord=pool.length?pool[ln%pool.length].word:['FOCUS','STEADY','BREATHE','CLARITY'][ln%4]}
+    if(ln!==eyeSweepIdx){eyeSweepIdx=ln;eyeSweepWord=_eyeSweepPool.length?_eyeSweepPool[ln%_eyeSweepPool.length].word:['FOCUS','STEADY','BREATHE','CLARITY'][ln%4]}
     ctx.fillStyle='#f6f5f0';ctx.font='700 24px "Lexend",sans-serif';ctx.textAlign='center';ctx.fillText(eyeSweepWord,W/2,34);
   }
   const bx=pad+eyeTgt.x*(W-2*pad),by=pad+eyeTgt.y*(H-2*pad);
@@ -4632,7 +4799,7 @@ const DEFAULT_MODEL_SUBJECTS=[
 ];
 ===== END js/04a-anatomy-data.js =====
 
-===== BEGIN js/04b-3d-labs-pdf.js (53237B, sha256:3faf5572f513) =====
+===== BEGIN js/04b-3d-labs-pdf.js (54662B, sha256:7076c5e918e5) =====
 // ==================== THREE.JS r128 MULTI-MODEL 3D ENGINE (ANATOMY, CHEMISTRY, PHYSICS, ENGINEERING, CLAY MORPH, CUSTOM GLB) ====================
 let t3={ren:null,sc:null,cam:null,ctl:null,raf:null,clk:null,ro:null,layers:{},click:[],sel:null,prevE:0,clips:[],dvtEmb:null,dvtCurve:null,heart:null,chemGrp:null,physGrp:null,engGrp:null,customGrp:null,root:null,t:0,bodyMeshes:[],morphCache:[]};
 
@@ -5041,7 +5208,14 @@ function buildEngScene(){
 function applyClayAndSpec(targetGroup){
   if(!targetGroup)return;
   const sc=Math.max(0.4,Math.min(2.2,+anatScale||1.0));
+  const sig=`${sc}|${anatWire?1:0}|${anatTint||''}`;
+  const isMorphing=anatMorph>0;
+  const needsRestore=!isMorphing&&!!targetGroup.userData._wasMorphed;
+  if(!isMorphing&&!needsRestore&&targetGroup.userData._claySig===sig)return;
+  targetGroup.userData._claySig=sig;
+  targetGroup.userData._wasMorphed=isMorphing;
   targetGroup.scale.setScalar(targetGroup===t3.customGrp?(targetGroup.userData.baseScale||1)*sc:sc);
+  const recomputeNorm=!isMorphing||((t3._normTick=((t3._normTick||0)+1)%3)===0);
   targetGroup.traverse(node=>{
     if(!node.isMesh||!node.material)return;
     const mats=Array.isArray(node.material)?node.material:[node.material];
@@ -5054,7 +5228,7 @@ function applyClayAndSpec(targetGroup){
         m.color.setHex(m.userData._origColor);
       }
     });
-    if(anatMorph>0&&node.geometry&&node.geometry.attributes&&node.geometry.attributes.position){
+    if(isMorphing&&node.geometry&&node.geometry.attributes&&node.geometry.attributes.position){
       const pos=node.geometry.attributes.position;
       if(!node.geometry.userData._origPos){
         node.geometry.userData._origPos=new Float32Array(pos.array);
@@ -5066,7 +5240,7 @@ function applyClayAndSpec(targetGroup){
         pos.setXYZ(i,ox*wave,oy*wave,oz*wave);
       }
       pos.needsUpdate=true;
-      node.geometry.computeVertexNormals();
+      if(recomputeNorm)node.geometry.computeVertexNormals();
     }else if(node.geometry&&node.geometry.userData._origPos){
       const pos=node.geometry.attributes.position;
       pos.array.set(node.geometry.userData._origPos);
@@ -5517,18 +5691,21 @@ async function renderPdfPageCanvas(){
     await page.render({canvasContext:ctx,viewport:vp}).promise;
   }catch(e){}
 }
+let _pdfIo=null;
 async function renderPdfContinuousCanvases(){
   if(!cd||!cd.isPdf)return;
   const stack=$('noteReaderScroll');if(!stack)return;
   if(!pdfDocObj){const ok=await ensureNotePdfLoaded();if(!ok)return}
   const gen=++_pdfRenderGen;
+  if(_pdfIo){try{_pdfIo.disconnect()}catch(_){}_pdfIo=null}
   const zoom=Math.max(0.7,Math.min(3.0,+(S.rd.pdfZoom||1.5)));
   const dpr=Math.min(window.devicePixelRatio||1,2);
   const total=pdfDocObj.numPages||cd.n||1;
-  for(let p=1;p<=total;p++){
+  const renderOne=async p=>{
     if(gen!==_pdfRenderGen)return;
     const cv=$('pdfPageCanvas_'+p);
-    if(!cv)continue;
+    if(!cv||cv.dataset.renderedZoom===String(zoom))return;
+    cv.dataset.renderedZoom=String(zoom);
     try{
       const page=await pdfDocObj.getPage(p);
       if(gen!==_pdfRenderGen)return;
@@ -5540,7 +5717,32 @@ async function renderPdfContinuousCanvases(){
       const ctx=cv.getContext('2d');
       ctx.setTransform(1,0,0,1,0,0);
       await page.render({canvasContext:ctx,viewport:vp}).promise;
-    }catch(e){}
+    }catch(err){
+      delete cv.dataset.renderedZoom;
+      if(window.sfLogBgError)sfLogBgError('pdf-page',err);
+    }
+  };
+  const startP=Math.max(1,Math.min(total,(cd.pos||0)+1));
+  await renderOne(startP);
+  if(startP<total)renderOne(startP+1);
+  if(typeof IntersectionObserver==='function'){
+    _pdfIo=new IntersectionObserver(entries=>{
+      if(gen!==_pdfRenderGen)return;
+      entries.forEach(en=>{
+        if(!en.isIntersecting)return;
+        const p=+(en.target.dataset.pdfPage||0);
+        if(p>=1&&p<=total)renderOne(p);
+      });
+    },{root:stack,rootMargin:'600px 0px'});
+    for(let p=1;p<=total;p++){
+      const cv=$('pdfPageCanvas_'+p);
+      if(cv){cv.dataset.pdfPage=String(p);_pdfIo.observe(cv)}
+    }
+  }else{
+    for(let p=1;p<=total;p++){
+      if(gen!==_pdfRenderGen)return;
+      await renderOne(p);
+    }
   }
 }
 // ==================== KINDLE-INSPIRED ADAPTIVE READING PACE MODEL ====================
@@ -6134,7 +6336,7 @@ function renderReading(v){
 }
 ===== END js/05c-views-reader.js =====
 
-===== BEGIN js/05-views-journal-mind-read.js (25185B, sha256:fe4a82649780) =====
+===== BEGIN js/05-views-journal-mind-read.js (25187B, sha256:465b848dc587) =====
 // ==================== MAIN RENDER ROUTER (INPUT-SAFE) ====================
 let _lastRenderKey='';
 function render(preserveAll=false){
@@ -6164,7 +6366,7 @@ function render(preserveAll=false){
   const ae=document.activeElement;
   const shouldKeep=preserveAll||(_lastRenderKey===rKey&&isTyping()&&v.contains(ae));
   // Protect live real-time canvases, timers & Apple Pencil ink strokes from background innerHTML rebuilds
-  if(preserveAll&&((sec=='mind'&&sub=='eye'&&eyeRunning)||(sec=='mind'&&sub=='wordhunt'&&wh&&!wh.over&&wdrag)||(sec=='study'&&sub=='anat'&&t3&&t3.r)||(window.SFInk&&SFInk.isDrawing()))){
+  if(preserveAll&&((sec=='mind'&&sub=='eye'&&eyeRunning)||(sec=='mind'&&sub=='wordhunt'&&wh&&!wh.over&&wdrag)||(sec=='study'&&sub=='anat'&&t3&&t3.ren)||(window.SFInk&&SFInk.isDrawing()))){
     return;
   }
   let snap=[];
@@ -7038,7 +7240,7 @@ function renderTracking(v){
 }
 ===== END js/06a-views-study-tracking.js =====
 
-===== BEGIN js/06b-views-plan-settings.js (40904B, sha256:a41501ea1e81) =====
+===== BEGIN js/06b-views-plan-settings.js (30811B, sha256:643c1270ddd4) =====
 // ==================== RENDER: PLAN (COURSES & WEIGHTED GPA) ====================
 function renderPlan(v){
   const courses=(S.plan&&S.plan.courses)||[];
@@ -7425,165 +7627,35 @@ function renderSettings(v){
     </div>`;
   }else if(activeTab==='training'){
     const nn=window.SFNeuralNet&&SFNeuralNet.getSummary?SFNeuralNet.getSummary():null;
+    const rt=window.SFNeuralNet&&SFNeuralNet.getRuntimeStatus?SFNeuralNet.getRuntimeStatus():{active:true,label:'Active'};
     const gm=window.SFNoteEngine&&SFNoteEngine.ensureMatrix?SFNoteEngine.ensureMatrix():null;
     const wl=window.SFWorkload&&SFWorkload.stats?SFWorkload.stats():null;
-    const pPct=v=>Math.round(Math.max(0,Math.min(100,((Number(v)||0)+1)*50)));
-    const aPct=v=>Math.round(Math.max(0,Math.min(100,(Number(v)||0)*100)));
-    const secs=(window.SFNeuralNet&&SFNeuralNet.SECTIONS)||[];
-    const secLabels=(window.SFNeuralNet&&SFNeuralNet.SECTION_LABELS)||{};
-    const secNeurons=(window.SFNeuralNet&&SFNeuralNet.SECTION_NEURONS)||{};
-    const gmCh=(window.SFNeuralNet&&SFNeuralNet.GEN_CHANNELS)||[];
-    const gmLabels=(window.SFNeuralNet&&SFNeuralNet.GEN_LABELS)||{};
-    const topo=nn&&nn.layerSizes?nn.layerSizes.join('→'):'32→24→16→6→8';
-    const la=(nn&&nn.layerActivations)||{l0:0,l1:0,l2:0,l3:0,l4:0};
-    const hy=(nn&&nn.hyper)||{lr:0.028,l2:0.0004,momentum:0.9,ewcLambda:0.35,maxGradNorm:1.0,replayRatio:0.5,maxForgettingGap:0.08,genCoupling:0.65,autoTrain:true,autoUpgrade:true};
     const tm=(nn&&nn.telemetry)||{lossDelta:0,replayRatio:0,replaySize:0,forgettingGap:0,gradNorm:0,calibError:0,driftScore:0,rollbacks:0,staleDrops:0,upgradesApplied:0,queueSize:0};
     const P=(S.brain&&S.brain.policy)||{};
-    const affMap={};
-    ((nn&&nn.ranked)||[]).forEach(r=>{affMap[r.section]=Math.round((r.score||0)*100)});
+    const ledgerCount=Array.isArray(S.brain&&S.brain.decisionLedger)?S.brain.decisionLedger.length:0;
 
-    body=nn?`<div class="sf-narrow" style="max-width:1040px">
+    body=nn?`<div class="sf-narrow" style="max-width:780px">
       <div class="c sq-card">
-        <div class="pillbar" style="margin-bottom:8px;flex-wrap:wrap;gap:8px">
-          <h2 style="margin:0">Neural &amp; Generation Matrix Training</h2>
-          <div class="sf-actions-tight">
-            <button class="b sm${nn.enabled?' pri':''}" style="margin:0" data-a="nntog">${nn.enabled?'Active ✓':'Paused'}</button>
-            <button class="b sm" style="margin:0" data-a="nnconsolidate">Consolidate Now</button>
-            <button class="b sm pri" style="margin:0" data-a="nnepoch">Run 25-Step Epoch</button>
+        <div class="pillbar" style="margin-bottom:12px;flex-wrap:wrap;gap:8px">
+          <div style="display:flex;align-items:center;gap:8px">
+            <h2 style="margin:0">Training</h2>
+            <span class="badge ${rt.active?'ok':'warn'}">${esc(rt.label)}</span>
           </div>
+          <button class="b sm" style="margin:0" data-a="dljsonl">Export JSONL</button>
         </div>
         <div class="mgrid m4">
-          <div class="mbox"><b style="font-size:15px">v${nn.modelVer||0} (${nn.totalNeurons||88}n)</b><span>${esc(topo)}</span></div>
-          <div class="mbox"><b style="font-size:15px">${Math.round((nn.expectedRecall||0)*100)}% · ${nn.expectedLatencySec||6}s</b><span>Recall / Latency</span></div>
-          <div class="mbox"><b style="font-size:15px">${nn.lossEma} · Δ${tm.forgettingGap||0}</b><span>Loss / Forgetting</span></div>
-          <div class="mbox"><b style="font-size:15px">${tm.replaySize||0}/96</b><span>Replay · ${esc(wl?wl.label:'Std')}</span></div>
-        </div>
-        <div class="m" style="font-size:12px;margin-top:8px;display:flex;flex-wrap:wrap;gap:10px">
-          <span>Samples: <b>${nn.steps}</b></span>
-          <span>Grad Norm: <b>${tm.gradNorm||0}</b></span>
-          <span>Loss Δ: <b>${tm.lossDelta||0}</b></span>
-          <span>Replay: <b>${Math.round((tm.replayRatio||0)*100)}%</b></span>
-          <span>Calib Err: <b>${tm.calibError||0}</b></span>
-          <span>Drift: <b>${tm.driftScore||0}</b></span>
-          <span>Rollbacks: <b>${tm.rollbacks||0}</b></span>
-          <span>Stale Drops: <b>${tm.staleDrops||0}</b></span>
-          <span>Queue: <b>${tm.queueSize||0}</b></span>
+          <div class="mbox"><b style="font-size:15px">v${nn.modelVer||0}</b><span>Model · ${nn.steps} events</span></div>
+          <div class="mbox"><b style="font-size:15px">${Math.round((nn.expectedRecall||0)*100)}% · ${Number(nn.expectedLatencySec||6).toFixed(1)}s</b><span>Recall · Pace</span></div>
+          <div class="mbox"><b style="font-size:15px">${Number(nn.lossEma||0).toFixed(2)} · Δ${Number(tm.forgettingGap||0).toFixed(3)}</b><span>Loss · Drift</span></div>
+          <div class="mbox"><b style="font-size:15px">${tm.replaySize||0}/96</b><span>Replay · ${esc(wl?wl.label:'Auto')}</span></div>
         </div>
         <div style="margin-top:12px">
-          <div class="m" style="font-size:12px"><b>L0 · Section Neurons</b> (8×4 = 32) · ${(la.l0||0).toFixed(2)}</div>
-          <div class="bar" style="margin:3px 0 7px"><i style="width:${Math.min(100,aPct(la.l0))}%"></i></div>
-          <div class="m" style="font-size:12px"><b>L1 · Feature Cortex</b> (24 tanh) · ${(la.l1||0).toFixed(2)}</div>
-          <div class="bar" style="margin:3px 0 7px"><i style="width:${Math.min(100,aPct(la.l1))}%"></i></div>
-          <div class="m" style="font-size:12px"><b>L2 · Cross-Section Synthesis</b> (16 LeakyReLU) · ${(la.l2||0).toFixed(2)}</div>
-          <div class="bar" style="margin:3px 0 7px"><i style="width:${Math.min(100,aPct(la.l2))}%"></i></div>
-          <div class="m" style="font-size:12px"><b>L3 · Generation Matrix Gate</b> (6 channels) · ${(la.l3||0).toFixed(2)}</div>
-          <div class="bar" style="margin:3px 0 7px"><i style="width:${Math.min(100,aPct(la.l3))}%"></i></div>
-          <div class="m" style="font-size:12px"><b>L4 · 3 Task Heads</b> (8 softmax · Recall · Latency · Top: ${esc(nn.topLabel)}) · ${(la.l4||0).toFixed(2)}</div>
-          <div class="bar" style="margin:3px 0 0"><i style="width:${Math.min(100,aPct((nn.ranked&&nn.ranked[0]&&nn.ranked[0].score)||0))}%"></i></div>
+          <div class="row" style="padding:7px 0"><div class="row-body"><b>Focus &amp; Rhythm</b><div class="m">Top: ${esc(nn.topLabel)} · Peak: ${esc(nn.peakWindow)} · Focus: ${nn.recommendedFocusMin}m · Spacing: ${Number(P.spacingMod??1.0).toFixed(2)}x</div></div></div>
+          <div class="row" style="padding:7px 0"><div class="row-body"><b>Background Card Synthesis</b><div class="m">${gm?gm.samples||0:0} cards observed · Cloze ${Math.round(((gm&&gm.clozeRatio)||0.25)*100)}% · Avg ${Math.round((gm&&gm.avgFrontWords)||11)}w / ${Math.round((gm&&gm.avgBackWords)||14)}w</div></div></div>
+          <div class="row" style="padding:7px 0"><div class="row-body"><b>Decision &amp; Search Ledger</b><div class="m">${ledgerCount} logged runs · Calib Err ${Number(tm.calibError||0).toFixed(3)} · Rollbacks ${tm.rollbacks||0}</div></div></div>
         </div>
       </div>
-
-      <div class="c sq-card">
-        <div class="pillbar" style="margin-bottom:8px">
-          <h2 style="margin:0">Section Neurons (8 × 4 = 32)</h2>
-          <span class="m">Peak: ${esc(nn.peakWindow)} · Focus: ${nn.recommendedFocusMin}m</span>
-        </div>
-        <div class="grid-2 sf-gap-8">
-          ${secs.map(sec=>{
-            const vals=(nn.sectionActivations&&nn.sectionActivations[sec])||[0,0,0,0];
-            const names=secNeurons[sec]||['N1','N2','N3','N4'];
-            const gain=(nn.sectionGains&&nn.sectionGains[sec])||1.0;
-            return `<div class="sq-tile">
-              <div class="pillbar" style="margin-bottom:6px">
-                <div><b>${esc(secLabels[sec]||sec)}</b> <span class="m">· ${affMap[sec]||0}%</span></div>
-                <div class="sf-actions-tight">
-                  <input type="number" step="0.1" min="0.2" max="2.5" data-nngain="${esc(sec)}" value="${gain}" aria-label="${esc(sec)} gain" style="width:66px;min-height:28px;padding:3px 6px;margin:0;font-size:12px">
-                  <button class="b sm" style="margin:0;min-height:28px;padding:2px 8px;font-size:12px" data-a="nntrainsec" data-sec="${esc(sec)}">+ Reinforce</button>
-                </div>
-              </div>
-              ${vals.map((v,i)=>`<div style="margin-bottom:4px">
-                <div class="m" style="font-size:11px;display:flex;justify-content:space-between"><span>${esc(names[i])}</span><span>${Math.round(v*100)}%</span></div>
-                <div class="bar" style="margin:2px 0 0;height:5px"><i style="width:${Math.min(100,Math.max(0,Math.round(v*100)))}%"></i></div>
-              </div>`).join('')}
-            </div>`;
-          }).join('')}
-        </div>
-      </div>
-
-      <div class="grid-2 sf-gap-8">
-        <div class="c sq-card">
-          <div class="pillbar" style="margin-bottom:8px">
-            <h2 style="margin:0">Generation Matrix (L3 Gate)</h2>
-            <span class="m">${gm?gm.samples||0:0} samples</span>
-          </div>
-          ${gmCh.map(ch=>{
-            const base=gm&&gm.angleWeights&&gm.angleWeights[ch]!=null?gm.angleWeights[ch]:1.0;
-            const bn=nn.genBottleneck&&nn.genBottleneck[ch];
-            const eff=bn?(base*bn.multiplier).toFixed(2):base.toFixed(2);
-            return `<div style="margin-bottom:8px">
-              <div class="m" style="font-size:12px;display:flex;justify-content:space-between"><b>${esc(gmLabels[ch]||ch)}</b><span>Base ${Number(base).toFixed(2)} → Eff ${eff}</span></div>
-              <input type="number" step="0.05" min="0.4" max="2.0" id="gm_${esc(ch)}" value="${Number(base).toFixed(2)}" style="margin:3px 0 0;min-height:32px">
-            </div>`;
-          }).join('')}
-          <div class="grid-2 sf-gap-6" style="margin-top:8px">
-            <label class="m"><b>Cloze Ratio (%)</b><input id="gmCloze" type="number" min="5" max="85" value="${Math.round(((gm&&gm.clozeRatio)||0.25)*100)}"></label>
-            <label class="m"><b>Alignment</b><select id="gmAlign"><option value="center"${(!gm||gm.preferredAlign!=='left')?' selected':''}>Center</option><option value="left"${(gm&&gm.preferredAlign==='left')?' selected':''}>Left</option></select></label>
-            <label class="m"><b>Target Front Words</b><input id="gmFrontW" type="number" min="3" max="40" value="${(gm&&gm.avgFrontWords)||11}"></label>
-            <label class="m"><b>Target Back Words</b><input id="gmBackW" type="number" min="3" max="50" value="${(gm&&gm.avgBackWords)||14}"></label>
-          </div>
-          <div class="sf-actions" style="margin-top:8px">
-            <button class="b pri sm" data-a="gmsave">Save Matrix</button>
-            <button class="b sm" data-a="gmreset">Reset Matrix</button>
-          </div>
-        </div>
-
-        <div class="c sq-card">
-          <h2>Anti-Forgetting &amp; Hyperparameters</h2>
-          <div class="grid-2 sf-gap-6">
-            <label class="m"><b>Learning Rate</b><input id="nnLr" type="number" step="0.002" min="0.002" max="0.12" value="${hy.lr}"></label>
-            <label class="m"><b>L2 Decay</b><input id="nnL2" type="number" step="0.0001" min="0" max="0.01" value="${hy.l2}"></label>
-            <label class="m"><b>Adam Beta1</b><input id="nnMom" type="number" step="0.05" min="0" max="0.95" value="${hy.momentum}"></label>
-            <label class="m"><b>Matrix Coupling</b><input id="nnCouple" type="number" step="0.05" min="0" max="1" value="${hy.genCoupling}"></label>
-            <label class="m"><b>EWC Anchor λ</b><input id="nnEwc" type="number" step="0.05" min="0" max="5" value="${hy.ewcLambda}"></label>
-            <label class="m"><b>Max Grad Norm</b><input id="nnClip" type="number" step="0.1" min="0.1" max="5" value="${hy.maxGradNorm}"></label>
-            <label class="m"><b>Replay Ratio</b><input id="nnReplay" type="number" step="0.05" min="0" max="0.9" value="${hy.replayRatio}"></label>
-            <label class="m"><b>Max Forget Gap</b><input id="nnForget" type="number" step="0.01" min="0.01" max="0.5" value="${hy.maxForgettingGap}"></label>
-          </div>
-          <label class="m" style="display:flex;align-items:center;gap:8px;margin:8px 0;cursor:pointer">
-            <input type="checkbox" id="nnAuto"${hy.autoTrain!==false?' checked':''}>
-            <span>Auto-train in background</span>
-          </label>
-          <div style="margin-top:8px">
-            <label class="m"><b>Verbal ↔ Visual (${pPct(nn.persona.visualVsVerbal)}%)</b><input id="nnPVis" type="range" min="-1" max="1" step="0.05" value="${nn.persona.visualVsVerbal}"></label>
-            <label class="m"><b>Sprint ↔ Deep (${pPct(nn.persona.deepVsSprint)}%)</b><input id="nnPDeep" type="range" min="-1" max="1" step="0.05" value="${nn.persona.deepVsSprint}"></label>
-            <label class="m"><b>Reflective ↔ Active (${pPct(nn.persona.activeVsReflective)}%)</b><input id="nnPAct" type="range" min="-1" max="1" step="0.05" value="${nn.persona.activeVsReflective}"></label>
-            <label class="m"><b>Challenge Appetite (${pPct(nn.persona.challengeAppetite)}%)</b><input id="nnPChal" type="range" min="-1" max="1" step="0.05" value="${nn.persona.challengeAppetite}"></label>
-          </div>
-          <div class="sf-actions" style="margin-top:10px">
-            <button class="b pri sm" data-a="nnsavecfg">Save Training Config</button>
-          </div>
-          ${wl?`<div class="m" style="font-size:12px;margin-top:10px">Workload: ${wl.cores} cores · Budget ${wl.frameBudgetMs}ms · Flush ${wl.busFlushMs}ms (${wl.busCoalesceScale||1}x) · Worker ${wl.heavyWorkerRuns} · Cache ${wl.cacheHitPct}%</div>`:''}
-        </div>
-      </div>
-
-      <div class="c sq-card">
-        <div class="pillbar" style="margin-bottom:8px;flex-wrap:wrap;gap:8px">
-          <h2 style="margin:0">Bounded Self-Upgrade &amp; App Wiring</h2>
-          <div class="sf-actions-tight">
-            <button class="b sm${hy.autoUpgrade!==false?' pri':''}" style="margin:0" data-a="nnautotog">${hy.autoUpgrade!==false?'Auto-Upgrade ✓':'Manual'}</button>
-            <button class="b sm pri" style="margin:0" data-a="nnupgrade">Run Upgrade Check</button>
-            <button class="b sm" style="margin:0" data-a="nnrollback"${nn.canRollbackUpgrade?'':' disabled'}>Rollback Last</button>
-          </div>
-        </div>
-        <div class="mgrid m4">
-          <div class="mbox"><b style="font-size:15px">${P.spacingMod??1.0}x</b><span>Spacing (0.78–1.32)</span></div>
-          <div class="mbox"><b style="font-size:15px">${P.defaultFocusMin??25}m</b><span>Focus (15–55m)</span></div>
-          <div class="mbox"><b style="font-size:15px">${P.dailyProblemGoal??3}/d</b><span>Problems (2–10)</span></div>
-          <div class="mbox"><b style="font-size:15px">${P.eyeSpeed??1.0}x</b><span>Eye Speed (0.7–1.8)</span></div>
-        </div>
-        ${(nn.upgradeLog||[]).length?`<div style="margin-top:10px">${nn.upgradeLog.map(u=>`<div class="row" style="padding:4px 0"><div class="row-body" style="font-size:12px"><b>v${u.ver}</b> · ${esc((u.changes||[]).join(', '))}</div></div>`).join('')}</div>`:`<div class="m" style="margin-top:8px;font-size:12px">No wiring upgrades applied yet.</div>`}
-      </div>
-    </div>`:'<div class="c m">Neural training engine unavailable.</div>';
+    </div>`:'<div class="c m">Training engine unavailable.</div>';
   }else{
     body=`<div class="grid-2">
       <div class="c">
@@ -8648,50 +8720,152 @@ function renderLibraryView(v){
 }
 ===== END js/06f-views-test-library.js =====
 
-===== BEGIN js/07-home-hub.js (12284B, sha256:5e27078fed8b) =====
-// ==================== HOME HUB: WORD OF THE DAY & LITERATURE RECOMMENDATIONS ====================
+===== BEGIN js/07-home-hub.js (24513B, sha256:99f5b0f12e81) =====
+// ==================== HOME HUB: WORD OF THE DAY, LITERATURE & CALIBRATED DECISION MATRIX ====================
 // Clean editorial launch view — zero Study/Flashcard/Exam widgets on launch.
 let matrixLaneFilter = 'all';
 let matrixAddOpen = false;
+let matrixWhatIfOpen = false;
+let matrixPreviewWeights = null;
+let matrixSearchOpen = false;
+let matrixSearchQuery = '';
+let matrixSearchOptionId = '';
+let matrixSearchOptionTitle = '';
+let matrixSearchResult = null;
 
 function hubTabsHTML() {
   const dateLabel = new Date().toLocaleDateString((S.uiLang === 'fr' ? 'fr-CA' : 'en-US'), {
     weekday: 'long', month: 'long', day: 'numeric'
   });
-  return `<div class="hub-tabs-bar">
-    <h2 class="hub-date-title">${esc(dateLabel)}</h2>
-    <span class="m">${esc(logicalDay())}</span>
+  const isMatrix = (typeof sec !== 'undefined' && sec === 'plan' && typeof sub !== 'undefined' && sub === 'matrix');
+  return `<div class="hub-tabs-bar" style="flex-wrap:wrap;gap:8px">
+    <div style="display:flex;align-items:baseline;gap:10px;min-width:0">
+      <h2 class="hub-date-title">${esc(dateLabel)}</h2>
+      <span class="m">${esc(logicalDay())}</span>
+    </div>
+    <div class="sf-actions-tight">
+      <button class="b sm${!isMatrix ? ' pri' : ''}" style="margin:0" data-a="navgo" data-g="plan" data-s="cal">${esc(tr('today'))}</button>
+      <button class="b sm${isMatrix ? ' pri' : ''}" style="margin:0" data-a="navgo" data-g="plan" data-s="matrix">${esc(tr('matrix'))}</button>
+    </div>
   </div>`;
 }
 
+function renderMatrixBadges(item) {
+  const pills = [];
+  if (item.scoreDelta) {
+    const cls = item.scoreDelta > 0 ? 'ok' : 'warn';
+    pills.push(`<span class="dm-pill ${cls}">Δ${item.scoreDelta > 0 ? '+' : ''}${item.scoreDelta}</span>`);
+  }
+  if (item.rankShift) {
+    pills.push(`<span class="dm-pill info">${item.rankShift > 0 ? '↑' + item.rankShift : '↓' + Math.abs(item.rankShift)}</span>`);
+  }
+  const confCls = item.confidence === 'High' ? 'ok' : item.confidence === 'Low' ? 'warn' : 'info';
+  pills.push(`<span class="dm-pill ${confCls}">${esc(item.confidence || 'Med')}</span>`);
+  pills.push(`<span class="dm-pill">${item.calibratedEffortMin || item.estEffortMin || 15}m${item.effortMult > 1.05 ? ` (${item.effortMult}x)` : ''}</span>`);
+  if (item.bottleneck && item.bottleneck !== 'clear') {
+    pills.push(`<span class="dm-pill warn">${esc(item.bottleneck)}</span>`);
+  }
+  if (item.gatingTag) {
+    pills.push(`<span class="dm-pill ${item.gatingPct < 0 ? 'warn' : 'ok'}">${esc(item.gatingTag)}</span>`);
+  }
+  if (item.dominated) {
+    pills.push(`<span class="dm-pill err" title="Strictly dominated by ${esc(item.dominatedBy || 'another option')}">Dominated</span>`);
+  }
+  if (item.hasEvidence) {
+    pills.push(`<span class="dm-pill ok">Ev ${Math.round((item.evidenceCoverage || 0) * 100)}%</span>`);
+  }
+  return pills.join('');
+}
+
 function renderMatrixCardItem(item, quadKey) {
+  const scoreTxt = item.manualOverride
+    ? `Raw ${item.rawScore}`
+    : `Adj ${item.adjScore} · Raw ${item.rawScore}`;
   if (item.auto) {
-    return `<div class="dm-item dm-auto">
+    return `<div class="dm-item dm-auto${item.dominated ? ' is-dominated' : ''}">
       <div class="dm-item-main">
-        <div class="dm-item-meta"><span class="m">${esc(item.source)}</span></div>
+        <div class="dm-item-meta">
+          <span class="m">${esc(item.source)}</span>
+          <span class="m"><b>${scoreTxt}</b></span>
+        </div>
         <div class="dm-item-title">${esc(item.title)}</div>
         ${item.detail ? `<div class="m">${esc(item.detail)}</div>` : ''}
+        <div class="dm-pill-row">${renderMatrixBadges(item)}</div>
       </div>
-      <button class="b sm pri" data-dm="exec" data-q="${quadKey}" data-id="${esc(item.id)}">${esc(item.cta || 'Open')}</button>
+      <div class="sf-actions-tight" style="flex-shrink:0">
+        <button class="b sm" style="margin:0" data-dm="research" data-q="${quadKey}" data-id="${esc(item.id)}" data-title="${esc(item.title)}">Evidence</button>
+        <button class="b sm pri" style="margin:0" data-dm="exec" data-q="${quadKey}" data-id="${esc(item.id)}">${esc(item.cta || 'Open')}</button>
+      </div>
     </div>`;
   }
-  return `<div class="dm-item${item.done ? ' is-done' : ''}">
+  return `<div class="dm-item${item.done ? ' is-done' : ''}${item.dominated ? ' is-dominated' : ''}">
     <label class="dm-check">
       <input type="checkbox" data-dm-toggle="${esc(item.id)}"${item.done ? ' checked' : ''}>
       <span class="dm-item-main">
-        <span class="dm-item-title">${esc(item.title)}</span>
+        <span class="dm-item-title">${esc(item.title)} <span class="m" style="font-size:12px;font-weight:600">${scoreTxt}</span></span>
         ${item.detail ? `<span class="m dm-item-sub">${esc(item.detail)}</span>` : ''}
+        <span class="dm-pill-row">${renderMatrixBadges(item)}</span>
       </span>
     </label>
     <div class="dm-item-tools">
-      <span class="m">${esc(item.source)}</span>
+      <button class="b sm" data-dm="research" data-q="${quadKey}" data-id="${esc(item.id)}" data-title="${esc(item.title)}">Evidence</button>
       <button class="b sm" data-dm="del" data-id="${esc(item.id)}" aria-label="Remove">✕</button>
     </div>
   </div>`;
 }
 
+function renderMatrixSearchPanel() {
+  if (!matrixSearchOpen) return '';
+  const r = matrixSearchResult;
+  const colHtml = (title, list, cls) => `<div class="sq-tile">
+    <div class="m" style="margin-bottom:6px"><b class="${cls}">${esc(title)} (${list.length})</b></div>
+    ${list.length ? list.map(h => `<div style="margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid var(--bd)">
+      <div style="font-size:13px;font-weight:600;line-height:1.3">${esc(h.title)}</div>
+      <div class="m" style="font-size:12px;margin:2px 0">${esc(h.snippet || '')}</div>
+      <div class="dm-pill-row">
+        <span class="dm-pill">${esc(h.sourceType || 'Local')}</span>
+        ${h.ageLabel ? `<span class="dm-pill${h.isStale ? ' warn' : ''}">${esc(h.ageLabel)}</span>` : ''}
+        ${(h.gapMatch || []).map(g => `<span class="dm-pill info">${esc(g)}</span>`).join('')}
+        ${h.conflictFlag ? `<span class="dm-pill err">${esc(h.conflictDetail || 'Conflict')}</span>` : ''}
+      </div>
+    </div>`).join('') : '<div class="m" style="font-size:12px">None flagged.</div>'}
+  </div>`;
+  return `<div class="c sq-card" style="margin-bottom:14px">
+    <div class="pillbar" style="margin-bottom:8px;flex-wrap:wrap;gap:8px">
+      <div>
+        <h3 style="margin:0">Decision Search${matrixSearchOptionTitle ? ` · ${esc(matrixSearchOptionTitle)}` : ''}</h3>
+      </div>
+      <button class="b sm" style="margin:0" data-dm="closesearch">${esc(tr('close'))}</button>
+    </div>
+    <div class="sf-inline-pair" style="margin-bottom:10px">
+      <input id="dmSearchIn" placeholder="Topic, deck, or decision…" value="${esc(matrixSearchQuery)}" style="margin:0">
+      <button class="b pri sm" style="margin:0" data-dm="runsearch">Search</button>
+    </div>
+    ${r ? `<div style="margin-bottom:10px">
+      <div class="dm-pill-row">
+        <span class="dm-pill info">${esc(r.expansion.intentTag)}</span>
+        <span class="dm-pill ok">Coverage ${Math.round((r.evidenceCoverage || 0) * 100)}%</span>
+        <span class="dm-pill${r.conflictsCount ? ' err' : ' ok'}">${r.conflictsCount} conflict${r.conflictsCount === 1 ? '' : 's'}</span>
+        ${(r.expansion.failureTagsUsed || []).map(t => `<span class="dm-pill warn">gap: ${esc(t)}</span>`).join('')}
+      </div>
+      <div class="m" style="font-size:12px;margin-top:4px">${esc(r.expansion.expandedQuery)}</div>
+    </div>
+    <div class="grid-3 sf-gap-8">
+      ${colHtml('Pros', r.pros || [], 'dm-col-ok')}
+      ${colHtml('Cons / Failure Modes', r.cons || [], 'dm-col-warn')}
+      ${colHtml('Unknowns', r.unknowns || [], 'dm-col-err')}
+    </div>
+    <div class="sf-actions-tight" style="margin-top:10px">
+      ${matrixSearchOptionId ? `<button class="b pri sm" style="margin:0" data-dm="attachev">Attach Evidence</button>` : ''}
+      <button class="b sm" style="margin:0" data-dm="spawncontrast">+ Contrast Card</button>
+    </div>` : ''}
+  </div>`;
+}
+
 function renderDecisionMatrixView(v) {
-  const { signals, quads } = SFBrain.getMatrix();
+  const { signals, quads, criteria, stateContext, rankFlips } = SFBrain.getMatrix({ previewWeights: matrixPreviewWeights });
+  const mc = SFBrain.ensureMatrixCriteria();
+  const activeW = matrixPreviewWeights || mc.manual;
   const defs = [
     ['do', 'Do Now', 'Urgent · Important'],
     ['schedule', 'Schedule', 'Important · Plan'],
@@ -8699,22 +8873,45 @@ function renderDecisionMatrixView(v) {
     ['reflect', 'Reflect / Later', 'Steady · Low Rush']
   ];
   const filterItem = it => {
+    it.manualOverride = !!mc.manualOverride;
     if (matrixLaneFilter === 'all') return true;
     if (matrixLaneFilter === 'auto') return !!it.auto;
     return !it.auto && it.lane === matrixLaneFilter;
   };
+  const pct = x => Math.round((Number(x) || 0) * 100);
+  const cRow = (k, lbl) => {
+    const div = criteria && criteria.divergence ? criteria.divergence[k] : 0;
+    return `<span class="dm-pill">${lbl} <b>${pct(criteria.blended[k])}%</b> <span class="m">(M ${pct(criteria.manual[k])} · E ${pct(criteria.empirical[k])}${Math.abs(div) >= 4 ? ` · ${div > 0 ? '+' : ''}${div}` : ''})</span></span>`;
+  };
   v.innerHTML = hubTabsHTML() + `
     <div class="c dm-hero">
-      <div class="pillbar">
+      <div class="pillbar" style="flex-wrap:wrap;gap:8px">
         <div>
-          <h2>Decision Matrix</h2>
-          <div class="m">${signals.dueCardsCount} due · ${signals.weakWords.length} weak words · ${(signals.pinnedDue || []).length} pinned reminder${(signals.pinnedDue || []).length === 1 ? '' : 's'}</div>
+          <h2 style="margin:0">Decision Matrix</h2>
+          <div class="m">${signals.dueCardsCount} due · ${signals.weakWords.length} weak words · Fatigue ${Math.round(((stateContext && stateContext.fatigueIndex) || 0) * 100)}%</div>
         </div>
-        <div class="sf-actions-tight">
-          <button class="b sm pri" data-dm="toggleadd">${matrixAddOpen ? 'Close' : '+ Add Task'}</button>
-          <button class="b sm" data-a="runsynth"${SFBrain.isBusy() ? ' disabled' : ''}>${SFBrain.isBusy() ? 'Syncing…' : 'Refresh Brief'}</button>
+        <div class="sf-actions-tight" style="flex-wrap:wrap">
+          <button class="b sm${mc.manualOverride ? ' pri' : ''}" style="margin:0" data-dm="override">${mc.manualOverride ? 'Manual Override ✓' : 'Manual Override'}</button>
+          <button class="b sm${matrixWhatIfOpen ? ' pri' : ''}" style="margin:0" data-dm="whatif">What-If</button>
+          <button class="b sm${matrixSearchOpen ? ' pri' : ''}" style="margin:0" data-dm="opensearch">Search</button>
+          <button class="b sm pri" style="margin:0" data-dm="toggleadd">${matrixAddOpen ? 'Close' : '+ Add Task'}</button>
+          <button class="b sm" style="margin:0" data-a="runsynth"${SFBrain.isBusy() ? ' disabled' : ''}>${SFBrain.isBusy() ? 'Syncing…' : 'Refresh'}</button>
         </div>
       </div>
+      ${criteria ? `<div class="dm-pill-row" style="margin-top:10px">${cRow('impact','Impact')}${cRow('urgency','Urgency')}${cRow('effort','Effort')}${cRow('risk','Risk')}</div>` : ''}
+      ${matrixWhatIfOpen ? `<div class="sq-tile" style="margin-top:10px">
+        <div class="grid-2 sf-gap-8">
+          ${[['impact','Impact'],['urgency','Urgency'],['effort','Effort'],['risk','Risk']].map(([k, lbl]) => `
+            <label class="m"><b>${lbl}: ${Math.round((activeW[k] || 0.25) * 100)}%</b>
+              <input type="range" min="5" max="70" step="1" data-dm-slider="${k}" value="${Math.round((activeW[k] || 0.25) * 100)}">
+            </label>`).join('')}
+        </div>
+        <div class="sf-actions-tight" style="margin-top:8px">
+          <span class="m">${rankFlips ? `${rankFlips} rank flip${rankFlips === 1 ? '' : 's'} previewed` : 'Drag sliders to preview rank flips'}</span>
+          <button class="b pri sm" style="margin:0" data-dm="commitw">Commit Weights</button>
+          <button class="b sm" style="margin:0" data-dm="resetw">Reset</button>
+        </div>
+      </div>` : ''}
       ${matrixAddOpen ? `<div class="dm-add-form">
         <input id="dmTitle" placeholder="Task or focus item…">
         <select id="dmQuad">
@@ -8730,6 +8927,7 @@ function renderDecisionMatrixView(v) {
         <button class="b pri sm" data-dm="add">Add</button>
       </div>` : ''}
     </div>
+    ${renderMatrixSearchPanel()}
     <div class="matrix-board">
       ${defs.map(([key, title, subLbl]) => {
         const items = quads[key].filter(filterItem);
@@ -8863,8 +9061,82 @@ document.addEventListener('click', e => {
   if (act === 'top') SFBrain.executeAction(SFBrain.topAction().action);
   else if (act === 'exec') {
     const qk = t.dataset.q, id = t.dataset.id;
-    const item = (SFBrain.getMatrix().quads[qk] || []).find(x => x.id === id);
+    const mat = SFBrain.getMatrix();
+    const allItems = ['do', 'schedule', 'quick', 'reflect'].flatMap(k => mat.quads[k] || []);
+    const item = (mat.quads[qk] || []).find(x => x.id === id);
+    SFBrain.snapshotMatrixScores(allItems);
+    if (item && window.SFBehavior && SFBehavior.recordDecisionRun) {
+      SFBehavior.recordDecisionRun({
+        optionId: item.id,
+        criteriaWeights: mat.criteria ? mat.criteria.blended : null,
+        estEffortMin: item.calibratedEffortMin || item.estEffortMin || 15,
+        confidence: item.confidence || 'Med',
+        blockers: item.blockers || [],
+        predictedScore: (item.activeScore || 50) / 100,
+        section: item.section || 'study',
+        topic: item.title
+      });
+    }
     if (item && item.action) SFBrain.executeAction(item.action);
+  } else if (act === 'override') {
+    const on = SFBrain.toggleManualOverride();
+    toast(on ? 'Manual Override active (raw scores)' : 'Network-adjusted scoring active');
+    render();
+  } else if (act === 'whatif') {
+    matrixWhatIfOpen = !matrixWhatIfOpen;
+    if (matrixWhatIfOpen && !matrixPreviewWeights) matrixPreviewWeights = Object.assign({}, SFBrain.ensureMatrixCriteria().manual);
+    render();
+  } else if (act === 'commitw') {
+    if (matrixPreviewWeights) SFBrain.setManualWeights(matrixPreviewWeights);
+    matrixPreviewWeights = null;
+    matrixWhatIfOpen = false;
+    toast('Weights committed');
+    render();
+  } else if (act === 'resetw') {
+    matrixPreviewWeights = null;
+    toast('Preview reset');
+    render();
+  } else if (act === 'opensearch') {
+    matrixSearchOpen = !matrixSearchOpen;
+    if (matrixSearchOpen && !matrixSearchOptionId) {
+      matrixSearchOptionTitle = '';
+      if (!matrixSearchResult && window.SFResearch && SFResearch.runDecisionSearch) {
+        matrixSearchResult = SFResearch.runDecisionSearch(matrixSearchQuery || 'study recall');
+      }
+    }
+    render();
+  } else if (act === 'closesearch') {
+    matrixSearchOpen = false; render();
+  } else if (act === 'research') {
+    matrixSearchOptionId = t.dataset.id || '';
+    matrixSearchOptionTitle = t.dataset.title || '';
+    matrixSearchQuery = matrixSearchOptionTitle;
+    matrixSearchOpen = true;
+    if (window.SFResearch && SFResearch.runDecisionSearch) {
+      matrixSearchResult = SFResearch.runDecisionSearch(matrixSearchQuery, { optionId: matrixSearchOptionId, topic: matrixSearchOptionTitle });
+    }
+    render();
+  } else if (act === 'runsearch') {
+    matrixSearchQuery = val('dmSearchIn').trim();
+    if (window.SFResearch && SFResearch.runDecisionSearch) {
+      matrixSearchResult = SFResearch.runDecisionSearch(matrixSearchQuery, { optionId: matrixSearchOptionId, topic: matrixSearchOptionTitle || matrixSearchQuery });
+    }
+    render();
+  } else if (act === 'attachev') {
+    if (matrixSearchOptionId && matrixSearchResult && SFBrain.attachSearchEvidence) {
+      SFBrain.attachSearchEvidence(matrixSearchOptionId, matrixSearchResult);
+      toast('Evidence attached to matrix option');
+      render();
+    }
+  } else if (act === 'spawncontrast') {
+    if (matrixSearchResult && window.SFNoteEngine && SFNoteEngine.queueMinimalPairCard) {
+      const src = (matrixSearchResult.cons && matrixSearchResult.cons[0]) || (matrixSearchResult.hits && matrixSearchResult.hits[0]);
+      const card = SFNoteEngine.queueMinimalPairCard(
+        { id: 'dm_' + (matrixSearchOptionId || 'search'), front: (src && src.title) || matrixSearchQuery, back: (src && src.snippet) || 'Verify rule and boundary conditions.', course: 'Decision Matrix', unit: 'Synthesis' },
+        { inversions: matrixSearchResult.conflictsCount ? ['source conflict'] : ['increase vs. decrease'] }
+      );
+      toast(card ? 'Contrast card added' : 'Contrast card already exists');
+    }
   } else if (act === 'lane') {
     matrixLaneFilter = t.dataset.v; render();
   } else if (act === 'toggleadd') {
@@ -8878,6 +9150,16 @@ document.addEventListener('click', e => {
     SFBrain.removeGoal(t.dataset.id); render();
   }
 });
+document.addEventListener('input', e => {
+  const sl = e.target && e.target.dataset && e.target.dataset.dmSlider;
+  if (sl) {
+    if (!matrixPreviewWeights) matrixPreviewWeights = Object.assign({}, SFBrain.ensureMatrixCriteria().manual);
+    matrixPreviewWeights[sl] = Math.max(0.05, (+e.target.value || 25) / 100);
+    render(true);
+  } else if (e.target && e.target.id === 'dmSearchIn') {
+    matrixSearchQuery = e.target.value;
+  }
+}, { passive: true });
 document.addEventListener('change', e => {
   if (e.target.dataset.dmToggle) {
     SFBrain.toggleGoal(e.target.dataset.dmToggle); render();
@@ -8885,7 +9167,7 @@ document.addEventListener('change', e => {
 });
 ===== END js/07-home-hub.js =====
 
-===== BEGIN js/08a-events.js (122510B, sha256:e96e0c3db9fe) =====
+===== BEGIN js/08a-events.js (123206B, sha256:02a32242abcd) =====
 // ==================== GLOBAL EVENT DELEGATION (ACTION MAP) ====================
 $('menuToggle').addEventListener('click',()=>{drawerOpen=!drawerOpen;renderDrawer()});
 $('drawerBg').addEventListener('click',()=>{drawerOpen=false;renderDrawer()});
@@ -9456,7 +9738,8 @@ const ACTIONS={
     const txt=(selNow||rawPage||'').trim();
     if(!txt){toast('No readable text on this page');return}
     rSpk=true;render();
-    speakText(txt,null,()=>{rSpk=false;render()});
+    const langHint=selNow?detectLang(selNow):(cd._lang||(cd._lang=detectLang(rawPage.slice(0,320))));
+    speakText(txt,langHint,()=>{rSpk=false;render()});
   },
   rhl:()=>{
     if(!cd)return;
@@ -10020,6 +10303,15 @@ const ACTIONS={
   runsynth:()=>{if(window._sfRunSynth)window._sfRunSynth()},
   testen:()=>speakText('Accurate vital signs give clinicians an early picture of patient stability.','en'),
   testfr:()=>speakText('La prise des signes vitaux permet d’évaluer rapidement l’état général du patient.','fr'),
+  dljsonl:()=>{
+    if(!window.SFBehavior||!SFBehavior.exportTrainingJSONL){toast('JSONL exporter unavailable');return}
+    const res=SFBehavior.exportTrainingJSONL();
+    window._lastJsonlExport={lines:res.count,bytes:res.jsonl.length,countsByKind:res.countsByKind};
+    const b=new Blob([res.jsonl+'\n'],{type:'application/x-ndjson'}),u=URL.createObjectURL(b),l=document.createElement('a');
+    l.href=u;l.download='studyforge-training.jsonl';l.click();
+    setTimeout(()=>URL.revokeObjectURL(u),1e3);
+    toast(`Exported ${res.count} JSONL training record${res.count===1?'':'s'}`);
+  },
   dlb:()=>{const b=new Blob([JSON.stringify(S)],{type:'application/json'}),u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download='studyforge-backup.json';l.click();setTimeout(()=>URL.revokeObjectURL(u),1e3)},
   dlenc:async()=>{const pw=val('encPass');if(!pw){if($('bkMsg'))$('bkMsg').innerHTML='<div class="notice err">Enter a password first.</div>';return}const enc=await encryptBackup(JSON.stringify(S),pw);const b=new Blob([enc],{type:'application/json'}),u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download='studyforge-backup.sfenc';l.click();setTimeout(()=>URL.revokeObjectURL(u),1e3);if($('bkMsg'))$('bkMsg').innerHTML='<div class="notice ok">Encrypted backup downloaded.</div>'},
   macbackup:()=>{if(window.SFDesktopBackup)window.SFDesktopBackup(true)},
@@ -10842,7 +11134,7 @@ document.addEventListener('scroll',e=>{
 },{passive:true,capture:true});
 ===== END js/08a-events.js =====
 
-===== BEGIN js/08b-sync-boot.js (26884B, sha256:74d006aa19d4) =====
+===== BEGIN js/08b-sync-boot.js (27780B, sha256:f4de20821af8) =====
 // ==================== HUB HELPERS, CLOUD SYNC, DESKTOP BACKUP & BOOT ====================
 (()=>{
 const h=()=>S.hub=Object.assign({roll:4,wotd:{},st:{},defs:{},pass:{},last:''},S.hub||{});
@@ -11032,6 +11324,14 @@ function merge(a,b){
   }
   m.brain.proposals=U(m.brain.proposals,o.brain&&o.brain.proposals);
   m.brain.appliedEvo=U(m.brain.appliedEvo,o.brain&&o.brain.appliedEvo);
+  m.brain.decisionLedger=U(m.brain.decisionLedger,o.brain&&o.brain.decisionLedger).slice(-500);
+  if(o.brain&&o.brain.searchPriors&&m.brain.searchPriors){
+    Object.keys(o.brain.searchPriors).forEach(sk=>{
+      if(Number.isFinite(+o.brain.searchPriors[sk])){
+        m.brain.searchPriors[sk]=Math.round((((+m.brain.searchPriors[sk]||1)+(+o.brain.searchPriors[sk]||1))/2)*100)/100;
+      }
+    });
+  }
   const np=m.problems||{}, op=o.problems||{};
   m.problems=Object.assign({activeTrack:'math',activeUnit:'all',intertwine:false,tracks:{},daily:{},customQueue:[],seenIds:[],hist:[]},op,np);
   m.problems.daily=MMax(np.daily,op.daily);
@@ -11069,6 +11369,16 @@ function merge(a,b){
   m.hub.defs=Object.assign({},oh.defs,nh.defs);
   m.hub.pass=Object.assign({},oh.pass,nh.pass);
   m.hub.matrixGoals=U(nh.matrixGoals,oh.matrixGoals);
+  if(nh.matrixCriteria&&oh.matrixCriteria&&oh.matrixCriteria.empirical){
+    m.hub.matrixCriteria=Object.assign({},oh.matrixCriteria,nh.matrixCriteria);
+    const me=Object.assign({},nh.matrixCriteria.empirical||{});
+    ['impact','urgency','effort','risk'].forEach(ck=>{
+      if(Number.isFinite(+oh.matrixCriteria.empirical[ck])){
+        me[ck]=Math.round((((+me[ck]||0.25)+(+oh.matrixCriteria.empirical[ck]||0.25))/2)*1000)/1000;
+      }
+    });
+    m.hub.matrixCriteria.empirical=me;
+  }
   m.hub.wotd=Object.assign({},oh.wotd);
   Object.entries(nh.wotd||{}).forEach(([dk,v])=>{const prev=m.hub.wotd[dk];m.hub.wotd[dk]=Object.assign({},prev,v,{fav:(prev&&prev.fav)||(v&&v.fav)?1:0})});
   const mst=Object.assign({},oh.st||{});
@@ -13785,7 +14095,7 @@ ${tk === 'code'
 })();
 ===== END js/10b-problems-engine.js =====
 
-===== BEGIN js/11-research-engine.js (11580B, sha256:73eca252eaa4) =====
+===== BEGIN js/11-research-engine.js (24069B, sha256:690744cc55b3) =====
 // ==================== BACKGROUND RESEARCH & SEARCH ENGINE ====================
 // Separate from SFBrain (decision/multimodal engine). Uses deep-research-pro-preview
 // with web search grounding for Finance market research, Daily Passages, and Literature.
@@ -13997,6 +14307,259 @@ Return ONLY a JSON array: [{"type":"Research Paper","title":"","author":"","sour
     });
   }
 
+  let _extReranker = null;
+  function registerReranker(fn) {
+    _extReranker = typeof fn === 'function' ? fn : null;
+  }
+
+  function ageLabelFromTs(ts) {
+    const t = Number(ts) || 0;
+    if (!t) return { ageMs: 0, ageLabel: 'Local', isStale: false };
+    const ageMs = Math.max(0, Date.now() - t);
+    const hrs = ageMs / 36e5;
+    if (hrs < 6) return { ageMs, ageLabel: 'Fresh', isStale: false };
+    if (hrs <= 24) return { ageMs, ageLabel: `${Math.round(hrs)}h`, isStale: false };
+    return { ageMs, ageLabel: `Stale ${Math.floor(hrs / 24)}d`, isStale: true };
+  }
+
+  function expandDecisionQuery(rawQuery, ctx = {}) {
+    const clean = String(rawQuery || '').trim();
+    const qLow = clean.toLowerCase();
+    const failureTagsUsed = (typeof window !== 'undefined' && window.SFBehavior && SFBehavior.getActiveFailureTags)
+      ? SFBehavior.getActiveFailureTags(ctx.topic || '')
+      : [];
+    const priors = (typeof S !== 'undefined' && S && S.brain && S.brain.searchPriors) || {};
+    let intentTag = 'evidence_synthesis';
+    if (/fail|wrong|miss|trap|leech|error/.test(qLow) || failureTagsUsed.length) intentTag = 'error_remediation';
+    else if (/before|prereq|order|depend|block/.test(qLow)) intentTag = 'prerequisite_audit';
+    else if (/vs|compare|choose|tradeoff|risk|cost/.test(qLow)) intentTag = 'tradeoff_check';
+
+    const angles = [
+      { key: 'counterEvidence', label: 'counter-evidence', w: +priors.counterEvidence || 1.0 },
+      { key: 'failureModes', label: 'failure modes', w: +priors.failureModes || 1.0 },
+      { key: 'numericBounds', label: 'boundary thresholds', w: +priors.numericBounds || 1.0 },
+      { key: 'prerequisites', label: 'switching friction & prerequisites', w: +priors.prerequisites || 1.0 }
+    ].sort((a, b) => b.w - a.w).map(x => x.label);
+
+    const tagHint = failureTagsUsed.length ? ` (${failureTagsUsed.join(', ')})` : '';
+    const expandedQuery = `${clean} — check: ${angles.slice(0, 3).join('; ')}${tagHint}`.trim();
+    return { query: clean, expandedQuery, intentTag, tradeoffAngles: angles, failureTagsUsed };
+  }
+
+  function detectContradictions(hits) {
+    const POS_RE = /\b(increase|increases|elevate|elevates|rise|rises|activate|activates|improve|improves|higher|up)\b/i;
+    const NEG_RE = /\b(decrease|decreases|lower|lowers|drop|drops|inhibit|inhibits|reduce|reduces|worse|down|block|blocks)\b/i;
+    const NUM_RE = /(\d+(?:\.\d+)?)\s*(mmhg|mg|ml|%|min|hr|days|d|s|bpm|meq|mmol|g|kg)/gi;
+    const STOP = new Set(['the','and','for','with','from','that','this','what','when','how','why','does','are','not','into','more','less']);
+    const terms = s => [...new Set(String(s || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(w => w.length >= 4 && !STOP.has(w)))];
+
+    let conflictsCount = 0;
+    const conflictPairs = [];
+    for (let i = 0; i < Math.min(hits.length, 14); i++) {
+      const a = hits[i];
+      const ta = terms(a.title + ' ' + a.snippet);
+      const aPos = POS_RE.test(a.snippet), aNeg = NEG_RE.test(a.snippet);
+      const aNums = [...String(a.snippet || '').matchAll(NUM_RE)].map(m => ({ v: m[1], u: m[2].toLowerCase() }));
+
+      for (let j = i + 1; j < Math.min(hits.length, 14); j++) {
+        const b = hits[j];
+        const tb = terms(b.title + ' ' + b.snippet);
+        const shared = ta.filter(t => tb.includes(t));
+        if (shared.length < 1) continue;
+        const bPos = POS_RE.test(b.snippet), bNeg = NEG_RE.test(b.snippet);
+        let reason = '';
+        if ((aPos && !aNeg && bNeg && !bPos) || (aNeg && !aPos && bPos && !bNeg)) {
+          reason = `Polarity conflict on “${shared[0]}”`;
+        } else if (aNums.length) {
+          const bNums = [...String(b.snippet || '').matchAll(NUM_RE)].map(m => ({ v: m[1], u: m[2].toLowerCase() }));
+          const mismatch = aNums.find(x => bNums.some(y => y.u === x.u && y.v !== x.v));
+          if (mismatch) reason = `Threshold mismatch (${mismatch.u}) on “${shared[0]}”`;
+        }
+        if (reason) {
+          a.conflictFlag = true;
+          b.conflictFlag = true;
+          a.conflictDetail = reason;
+          b.conflictDetail = reason;
+          conflictsCount++;
+          conflictPairs.push({ reason, aTitle: a.title, bTitle: b.title, unit: shared[0] });
+          if (conflictPairs.length >= 6) return { conflictsCount, conflictPairs };
+        }
+      }
+    }
+    return { conflictsCount, conflictPairs };
+  }
+
+  function runDecisionSearch(rawQuery, ctx = {}) {
+    const expansion = expandDecisionQuery(rawQuery, ctx);
+    const qToks = expansion.query.toLowerCase().replace(/[^a-z0-9à-ÿ\s]/g, ' ').split(/\s+/).filter(w => w.length >= 3);
+    const rawCandidates = [];
+    const seenFp = new Set();
+
+    const pushHit = (item) => {
+      const title = String(item.title || 'Source').trim().slice(0, 96);
+      const snippet = String(item.snippet || '').trim().slice(0, 220);
+      const hay = `${title} ${snippet} ${item.topic || ''}`.toLowerCase();
+      let overlap = qToks.length ? qToks.filter(t => hay.includes(t)).length / qToks.length : 0.35;
+      if (!qToks.length && !item.alwaysInclude) return;
+      if (qToks.length && overlap === 0 && !item.alwaysInclude) return;
+
+      const fp = (typeof window !== 'undefined' && window.SFNoteEngine && SFNoteEngine.fingerprint)
+        ? SFNoteEngine.fingerprint(title, snippet, item.sourceType)
+        : `${item.sourceType}:${title.toLowerCase().slice(0, 32)}`;
+      const isDup = seenFp.has(fp);
+      seenFp.add(fp);
+
+      const age = ageLabelFromTs(item.ts);
+      const gapMatch = [];
+      if (expansion.failureTagsUsed.includes('inversion') && /\b(increase|decrease|inhibit|activate|vs|contrast|not|unless)\b/i.test(snippet)) gapMatch.push('inversion');
+      if (expansion.failureTagsUsed.includes('numeric_miss') && /\d/.test(snippet)) gapMatch.push('numeric_miss');
+      if (expansion.failureTagsUsed.includes('cloze_gap') && /\{\{c\d+::/.test(item.raw || '')) gapMatch.push('cloze_gap');
+      const weakBoost = item.isWeak ? 0.25 : 0;
+      let score = (overlap + gapMatch.length * 0.22 + weakBoost + (item.priorityBoost || 0)) * (isDup ? 0.35 : 1.0) * (age.isStale ? 0.85 : 1.0);
+
+      rawCandidates.push({
+        id: item.id || ('hit_' + Math.random().toString(36).slice(2, 8)),
+        title,
+        snippet,
+        sourceType: item.sourceType || 'Local',
+        ageLabel: age.ageLabel,
+        isStale: age.isStale,
+        gapMatch,
+        isDup,
+        polarity: item.polarity || 'pro',
+        conflictFlag: false,
+        conflictDetail: '',
+        url: item.url || '',
+        score: Math.round(score * 1000) / 1000
+      });
+    };
+
+    const st = typeof S !== 'undefined' && S ? S : {};
+    // 1. Cards (mark leeches as counter-evidence/risk items)
+    (st.cards || []).slice(-200).forEach(c => {
+      const isWeak = !!(c.leech || (c.lapses || 0) >= 2);
+      pushHit({
+        id: c.id,
+        title: String(c.front || '').replace(/\{\{c\d+::([^:}]+)(?:::[^}]+)?\}\}/gi, '$1'),
+        snippet: String(c.back || ''),
+        raw: c.front,
+        topic: `${c.course || ''} ${c.unit || ''}`,
+        sourceType: 'Card',
+        isWeak,
+        polarity: isWeak ? 'con' : 'pro',
+        ts: c.due || 0
+      });
+    });
+    // 2. Local notes & documents
+    (st.lib || []).slice(-100).forEach(d => {
+      const hl = Array.isArray(d.hl) ? d.hl.map(h => h.txt).join(' · ') : '';
+      pushHit({
+        id: d.id,
+        title: d.title || 'Note',
+        snippet: hl || `${d.course || 'Notes'} · ${d.unit || ''} (${d.n || 1}p)`,
+        topic: `${d.program || ''} ${d.course || ''} ${d.unit || ''}`,
+        sourceType: 'Note',
+        polarity: 'pro',
+        ts: d.ts || Date.now()
+      });
+    });
+    (st.docs || []).slice(-60).forEach(d => {
+      pushHit({ id: d.id, title: d.title || 'Quick Note', snippet: d.body || '', sourceType: 'Note', polarity: 'pro', ts: d.ts || Date.now() });
+    });
+    // 3. Problems Q&A & Saved Concepts
+    const probs = st.problems || {};
+    (probs.qaDb || []).slice(0, 80).forEach(qa => {
+      pushHit({
+        id: qa.id,
+        title: `${qa.track || 'Problems'}: ${qa.q || ''}`,
+        snippet: qa.a || '',
+        topic: `${qa.track || ''} ${qa.unit || ''}`,
+        sourceType: 'Problems',
+        isWeak: true,
+        polarity: 'con',
+        ts: qa.ts || Date.now()
+      });
+    });
+    (probs.savedConcepts || []).slice(0, 60).forEach(sc => {
+      pushHit({
+        id: sc.id,
+        title: `${sc.label || 'Concept'}: ${sc.unit || ''}`,
+        snippet: sc.prompt + ' — ' + (sc.keyAns || sc.sol || ''),
+        topic: `${sc.label || ''} ${sc.unit || ''}`,
+        sourceType: 'Problems',
+        polarity: 'pro',
+        ts: sc.ts || Date.now()
+      });
+    });
+    // 4. Research cache & public literature
+    const rc = (st.brain && st.brain.researchCache) || {};
+    Object.entries(rc).forEach(([k, v]) => {
+      if (!v) return;
+      pushHit({ title: `Cached Research: ${k}`, snippet: String(v.query || k), sourceType: 'Cache', ts: v.ts || 0, polarity: 'pro' });
+    });
+    PUBLIC_FINANCE_PAPERS.forEach(p => {
+      pushHit({ title: p.title, snippet: p.why, sourceType: 'Literature', url: p.url, polarity: 'pro', ts: Date.now() });
+    });
+    if (typeof window !== 'undefined' && window.SFContentBank && Array.isArray(SFContentBank.LITERATURE)) {
+      SFContentBank.LITERATURE.forEach(l => {
+        pushHit({ title: l.title, snippet: l.why, topic: l.field, sourceType: 'Literature', url: l.url, polarity: 'pro', ts: Date.now() });
+      });
+    }
+
+    // Optional external/distilled reranker hook
+    if (_extReranker && !(st.sec && (st.sec.lockdown || st.sec.fullFreeze))) {
+      try {
+        const rr = _extReranker(expansion.query, rawCandidates);
+        if (Array.isArray(rr) && rr.length) {
+          rr.forEach(item => {
+            const h = rawCandidates.find(c => c.id === item.id);
+            if (h && Number.isFinite(Number(item.score))) h.score = Math.round((h.score * 0.6 + Number(item.score) * 0.4) * 1000) / 1000;
+          });
+          if (typeof window !== 'undefined' && window.SFNeuralNet && SFNeuralNet.consumeExternalInference) {
+            SFNeuralNet.consumeExternalInference({ modelTag: 'search-reranker' });
+          }
+        }
+      } catch (err) {
+        if (typeof window !== 'undefined' && window.sfLogBgError) window.sfLogBgError('reranker', err);
+      }
+    }
+
+    rawCandidates.sort((a, b) => b.score - a.score);
+    const hits = rawCandidates.slice(0, 12);
+    const { conflictsCount, conflictPairs } = detectContradictions(hits);
+
+    const pros = hits.filter(h => h.polarity === 'pro' && !h.conflictFlag).slice(0, 4);
+    const cons = hits.filter(h => h.polarity === 'con' || h.conflictFlag).slice(0, 4);
+    const unknowns = [];
+    conflictPairs.forEach(cp => {
+      unknowns.push({ title: cp.reason, snippet: `Compare “${cp.aTitle.slice(0, 42)}” vs “${cp.bTitle.slice(0, 42)}”`, sourceType: 'Conflict', ageLabel: 'Verify', conflictFlag: true });
+    });
+    const staleCount = hits.filter(h => h.isStale).length;
+    if (staleCount > 0) {
+      unknowns.push({ title: `${staleCount} stale cached source${staleCount === 1 ? '' : 's'}`, snippet: 'Re-verify thresholds older than 24h before committing.', sourceType: 'Cache', ageLabel: 'Stale >24h' });
+    }
+    if (pros.length < 2) {
+      unknowns.push({ title: 'Limited supporting evidence', snippet: `Missing direct notes/cards covering “${expansion.query}”.`, sourceType: 'Gap', ageLabel: 'Missing' });
+    }
+    if (!cons.length) {
+      unknowns.push({ title: 'No counter-evidence found yet', snippet: `Check angle: ${expansion.tradeoffAngles[0] || 'failure modes'}.`, sourceType: 'Check', ageLabel: 'Audit' });
+    }
+
+    const srcDiversity = new Set(hits.map(h => h.sourceType)).size;
+    const evidenceCoverage = Math.round(Math.max(0, Math.min(1, (Math.min(4, hits.length) * 0.16 + Math.min(3, srcDiversity) * 0.12) - (staleCount > 0 ? 0.08 : 0))) * 100) / 100;
+    const search_context = {
+      query: expansion.query,
+      intentTag: expansion.intentTag,
+      failureTagsUsed: expansion.failureTagsUsed,
+      evidenceCoverage,
+      conflictsCount
+    };
+    if (typeof window !== 'undefined' && window.SFBehavior && SFBehavior.recordSearchRun) {
+      SFBehavior.recordSearchRun(search_context, ctx.optionId || '');
+    }
+    return { expansion, hits, pros, cons, unknowns, evidenceCoverage, conflictsCount, search_context };
+  }
+
   return {
     RESEARCH_MODELS,
     PUBLIC_FINANCE_PAPERS,
@@ -14006,6 +14569,9 @@ Return ONLY a JSON array: [{"type":"Research Paper","title":"","author":"","sour
     researchPapers,
     getRecommendations,
     refreshRecommendationsBg,
+    expandDecisionQuery,
+    runDecisionSearch,
+    registerReranker,
     isBusy: () => busy || _bgFinBusy,
     getStatus: () => lastStatus
   };
@@ -14230,70 +14796,30 @@ window.SFLink = (() => {
 })();
 ===== END js/12-cross-link-router.js =====
 
-===== BEGIN js/13-worker-sim.js (36810B, sha256:a574695f024f) =====
-// ==================== INLINE WEB WORKER + 10-YEAR (3,650-DAY) LONGITUDINAL SIMULATOR ====================
-// Offloads background text/CSV stats off the main thread when available, with clean synchronous fallback.
+===== BEGIN js/13-worker-sim.js (37068B, sha256:62f0d903d6e4) =====
+// ==================== CONSOLIDATED WORKER FACADE + 10-YEAR (3,650-DAY) LONGITUDINAL SIMULATOR ====================
+// Delegates heavy background text/latency stats to the single shared SFWorkload Blob Worker.
 window.SFWorker = (() => {
-  const WORKER_SRC = `
-    self.onmessage = function(e) {
-      const msg = e.data || {};
-      if (msg.type === 'textStats') {
-        const txt = String(msg.text || '');
-        const words = txt.trim() ? txt.trim().split(/\\s+/).length : 0;
-        const sentences = (txt.match(/[.!?]+/g) || []).length;
-        const uniq = new Set((txt.toLowerCase().match(/[a-zà-ÿ]{3,}/g) || [])).size;
-        self.postMessage({ id: msg.id, result: { words, sentences, uniq, chars: txt.length } });
-      } else if (msg.type === 'cardLatencyStats') {
-        const secs = Array.isArray(msg.secs) ? msg.secs.filter(x => Number.isFinite(x) && x > 0) : [];
-        const avg = secs.length ? secs.reduce((a, b) => a + b, 0) / secs.length : 0;
-        const slow = secs.filter(x => x >= 12).length;
-        self.postMessage({ id: msg.id, result: { count: secs.length, avg, slow } });
-      }
-    };
-  `;
-  let worker = null;
-  let seq = 1;
-  const pending = new Map();
-
-  function getWorker() {
-    if (worker) return worker;
-    if (typeof Worker !== 'function' || typeof Blob !== 'function' || !URL.createObjectURL) return null;
-    try {
-      const url = URL.createObjectURL(new Blob([WORKER_SRC], { type: 'application/javascript' }));
-      worker = new Worker(url);
-      worker.onmessage = ev => {
-        const { id, result } = ev.data || {};
-        const cb = pending.get(id);
-        if (cb) { pending.delete(id); cb(result); }
-      };
-      worker.onerror = () => { worker = null; };
-    } catch (_) {
-      worker = null;
+  function syncFallback(type, payload) {
+    if (type === 'textStats') {
+      const txt = String((payload && payload.text) || '');
+      const words = txt.trim() ? txt.trim().split(/\s+/).length : 0;
+      const sentences = (txt.match(/[.!?]+/g) || []).length;
+      const uniq = new Set((txt.toLowerCase().match(/[a-zà-ÿ]{3,}/g) || [])).size;
+      return { words, sentences, uniq, chars: txt.length };
     }
-    return worker;
+    const secs = Array.isArray(payload && payload.secs) ? payload.secs.filter(x => Number.isFinite(x) && x > 0) : [];
+    return { count: secs.length, avg: secs.length ? secs.reduce((a, b) => a + b, 0) / secs.length : 0, slow: secs.filter(x => x >= 12).length };
   }
 
   function run(type, payload) {
-    return new Promise(resolve => {
-      const w = getWorker();
-      if (w) {
-        const id = seq++;
-        pending.set(id, resolve);
-        w.postMessage(Object.assign({ id, type }, payload));
-        return;
-      }
-      // Synchronous fallback when Workers are restricted
-      if (type === 'textStats') {
-        const txt = String((payload && payload.text) || '');
-        const words = txt.trim() ? txt.trim().split(/\s+/).length : 0;
-        const sentences = (txt.match(/[.!?]+/g) || []).length;
-        const uniq = new Set((txt.toLowerCase().match(/[a-zà-ÿ]{3,}/g) || [])).size;
-        resolve({ words, sentences, uniq, chars: txt.length });
-      } else {
-        const secs = Array.isArray(payload && payload.secs) ? payload.secs.filter(x => Number.isFinite(x) && x > 0) : [];
-        resolve({ count: secs.length, avg: secs.length ? secs.reduce((a, b) => a + b, 0) / secs.length : 0, slow: secs.filter(x => x >= 12).length });
-      }
-    });
+    if (typeof window !== 'undefined' && window.SFWorkload && typeof SFWorkload.runWorker === 'function') {
+      return SFWorkload.runWorker(type, payload || {}).catch(err => {
+        if (window.sfLogBgError) sfLogBgError('worker', err);
+        return syncFallback(type, payload);
+      });
+    }
+    return Promise.resolve(syncFallback(type, payload));
   }
 
   return { run };
@@ -14777,6 +15303,30 @@ window.SFSimulator = (() => {
         bhDetail = `12-dim vec, NN permanent (v${vAfter}), angle-fp distinct=${fp1 !== fp2}`;
       }
       window._lastSimBh = { bhOk, bhDetail };
+      // Exercise calibrated Decision Matrix, Decision Search synthesis, closed-loop ledger & JSONL export
+      let dmOk = false, dmDetail = 'Unavailable';
+      if (window.SFBrain && SFBrain.getMatrix && window.SFResearch && SFResearch.runDecisionSearch && window.SFBehavior && SFBehavior.exportTrainingJSONL) {
+        const mat = SFBrain.getMatrix();
+        const syn = SFResearch.runDecisionSearch('preload cardiac output', { optionId: 'sim-opt-1', topic: 'Cardio' });
+        SFBrain.attachSearchEvidence('sim-opt-1', syn);
+        SFBehavior.recordDecisionRun({
+          optionId: 'sim-opt-1',
+          criteriaWeights: mat.criteria ? mat.criteria.blended : null,
+          estEffortMin: 15,
+          confidence: 'Med',
+          blockers: [],
+          predictedScore: 0.72,
+          section: 'study',
+          topic: 'Cardio',
+          searchCtx: syn.search_context
+        });
+        const resolved = SFBehavior.resolveActiveDecisionOutcome({ actualSecSpent: 12, recallOrPass: true, postMortemTag: 'confirmed' });
+        const exp = SFBehavior.exportTrainingJSONL();
+        const firstLine = exp.jsonl ? JSON.parse(exp.jsonl.split('\n')[0]) : null;
+        dmOk = !!(mat.criteria && mat.criteria.blended && syn.pros && syn.cons && syn.unknowns && resolved && resolved.outcome_delta && exp.count >= 1 && firstLine && typeof firstLine === 'object');
+        dmDetail = `${exp.count} JSONL rows, ev=${Math.round((syn.evidenceCoverage || 0) * 100)}%, conflicts=${syn.conflictsCount}`;
+      }
+      window._lastSimDm = { dmOk, dmDetail };
       if (window.SFWorkload && SFWorkload.stats && window.SFBrain && SFBrain.computeSignals) {
         const beforeHits = SFWorkload.stats().cacheHits || 0;
         SFBrain.computeSignals();
@@ -14855,6 +15405,7 @@ window.SFSimulator = (() => {
       { name: 'Compact localStorage quota (< 5 MB at 10.5k cards)', pass: compactBytes > 0 && compactBytes < 2.5 * 1024 * 1024, detail: `${(compactBytes / 1024).toFixed(1)} KB (${quotaPct}% of 5 MB)` },
       { name: 'Personal Neural Network & Workload Optimizer', pass: !!(window._lastSimNnWl && window._lastSimNnWl.nnOk && window._lastSimNnWl.wlOk), detail: window._lastSimNnWl ? `${window._lastSimNnWl.nnDetail}; cacheHits+${window._lastSimNnWl.wlHitsGain} (${window._lastSimNnWl.wlTier})` : 'Not run' },
       { name: 'SFBehavior, Permanent NN & Dedup Fingerprints', pass: !!(window._lastSimBh && window._lastSimBh.bhOk), detail: window._lastSimBh ? window._lastSimBh.bhDetail : 'Not run' },
+      { name: 'Decision Matrix, Search Synthesis & JSONL Loop', pass: !!(window._lastSimDm && window._lastSimDm.dmOk), detail: window._lastSimDm ? window._lastSimDm.dmDetail : 'Not run' },
       { name: 'Live state restored cleanly', pass: restoredCleanly, detail: restoredCleanly ? '0 residual mutations' : 'Mismatch detected' }
     ];
     const checksPassed = checks.filter(c => c.pass).length;
@@ -14910,7 +15461,7 @@ window.SFSimulator = (() => {
 })();
 ===== END js/13-worker-sim.js =====
 
-===== BEGIN js/14-autonomous-fund-security.js (37605B, sha256:72c98df15512) =====
+===== BEGIN js/14-autonomous-fund-security.js (37938B, sha256:5e3935f87c42) =====
 // ==================== SECURITY FRAMEWORK & AUTONOMOUS SELECTIVE FUND INFRASTRUCTURE ====================
 // 1) SFSecurity: Salted PBKDF2-SHA256 (210k), AES-256-GCM in-memory session Vault, HMAC-SHA256 order signing,
 //    tamper-evident SHA-256 hash-chained audit ledger, and live browser security posture scanner.
@@ -15057,8 +15608,9 @@ window.SFSecurity = (() => {
     if (!hit) return false;
     const fullFreeze = !!(res.fullFreeze || res.err === 'DEVICE_REVOKED');
     const wipeSecrets = !!(res.wipeSecrets || res.err === 'DEVICE_REVOKED');
-    engageEmergencyKillSwitch('Apps Script Remote', res.reason || res.err || 'Remote Kill Switch active', { fullFreeze, wipeSecrets });
-    if (typeof render === 'function') setTimeout(() => render(), 0);
+    engageEmergencyKillSwitch('Apps Script Remote', res.reason || res.err || 'Remote Kill Switch active', { fullFreeze, wipeSecrets })
+      .then(() => { if (typeof render === 'function') render(); })
+      .catch(err => { if (window.sfLogBgError) sfLogBgError('killswitch', err); });
     return true;
   }
 
@@ -15292,20 +15844,25 @@ window.SFSecurity = (() => {
     return { valid: true, count: chain.length, brokenAt: -1, headHash: expectedPrev };
   }
 
-  async function signOrderEnvelope(order, secretKey) {
+  async function signOrderEnvelope(order, secretKey, opts = {}) {
     const keyStr = String(secretKey || '');
     if (!keyStr) throw new Error('Signing secret required (unlock Vault and seal relay_hmac_key).');
     const secSt = ensureSecState();
     const dev = getDeviceId();
     const seq = (+secSt.relaySeq || 0) + 1;
-    secSt.relaySeq = seq;
-    save();
+    const commitSeq = () => {
+      if ((+secSt.relaySeq || 0) < seq) {
+        secSt.relaySeq = seq;
+        save();
+      }
+    };
+    if (opts.commitSeq !== false) commitSeq();
     const nonce = toHex(crypto.getRandomValues(new Uint8Array(12)));
     const ts = new Date().toISOString();
     const canonical = JSON.stringify({ order, ts, nonce, seq, dev, idempotencyKey: order && order.id ? order.id : nonce });
     const k = await crypto.subtle.importKey('raw', te.encode(keyStr), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
     const sig = await crypto.subtle.sign('HMAC', k, te.encode(canonical));
-    return { payload: canonical, alg: 'HMAC-SHA256', ts, nonce, seq, dev, signature: toHex(sig) };
+    return { payload: canonical, alg: 'HMAC-SHA256', ts, nonce, seq, dev, signature: toHex(sig), commitSeq };
   }
 
   function auditCurrentSetup() {
@@ -15664,7 +16221,7 @@ window.SFAutoFund = (() => {
         af.stagedOrders.unshift(order);
         return { ok: false, msg: 'Unlock AES-256-GCM Vault and seal `relay_hmac_key` before live relay dispatch.' };
       }
-      const env = await SFSecurity.signOrderEnvelope(order, hmacKey);
+      const env = await SFSecurity.signOrderEnvelope(order, hmacKey, { commitSeq: false });
       order.signed = true;
       order.sigPrefix = env.signature.slice(0, 12);
       try {
@@ -15673,6 +16230,7 @@ window.SFAutoFund = (() => {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ payload: env.payload, signature: env.signature })
         });
+        if (typeof env.commitSeq === 'function') env.commitSeq();
         const rj = await resp.json().catch(() => ({}));
         if (resp.status === 423 && window.SFSecurity) {
           await SFSecurity.engageEmergencyKillSwitch('IBKR VPS Relay', rj.blocked || 'Relay Kill Switch latched', { fullFreeze: false });
@@ -15993,7 +16551,7 @@ window.SFOcclusion = (() => {
 })();
 ===== END js/15-image-occlusion.js =====
 
-===== BEGIN js/16-notes-to-cards-engine.js (30189B, sha256:cac74832dc38) =====
+===== BEGIN js/16-notes-to-cards-engine.js (31899B, sha256:21eb2bce7831) =====
 // ==================== NATIVE MULTI-ANGLE NOTES-TO-CARDS ENGINE & ADAPTIVE USER MATRIX ====================
 // Zero-API local algorithm combining:
 // 1. Wozniak / SuperMemo 20 Minimum-Information & Atomic Recall rules
@@ -16380,11 +16938,11 @@ window.SFNoteEngine = (() => {
     const trap = inv.length ? inv[0] : `exact value (${nums.slice(0, 2).join(', ')})`;
     const cleanF = String(card.front || '').replace(/\{\{c\d+::([^:}]+)(?:::[^}]+)?\}\}/gi, '$1').trim().slice(0, 120);
     const front = inv.length
-      ? `[Contrast · ${trap}] In “${cleanF}”, which direction is TRUE vs. the trap?`
-      : `[Numeric Precision] What exact value(s) govern “${cleanF}”?`;
+      ? `Which direction holds true for “${cleanF}” (${trap})?`
+      : `What exact value(s) apply to “${cleanF}”?`;
     const back = inv.length
-      ? `TRUE rule: ${card.back}\n(Watch out for ${trap} inversion.)`
-      : `Exact value(s): ${nums.join(', ')}\nFull rule: ${card.back}`;
+      ? `${card.back} (Watch out for ${trap} inversion.)`
+      : `Exact value(s): ${nums.join(', ')}\n${card.back}`;
     const fp = fingerprint(front, back, inv.length ? 'if_not' : 'if_cond');
     const cr = card.course || card.deck || 'General';
     if (hasDuplicateFingerprint(fp, cr)) return null;
@@ -16411,7 +16969,7 @@ window.SFNoteEngine = (() => {
     const unit = cluster[0].unit || 'General';
     cluster.slice(0, 2).forEach(qa => {
       if (!qa || !qa.q || !qa.a) return;
-      const front = `[Concept Gap · ${trackLabel}] ${String(qa.q).trim().slice(0, 160)}`;
+      const front = `${String(qa.q).trim().slice(0, 180)}`;
       const back = String(qa.a).trim().slice(0, 320);
       const fp = fingerprint(front, back, 'connection');
       if (hasDuplicateFingerprint(fp, trackLabel)) return;
@@ -16492,34 +17050,41 @@ window.SFNoteEngine = (() => {
 
     props.forEach((p, idx) => {
       const label = p.condClause || p.anchor;
-      // 1. IF (direct condition/supposition)
-      if (effClozeRatio >= 0.45 && p.entities.length >= 2) {
+      const isColonDef = /^[^:]{3,60}:\s+.+/.test(p.raw);
+      const hasExplicitIf = /\b(?:if|when|whenever|assuming|suppose|given that)\b/i.test(p.raw);
+
+      // 1. Direct condition / definition / natural cloze
+      if (effClozeRatio >= 0.35 && p.entities.length >= 2 && idx % 2 === 0) {
         const cz = buildClozeText(p.raw, p.entities[p.entities.length - 1]);
         if (cz) pushCand(cz, p.entities[p.entities.length - 1], 'if_cond');
-        else pushCand(`If ${label} — what happens?`, p.mechanism, 'if_cond');
+        else pushCand(hasExplicitIf ? `What happens when ${label}?` : `What is ${p.anchor}?`, p.mechanism, 'if_cond');
+      } else if (isColonDef) {
+        pushCand(`What is ${p.anchor}?`, p.mechanism, 'if_cond');
+      } else if (hasExplicitIf) {
+        pushCand(`What happens when ${label}?`, p.mechanism, 'if_cond');
       } else {
-        pushCand(`If ${label} — what follows?`, p.mechanism, 'if_cond');
+        pushCand(`What is the role or mechanism of ${p.anchor}?`, p.mechanism, 'if_cond');
       }
 
-      // 2. IF NOT (counterfactual / negation / failure mode)
-      pushCand(`If NOT (${label}) — what changes or fails?`, p.negOutcome, 'if_not');
+      // 2. Counterfactual / negation / consequence of loss
+      pushCand(`What happens if ${label} is absent or impaired?`, p.negOutcome, 'if_not');
 
-      // 3. BEFORE IF (upstream prerequisite / preceding state)
+      // 3. Upstream prerequisite
       if (p.beforeClause) {
-        pushCand(`Before ${label} — what must precede or trigger it?`, p.beforeClause, 'before_if');
+        pushCand(`What precedes or triggers ${p.anchor}?`, p.beforeClause, 'before_if');
       }
 
-      // 4. AFTER IF (downstream consequence / next stage)
+      // 4. Downstream consequence
       if (p.afterClause) {
-        pushCand(`After ${label} — what follows downstream?`, p.afterClause, 'after_if');
+        pushCand(`What does ${p.anchor} lead to downstream?`, p.afterClause, 'after_if');
       }
 
-      // 5. PICTURE / VISUAL CLOZE
+      // 5. Visual / diagram cloze
       if (p.isVisual && p.visualLabels.length) {
         p.visualLabels.slice(0, 3).forEach((vl, li) => {
           const others = p.visualLabels.filter((_, j) => j !== li).slice(0, 3).join(' · ');
           pushCand(
-            `[Visual] ${p.topic}: {{c1::${vl}::label ${li + 1}}}${others ? ' ↔ ' + others : ''}`,
+            `${p.topic}: {{c1::${vl}::label ${li + 1}}}${others ? ' (' + others + ')' : ''}`,
             vl,
             'visual_cloze',
             p.imgSrc ? { imgSrc: p.imgSrc, maskIdx: li, maskCount: Math.min(4, p.visualLabels.length) } : null
@@ -16527,7 +17092,7 @@ window.SFNoteEngine = (() => {
         });
       }
 
-      // 6. CONNECTIONS (cross-proposition & cross-deck entity links)
+      // 6. Connections (cross-proposition & cross-deck entity links)
       const linkedIdx = [];
       p.entities.forEach(ent => {
         const hits = entityMap[ent.toLowerCase()] || [];
@@ -16537,18 +17102,21 @@ window.SFNoteEngine = (() => {
         const other = props[linkedIdx[0]];
         const shared = p.entities.find(e => other.entities.some(o => o.toLowerCase() === e.toLowerCase())) || p.anchor;
         pushCand(
-          `Connection: How does “${p.anchor}” link to “${other.anchor}” via ${shared}?`,
-          `${p.mechanism} ↔ ${other.mechanism}`,
+          `How do ${p.anchor} and ${other.anchor} relate (${shared})?`,
+          `${p.mechanism} — ${other.mechanism}`,
           'connection'
         );
       } else {
-        const ex = existingTerms.find(ec => ec.entities.some(e => p.entities.some(pe => pe.toLowerCase() === e.toLowerCase())));
+        const ex = existingTerms.find(ec => ec.entities.some(e => p.entities.some(pe => pe.toLowerCase() === e.toLowerCase())) && !/^if\b.*what follows\??$/i.test(String(ec.front || '').trim()));
         if (ex) {
-          pushCand(
-            `Connection (${course}): How does “${p.anchor}” relate to “${shorten(ex.front, 8)}”?`,
-            p.mechanism,
-            'connection'
-          );
+          const cleanRef = shorten(String(ex.front || '').replace(/[?!.]+$/g, '').trim(), 8);
+          if (cleanRef && cleanRef.toLowerCase() !== String(p.anchor || '').toLowerCase()) {
+            pushCand(
+              `How does ${p.anchor} relate to “${cleanRef}”?`,
+              p.mechanism,
+              'connection'
+            );
+          }
         }
       }
     });
@@ -16658,6 +17226,33 @@ window.SFNoteEngine = (() => {
     return S.brain.cardGenMatrix;
   }
 
+  let _bgNoteQueue = [];
+  let _bgNoteScheduled = false;
+  function scheduleBackgroundNoteSynthesis(notePayload) {
+    if (!notePayload || !notePayload.text) return;
+    if (typeof S !== 'undefined' && S && S.sec && (S.sec.lockdown || S.sec.fullFreeze)) return;
+    _bgNoteQueue.push(notePayload);
+    if (_bgNoteQueue.length > 8) _bgNoteQueue.shift();
+    if (_bgNoteScheduled) return;
+    _bgNoteScheduled = true;
+    const runNext = () => {
+      _bgNoteScheduled = false;
+      const item = _bgNoteQueue.shift();
+      if (!item) return;
+      Promise.resolve(generateCardsFromNote(Object.assign({ maxCards: 10 }, item)))
+        .then(res => {
+          if (res && res.created && res.created.length && typeof save === 'function') save();
+          if (_bgNoteQueue.length) scheduleBackgroundNoteSynthesis(_bgNoteQueue.shift());
+        })
+        .catch(err => { if (typeof window !== 'undefined' && window.sfLogBgError) window.sfLogBgError('bg-note-gen', err); });
+    };
+    if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(runNext, { timeout: 2500 });
+    } else {
+      setTimeout(runNext, 250);
+    }
+  }
+
   return {
     ensureMatrix,
     updateMatrixConfig,
@@ -16671,7 +17266,8 @@ window.SFNoteEngine = (() => {
     observeReviewOutcome,
     parsePropositions,
     generateFromText,
-    generateCardsFromNote
+    generateCardsFromNote,
+    scheduleBackgroundNoteSynthesis
   };
 })();
 ===== END js/16-notes-to-cards-engine.js =====
@@ -17331,7 +17927,7 @@ window.SFInk = (() => {
 })();
 ===== END js/18-apple-pencil-reader.js =====
 
-===== BEGIN js/19-workload-optimizer.js (26370B, sha256:df5756efe0f4) =====
+===== BEGIN js/19-workload-optimizer.js (26803B, sha256:78a257b3bde6) =====
 // ==================== HARDWARE-ADAPTIVE WORKLOAD & CPU OPTIMIZER ====================
 // Separates heavy CPU tasks (matrix scoring, research synthesis, neural training, 10k-card indexing)
 // onto a reusable idle-terminated Blob Web Worker / adaptive frame-sliced queue, while coalescing
@@ -17484,6 +18080,11 @@ window.SFWorkload = (() => {
           const sentences = (txt.match(/[.!?]+/g) || []).length;
           const uniq = new Set(txt.toLowerCase().match(/[a-zà-ÿ]{3,}/g) || []).size;
           result = { words, sentences, uniq, chars: txt.length };
+        } else if (msg.kind === 'cardLatencyStats') {
+          const secs = Array.isArray((msg.payload && msg.payload.secs) || msg.secs) ? ((msg.payload && msg.payload.secs) || msg.secs).filter(x => Number.isFinite(x) && x > 0) : [];
+          const avg = secs.length ? secs.reduce((a, b) => a + b, 0) / secs.length : 0;
+          const slow = secs.filter(x => x >= 12).length;
+          result = { count: secs.length, avg, slow };
         }
       } catch (err) {
         self.postMessage({ id: msg.id, error: String((err && err.message) || err), ms: performance.now() - t0 });
@@ -17819,7 +18420,7 @@ window.SFWorkload = (() => {
 })();
 ===== END js/19-workload-optimizer.js =====
 
-===== BEGIN js/20-personal-neural-net.js (71866B, sha256:fa15b359cf80) =====
+===== BEGIN js/20-personal-neural-net.js (75562B, sha256:d99da3816cd3) =====
 // ==================== ANTI-FORGETTING MULTI-HEAD NEURAL NETWORK & BOUNDED SELF-UPGRADER ====================
 // Architecture (ver: 3):
 //   L0: 32 normalized, staleness/drift-aware section neurons (8 sections x 4 neurons each)
@@ -18045,7 +18646,10 @@ window.SFNeuralNet = (() => {
         rollbacks: 0,
         staleDrops: 0,
         upgradesApplied: 0,
-        lastPromoteTs: 0
+        lastPromoteTs: 0,
+        autoConsolidations: 0,
+        autoEpochs: 0,
+        lastAutoEpochStep: 0
       },
       persona: {
         visualVsVerbal: 0,
@@ -18122,7 +18726,7 @@ window.SFNeuralNet = (() => {
       return fresh;
     }
 
-    cur.enabled = cur.enabled !== false;
+    cur.enabled = true;
     cur.modelVer = Math.max(0, Number(cur.modelVer) || 0);
     cur.steps = Math.max(0, Number(cur.steps) || 0);
     cur.lossEma = Number.isFinite(+cur.lossEma) ? +cur.lossEma : round4(Math.log(OUT_DIM));
@@ -18150,6 +18754,8 @@ window.SFNeuralNet = (() => {
       genCoupling: 0.65, autoTrain: true, autoUpgrade: true
     }, cur.hyper || {});
     cur.hyper.lr = clamp(Number(cur.hyper.lr) || 0.028, 0.002, 0.12);
+    cur.hyper.autoTrain = true;
+    cur.hyper.autoUpgrade = true;
     cur.hyper.l2 = clamp(Number(cur.hyper.l2) || 0, 0, 0.01);
     cur.hyper.momentum = clamp(Number(cur.hyper.momentum) || 0.9, 0, 0.95);
     cur.hyper.beta2 = clamp(Number(cur.hyper.beta2) || 0.99, 0.5, 0.999);
@@ -18784,12 +19390,20 @@ window.SFNeuralNet = (() => {
       ).then(res => {
         _workerBusy = false;
         const promoted = applyConsolidationResult(net, res, replayRatioUsed, fresh.length);
+        if (promoted) {
+          net.telemetry.autoConsolidations = (net.telemetry.autoConsolidations || 0) + 1;
+          maybeRunAutonomousEpoch(net);
+        }
         return Object.assign({}, res, { promoted });
-      }).catch(() => { _workerBusy = false; return { ok: false, promoted: false }; });
+      }).catch(err => { _workerBusy = false; if (typeof window !== 'undefined' && window.sfLogBgError) window.sfLogBgError('nn-consolidate', err); return { ok: false, promoted: false }; });
     }
 
     const res = consolidateLocal(net, baseMeta, _heavy.anchorWeights, _heavy.fisherDiag, _heavy.moments, batch, valSlice, net.hyper, gmGates);
     const promoted = applyConsolidationResult(net, res, replayRatioUsed, fresh.length);
+    if (promoted) {
+      net.telemetry.autoConsolidations = (net.telemetry.autoConsolidations || 0) + 1;
+      if (!opts.skipAutoEpoch) maybeRunAutonomousEpoch(net);
+    }
     return Object.assign({}, res, { promoted });
   }
 
@@ -18989,9 +19603,71 @@ window.SFNeuralNet = (() => {
     return true;
   }
 
+  let _autoEpochActive = false;
+  function maybeRunAutonomousEpoch(net) {
+    if (_autoEpochActive || !net) return;
+    if (typeof S !== 'undefined' && S && S.sec && (S.sec.lockdown || S.sec.fullFreeze)) return;
+    if (typeof window !== 'undefined' && window._sfSimActive) return;
+    const sinceLast = (net.steps || 0) - (net.telemetry.lastAutoEpochStep || 0);
+    if (sinceLast < 12 || _heavy.replayBuffer.length < 8 || (net.telemetry.driftScore || 0) >= 0.45) return;
+    _autoEpochActive = true;
+    try {
+      net.telemetry.lastAutoEpochStep = net.steps || 0;
+      net.telemetry.autoEpochs = (net.telemetry.autoEpochs || 0) + 1;
+      trainEpoch(6);
+      runBoundedSelfUpgrade();
+    } catch (err) {
+      if (typeof window !== 'undefined' && window.sfLogBgError) window.sfLogBgError('nn-auto-epoch', err);
+    } finally {
+      _autoEpochActive = false;
+    }
+  }
+
+  function getRuntimeStatus() {
+    const net = ensureNet();
+    const locked = typeof S !== 'undefined' && S && S.sec && (S.sec.lockdown || S.sec.fullFreeze);
+    return {
+      active: !locked,
+      label: locked ? 'Paused (Lockdown)' : 'Active',
+      autoConsolidations: (net.telemetry && net.telemetry.autoConsolidations) || 0,
+      autoEpochs: (net.telemetry && net.telemetry.autoEpochs) || 0
+    };
+  }
+
+  function consumeExternalInference(payload = {}) {
+    if (!payload || typeof payload !== 'object') return { ok: false, applied: false, reason: 'invalid' };
+    if (typeof S !== 'undefined' && S && S.sec && (S.sec.lockdown || S.sec.fullFreeze)) {
+      return { ok: false, applied: false, reason: 'lockdown' };
+    }
+    const net = ensureNet();
+    const applied = [];
+    if (Number.isFinite(Number(payload.recallProb))) {
+      const target = clamp(Number(payload.recallProb), 0.05, 0.98);
+      const pred = predict().expectedRecall;
+      const err = Math.abs(target - pred);
+      if (err <= 0.45) {
+        net.fastState.recallOffset = round4(clamp(net.fastState.recallOffset + (target - pred) * 0.25, -0.2, 0.2));
+        applied.push('recallOffset');
+      }
+    }
+    if (Array.isArray(payload.sectionProbs) && payload.sectionProbs.length === OUT_DIM) {
+      const valid = payload.sectionProbs.every(v => Number.isFinite(Number(v)) && Number(v) >= 0);
+      if (valid) {
+        for (let i = 0; i < OUT_DIM; i++) {
+          const d = clamp((Number(payload.sectionProbs[i]) - 1 / OUT_DIM) * 0.15, -0.1, 0.1);
+          net.fastState.sectionBias[i] = round4(clamp(net.fastState.sectionBias[i] + d, -0.35, 0.35));
+        }
+        applied.push('sectionBias');
+      }
+    }
+    if (applied.length && typeof save === 'function') save();
+    return { ok: true, applied: applied.length > 0, fields: applied, modelTag: String(payload.modelTag || 'external').slice(0, 32) };
+  }
+
   function mapEventToTarget(event, payload) {
     const ev = String(event || '');
     if (ev === 'genmatrix:updated') return { section: 'study', reward: 0.8, meta: payload };
+    if (ev === 'decision:outcome') return { section: (payload && SECTIONS.includes(payload.section)) ? payload.section : 'plan', reward: clamp(Number(payload && payload.actualOutcome) || 0.7, 0.25, 1.35), meta: payload };
     if (ev === 'card:reviewed') return { section: 'study', reward: (payload && payload.q >= 2) ? 1.0 : 0.55, meta: payload };
     if (ev === 'cards:changed') return { section: 'study', reward: 0.75, meta: payload };
     if (ev === 'notes:imported' || ev === 'ink:stroke') return { section: 'notes', reward: 0.9, meta: Object.assign({ source: ev === 'ink:stroke' ? 'ink' : 'note' }, payload) };
@@ -19025,6 +19701,7 @@ window.SFNeuralNet = (() => {
   }
 
   function observe(event, payload) {
+    if (typeof S !== 'undefined' && S && S.sec && (S.sec.lockdown || S.sec.fullFreeze)) return;
     const net = ensureNet();
     if (!net.enabled || net.hyper.autoTrain === false) return;
     const mapped = mapEventToTarget(event, payload);
@@ -19033,7 +19710,7 @@ window.SFNeuralNet = (() => {
     if (!sample) return;
     applyFastUpdate(net, sample);
     _ingestQueue.push(sample);
-    if (_ingestQueue.length >= 6) {
+    if (_ingestQueue.length >= 5) {
       clearTimeout(_flushTimer); _flushTimer = 0;
       if (typeof window !== 'undefined' && window.SFWorkload && SFWorkload.scheduleHeavyIdle) {
         SFWorkload.scheduleHeavyIdle('nn:consolidate', () => { consolidateNow({ async: true }); });
@@ -19297,8 +19974,10 @@ window.SFNeuralNet = (() => {
     hydrateHeavyState,
     mergeRemote,
     registerSection,
-    isEnabled: () => ensureNet().enabled !== false,
-    setEnabled: on => { const n = ensureNet(); n.enabled = !!on; if (typeof save === 'function') save(); },
+    isEnabled: () => !(typeof S !== 'undefined' && S && S.sec && (S.sec.lockdown || S.sec.fullFreeze)),
+    setEnabled: () => ensureNet(),
+    getRuntimeStatus,
+    consumeExternalInference,
     // Permanent neural network: reset() intentionally preserves all learned state & weights
     reset: () => ensureNet(),
     getSummary
@@ -19306,7 +19985,7 @@ window.SFNeuralNet = (() => {
 })();
 ===== END js/20-personal-neural-net.js =====
 
-===== BEGIN js/21-behavior-telemetry.js (22519B, sha256:58add8170461) =====
+===== BEGIN js/21-behavior-telemetry.js (30907B, sha256:da971ee7da06) =====
 // ==================== PRIVACY-FIRST BEHAVIOR TELEMETRY COLLECTOR ====================
 // Aggregates implicit & cross-section signals (latency z-score, self-correction effort,
 // structured error taxonomy, fatigue/decay curves, reader dwell, quiz/match misses,
@@ -19327,7 +20006,8 @@ window.SFBehavior = (() => {
     lastDocPage: '',
     scrollVel: 0,
     lastScrollTs: 0,
-    lastTrackError: { track: '', ts: 0 }
+    lastTrackError: { track: '', ts: 0 },
+    activeDecisionId: ''
   };
 
   let _busWired = false;
@@ -19782,16 +20462,227 @@ window.SFBehavior = (() => {
     return m;
   }
 
+  function getActiveFailureTags(topic) {
+    const b = ensureState();
+    const src = (topic && b.errorTags.byTopic && b.errorTags.byTopic[String(topic).slice(0, 36)]) || b.errorTags;
+    const keys = ['inversion', 'numeric_miss', 'cloze_gap', 'omission'];
+    return keys
+      .map(k => ({ tag: k, count: +src[k] || +b.errorTags[k] || 0 }))
+      .filter(x => x.count > 0)
+      .sort((a, b2) => b2.count - a.count)
+      .map(x => x.tag);
+  }
+
+  function ensureLedger() {
+    if (typeof S === 'undefined' || !S) return [];
+    S.brain = S.brain && typeof S.brain === 'object' ? S.brain : {};
+    if (!Array.isArray(S.brain.decisionLedger)) S.brain.decisionLedger = [];
+    return S.brain.decisionLedger;
+  }
+
+  function normalizeSearchCtx(raw) {
+    const c = raw && typeof raw === 'object' ? raw : {};
+    return {
+      query: String(c.query || '').trim().slice(0, 140),
+      intentTag: String(c.intentTag || 'none').slice(0, 40),
+      failureTagsUsed: Array.isArray(c.failureTagsUsed) ? c.failureTagsUsed.slice(0, 6).map(String) : [],
+      evidenceCoverage: round4(clamp(Number(c.evidenceCoverage) || 0, 0, 1)),
+      conflictsCount: Math.max(0, Math.round(Number(c.conflictsCount) || 0))
+    };
+  }
+
+  function recordDecisionRun(input = {}) {
+    if (isLocked()) return null;
+    const ledger = ensureLedger();
+    const cw = input.criteriaWeights && typeof input.criteriaWeights === 'object' ? input.criteriaWeights : {};
+    const entry = {
+      id: 'dl_' + Math.random().toString(36).slice(2, 10),
+      ts: Date.now(),
+      section: String(input.section || 'study').slice(0, 24),
+      topic: String(input.topic || 'General').slice(0, 48),
+      predictedScore: round4(clamp(Number(input.predictedScore) || 0.5, 0, 1)),
+      matrix_context: {
+        optionId: String(input.optionId || ''),
+        criteriaWeights: {
+          impact: round4(clamp(Number(cw.impact) || 0.35, 0, 1)),
+          urgency: round4(clamp(Number(cw.urgency) || 0.30, 0, 1)),
+          effort: round4(clamp(Number(cw.effort) || 0.15, 0, 1)),
+          risk: round4(clamp(Number(cw.risk) || 0.20, 0, 1))
+        },
+        estEffortMin: Math.max(1, Math.round(Number(input.estEffortMin) || 15)),
+        confidence: String(input.confidence || 'Med'),
+        blockers: Array.isArray(input.blockers) ? input.blockers.slice(0, 6).map(String) : []
+      },
+      search_context: normalizeSearchCtx(input.searchCtx),
+      outcome_delta: null
+    };
+    ledger.push(entry);
+    if (ledger.length > 500) ledger.splice(0, ledger.length - 500);
+    _ephemeral.activeDecisionId = entry.id;
+    if (typeof save === 'function') save();
+    return entry;
+  }
+
+  function recordSearchRun(searchCtx, optionId) {
+    if (isLocked()) return null;
+    const ledger = ensureLedger();
+    const sc = normalizeSearchCtx(searchCtx);
+    const oid = String(optionId || '');
+    if (oid) {
+      for (let i = ledger.length - 1; i >= Math.max(0, ledger.length - 25); i--) {
+        if (ledger[i] && ledger[i].matrix_context && ledger[i].matrix_context.optionId === oid && !ledger[i].outcome_delta) {
+          ledger[i].search_context = sc;
+          if (typeof save === 'function') save();
+          return ledger[i];
+        }
+      }
+    }
+    const entry = {
+      id: 'dl_' + Math.random().toString(36).slice(2, 10),
+      ts: Date.now(),
+      section: 'plan',
+      topic: sc.query.slice(0, 48) || 'Search',
+      predictedScore: 0.5,
+      matrix_context: {
+        optionId: oid,
+        criteriaWeights: { impact: 0.35, urgency: 0.30, effort: 0.15, risk: 0.20 },
+        estEffortMin: 15,
+        confidence: sc.evidenceCoverage >= 0.65 && !sc.conflictsCount ? 'High' : sc.evidenceCoverage >= 0.35 ? 'Med' : 'Low',
+        blockers: sc.conflictsCount ? [`${sc.conflictsCount} source conflict`] : []
+      },
+      search_context: sc,
+      outcome_delta: null
+    };
+    ledger.push(entry);
+    if (ledger.length > 500) ledger.splice(0, ledger.length - 500);
+    if (typeof save === 'function') save();
+    return entry;
+  }
+
+  function resolveActiveDecisionOutcome(outcome = {}) {
+    if (isLocked()) return null;
+    const ledger = ensureLedger();
+    let target = null;
+    if (outcome.decisionId) {
+      target = ledger.find(x => x && x.id === outcome.decisionId) || null;
+    } else if (_ephemeral.activeDecisionId) {
+      target = ledger.find(x => x && x.id === _ephemeral.activeDecisionId) || null;
+    }
+    if (!target) return null;
+    const actualSecSpent = round4(clamp(Number(outcome.actualSecSpent) || 0, 0, 7200));
+    const recallOrPass = !!outcome.recallOrPass;
+    const postMortemTag = String(outcome.postMortemTag || (recallOrPass ? 'confirmed' : 'gap_exposed')).slice(0, 40);
+    target.outcome_delta = { actualSecSpent, recallOrPass, postMortemTag };
+    const actualOutcome = recallOrPass ? 1.0 : 0.25;
+    if (!outcome.keepActive) _ephemeral.activeDecisionId = '';
+    if (typeof window !== 'undefined' && window.SFBrain && typeof SFBrain.learnFromDecisionOutcome === 'function') {
+      try { SFBrain.learnFromDecisionOutcome(target); } catch (_) {}
+    }
+    if (typeof window !== 'undefined' && window.SFBus && SFBus.emit) {
+      SFBus.emit('decision:outcome', {
+        optionId: target.matrix_context.optionId,
+        actualOutcome,
+        delta: round4(actualOutcome - target.predictedScore),
+        section: target.section
+      });
+    }
+    if (typeof save === 'function') save();
+    return target;
+  }
+
+  function exportTrainingJSONL() {
+    const lines = [];
+    const countsByKind = { decision_contract: 0, card_behavior: 0, neural_replay: 0 };
+    const ledger = ensureLedger();
+    ledger.slice(-500).forEach(rec => {
+      if (!rec) return;
+      lines.push(JSON.stringify({
+        kind: 'decision_contract',
+        ts: rec.ts || Date.now(),
+        predictedScore: rec.predictedScore,
+        matrix_context: rec.matrix_context,
+        search_context: rec.search_context,
+        outcome_delta: rec.outcome_delta
+      }));
+      countsByKind.decision_contract++;
+    });
+    const behVec = getFeatureVector();
+    const activeTags = getActiveFailureTags();
+    const cards = (typeof S !== 'undefined' && Array.isArray(S.cards)) ? S.cards.slice(-500) : [];
+    cards.forEach(c => {
+      if (!c) return;
+      lines.push(JSON.stringify({
+        kind: 'card_behavior',
+        course: String(c.course || c.deck || 'General').slice(0, 40),
+        unit: String(c.unit || 'Unit 1').slice(0, 40),
+        genAngle: c.genAngle || 'standard',
+        reps: +c.reps || 0,
+        lapses: +c.lapses || 0,
+        leech: !!c.leech,
+        avgSec: +c.avgSec || 0,
+        behaviorVec: behVec,
+        activeErrorTags: activeTags
+      }));
+      countsByKind.card_behavior++;
+    });
+    if (typeof window !== 'undefined' && window.SFNeuralNet && SFNeuralNet.exportHeavyState) {
+      const hv = SFNeuralNet.exportHeavyState();
+      ((hv && hv.replayBuffer) || []).forEach(sp => {
+        if (!sp) return;
+        lines.push(JSON.stringify({
+          kind: 'neural_replay',
+          section: sp.section,
+          stratum: sp.stratum,
+          x: sp.x,
+          targetIdx: sp.targetIdx,
+          recallY: sp.recallY,
+          latY: sp.latY,
+          reward: sp.reward
+        }));
+        countsByKind.neural_replay++;
+      });
+    }
+    if (!lines.length) {
+      lines.push(JSON.stringify({
+        kind: 'behavior_snapshot',
+        ts: Date.now(),
+        behaviorVec: behVec,
+        activeErrorTags: activeTags
+      }));
+    }
+    return { jsonl: lines.join('\n'), count: lines.length, countsByKind };
+  }
+
   function initBus() {
     if (_busWired || typeof window === 'undefined' || !window.SFBus || !SFBus.on) return;
     _busWired = true;
-    SFBus.on('card:reviewed', p => { if (p) recordReview(p); });
+    SFBus.on('card:reviewed', p => {
+      if (!p) return;
+      const res = recordReview(p);
+      if (_ephemeral.activeDecisionId) {
+        resolveActiveDecisionOutcome({
+          actualSecSpent: +p.sec || 0,
+          recallOrPass: (+p.q || 0) >= 2 && !(res && res.fragile),
+          postMortemTag: res && res.fragile ? 'fragile_recall' : (+p.q || 0) === 0 ? 'lapse' : 'recalled'
+        });
+      }
+    });
     SFBus.on('card:diagnostic', p => { if (p) recordDiagnostic(p); });
     SFBus.on('card:edited', () => { if (!isLocked()) { const b = ensureState(); b.effort.cardEdits += 1; } });
     SFBus.on('reader:dwell', p => { if (p) recordReaderDwell(p); });
     SFBus.on('test:item-missed', p => { if (p) recordTestMiss(p); });
     SFBus.on('test:item-hit', p => { if (p && p.cardId) recordTestHit(p.cardId); });
-    SFBus.on('problem:solved', p => { if (p) recordProblemSignal(Object.assign({ kind: 'attempt' }, p)); });
+    SFBus.on('problem:solved', p => {
+      if (!p) return;
+      recordProblemSignal(Object.assign({ kind: 'attempt' }, p));
+      if (_ephemeral.activeDecisionId) {
+        resolveActiveDecisionOutcome({
+          actualSecSpent: +p.sec || 0,
+          recallOrPass: p.ok !== false,
+          postMortemTag: p.ok === false ? 'problem_miss' : 'problem_solved'
+        });
+      }
+    });
     SFBus.on('problem:question', p => { if (p) recordProblemSignal(Object.assign({ kind: 'qa', ok: false }, p)); });
   }
 
@@ -19815,13 +20706,19 @@ window.SFBehavior = (() => {
     getSmartDistractors,
     getCorrelatedWeakTrack,
     computePriorityScore,
+    getActiveFailureTags,
+    recordDecisionRun,
+    recordSearchRun,
+    resolveActiveDecisionOutcome,
+    exportTrainingJSONL,
+    getActiveDecisionId: () => _ephemeral.activeDecisionId,
     getScrollVelocity: () => _ephemeral.scrollVel,
     mergeRemote
   };
 })();
 ===== END js/21-behavior-telemetry.js =====
 
-===== BEGIN js/brain-matrix.js (64621B, sha256:7d415b77a872) =====
+===== BEGIN js/brain-matrix.js (79441B, sha256:0e1b458c8567) =====
 // ==================== CENTRAL EVENT BUS (CROSS-SECTION COMMUNICATION) ====================
 window.SFBus = (() => {
   const listeners = new Map();
@@ -20233,17 +21130,20 @@ window.SFBrain = (() => {
     };
   }
 
-  function getMatrix() {
+  function getMatrix(opts = {}) {
+    const pw = opts && opts.previewWeights ? JSON.stringify(opts.previewWeights) : '';
+    const mc = ensureMatrixCriteria();
+    const evCount = Object.keys(mc.evidence || {}).length;
     const nnSteps = (S.brain && S.brain.neuralNet && S.brain.neuralNet.steps) || 0;
     const nnOn = (window.SFNeuralNet && SFNeuralNet.isEnabled && SFNeuralNet.isEnabled()) ? 1 : 0;
-    const rev = `${S.t || 0}|${logicalDay()}|${(S.cards || []).length}|${(S.problems && S.problems.hist || []).length}|${nnOn}|${nnSteps}`;
-    if (window.SFWorkload && SFWorkload.memo) {
-      return SFWorkload.memo('brain:matrix', rev, getMatrixUncached);
+    const rev = `${S.t || 0}|${logicalDay()}|${(S.cards || []).length}|${(S.problems && S.problems.hist || []).length}|${nnOn}|${nnSteps}|${mc.manualOverride ? 1 : 0}|${evCount}|${pw}`;
+    if (!pw && window.SFWorkload && SFWorkload.memo) {
+      return SFWorkload.memo('brain:matrix', rev, () => getMatrixUncached(opts));
     }
-    return getMatrixUncached();
+    return getMatrixUncached(opts);
   }
 
-  function getMatrixUncached() {
+  function getMatrixUncached(opts = {}) {
     const sig = computeSignals();
     const quads = { do: [], schedule: [], quick: [], reflect: [] };
 
@@ -20479,54 +21379,347 @@ window.SFBrain = (() => {
       });
     });
 
-    // === PRIORITIZE DO NOW & QUICK WINS BY PREDICTED LAPSE RISK x DEADLINE PROXIMITY ===
-    if (window.SFBehavior && SFBehavior.computePriorityScore) {
-      const rankRisk = list => {
-        if (list.length <= 1) return list;
-        const pinned = list[0] && (list[0].id === 'auto-fatigue' || (list[0].id && list[0].id.startsWith('auto-exam-'))) ? [list[0]] : [];
-        const rest = pinned.length ? list.slice(1) : list.slice();
-        rest.sort((a, b) => SFBehavior.computePriorityScore(b, sig) - SFBehavior.computePriorityScore(a, sig));
-        return pinned.concat(rest);
+    // === CALIBRATED MULTI-CRITERIA SCORING, STATE GATING, BLOCKERS & PARETO DOMINANCE ===
+    const allItems = [];
+    ['do', 'schedule', 'quick', 'reflect'].forEach(qk => {
+      quads[qk].forEach(it => { it.quadrant = it.quadrant || qk; allItems.push(it); });
+    });
+    const scored = scoreMatrixOptions(allItems, sig, opts);
+    if (opts && opts.previewWeights) {
+      // keep preview ranks computed inside scoreMatrixOptions
+    }
+    const sortByScore = list => {
+      if (list.length <= 1) return list;
+      return list.slice().sort((a, b) => {
+        if (!!a.done !== !!b.done) return a.done ? 1 : -1;
+        return (b.activeScore || 0) - (a.activeScore || 0);
+      });
+    };
+    quads.do = sortByScore(quads.do);
+    quads.schedule = sortByScore(quads.schedule);
+    quads.quick = sortByScore(quads.quick);
+    quads.reflect = sortByScore(quads.reflect);
+
+    return { signals: sig, quads, criteria: scored.criteria, stateContext: scored.stateContext, rankFlips: scored.rankFlips };
+  }
+
+  function ensureMatrixCriteria() {
+    const H = hub();
+    if (!H.matrixCriteria || typeof H.matrixCriteria !== 'object') {
+      H.matrixCriteria = {
+        manual: { impact: 0.35, urgency: 0.30, effort: 0.15, risk: 0.20 },
+        empirical: { impact: 0.35, urgency: 0.30, effort: 0.15, risk: 0.20 },
+        manualOverride: false,
+        lastScores: {},
+        evidence: {}
       };
-      quads.do = rankRisk(quads.do);
-      quads.quick = rankRisk(quads.quick);
+    }
+    const mc = H.matrixCriteria;
+    mc.manual = Object.assign({ impact: 0.35, urgency: 0.30, effort: 0.15, risk: 0.20 }, mc.manual || {});
+    mc.empirical = Object.assign({ impact: 0.35, urgency: 0.30, effort: 0.15, risk: 0.20 }, mc.empirical || {});
+    mc.manualOverride = !!mc.manualOverride;
+    mc.lastScores = mc.lastScores && typeof mc.lastScores === 'object' ? mc.lastScores : {};
+    mc.evidence = mc.evidence && typeof mc.evidence === 'object' ? mc.evidence : {};
+    return mc;
+  }
+
+  function normalizeWeights(w) {
+    const keys = ['impact', 'urgency', 'effort', 'risk'];
+    const clean = {};
+    let sum = 0;
+    keys.forEach(k => { clean[k] = Math.max(0.05, Number(w && w[k]) || 0.25); sum += clean[k]; });
+    keys.forEach(k => { clean[k] = Math.round((clean[k] / (sum || 1)) * 1000) / 1000; });
+    return clean;
+  }
+
+  function getCriteriaWeights(previewManual) {
+    const mc = ensureMatrixCriteria();
+    const manual = normalizeWeights(previewManual || mc.manual);
+    const empirical = normalizeWeights(mc.empirical);
+    const blended = normalizeWeights({
+      impact: manual.impact * 0.55 + empirical.impact * 0.45,
+      urgency: manual.urgency * 0.55 + empirical.urgency * 0.45,
+      effort: manual.effort * 0.55 + empirical.effort * 0.45,
+      risk: manual.risk * 0.55 + empirical.risk * 0.45
+    });
+    const divergence = {};
+    ['impact', 'urgency', 'effort', 'risk'].forEach(k => {
+      divergence[k] = Math.round((empirical[k] - manual[k]) * 100);
+    });
+    return { manual, empirical, blended, divergence, manualOverride: !!mc.manualOverride };
+  }
+
+  function inferItemSection(it) {
+    const act = it && it.action;
+    if (act && act.g === 'study') return act.s === 'problems' ? 'problems' : act.s === 'notes' ? 'notes' : act.s === 'qm' ? 'test' : 'study';
+    if (act && act.type === 'problemPractice') return 'problems';
+    if (act && act.type === 'examPrep') return 'study';
+    if (act && act.type === 'leechFix') return 'study';
+    if (act && act.g === 'read') return 'read';
+    if (act && act.g === 'journal') return 'journal';
+    if (act && act.g === 'mind') return 'mind';
+    if (act && (act.g === 'plan' || act.g === 'tracking' || act.g === 'finance')) return 'plan';
+    const src = String((it && it.source) || '').toLowerCase();
+    if (/problem|qa/.test(src)) return 'problems';
+    if (/read|book/.test(src)) return 'read';
+    if (/journal|echo/.test(src)) return 'journal';
+    if (/mind|word|focus/.test(src)) return 'mind';
+    if (/grade|plan|track|screen/.test(src)) return 'plan';
+    return 'study';
+  }
+
+  function scoreMatrixOptions(items, sig, opts = {}) {
+    const mc = ensureMatrixCriteria();
+    const baseCriteria = getCriteriaWeights(null);
+    const activeCriteria = opts && opts.previewWeights ? getCriteriaWeights(opts.previewWeights) : baseCriteria;
+    const fatInfo = (window.SFBehavior && SFBehavior.getSessionFatigue) ? SFBehavior.getSessionFatigue() : { elapsedMin: 0, accRatio: 0.8, fatigueIndex: 0 };
+    const nnPred = (window.SFNeuralNet && SFNeuralNet.predict) ? SFNeuralNet.predict() : null;
+    const deepVsSprint = (nnPred && nnPred.persona) ? (+nnPred.persona.deepVsSprint || 0) : 0;
+    const affMap = {};
+    if (nnPred && Array.isArray(nnPred.ranked)) nnPred.ranked.forEach(r => { affMap[r.section] = +r.score || 0; });
+    const avgSecAll = (() => {
+      const tc = (S.cards || []).filter(c => +c.avgSec > 0);
+      return tc.length ? tc.reduce((a, c) => a + (+c.avgSec || 0), 0) / tc.length : 8;
+    })();
+    const probFailRate = (() => {
+      const hist = (S.problems && Array.isArray(S.problems.hist)) ? S.problems.hist.slice(-40) : [];
+      return hist.length ? hist.filter(x => x && x.ok === false).length / hist.length : 0.2;
+    })();
+    const leechCount = Array.isArray(sig.leeches) ? sig.leeches.length : (sig.highLapses || 0);
+    const hasUrgentExam = !!(sig.examPace && sig.examPace.daysLeft != null && sig.examPace.daysLeft <= 2);
+
+    const clamp01 = v => Math.max(0, Math.min(1, Number.isFinite(v) ? v : 0));
+
+    const computeOne = (it, weightsObj) => {
+      const secName = inferItemSection(it);
+      const id = String(it.id || '');
+      const isExam = /^auto-exam-/.test(id);
+      const isLeech = /^auto-leech/.test(id);
+      const isDue = /^auto-due/.test(id);
+      const isProb = /^auto-prob/.test(id);
+      const isFatigueGuard = id === 'auto-fatigue';
+      const isQuick = it.quadrant === 'quick';
+      const isHeavy = isExam || isProb || it.quadrant === 'schedule' || (secName === 'problems');
+
+      // Base 4 criteria
+      const impact = clamp01(isExam ? 0.96 : isLeech ? 0.88 : isDue ? 0.78 : isProb ? 0.74 : isFatigueGuard ? 0.72 : it.quadrant === 'do' ? 0.8 : it.quadrant === 'schedule' ? 0.65 : isQuick ? 0.45 : 0.38);
+      const urgency = clamp01(isExam ? (hasUrgentExam ? 0.98 : 0.84) : isFatigueGuard ? 0.86 : isDue ? 0.8 : isLeech ? 0.76 : it.quadrant === 'do' ? 0.78 : isQuick ? 0.62 : it.quadrant === 'schedule' ? 0.5 : 0.28);
+      const baseEffortMin = isFatigueGuard ? 10 : isExam ? 35 : isLeech ? 18 : isDue ? 20 : isProb ? 22 : isQuick ? 8 : it.quadrant === 'reflect' ? 12 : 25;
+      const riskLapse = clamp01(isLeech ? 0.92 : isExam ? 0.82 : isProb ? (0.45 + probFailRate * 0.5) : isDue ? Math.min(0.85, 0.35 + leechCount * 0.08) : 0.25);
+
+      // Historical effort & risk calibration
+      const topicDiff = (window.SFBehavior && SFBehavior.getTopicDifficulty) ? SFBehavior.getTopicDifficulty(secName === 'problems' ? 'math' : secName, it.title || 'Unit 1') : 0;
+      const latencyRatio = Math.max(0.85, Math.min(1.4, avgSecAll / 10));
+      let effortMult = 1.0;
+      if (isLeech || isExam) effortMult += Math.min(0.35, leechCount * 0.06) + (latencyRatio - 0.85) * 0.35;
+      else if (isProb) effortMult += probFailRate * 0.45;
+      else if (isDue) effortMult += (latencyRatio - 0.85) * 0.3;
+      effortMult += Math.min(0.25, topicDiff * 0.03);
+      effortMult = Math.round(Math.max(1.0, Math.min(1.8, effortMult)) * 100) / 100;
+      const calibratedEffortMin = Math.round(baseEffortMin * effortMult);
+
+      // Attached Search Evidence
+      const ev = mc.evidence[id] || null;
+      const evidenceCoverage = ev ? clamp01(+ev.evidenceCoverage || 0) : (it.auto ? 0.35 : 0.15);
+      const unknownsCount = ev ? Math.max(0, Math.round(+ev.unknownsCount || 0)) : 0;
+      const conflictsCount = ev ? Math.max(0, Math.round(+ev.conflictsCount || 0)) : 0;
+
+      // Confidence Band
+      let confScore = 0.68 - Math.max(0, effortMult - 1.0) * 0.65 + evidenceCoverage * 0.28 - conflictsCount * 0.18 - unknownsCount * 0.06;
+      confScore = clamp01(confScore);
+      const confidence = confScore >= 0.7 ? 'High' : confScore >= 0.45 ? 'Med' : 'Low';
+
+      // State-aware gating (fatigue + deepVsSprint + circadian)
+      let gatingPct = 0, gatingTag = '';
+      if (fatInfo.fatigueIndex >= 0.4 || sig.fatigueRisk) {
+        if (isHeavy && !isFatigueGuard) { gatingPct = -16; gatingTag = '-16% late-session load'; }
+        else if (isQuick || isFatigueGuard) { gatingPct = 12; gatingTag = '+12% low-load fit'; }
+      } else if (deepVsSprint < -0.15) {
+        if (baseEffortMin <= 15) { gatingPct = 10; gatingTag = '+10% sprint fit'; }
+        else if (baseEffortMin >= 30) { gatingPct = -8; gatingTag = '-8% deep block'; }
+      } else if (deepVsSprint > 0.15 && isHeavy) {
+        gatingPct = 9; gatingTag = '+9% deep-focus fit';
+      }
+
+      // Regret & dependency blockers
+      const blockers = [];
+      let blockerPenaltyPct = 0;
+      if (!isExam && !isLeech && !isFatigueGuard && hasUrgentExam && (it.quadrant === 'reflect' || !it.auto)) {
+        blockers.push('overdue exam prereq');
+        blockerPenaltyPct += 12;
+      } else if (!isLeech && !isExam && !isFatigueGuard && leechCount >= 3 && it.quadrant === 'reflect') {
+        blockers.push('unreviewed leeches');
+        blockerPenaltyPct += 8;
+      }
+      if (conflictsCount > 0) {
+        blockers.push(`${conflictsCount} source conflict`);
+        blockerPenaltyPct += Math.min(18, conflictsCount * 9);
+      }
+      if (unknownsCount >= 2) {
+        blockers.push(`${unknownsCount} unknowns`);
+        blockerPenaltyPct += Math.min(12, unknownsCount * 3);
+      }
+
+      // Raw (manual weights, uncalibrated) vs Network-Adjusted (blended + calibrated + state + blockers)
+      const rawEase = 1 - Math.min(0.95, baseEffortMin / 60);
+      const calEase = 1 - Math.min(0.95, calibratedEffortMin / 60);
+      const affBoost = (affMap[secName] || 0.125) * 6;
+      const mw = weightsObj.manual;
+      const bw = weightsObj.blended;
+      const rawScore = Math.round(Math.max(0, Math.min(100, (impact * mw.impact + urgency * mw.urgency + rawEase * mw.effort + riskLapse * mw.risk) * 100)));
+      const adjBase = (impact * bw.impact + urgency * bw.urgency + calEase * bw.effort + riskLapse * bw.risk) * 100 + affBoost;
+      const adjScore = Math.round(Math.max(0, Math.min(100, adjBase * (1 + gatingPct / 100 - blockerPenaltyPct / 100))));
+      const activeScore = mc.manualOverride ? rawScore : adjScore;
+      const bottleneck = blockers.length
+        ? (conflictsCount > 0 || unknownsCount >= 2 ? 'evidence gap' : 'prerequisite')
+        : (effortMult >= 1.3 ? 'error risk' : calibratedEffortMin >= 30 ? 'time' : 'clear');
+      const execRisk = Math.round(((effortMult - 1) * 0.5 + blockerPenaltyPct / 100 + (1 - confScore) * 0.5) * 1000) / 1000;
+      const benefit = Math.round((0.55 * impact + 0.45 * urgency) * 1000) / 1000;
+
+      return {
+        section: secName,
+        criteriaVector: { impact: Math.round(impact * 100) / 100, urgency: Math.round(urgency * 100) / 100, effortEase: Math.round(calEase * 100) / 100, risk: Math.round(riskLapse * 100) / 100 },
+        estEffortMin: baseEffortMin,
+        calibratedEffortMin,
+        effortMult,
+        confidence,
+        confScore: Math.round(confScore * 100) / 100,
+        evidenceCoverage: Math.round(evidenceCoverage * 100) / 100,
+        hasEvidence: !!ev,
+        unknownsCount,
+        conflictsCount,
+        gatingPct,
+        gatingTag,
+        blockers,
+        blockerPenaltyPct,
+        bottleneck,
+        rawScore,
+        adjScore,
+        activeScore,
+        scoreDelta: mc.lastScores[id] != null ? Math.round(activeScore - mc.lastScores[id]) : 0,
+        execRisk,
+        benefit,
+        dominated: false,
+        dominatedBy: '',
+        rankShift: 0
+      };
+    };
+
+    // Baseline scoring (for What-If rank shift calculation)
+    const baseRanked = items.filter(it => !it.done).map(it => ({ id: it.id, score: computeOne(it, baseCriteria).activeScore })).sort((a, b) => b.score - a.score);
+    const baseRankMap = {};
+    baseRanked.forEach((x, idx) => { baseRankMap[x.id] = idx; });
+
+    items.forEach(it => {
+      Object.assign(it, computeOne(it, activeCriteria));
+    });
+
+    // Pareto Dominance detection among active options in the same lane/quadrant
+    const activeItems = items.filter(it => !it.done);
+    for (let i = 0; i < activeItems.length; i++) {
+      const a = activeItems[i];
+      for (let j = 0; j < activeItems.length; j++) {
+        if (i === j) continue;
+        const b = activeItems[j];
+        if (b.quadrant !== a.quadrant) continue;
+        const strictlyBetter = (b.benefit > a.benefit || b.calibratedEffortMin < a.calibratedEffortMin || b.execRisk < a.execRisk);
+        if (strictlyBetter && b.benefit >= a.benefit && b.calibratedEffortMin <= a.calibratedEffortMin && b.execRisk <= a.execRisk) {
+          a.dominated = true;
+          a.dominatedBy = b.title;
+          break;
+        }
+      }
     }
 
-    // === GENTLE PERSONAL NEURAL NETWORK AFFINITY RANKING ===
-    if (window.SFNeuralNet && SFNeuralNet.isEnabled && SFNeuralNet.isEnabled()) {
-      try {
-        const nn = SFNeuralNet.predict();
-        const affMap = {};
-        (nn.ranked || []).forEach(r => { affMap[r.section] = r.score; });
-        const itemSection = it => {
-          const act = it && it.action;
-          if (act && act.g === 'study') return act.s === 'problems' ? 'problems' : act.s === 'notes' ? 'notes' : act.s === 'qm' ? 'test' : 'study';
-          if (act && act.type === 'problemPractice') return 'problems';
-          if (act && act.g === 'read') return 'read';
-          if (act && act.g === 'journal') return 'journal';
-          if (act && act.g === 'mind') return 'mind';
-          if (act && (act.g === 'plan' || act.g === 'tracking' || act.g === 'finance')) return 'plan';
-          const src = String((it && it.source) || '').toLowerCase();
-          if (/problem/.test(src)) return 'problems';
-          if (/read|book/.test(src)) return 'read';
-          if (/journal|echo/.test(src)) return 'journal';
-          if (/mind|word|focus/.test(src)) return 'mind';
-          if (/grade|plan|track|screen/.test(src)) return 'plan';
-          return 'study';
-        };
-        const sortByAffinity = list => {
-          if (list.length <= 1) return list;
-          const pinned = list[0] && list[0].id === 'auto-fatigue' ? [list[0]] : [];
-          const rest = pinned.length ? list.slice(1) : list.slice();
-          rest.sort((a, b) => (affMap[itemSection(b)] || 0) - (affMap[itemSection(a)] || 0));
-          return pinned.concat(rest);
-        };
-        quads.schedule = sortByAffinity(quads.schedule);
-        quads.quick = sortByAffinity(quads.quick);
-      } catch (_) {}
+    let rankFlips = 0;
+    if (opts && opts.previewWeights) {
+      const prevRanked = activeItems.slice().sort((a, b) => b.activeScore - a.activeScore);
+      prevRanked.forEach((it, idx) => {
+        const shift = (baseRankMap[it.id] != null ? baseRankMap[it.id] : idx) - idx;
+        it.rankShift = shift;
+        if (shift !== 0) rankFlips++;
+      });
     }
 
-    return { signals: sig, quads };
+    return {
+      criteria: activeCriteria,
+      stateContext: { fatigueIndex: fatInfo.fatigueIndex, elapsedMin: fatInfo.elapsedMin, deepVsSprint },
+      rankFlips
+    };
+  }
+
+  function setManualWeights(w) {
+    const mc = ensureMatrixCriteria();
+    mc.manual = normalizeWeights(w);
+    save();
+    return mc.manual;
+  }
+
+  function toggleManualOverride() {
+    const mc = ensureMatrixCriteria();
+    mc.manualOverride = !mc.manualOverride;
+    save();
+    return mc.manualOverride;
+  }
+
+  function snapshotMatrixScores(items) {
+    const mc = ensureMatrixCriteria();
+    (items || []).forEach(it => {
+      if (it && it.id && Number.isFinite(+it.activeScore)) mc.lastScores[it.id] = Math.round(+it.activeScore);
+    });
+    const keys = Object.keys(mc.lastScores);
+    if (keys.length > 80) keys.slice(0, keys.length - 80).forEach(k => delete mc.lastScores[k]);
+    save();
+  }
+
+  function attachSearchEvidence(optionId, synth) {
+    if (!optionId || !synth) return null;
+    const mc = ensureMatrixCriteria();
+    mc.evidence[optionId] = {
+      query: String((synth.search_context && synth.search_context.query) || '').slice(0, 120),
+      intentTag: String((synth.search_context && synth.search_context.intentTag) || 'evidence_synthesis'),
+      failureTagsUsed: Array.isArray(synth.search_context && synth.search_context.failureTagsUsed) ? synth.search_context.failureTagsUsed.slice(0, 6) : [],
+      evidenceCoverage: Math.max(0, Math.min(1, Number(synth.evidenceCoverage) || 0)),
+      conflictsCount: Math.max(0, Math.round(Number(synth.conflictsCount) || 0)),
+      unknownsCount: Array.isArray(synth.unknowns) ? synth.unknowns.length : 0,
+      prosCount: Array.isArray(synth.pros) ? synth.pros.length : 0,
+      consCount: Array.isArray(synth.cons) ? synth.cons.length : 0,
+      ts: Date.now()
+    };
+    save();
+    if (window.SFBehavior && SFBehavior.recordSearchRun && synth.search_context) {
+      SFBehavior.recordSearchRun(synth.search_context, optionId);
+    }
+    return mc.evidence[optionId];
+  }
+
+  function learnFromDecisionOutcome(ledgerEntry) {
+    if (!ledgerEntry || !ledgerEntry.outcome_delta || !ledgerEntry.matrix_context) return null;
+    const mc = ensureMatrixCriteria();
+    const ok = !!ledgerEntry.outcome_delta.recallOrPass;
+    const predicted = Number(ledgerEntry.predictedScore) || 0.5;
+    const actual = ok ? 1.0 : 0.2;
+    const err = actual - predicted;
+    const lr = 0.06;
+    const emp = Object.assign({}, mc.empirical);
+    const estSec = (ledgerEntry.matrix_context.estEffortMin || 15) * 60;
+    const actualSec = Number(ledgerEntry.outcome_delta.actualSecSpent) || 0;
+    if (!ok) {
+      emp.risk = Math.max(0.08, Math.min(0.55, emp.risk + lr * 0.9));
+      emp.effort = Math.max(0.08, Math.min(0.45, emp.effort + (actualSec > estSec * 0.5 ? lr * 0.5 : 0)));
+    } else if (err > 0.1) {
+      emp.impact = Math.max(0.1, Math.min(0.55, emp.impact + lr * 0.5));
+      emp.urgency = Math.max(0.1, Math.min(0.55, emp.urgency + lr * 0.4));
+    }
+    mc.empirical = normalizeWeights(emp);
+    S.brain = S.brain || {};
+    S.brain.searchPriors = Object.assign({ counterEvidence: 1.0, failureModes: 1.0, numericBounds: 1.0, prerequisites: 1.0 }, S.brain.searchPriors || {});
+    if (!ok) {
+      S.brain.searchPriors.failureModes = Math.round(Math.min(2.0, S.brain.searchPriors.failureModes + 0.08) * 100) / 100;
+      S.brain.searchPriors.counterEvidence = Math.round(Math.min(2.0, S.brain.searchPriors.counterEvidence + 0.06) * 100) / 100;
+    }
+    save();
+    return mc.empirical;
   }
 
   function topAction() {
@@ -21083,6 +22276,13 @@ Return ONLY valid JSON:
     decayMatrixPointers,
     examPaceFor: al => computeExamPace(al, logicalDay()),
     getMatrix,
+    ensureMatrixCriteria,
+    getCriteriaWeights,
+    setManualWeights,
+    toggleManualOverride,
+    snapshotMatrixScores,
+    attachSearchEvidence,
+    learnFromDecisionOutcome,
     topAction,
     addGoal,
     toggleGoal,
@@ -21556,7 +22756,7 @@ html.reader-lock,html.reader-lock body{overflow:hidden!important;overscroll-beha
 }
 ===== END styles/reader.css =====
 
-===== BEGIN styles/theme.css (51229B, sha256:5c5c922b69c4) =====
+===== BEGIN styles/theme.css (52000B, sha256:ac7635178467) =====
 /* ==================== EXECUTIVE WHITE-COLLAR THEME & TYPOGRAPHY ==================== */
 :root{
   --app-font:"Lexend",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
@@ -22601,15 +23801,27 @@ mark.sf-hl{background:rgba(250,204,21,.42);color:inherit;padding:1px 3px;border-
 .bar{width:100%;height:7px;background:color-mix(in srgb,var(--fg) 12%,transparent);border-radius:999px;overflow:hidden}
 .bar>i{display:block;height:100%;background:var(--ac);border-radius:999px;transition:width .24s var(--ease)}
 
+/* ==================== DECISION MATRIX MICRO-BADGES ==================== */
+.dm-pill-row{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
+.dm-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font:500 11px/1.3 var(--app-font);background:color-mix(in srgb,var(--fg) 7%,transparent);color:var(--mut)}
+.dm-pill.ok{background:var(--ok-bg);color:var(--ok-fg)}
+.dm-pill.warn{background:color-mix(in srgb,#d97706 14%,transparent);color:#b45309}
+.dm-pill.err{background:color-mix(in srgb,#dc2626 14%,transparent);color:#b91c1c}
+.dm-pill.info{background:color-mix(in srgb,var(--ac) 13%,transparent);color:var(--ac)}
+.dm-item.is-dominated{opacity:.78}
+.dm-col-ok{color:var(--ok-fg)}
+.dm-col-warn{color:#b45309}
+.dm-col-err{color:#b91c1c}
+
 /* ==================== VIEW SWITCH MOTION (MATCHES SIDEBAR) ==================== */
 @keyframes sfViewIn{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}
 #v.sf-view-in{animation:sfViewIn var(--dur) var(--ease)}
 @media(prefers-reduced-motion:reduce){#v.sf-view-in{animation:none}*{transition-duration:.01ms!important}}
 ===== END styles/theme.css =====
 
-===== BEGIN sw.js (4160B, sha256:17b8f1c1e3f7) =====
+===== BEGIN sw.js (4160B, sha256:9241e27ee9b5) =====
 /* StudyForge v8 Offline-First App Shell + CDN Runtime/Pre-Warm Cache Service Worker */
-const SHELL_CACHE = 'studyforge-v8-shell-v39';
+const SHELL_CACHE = 'studyforge-v8-shell-v40';
 const CDN_CACHE = 'studyforge-v8-cdn-v1';
 const APP_SHELL = [
   './',
@@ -22729,7 +23941,7 @@ self.addEventListener('fetch', event => {
 });
 ===== END sw.js =====
 
-===== BEGIN tests/studyforge.test.mjs (14814B, sha256:dc7d27ed3f23) =====
+===== BEGIN tests/studyforge.test.mjs (18666B, sha256:6c489a5b65c1) =====
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -23064,9 +24276,78 @@ test('SFBehavior tracks latency z-score, error taxonomy, smart distractors & pri
   assert.equal(merged.errorTags.inversion, state.brain.behavior.errorTags.inversion + 3);
   assert.ok(merged.missedTestIds.includes('c99'));
 });
+
+test('Fisher-Yates shuf does not mutate input array', () => {
+  const coreSrc = fs.readFileSync(path.join(root, 'js/01a-core-ai.js'), 'utf8');
+  const m = coreSrc.match(/const shuf=([^\n]+);/);
+  assert.ok(m, 'shuf helper must exist');
+  const ctx = vm.createContext({ Math, Array });
+  const shuf = vm.runInContext(m[1], ctx);
+  const orig = [1, 2, 3, 4, 5, 6];
+  const out = shuf(orig);
+  assert.deepEqual(orig, [1, 2, 3, 4, 5, 6]);
+  assert.deepEqual([...out].sort((a, b) => a - b), orig);
+});
+
+test('SFNoteEngine produces natural flashcard questions without robotic prefixes', () => {
+  const src = fs.readFileSync(path.join(root, 'js/16-notes-to-cards-engine.js'), 'utf8');
+  const state = { cards: [], studyUnits: [], brain: {} };
+  const ctx = vm.createContext({ window: {}, S: state, addCard: (f, b, d) => state.cards.push({ id: 'c' + state.cards.length, front: f, back: b, deck: d }), rid: () => 'r1', save: () => {}, Date, Math, Number, String, Array, Object, Set, JSON, console, setTimeout, clearTimeout });
+  vm.runInContext(src, ctx);
+  const res = ctx.window.SFNoteEngine.generateFromText('If preload increases, stroke volume increases. Baroreceptors: pressure sensors in the aortic arch that stabilize mean arterial pressure.');
+  assert.ok(res.cards.length >= 3);
+  assert.ok(res.cards.every(c => !/^If NOT \(|^Connection:|^\[Visual\]/.test(c.front)), 'Prompts should read naturally without robotic prefixes');
+});
+
+test('SFResearch query expansion, contradiction detection, and closed-loop JSONL export', () => {
+  const bhSrc = fs.readFileSync(path.join(root, 'js/21-behavior-telemetry.js'), 'utf8');
+  const resSrc = fs.readFileSync(path.join(root, 'js/11-research-engine.js'), 'utf8');
+  const state = {
+    brain: { searchPriors: { counterEvidence: 1, failureModes: 1, numericBounds: 1, prerequisites: 1 }, researchCache: {} },
+    sec: {},
+    lib: [],
+    docs: [],
+    problems: { qaDb: [], savedConcepts: [] },
+    cards: [
+      { id: 'c1', front: 'MAP target', back: 'Mean arterial pressure increases to 65 mmHg', course: 'Physio', unit: 'Shock', due: Date.now() },
+      { id: 'c2', front: 'MAP septic shock', back: 'Mean arterial pressure decreases below 80 mmHg', course: 'Physio', unit: 'Shock', due: Date.now(), lapses: 4, leech: true }
+    ]
+  };
+  const win = {};
+  const ctx = vm.createContext({
+    window: win, S: state, save: () => {}, today: () => '2026-12-23',
+    hasAI: () => false, Date, Math, Number, String, Array, Object, Map, Set, JSON, console
+  });
+  vm.runInContext(bhSrc, ctx);
+  vm.runInContext(resSrc, ctx);
+  win.SFBehavior.recordDiagnostic({ inversions: ['increase vs. decrease'], missedNums: ['65'], missingCount: 1 });
+  const syn = win.SFResearch.runDecisionSearch('arterial pressure', { optionId: 'opt-map', topic: 'Physio' });
+  assert.ok(syn.expansion.tradeoffAngles.includes('counter-evidence'));
+  assert.ok(syn.expansion.failureTagsUsed.includes('inversion'));
+  assert.ok(syn.conflictsCount >= 1, 'Expected contradiction flag on opposing polarity/threshold');
+  assert.ok(syn.pros && syn.cons && syn.unknowns);
+
+  win.SFBehavior.recordDecisionRun({
+    optionId: 'opt-map',
+    criteriaWeights: { impact: 0.4, urgency: 0.3, effort: 0.15, risk: 0.15 },
+    estEffortMin: 15,
+    confidence: 'Med',
+    blockers: [],
+    predictedScore: 0.78,
+    section: 'study',
+    topic: 'Physio',
+    searchCtx: syn.search_context
+  });
+  const done = win.SFBehavior.resolveActiveDecisionOutcome({ actualSecSpent: 14, recallOrPass: false, postMortemTag: 'gap_exposed' });
+  assert.equal(done.outcome_delta.recallOrPass, false);
+  const exp = win.SFBehavior.exportTrainingJSONL();
+  assert.ok(exp.count >= 2);
+  const parsed = exp.jsonl.split('\n').map(l => JSON.parse(l));
+  assert.ok(parsed.some(r => r.kind === 'decision_contract' && r.matrix_context && r.search_context && r.outcome_delta));
+});
 ===== END tests/studyforge.test.mjs =====
 
-===== BEGIN tests/verify-modules.mjs (5771B, sha256:2d93049ce24a) =====
+===== BEGIN tests/verify-modules.mjs (7049B, sha256:031d697e0fdd) =====
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -23162,14 +24443,33 @@ if (!coreAi.includes('neuralHeavy') || !coreAi.includes('delete nn.replayBuffer'
   throw new Error('js/01a-core-ai.js must store neuralHeavy in __sf_heavy and strip replay/anchor fields from compact localStorage');
 }
 const settingsView = fs.readFileSync(path.join(root, 'js/06b-views-plan-settings.js'), 'utf8');
-if (settingsView.includes('data-a="nnreset"')) {
-  throw new Error('Neural network reset button must not appear in Settings -> Training');
+for (const forbidden of ['data-a="nnreset"', 'data-a="nnepoch"', 'data-a="nnconsolidate"', 'data-a="nntog"', 'data-a="nnsavecfg"', 'data-a="gmsave"']) {
+  if (settingsView.includes(forbidden)) {
+    throw new Error(`Manual training control must not appear in Settings -> Training: ${forbidden}`);
+  }
+}
+if (!settingsView.includes('data-a="dljsonl"')) {
+  throw new Error('Settings -> Training must expose Export JSONL button (data-a="dljsonl")');
+}
+
+// 7. Verify Decision Matrix / Search closed-loop contract, JSONL exporter, and t3.ren guard
+const researchSrc = fs.readFileSync(path.join(root, 'js/11-research-engine.js'), 'utf8');
+if (!researchSrc.includes('expandDecisionQuery') || !researchSrc.includes('runDecisionSearch')) {
+  throw new Error('js/11-research-engine.js must expose expandDecisionQuery and runDecisionSearch');
+}
+const behSrc = fs.readFileSync(path.join(root, 'js/21-behavior-telemetry.js'), 'utf8');
+for (const field of ['matrix_context', 'search_context', 'outcome_delta', 'exportTrainingJSONL']) {
+  if (!behSrc.includes(field)) throw new Error(`js/21-behavior-telemetry.js missing contract field: ${field}`);
+}
+const viewRouterSrc = fs.readFileSync(path.join(root, 'js/05-views-journal-mind-read.js'), 'utf8');
+if (!viewRouterSrc.includes('t3&&t3.ren') || viewRouterSrc.includes('t3&&t3.r)')) {
+  throw new Error('js/05-views-journal-mind-read.js must guard 3D live canvas with t3&&t3.ren');
 }
 
 console.log(`Module & Security Verification Passed: ${jsFiles.length} JS modules, ${requiredSymbols.length} contracts, CSP synced.`);
 ===== END tests/verify-modules.mjs =====
 
-===== BEGIN types/studyforge.d.ts (7862B, sha256:7ff4704b7f79) =====
+===== BEGIN types/studyforge.d.ts (8931B, sha256:89bb1f0d198c) =====
 // StudyForge Core Global & Module Type Contracts (TypeScript/JSDoc Reference)
 export interface StudyCard {
   id: string;
@@ -23368,7 +24668,40 @@ export interface SFBehaviorAPI {
   getSmartDistractors(card: Record<string, unknown>, pool: unknown[], allItems: unknown[]): string[];
   getCorrelatedWeakTrack(currentTrack: string): string;
   computePriorityScore(item: Record<string, unknown>, signals: Record<string, unknown>): number;
+  getActiveFailureTags(topic?: string): string[];
+  recordDecisionRun(input?: Record<string, unknown>): DecisionLedgerEntry | null;
+  recordSearchRun(searchCtx: Record<string, unknown>, optionId?: string): DecisionLedgerEntry | null;
+  resolveActiveDecisionOutcome(outcome?: Record<string, unknown>): DecisionLedgerEntry | null;
+  exportTrainingJSONL(): { jsonl: string; count: number; countsByKind: Record<string, number> };
+  getActiveDecisionId(): string;
   mergeRemote(localBeh: Record<string, unknown>, remoteBeh: Record<string, unknown>): Record<string, unknown>;
+}
+
+export interface DecisionLedgerEntry {
+  id: string;
+  ts: number;
+  section: string;
+  topic: string;
+  predictedScore: number;
+  matrix_context: {
+    optionId: string;
+    criteriaWeights: { impact: number; urgency: number; effort: number; risk: number };
+    estEffortMin: number;
+    confidence: string;
+    blockers: string[];
+  };
+  search_context: {
+    query: string;
+    intentTag: string;
+    failureTagsUsed: string[];
+    evidenceCoverage: number;
+    conflictsCount: number;
+  };
+  outcome_delta: {
+    actualSecSpent: number;
+    recallOrPass: boolean;
+    postMortemTag: string;
+  } | null;
 }
 
 export interface StudyForgeState {

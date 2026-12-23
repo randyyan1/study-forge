@@ -150,6 +150,11 @@ window.SFWorkload = (() => {
           const sentences = (txt.match(/[.!?]+/g) || []).length;
           const uniq = new Set(txt.toLowerCase().match(/[a-zà-ÿ]{3,}/g) || []).size;
           result = { words, sentences, uniq, chars: txt.length };
+        } else if (msg.kind === 'cardLatencyStats') {
+          const secs = Array.isArray((msg.payload && msg.payload.secs) || msg.secs) ? ((msg.payload && msg.payload.secs) || msg.secs).filter(x => Number.isFinite(x) && x > 0) : [];
+          const avg = secs.length ? secs.reduce((a, b) => a + b, 0) / secs.length : 0;
+          const slow = secs.filter(x => x >= 12).length;
+          result = { count: secs.length, avg, slow };
         }
       } catch (err) {
         self.postMessage({ id: msg.id, error: String((err && err.message) || err), ms: performance.now() - t0 });

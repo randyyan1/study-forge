@@ -93,8 +93,27 @@ if (!coreAi.includes('neuralHeavy') || !coreAi.includes('delete nn.replayBuffer'
   throw new Error('js/01a-core-ai.js must store neuralHeavy in __sf_heavy and strip replay/anchor fields from compact localStorage');
 }
 const settingsView = fs.readFileSync(path.join(root, 'js/06b-views-plan-settings.js'), 'utf8');
-if (settingsView.includes('data-a="nnreset"')) {
-  throw new Error('Neural network reset button must not appear in Settings -> Training');
+for (const forbidden of ['data-a="nnreset"', 'data-a="nnepoch"', 'data-a="nnconsolidate"', 'data-a="nntog"', 'data-a="nnsavecfg"', 'data-a="gmsave"']) {
+  if (settingsView.includes(forbidden)) {
+    throw new Error(`Manual training control must not appear in Settings -> Training: ${forbidden}`);
+  }
+}
+if (!settingsView.includes('data-a="dljsonl"')) {
+  throw new Error('Settings -> Training must expose Export JSONL button (data-a="dljsonl")');
+}
+
+// 7. Verify Decision Matrix / Search closed-loop contract, JSONL exporter, and t3.ren guard
+const researchSrc = fs.readFileSync(path.join(root, 'js/11-research-engine.js'), 'utf8');
+if (!researchSrc.includes('expandDecisionQuery') || !researchSrc.includes('runDecisionSearch')) {
+  throw new Error('js/11-research-engine.js must expose expandDecisionQuery and runDecisionSearch');
+}
+const behSrc = fs.readFileSync(path.join(root, 'js/21-behavior-telemetry.js'), 'utf8');
+for (const field of ['matrix_context', 'search_context', 'outcome_delta', 'exportTrainingJSONL']) {
+  if (!behSrc.includes(field)) throw new Error(`js/21-behavior-telemetry.js missing contract field: ${field}`);
+}
+const viewRouterSrc = fs.readFileSync(path.join(root, 'js/05-views-journal-mind-read.js'), 'utf8');
+if (!viewRouterSrc.includes('t3&&t3.ren') || viewRouterSrc.includes('t3&&t3.r)')) {
+  throw new Error('js/05-views-journal-mind-read.js must guard 3D live canvas with t3&&t3.ren');
 }
 
 console.log(`Module & Security Verification Passed: ${jsFiles.length} JS modules, ${requiredSymbols.length} contracts, CSP synced.`);

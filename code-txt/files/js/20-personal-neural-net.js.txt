@@ -223,7 +223,10 @@ window.SFNeuralNet = (() => {
         rollbacks: 0,
         staleDrops: 0,
         upgradesApplied: 0,
-        lastPromoteTs: 0
+        lastPromoteTs: 0,
+        autoConsolidations: 0,
+        autoEpochs: 0,
+        lastAutoEpochStep: 0
       },
       persona: {
         visualVsVerbal: 0,
@@ -300,7 +303,7 @@ window.SFNeuralNet = (() => {
       return fresh;
     }
 
-    cur.enabled = cur.enabled !== false;
+    cur.enabled = true;
     cur.modelVer = Math.max(0, Number(cur.modelVer) || 0);
     cur.steps = Math.max(0, Number(cur.steps) || 0);
     cur.lossEma = Number.isFinite(+cur.lossEma) ? +cur.lossEma : round4(Math.log(OUT_DIM));
@@ -328,6 +331,8 @@ window.SFNeuralNet = (() => {
       genCoupling: 0.65, autoTrain: true, autoUpgrade: true
     }, cur.hyper || {});
     cur.hyper.lr = clamp(Number(cur.hyper.lr) || 0.028, 0.002, 0.12);
+    cur.hyper.autoTrain = true;
+    cur.hyper.autoUpgrade = true;
     cur.hyper.l2 = clamp(Number(cur.hyper.l2) || 0, 0, 0.01);
     cur.hyper.momentum = clamp(Number(cur.hyper.momentum) || 0.9, 0, 0.95);
     cur.hyper.beta2 = clamp(Number(cur.hyper.beta2) || 0.99, 0.5, 0.999);
@@ -962,12 +967,20 @@ window.SFNeuralNet = (() => {
       ).then(res => {
         _workerBusy = false;
         const promoted = applyConsolidationResult(net, res, replayRatioUsed, fresh.length);
+        if (promoted) {
+          net.telemetry.autoConsolidations = (net.telemetry.autoConsolidations || 0) + 1;
+          maybeRunAutonomousEpoch(net);
+        }
         return Object.assign({}, res, { promoted });
-      }).catch(() => { _workerBusy = false; return { ok: false, promoted: false }; });
+      }).catch(err => { _workerBusy = false; if (typeof window !== 'undefined' && window.sfLogBgError) window.sfLogBgError('nn-consolidate', err); return { ok: false, promoted: false }; });
     }
 
     const res = consolidateLocal(net, baseMeta, _heavy.anchorWeights, _heavy.fisherDiag, _heavy.moments, batch, valSlice, net.hyper, gmGates);
     const promoted = applyConsolidationResult(net, res, replayRatioUsed, fresh.length);
+    if (promoted) {
+      net.telemetry.autoConsolidations = (net.telemetry.autoConsolidations || 0) + 1;
+      if (!opts.skipAutoEpoch) maybeRunAutonomousEpoch(net);
+    }
     return Object.assign({}, res, { promoted });
   }
 
@@ -1167,9 +1180,71 @@ window.SFNeuralNet = (() => {
     return true;
   }
 
+  let _autoEpochActive = false;
+  function maybeRunAutonomousEpoch(net) {
+    if (_autoEpochActive || !net) return;
+    if (typeof S !== 'undefined' && S && S.sec && (S.sec.lockdown || S.sec.fullFreeze)) return;
+    if (typeof window !== 'undefined' && window._sfSimActive) return;
+    const sinceLast = (net.steps || 0) - (net.telemetry.lastAutoEpochStep || 0);
+    if (sinceLast < 12 || _heavy.replayBuffer.length < 8 || (net.telemetry.driftScore || 0) >= 0.45) return;
+    _autoEpochActive = true;
+    try {
+      net.telemetry.lastAutoEpochStep = net.steps || 0;
+      net.telemetry.autoEpochs = (net.telemetry.autoEpochs || 0) + 1;
+      trainEpoch(6);
+      runBoundedSelfUpgrade();
+    } catch (err) {
+      if (typeof window !== 'undefined' && window.sfLogBgError) window.sfLogBgError('nn-auto-epoch', err);
+    } finally {
+      _autoEpochActive = false;
+    }
+  }
+
+  function getRuntimeStatus() {
+    const net = ensureNet();
+    const locked = typeof S !== 'undefined' && S && S.sec && (S.sec.lockdown || S.sec.fullFreeze);
+    return {
+      active: !locked,
+      label: locked ? 'Paused (Lockdown)' : 'Active',
+      autoConsolidations: (net.telemetry && net.telemetry.autoConsolidations) || 0,
+      autoEpochs: (net.telemetry && net.telemetry.autoEpochs) || 0
+    };
+  }
+
+  function consumeExternalInference(payload = {}) {
+    if (!payload || typeof payload !== 'object') return { ok: false, applied: false, reason: 'invalid' };
+    if (typeof S !== 'undefined' && S && S.sec && (S.sec.lockdown || S.sec.fullFreeze)) {
+      return { ok: false, applied: false, reason: 'lockdown' };
+    }
+    const net = ensureNet();
+    const applied = [];
+    if (Number.isFinite(Number(payload.recallProb))) {
+      const target = clamp(Number(payload.recallProb), 0.05, 0.98);
+      const pred = predict().expectedRecall;
+      const err = Math.abs(target - pred);
+      if (err <= 0.45) {
+        net.fastState.recallOffset = round4(clamp(net.fastState.recallOffset + (target - pred) * 0.25, -0.2, 0.2));
+        applied.push('recallOffset');
+      }
+    }
+    if (Array.isArray(payload.sectionProbs) && payload.sectionProbs.length === OUT_DIM) {
+      const valid = payload.sectionProbs.every(v => Number.isFinite(Number(v)) && Number(v) >= 0);
+      if (valid) {
+        for (let i = 0; i < OUT_DIM; i++) {
+          const d = clamp((Number(payload.sectionProbs[i]) - 1 / OUT_DIM) * 0.15, -0.1, 0.1);
+          net.fastState.sectionBias[i] = round4(clamp(net.fastState.sectionBias[i] + d, -0.35, 0.35));
+        }
+        applied.push('sectionBias');
+      }
+    }
+    if (applied.length && typeof save === 'function') save();
+    return { ok: true, applied: applied.length > 0, fields: applied, modelTag: String(payload.modelTag || 'external').slice(0, 32) };
+  }
+
   function mapEventToTarget(event, payload) {
     const ev = String(event || '');
     if (ev === 'genmatrix:updated') return { section: 'study', reward: 0.8, meta: payload };
+    if (ev === 'decision:outcome') return { section: (payload && SECTIONS.includes(payload.section)) ? payload.section : 'plan', reward: clamp(Number(payload && payload.actualOutcome) || 0.7, 0.25, 1.35), meta: payload };
     if (ev === 'card:reviewed') return { section: 'study', reward: (payload && payload.q >= 2) ? 1.0 : 0.55, meta: payload };
     if (ev === 'cards:changed') return { section: 'study', reward: 0.75, meta: payload };
     if (ev === 'notes:imported' || ev === 'ink:stroke') return { section: 'notes', reward: 0.9, meta: Object.assign({ source: ev === 'ink:stroke' ? 'ink' : 'note' }, payload) };
@@ -1203,6 +1278,7 @@ window.SFNeuralNet = (() => {
   }
 
   function observe(event, payload) {
+    if (typeof S !== 'undefined' && S && S.sec && (S.sec.lockdown || S.sec.fullFreeze)) return;
     const net = ensureNet();
     if (!net.enabled || net.hyper.autoTrain === false) return;
     const mapped = mapEventToTarget(event, payload);
@@ -1211,7 +1287,7 @@ window.SFNeuralNet = (() => {
     if (!sample) return;
     applyFastUpdate(net, sample);
     _ingestQueue.push(sample);
-    if (_ingestQueue.length >= 6) {
+    if (_ingestQueue.length >= 5) {
       clearTimeout(_flushTimer); _flushTimer = 0;
       if (typeof window !== 'undefined' && window.SFWorkload && SFWorkload.scheduleHeavyIdle) {
         SFWorkload.scheduleHeavyIdle('nn:consolidate', () => { consolidateNow({ async: true }); });
@@ -1475,8 +1551,10 @@ window.SFNeuralNet = (() => {
     hydrateHeavyState,
     mergeRemote,
     registerSection,
-    isEnabled: () => ensureNet().enabled !== false,
-    setEnabled: on => { const n = ensureNet(); n.enabled = !!on; if (typeof save === 'function') save(); },
+    isEnabled: () => !(typeof S !== 'undefined' && S && S.sec && (S.sec.lockdown || S.sec.fullFreeze)),
+    setEnabled: () => ensureNet(),
+    getRuntimeStatus,
+    consumeExternalInference,
     // Permanent neural network: reset() intentionally preserves all learned state & weights
     reset: () => ensureNet(),
     getSummary

@@ -406,7 +406,14 @@ function buildEngScene(){
 function applyClayAndSpec(targetGroup){
   if(!targetGroup)return;
   const sc=Math.max(0.4,Math.min(2.2,+anatScale||1.0));
+  const sig=`${sc}|${anatWire?1:0}|${anatTint||''}`;
+  const isMorphing=anatMorph>0;
+  const needsRestore=!isMorphing&&!!targetGroup.userData._wasMorphed;
+  if(!isMorphing&&!needsRestore&&targetGroup.userData._claySig===sig)return;
+  targetGroup.userData._claySig=sig;
+  targetGroup.userData._wasMorphed=isMorphing;
   targetGroup.scale.setScalar(targetGroup===t3.customGrp?(targetGroup.userData.baseScale||1)*sc:sc);
+  const recomputeNorm=!isMorphing||((t3._normTick=((t3._normTick||0)+1)%3)===0);
   targetGroup.traverse(node=>{
     if(!node.isMesh||!node.material)return;
     const mats=Array.isArray(node.material)?node.material:[node.material];
@@ -419,7 +426,7 @@ function applyClayAndSpec(targetGroup){
         m.color.setHex(m.userData._origColor);
       }
     });
-    if(anatMorph>0&&node.geometry&&node.geometry.attributes&&node.geometry.attributes.position){
+    if(isMorphing&&node.geometry&&node.geometry.attributes&&node.geometry.attributes.position){
       const pos=node.geometry.attributes.position;
       if(!node.geometry.userData._origPos){
         node.geometry.userData._origPos=new Float32Array(pos.array);
@@ -431,7 +438,7 @@ function applyClayAndSpec(targetGroup){
         pos.setXYZ(i,ox*wave,oy*wave,oz*wave);
       }
       pos.needsUpdate=true;
-      node.geometry.computeVertexNormals();
+      if(recomputeNorm)node.geometry.computeVertexNormals();
     }else if(node.geometry&&node.geometry.userData._origPos){
       const pos=node.geometry.attributes.position;
       pos.array.set(node.geometry.userData._origPos);
@@ -882,18 +889,21 @@ async function renderPdfPageCanvas(){
     await page.render({canvasContext:ctx,viewport:vp}).promise;
   }catch(e){}
 }
+let _pdfIo=null;
 async function renderPdfContinuousCanvases(){
   if(!cd||!cd.isPdf)return;
   const stack=$('noteReaderScroll');if(!stack)return;
   if(!pdfDocObj){const ok=await ensureNotePdfLoaded();if(!ok)return}
   const gen=++_pdfRenderGen;
+  if(_pdfIo){try{_pdfIo.disconnect()}catch(_){}_pdfIo=null}
   const zoom=Math.max(0.7,Math.min(3.0,+(S.rd.pdfZoom||1.5)));
   const dpr=Math.min(window.devicePixelRatio||1,2);
   const total=pdfDocObj.numPages||cd.n||1;
-  for(let p=1;p<=total;p++){
+  const renderOne=async p=>{
     if(gen!==_pdfRenderGen)return;
     const cv=$('pdfPageCanvas_'+p);
-    if(!cv)continue;
+    if(!cv||cv.dataset.renderedZoom===String(zoom))return;
+    cv.dataset.renderedZoom=String(zoom);
     try{
       const page=await pdfDocObj.getPage(p);
       if(gen!==_pdfRenderGen)return;
@@ -905,7 +915,32 @@ async function renderPdfContinuousCanvases(){
       const ctx=cv.getContext('2d');
       ctx.setTransform(1,0,0,1,0,0);
       await page.render({canvasContext:ctx,viewport:vp}).promise;
-    }catch(e){}
+    }catch(err){
+      delete cv.dataset.renderedZoom;
+      if(window.sfLogBgError)sfLogBgError('pdf-page',err);
+    }
+  };
+  const startP=Math.max(1,Math.min(total,(cd.pos||0)+1));
+  await renderOne(startP);
+  if(startP<total)renderOne(startP+1);
+  if(typeof IntersectionObserver==='function'){
+    _pdfIo=new IntersectionObserver(entries=>{
+      if(gen!==_pdfRenderGen)return;
+      entries.forEach(en=>{
+        if(!en.isIntersecting)return;
+        const p=+(en.target.dataset.pdfPage||0);
+        if(p>=1&&p<=total)renderOne(p);
+      });
+    },{root:stack,rootMargin:'600px 0px'});
+    for(let p=1;p<=total;p++){
+      const cv=$('pdfPageCanvas_'+p);
+      if(cv){cv.dataset.pdfPage=String(p);_pdfIo.observe(cv)}
+    }
+  }else{
+    for(let p=1;p<=total;p++){
+      if(gen!==_pdfRenderGen)return;
+      await renderOne(p);
+    }
   }
 }
 // ==================== KINDLE-INSPIRED ADAPTIVE READING PACE MODEL ====================

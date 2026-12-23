@@ -209,6 +209,259 @@ Return ONLY a JSON array: [{"type":"Research Paper","title":"","author":"","sour
     });
   }
 
+  let _extReranker = null;
+  function registerReranker(fn) {
+    _extReranker = typeof fn === 'function' ? fn : null;
+  }
+
+  function ageLabelFromTs(ts) {
+    const t = Number(ts) || 0;
+    if (!t) return { ageMs: 0, ageLabel: 'Local', isStale: false };
+    const ageMs = Math.max(0, Date.now() - t);
+    const hrs = ageMs / 36e5;
+    if (hrs < 6) return { ageMs, ageLabel: 'Fresh', isStale: false };
+    if (hrs <= 24) return { ageMs, ageLabel: `${Math.round(hrs)}h`, isStale: false };
+    return { ageMs, ageLabel: `Stale ${Math.floor(hrs / 24)}d`, isStale: true };
+  }
+
+  function expandDecisionQuery(rawQuery, ctx = {}) {
+    const clean = String(rawQuery || '').trim();
+    const qLow = clean.toLowerCase();
+    const failureTagsUsed = (typeof window !== 'undefined' && window.SFBehavior && SFBehavior.getActiveFailureTags)
+      ? SFBehavior.getActiveFailureTags(ctx.topic || '')
+      : [];
+    const priors = (typeof S !== 'undefined' && S && S.brain && S.brain.searchPriors) || {};
+    let intentTag = 'evidence_synthesis';
+    if (/fail|wrong|miss|trap|leech|error/.test(qLow) || failureTagsUsed.length) intentTag = 'error_remediation';
+    else if (/before|prereq|order|depend|block/.test(qLow)) intentTag = 'prerequisite_audit';
+    else if (/vs|compare|choose|tradeoff|risk|cost/.test(qLow)) intentTag = 'tradeoff_check';
+
+    const angles = [
+      { key: 'counterEvidence', label: 'counter-evidence', w: +priors.counterEvidence || 1.0 },
+      { key: 'failureModes', label: 'failure modes', w: +priors.failureModes || 1.0 },
+      { key: 'numericBounds', label: 'boundary thresholds', w: +priors.numericBounds || 1.0 },
+      { key: 'prerequisites', label: 'switching friction & prerequisites', w: +priors.prerequisites || 1.0 }
+    ].sort((a, b) => b.w - a.w).map(x => x.label);
+
+    const tagHint = failureTagsUsed.length ? ` (${failureTagsUsed.join(', ')})` : '';
+    const expandedQuery = `${clean} — check: ${angles.slice(0, 3).join('; ')}${tagHint}`.trim();
+    return { query: clean, expandedQuery, intentTag, tradeoffAngles: angles, failureTagsUsed };
+  }
+
+  function detectContradictions(hits) {
+    const POS_RE = /\b(increase|increases|elevate|elevates|rise|rises|activate|activates|improve|improves|higher|up)\b/i;
+    const NEG_RE = /\b(decrease|decreases|lower|lowers|drop|drops|inhibit|inhibits|reduce|reduces|worse|down|block|blocks)\b/i;
+    const NUM_RE = /(\d+(?:\.\d+)?)\s*(mmhg|mg|ml|%|min|hr|days|d|s|bpm|meq|mmol|g|kg)/gi;
+    const STOP = new Set(['the','and','for','with','from','that','this','what','when','how','why','does','are','not','into','more','less']);
+    const terms = s => [...new Set(String(s || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(w => w.length >= 4 && !STOP.has(w)))];
+
+    let conflictsCount = 0;
+    const conflictPairs = [];
+    for (let i = 0; i < Math.min(hits.length, 14); i++) {
+      const a = hits[i];
+      const ta = terms(a.title + ' ' + a.snippet);
+      const aPos = POS_RE.test(a.snippet), aNeg = NEG_RE.test(a.snippet);
+      const aNums = [...String(a.snippet || '').matchAll(NUM_RE)].map(m => ({ v: m[1], u: m[2].toLowerCase() }));
+
+      for (let j = i + 1; j < Math.min(hits.length, 14); j++) {
+        const b = hits[j];
+        const tb = terms(b.title + ' ' + b.snippet);
+        const shared = ta.filter(t => tb.includes(t));
+        if (shared.length < 1) continue;
+        const bPos = POS_RE.test(b.snippet), bNeg = NEG_RE.test(b.snippet);
+        let reason = '';
+        if ((aPos && !aNeg && bNeg && !bPos) || (aNeg && !aPos && bPos && !bNeg)) {
+          reason = `Polarity conflict on “${shared[0]}”`;
+        } else if (aNums.length) {
+          const bNums = [...String(b.snippet || '').matchAll(NUM_RE)].map(m => ({ v: m[1], u: m[2].toLowerCase() }));
+          const mismatch = aNums.find(x => bNums.some(y => y.u === x.u && y.v !== x.v));
+          if (mismatch) reason = `Threshold mismatch (${mismatch.u}) on “${shared[0]}”`;
+        }
+        if (reason) {
+          a.conflictFlag = true;
+          b.conflictFlag = true;
+          a.conflictDetail = reason;
+          b.conflictDetail = reason;
+          conflictsCount++;
+          conflictPairs.push({ reason, aTitle: a.title, bTitle: b.title, unit: shared[0] });
+          if (conflictPairs.length >= 6) return { conflictsCount, conflictPairs };
+        }
+      }
+    }
+    return { conflictsCount, conflictPairs };
+  }
+
+  function runDecisionSearch(rawQuery, ctx = {}) {
+    const expansion = expandDecisionQuery(rawQuery, ctx);
+    const qToks = expansion.query.toLowerCase().replace(/[^a-z0-9à-ÿ\s]/g, ' ').split(/\s+/).filter(w => w.length >= 3);
+    const rawCandidates = [];
+    const seenFp = new Set();
+
+    const pushHit = (item) => {
+      const title = String(item.title || 'Source').trim().slice(0, 96);
+      const snippet = String(item.snippet || '').trim().slice(0, 220);
+      const hay = `${title} ${snippet} ${item.topic || ''}`.toLowerCase();
+      let overlap = qToks.length ? qToks.filter(t => hay.includes(t)).length / qToks.length : 0.35;
+      if (!qToks.length && !item.alwaysInclude) return;
+      if (qToks.length && overlap === 0 && !item.alwaysInclude) return;
+
+      const fp = (typeof window !== 'undefined' && window.SFNoteEngine && SFNoteEngine.fingerprint)
+        ? SFNoteEngine.fingerprint(title, snippet, item.sourceType)
+        : `${item.sourceType}:${title.toLowerCase().slice(0, 32)}`;
+      const isDup = seenFp.has(fp);
+      seenFp.add(fp);
+
+      const age = ageLabelFromTs(item.ts);
+      const gapMatch = [];
+      if (expansion.failureTagsUsed.includes('inversion') && /\b(increase|decrease|inhibit|activate|vs|contrast|not|unless)\b/i.test(snippet)) gapMatch.push('inversion');
+      if (expansion.failureTagsUsed.includes('numeric_miss') && /\d/.test(snippet)) gapMatch.push('numeric_miss');
+      if (expansion.failureTagsUsed.includes('cloze_gap') && /\{\{c\d+::/.test(item.raw || '')) gapMatch.push('cloze_gap');
+      const weakBoost = item.isWeak ? 0.25 : 0;
+      let score = (overlap + gapMatch.length * 0.22 + weakBoost + (item.priorityBoost || 0)) * (isDup ? 0.35 : 1.0) * (age.isStale ? 0.85 : 1.0);
+
+      rawCandidates.push({
+        id: item.id || ('hit_' + Math.random().toString(36).slice(2, 8)),
+        title,
+        snippet,
+        sourceType: item.sourceType || 'Local',
+        ageLabel: age.ageLabel,
+        isStale: age.isStale,
+        gapMatch,
+        isDup,
+        polarity: item.polarity || 'pro',
+        conflictFlag: false,
+        conflictDetail: '',
+        url: item.url || '',
+        score: Math.round(score * 1000) / 1000
+      });
+    };
+
+    const st = typeof S !== 'undefined' && S ? S : {};
+    // 1. Cards (mark leeches as counter-evidence/risk items)
+    (st.cards || []).slice(-200).forEach(c => {
+      const isWeak = !!(c.leech || (c.lapses || 0) >= 2);
+      pushHit({
+        id: c.id,
+        title: String(c.front || '').replace(/\{\{c\d+::([^:}]+)(?:::[^}]+)?\}\}/gi, '$1'),
+        snippet: String(c.back || ''),
+        raw: c.front,
+        topic: `${c.course || ''} ${c.unit || ''}`,
+        sourceType: 'Card',
+        isWeak,
+        polarity: isWeak ? 'con' : 'pro',
+        ts: c.due || 0
+      });
+    });
+    // 2. Local notes & documents
+    (st.lib || []).slice(-100).forEach(d => {
+      const hl = Array.isArray(d.hl) ? d.hl.map(h => h.txt).join(' · ') : '';
+      pushHit({
+        id: d.id,
+        title: d.title || 'Note',
+        snippet: hl || `${d.course || 'Notes'} · ${d.unit || ''} (${d.n || 1}p)`,
+        topic: `${d.program || ''} ${d.course || ''} ${d.unit || ''}`,
+        sourceType: 'Note',
+        polarity: 'pro',
+        ts: d.ts || Date.now()
+      });
+    });
+    (st.docs || []).slice(-60).forEach(d => {
+      pushHit({ id: d.id, title: d.title || 'Quick Note', snippet: d.body || '', sourceType: 'Note', polarity: 'pro', ts: d.ts || Date.now() });
+    });
+    // 3. Problems Q&A & Saved Concepts
+    const probs = st.problems || {};
+    (probs.qaDb || []).slice(0, 80).forEach(qa => {
+      pushHit({
+        id: qa.id,
+        title: `${qa.track || 'Problems'}: ${qa.q || ''}`,
+        snippet: qa.a || '',
+        topic: `${qa.track || ''} ${qa.unit || ''}`,
+        sourceType: 'Problems',
+        isWeak: true,
+        polarity: 'con',
+        ts: qa.ts || Date.now()
+      });
+    });
+    (probs.savedConcepts || []).slice(0, 60).forEach(sc => {
+      pushHit({
+        id: sc.id,
+        title: `${sc.label || 'Concept'}: ${sc.unit || ''}`,
+        snippet: sc.prompt + ' — ' + (sc.keyAns || sc.sol || ''),
+        topic: `${sc.label || ''} ${sc.unit || ''}`,
+        sourceType: 'Problems',
+        polarity: 'pro',
+        ts: sc.ts || Date.now()
+      });
+    });
+    // 4. Research cache & public literature
+    const rc = (st.brain && st.brain.researchCache) || {};
+    Object.entries(rc).forEach(([k, v]) => {
+      if (!v) return;
+      pushHit({ title: `Cached Research: ${k}`, snippet: String(v.query || k), sourceType: 'Cache', ts: v.ts || 0, polarity: 'pro' });
+    });
+    PUBLIC_FINANCE_PAPERS.forEach(p => {
+      pushHit({ title: p.title, snippet: p.why, sourceType: 'Literature', url: p.url, polarity: 'pro', ts: Date.now() });
+    });
+    if (typeof window !== 'undefined' && window.SFContentBank && Array.isArray(SFContentBank.LITERATURE)) {
+      SFContentBank.LITERATURE.forEach(l => {
+        pushHit({ title: l.title, snippet: l.why, topic: l.field, sourceType: 'Literature', url: l.url, polarity: 'pro', ts: Date.now() });
+      });
+    }
+
+    // Optional external/distilled reranker hook
+    if (_extReranker && !(st.sec && (st.sec.lockdown || st.sec.fullFreeze))) {
+      try {
+        const rr = _extReranker(expansion.query, rawCandidates);
+        if (Array.isArray(rr) && rr.length) {
+          rr.forEach(item => {
+            const h = rawCandidates.find(c => c.id === item.id);
+            if (h && Number.isFinite(Number(item.score))) h.score = Math.round((h.score * 0.6 + Number(item.score) * 0.4) * 1000) / 1000;
+          });
+          if (typeof window !== 'undefined' && window.SFNeuralNet && SFNeuralNet.consumeExternalInference) {
+            SFNeuralNet.consumeExternalInference({ modelTag: 'search-reranker' });
+          }
+        }
+      } catch (err) {
+        if (typeof window !== 'undefined' && window.sfLogBgError) window.sfLogBgError('reranker', err);
+      }
+    }
+
+    rawCandidates.sort((a, b) => b.score - a.score);
+    const hits = rawCandidates.slice(0, 12);
+    const { conflictsCount, conflictPairs } = detectContradictions(hits);
+
+    const pros = hits.filter(h => h.polarity === 'pro' && !h.conflictFlag).slice(0, 4);
+    const cons = hits.filter(h => h.polarity === 'con' || h.conflictFlag).slice(0, 4);
+    const unknowns = [];
+    conflictPairs.forEach(cp => {
+      unknowns.push({ title: cp.reason, snippet: `Compare “${cp.aTitle.slice(0, 42)}” vs “${cp.bTitle.slice(0, 42)}”`, sourceType: 'Conflict', ageLabel: 'Verify', conflictFlag: true });
+    });
+    const staleCount = hits.filter(h => h.isStale).length;
+    if (staleCount > 0) {
+      unknowns.push({ title: `${staleCount} stale cached source${staleCount === 1 ? '' : 's'}`, snippet: 'Re-verify thresholds older than 24h before committing.', sourceType: 'Cache', ageLabel: 'Stale >24h' });
+    }
+    if (pros.length < 2) {
+      unknowns.push({ title: 'Limited supporting evidence', snippet: `Missing direct notes/cards covering “${expansion.query}”.`, sourceType: 'Gap', ageLabel: 'Missing' });
+    }
+    if (!cons.length) {
+      unknowns.push({ title: 'No counter-evidence found yet', snippet: `Check angle: ${expansion.tradeoffAngles[0] || 'failure modes'}.`, sourceType: 'Check', ageLabel: 'Audit' });
+    }
+
+    const srcDiversity = new Set(hits.map(h => h.sourceType)).size;
+    const evidenceCoverage = Math.round(Math.max(0, Math.min(1, (Math.min(4, hits.length) * 0.16 + Math.min(3, srcDiversity) * 0.12) - (staleCount > 0 ? 0.08 : 0))) * 100) / 100;
+    const search_context = {
+      query: expansion.query,
+      intentTag: expansion.intentTag,
+      failureTagsUsed: expansion.failureTagsUsed,
+      evidenceCoverage,
+      conflictsCount
+    };
+    if (typeof window !== 'undefined' && window.SFBehavior && SFBehavior.recordSearchRun) {
+      SFBehavior.recordSearchRun(search_context, ctx.optionId || '');
+    }
+    return { expansion, hits, pros, cons, unknowns, evidenceCoverage, conflictsCount, search_context };
+  }
+
   return {
     RESEARCH_MODELS,
     PUBLIC_FINANCE_PAPERS,
@@ -218,6 +471,9 @@ Return ONLY a JSON array: [{"type":"Research Paper","title":"","author":"","sour
     researchPapers,
     getRecommendations,
     refreshRecommendationsBg,
+    expandDecisionQuery,
+    runDecisionSearch,
+    registerReranker,
     isBusy: () => busy || _bgFinBusy,
     getStatus: () => lastStatus
   };

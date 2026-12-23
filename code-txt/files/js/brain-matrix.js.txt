@@ -409,17 +409,20 @@ window.SFBrain = (() => {
     };
   }
 
-  function getMatrix() {
+  function getMatrix(opts = {}) {
+    const pw = opts && opts.previewWeights ? JSON.stringify(opts.previewWeights) : '';
+    const mc = ensureMatrixCriteria();
+    const evCount = Object.keys(mc.evidence || {}).length;
     const nnSteps = (S.brain && S.brain.neuralNet && S.brain.neuralNet.steps) || 0;
     const nnOn = (window.SFNeuralNet && SFNeuralNet.isEnabled && SFNeuralNet.isEnabled()) ? 1 : 0;
-    const rev = `${S.t || 0}|${logicalDay()}|${(S.cards || []).length}|${(S.problems && S.problems.hist || []).length}|${nnOn}|${nnSteps}`;
-    if (window.SFWorkload && SFWorkload.memo) {
-      return SFWorkload.memo('brain:matrix', rev, getMatrixUncached);
+    const rev = `${S.t || 0}|${logicalDay()}|${(S.cards || []).length}|${(S.problems && S.problems.hist || []).length}|${nnOn}|${nnSteps}|${mc.manualOverride ? 1 : 0}|${evCount}|${pw}`;
+    if (!pw && window.SFWorkload && SFWorkload.memo) {
+      return SFWorkload.memo('brain:matrix', rev, () => getMatrixUncached(opts));
     }
-    return getMatrixUncached();
+    return getMatrixUncached(opts);
   }
 
-  function getMatrixUncached() {
+  function getMatrixUncached(opts = {}) {
     const sig = computeSignals();
     const quads = { do: [], schedule: [], quick: [], reflect: [] };
 
@@ -655,54 +658,347 @@ window.SFBrain = (() => {
       });
     });
 
-    // === PRIORITIZE DO NOW & QUICK WINS BY PREDICTED LAPSE RISK x DEADLINE PROXIMITY ===
-    if (window.SFBehavior && SFBehavior.computePriorityScore) {
-      const rankRisk = list => {
-        if (list.length <= 1) return list;
-        const pinned = list[0] && (list[0].id === 'auto-fatigue' || (list[0].id && list[0].id.startsWith('auto-exam-'))) ? [list[0]] : [];
-        const rest = pinned.length ? list.slice(1) : list.slice();
-        rest.sort((a, b) => SFBehavior.computePriorityScore(b, sig) - SFBehavior.computePriorityScore(a, sig));
-        return pinned.concat(rest);
+    // === CALIBRATED MULTI-CRITERIA SCORING, STATE GATING, BLOCKERS & PARETO DOMINANCE ===
+    const allItems = [];
+    ['do', 'schedule', 'quick', 'reflect'].forEach(qk => {
+      quads[qk].forEach(it => { it.quadrant = it.quadrant || qk; allItems.push(it); });
+    });
+    const scored = scoreMatrixOptions(allItems, sig, opts);
+    if (opts && opts.previewWeights) {
+      // keep preview ranks computed inside scoreMatrixOptions
+    }
+    const sortByScore = list => {
+      if (list.length <= 1) return list;
+      return list.slice().sort((a, b) => {
+        if (!!a.done !== !!b.done) return a.done ? 1 : -1;
+        return (b.activeScore || 0) - (a.activeScore || 0);
+      });
+    };
+    quads.do = sortByScore(quads.do);
+    quads.schedule = sortByScore(quads.schedule);
+    quads.quick = sortByScore(quads.quick);
+    quads.reflect = sortByScore(quads.reflect);
+
+    return { signals: sig, quads, criteria: scored.criteria, stateContext: scored.stateContext, rankFlips: scored.rankFlips };
+  }
+
+  function ensureMatrixCriteria() {
+    const H = hub();
+    if (!H.matrixCriteria || typeof H.matrixCriteria !== 'object') {
+      H.matrixCriteria = {
+        manual: { impact: 0.35, urgency: 0.30, effort: 0.15, risk: 0.20 },
+        empirical: { impact: 0.35, urgency: 0.30, effort: 0.15, risk: 0.20 },
+        manualOverride: false,
+        lastScores: {},
+        evidence: {}
       };
-      quads.do = rankRisk(quads.do);
-      quads.quick = rankRisk(quads.quick);
+    }
+    const mc = H.matrixCriteria;
+    mc.manual = Object.assign({ impact: 0.35, urgency: 0.30, effort: 0.15, risk: 0.20 }, mc.manual || {});
+    mc.empirical = Object.assign({ impact: 0.35, urgency: 0.30, effort: 0.15, risk: 0.20 }, mc.empirical || {});
+    mc.manualOverride = !!mc.manualOverride;
+    mc.lastScores = mc.lastScores && typeof mc.lastScores === 'object' ? mc.lastScores : {};
+    mc.evidence = mc.evidence && typeof mc.evidence === 'object' ? mc.evidence : {};
+    return mc;
+  }
+
+  function normalizeWeights(w) {
+    const keys = ['impact', 'urgency', 'effort', 'risk'];
+    const clean = {};
+    let sum = 0;
+    keys.forEach(k => { clean[k] = Math.max(0.05, Number(w && w[k]) || 0.25); sum += clean[k]; });
+    keys.forEach(k => { clean[k] = Math.round((clean[k] / (sum || 1)) * 1000) / 1000; });
+    return clean;
+  }
+
+  function getCriteriaWeights(previewManual) {
+    const mc = ensureMatrixCriteria();
+    const manual = normalizeWeights(previewManual || mc.manual);
+    const empirical = normalizeWeights(mc.empirical);
+    const blended = normalizeWeights({
+      impact: manual.impact * 0.55 + empirical.impact * 0.45,
+      urgency: manual.urgency * 0.55 + empirical.urgency * 0.45,
+      effort: manual.effort * 0.55 + empirical.effort * 0.45,
+      risk: manual.risk * 0.55 + empirical.risk * 0.45
+    });
+    const divergence = {};
+    ['impact', 'urgency', 'effort', 'risk'].forEach(k => {
+      divergence[k] = Math.round((empirical[k] - manual[k]) * 100);
+    });
+    return { manual, empirical, blended, divergence, manualOverride: !!mc.manualOverride };
+  }
+
+  function inferItemSection(it) {
+    const act = it && it.action;
+    if (act && act.g === 'study') return act.s === 'problems' ? 'problems' : act.s === 'notes' ? 'notes' : act.s === 'qm' ? 'test' : 'study';
+    if (act && act.type === 'problemPractice') return 'problems';
+    if (act && act.type === 'examPrep') return 'study';
+    if (act && act.type === 'leechFix') return 'study';
+    if (act && act.g === 'read') return 'read';
+    if (act && act.g === 'journal') return 'journal';
+    if (act && act.g === 'mind') return 'mind';
+    if (act && (act.g === 'plan' || act.g === 'tracking' || act.g === 'finance')) return 'plan';
+    const src = String((it && it.source) || '').toLowerCase();
+    if (/problem|qa/.test(src)) return 'problems';
+    if (/read|book/.test(src)) return 'read';
+    if (/journal|echo/.test(src)) return 'journal';
+    if (/mind|word|focus/.test(src)) return 'mind';
+    if (/grade|plan|track|screen/.test(src)) return 'plan';
+    return 'study';
+  }
+
+  function scoreMatrixOptions(items, sig, opts = {}) {
+    const mc = ensureMatrixCriteria();
+    const baseCriteria = getCriteriaWeights(null);
+    const activeCriteria = opts && opts.previewWeights ? getCriteriaWeights(opts.previewWeights) : baseCriteria;
+    const fatInfo = (window.SFBehavior && SFBehavior.getSessionFatigue) ? SFBehavior.getSessionFatigue() : { elapsedMin: 0, accRatio: 0.8, fatigueIndex: 0 };
+    const nnPred = (window.SFNeuralNet && SFNeuralNet.predict) ? SFNeuralNet.predict() : null;
+    const deepVsSprint = (nnPred && nnPred.persona) ? (+nnPred.persona.deepVsSprint || 0) : 0;
+    const affMap = {};
+    if (nnPred && Array.isArray(nnPred.ranked)) nnPred.ranked.forEach(r => { affMap[r.section] = +r.score || 0; });
+    const avgSecAll = (() => {
+      const tc = (S.cards || []).filter(c => +c.avgSec > 0);
+      return tc.length ? tc.reduce((a, c) => a + (+c.avgSec || 0), 0) / tc.length : 8;
+    })();
+    const probFailRate = (() => {
+      const hist = (S.problems && Array.isArray(S.problems.hist)) ? S.problems.hist.slice(-40) : [];
+      return hist.length ? hist.filter(x => x && x.ok === false).length / hist.length : 0.2;
+    })();
+    const leechCount = Array.isArray(sig.leeches) ? sig.leeches.length : (sig.highLapses || 0);
+    const hasUrgentExam = !!(sig.examPace && sig.examPace.daysLeft != null && sig.examPace.daysLeft <= 2);
+
+    const clamp01 = v => Math.max(0, Math.min(1, Number.isFinite(v) ? v : 0));
+
+    const computeOne = (it, weightsObj) => {
+      const secName = inferItemSection(it);
+      const id = String(it.id || '');
+      const isExam = /^auto-exam-/.test(id);
+      const isLeech = /^auto-leech/.test(id);
+      const isDue = /^auto-due/.test(id);
+      const isProb = /^auto-prob/.test(id);
+      const isFatigueGuard = id === 'auto-fatigue';
+      const isQuick = it.quadrant === 'quick';
+      const isHeavy = isExam || isProb || it.quadrant === 'schedule' || (secName === 'problems');
+
+      // Base 4 criteria
+      const impact = clamp01(isExam ? 0.96 : isLeech ? 0.88 : isDue ? 0.78 : isProb ? 0.74 : isFatigueGuard ? 0.72 : it.quadrant === 'do' ? 0.8 : it.quadrant === 'schedule' ? 0.65 : isQuick ? 0.45 : 0.38);
+      const urgency = clamp01(isExam ? (hasUrgentExam ? 0.98 : 0.84) : isFatigueGuard ? 0.86 : isDue ? 0.8 : isLeech ? 0.76 : it.quadrant === 'do' ? 0.78 : isQuick ? 0.62 : it.quadrant === 'schedule' ? 0.5 : 0.28);
+      const baseEffortMin = isFatigueGuard ? 10 : isExam ? 35 : isLeech ? 18 : isDue ? 20 : isProb ? 22 : isQuick ? 8 : it.quadrant === 'reflect' ? 12 : 25;
+      const riskLapse = clamp01(isLeech ? 0.92 : isExam ? 0.82 : isProb ? (0.45 + probFailRate * 0.5) : isDue ? Math.min(0.85, 0.35 + leechCount * 0.08) : 0.25);
+
+      // Historical effort & risk calibration
+      const topicDiff = (window.SFBehavior && SFBehavior.getTopicDifficulty) ? SFBehavior.getTopicDifficulty(secName === 'problems' ? 'math' : secName, it.title || 'Unit 1') : 0;
+      const latencyRatio = Math.max(0.85, Math.min(1.4, avgSecAll / 10));
+      let effortMult = 1.0;
+      if (isLeech || isExam) effortMult += Math.min(0.35, leechCount * 0.06) + (latencyRatio - 0.85) * 0.35;
+      else if (isProb) effortMult += probFailRate * 0.45;
+      else if (isDue) effortMult += (latencyRatio - 0.85) * 0.3;
+      effortMult += Math.min(0.25, topicDiff * 0.03);
+      effortMult = Math.round(Math.max(1.0, Math.min(1.8, effortMult)) * 100) / 100;
+      const calibratedEffortMin = Math.round(baseEffortMin * effortMult);
+
+      // Attached Search Evidence
+      const ev = mc.evidence[id] || null;
+      const evidenceCoverage = ev ? clamp01(+ev.evidenceCoverage || 0) : (it.auto ? 0.35 : 0.15);
+      const unknownsCount = ev ? Math.max(0, Math.round(+ev.unknownsCount || 0)) : 0;
+      const conflictsCount = ev ? Math.max(0, Math.round(+ev.conflictsCount || 0)) : 0;
+
+      // Confidence Band
+      let confScore = 0.68 - Math.max(0, effortMult - 1.0) * 0.65 + evidenceCoverage * 0.28 - conflictsCount * 0.18 - unknownsCount * 0.06;
+      confScore = clamp01(confScore);
+      const confidence = confScore >= 0.7 ? 'High' : confScore >= 0.45 ? 'Med' : 'Low';
+
+      // State-aware gating (fatigue + deepVsSprint + circadian)
+      let gatingPct = 0, gatingTag = '';
+      if (fatInfo.fatigueIndex >= 0.4 || sig.fatigueRisk) {
+        if (isHeavy && !isFatigueGuard) { gatingPct = -16; gatingTag = '-16% late-session load'; }
+        else if (isQuick || isFatigueGuard) { gatingPct = 12; gatingTag = '+12% low-load fit'; }
+      } else if (deepVsSprint < -0.15) {
+        if (baseEffortMin <= 15) { gatingPct = 10; gatingTag = '+10% sprint fit'; }
+        else if (baseEffortMin >= 30) { gatingPct = -8; gatingTag = '-8% deep block'; }
+      } else if (deepVsSprint > 0.15 && isHeavy) {
+        gatingPct = 9; gatingTag = '+9% deep-focus fit';
+      }
+
+      // Regret & dependency blockers
+      const blockers = [];
+      let blockerPenaltyPct = 0;
+      if (!isExam && !isLeech && !isFatigueGuard && hasUrgentExam && (it.quadrant === 'reflect' || !it.auto)) {
+        blockers.push('overdue exam prereq');
+        blockerPenaltyPct += 12;
+      } else if (!isLeech && !isExam && !isFatigueGuard && leechCount >= 3 && it.quadrant === 'reflect') {
+        blockers.push('unreviewed leeches');
+        blockerPenaltyPct += 8;
+      }
+      if (conflictsCount > 0) {
+        blockers.push(`${conflictsCount} source conflict`);
+        blockerPenaltyPct += Math.min(18, conflictsCount * 9);
+      }
+      if (unknownsCount >= 2) {
+        blockers.push(`${unknownsCount} unknowns`);
+        blockerPenaltyPct += Math.min(12, unknownsCount * 3);
+      }
+
+      // Raw (manual weights, uncalibrated) vs Network-Adjusted (blended + calibrated + state + blockers)
+      const rawEase = 1 - Math.min(0.95, baseEffortMin / 60);
+      const calEase = 1 - Math.min(0.95, calibratedEffortMin / 60);
+      const affBoost = (affMap[secName] || 0.125) * 6;
+      const mw = weightsObj.manual;
+      const bw = weightsObj.blended;
+      const rawScore = Math.round(Math.max(0, Math.min(100, (impact * mw.impact + urgency * mw.urgency + rawEase * mw.effort + riskLapse * mw.risk) * 100)));
+      const adjBase = (impact * bw.impact + urgency * bw.urgency + calEase * bw.effort + riskLapse * bw.risk) * 100 + affBoost;
+      const adjScore = Math.round(Math.max(0, Math.min(100, adjBase * (1 + gatingPct / 100 - blockerPenaltyPct / 100))));
+      const activeScore = mc.manualOverride ? rawScore : adjScore;
+      const bottleneck = blockers.length
+        ? (conflictsCount > 0 || unknownsCount >= 2 ? 'evidence gap' : 'prerequisite')
+        : (effortMult >= 1.3 ? 'error risk' : calibratedEffortMin >= 30 ? 'time' : 'clear');
+      const execRisk = Math.round(((effortMult - 1) * 0.5 + blockerPenaltyPct / 100 + (1 - confScore) * 0.5) * 1000) / 1000;
+      const benefit = Math.round((0.55 * impact + 0.45 * urgency) * 1000) / 1000;
+
+      return {
+        section: secName,
+        criteriaVector: { impact: Math.round(impact * 100) / 100, urgency: Math.round(urgency * 100) / 100, effortEase: Math.round(calEase * 100) / 100, risk: Math.round(riskLapse * 100) / 100 },
+        estEffortMin: baseEffortMin,
+        calibratedEffortMin,
+        effortMult,
+        confidence,
+        confScore: Math.round(confScore * 100) / 100,
+        evidenceCoverage: Math.round(evidenceCoverage * 100) / 100,
+        hasEvidence: !!ev,
+        unknownsCount,
+        conflictsCount,
+        gatingPct,
+        gatingTag,
+        blockers,
+        blockerPenaltyPct,
+        bottleneck,
+        rawScore,
+        adjScore,
+        activeScore,
+        scoreDelta: mc.lastScores[id] != null ? Math.round(activeScore - mc.lastScores[id]) : 0,
+        execRisk,
+        benefit,
+        dominated: false,
+        dominatedBy: '',
+        rankShift: 0
+      };
+    };
+
+    // Baseline scoring (for What-If rank shift calculation)
+    const baseRanked = items.filter(it => !it.done).map(it => ({ id: it.id, score: computeOne(it, baseCriteria).activeScore })).sort((a, b) => b.score - a.score);
+    const baseRankMap = {};
+    baseRanked.forEach((x, idx) => { baseRankMap[x.id] = idx; });
+
+    items.forEach(it => {
+      Object.assign(it, computeOne(it, activeCriteria));
+    });
+
+    // Pareto Dominance detection among active options in the same lane/quadrant
+    const activeItems = items.filter(it => !it.done);
+    for (let i = 0; i < activeItems.length; i++) {
+      const a = activeItems[i];
+      for (let j = 0; j < activeItems.length; j++) {
+        if (i === j) continue;
+        const b = activeItems[j];
+        if (b.quadrant !== a.quadrant) continue;
+        const strictlyBetter = (b.benefit > a.benefit || b.calibratedEffortMin < a.calibratedEffortMin || b.execRisk < a.execRisk);
+        if (strictlyBetter && b.benefit >= a.benefit && b.calibratedEffortMin <= a.calibratedEffortMin && b.execRisk <= a.execRisk) {
+          a.dominated = true;
+          a.dominatedBy = b.title;
+          break;
+        }
+      }
     }
 
-    // === GENTLE PERSONAL NEURAL NETWORK AFFINITY RANKING ===
-    if (window.SFNeuralNet && SFNeuralNet.isEnabled && SFNeuralNet.isEnabled()) {
-      try {
-        const nn = SFNeuralNet.predict();
-        const affMap = {};
-        (nn.ranked || []).forEach(r => { affMap[r.section] = r.score; });
-        const itemSection = it => {
-          const act = it && it.action;
-          if (act && act.g === 'study') return act.s === 'problems' ? 'problems' : act.s === 'notes' ? 'notes' : act.s === 'qm' ? 'test' : 'study';
-          if (act && act.type === 'problemPractice') return 'problems';
-          if (act && act.g === 'read') return 'read';
-          if (act && act.g === 'journal') return 'journal';
-          if (act && act.g === 'mind') return 'mind';
-          if (act && (act.g === 'plan' || act.g === 'tracking' || act.g === 'finance')) return 'plan';
-          const src = String((it && it.source) || '').toLowerCase();
-          if (/problem/.test(src)) return 'problems';
-          if (/read|book/.test(src)) return 'read';
-          if (/journal|echo/.test(src)) return 'journal';
-          if (/mind|word|focus/.test(src)) return 'mind';
-          if (/grade|plan|track|screen/.test(src)) return 'plan';
-          return 'study';
-        };
-        const sortByAffinity = list => {
-          if (list.length <= 1) return list;
-          const pinned = list[0] && list[0].id === 'auto-fatigue' ? [list[0]] : [];
-          const rest = pinned.length ? list.slice(1) : list.slice();
-          rest.sort((a, b) => (affMap[itemSection(b)] || 0) - (affMap[itemSection(a)] || 0));
-          return pinned.concat(rest);
-        };
-        quads.schedule = sortByAffinity(quads.schedule);
-        quads.quick = sortByAffinity(quads.quick);
-      } catch (_) {}
+    let rankFlips = 0;
+    if (opts && opts.previewWeights) {
+      const prevRanked = activeItems.slice().sort((a, b) => b.activeScore - a.activeScore);
+      prevRanked.forEach((it, idx) => {
+        const shift = (baseRankMap[it.id] != null ? baseRankMap[it.id] : idx) - idx;
+        it.rankShift = shift;
+        if (shift !== 0) rankFlips++;
+      });
     }
 
-    return { signals: sig, quads };
+    return {
+      criteria: activeCriteria,
+      stateContext: { fatigueIndex: fatInfo.fatigueIndex, elapsedMin: fatInfo.elapsedMin, deepVsSprint },
+      rankFlips
+    };
+  }
+
+  function setManualWeights(w) {
+    const mc = ensureMatrixCriteria();
+    mc.manual = normalizeWeights(w);
+    save();
+    return mc.manual;
+  }
+
+  function toggleManualOverride() {
+    const mc = ensureMatrixCriteria();
+    mc.manualOverride = !mc.manualOverride;
+    save();
+    return mc.manualOverride;
+  }
+
+  function snapshotMatrixScores(items) {
+    const mc = ensureMatrixCriteria();
+    (items || []).forEach(it => {
+      if (it && it.id && Number.isFinite(+it.activeScore)) mc.lastScores[it.id] = Math.round(+it.activeScore);
+    });
+    const keys = Object.keys(mc.lastScores);
+    if (keys.length > 80) keys.slice(0, keys.length - 80).forEach(k => delete mc.lastScores[k]);
+    save();
+  }
+
+  function attachSearchEvidence(optionId, synth) {
+    if (!optionId || !synth) return null;
+    const mc = ensureMatrixCriteria();
+    mc.evidence[optionId] = {
+      query: String((synth.search_context && synth.search_context.query) || '').slice(0, 120),
+      intentTag: String((synth.search_context && synth.search_context.intentTag) || 'evidence_synthesis'),
+      failureTagsUsed: Array.isArray(synth.search_context && synth.search_context.failureTagsUsed) ? synth.search_context.failureTagsUsed.slice(0, 6) : [],
+      evidenceCoverage: Math.max(0, Math.min(1, Number(synth.evidenceCoverage) || 0)),
+      conflictsCount: Math.max(0, Math.round(Number(synth.conflictsCount) || 0)),
+      unknownsCount: Array.isArray(synth.unknowns) ? synth.unknowns.length : 0,
+      prosCount: Array.isArray(synth.pros) ? synth.pros.length : 0,
+      consCount: Array.isArray(synth.cons) ? synth.cons.length : 0,
+      ts: Date.now()
+    };
+    save();
+    if (window.SFBehavior && SFBehavior.recordSearchRun && synth.search_context) {
+      SFBehavior.recordSearchRun(synth.search_context, optionId);
+    }
+    return mc.evidence[optionId];
+  }
+
+  function learnFromDecisionOutcome(ledgerEntry) {
+    if (!ledgerEntry || !ledgerEntry.outcome_delta || !ledgerEntry.matrix_context) return null;
+    const mc = ensureMatrixCriteria();
+    const ok = !!ledgerEntry.outcome_delta.recallOrPass;
+    const predicted = Number(ledgerEntry.predictedScore) || 0.5;
+    const actual = ok ? 1.0 : 0.2;
+    const err = actual - predicted;
+    const lr = 0.06;
+    const emp = Object.assign({}, mc.empirical);
+    const estSec = (ledgerEntry.matrix_context.estEffortMin || 15) * 60;
+    const actualSec = Number(ledgerEntry.outcome_delta.actualSecSpent) || 0;
+    if (!ok) {
+      emp.risk = Math.max(0.08, Math.min(0.55, emp.risk + lr * 0.9));
+      emp.effort = Math.max(0.08, Math.min(0.45, emp.effort + (actualSec > estSec * 0.5 ? lr * 0.5 : 0)));
+    } else if (err > 0.1) {
+      emp.impact = Math.max(0.1, Math.min(0.55, emp.impact + lr * 0.5));
+      emp.urgency = Math.max(0.1, Math.min(0.55, emp.urgency + lr * 0.4));
+    }
+    mc.empirical = normalizeWeights(emp);
+    S.brain = S.brain || {};
+    S.brain.searchPriors = Object.assign({ counterEvidence: 1.0, failureModes: 1.0, numericBounds: 1.0, prerequisites: 1.0 }, S.brain.searchPriors || {});
+    if (!ok) {
+      S.brain.searchPriors.failureModes = Math.round(Math.min(2.0, S.brain.searchPriors.failureModes + 0.08) * 100) / 100;
+      S.brain.searchPriors.counterEvidence = Math.round(Math.min(2.0, S.brain.searchPriors.counterEvidence + 0.06) * 100) / 100;
+    }
+    save();
+    return mc.empirical;
   }
 
   function topAction() {
@@ -1259,6 +1555,13 @@ Return ONLY valid JSON:
     decayMatrixPointers,
     examPaceFor: al => computeExamPace(al, logicalDay()),
     getMatrix,
+    ensureMatrixCriteria,
+    getCriteriaWeights,
+    setManualWeights,
+    toggleManualOverride,
+    snapshotMatrixScores,
+    attachSearchEvidence,
+    learnFromDecisionOutcome,
     topAction,
     addGoal,
     toggleGoal,

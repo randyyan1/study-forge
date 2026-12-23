@@ -1,20 +1,19 @@
-# Study Forge Code Bundle — Chunk 6/6 (COMPLETE FILES ONLY)
-# Files in chunk: 13 | Total manifest files: 70
-#   - js/21-behavior-telemetry.js (22519B)
-#   - js/brain-matrix.js (64621B)
+# Study Forge Code Bundle — Chunk 6/7 (COMPLETE FILES ONLY)
+# Files in chunk: 12 | Total manifest files: 70
+#   - js/21-behavior-telemetry.js (30907B)
+#   - js/brain-matrix.js (79441B)
 #   - manifest.webmanifest (1242B)
 #   - README.md (3564B)
 #   - reports/nightly-2026-12-21.md (1703B)
 #   - reports/nightly-2026-12-22.md (2012B)
 #   - Start-StudyForge-Windows.bat (113B)
 #   - styles/reader.css (11592B)
-#   - styles/theme.css (51229B)
+#   - styles/theme.css (52000B)
 #   - sw.js (4160B)
-#   - tests/studyforge.test.mjs (14814B)
-#   - tests/verify-modules.mjs (5771B)
-#   - types/studyforge.d.ts (7862B)
+#   - tests/studyforge.test.mjs (18666B)
+#   - tests/verify-modules.mjs (7049B)
 
-===== BEGIN js/21-behavior-telemetry.js (22519B, sha256:58add8170461) =====
+===== BEGIN js/21-behavior-telemetry.js (30907B, sha256:da971ee7da06) =====
 // ==================== PRIVACY-FIRST BEHAVIOR TELEMETRY COLLECTOR ====================
 // Aggregates implicit & cross-section signals (latency z-score, self-correction effort,
 // structured error taxonomy, fatigue/decay curves, reader dwell, quiz/match misses,
@@ -35,7 +34,8 @@ window.SFBehavior = (() => {
     lastDocPage: '',
     scrollVel: 0,
     lastScrollTs: 0,
-    lastTrackError: { track: '', ts: 0 }
+    lastTrackError: { track: '', ts: 0 },
+    activeDecisionId: ''
   };
 
   let _busWired = false;
@@ -490,16 +490,227 @@ window.SFBehavior = (() => {
     return m;
   }
 
+  function getActiveFailureTags(topic) {
+    const b = ensureState();
+    const src = (topic && b.errorTags.byTopic && b.errorTags.byTopic[String(topic).slice(0, 36)]) || b.errorTags;
+    const keys = ['inversion', 'numeric_miss', 'cloze_gap', 'omission'];
+    return keys
+      .map(k => ({ tag: k, count: +src[k] || +b.errorTags[k] || 0 }))
+      .filter(x => x.count > 0)
+      .sort((a, b2) => b2.count - a.count)
+      .map(x => x.tag);
+  }
+
+  function ensureLedger() {
+    if (typeof S === 'undefined' || !S) return [];
+    S.brain = S.brain && typeof S.brain === 'object' ? S.brain : {};
+    if (!Array.isArray(S.brain.decisionLedger)) S.brain.decisionLedger = [];
+    return S.brain.decisionLedger;
+  }
+
+  function normalizeSearchCtx(raw) {
+    const c = raw && typeof raw === 'object' ? raw : {};
+    return {
+      query: String(c.query || '').trim().slice(0, 140),
+      intentTag: String(c.intentTag || 'none').slice(0, 40),
+      failureTagsUsed: Array.isArray(c.failureTagsUsed) ? c.failureTagsUsed.slice(0, 6).map(String) : [],
+      evidenceCoverage: round4(clamp(Number(c.evidenceCoverage) || 0, 0, 1)),
+      conflictsCount: Math.max(0, Math.round(Number(c.conflictsCount) || 0))
+    };
+  }
+
+  function recordDecisionRun(input = {}) {
+    if (isLocked()) return null;
+    const ledger = ensureLedger();
+    const cw = input.criteriaWeights && typeof input.criteriaWeights === 'object' ? input.criteriaWeights : {};
+    const entry = {
+      id: 'dl_' + Math.random().toString(36).slice(2, 10),
+      ts: Date.now(),
+      section: String(input.section || 'study').slice(0, 24),
+      topic: String(input.topic || 'General').slice(0, 48),
+      predictedScore: round4(clamp(Number(input.predictedScore) || 0.5, 0, 1)),
+      matrix_context: {
+        optionId: String(input.optionId || ''),
+        criteriaWeights: {
+          impact: round4(clamp(Number(cw.impact) || 0.35, 0, 1)),
+          urgency: round4(clamp(Number(cw.urgency) || 0.30, 0, 1)),
+          effort: round4(clamp(Number(cw.effort) || 0.15, 0, 1)),
+          risk: round4(clamp(Number(cw.risk) || 0.20, 0, 1))
+        },
+        estEffortMin: Math.max(1, Math.round(Number(input.estEffortMin) || 15)),
+        confidence: String(input.confidence || 'Med'),
+        blockers: Array.isArray(input.blockers) ? input.blockers.slice(0, 6).map(String) : []
+      },
+      search_context: normalizeSearchCtx(input.searchCtx),
+      outcome_delta: null
+    };
+    ledger.push(entry);
+    if (ledger.length > 500) ledger.splice(0, ledger.length - 500);
+    _ephemeral.activeDecisionId = entry.id;
+    if (typeof save === 'function') save();
+    return entry;
+  }
+
+  function recordSearchRun(searchCtx, optionId) {
+    if (isLocked()) return null;
+    const ledger = ensureLedger();
+    const sc = normalizeSearchCtx(searchCtx);
+    const oid = String(optionId || '');
+    if (oid) {
+      for (let i = ledger.length - 1; i >= Math.max(0, ledger.length - 25); i--) {
+        if (ledger[i] && ledger[i].matrix_context && ledger[i].matrix_context.optionId === oid && !ledger[i].outcome_delta) {
+          ledger[i].search_context = sc;
+          if (typeof save === 'function') save();
+          return ledger[i];
+        }
+      }
+    }
+    const entry = {
+      id: 'dl_' + Math.random().toString(36).slice(2, 10),
+      ts: Date.now(),
+      section: 'plan',
+      topic: sc.query.slice(0, 48) || 'Search',
+      predictedScore: 0.5,
+      matrix_context: {
+        optionId: oid,
+        criteriaWeights: { impact: 0.35, urgency: 0.30, effort: 0.15, risk: 0.20 },
+        estEffortMin: 15,
+        confidence: sc.evidenceCoverage >= 0.65 && !sc.conflictsCount ? 'High' : sc.evidenceCoverage >= 0.35 ? 'Med' : 'Low',
+        blockers: sc.conflictsCount ? [`${sc.conflictsCount} source conflict`] : []
+      },
+      search_context: sc,
+      outcome_delta: null
+    };
+    ledger.push(entry);
+    if (ledger.length > 500) ledger.splice(0, ledger.length - 500);
+    if (typeof save === 'function') save();
+    return entry;
+  }
+
+  function resolveActiveDecisionOutcome(outcome = {}) {
+    if (isLocked()) return null;
+    const ledger = ensureLedger();
+    let target = null;
+    if (outcome.decisionId) {
+      target = ledger.find(x => x && x.id === outcome.decisionId) || null;
+    } else if (_ephemeral.activeDecisionId) {
+      target = ledger.find(x => x && x.id === _ephemeral.activeDecisionId) || null;
+    }
+    if (!target) return null;
+    const actualSecSpent = round4(clamp(Number(outcome.actualSecSpent) || 0, 0, 7200));
+    const recallOrPass = !!outcome.recallOrPass;
+    const postMortemTag = String(outcome.postMortemTag || (recallOrPass ? 'confirmed' : 'gap_exposed')).slice(0, 40);
+    target.outcome_delta = { actualSecSpent, recallOrPass, postMortemTag };
+    const actualOutcome = recallOrPass ? 1.0 : 0.25;
+    if (!outcome.keepActive) _ephemeral.activeDecisionId = '';
+    if (typeof window !== 'undefined' && window.SFBrain && typeof SFBrain.learnFromDecisionOutcome === 'function') {
+      try { SFBrain.learnFromDecisionOutcome(target); } catch (_) {}
+    }
+    if (typeof window !== 'undefined' && window.SFBus && SFBus.emit) {
+      SFBus.emit('decision:outcome', {
+        optionId: target.matrix_context.optionId,
+        actualOutcome,
+        delta: round4(actualOutcome - target.predictedScore),
+        section: target.section
+      });
+    }
+    if (typeof save === 'function') save();
+    return target;
+  }
+
+  function exportTrainingJSONL() {
+    const lines = [];
+    const countsByKind = { decision_contract: 0, card_behavior: 0, neural_replay: 0 };
+    const ledger = ensureLedger();
+    ledger.slice(-500).forEach(rec => {
+      if (!rec) return;
+      lines.push(JSON.stringify({
+        kind: 'decision_contract',
+        ts: rec.ts || Date.now(),
+        predictedScore: rec.predictedScore,
+        matrix_context: rec.matrix_context,
+        search_context: rec.search_context,
+        outcome_delta: rec.outcome_delta
+      }));
+      countsByKind.decision_contract++;
+    });
+    const behVec = getFeatureVector();
+    const activeTags = getActiveFailureTags();
+    const cards = (typeof S !== 'undefined' && Array.isArray(S.cards)) ? S.cards.slice(-500) : [];
+    cards.forEach(c => {
+      if (!c) return;
+      lines.push(JSON.stringify({
+        kind: 'card_behavior',
+        course: String(c.course || c.deck || 'General').slice(0, 40),
+        unit: String(c.unit || 'Unit 1').slice(0, 40),
+        genAngle: c.genAngle || 'standard',
+        reps: +c.reps || 0,
+        lapses: +c.lapses || 0,
+        leech: !!c.leech,
+        avgSec: +c.avgSec || 0,
+        behaviorVec: behVec,
+        activeErrorTags: activeTags
+      }));
+      countsByKind.card_behavior++;
+    });
+    if (typeof window !== 'undefined' && window.SFNeuralNet && SFNeuralNet.exportHeavyState) {
+      const hv = SFNeuralNet.exportHeavyState();
+      ((hv && hv.replayBuffer) || []).forEach(sp => {
+        if (!sp) return;
+        lines.push(JSON.stringify({
+          kind: 'neural_replay',
+          section: sp.section,
+          stratum: sp.stratum,
+          x: sp.x,
+          targetIdx: sp.targetIdx,
+          recallY: sp.recallY,
+          latY: sp.latY,
+          reward: sp.reward
+        }));
+        countsByKind.neural_replay++;
+      });
+    }
+    if (!lines.length) {
+      lines.push(JSON.stringify({
+        kind: 'behavior_snapshot',
+        ts: Date.now(),
+        behaviorVec: behVec,
+        activeErrorTags: activeTags
+      }));
+    }
+    return { jsonl: lines.join('\n'), count: lines.length, countsByKind };
+  }
+
   function initBus() {
     if (_busWired || typeof window === 'undefined' || !window.SFBus || !SFBus.on) return;
     _busWired = true;
-    SFBus.on('card:reviewed', p => { if (p) recordReview(p); });
+    SFBus.on('card:reviewed', p => {
+      if (!p) return;
+      const res = recordReview(p);
+      if (_ephemeral.activeDecisionId) {
+        resolveActiveDecisionOutcome({
+          actualSecSpent: +p.sec || 0,
+          recallOrPass: (+p.q || 0) >= 2 && !(res && res.fragile),
+          postMortemTag: res && res.fragile ? 'fragile_recall' : (+p.q || 0) === 0 ? 'lapse' : 'recalled'
+        });
+      }
+    });
     SFBus.on('card:diagnostic', p => { if (p) recordDiagnostic(p); });
     SFBus.on('card:edited', () => { if (!isLocked()) { const b = ensureState(); b.effort.cardEdits += 1; } });
     SFBus.on('reader:dwell', p => { if (p) recordReaderDwell(p); });
     SFBus.on('test:item-missed', p => { if (p) recordTestMiss(p); });
     SFBus.on('test:item-hit', p => { if (p && p.cardId) recordTestHit(p.cardId); });
-    SFBus.on('problem:solved', p => { if (p) recordProblemSignal(Object.assign({ kind: 'attempt' }, p)); });
+    SFBus.on('problem:solved', p => {
+      if (!p) return;
+      recordProblemSignal(Object.assign({ kind: 'attempt' }, p));
+      if (_ephemeral.activeDecisionId) {
+        resolveActiveDecisionOutcome({
+          actualSecSpent: +p.sec || 0,
+          recallOrPass: p.ok !== false,
+          postMortemTag: p.ok === false ? 'problem_miss' : 'problem_solved'
+        });
+      }
+    });
     SFBus.on('problem:question', p => { if (p) recordProblemSignal(Object.assign({ kind: 'qa', ok: false }, p)); });
   }
 
@@ -523,13 +734,19 @@ window.SFBehavior = (() => {
     getSmartDistractors,
     getCorrelatedWeakTrack,
     computePriorityScore,
+    getActiveFailureTags,
+    recordDecisionRun,
+    recordSearchRun,
+    resolveActiveDecisionOutcome,
+    exportTrainingJSONL,
+    getActiveDecisionId: () => _ephemeral.activeDecisionId,
     getScrollVelocity: () => _ephemeral.scrollVel,
     mergeRemote
   };
 })();
 ===== END js/21-behavior-telemetry.js =====
 
-===== BEGIN js/brain-matrix.js (64621B, sha256:7d415b77a872) =====
+===== BEGIN js/brain-matrix.js (79441B, sha256:0e1b458c8567) =====
 // ==================== CENTRAL EVENT BUS (CROSS-SECTION COMMUNICATION) ====================
 window.SFBus = (() => {
   const listeners = new Map();
@@ -941,17 +1158,20 @@ window.SFBrain = (() => {
     };
   }
 
-  function getMatrix() {
+  function getMatrix(opts = {}) {
+    const pw = opts && opts.previewWeights ? JSON.stringify(opts.previewWeights) : '';
+    const mc = ensureMatrixCriteria();
+    const evCount = Object.keys(mc.evidence || {}).length;
     const nnSteps = (S.brain && S.brain.neuralNet && S.brain.neuralNet.steps) || 0;
     const nnOn = (window.SFNeuralNet && SFNeuralNet.isEnabled && SFNeuralNet.isEnabled()) ? 1 : 0;
-    const rev = `${S.t || 0}|${logicalDay()}|${(S.cards || []).length}|${(S.problems && S.problems.hist || []).length}|${nnOn}|${nnSteps}`;
-    if (window.SFWorkload && SFWorkload.memo) {
-      return SFWorkload.memo('brain:matrix', rev, getMatrixUncached);
+    const rev = `${S.t || 0}|${logicalDay()}|${(S.cards || []).length}|${(S.problems && S.problems.hist || []).length}|${nnOn}|${nnSteps}|${mc.manualOverride ? 1 : 0}|${evCount}|${pw}`;
+    if (!pw && window.SFWorkload && SFWorkload.memo) {
+      return SFWorkload.memo('brain:matrix', rev, () => getMatrixUncached(opts));
     }
-    return getMatrixUncached();
+    return getMatrixUncached(opts);
   }
 
-  function getMatrixUncached() {
+  function getMatrixUncached(opts = {}) {
     const sig = computeSignals();
     const quads = { do: [], schedule: [], quick: [], reflect: [] };
 
@@ -1187,54 +1407,347 @@ window.SFBrain = (() => {
       });
     });
 
-    // === PRIORITIZE DO NOW & QUICK WINS BY PREDICTED LAPSE RISK x DEADLINE PROXIMITY ===
-    if (window.SFBehavior && SFBehavior.computePriorityScore) {
-      const rankRisk = list => {
-        if (list.length <= 1) return list;
-        const pinned = list[0] && (list[0].id === 'auto-fatigue' || (list[0].id && list[0].id.startsWith('auto-exam-'))) ? [list[0]] : [];
-        const rest = pinned.length ? list.slice(1) : list.slice();
-        rest.sort((a, b) => SFBehavior.computePriorityScore(b, sig) - SFBehavior.computePriorityScore(a, sig));
-        return pinned.concat(rest);
+    // === CALIBRATED MULTI-CRITERIA SCORING, STATE GATING, BLOCKERS & PARETO DOMINANCE ===
+    const allItems = [];
+    ['do', 'schedule', 'quick', 'reflect'].forEach(qk => {
+      quads[qk].forEach(it => { it.quadrant = it.quadrant || qk; allItems.push(it); });
+    });
+    const scored = scoreMatrixOptions(allItems, sig, opts);
+    if (opts && opts.previewWeights) {
+      // keep preview ranks computed inside scoreMatrixOptions
+    }
+    const sortByScore = list => {
+      if (list.length <= 1) return list;
+      return list.slice().sort((a, b) => {
+        if (!!a.done !== !!b.done) return a.done ? 1 : -1;
+        return (b.activeScore || 0) - (a.activeScore || 0);
+      });
+    };
+    quads.do = sortByScore(quads.do);
+    quads.schedule = sortByScore(quads.schedule);
+    quads.quick = sortByScore(quads.quick);
+    quads.reflect = sortByScore(quads.reflect);
+
+    return { signals: sig, quads, criteria: scored.criteria, stateContext: scored.stateContext, rankFlips: scored.rankFlips };
+  }
+
+  function ensureMatrixCriteria() {
+    const H = hub();
+    if (!H.matrixCriteria || typeof H.matrixCriteria !== 'object') {
+      H.matrixCriteria = {
+        manual: { impact: 0.35, urgency: 0.30, effort: 0.15, risk: 0.20 },
+        empirical: { impact: 0.35, urgency: 0.30, effort: 0.15, risk: 0.20 },
+        manualOverride: false,
+        lastScores: {},
+        evidence: {}
       };
-      quads.do = rankRisk(quads.do);
-      quads.quick = rankRisk(quads.quick);
+    }
+    const mc = H.matrixCriteria;
+    mc.manual = Object.assign({ impact: 0.35, urgency: 0.30, effort: 0.15, risk: 0.20 }, mc.manual || {});
+    mc.empirical = Object.assign({ impact: 0.35, urgency: 0.30, effort: 0.15, risk: 0.20 }, mc.empirical || {});
+    mc.manualOverride = !!mc.manualOverride;
+    mc.lastScores = mc.lastScores && typeof mc.lastScores === 'object' ? mc.lastScores : {};
+    mc.evidence = mc.evidence && typeof mc.evidence === 'object' ? mc.evidence : {};
+    return mc;
+  }
+
+  function normalizeWeights(w) {
+    const keys = ['impact', 'urgency', 'effort', 'risk'];
+    const clean = {};
+    let sum = 0;
+    keys.forEach(k => { clean[k] = Math.max(0.05, Number(w && w[k]) || 0.25); sum += clean[k]; });
+    keys.forEach(k => { clean[k] = Math.round((clean[k] / (sum || 1)) * 1000) / 1000; });
+    return clean;
+  }
+
+  function getCriteriaWeights(previewManual) {
+    const mc = ensureMatrixCriteria();
+    const manual = normalizeWeights(previewManual || mc.manual);
+    const empirical = normalizeWeights(mc.empirical);
+    const blended = normalizeWeights({
+      impact: manual.impact * 0.55 + empirical.impact * 0.45,
+      urgency: manual.urgency * 0.55 + empirical.urgency * 0.45,
+      effort: manual.effort * 0.55 + empirical.effort * 0.45,
+      risk: manual.risk * 0.55 + empirical.risk * 0.45
+    });
+    const divergence = {};
+    ['impact', 'urgency', 'effort', 'risk'].forEach(k => {
+      divergence[k] = Math.round((empirical[k] - manual[k]) * 100);
+    });
+    return { manual, empirical, blended, divergence, manualOverride: !!mc.manualOverride };
+  }
+
+  function inferItemSection(it) {
+    const act = it && it.action;
+    if (act && act.g === 'study') return act.s === 'problems' ? 'problems' : act.s === 'notes' ? 'notes' : act.s === 'qm' ? 'test' : 'study';
+    if (act && act.type === 'problemPractice') return 'problems';
+    if (act && act.type === 'examPrep') return 'study';
+    if (act && act.type === 'leechFix') return 'study';
+    if (act && act.g === 'read') return 'read';
+    if (act && act.g === 'journal') return 'journal';
+    if (act && act.g === 'mind') return 'mind';
+    if (act && (act.g === 'plan' || act.g === 'tracking' || act.g === 'finance')) return 'plan';
+    const src = String((it && it.source) || '').toLowerCase();
+    if (/problem|qa/.test(src)) return 'problems';
+    if (/read|book/.test(src)) return 'read';
+    if (/journal|echo/.test(src)) return 'journal';
+    if (/mind|word|focus/.test(src)) return 'mind';
+    if (/grade|plan|track|screen/.test(src)) return 'plan';
+    return 'study';
+  }
+
+  function scoreMatrixOptions(items, sig, opts = {}) {
+    const mc = ensureMatrixCriteria();
+    const baseCriteria = getCriteriaWeights(null);
+    const activeCriteria = opts && opts.previewWeights ? getCriteriaWeights(opts.previewWeights) : baseCriteria;
+    const fatInfo = (window.SFBehavior && SFBehavior.getSessionFatigue) ? SFBehavior.getSessionFatigue() : { elapsedMin: 0, accRatio: 0.8, fatigueIndex: 0 };
+    const nnPred = (window.SFNeuralNet && SFNeuralNet.predict) ? SFNeuralNet.predict() : null;
+    const deepVsSprint = (nnPred && nnPred.persona) ? (+nnPred.persona.deepVsSprint || 0) : 0;
+    const affMap = {};
+    if (nnPred && Array.isArray(nnPred.ranked)) nnPred.ranked.forEach(r => { affMap[r.section] = +r.score || 0; });
+    const avgSecAll = (() => {
+      const tc = (S.cards || []).filter(c => +c.avgSec > 0);
+      return tc.length ? tc.reduce((a, c) => a + (+c.avgSec || 0), 0) / tc.length : 8;
+    })();
+    const probFailRate = (() => {
+      const hist = (S.problems && Array.isArray(S.problems.hist)) ? S.problems.hist.slice(-40) : [];
+      return hist.length ? hist.filter(x => x && x.ok === false).length / hist.length : 0.2;
+    })();
+    const leechCount = Array.isArray(sig.leeches) ? sig.leeches.length : (sig.highLapses || 0);
+    const hasUrgentExam = !!(sig.examPace && sig.examPace.daysLeft != null && sig.examPace.daysLeft <= 2);
+
+    const clamp01 = v => Math.max(0, Math.min(1, Number.isFinite(v) ? v : 0));
+
+    const computeOne = (it, weightsObj) => {
+      const secName = inferItemSection(it);
+      const id = String(it.id || '');
+      const isExam = /^auto-exam-/.test(id);
+      const isLeech = /^auto-leech/.test(id);
+      const isDue = /^auto-due/.test(id);
+      const isProb = /^auto-prob/.test(id);
+      const isFatigueGuard = id === 'auto-fatigue';
+      const isQuick = it.quadrant === 'quick';
+      const isHeavy = isExam || isProb || it.quadrant === 'schedule' || (secName === 'problems');
+
+      // Base 4 criteria
+      const impact = clamp01(isExam ? 0.96 : isLeech ? 0.88 : isDue ? 0.78 : isProb ? 0.74 : isFatigueGuard ? 0.72 : it.quadrant === 'do' ? 0.8 : it.quadrant === 'schedule' ? 0.65 : isQuick ? 0.45 : 0.38);
+      const urgency = clamp01(isExam ? (hasUrgentExam ? 0.98 : 0.84) : isFatigueGuard ? 0.86 : isDue ? 0.8 : isLeech ? 0.76 : it.quadrant === 'do' ? 0.78 : isQuick ? 0.62 : it.quadrant === 'schedule' ? 0.5 : 0.28);
+      const baseEffortMin = isFatigueGuard ? 10 : isExam ? 35 : isLeech ? 18 : isDue ? 20 : isProb ? 22 : isQuick ? 8 : it.quadrant === 'reflect' ? 12 : 25;
+      const riskLapse = clamp01(isLeech ? 0.92 : isExam ? 0.82 : isProb ? (0.45 + probFailRate * 0.5) : isDue ? Math.min(0.85, 0.35 + leechCount * 0.08) : 0.25);
+
+      // Historical effort & risk calibration
+      const topicDiff = (window.SFBehavior && SFBehavior.getTopicDifficulty) ? SFBehavior.getTopicDifficulty(secName === 'problems' ? 'math' : secName, it.title || 'Unit 1') : 0;
+      const latencyRatio = Math.max(0.85, Math.min(1.4, avgSecAll / 10));
+      let effortMult = 1.0;
+      if (isLeech || isExam) effortMult += Math.min(0.35, leechCount * 0.06) + (latencyRatio - 0.85) * 0.35;
+      else if (isProb) effortMult += probFailRate * 0.45;
+      else if (isDue) effortMult += (latencyRatio - 0.85) * 0.3;
+      effortMult += Math.min(0.25, topicDiff * 0.03);
+      effortMult = Math.round(Math.max(1.0, Math.min(1.8, effortMult)) * 100) / 100;
+      const calibratedEffortMin = Math.round(baseEffortMin * effortMult);
+
+      // Attached Search Evidence
+      const ev = mc.evidence[id] || null;
+      const evidenceCoverage = ev ? clamp01(+ev.evidenceCoverage || 0) : (it.auto ? 0.35 : 0.15);
+      const unknownsCount = ev ? Math.max(0, Math.round(+ev.unknownsCount || 0)) : 0;
+      const conflictsCount = ev ? Math.max(0, Math.round(+ev.conflictsCount || 0)) : 0;
+
+      // Confidence Band
+      let confScore = 0.68 - Math.max(0, effortMult - 1.0) * 0.65 + evidenceCoverage * 0.28 - conflictsCount * 0.18 - unknownsCount * 0.06;
+      confScore = clamp01(confScore);
+      const confidence = confScore >= 0.7 ? 'High' : confScore >= 0.45 ? 'Med' : 'Low';
+
+      // State-aware gating (fatigue + deepVsSprint + circadian)
+      let gatingPct = 0, gatingTag = '';
+      if (fatInfo.fatigueIndex >= 0.4 || sig.fatigueRisk) {
+        if (isHeavy && !isFatigueGuard) { gatingPct = -16; gatingTag = '-16% late-session load'; }
+        else if (isQuick || isFatigueGuard) { gatingPct = 12; gatingTag = '+12% low-load fit'; }
+      } else if (deepVsSprint < -0.15) {
+        if (baseEffortMin <= 15) { gatingPct = 10; gatingTag = '+10% sprint fit'; }
+        else if (baseEffortMin >= 30) { gatingPct = -8; gatingTag = '-8% deep block'; }
+      } else if (deepVsSprint > 0.15 && isHeavy) {
+        gatingPct = 9; gatingTag = '+9% deep-focus fit';
+      }
+
+      // Regret & dependency blockers
+      const blockers = [];
+      let blockerPenaltyPct = 0;
+      if (!isExam && !isLeech && !isFatigueGuard && hasUrgentExam && (it.quadrant === 'reflect' || !it.auto)) {
+        blockers.push('overdue exam prereq');
+        blockerPenaltyPct += 12;
+      } else if (!isLeech && !isExam && !isFatigueGuard && leechCount >= 3 && it.quadrant === 'reflect') {
+        blockers.push('unreviewed leeches');
+        blockerPenaltyPct += 8;
+      }
+      if (conflictsCount > 0) {
+        blockers.push(`${conflictsCount} source conflict`);
+        blockerPenaltyPct += Math.min(18, conflictsCount * 9);
+      }
+      if (unknownsCount >= 2) {
+        blockers.push(`${unknownsCount} unknowns`);
+        blockerPenaltyPct += Math.min(12, unknownsCount * 3);
+      }
+
+      // Raw (manual weights, uncalibrated) vs Network-Adjusted (blended + calibrated + state + blockers)
+      const rawEase = 1 - Math.min(0.95, baseEffortMin / 60);
+      const calEase = 1 - Math.min(0.95, calibratedEffortMin / 60);
+      const affBoost = (affMap[secName] || 0.125) * 6;
+      const mw = weightsObj.manual;
+      const bw = weightsObj.blended;
+      const rawScore = Math.round(Math.max(0, Math.min(100, (impact * mw.impact + urgency * mw.urgency + rawEase * mw.effort + riskLapse * mw.risk) * 100)));
+      const adjBase = (impact * bw.impact + urgency * bw.urgency + calEase * bw.effort + riskLapse * bw.risk) * 100 + affBoost;
+      const adjScore = Math.round(Math.max(0, Math.min(100, adjBase * (1 + gatingPct / 100 - blockerPenaltyPct / 100))));
+      const activeScore = mc.manualOverride ? rawScore : adjScore;
+      const bottleneck = blockers.length
+        ? (conflictsCount > 0 || unknownsCount >= 2 ? 'evidence gap' : 'prerequisite')
+        : (effortMult >= 1.3 ? 'error risk' : calibratedEffortMin >= 30 ? 'time' : 'clear');
+      const execRisk = Math.round(((effortMult - 1) * 0.5 + blockerPenaltyPct / 100 + (1 - confScore) * 0.5) * 1000) / 1000;
+      const benefit = Math.round((0.55 * impact + 0.45 * urgency) * 1000) / 1000;
+
+      return {
+        section: secName,
+        criteriaVector: { impact: Math.round(impact * 100) / 100, urgency: Math.round(urgency * 100) / 100, effortEase: Math.round(calEase * 100) / 100, risk: Math.round(riskLapse * 100) / 100 },
+        estEffortMin: baseEffortMin,
+        calibratedEffortMin,
+        effortMult,
+        confidence,
+        confScore: Math.round(confScore * 100) / 100,
+        evidenceCoverage: Math.round(evidenceCoverage * 100) / 100,
+        hasEvidence: !!ev,
+        unknownsCount,
+        conflictsCount,
+        gatingPct,
+        gatingTag,
+        blockers,
+        blockerPenaltyPct,
+        bottleneck,
+        rawScore,
+        adjScore,
+        activeScore,
+        scoreDelta: mc.lastScores[id] != null ? Math.round(activeScore - mc.lastScores[id]) : 0,
+        execRisk,
+        benefit,
+        dominated: false,
+        dominatedBy: '',
+        rankShift: 0
+      };
+    };
+
+    // Baseline scoring (for What-If rank shift calculation)
+    const baseRanked = items.filter(it => !it.done).map(it => ({ id: it.id, score: computeOne(it, baseCriteria).activeScore })).sort((a, b) => b.score - a.score);
+    const baseRankMap = {};
+    baseRanked.forEach((x, idx) => { baseRankMap[x.id] = idx; });
+
+    items.forEach(it => {
+      Object.assign(it, computeOne(it, activeCriteria));
+    });
+
+    // Pareto Dominance detection among active options in the same lane/quadrant
+    const activeItems = items.filter(it => !it.done);
+    for (let i = 0; i < activeItems.length; i++) {
+      const a = activeItems[i];
+      for (let j = 0; j < activeItems.length; j++) {
+        if (i === j) continue;
+        const b = activeItems[j];
+        if (b.quadrant !== a.quadrant) continue;
+        const strictlyBetter = (b.benefit > a.benefit || b.calibratedEffortMin < a.calibratedEffortMin || b.execRisk < a.execRisk);
+        if (strictlyBetter && b.benefit >= a.benefit && b.calibratedEffortMin <= a.calibratedEffortMin && b.execRisk <= a.execRisk) {
+          a.dominated = true;
+          a.dominatedBy = b.title;
+          break;
+        }
+      }
     }
 
-    // === GENTLE PERSONAL NEURAL NETWORK AFFINITY RANKING ===
-    if (window.SFNeuralNet && SFNeuralNet.isEnabled && SFNeuralNet.isEnabled()) {
-      try {
-        const nn = SFNeuralNet.predict();
-        const affMap = {};
-        (nn.ranked || []).forEach(r => { affMap[r.section] = r.score; });
-        const itemSection = it => {
-          const act = it && it.action;
-          if (act && act.g === 'study') return act.s === 'problems' ? 'problems' : act.s === 'notes' ? 'notes' : act.s === 'qm' ? 'test' : 'study';
-          if (act && act.type === 'problemPractice') return 'problems';
-          if (act && act.g === 'read') return 'read';
-          if (act && act.g === 'journal') return 'journal';
-          if (act && act.g === 'mind') return 'mind';
-          if (act && (act.g === 'plan' || act.g === 'tracking' || act.g === 'finance')) return 'plan';
-          const src = String((it && it.source) || '').toLowerCase();
-          if (/problem/.test(src)) return 'problems';
-          if (/read|book/.test(src)) return 'read';
-          if (/journal|echo/.test(src)) return 'journal';
-          if (/mind|word|focus/.test(src)) return 'mind';
-          if (/grade|plan|track|screen/.test(src)) return 'plan';
-          return 'study';
-        };
-        const sortByAffinity = list => {
-          if (list.length <= 1) return list;
-          const pinned = list[0] && list[0].id === 'auto-fatigue' ? [list[0]] : [];
-          const rest = pinned.length ? list.slice(1) : list.slice();
-          rest.sort((a, b) => (affMap[itemSection(b)] || 0) - (affMap[itemSection(a)] || 0));
-          return pinned.concat(rest);
-        };
-        quads.schedule = sortByAffinity(quads.schedule);
-        quads.quick = sortByAffinity(quads.quick);
-      } catch (_) {}
+    let rankFlips = 0;
+    if (opts && opts.previewWeights) {
+      const prevRanked = activeItems.slice().sort((a, b) => b.activeScore - a.activeScore);
+      prevRanked.forEach((it, idx) => {
+        const shift = (baseRankMap[it.id] != null ? baseRankMap[it.id] : idx) - idx;
+        it.rankShift = shift;
+        if (shift !== 0) rankFlips++;
+      });
     }
 
-    return { signals: sig, quads };
+    return {
+      criteria: activeCriteria,
+      stateContext: { fatigueIndex: fatInfo.fatigueIndex, elapsedMin: fatInfo.elapsedMin, deepVsSprint },
+      rankFlips
+    };
+  }
+
+  function setManualWeights(w) {
+    const mc = ensureMatrixCriteria();
+    mc.manual = normalizeWeights(w);
+    save();
+    return mc.manual;
+  }
+
+  function toggleManualOverride() {
+    const mc = ensureMatrixCriteria();
+    mc.manualOverride = !mc.manualOverride;
+    save();
+    return mc.manualOverride;
+  }
+
+  function snapshotMatrixScores(items) {
+    const mc = ensureMatrixCriteria();
+    (items || []).forEach(it => {
+      if (it && it.id && Number.isFinite(+it.activeScore)) mc.lastScores[it.id] = Math.round(+it.activeScore);
+    });
+    const keys = Object.keys(mc.lastScores);
+    if (keys.length > 80) keys.slice(0, keys.length - 80).forEach(k => delete mc.lastScores[k]);
+    save();
+  }
+
+  function attachSearchEvidence(optionId, synth) {
+    if (!optionId || !synth) return null;
+    const mc = ensureMatrixCriteria();
+    mc.evidence[optionId] = {
+      query: String((synth.search_context && synth.search_context.query) || '').slice(0, 120),
+      intentTag: String((synth.search_context && synth.search_context.intentTag) || 'evidence_synthesis'),
+      failureTagsUsed: Array.isArray(synth.search_context && synth.search_context.failureTagsUsed) ? synth.search_context.failureTagsUsed.slice(0, 6) : [],
+      evidenceCoverage: Math.max(0, Math.min(1, Number(synth.evidenceCoverage) || 0)),
+      conflictsCount: Math.max(0, Math.round(Number(synth.conflictsCount) || 0)),
+      unknownsCount: Array.isArray(synth.unknowns) ? synth.unknowns.length : 0,
+      prosCount: Array.isArray(synth.pros) ? synth.pros.length : 0,
+      consCount: Array.isArray(synth.cons) ? synth.cons.length : 0,
+      ts: Date.now()
+    };
+    save();
+    if (window.SFBehavior && SFBehavior.recordSearchRun && synth.search_context) {
+      SFBehavior.recordSearchRun(synth.search_context, optionId);
+    }
+    return mc.evidence[optionId];
+  }
+
+  function learnFromDecisionOutcome(ledgerEntry) {
+    if (!ledgerEntry || !ledgerEntry.outcome_delta || !ledgerEntry.matrix_context) return null;
+    const mc = ensureMatrixCriteria();
+    const ok = !!ledgerEntry.outcome_delta.recallOrPass;
+    const predicted = Number(ledgerEntry.predictedScore) || 0.5;
+    const actual = ok ? 1.0 : 0.2;
+    const err = actual - predicted;
+    const lr = 0.06;
+    const emp = Object.assign({}, mc.empirical);
+    const estSec = (ledgerEntry.matrix_context.estEffortMin || 15) * 60;
+    const actualSec = Number(ledgerEntry.outcome_delta.actualSecSpent) || 0;
+    if (!ok) {
+      emp.risk = Math.max(0.08, Math.min(0.55, emp.risk + lr * 0.9));
+      emp.effort = Math.max(0.08, Math.min(0.45, emp.effort + (actualSec > estSec * 0.5 ? lr * 0.5 : 0)));
+    } else if (err > 0.1) {
+      emp.impact = Math.max(0.1, Math.min(0.55, emp.impact + lr * 0.5));
+      emp.urgency = Math.max(0.1, Math.min(0.55, emp.urgency + lr * 0.4));
+    }
+    mc.empirical = normalizeWeights(emp);
+    S.brain = S.brain || {};
+    S.brain.searchPriors = Object.assign({ counterEvidence: 1.0, failureModes: 1.0, numericBounds: 1.0, prerequisites: 1.0 }, S.brain.searchPriors || {});
+    if (!ok) {
+      S.brain.searchPriors.failureModes = Math.round(Math.min(2.0, S.brain.searchPriors.failureModes + 0.08) * 100) / 100;
+      S.brain.searchPriors.counterEvidence = Math.round(Math.min(2.0, S.brain.searchPriors.counterEvidence + 0.06) * 100) / 100;
+    }
+    save();
+    return mc.empirical;
   }
 
   function topAction() {
@@ -1791,6 +2304,13 @@ Return ONLY valid JSON:
     decayMatrixPointers,
     examPaceFor: al => computeExamPace(al, logicalDay()),
     getMatrix,
+    ensureMatrixCriteria,
+    getCriteriaWeights,
+    setManualWeights,
+    toggleManualOverride,
+    snapshotMatrixScores,
+    attachSearchEvidence,
+    learnFromDecisionOutcome,
     topAction,
     addGoal,
     toggleGoal,
@@ -2264,7 +2784,7 @@ html.reader-lock,html.reader-lock body{overflow:hidden!important;overscroll-beha
 }
 ===== END styles/reader.css =====
 
-===== BEGIN styles/theme.css (51229B, sha256:5c5c922b69c4) =====
+===== BEGIN styles/theme.css (52000B, sha256:ac7635178467) =====
 /* ==================== EXECUTIVE WHITE-COLLAR THEME & TYPOGRAPHY ==================== */
 :root{
   --app-font:"Lexend",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
@@ -3309,15 +3829,27 @@ mark.sf-hl{background:rgba(250,204,21,.42);color:inherit;padding:1px 3px;border-
 .bar{width:100%;height:7px;background:color-mix(in srgb,var(--fg) 12%,transparent);border-radius:999px;overflow:hidden}
 .bar>i{display:block;height:100%;background:var(--ac);border-radius:999px;transition:width .24s var(--ease)}
 
+/* ==================== DECISION MATRIX MICRO-BADGES ==================== */
+.dm-pill-row{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
+.dm-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font:500 11px/1.3 var(--app-font);background:color-mix(in srgb,var(--fg) 7%,transparent);color:var(--mut)}
+.dm-pill.ok{background:var(--ok-bg);color:var(--ok-fg)}
+.dm-pill.warn{background:color-mix(in srgb,#d97706 14%,transparent);color:#b45309}
+.dm-pill.err{background:color-mix(in srgb,#dc2626 14%,transparent);color:#b91c1c}
+.dm-pill.info{background:color-mix(in srgb,var(--ac) 13%,transparent);color:var(--ac)}
+.dm-item.is-dominated{opacity:.78}
+.dm-col-ok{color:var(--ok-fg)}
+.dm-col-warn{color:#b45309}
+.dm-col-err{color:#b91c1c}
+
 /* ==================== VIEW SWITCH MOTION (MATCHES SIDEBAR) ==================== */
 @keyframes sfViewIn{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}
 #v.sf-view-in{animation:sfViewIn var(--dur) var(--ease)}
 @media(prefers-reduced-motion:reduce){#v.sf-view-in{animation:none}*{transition-duration:.01ms!important}}
 ===== END styles/theme.css =====
 
-===== BEGIN sw.js (4160B, sha256:17b8f1c1e3f7) =====
+===== BEGIN sw.js (4160B, sha256:9241e27ee9b5) =====
 /* StudyForge v8 Offline-First App Shell + CDN Runtime/Pre-Warm Cache Service Worker */
-const SHELL_CACHE = 'studyforge-v8-shell-v39';
+const SHELL_CACHE = 'studyforge-v8-shell-v40';
 const CDN_CACHE = 'studyforge-v8-cdn-v1';
 const APP_SHELL = [
   './',
@@ -3437,7 +3969,7 @@ self.addEventListener('fetch', event => {
 });
 ===== END sw.js =====
 
-===== BEGIN tests/studyforge.test.mjs (14814B, sha256:dc7d27ed3f23) =====
+===== BEGIN tests/studyforge.test.mjs (18666B, sha256:6c489a5b65c1) =====
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -3772,9 +4304,78 @@ test('SFBehavior tracks latency z-score, error taxonomy, smart distractors & pri
   assert.equal(merged.errorTags.inversion, state.brain.behavior.errorTags.inversion + 3);
   assert.ok(merged.missedTestIds.includes('c99'));
 });
+
+test('Fisher-Yates shuf does not mutate input array', () => {
+  const coreSrc = fs.readFileSync(path.join(root, 'js/01a-core-ai.js'), 'utf8');
+  const m = coreSrc.match(/const shuf=([^\n]+);/);
+  assert.ok(m, 'shuf helper must exist');
+  const ctx = vm.createContext({ Math, Array });
+  const shuf = vm.runInContext(m[1], ctx);
+  const orig = [1, 2, 3, 4, 5, 6];
+  const out = shuf(orig);
+  assert.deepEqual(orig, [1, 2, 3, 4, 5, 6]);
+  assert.deepEqual([...out].sort((a, b) => a - b), orig);
+});
+
+test('SFNoteEngine produces natural flashcard questions without robotic prefixes', () => {
+  const src = fs.readFileSync(path.join(root, 'js/16-notes-to-cards-engine.js'), 'utf8');
+  const state = { cards: [], studyUnits: [], brain: {} };
+  const ctx = vm.createContext({ window: {}, S: state, addCard: (f, b, d) => state.cards.push({ id: 'c' + state.cards.length, front: f, back: b, deck: d }), rid: () => 'r1', save: () => {}, Date, Math, Number, String, Array, Object, Set, JSON, console, setTimeout, clearTimeout });
+  vm.runInContext(src, ctx);
+  const res = ctx.window.SFNoteEngine.generateFromText('If preload increases, stroke volume increases. Baroreceptors: pressure sensors in the aortic arch that stabilize mean arterial pressure.');
+  assert.ok(res.cards.length >= 3);
+  assert.ok(res.cards.every(c => !/^If NOT \(|^Connection:|^\[Visual\]/.test(c.front)), 'Prompts should read naturally without robotic prefixes');
+});
+
+test('SFResearch query expansion, contradiction detection, and closed-loop JSONL export', () => {
+  const bhSrc = fs.readFileSync(path.join(root, 'js/21-behavior-telemetry.js'), 'utf8');
+  const resSrc = fs.readFileSync(path.join(root, 'js/11-research-engine.js'), 'utf8');
+  const state = {
+    brain: { searchPriors: { counterEvidence: 1, failureModes: 1, numericBounds: 1, prerequisites: 1 }, researchCache: {} },
+    sec: {},
+    lib: [],
+    docs: [],
+    problems: { qaDb: [], savedConcepts: [] },
+    cards: [
+      { id: 'c1', front: 'MAP target', back: 'Mean arterial pressure increases to 65 mmHg', course: 'Physio', unit: 'Shock', due: Date.now() },
+      { id: 'c2', front: 'MAP septic shock', back: 'Mean arterial pressure decreases below 80 mmHg', course: 'Physio', unit: 'Shock', due: Date.now(), lapses: 4, leech: true }
+    ]
+  };
+  const win = {};
+  const ctx = vm.createContext({
+    window: win, S: state, save: () => {}, today: () => '2026-12-23',
+    hasAI: () => false, Date, Math, Number, String, Array, Object, Map, Set, JSON, console
+  });
+  vm.runInContext(bhSrc, ctx);
+  vm.runInContext(resSrc, ctx);
+  win.SFBehavior.recordDiagnostic({ inversions: ['increase vs. decrease'], missedNums: ['65'], missingCount: 1 });
+  const syn = win.SFResearch.runDecisionSearch('arterial pressure', { optionId: 'opt-map', topic: 'Physio' });
+  assert.ok(syn.expansion.tradeoffAngles.includes('counter-evidence'));
+  assert.ok(syn.expansion.failureTagsUsed.includes('inversion'));
+  assert.ok(syn.conflictsCount >= 1, 'Expected contradiction flag on opposing polarity/threshold');
+  assert.ok(syn.pros && syn.cons && syn.unknowns);
+
+  win.SFBehavior.recordDecisionRun({
+    optionId: 'opt-map',
+    criteriaWeights: { impact: 0.4, urgency: 0.3, effort: 0.15, risk: 0.15 },
+    estEffortMin: 15,
+    confidence: 'Med',
+    blockers: [],
+    predictedScore: 0.78,
+    section: 'study',
+    topic: 'Physio',
+    searchCtx: syn.search_context
+  });
+  const done = win.SFBehavior.resolveActiveDecisionOutcome({ actualSecSpent: 14, recallOrPass: false, postMortemTag: 'gap_exposed' });
+  assert.equal(done.outcome_delta.recallOrPass, false);
+  const exp = win.SFBehavior.exportTrainingJSONL();
+  assert.ok(exp.count >= 2);
+  const parsed = exp.jsonl.split('\n').map(l => JSON.parse(l));
+  assert.ok(parsed.some(r => r.kind === 'decision_contract' && r.matrix_context && r.search_context && r.outcome_delta));
+});
 ===== END tests/studyforge.test.mjs =====
 
-===== BEGIN tests/verify-modules.mjs (5771B, sha256:2d93049ce24a) =====
+===== BEGIN tests/verify-modules.mjs (7049B, sha256:031d697e0fdd) =====
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -3870,239 +4471,30 @@ if (!coreAi.includes('neuralHeavy') || !coreAi.includes('delete nn.replayBuffer'
   throw new Error('js/01a-core-ai.js must store neuralHeavy in __sf_heavy and strip replay/anchor fields from compact localStorage');
 }
 const settingsView = fs.readFileSync(path.join(root, 'js/06b-views-plan-settings.js'), 'utf8');
-if (settingsView.includes('data-a="nnreset"')) {
-  throw new Error('Neural network reset button must not appear in Settings -> Training');
+for (const forbidden of ['data-a="nnreset"', 'data-a="nnepoch"', 'data-a="nnconsolidate"', 'data-a="nntog"', 'data-a="nnsavecfg"', 'data-a="gmsave"']) {
+  if (settingsView.includes(forbidden)) {
+    throw new Error(`Manual training control must not appear in Settings -> Training: ${forbidden}`);
+  }
+}
+if (!settingsView.includes('data-a="dljsonl"')) {
+  throw new Error('Settings -> Training must expose Export JSONL button (data-a="dljsonl")');
+}
+
+// 7. Verify Decision Matrix / Search closed-loop contract, JSONL exporter, and t3.ren guard
+const researchSrc = fs.readFileSync(path.join(root, 'js/11-research-engine.js'), 'utf8');
+if (!researchSrc.includes('expandDecisionQuery') || !researchSrc.includes('runDecisionSearch')) {
+  throw new Error('js/11-research-engine.js must expose expandDecisionQuery and runDecisionSearch');
+}
+const behSrc = fs.readFileSync(path.join(root, 'js/21-behavior-telemetry.js'), 'utf8');
+for (const field of ['matrix_context', 'search_context', 'outcome_delta', 'exportTrainingJSONL']) {
+  if (!behSrc.includes(field)) throw new Error(`js/21-behavior-telemetry.js missing contract field: ${field}`);
+}
+const viewRouterSrc = fs.readFileSync(path.join(root, 'js/05-views-journal-mind-read.js'), 'utf8');
+if (!viewRouterSrc.includes('t3&&t3.ren') || viewRouterSrc.includes('t3&&t3.r)')) {
+  throw new Error('js/05-views-journal-mind-read.js must guard 3D live canvas with t3&&t3.ren');
 }
 
 console.log(`Module & Security Verification Passed: ${jsFiles.length} JS modules, ${requiredSymbols.length} contracts, CSP synced.`);
 ===== END tests/verify-modules.mjs =====
 
-===== BEGIN types/studyforge.d.ts (7862B, sha256:7ff4704b7f79) =====
-// StudyForge Core Global & Module Type Contracts (TypeScript/JSDoc Reference)
-export interface StudyCard {
-  id: string;
-  front: string;
-  back: string;
-  deck: string;
-  program?: string;
-  year?: string;
-  course?: string;
-  unit?: string;
-  align?: 'center' | 'left';
-  ease: number;
-  int: number;
-  reps: number;
-  due: number;
-  lapses?: number;
-  leech?: boolean;
-  confHist?: Array<{ d: string; conf: string; q: number }>;
-  timeHist?: Array<{ d: string; sec: number; q: number }>;
-  avgSec?: number;
-  aiExplain?: string;
-  aiMnemonic?: string;
-  aiWhyQ?: string;
-}
-
-export interface LibraryBookmark {
-  p: number;
-  excerpt?: string;
-  ts?: number;
-}
-
-export interface LibraryDoc {
-  id: string;
-  title: string;
-  n: number;
-  pos: number;
-  hl: Array<{ txt: string; p: number }>;
-  bm?: LibraryBookmark[];
-  pnotes?: Record<number, string>;
-  isPdf?: boolean;
-  hasImgs?: boolean;
-  ext?: string;
-  wpm?: number;
-  program?: string;
-  year?: string;
-  course?: string;
-  unit?: string;
-}
-
-export interface SavedConcept {
-  id: string;
-  d: string;
-  program: string;
-  year: string;
-  track: string;
-  label: string;
-  unit: string;
-  prompt: string;
-  keyAns?: string;
-  sol: string;
-}
-
-export interface SFStorageAPI {
-  PAGE_CHUNK_SIZE: number;
-  CARD_SHARD_SIZE: number;
-  tputPages(docId: string, pages: string[]): Promise<void>;
-  tgetPages(docId: string): Promise<string[]>;
-  tgetPageChunk(docId: string, pageIdx: number): Promise<{ pages: string[]; offset: number; total: number }>;
-  tdelPages(docId: string): Promise<void>;
-}
-
-export interface SFInkAPI {
-  isOpen(): boolean;
-  isDrawing(): boolean;
-  toolbarHTML(doc: LibraryDoc, curPage: number): string;
-  layerHTML(docId: string, pageNum: number): string;
-  afterRender(root?: ParentNode): void;
-  ensureLoaded(docId: string): Promise<Record<number, unknown[]>>;
-  redrawAllVisible(root?: ParentNode): void;
-}
-
-export interface SFProblemsAPI {
-  KHAN_TRACKS: Record<string, { id: string; label: string; units: string[] }>;
-  TRACK_ORDER: string[];
-  ensureState(): unknown;
-  exitSession(): void;
-  render(v: HTMLElement): void;
-  selectTrack(trackId: string, unit?: string): void;
-  getSummary(): unknown;
-}
-
-export interface SFSecurityAPI {
-  PIN_ALG: string;
-  PBKDF2_ITERS: number;
-  getDeviceId(): string;
-  signOrderEnvelope(order: unknown, secretKey: string): Promise<{
-    payload: string;
-    alg: string;
-    ts: string;
-    nonce: string;
-    seq: number;
-    dev: string;
-    signature: string;
-  }>;
-  verifyAuditChain(): Promise<{ valid: boolean; count: number; brokenAt: number; headHash: string }>;
-}
-
-export interface SFAutoFundAPI {
-  ensureFundState(): unknown;
-  evaluateGuardrails(): { ok: boolean; reasons: string[]; equity: number; drawdownPct: number };
-  computeRebalanceOrders(): { orders: unknown[]; guard: unknown };
-  runCycle(opts?: { executePaper?: boolean; audit?: boolean }): Promise<unknown>;
-}
-
-export interface SFWorkloadProfile {
-  tier: 'desktop-high' | 'balanced' | 'mobile-low';
-  platform: string;
-  label: string;
-  cores: number;
-  memGb: number;
-  frameBudgetMs: number;
-  saveDebounceMs: number;
-  busFlushMs: number;
-}
-
-export interface SFWorkloadAPI {
-  profile(): SFWorkloadProfile;
-  detectProfile(env?: unknown): SFWorkloadProfile;
-  runHeavy(kind: string, payload?: unknown, localFallback?: () => unknown): Promise<unknown>;
-  scheduleHeavyIdle(key: string, fn: () => void): void;
-  runSliced<T>(items: T[], fn: (item: T, idx: number) => void, onDone?: () => void): void;
-  memo<T>(key: string, revision: string | number, computeFn: () => T): T;
-  invalidate(prefix?: string): void;
-  emitLight(event: string, payload?: unknown): void;
-  tuneRuntime(patch?: { busCoalesceScale?: number; memoLimit?: number; hotSection?: string }): { busCoalesceScale: number; memoLimit: number; hotSection: string };
-  stats(): Record<string, unknown>;
-}
-
-export interface SFNeuralNetAPI {
-  SECTIONS: string[];
-  SECTION_LABELS: Record<string, string>;
-  SECTION_NEURONS: Record<string, string[]>;
-  GEN_CHANNELS: string[];
-  GEN_LABELS: Record<string, string>;
-  WIRING_LIMITS: Record<string, [number, number]>;
-  ensureNet(): Record<string, unknown>;
-  encodeContext(stateOverride?: unknown, hourOverride?: number): { flat: number[]; bySection: Record<string, number[]> };
-  forward(x: number[] | { flat: number[] }, netOverride?: unknown, gmGatesOverride?: number[]): {
-    x: number[];
-    h1: number[];
-    h2: number[];
-    gmRaw: number[];
-    gmGated: number[];
-    logits: number[];
-    probs: number[];
-    recallProb: number;
-    latNorm: number;
-    expectedLatencySec: number;
-    temp: number;
-    genProfile: Record<string, number>;
-  };
-  predict(stateOverride?: unknown, hourOverride?: number): Record<string, unknown>;
-  trainStep(targetSection: string, reward?: number, xOverride?: number[] | { flat: number[] }, meta?: unknown, opts?: { allowSynthetic?: boolean }): { loss: number; genLoss: number; forgettingGap: number; promoted: boolean; probs: number[] } | null;
-  trainEpoch(cycles?: number): { steps: number; promoted?: number; totalSteps?: number; modelVer?: number; lossEma: number; forgettingGap?: number };
-  consolidateNow(opts?: { async?: boolean; seedIfEmpty?: boolean }): unknown;
-  runBoundedSelfUpgrade(): { ok: boolean; changes: string[]; limits?: Record<string, [number, number]> };
-  rollbackUpgrade(): boolean;
-  exportHeavyState(): Record<string, unknown>;
-  hydrateHeavyState(hv: Record<string, unknown>): boolean;
-  updateHyper(patch?: Record<string, unknown>): Record<string, unknown>;
-  setSectionGain(section: string, val: number): number | null;
-  getGenMatrixModulation(): { angleMultipliers: Record<string, number>; targetClozeShift: number; targetBackScale: number; coupling: number };
-  observe(event: string, payload?: unknown): void;
-  registerSection(id: string, extractor?: () => number): boolean;
-  isEnabled(): boolean;
-  setEnabled(on: boolean): void;
-  reset(): Record<string, unknown>;
-  getSummary(): Record<string, unknown>;
-}
-
-export interface SFBehaviorAPI {
-  ensureState(): Record<string, unknown>;
-  noteAnswerInput(len: number): void;
-  consumeCardEffort(): { revisions: number; edited: boolean };
-  computeLatencyZ(key: string, secSpent: number): { median: number; zScore: number; fragile: boolean };
-  recordReview(meta?: Record<string, unknown>): Record<string, unknown> | null;
-  recordDiagnostic(diag?: Record<string, unknown>): string[] | null;
-  recordReaderDwell(meta?: Record<string, unknown>): void;
-  recordTestMiss(meta?: Record<string, unknown>): void;
-  recordTestHit(cardId: string): void;
-  recordProblemSignal(meta?: Record<string, unknown>): void;
-  getSessionFatigue(): { elapsedMin: number; accRatio: number; fatigueIndex: number };
-  getTopicDifficulty(course: string, unit: string): number;
-  getFeatureVector(): number[];
-  getErrorQueueItems(): unknown[];
-  getSmartDistractors(card: Record<string, unknown>, pool: unknown[], allItems: unknown[]): string[];
-  getCorrelatedWeakTrack(currentTrack: string): string;
-  computePriorityScore(item: Record<string, unknown>, signals: Record<string, unknown>): number;
-  mergeRemote(localBeh: Record<string, unknown>, remoteBeh: Record<string, unknown>): Record<string, unknown>;
-}
-
-export interface StudyForgeState {
-  _schemaVersion: number;
-  cards: StudyCard[];
-  docs: Array<{ id: string; title: string; url?: string; body?: string }>;
-  books: Array<{ id: string; title: string; author?: string; pages: number; page: number; st: string; log: unknown[] }>;
-  lib: LibraryDoc[];
-  problems: {
-    activeTrack: string;
-    activeUnit: string;
-    intertwine: boolean;
-    savedConcepts: SavedConcept[];
-    qaDb: unknown[];
-    hist: unknown[];
-  };
-  sec: {
-    pinHash: string;
-    pinSalt: string;
-    pinAlg: string;
-    relaySeq?: number;
-    lockdown: boolean;
-    fullFreeze: boolean;
-  };
-  t: number;
-}
-===== END types/studyforge.d.ts =====
-
-===== END OF CHUNK 6/6 (COMPLETE FILES ONLY | FILES=13) =====
+===== END OF CHUNK 6/7 (COMPLETE FILES ONLY | FILES=12) =====

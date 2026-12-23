@@ -332,3 +332,72 @@ test('SFBehavior tracks latency z-score, error taxonomy, smart distractors & pri
   assert.equal(merged.errorTags.inversion, state.brain.behavior.errorTags.inversion + 3);
   assert.ok(merged.missedTestIds.includes('c99'));
 });
+
+test('Fisher-Yates shuf does not mutate input array', () => {
+  const coreSrc = fs.readFileSync(path.join(root, 'js/01a-core-ai.js'), 'utf8');
+  const m = coreSrc.match(/const shuf=([^\n]+);/);
+  assert.ok(m, 'shuf helper must exist');
+  const ctx = vm.createContext({ Math, Array });
+  const shuf = vm.runInContext(m[1], ctx);
+  const orig = [1, 2, 3, 4, 5, 6];
+  const out = shuf(orig);
+  assert.deepEqual(orig, [1, 2, 3, 4, 5, 6]);
+  assert.deepEqual([...out].sort((a, b) => a - b), orig);
+});
+
+test('SFNoteEngine produces natural flashcard questions without robotic prefixes', () => {
+  const src = fs.readFileSync(path.join(root, 'js/16-notes-to-cards-engine.js'), 'utf8');
+  const state = { cards: [], studyUnits: [], brain: {} };
+  const ctx = vm.createContext({ window: {}, S: state, addCard: (f, b, d) => state.cards.push({ id: 'c' + state.cards.length, front: f, back: b, deck: d }), rid: () => 'r1', save: () => {}, Date, Math, Number, String, Array, Object, Set, JSON, console, setTimeout, clearTimeout });
+  vm.runInContext(src, ctx);
+  const res = ctx.window.SFNoteEngine.generateFromText('If preload increases, stroke volume increases. Baroreceptors: pressure sensors in the aortic arch that stabilize mean arterial pressure.');
+  assert.ok(res.cards.length >= 3);
+  assert.ok(res.cards.every(c => !/^If NOT \(|^Connection:|^\[Visual\]/.test(c.front)), 'Prompts should read naturally without robotic prefixes');
+});
+
+test('SFResearch query expansion, contradiction detection, and closed-loop JSONL export', () => {
+  const bhSrc = fs.readFileSync(path.join(root, 'js/21-behavior-telemetry.js'), 'utf8');
+  const resSrc = fs.readFileSync(path.join(root, 'js/11-research-engine.js'), 'utf8');
+  const state = {
+    brain: { searchPriors: { counterEvidence: 1, failureModes: 1, numericBounds: 1, prerequisites: 1 }, researchCache: {} },
+    sec: {},
+    lib: [],
+    docs: [],
+    problems: { qaDb: [], savedConcepts: [] },
+    cards: [
+      { id: 'c1', front: 'MAP target', back: 'Mean arterial pressure increases to 65 mmHg', course: 'Physio', unit: 'Shock', due: Date.now() },
+      { id: 'c2', front: 'MAP septic shock', back: 'Mean arterial pressure decreases below 80 mmHg', course: 'Physio', unit: 'Shock', due: Date.now(), lapses: 4, leech: true }
+    ]
+  };
+  const win = {};
+  const ctx = vm.createContext({
+    window: win, S: state, save: () => {}, today: () => '2026-12-23',
+    hasAI: () => false, Date, Math, Number, String, Array, Object, Map, Set, JSON, console
+  });
+  vm.runInContext(bhSrc, ctx);
+  vm.runInContext(resSrc, ctx);
+  win.SFBehavior.recordDiagnostic({ inversions: ['increase vs. decrease'], missedNums: ['65'], missingCount: 1 });
+  const syn = win.SFResearch.runDecisionSearch('arterial pressure', { optionId: 'opt-map', topic: 'Physio' });
+  assert.ok(syn.expansion.tradeoffAngles.includes('counter-evidence'));
+  assert.ok(syn.expansion.failureTagsUsed.includes('inversion'));
+  assert.ok(syn.conflictsCount >= 1, 'Expected contradiction flag on opposing polarity/threshold');
+  assert.ok(syn.pros && syn.cons && syn.unknowns);
+
+  win.SFBehavior.recordDecisionRun({
+    optionId: 'opt-map',
+    criteriaWeights: { impact: 0.4, urgency: 0.3, effort: 0.15, risk: 0.15 },
+    estEffortMin: 15,
+    confidence: 'Med',
+    blockers: [],
+    predictedScore: 0.78,
+    section: 'study',
+    topic: 'Physio',
+    searchCtx: syn.search_context
+  });
+  const done = win.SFBehavior.resolveActiveDecisionOutcome({ actualSecSpent: 14, recallOrPass: false, postMortemTag: 'gap_exposed' });
+  assert.equal(done.outcome_delta.recallOrPass, false);
+  const exp = win.SFBehavior.exportTrainingJSONL();
+  assert.ok(exp.count >= 2);
+  const parsed = exp.jsonl.split('\n').map(l => JSON.parse(l));
+  assert.ok(parsed.some(r => r.kind === 'decision_contract' && r.matrix_context && r.search_context && r.outcome_delta));
+});

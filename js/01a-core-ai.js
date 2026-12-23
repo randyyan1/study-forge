@@ -8,7 +8,7 @@ const rid=()=>Math.random().toString(36).slice(2,10);
 const today=()=>new Date().toLocaleDateString('en-CA');
 const addDays=(dStr,n)=>{const d=new Date(dStr+'T12:00:00');d.setDate(d.getDate()+n);return d.toLocaleDateString('en-CA')};
 const normWord=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z]/g,'');
-const shuf=a=>a.sort(()=>Math.random()-.5);
+const shuf=a=>{const b=Array.isArray(a)?a.slice():[];for(let i=b.length-1;i>0;i--){const j=(Math.random()*(i+1))|0,t=b[i];b[i]=b[j];b[j]=t}return b};
 
 // ==================== STARTUP HELPERS: idle work, SRI-verified lazy scripts, keyed patch, logo ====================
 const idle=f=>window.requestIdleCallback?requestIdleCallback(f,{timeout:2000}):setTimeout(f,12); // Safari has no rIC
@@ -134,10 +134,13 @@ function normState(){
   S.finance.tx=Array.isArray(S.finance.tx)?S.finance.tx:[];
   S.finance.history=Array.isArray(S.finance.history)?S.finance.history:[];
   S.finance.cats=S.finance.cats&&typeof S.finance.cats==='object'?S.finance.cats:{};
-  S.brain=Object.assign({policy:{},brief:null,proposals:[],appliedEvo:[],cardGenMatrix:null,neuralNet:null,behavior:null},S.brain||{});
+  S.brain=Object.assign({policy:{},brief:null,proposals:[],appliedEvo:[],cardGenMatrix:null,neuralNet:null,behavior:null,decisionLedger:[],searchPriors:{},diagErrors:[]},S.brain||{});
   S.brain.cardGenMatrix=S.brain.cardGenMatrix&&typeof S.brain.cardGenMatrix==='object'?S.brain.cardGenMatrix:null;
   S.brain.neuralNet=S.brain.neuralNet&&typeof S.brain.neuralNet==='object'?S.brain.neuralNet:null;
   S.brain.behavior=S.brain.behavior&&typeof S.brain.behavior==='object'?S.brain.behavior:null;
+  S.brain.decisionLedger=Array.isArray(S.brain.decisionLedger)?S.brain.decisionLedger:[];
+  S.brain.searchPriors=Object.assign({counterEvidence:1.0,failureModes:1.0,numericBounds:1.0,prerequisites:1.0},S.brain.searchPriors&&typeof S.brain.searchPriors==='object'?S.brain.searchPriors:{});
+  S.brain.diagErrors=Array.isArray(S.brain.diagErrors)?S.brain.diagErrors.slice(-30):[];
   S.brain.policy=Object.assign({spacingMod:1.0,wordHuntPlant:2,defaultFocusMin:25,eyeSpeed:1.0,dailyProblemGoal:3,promptRules:''},S.brain.policy||{});
   S.brain.policy.dailyProblemGoal=Math.max(1,Math.min(15,+S.brain.policy.dailyProblemGoal||3));
   S.brain.proposals=Array.isArray(S.brain.proposals)?S.brain.proposals:[];
@@ -175,8 +178,26 @@ function applyApprovedEvos(){
 }
 normState();
 
-// IndexedDB ('sf' / 't') + High-Capacity Sharded Page/Card/Book Store (10k+ cards, 10k+ note pages, 500x500p books)
-const idb=()=>new Promise((ok,no)=>{const r=indexedDB.open('sf',1);r.onupgradeneeded=()=>r.result.createObjectStore('t');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+// IndexedDB ('sf' / 't') + cached connection + serialized heavy writes + High-Capacity Sharded Store
+window.sfLogBgError=(area,err)=>{try{S.brain=S.brain||{};S.brain.diagErrors=Array.isArray(S.brain.diagErrors)?S.brain.diagErrors:[];S.brain.diagErrors.push({ts:Date.now(),area:String(area||'bg').slice(0,32),msg:String((err&&err.message)||err||'error').slice(0,140)});if(S.brain.diagErrors.length>30)S.brain.diagErrors=S.brain.diagErrors.slice(-30)}catch(_){}};
+let _idbConn=null;
+const idb=()=>{
+  if(_idbConn)return _idbConn;
+  _idbConn=new Promise((ok,no)=>{
+    try{
+      const r=indexedDB.open('sf',1);
+      r.onupgradeneeded=()=>r.result.createObjectStore('t');
+      r.onsuccess=()=>{
+        const db=r.result;
+        db.onclose=()=>{_idbConn=null};
+        db.onversionchange=()=>{try{db.close()}catch(_){}_idbConn=null};
+        ok(db);
+      };
+      r.onerror=()=>{_idbConn=null;no(r.error)};
+    }catch(err){_idbConn=null;no(err)}
+  });
+  return _idbConn;
+};
 const tget=async k=>{try{const d=await idb();return await new Promise(ok=>{const q=d.transaction('t').objectStore('t').get(k);q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(null)})}catch(e){return null}};
 const tput=async(k,v)=>{try{const d=await idb();return await new Promise((ok,no)=>{const q=d.transaction('t','readwrite').objectStore('t').put(v,k);q.onsuccess=ok;q.onerror=()=>no(q.error)})}catch(e){}};
 const tdel=async k=>{try{const d=await idb();return await new Promise(ok=>{const q=d.transaction('t','readwrite').objectStore('t').delete(k);q.onsuccess=ok;q.onerror=ok})}catch(e){}};
@@ -248,42 +269,51 @@ async function tdelPages(docId){
   }
   await tdel(docId);
 }
-window.SFStorage={PAGE_CHUNK_SIZE,CARD_SHARD_SIZE,tputPages,tgetPages,tgetPageChunk,tdelPages};
+let _cardsDirtySeq=0, _cardsSliceRev='', _cardsHotCache=null;
+let _heavyDirtySeq=0, _persistChain=Promise.resolve();
+const markCardsDirty=()=>{_cardsDirtySeq++;_heavyDirtySeq++};
+const markHeavyDirty=()=>{_heavyDirtySeq++};
+window.SFStorage={PAGE_CHUNK_SIZE,CARD_SHARD_SIZE,tputPages,tgetPages,tgetPageChunk,tdelPages,markCardsDirty,markHeavyDirty,flushPromise:()=>_persistChain};
 
 // Saves are coalesced (~400 ms, and always on hide/close).
 // Full 10,000+ cards, 500+ books (250,000+ pages), 10,000+ note pages, journal, sessions & passages live in IndexedDB
 // so localStorage['studyforge-v1'] stays well under ~1.8 MB regardless of library size.
 let _sv=0, _idbHydrated=false;
 
-async function persistHeavyToIdb(){
-  try{
-    const d=await idb();
-    const cards=Array.isArray(S.cards)?S.cards:[];
-    const cardShards=Math.ceil(cards.length/CARD_SHARD_SIZE);
-    await new Promise((ok,no)=>{
-      const tx=d.transaction('t','readwrite'), st=tx.objectStore('t');
-      st.put({
-        journal:(S.mind&&S.mind.journal)||[],
-        sessions:S.sessions||[],
-        probHist:(S.problems&&S.problems.hist)||[],
-        probQa:(S.problems&&S.problems.qaDb)||[],
-        pass:(S.hub&&S.hub.pass)||{},
-        defs:(S.hub&&S.hub.defs)||{},
-        brief:(S.brain&&S.brain.brief)||null,
-        neuralHeavy:(window.SFNeuralNet&&SFNeuralNet.exportHeavyState)?SFNeuralNet.exportHeavyState():null,
-        behaviorFull:(S.brain&&S.brain.behavior)||null,
-        books:Array.isArray(S.books)?S.books:[],
-        lib:Array.isArray(S.lib)?S.lib:[],
-        cardShards,
-        cardCount:cards.length,
-        t:S.t||Date.now()
-      },'__sf_heavy');
-      for(let si=0;si<cardShards;si++){
-        st.put(cards.slice(si*CARD_SHARD_SIZE,(si+1)*CARD_SHARD_SIZE),`__sf_cards_s${si}`);
-      }
-      tx.oncomplete=ok;tx.onerror=()=>no(tx.error);
-    });
-  }catch(_){}
+function persistHeavyToIdb(){
+  const doPersist=async()=>{
+    try{
+      const d=await idb();
+      const cards=Array.isArray(S.cards)?S.cards:[];
+      const cardShards=Math.ceil(cards.length/CARD_SHARD_SIZE);
+      await new Promise((ok,no)=>{
+        const tx=d.transaction('t','readwrite'), st=tx.objectStore('t');
+        st.put({
+          journal:(S.mind&&S.mind.journal)||[],
+          sessions:S.sessions||[],
+          probHist:(S.problems&&S.problems.hist)||[],
+          probQa:(S.problems&&S.problems.qaDb)||[],
+          pass:(S.hub&&S.hub.pass)||{},
+          defs:(S.hub&&S.hub.defs)||{},
+          brief:(S.brain&&S.brain.brief)||null,
+          neuralHeavy:(window.SFNeuralNet&&SFNeuralNet.exportHeavyState)?SFNeuralNet.exportHeavyState():null,
+          behaviorFull:(S.brain&&S.brain.behavior)||null,
+          decisionLedger:(S.brain&&Array.isArray(S.brain.decisionLedger))?S.brain.decisionLedger.slice(-500):[],
+          books:Array.isArray(S.books)?S.books:[],
+          lib:Array.isArray(S.lib)?S.lib:[],
+          cardShards,
+          cardCount:cards.length,
+          t:S.t||Date.now()
+        },'__sf_heavy');
+        for(let si=0;si<cardShards;si++){
+          st.put(cards.slice(si*CARD_SHARD_SIZE,(si+1)*CARD_SHARD_SIZE),`__sf_cards_s${si}`);
+        }
+        tx.oncomplete=ok;tx.onerror=()=>no(tx.error);
+      });
+    }catch(err){if(window.sfLogBgError)sfLogBgError('idb-persist',err)}
+  };
+  _persistChain=_persistChain.then(doPersist,doPersist);
+  return _persistChain;
 }
 
 const buildCompactLsPayload=()=>{
@@ -309,12 +339,17 @@ const buildCompactLsPayload=()=>{
   }
   clone.hub=H;
   if(Array.isArray(S.cards)&&S.cards.length>900){
-    const now=Date.now();
-    const hot=S.cards.slice().sort((a,b)=>((a.due||0)<=now?0:1)-((b.due||0)<=now?0:1)||(+a.due||0)-(+b.due||0)).slice(0,900).map(c=>{
-      if(!c.aiExplain&&!c.aiMnemonic&&(!c.confHist||c.confHist.length<=4))return c;
-      return Object.assign({},c,{aiExplain:'',aiMnemonic:'',confHist:(c.confHist||[]).slice(-4),timeHist:(c.timeHist||[]).slice(-4)});
-    });
-    clone.cards=hot;
+    const c0=S.cards[0], cL=S.cards[S.cards.length-1];
+    const rev=`${S.cards.length}|${_cardsDirtySeq}|${(c0&&c0.id)||''}:${(c0&&c0.due)||0}|${(cL&&cL.id)||''}:${(cL&&cL.due)||0}`;
+    if(rev!==_cardsSliceRev||!Array.isArray(_cardsHotCache)){
+      const now=Date.now();
+      _cardsHotCache=S.cards.slice().sort((a,b)=>((a.due||0)<=now?0:1)-((b.due||0)<=now?0:1)||(+a.due||0)-(+b.due||0)).slice(0,900).map(c=>{
+        if(!c.aiExplain&&!c.aiMnemonic&&(!c.confHist||c.confHist.length<=4))return c;
+        return Object.assign({},c,{aiExplain:'',aiMnemonic:'',confHist:(c.confHist||[]).slice(-4),timeHist:(c.timeHist||[]).slice(-4)});
+      });
+      _cardsSliceRev=rev;
+    }
+    clone.cards=_cardsHotCache;
     clone._cardsTotal=S.cards.length;
   }
   if(Array.isArray(S.books)&&S.books.length>80){
@@ -368,6 +403,9 @@ const buildCompactLsPayload=()=>{
       bh.missedTestIds=Array.isArray(bh.missedTestIds)?bh.missedTestIds.slice(0,40):[];
       if(bh.dwell&&typeof bh.dwell==='object')bh.dwell={totalSec:bh.dwell.totalSec||0,revisits:bh.dwell.revisits||0,densePages:{},pageVisits:{}};
       B.behavior=bh;
+    }
+    if(Array.isArray(B.decisionLedger)&&B.decisionLedger.length>30){
+      B.decisionLedger=B.decisionLedger.slice(-30);
     }
     clone.brain=B;
   }
@@ -447,6 +485,13 @@ async function hydrateHeavyFromIdb(){
     if(hv.behaviorFull&&window.SFBehavior&&SFBehavior.mergeRemote){
       S.brain.behavior=SFBehavior.mergeRemote(S.brain.behavior,hv.behaviorFull);
     }
+    if(Array.isArray(hv.decisionLedger)&&hv.decisionLedger.length){
+      const cur=Array.isArray(S.brain.decisionLedger)?S.brain.decisionLedger:[];
+      const seen=new Set(cur.map(x=>x&&x.id));
+      const merged=cur.concat(hv.decisionLedger.filter(x=>x&&x.id&&!seen.has(x.id)));
+      merged.sort((a,b)=>(+a.ts||0)-(+b.ts||0));
+      if(merged.length!==cur.length){S.brain.decisionLedger=merged.slice(-500);changed=true}
+    }
   }
   _idbHydrated=true;
   if(navigator.storage&&navigator.storage.persist){navigator.storage.persist().catch(()=>{})}
@@ -495,8 +540,10 @@ function applyFont(){
   document.documentElement.setAttribute('data-font',appFont||'lexend');
 }
 applyFont();
-window.addEventListener('online',()=>{if(typeof sec!=='undefined'&&sec=='settings'&&typeof renderBg==='function')renderBg()});
-window.addEventListener('offline',()=>{if(typeof sec!=='undefined'&&sec=='settings'&&typeof renderBg==='function')renderBg()});
+let _lastOnlineFlag=typeof navigator!=='undefined'?!!navigator.onLine:true;
+const _onNetChange=()=>{const now=typeof navigator!=='undefined'?!!navigator.onLine:true;if(now===_lastOnlineFlag)return;_lastOnlineFlag=now;if(typeof sec!=='undefined'&&sec=='settings'&&typeof renderBg==='function')renderBg()};
+window.addEventListener('online',_onNetChange);
+window.addEventListener('offline',_onNetChange);
 
 // ==================== AI PROVIDERS (OLLAMA LOCAL + GEMINI CLOUD) ====================
 const MIN_DELAY_MS = 5000; // 5s gap (~12 RPM ceiling, safe for Flash-Lite free tier)

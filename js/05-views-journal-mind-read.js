@@ -27,7 +27,7 @@ function render(preserveAll=false){
   const ae=document.activeElement;
   const shouldKeep=preserveAll||(_lastRenderKey===rKey&&isTyping()&&v.contains(ae));
   // Protect live real-time canvases, timers & Apple Pencil ink strokes from background innerHTML rebuilds
-  if(preserveAll&&((sec=='mind'&&sub=='eye'&&eyeRunning)||(sec=='mind'&&sub=='wordhunt'&&wh&&!wh.over&&wdrag)||(sec=='study'&&sub=='anat'&&t3&&t3.r)||(window.SFInk&&SFInk.isDrawing()))){
+  if(preserveAll&&((sec=='mind'&&sub=='eye'&&eyeRunning)||(sec=='mind'&&sub=='wordhunt'&&wh&&!wh.over&&wdrag)||(sec=='study'&&sub=='anat'&&t3&&t3.ren)||(window.SFInk&&SFInk.isDrawing()))){
     return;
   }
   let snap=[];

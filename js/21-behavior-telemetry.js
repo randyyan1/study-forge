@@ -18,7 +18,8 @@ window.SFBehavior = (() => {
     lastDocPage: '',
     scrollVel: 0,
     lastScrollTs: 0,
-    lastTrackError: { track: '', ts: 0 }
+    lastTrackError: { track: '', ts: 0 },
+    activeDecisionId: ''
   };
 
   let _busWired = false;
@@ -473,16 +474,227 @@ window.SFBehavior = (() => {
     return m;
   }
 
+  function getActiveFailureTags(topic) {
+    const b = ensureState();
+    const src = (topic && b.errorTags.byTopic && b.errorTags.byTopic[String(topic).slice(0, 36)]) || b.errorTags;
+    const keys = ['inversion', 'numeric_miss', 'cloze_gap', 'omission'];
+    return keys
+      .map(k => ({ tag: k, count: +src[k] || +b.errorTags[k] || 0 }))
+      .filter(x => x.count > 0)
+      .sort((a, b2) => b2.count - a.count)
+      .map(x => x.tag);
+  }
+
+  function ensureLedger() {
+    if (typeof S === 'undefined' || !S) return [];
+    S.brain = S.brain && typeof S.brain === 'object' ? S.brain : {};
+    if (!Array.isArray(S.brain.decisionLedger)) S.brain.decisionLedger = [];
+    return S.brain.decisionLedger;
+  }
+
+  function normalizeSearchCtx(raw) {
+    const c = raw && typeof raw === 'object' ? raw : {};
+    return {
+      query: String(c.query || '').trim().slice(0, 140),
+      intentTag: String(c.intentTag || 'none').slice(0, 40),
+      failureTagsUsed: Array.isArray(c.failureTagsUsed) ? c.failureTagsUsed.slice(0, 6).map(String) : [],
+      evidenceCoverage: round4(clamp(Number(c.evidenceCoverage) || 0, 0, 1)),
+      conflictsCount: Math.max(0, Math.round(Number(c.conflictsCount) || 0))
+    };
+  }
+
+  function recordDecisionRun(input = {}) {
+    if (isLocked()) return null;
+    const ledger = ensureLedger();
+    const cw = input.criteriaWeights && typeof input.criteriaWeights === 'object' ? input.criteriaWeights : {};
+    const entry = {
+      id: 'dl_' + Math.random().toString(36).slice(2, 10),
+      ts: Date.now(),
+      section: String(input.section || 'study').slice(0, 24),
+      topic: String(input.topic || 'General').slice(0, 48),
+      predictedScore: round4(clamp(Number(input.predictedScore) || 0.5, 0, 1)),
+      matrix_context: {
+        optionId: String(input.optionId || ''),
+        criteriaWeights: {
+          impact: round4(clamp(Number(cw.impact) || 0.35, 0, 1)),
+          urgency: round4(clamp(Number(cw.urgency) || 0.30, 0, 1)),
+          effort: round4(clamp(Number(cw.effort) || 0.15, 0, 1)),
+          risk: round4(clamp(Number(cw.risk) || 0.20, 0, 1))
+        },
+        estEffortMin: Math.max(1, Math.round(Number(input.estEffortMin) || 15)),
+        confidence: String(input.confidence || 'Med'),
+        blockers: Array.isArray(input.blockers) ? input.blockers.slice(0, 6).map(String) : []
+      },
+      search_context: normalizeSearchCtx(input.searchCtx),
+      outcome_delta: null
+    };
+    ledger.push(entry);
+    if (ledger.length > 500) ledger.splice(0, ledger.length - 500);
+    _ephemeral.activeDecisionId = entry.id;
+    if (typeof save === 'function') save();
+    return entry;
+  }
+
+  function recordSearchRun(searchCtx, optionId) {
+    if (isLocked()) return null;
+    const ledger = ensureLedger();
+    const sc = normalizeSearchCtx(searchCtx);
+    const oid = String(optionId || '');
+    if (oid) {
+      for (let i = ledger.length - 1; i >= Math.max(0, ledger.length - 25); i--) {
+        if (ledger[i] && ledger[i].matrix_context && ledger[i].matrix_context.optionId === oid && !ledger[i].outcome_delta) {
+          ledger[i].search_context = sc;
+          if (typeof save === 'function') save();
+          return ledger[i];
+        }
+      }
+    }
+    const entry = {
+      id: 'dl_' + Math.random().toString(36).slice(2, 10),
+      ts: Date.now(),
+      section: 'plan',
+      topic: sc.query.slice(0, 48) || 'Search',
+      predictedScore: 0.5,
+      matrix_context: {
+        optionId: oid,
+        criteriaWeights: { impact: 0.35, urgency: 0.30, effort: 0.15, risk: 0.20 },
+        estEffortMin: 15,
+        confidence: sc.evidenceCoverage >= 0.65 && !sc.conflictsCount ? 'High' : sc.evidenceCoverage >= 0.35 ? 'Med' : 'Low',
+        blockers: sc.conflictsCount ? [`${sc.conflictsCount} source conflict`] : []
+      },
+      search_context: sc,
+      outcome_delta: null
+    };
+    ledger.push(entry);
+    if (ledger.length > 500) ledger.splice(0, ledger.length - 500);
+    if (typeof save === 'function') save();
+    return entry;
+  }
+
+  function resolveActiveDecisionOutcome(outcome = {}) {
+    if (isLocked()) return null;
+    const ledger = ensureLedger();
+    let target = null;
+    if (outcome.decisionId) {
+      target = ledger.find(x => x && x.id === outcome.decisionId) || null;
+    } else if (_ephemeral.activeDecisionId) {
+      target = ledger.find(x => x && x.id === _ephemeral.activeDecisionId) || null;
+    }
+    if (!target) return null;
+    const actualSecSpent = round4(clamp(Number(outcome.actualSecSpent) || 0, 0, 7200));
+    const recallOrPass = !!outcome.recallOrPass;
+    const postMortemTag = String(outcome.postMortemTag || (recallOrPass ? 'confirmed' : 'gap_exposed')).slice(0, 40);
+    target.outcome_delta = { actualSecSpent, recallOrPass, postMortemTag };
+    const actualOutcome = recallOrPass ? 1.0 : 0.25;
+    if (!outcome.keepActive) _ephemeral.activeDecisionId = '';
+    if (typeof window !== 'undefined' && window.SFBrain && typeof SFBrain.learnFromDecisionOutcome === 'function') {
+      try { SFBrain.learnFromDecisionOutcome(target); } catch (_) {}
+    }
+    if (typeof window !== 'undefined' && window.SFBus && SFBus.emit) {
+      SFBus.emit('decision:outcome', {
+        optionId: target.matrix_context.optionId,
+        actualOutcome,
+        delta: round4(actualOutcome - target.predictedScore),
+        section: target.section
+      });
+    }
+    if (typeof save === 'function') save();
+    return target;
+  }
+
+  function exportTrainingJSONL() {
+    const lines = [];
+    const countsByKind = { decision_contract: 0, card_behavior: 0, neural_replay: 0 };
+    const ledger = ensureLedger();
+    ledger.slice(-500).forEach(rec => {
+      if (!rec) return;
+      lines.push(JSON.stringify({
+        kind: 'decision_contract',
+        ts: rec.ts || Date.now(),
+        predictedScore: rec.predictedScore,
+        matrix_context: rec.matrix_context,
+        search_context: rec.search_context,
+        outcome_delta: rec.outcome_delta
+      }));
+      countsByKind.decision_contract++;
+    });
+    const behVec = getFeatureVector();
+    const activeTags = getActiveFailureTags();
+    const cards = (typeof S !== 'undefined' && Array.isArray(S.cards)) ? S.cards.slice(-500) : [];
+    cards.forEach(c => {
+      if (!c) return;
+      lines.push(JSON.stringify({
+        kind: 'card_behavior',
+        course: String(c.course || c.deck || 'General').slice(0, 40),
+        unit: String(c.unit || 'Unit 1').slice(0, 40),
+        genAngle: c.genAngle || 'standard',
+        reps: +c.reps || 0,
+        lapses: +c.lapses || 0,
+        leech: !!c.leech,
+        avgSec: +c.avgSec || 0,
+        behaviorVec: behVec,
+        activeErrorTags: activeTags
+      }));
+      countsByKind.card_behavior++;
+    });
+    if (typeof window !== 'undefined' && window.SFNeuralNet && SFNeuralNet.exportHeavyState) {
+      const hv = SFNeuralNet.exportHeavyState();
+      ((hv && hv.replayBuffer) || []).forEach(sp => {
+        if (!sp) return;
+        lines.push(JSON.stringify({
+          kind: 'neural_replay',
+          section: sp.section,
+          stratum: sp.stratum,
+          x: sp.x,
+          targetIdx: sp.targetIdx,
+          recallY: sp.recallY,
+          latY: sp.latY,
+          reward: sp.reward
+        }));
+        countsByKind.neural_replay++;
+      });
+    }
+    if (!lines.length) {
+      lines.push(JSON.stringify({
+        kind: 'behavior_snapshot',
+        ts: Date.now(),
+        behaviorVec: behVec,
+        activeErrorTags: activeTags
+      }));
+    }
+    return { jsonl: lines.join('\n'), count: lines.length, countsByKind };
+  }
+
   function initBus() {
     if (_busWired || typeof window === 'undefined' || !window.SFBus || !SFBus.on) return;
     _busWired = true;
-    SFBus.on('card:reviewed', p => { if (p) recordReview(p); });
+    SFBus.on('card:reviewed', p => {
+      if (!p) return;
+      const res = recordReview(p);
+      if (_ephemeral.activeDecisionId) {
+        resolveActiveDecisionOutcome({
+          actualSecSpent: +p.sec || 0,
+          recallOrPass: (+p.q || 0) >= 2 && !(res && res.fragile),
+          postMortemTag: res && res.fragile ? 'fragile_recall' : (+p.q || 0) === 0 ? 'lapse' : 'recalled'
+        });
+      }
+    });
     SFBus.on('card:diagnostic', p => { if (p) recordDiagnostic(p); });
     SFBus.on('card:edited', () => { if (!isLocked()) { const b = ensureState(); b.effort.cardEdits += 1; } });
     SFBus.on('reader:dwell', p => { if (p) recordReaderDwell(p); });
     SFBus.on('test:item-missed', p => { if (p) recordTestMiss(p); });
     SFBus.on('test:item-hit', p => { if (p && p.cardId) recordTestHit(p.cardId); });
-    SFBus.on('problem:solved', p => { if (p) recordProblemSignal(Object.assign({ kind: 'attempt' }, p)); });
+    SFBus.on('problem:solved', p => {
+      if (!p) return;
+      recordProblemSignal(Object.assign({ kind: 'attempt' }, p));
+      if (_ephemeral.activeDecisionId) {
+        resolveActiveDecisionOutcome({
+          actualSecSpent: +p.sec || 0,
+          recallOrPass: p.ok !== false,
+          postMortemTag: p.ok === false ? 'problem_miss' : 'problem_solved'
+        });
+      }
+    });
     SFBus.on('problem:question', p => { if (p) recordProblemSignal(Object.assign({ kind: 'qa', ok: false }, p)); });
   }
 
@@ -506,6 +718,12 @@ window.SFBehavior = (() => {
     getSmartDistractors,
     getCorrelatedWeakTrack,
     computePriorityScore,
+    getActiveFailureTags,
+    recordDecisionRun,
+    recordSearchRun,
+    resolveActiveDecisionOutcome,
+    exportTrainingJSONL,
+    getActiveDecisionId: () => _ephemeral.activeDecisionId,
     getScrollVelocity: () => _ephemeral.scrollVel,
     mergeRemote
   };

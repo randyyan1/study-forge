@@ -1,4 +1,4 @@
-# Study Forge Code Bundle — Chunk 1/6 (COMPLETE FILES ONLY)
+# Study Forge Code Bundle — Chunk 1/7 (COMPLETE FILES ONLY)
 # Files in chunk: 30 | Total manifest files: 70
 #   - .github/workflows/ci.yml (3698B)
 #   - .github/workflows/pages.yml (886B)
@@ -26,10 +26,10 @@
 #   - desktop/vps/studyforge-sync.timer (166B)
 #   - desktop/vps/update-from-git.sh (844B)
 #   - index.html (4128B)
-#   - js/01a-core-ai.js (35975B)
-#   - js/01b-tts-words-i18n.js (23763B)
-#   - js/02-navigation-state.js (35138B)
-#   - js/03-wordhunt-eye-coach.js (18239B)
+#   - js/01a-core-ai.js (38814B)
+#   - js/01b-tts-words-i18n.js (27276B)
+#   - js/02-navigation-state.js (35457B)
+#   - js/03-wordhunt-eye-coach.js (19515B)
 
 ===== BEGIN .github/workflows/ci.yml (3698B, sha256:4f7b498260ee) =====
 name: StudyForge CI Quality Gate
@@ -2360,7 +2360,7 @@ echo "Updated Study Forge to $REMOTE_HEAD"
 </html>
 ===== END index.html =====
 
-===== BEGIN js/01a-core-ai.js (35975B, sha256:f655fc11d5bc) =====
+===== BEGIN js/01a-core-ai.js (38814B, sha256:cbda9eb97c15) =====
 // ==================== CORE UTILITIES ====================
 const $=id=>document.getElementById(id);
 const val=id=>{const e=$(id);return e?e.value:''};
@@ -2371,7 +2371,7 @@ const rid=()=>Math.random().toString(36).slice(2,10);
 const today=()=>new Date().toLocaleDateString('en-CA');
 const addDays=(dStr,n)=>{const d=new Date(dStr+'T12:00:00');d.setDate(d.getDate()+n);return d.toLocaleDateString('en-CA')};
 const normWord=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z]/g,'');
-const shuf=a=>a.sort(()=>Math.random()-.5);
+const shuf=a=>{const b=Array.isArray(a)?a.slice():[];for(let i=b.length-1;i>0;i--){const j=(Math.random()*(i+1))|0,t=b[i];b[i]=b[j];b[j]=t}return b};
 
 // ==================== STARTUP HELPERS: idle work, SRI-verified lazy scripts, keyed patch, logo ====================
 const idle=f=>window.requestIdleCallback?requestIdleCallback(f,{timeout:2000}):setTimeout(f,12); // Safari has no rIC
@@ -2497,10 +2497,13 @@ function normState(){
   S.finance.tx=Array.isArray(S.finance.tx)?S.finance.tx:[];
   S.finance.history=Array.isArray(S.finance.history)?S.finance.history:[];
   S.finance.cats=S.finance.cats&&typeof S.finance.cats==='object'?S.finance.cats:{};
-  S.brain=Object.assign({policy:{},brief:null,proposals:[],appliedEvo:[],cardGenMatrix:null,neuralNet:null,behavior:null},S.brain||{});
+  S.brain=Object.assign({policy:{},brief:null,proposals:[],appliedEvo:[],cardGenMatrix:null,neuralNet:null,behavior:null,decisionLedger:[],searchPriors:{},diagErrors:[]},S.brain||{});
   S.brain.cardGenMatrix=S.brain.cardGenMatrix&&typeof S.brain.cardGenMatrix==='object'?S.brain.cardGenMatrix:null;
   S.brain.neuralNet=S.brain.neuralNet&&typeof S.brain.neuralNet==='object'?S.brain.neuralNet:null;
   S.brain.behavior=S.brain.behavior&&typeof S.brain.behavior==='object'?S.brain.behavior:null;
+  S.brain.decisionLedger=Array.isArray(S.brain.decisionLedger)?S.brain.decisionLedger:[];
+  S.brain.searchPriors=Object.assign({counterEvidence:1.0,failureModes:1.0,numericBounds:1.0,prerequisites:1.0},S.brain.searchPriors&&typeof S.brain.searchPriors==='object'?S.brain.searchPriors:{});
+  S.brain.diagErrors=Array.isArray(S.brain.diagErrors)?S.brain.diagErrors.slice(-30):[];
   S.brain.policy=Object.assign({spacingMod:1.0,wordHuntPlant:2,defaultFocusMin:25,eyeSpeed:1.0,dailyProblemGoal:3,promptRules:''},S.brain.policy||{});
   S.brain.policy.dailyProblemGoal=Math.max(1,Math.min(15,+S.brain.policy.dailyProblemGoal||3));
   S.brain.proposals=Array.isArray(S.brain.proposals)?S.brain.proposals:[];
@@ -2538,8 +2541,26 @@ function applyApprovedEvos(){
 }
 normState();
 
-// IndexedDB ('sf' / 't') + High-Capacity Sharded Page/Card/Book Store (10k+ cards, 10k+ note pages, 500x500p books)
-const idb=()=>new Promise((ok,no)=>{const r=indexedDB.open('sf',1);r.onupgradeneeded=()=>r.result.createObjectStore('t');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+// IndexedDB ('sf' / 't') + cached connection + serialized heavy writes + High-Capacity Sharded Store
+window.sfLogBgError=(area,err)=>{try{S.brain=S.brain||{};S.brain.diagErrors=Array.isArray(S.brain.diagErrors)?S.brain.diagErrors:[];S.brain.diagErrors.push({ts:Date.now(),area:String(area||'bg').slice(0,32),msg:String((err&&err.message)||err||'error').slice(0,140)});if(S.brain.diagErrors.length>30)S.brain.diagErrors=S.brain.diagErrors.slice(-30)}catch(_){}};
+let _idbConn=null;
+const idb=()=>{
+  if(_idbConn)return _idbConn;
+  _idbConn=new Promise((ok,no)=>{
+    try{
+      const r=indexedDB.open('sf',1);
+      r.onupgradeneeded=()=>r.result.createObjectStore('t');
+      r.onsuccess=()=>{
+        const db=r.result;
+        db.onclose=()=>{_idbConn=null};
+        db.onversionchange=()=>{try{db.close()}catch(_){}_idbConn=null};
+        ok(db);
+      };
+      r.onerror=()=>{_idbConn=null;no(r.error)};
+    }catch(err){_idbConn=null;no(err)}
+  });
+  return _idbConn;
+};
 const tget=async k=>{try{const d=await idb();return await new Promise(ok=>{const q=d.transaction('t').objectStore('t').get(k);q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(null)})}catch(e){return null}};
 const tput=async(k,v)=>{try{const d=await idb();return await new Promise((ok,no)=>{const q=d.transaction('t','readwrite').objectStore('t').put(v,k);q.onsuccess=ok;q.onerror=()=>no(q.error)})}catch(e){}};
 const tdel=async k=>{try{const d=await idb();return await new Promise(ok=>{const q=d.transaction('t','readwrite').objectStore('t').delete(k);q.onsuccess=ok;q.onerror=ok})}catch(e){}};
@@ -2611,42 +2632,51 @@ async function tdelPages(docId){
   }
   await tdel(docId);
 }
-window.SFStorage={PAGE_CHUNK_SIZE,CARD_SHARD_SIZE,tputPages,tgetPages,tgetPageChunk,tdelPages};
+let _cardsDirtySeq=0, _cardsSliceRev='', _cardsHotCache=null;
+let _heavyDirtySeq=0, _persistChain=Promise.resolve();
+const markCardsDirty=()=>{_cardsDirtySeq++;_heavyDirtySeq++};
+const markHeavyDirty=()=>{_heavyDirtySeq++};
+window.SFStorage={PAGE_CHUNK_SIZE,CARD_SHARD_SIZE,tputPages,tgetPages,tgetPageChunk,tdelPages,markCardsDirty,markHeavyDirty,flushPromise:()=>_persistChain};
 
 // Saves are coalesced (~400 ms, and always on hide/close).
 // Full 10,000+ cards, 500+ books (250,000+ pages), 10,000+ note pages, journal, sessions & passages live in IndexedDB
 // so localStorage['studyforge-v1'] stays well under ~1.8 MB regardless of library size.
 let _sv=0, _idbHydrated=false;
 
-async function persistHeavyToIdb(){
-  try{
-    const d=await idb();
-    const cards=Array.isArray(S.cards)?S.cards:[];
-    const cardShards=Math.ceil(cards.length/CARD_SHARD_SIZE);
-    await new Promise((ok,no)=>{
-      const tx=d.transaction('t','readwrite'), st=tx.objectStore('t');
-      st.put({
-        journal:(S.mind&&S.mind.journal)||[],
-        sessions:S.sessions||[],
-        probHist:(S.problems&&S.problems.hist)||[],
-        probQa:(S.problems&&S.problems.qaDb)||[],
-        pass:(S.hub&&S.hub.pass)||{},
-        defs:(S.hub&&S.hub.defs)||{},
-        brief:(S.brain&&S.brain.brief)||null,
-        neuralHeavy:(window.SFNeuralNet&&SFNeuralNet.exportHeavyState)?SFNeuralNet.exportHeavyState():null,
-        behaviorFull:(S.brain&&S.brain.behavior)||null,
-        books:Array.isArray(S.books)?S.books:[],
-        lib:Array.isArray(S.lib)?S.lib:[],
-        cardShards,
-        cardCount:cards.length,
-        t:S.t||Date.now()
-      },'__sf_heavy');
-      for(let si=0;si<cardShards;si++){
-        st.put(cards.slice(si*CARD_SHARD_SIZE,(si+1)*CARD_SHARD_SIZE),`__sf_cards_s${si}`);
-      }
-      tx.oncomplete=ok;tx.onerror=()=>no(tx.error);
-    });
-  }catch(_){}
+function persistHeavyToIdb(){
+  const doPersist=async()=>{
+    try{
+      const d=await idb();
+      const cards=Array.isArray(S.cards)?S.cards:[];
+      const cardShards=Math.ceil(cards.length/CARD_SHARD_SIZE);
+      await new Promise((ok,no)=>{
+        const tx=d.transaction('t','readwrite'), st=tx.objectStore('t');
+        st.put({
+          journal:(S.mind&&S.mind.journal)||[],
+          sessions:S.sessions||[],
+          probHist:(S.problems&&S.problems.hist)||[],
+          probQa:(S.problems&&S.problems.qaDb)||[],
+          pass:(S.hub&&S.hub.pass)||{},
+          defs:(S.hub&&S.hub.defs)||{},
+          brief:(S.brain&&S.brain.brief)||null,
+          neuralHeavy:(window.SFNeuralNet&&SFNeuralNet.exportHeavyState)?SFNeuralNet.exportHeavyState():null,
+          behaviorFull:(S.brain&&S.brain.behavior)||null,
+          decisionLedger:(S.brain&&Array.isArray(S.brain.decisionLedger))?S.brain.decisionLedger.slice(-500):[],
+          books:Array.isArray(S.books)?S.books:[],
+          lib:Array.isArray(S.lib)?S.lib:[],
+          cardShards,
+          cardCount:cards.length,
+          t:S.t||Date.now()
+        },'__sf_heavy');
+        for(let si=0;si<cardShards;si++){
+          st.put(cards.slice(si*CARD_SHARD_SIZE,(si+1)*CARD_SHARD_SIZE),`__sf_cards_s${si}`);
+        }
+        tx.oncomplete=ok;tx.onerror=()=>no(tx.error);
+      });
+    }catch(err){if(window.sfLogBgError)sfLogBgError('idb-persist',err)}
+  };
+  _persistChain=_persistChain.then(doPersist,doPersist);
+  return _persistChain;
 }
 
 const buildCompactLsPayload=()=>{
@@ -2672,12 +2702,17 @@ const buildCompactLsPayload=()=>{
   }
   clone.hub=H;
   if(Array.isArray(S.cards)&&S.cards.length>900){
-    const now=Date.now();
-    const hot=S.cards.slice().sort((a,b)=>((a.due||0)<=now?0:1)-((b.due||0)<=now?0:1)||(+a.due||0)-(+b.due||0)).slice(0,900).map(c=>{
-      if(!c.aiExplain&&!c.aiMnemonic&&(!c.confHist||c.confHist.length<=4))return c;
-      return Object.assign({},c,{aiExplain:'',aiMnemonic:'',confHist:(c.confHist||[]).slice(-4),timeHist:(c.timeHist||[]).slice(-4)});
-    });
-    clone.cards=hot;
+    const c0=S.cards[0], cL=S.cards[S.cards.length-1];
+    const rev=`${S.cards.length}|${_cardsDirtySeq}|${(c0&&c0.id)||''}:${(c0&&c0.due)||0}|${(cL&&cL.id)||''}:${(cL&&cL.due)||0}`;
+    if(rev!==_cardsSliceRev||!Array.isArray(_cardsHotCache)){
+      const now=Date.now();
+      _cardsHotCache=S.cards.slice().sort((a,b)=>((a.due||0)<=now?0:1)-((b.due||0)<=now?0:1)||(+a.due||0)-(+b.due||0)).slice(0,900).map(c=>{
+        if(!c.aiExplain&&!c.aiMnemonic&&(!c.confHist||c.confHist.length<=4))return c;
+        return Object.assign({},c,{aiExplain:'',aiMnemonic:'',confHist:(c.confHist||[]).slice(-4),timeHist:(c.timeHist||[]).slice(-4)});
+      });
+      _cardsSliceRev=rev;
+    }
+    clone.cards=_cardsHotCache;
     clone._cardsTotal=S.cards.length;
   }
   if(Array.isArray(S.books)&&S.books.length>80){
@@ -2731,6 +2766,9 @@ const buildCompactLsPayload=()=>{
       bh.missedTestIds=Array.isArray(bh.missedTestIds)?bh.missedTestIds.slice(0,40):[];
       if(bh.dwell&&typeof bh.dwell==='object')bh.dwell={totalSec:bh.dwell.totalSec||0,revisits:bh.dwell.revisits||0,densePages:{},pageVisits:{}};
       B.behavior=bh;
+    }
+    if(Array.isArray(B.decisionLedger)&&B.decisionLedger.length>30){
+      B.decisionLedger=B.decisionLedger.slice(-30);
     }
     clone.brain=B;
   }
@@ -2810,6 +2848,13 @@ async function hydrateHeavyFromIdb(){
     if(hv.behaviorFull&&window.SFBehavior&&SFBehavior.mergeRemote){
       S.brain.behavior=SFBehavior.mergeRemote(S.brain.behavior,hv.behaviorFull);
     }
+    if(Array.isArray(hv.decisionLedger)&&hv.decisionLedger.length){
+      const cur=Array.isArray(S.brain.decisionLedger)?S.brain.decisionLedger:[];
+      const seen=new Set(cur.map(x=>x&&x.id));
+      const merged=cur.concat(hv.decisionLedger.filter(x=>x&&x.id&&!seen.has(x.id)));
+      merged.sort((a,b)=>(+a.ts||0)-(+b.ts||0));
+      if(merged.length!==cur.length){S.brain.decisionLedger=merged.slice(-500);changed=true}
+    }
   }
   _idbHydrated=true;
   if(navigator.storage&&navigator.storage.persist){navigator.storage.persist().catch(()=>{})}
@@ -2858,8 +2903,10 @@ function applyFont(){
   document.documentElement.setAttribute('data-font',appFont||'lexend');
 }
 applyFont();
-window.addEventListener('online',()=>{if(typeof sec!=='undefined'&&sec=='settings'&&typeof renderBg==='function')renderBg()});
-window.addEventListener('offline',()=>{if(typeof sec!=='undefined'&&sec=='settings'&&typeof renderBg==='function')renderBg()});
+let _lastOnlineFlag=typeof navigator!=='undefined'?!!navigator.onLine:true;
+const _onNetChange=()=>{const now=typeof navigator!=='undefined'?!!navigator.onLine:true;if(now===_lastOnlineFlag)return;_lastOnlineFlag=now;if(typeof sec!=='undefined'&&sec=='settings'&&typeof renderBg==='function')renderBg()};
+window.addEventListener('online',_onNetChange);
+window.addEventListener('offline',_onNetChange);
 
 // ==================== AI PROVIDERS (OLLAMA LOCAL + GEMINI CLOUD) ====================
 const MIN_DELAY_MS = 5000; // 5s gap (~12 RPM ceiling, safe for Flash-Lite free tier)
@@ -3017,11 +3064,16 @@ async function askGemini(prompt,{json=false,search=false,model='',partsExtra=[],
 }
 ===== END js/01a-core-ai.js =====
 
-===== BEGIN js/01b-tts-words-i18n.js (23763B, sha256:fe5a9ece86c7) =====
+===== BEGIN js/01b-tts-words-i18n.js (27276B, sha256:bab713e76a58) =====
 // ==================== NATURAL NEURAL TTS (GEMINI PCM->WAV + BROWSER FALLBACK) ====================
 const TTS_CACHE_MAX=20;
 const ttsCache=new Map();
-let curAudio=null, curAudioUrl='', ttsKeepAlive=null, ttsSeq=0;
+const ttsPcmCache=new Map();
+const activeTtsAborts=new Set();
+const failedTtsModels=new Set();
+const langDetectCache=new Map();
+const voicePickCache=new Map();
+let curAudio=null, curAudioUrl='', curTtsSource=null, ttsAudioCtx=null, ttsKeepAlive=null, ttsSeq=0, _lastVoiceSig='';
 function cacheTtsUrl(key,url){
   if(ttsCache.has(key))ttsCache.delete(key);
   ttsCache.set(key,url);
@@ -3031,6 +3083,24 @@ function cacheTtsUrl(key,url){
     ttsCache.delete(oldestKey);
     if(oldestUrl&&oldestUrl!==curAudioUrl){try{URL.revokeObjectURL(oldestUrl)}catch(_){}}
   }
+}
+function cacheTtsPcm(key,entry){
+  if(ttsPcmCache.has(key))ttsPcmCache.delete(key);
+  ttsPcmCache.set(key,entry);
+  while(ttsPcmCache.size>TTS_CACHE_MAX){
+    ttsPcmCache.delete(ttsPcmCache.keys().next().value);
+  }
+}
+function pcmToFloat32(b64Pcm){
+  const bin=atob(b64Pcm), samples=Math.floor(bin.length/2);
+  const f32=new Float32Array(samples);
+  for(let i=0;i<samples;i++){
+    const lo=bin.charCodeAt(i*2), hi=bin.charCodeAt(i*2+1);
+    let val=(hi<<8)|lo;
+    if(val&0x8000)val-=0x10000;
+    f32[i]=val/32768;
+  }
+  return f32;
 }
 function chunkSpeechText(text,maxLen=165,firstMaxLen=85){
   const raw=String(text||'').replace(/\s+/g,' ').trim();
@@ -3055,10 +3125,18 @@ function chunkSpeechText(text,maxLen=165,firstMaxLen=85){
 }
 function detectLang(text){
   if(!S.tts.autoLang)return S.uiLang||'en';
-  const t=String(text||'').toLowerCase();
-  if(/[éèêëàâùûçôîïœ]/.test(t))return 'fr';
-  const frHits=(t.match(/\b(le|la|les|des|une|est|sont|pour|dans|avec|sur|pas|plus|mais|vous|nous|cette|chez|soins|santé)\b/g)||[]).length;
-  return frHits>=2?'fr':'en';
+  const sample=String(text||'').slice(0,320);
+  if(langDetectCache.has(sample))return langDetectCache.get(sample);
+  const t=sample.toLowerCase();
+  let lang='en';
+  if(/[éèêëàâùûçôîïœ]/.test(t))lang='fr';
+  else{
+    const frHits=(t.match(/\b(le|la|les|des|une|est|sont|pour|dans|avec|sur|pas|plus|mais|vous|nous|cette|chez|soins|santé)\b/g)||[]).length;
+    lang=frHits>=2?'fr':'en';
+  }
+  if(langDetectCache.size>=64)langDetectCache.delete(langDetectCache.keys().next().value);
+  langDetectCache.set(sample,lang);
+  return lang;
 }
 function pcmToWavBlob(b64Pcm,sampleRate=24000){
   const bin=atob(b64Pcm),len=bin.length;
@@ -3075,7 +3153,15 @@ function pcmToWavBlob(b64Pcm,sampleRate=24000){
 }
 function stopTTS(){
   ttsSeq++;
-  clearInterval(ttsKeepAlive);ttsKeepAlive=null;
+  if(activeTtsAborts.size){
+    activeTtsAborts.forEach(ac=>{try{ac.abort()}catch(_){}});
+    activeTtsAborts.clear();
+  }
+  if(ttsKeepAlive){clearInterval(ttsKeepAlive);ttsKeepAlive=null}
+  if(curTtsSource){
+    try{curTtsSource.onended=null;curTtsSource.stop();curTtsSource.disconnect()}catch(_){}
+    curTtsSource=null;
+  }
   if(curAudio){try{curAudio.pause();curAudio.currentTime=0}catch(e){}curAudio=null}
   curAudioUrl='';
   try{
@@ -3085,17 +3171,18 @@ function stopTTS(){
   }catch(e){}
 }
 function pickBrowserVoice(lang){
-  const vs=window.speechSynthesis?(speechSynthesis.getVoices()||[]):[];
   const pref=lang.startsWith('fr')?'fr':'en';
   const saved=pref=='fr'?S.tts.frVoice:S.tts.enVoice;
-  if(saved){const f=vs.find(v=>v.name==saved);if(f)return f}
+  const cacheKey=`${pref}|${saved||''}`;
+  if(voicePickCache.has(cacheKey))return voicePickCache.get(cacheKey);
+  const vs=window.speechSynthesis?(speechSynthesis.getVoices()||[]):[];
+  if(saved){const f=vs.find(v=>v.name==saved);if(f){voicePickCache.set(cacheKey,f);return f}}
   const noveltyRe=/^(fred|albert|zarvox|trinoids|bells|boing|bubbles|cellos|deranged|good news|bad news|hysterical|jester|junior|organ|superstar|whisper|wobble|kathy|bahh|ralph|eddy|reed|rocko|sandy|shelley|flo|grandma|grandpa)\b/i;
   const rank=v=>{
     let s=0;
     const n=String(v.name||'');
     const l=String(v.lang||'').toLowerCase();
     if(noveltyRe.test(n))s-=50;
-    // Prefer local low-latency OS voices (<40ms startup) over buffered cloud WebSpeech voices
     if(v.localService)s+=20;
     if(/siri/i.test(n))s+=22;
     if(/premium|natural|neural/i.test(n))s+=16;
@@ -3106,7 +3193,9 @@ function pickBrowserVoice(lang){
     if(v.default)s+=4;
     return s;
   };
-  return vs.filter(v=>v.lang.toLowerCase().startsWith(pref)).sort((a,b)=>rank(b)-rank(a))[0]||null;
+  const best=vs.filter(v=>v.lang.toLowerCase().startsWith(pref)).sort((a,b)=>rank(b)-rank(a))[0]||null;
+  if(vs.length)voicePickCache.set(cacheKey,best);
+  return best;
 }
 function speakBrowser(text,lang,onEnd,seq=ttsSeq){
   if(seq!==ttsSeq)return;
@@ -3117,29 +3206,38 @@ function speakBrowser(text,lang,onEnd,seq=ttsSeq){
   const chunks=chunkSpeechText(text,165,85);
   if(!chunks.length){if(onEnd)onEnd();return}
   let idx=0;
-  ttsKeepAlive=setInterval(()=>{try{if(speechSynthesis.speaking&&!speechSynthesis.paused){speechSynthesis.pause();speechSynthesis.resume()}}catch(e){}},12000);
+  const ua=String((navigator&&navigator.userAgent)||'');
+  const needsKeepAlive=/Chrome\//.test(ua)&&!/Mobile|Android|iPhone|iPad|Electron/i.test(ua);
+  if(needsKeepAlive){
+    ttsKeepAlive=setInterval(()=>{try{if(speechSynthesis.speaking&&!speechSynthesis.paused){speechSynthesis.pause();speechSynthesis.resume()}}catch(e){}},12000);
+  }
+  const clearKa=()=>{if(ttsKeepAlive){clearInterval(ttsKeepAlive);ttsKeepAlive=null}};
   function next(){
-    if(seq!==ttsSeq)return;
-    if(idx>=chunks.length){stopTTS();if(onEnd)onEnd();return}
+    if(seq!==ttsSeq){clearKa();return}
+    if(idx>=chunks.length){clearKa();stopTTS();if(onEnd)onEnd();return}
     const u=new SpeechSynthesisUtterance(chunks[idx++]);
     u.rate=Math.max(0.7,Math.min(2.0,S.tts.rate||1.05));
     u.lang=voice?voice.lang:(lNorm.startsWith('fr')?'fr-CA':'en-US');
     if(voice)u.voice=voice;
-    u.onend=()=>{if(seq===ttsSeq)next()};
-    u.onerror=()=>{if(seq===ttsSeq){stopTTS();if(onEnd)onEnd()}};
+    u.onend=()=>{if(seq===ttsSeq)next();else clearKa()};
+    u.onerror=()=>{clearKa();if(seq===ttsSeq){stopTTS();if(onEnd)onEnd()}};
     speechSynthesis.speak(u);
   }
   next();
 }
-async function fetchGeminiTtsAudioUrl(chunkText,voiceName){
+async function fetchGeminiTtsAudio(chunkText,voiceName,isPrefetch=false){
   const cKey=`${voiceName}|${chunkText}`;
-  let url=ttsCache.get(cKey);
-  if(url){cacheTtsUrl(cKey,url);return url}
-  const model=(S.tts.ttsModel||'gemini-2.5-flash-preview-tts').trim();
-  const models=[...new Set([model,'gemini-2.5-flash-preview-tts'])];
+  const cachedPcm=ttsPcmCache.get(cKey);
+  if(cachedPcm){cacheTtsPcm(cKey,cachedPcm);return cachedPcm}
+  const primary=(S.tts.ttsModel||'gemini-3.8-flash-lite-tts').trim();
+  const dedup=[...new Set([primary,'gemini-3.8-flash-lite-tts','gemini-2.5-flash-preview-tts'].filter(Boolean))];
+  const models=dedup.filter(m=>!failedTtsModels.has(m));
+  if(!models.length)models.push(primary);
+  const timeoutMs=isPrefetch?4800:7500;
   for(const m of models){
     const ac=typeof AbortController!=='undefined'?new AbortController():null;
-    const tid=ac?setTimeout(()=>ac.abort(),2400):null;
+    if(ac)activeTtsAborts.add(ac);
+    const tid=ac?setTimeout(()=>ac.abort(),timeoutMs):null;
     try{
       const endpoint=`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(cfg.key.trim())}`;
       const res=await fetch(endpoint,{
@@ -3153,42 +3251,77 @@ async function fetchGeminiTtsAudioUrl(chunkText,voiceName){
           }
         })
       });
-      if(!res.ok)continue;
+      if(!res.ok){
+        if(res.status===404||res.status===400)failedTtsModels.add(m);
+        continue;
+      }
       const j=await res.json();
       const b64=j?.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
       if(!b64)continue;
-      url=URL.createObjectURL(pcmToWavBlob(b64,24000));
-      cacheTtsUrl(cKey,url);
-      return url;
-    }catch(_){}
-    finally{if(tid)clearTimeout(tid)}
+      const entry={f32:pcmToFloat32(b64),sampleRate:24000,b64,cKey};
+      cacheTtsPcm(cKey,entry);
+      return entry;
+    }catch(err){
+      if(ac&&ac.signal.aborted&&window.sfLogBgError)sfLogBgError('tts-abort',err);
+    }
+    finally{
+      if(tid)clearTimeout(tid);
+      if(ac)activeTtsAborts.delete(ac);
+    }
   }
   throw new Error('TTS_FAST_FALLBACK');
+}
+async function playTtsEntryGapless(entry,rate,seq){
+  const AudioCtx=window.AudioContext||window.webkitAudioContext;
+  if(AudioCtx&&entry&&entry.f32&&entry.f32.length){
+    try{
+      if(!ttsAudioCtx)ttsAudioCtx=new AudioCtx();
+      if(ttsAudioCtx.state==='suspended')await ttsAudioCtx.resume();
+      if(seq!==ttsSeq)return;
+      const buf=ttsAudioCtx.createBuffer(1,entry.f32.length,entry.sampleRate||24000);
+      buf.copyToChannel(entry.f32,0);
+      await new Promise(resolve=>{
+        const src=ttsAudioCtx.createBufferSource();
+        src.buffer=buf;
+        src.playbackRate.value=rate;
+        src.connect(ttsAudioCtx.destination);
+        curTtsSource=src;
+        src.onended=()=>{if(curTtsSource===src)curTtsSource=null;try{src.disconnect()}catch(_){}resolve()};
+        src.start(0);
+      });
+      return;
+    }catch(_){}
+  }
+  // Fallback to HTMLAudioElement if WebAudio unavailable
+  let url=ttsCache.get(entry.cKey);
+  if(!url){url=URL.createObjectURL(pcmToWavBlob(entry.b64,entry.sampleRate||24000));cacheTtsUrl(entry.cKey,url)}
+  await new Promise((resolve,reject)=>{
+    curAudioUrl=url;
+    curAudio=new Audio(url);
+    curAudio.playbackRate=rate;
+    curAudio.onended=()=>{curAudio=null;curAudioUrl='';resolve()};
+    curAudio.onerror=err=>{curAudio=null;curAudioUrl='';reject(err)};
+    curAudio.play().catch(reject);
+  });
 }
 async function speakText(text,langHint,onEnd){
   if(!text){if(onEnd)onEnd();return}
   stopTTS();
   const seq=ttsSeq;
   const lang=langHint||detectLang(text);
+  const rate=Math.max(0.7,Math.min(2.0,S.tts.rate||1.05));
   if(S.tts.engine=='gemini'&&hasGeminiKey()){
     const voiceName=lang.startsWith('fr')?(S.tts.gemFr||'Kore'):(S.tts.gemEn||'Aoede');
     const chunks=chunkSpeechText(String(text).slice(0,1200),220,95);
     if(chunks.length){
       try{
-        let nextPromise=fetchGeminiTtsAudioUrl(chunks[0],voiceName);
+        let nextPromise=fetchGeminiTtsAudio(chunks[0],voiceName,false);
         for(let i=0;i<chunks.length;i++){
-          const url=await nextPromise;
+          const entry=await nextPromise;
           if(seq!==ttsSeq)return;
-          if(i+1<chunks.length)nextPromise=fetchGeminiTtsAudioUrl(chunks[i+1],voiceName).catch(()=>null);
-          if(!url)throw new Error('NO_CHUNK');
-          await new Promise((resolve,reject)=>{
-            curAudioUrl=url;
-            curAudio=new Audio(url);
-            curAudio.playbackRate=Math.max(0.7,Math.min(2.0,S.tts.rate||1.05));
-            curAudio.onended=()=>{curAudio=null;curAudioUrl='';resolve()};
-            curAudio.onerror=err=>{curAudio=null;curAudioUrl='';reject(err)};
-            curAudio.play().catch(reject);
-          });
+          if(i+1<chunks.length)nextPromise=fetchGeminiTtsAudio(chunks[i+1],voiceName,true).catch(()=>null);
+          if(!entry)throw new Error('NO_CHUNK');
+          await playTtsEntryGapless(entry,rate,seq);
           if(seq!==ttsSeq)return;
         }
         if(onEnd)onEnd();
@@ -3202,7 +3335,14 @@ async function speakText(text,langHint,onEnd){
 }
 if(window.speechSynthesis){
   try{speechSynthesis.getVoices()}catch(_){}
-  speechSynthesis.onvoiceschanged=()=>{if(typeof sec!=='undefined'&&sec=='settings'&&typeof renderBg==='function')renderBg()};
+  speechSynthesis.onvoiceschanged=()=>{
+    voicePickCache.clear();
+    const vs=speechSynthesis.getVoices()||[];
+    const sig=vs.length+':'+(vs[0]?vs[0].name:'');
+    if(sig===_lastVoiceSig)return;
+    _lastVoiceSig=sig;
+    if(typeof sec!=='undefined'&&sec=='settings'&&typeof renderBg==='function')renderBg();
+  };
 }
 
 // ==================== AI HD EAR (MEDIARECORDER -> GEMINI AUDIO) ====================
@@ -3445,10 +3585,10 @@ function checkAch(inFlush){ // Silent milestones: quietly logged without gamifie
 function toast(m){let o=$('toast');if(!o){o=document.createElement('div');o.id='toast';o.className='notice ok';document.body.appendChild(o)}o.textContent=m;clearTimeout(o._t);o._t=setTimeout(()=>o.remove(),3500)}
 ===== END js/01b-tts-words-i18n.js =====
 
-===== BEGIN js/02-navigation-state.js (35138B, sha256:ccd13960c80b) =====
+===== BEGIN js/02-navigation-state.js (35457B, sha256:1b280750ef5d) =====
 // ==================== NAVIGATION STRUCTURE ====================
 const NAV=[
-  {id:'plan',labelKey:'hub',subs:[['cal','today'],['grades','grades']]},
+  {id:'plan',labelKey:'hub',subs:[['cal','today'],['matrix','matrix'],['grades','grades']]},
   {id:'study',labelKey:'study',noteKey:'study',subs:[
     ['review','review'],['notes','notes'],
     ['problems','problems'],['qm','qm'],['anat','anat'],['labs','labs'],['library','library']
@@ -3489,6 +3629,7 @@ function setRoute(g,s,isBack){
   const prevSnap={sec,sub,settingsTab:typeof settingsTab!=='undefined'?settingsTab:'app'};
   stopEye();stopTTS();stopAllRec();
   if(wti){clearInterval(wti);wti=null}
+  if(typeof whTimerRaf!=='undefined'&&whTimerRaf){cancelAnimationFrame(whTimerRaf);whTimerRaf=null}
   const ht=$('hTip');if(ht)ht.remove();
   if((sec=='read'||(sec=='study'&&sub=='notes'))&&(g!=sec||s!=sub)){exitNativeFs();readerFs=false;rToolsOpen=false}
   if(sec=='study'&&sub=='anat')unmount3D();
@@ -3503,7 +3644,6 @@ function setRoute(g,s,isBack){
   if(g=='plan'&&s=='agenda'){g='journal';s='tracking';journalTrackTab='calendar'}
   if(g=='tracking'&&s=='finance'){g='finance';s='budget'}
   else if(g=='tracking'){journalTrackTab=s||'goals';g='journal';s='tracking'}
-  if(g=='plan'&&s=='matrix'){s='cal'}
   if(g=='study'&&s=='add'){settingsTab='import';g='settings';s=''}
   if(g=='study'&&s=='lib'){s='library'}
   if(g=='study'&&s=='import'){settingsTab='import';g='settings';s=''}
@@ -3861,8 +4001,8 @@ function stepReviewQueue(cardId,q){
 }
 const decks=()=>[...new Set(S.cards.map(c=>c.deck))];
 const dueCards=()=>{const list=S.cards.filter(c=>c.due<=Date.now()&&matchHier(c)&&(interleaveMode||deck=='All'||c.deck==deck));if(!interleaveMode){if(window.SFBehavior&&SFBehavior.getSessionFatigue){const fat=SFBehavior.getSessionFatigue().fatigueIndex;return list.slice().sort((a,b)=>{const da=SFBehavior.getTopicDifficulty(a.course||a.deck,a.unit)+(a.leech?2:0),db=SFBehavior.getTopicDifficulty(b.course||b.deck,b.unit)+(b.leech?2:0);const ca=(a.genAngle==='if_cond'||a.genAngle==='if_not')?1:0,cb=(b.genAngle==='if_cond'||b.genAngle==='if_not')?1:0;const sa=da+(fat<0.35?ca:-ca),sb=db+(fat<0.35?cb:-cb);return sb-sa})}return list}const byU={};list.forEach(c=>{const k=c.unit||'Unit 1';(byU[k]=byU[k]||[]).push(c)});const keys=shuf(Object.keys(byU)),out=[];while(keys.some(k=>byU[k].length)){keys.forEach(k=>{if(byU[k].length)out.push(byU[k].shift())})}return out};
-const addCard=(f,b,d)=>S.cards.push({id:rid(),front:f,back:b,deck:d||'General',ease:2.5,int:0,reps:0,due:0});
-function rateCard(c,q,conf,secSpent){const now=Date.now(),D=864e5;c.confHist=c.confHist||[];if(conf)c.confHist.push({d:today(),conf,q});const latency=Number(secSpent)>0?Math.min(180,Math.round(Number(secSpent)*10)/10):0;if(latency>0){c.timeHist=Array.isArray(c.timeHist)?c.timeHist:[];c.timeHist.push({d:today(),sec:latency,q});if(c.timeHist.length>12)c.timeHist=c.timeHist.slice(-12);c.avgSec=Math.round((c.timeHist.reduce((a,x)=>a+(+x.sec||0),0)/c.timeHist.length)*10)/10}if(window.SFNoteEngine&&SFNoteEngine.observeReviewOutcome)SFNoteEngine.observeReviewOutcome(c,q,latency);if(q==0){c.lapses=(c.lapses||0)+1;if(c.lapses>=4)c.leech=true;c.reps=0;c.int=0;c.ease=Math.max(1.3,c.ease-.2);c.due=now+6e5;stepReviewQueue(c.id,0);return}const smod=Math.max(0.7,Math.min(1.4,+(S.brain&&S.brain.policy&&S.brain.policy.spacingMod)||1));const latMod=latency<=0?1:latency<=6&&q>=2?1.1:latency>=20?0.85:1.0;c.reps++;c.int=c.reps==1?(q==3?4:1):c.reps==2?(q==1?3:q==3?8:6):Math.max(1,Math.round(c.int*c.ease*smod*latMod*(q==1?.8:q==3?1.3:1)));c.ease=Math.max(1.3,c.ease+(q==3?.15:q==1?-.15:0));c.due=now+c.int*D;stepReviewQueue(c.id,q)}
+const addCard=(f,b,d)=>{S.cards.push({id:rid(),front:f,back:b,deck:d||'General',ease:2.5,int:0,reps:0,due:0});if(typeof window!=='undefined'&&window.SFStorage&&SFStorage.markCardsDirty)SFStorage.markCardsDirty()};
+function rateCard(c,q,conf,secSpent){const now=Date.now(),D=864e5;c.confHist=c.confHist||[];if(conf)c.confHist.push({d:today(),conf,q});const latency=Number(secSpent)>0?Math.min(180,Math.round(Number(secSpent)*10)/10):0;if(latency>0){c.timeHist=Array.isArray(c.timeHist)?c.timeHist:[];c.timeHist.push({d:today(),sec:latency,q});if(c.timeHist.length>12)c.timeHist=c.timeHist.slice(-12);c.avgSec=Math.round((c.timeHist.reduce((a,x)=>a+(+x.sec||0),0)/c.timeHist.length)*10)/10}if(window.SFStorage&&SFStorage.markCardsDirty)SFStorage.markCardsDirty();if(window.SFNoteEngine&&SFNoteEngine.observeReviewOutcome)SFNoteEngine.observeReviewOutcome(c,q,latency);if(q==0){c.lapses=(c.lapses||0)+1;if(c.lapses>=4)c.leech=true;c.reps=0;c.int=0;c.ease=Math.max(1.3,c.ease-.2);c.due=now+6e5;stepReviewQueue(c.id,0);return}const smod=Math.max(0.7,Math.min(1.4,+(S.brain&&S.brain.policy&&S.brain.policy.spacingMod)||1));const latMod=latency<=0?1:latency<=6&&q>=2?1.1:latency>=20?0.85:1.0;c.reps++;c.int=c.reps==1?(q==3?4:1):c.reps==2?(q==1?3:q==3?8:6):Math.max(1,Math.round(c.int*c.ease*smod*latMod*(q==1?.8:q==3?1.3:1)));c.ease=Math.max(1.3,c.ease+(q==3?.15:q==1?-.15:0));c.due=now+c.int*D;stepReviewQueue(c.id,q)}
 const deckSel=()=>`<select class="deck-sel" data-a="deck">${['All',...decks()].map(x=>`<option${x==deck?' selected':''}>${esc(x)}</option>`).join('')}</select>`;
 const poolCards=()=>S.cards.filter(c=>matchHier(c)&&(interleaveMode||deck=='All'||c.deck==deck));
 function matchCardsForEvent(ev){
@@ -4019,11 +4159,11 @@ function chatEnd(){
   if(window.SFBus)SFBus.emit('journal:saved',{d:today(),tag:'Live chat'});
   render();toast('Saved to your Journal');
 }
-document.addEventListener('input',e=>{const i=e.target.id;if(i=='jt')jDraft=e.target.value;else if(i=='chatIn'&&chat)chat.draft=e.target.value;else if(i=='bgTxt'){S.me.bg=e.target.value.slice(0,1200);save()}},{passive:true});
+document.addEventListener('input',e=>{const i=e.target.id;if(i=='jt')jDraft=e.target.value;else if(i=='chatIn'&&chat)chat.draft=e.target.value;else if(i=='bgTxt'){S.me.bg=e.target.value.slice(0,1200);clearTimeout(window._bgSaveT);window._bgSaveT=setTimeout(save,900)}},{passive:true});
 document.addEventListener('keydown',e=>{if(e.target.id=='chatIn'&&e.key=='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();chatSend()}});
 ===== END js/02-navigation-state.js =====
 
-===== BEGIN js/03-wordhunt-eye-coach.js (18239B, sha256:4bf26277cff4) =====
+===== BEGIN js/03-wordhunt-eye-coach.js (19515B, sha256:ade93ba60869) =====
 // ==================== WORD HUNT (1 PRESET + MATRIX PERTINENT WORDS + CACHED DICTS) ====================
 const WBASE=('ACID,ATOM,AXIS,BASE,BOND,CARD,CELL,CHIN,CLOT,CODE,CORE,CURE,DATA,DOSE,DRUG,DUCT,EASE,ECHO,EDIT,EXAM,FACT,FLOW,FORM,GENE,GERM,GRID,GROW,HEAL,HEAT,HOST,IDEA,IONIC,ITEM,LACE,LENS,LIFE,LOBE,LUNG,MASS,MATH,MIND,MODE,MOLE,NERF,NERVE,NODE,NORM,NOTE,PACE,PAGE,PAIN,PART,PATH,PEAK,PLAN,POEM,PORE,POUR,PURE,QUIZ,RATE,READ,REAL,RELY,REST,RISK,ROLE,ROOT,RULE,SAFE,SCAN,SEED,SELF,SIGN,SOIN,SOUL,STEP,TERM,TEST,TEXT,TIME,TONE,TOOL,TRUE,TUBE,UNIT,VEIN,VENT,VERB,VIEW,VOLT,WAVE,WEAK,WIDE,WORD,WORK,ZERO,ZONE').split(',');
 const WDICTS={en:'https://cdn.jsdelivr.net/gh/kamilmielnik/scrabble-dictionaries@master/english/sowpods.txt',fr:'https://cdn.jsdelivr.net/gh/kamilmielnik/scrabble-dictionaries@master/french/ods8.txt'};
@@ -4161,32 +4301,53 @@ function wordStart(){
   }
   wStreak=0;wFloat={text:'Swipe letters',cls:''};
   wh={g,all,allSet:new Set(all),planted,twSet:new Set(twPool),got:[],path:[],end:Date.now()+180e3,over:false};
-  clearInterval(wti);wti=setInterval(()=>{
-    if(!wh||wh.over)return;
-    const r=Math.max(0,wh.end-Date.now()),e=$('wtc');
-    if(e)e.textContent=Math.floor(r/6e4)+':'+String(Math.floor(r/1e3)%60).padStart(2,'0');
-    if(!r)wordEnd();
-  },500);
+  _whTileCenters=null;_whLastTimerTxt='';
+  if(wti){clearInterval(wti);wti=null}
+  if(whTimerRaf){cancelAnimationFrame(whTimerRaf);whTimerRaf=null}
+  const tickWh=()=>{
+    if(!wh||wh.over){whTimerRaf=null;return}
+    const r=Math.max(0,wh.end-Date.now());
+    const txt=Math.floor(r/6e4)+':'+String(Math.floor(r/1e3)%60).padStart(2,'0');
+    if(txt!==_whLastTimerTxt){_whLastTimerTxt=txt;const e=$('wtc');if(e)e.textContent=txt}
+    if(!r){whTimerRaf=null;wordEnd();return}
+    whTimerRaf=requestAnimationFrame(tickWh);
+  };
+  whTimerRaf=requestAnimationFrame(tickWh);
   render();
 }
+let whTimerRaf=null, _whLastTimerTxt='', _whTileCenters=null, _whWrapSig='', _whRibbonRaf=null;
+window.addEventListener('resize',()=>{_whTileCenters=null;_whWrapSig=''},{passive:true});
 function wordEnd(){
   if(!wh||wh.over)return;
-  wh.over=true;wh.path=[];clearInterval(wti);
+  wh.over=true;wh.path=[];if(wti){clearInterval(wti);wti=null}if(whTimerRaf){cancelAnimationFrame(whTimerRaf);whTimerRaf=null}
   const pts=wh.got.reduce((a,w)=>a+wPts(w,wh.twSet.has(w)),0);
   wh.planted.forEach(pw=>{if(!wh.got.includes(pw))updateWordMetric(pw,'w',25)});
   if(wh.got.length>(S.mind.wb||0))S.mind.wb=wh.got.length;
   if(pts>(S.mind.ws||0))S.mind.ws=pts;
   save();render();
 }
-function drawSwipeRibbon(){
-  const svg=$('whSvg'),wrap=$('whWrap');if(!svg||!wrap||!wh)return;
+function getWhTileCenters(wrap){
   const wr=wrap.getBoundingClientRect();
-  const pts=wh.path.map(i=>{
-    const el=wrap.querySelector(`.wt[data-wi="${i}"]`);if(!el)return null;
+  const sig=`${Math.round(wr.width)}x${Math.round(wr.height)}:${Math.round(wr.left)}x${Math.round(wr.top)}`;
+  if(_whTileCenters&&_whWrapSig===sig)return _whTileCenters;
+  const map=new Array(16);
+  wrap.querySelectorAll('.wt[data-wi]').forEach(el=>{
+    const idx=+el.dataset.wi;
     const r=el.getBoundingClientRect();
-    return `${(r.left-wr.left+r.width/2).toFixed(1)},${(r.top-wr.top+r.height/2).toFixed(1)}`;
-  }).filter(Boolean);
-  svg.innerHTML=pts.length>1?`<polyline points="${pts.join(' ')}" fill="none" stroke="var(--ac)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" opacity="0.58"/>`:'';
+    map[idx]=`${(r.left-wr.left+r.width/2).toFixed(1)},${(r.top-wr.top+r.height/2).toFixed(1)}`;
+  });
+  _whTileCenters=map;_whWrapSig=sig;
+  return map;
+}
+function drawSwipeRibbon(){
+  if(_whRibbonRaf)return;
+  _whRibbonRaf=requestAnimationFrame(()=>{
+    _whRibbonRaf=null;
+    const svg=$('whSvg'),wrap=$('whWrap');if(!svg||!wrap||!wh)return;
+    const centers=getWhTileCenters(wrap);
+    const pts=wh.path.map(i=>centers[i]).filter(Boolean);
+    svg.innerHTML=pts.length>1?`<polyline points="${pts.join(' ')}" fill="none" stroke="var(--ac)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" opacity="0.58"/>`:'';
+  });
 }
 function wSync(){
   if(!wh)return;
@@ -4211,11 +4372,13 @@ function wordCommit(){
 
 // ==================== EYE TRAINING (3D PERSPECTIVE VISION WORKOUT + UNITY BRIDGE) ====================
 function stopEye(){eyeRunning=false;if(eyeRaf){cancelAnimationFrame(eyeRaf);eyeRaf=null}}
+let _eyeSweepPool=[], _eyeBgGradKey='', _eyeBgGrad=null;
 function startEye(){
   stopEye();eyeRunning=true;eyeElapsed=0;eyeLast=performance.now();
   eyeFlashes=0;eyeHits=0;eyeCombo=0;eyeTrail=[];eyeFlashUntil=0;eyeNextFlash=eyeLast+1900;eyeNextJump=eyeLast;eyeSweepIdx=0;
   eyeTgt={x:.5,y:.5,z:.5};
-  const pool=sortedWords();eyeSweepWord=pool.length?pool[0].word:'FOCUS';
+  _eyeSweepPool=sortedWords();eyeSweepWord=_eyeSweepPool.length?_eyeSweepPool[0].word:'FOCUS';
+  _eyeBgGradKey='';_eyeBgGrad=null;
   render();requestAnimationFrame(eyeLoop);
 }
 function eyeLoop(now){
@@ -4231,11 +4394,15 @@ function eyeLoop(now){
   if(c.width!==W*dpr||c.height!==H*dpr){c.width=W*dpr;c.height=H*dpr}
   const ctx=c.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);
 
-  // 3D Perspective Tunnel Backdrop (Vision Workout depth cues)
+  // 3D Perspective Tunnel Backdrop (cached gradient per canvas size)
   const cx=W/2, cy=H/2;
-  const bgGrad=ctx.createRadialGradient(cx,cy,10,cx,cy,Math.max(W,H)*0.75);
-  bgGrad.addColorStop(0,'#13222b');bgGrad.addColorStop(0.6,'#0b1117');bgGrad.addColorStop(1,'#05080b');
-  ctx.fillStyle=bgGrad;ctx.fillRect(0,0,W,H);
+  const gKey=`${W}x${H}`;
+  if(_eyeBgGradKey!==gKey||!_eyeBgGrad){
+    _eyeBgGrad=ctx.createRadialGradient(cx,cy,10,cx,cy,Math.max(W,H)*0.75);
+    _eyeBgGrad.addColorStop(0,'#13222b');_eyeBgGrad.addColorStop(0.6,'#0b1117');_eyeBgGrad.addColorStop(1,'#05080b');
+    _eyeBgGradKey=gKey;
+  }
+  ctx.fillStyle=_eyeBgGrad;ctx.fillRect(0,0,W,H);
 
   const flow=(eyeElapsed*eyeSpeed*0.55)%1;
   ctx.strokeStyle='rgba(94,196,166,0.16)';
@@ -4267,7 +4434,7 @@ function eyeLoop(now){
   }else if(eyeMode=='sweep'){
     const ld=2.4/eyeSpeed,ln=Math.floor(eyeElapsed/ld),fr=(eyeElapsed%ld)/ld;
     eyeTgt.x=.1+.8*fr;eyeTgt.y=.24+(ln%4)*.18;eyeTgt.z=.7;
-    if(ln!==eyeSweepIdx){eyeSweepIdx=ln;const pool=sortedWords();eyeSweepWord=pool.length?pool[ln%pool.length].word:['FOCUS','STEADY','BREATHE','CLARITY'][ln%4]}
+    if(ln!==eyeSweepIdx){eyeSweepIdx=ln;eyeSweepWord=_eyeSweepPool.length?_eyeSweepPool[ln%_eyeSweepPool.length].word:['FOCUS','STEADY','BREATHE','CLARITY'][ln%4]}
     ctx.fillStyle='#f6f5f0';ctx.font='700 24px "Lexend",sans-serif';ctx.textAlign='center';ctx.fillText(eyeSweepWord,W/2,34);
   }
   const bx=pad+eyeTgt.x*(W-2*pad),by=pad+eyeTgt.y*(H-2*pad);
@@ -4343,4 +4510,4 @@ function gradeReading(spoken,secTaken){
 }
 ===== END js/03-wordhunt-eye-coach.js =====
 
-===== END OF CHUNK 1/6 (COMPLETE FILES ONLY | FILES=30) =====
+===== END OF CHUNK 1/7 (COMPLETE FILES ONLY | FILES=30) =====

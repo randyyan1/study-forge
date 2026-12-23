@@ -196,7 +196,40 @@ export interface SFBehaviorAPI {
   getSmartDistractors(card: Record<string, unknown>, pool: unknown[], allItems: unknown[]): string[];
   getCorrelatedWeakTrack(currentTrack: string): string;
   computePriorityScore(item: Record<string, unknown>, signals: Record<string, unknown>): number;
+  getActiveFailureTags(topic?: string): string[];
+  recordDecisionRun(input?: Record<string, unknown>): DecisionLedgerEntry | null;
+  recordSearchRun(searchCtx: Record<string, unknown>, optionId?: string): DecisionLedgerEntry | null;
+  resolveActiveDecisionOutcome(outcome?: Record<string, unknown>): DecisionLedgerEntry | null;
+  exportTrainingJSONL(): { jsonl: string; count: number; countsByKind: Record<string, number> };
+  getActiveDecisionId(): string;
   mergeRemote(localBeh: Record<string, unknown>, remoteBeh: Record<string, unknown>): Record<string, unknown>;
+}
+
+export interface DecisionLedgerEntry {
+  id: string;
+  ts: number;
+  section: string;
+  topic: string;
+  predictedScore: number;
+  matrix_context: {
+    optionId: string;
+    criteriaWeights: { impact: number; urgency: number; effort: number; risk: number };
+    estEffortMin: number;
+    confidence: string;
+    blockers: string[];
+  };
+  search_context: {
+    query: string;
+    intentTag: string;
+    failureTagsUsed: string[];
+    evidenceCoverage: number;
+    conflictsCount: number;
+  };
+  outcome_delta: {
+    actualSecSpent: number;
+    recallOrPass: boolean;
+    postMortemTag: string;
+  } | null;
 }
 
 export interface StudyForgeState {

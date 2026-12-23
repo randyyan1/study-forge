@@ -1,14 +1,14 @@
-# Study Forge Code Bundle — Chunk 5/6 (COMPLETE FILES ONLY)
+# Study Forge Code Bundle — Chunk 5/7 (COMPLETE FILES ONLY)
 # Files in chunk: 7 | Total manifest files: 70
-#   - js/14-autonomous-fund-security.js (37605B)
+#   - js/14-autonomous-fund-security.js (37938B)
 #   - js/15-image-occlusion.js (8565B)
-#   - js/16-notes-to-cards-engine.js (30189B)
+#   - js/16-notes-to-cards-engine.js (31899B)
 #   - js/17-picture-to-notes.js (11895B)
 #   - js/18-apple-pencil-reader.js (12980B)
-#   - js/19-workload-optimizer.js (26370B)
-#   - js/20-personal-neural-net.js (71866B)
+#   - js/19-workload-optimizer.js (26803B)
+#   - js/20-personal-neural-net.js (75562B)
 
-===== BEGIN js/14-autonomous-fund-security.js (37605B, sha256:72c98df15512) =====
+===== BEGIN js/14-autonomous-fund-security.js (37938B, sha256:5e3935f87c42) =====
 // ==================== SECURITY FRAMEWORK & AUTONOMOUS SELECTIVE FUND INFRASTRUCTURE ====================
 // 1) SFSecurity: Salted PBKDF2-SHA256 (210k), AES-256-GCM in-memory session Vault, HMAC-SHA256 order signing,
 //    tamper-evident SHA-256 hash-chained audit ledger, and live browser security posture scanner.
@@ -155,8 +155,9 @@ window.SFSecurity = (() => {
     if (!hit) return false;
     const fullFreeze = !!(res.fullFreeze || res.err === 'DEVICE_REVOKED');
     const wipeSecrets = !!(res.wipeSecrets || res.err === 'DEVICE_REVOKED');
-    engageEmergencyKillSwitch('Apps Script Remote', res.reason || res.err || 'Remote Kill Switch active', { fullFreeze, wipeSecrets });
-    if (typeof render === 'function') setTimeout(() => render(), 0);
+    engageEmergencyKillSwitch('Apps Script Remote', res.reason || res.err || 'Remote Kill Switch active', { fullFreeze, wipeSecrets })
+      .then(() => { if (typeof render === 'function') render(); })
+      .catch(err => { if (window.sfLogBgError) sfLogBgError('killswitch', err); });
     return true;
   }
 
@@ -390,20 +391,25 @@ window.SFSecurity = (() => {
     return { valid: true, count: chain.length, brokenAt: -1, headHash: expectedPrev };
   }
 
-  async function signOrderEnvelope(order, secretKey) {
+  async function signOrderEnvelope(order, secretKey, opts = {}) {
     const keyStr = String(secretKey || '');
     if (!keyStr) throw new Error('Signing secret required (unlock Vault and seal relay_hmac_key).');
     const secSt = ensureSecState();
     const dev = getDeviceId();
     const seq = (+secSt.relaySeq || 0) + 1;
-    secSt.relaySeq = seq;
-    save();
+    const commitSeq = () => {
+      if ((+secSt.relaySeq || 0) < seq) {
+        secSt.relaySeq = seq;
+        save();
+      }
+    };
+    if (opts.commitSeq !== false) commitSeq();
     const nonce = toHex(crypto.getRandomValues(new Uint8Array(12)));
     const ts = new Date().toISOString();
     const canonical = JSON.stringify({ order, ts, nonce, seq, dev, idempotencyKey: order && order.id ? order.id : nonce });
     const k = await crypto.subtle.importKey('raw', te.encode(keyStr), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
     const sig = await crypto.subtle.sign('HMAC', k, te.encode(canonical));
-    return { payload: canonical, alg: 'HMAC-SHA256', ts, nonce, seq, dev, signature: toHex(sig) };
+    return { payload: canonical, alg: 'HMAC-SHA256', ts, nonce, seq, dev, signature: toHex(sig), commitSeq };
   }
 
   function auditCurrentSetup() {
@@ -762,7 +768,7 @@ window.SFAutoFund = (() => {
         af.stagedOrders.unshift(order);
         return { ok: false, msg: 'Unlock AES-256-GCM Vault and seal `relay_hmac_key` before live relay dispatch.' };
       }
-      const env = await SFSecurity.signOrderEnvelope(order, hmacKey);
+      const env = await SFSecurity.signOrderEnvelope(order, hmacKey, { commitSeq: false });
       order.signed = true;
       order.sigPrefix = env.signature.slice(0, 12);
       try {
@@ -771,6 +777,7 @@ window.SFAutoFund = (() => {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ payload: env.payload, signature: env.signature })
         });
+        if (typeof env.commitSeq === 'function') env.commitSeq();
         const rj = await resp.json().catch(() => ({}));
         if (resp.status === 423 && window.SFSecurity) {
           await SFSecurity.engageEmergencyKillSwitch('IBKR VPS Relay', rj.blocked || 'Relay Kill Switch latched', { fullFreeze: false });
@@ -1091,7 +1098,7 @@ window.SFOcclusion = (() => {
 })();
 ===== END js/15-image-occlusion.js =====
 
-===== BEGIN js/16-notes-to-cards-engine.js (30189B, sha256:cac74832dc38) =====
+===== BEGIN js/16-notes-to-cards-engine.js (31899B, sha256:21eb2bce7831) =====
 // ==================== NATIVE MULTI-ANGLE NOTES-TO-CARDS ENGINE & ADAPTIVE USER MATRIX ====================
 // Zero-API local algorithm combining:
 // 1. Wozniak / SuperMemo 20 Minimum-Information & Atomic Recall rules
@@ -1478,11 +1485,11 @@ window.SFNoteEngine = (() => {
     const trap = inv.length ? inv[0] : `exact value (${nums.slice(0, 2).join(', ')})`;
     const cleanF = String(card.front || '').replace(/\{\{c\d+::([^:}]+)(?:::[^}]+)?\}\}/gi, '$1').trim().slice(0, 120);
     const front = inv.length
-      ? `[Contrast · ${trap}] In “${cleanF}”, which direction is TRUE vs. the trap?`
-      : `[Numeric Precision] What exact value(s) govern “${cleanF}”?`;
+      ? `Which direction holds true for “${cleanF}” (${trap})?`
+      : `What exact value(s) apply to “${cleanF}”?`;
     const back = inv.length
-      ? `TRUE rule: ${card.back}\n(Watch out for ${trap} inversion.)`
-      : `Exact value(s): ${nums.join(', ')}\nFull rule: ${card.back}`;
+      ? `${card.back} (Watch out for ${trap} inversion.)`
+      : `Exact value(s): ${nums.join(', ')}\n${card.back}`;
     const fp = fingerprint(front, back, inv.length ? 'if_not' : 'if_cond');
     const cr = card.course || card.deck || 'General';
     if (hasDuplicateFingerprint(fp, cr)) return null;
@@ -1509,7 +1516,7 @@ window.SFNoteEngine = (() => {
     const unit = cluster[0].unit || 'General';
     cluster.slice(0, 2).forEach(qa => {
       if (!qa || !qa.q || !qa.a) return;
-      const front = `[Concept Gap · ${trackLabel}] ${String(qa.q).trim().slice(0, 160)}`;
+      const front = `${String(qa.q).trim().slice(0, 180)}`;
       const back = String(qa.a).trim().slice(0, 320);
       const fp = fingerprint(front, back, 'connection');
       if (hasDuplicateFingerprint(fp, trackLabel)) return;
@@ -1590,34 +1597,41 @@ window.SFNoteEngine = (() => {
 
     props.forEach((p, idx) => {
       const label = p.condClause || p.anchor;
-      // 1. IF (direct condition/supposition)
-      if (effClozeRatio >= 0.45 && p.entities.length >= 2) {
+      const isColonDef = /^[^:]{3,60}:\s+.+/.test(p.raw);
+      const hasExplicitIf = /\b(?:if|when|whenever|assuming|suppose|given that)\b/i.test(p.raw);
+
+      // 1. Direct condition / definition / natural cloze
+      if (effClozeRatio >= 0.35 && p.entities.length >= 2 && idx % 2 === 0) {
         const cz = buildClozeText(p.raw, p.entities[p.entities.length - 1]);
         if (cz) pushCand(cz, p.entities[p.entities.length - 1], 'if_cond');
-        else pushCand(`If ${label} — what happens?`, p.mechanism, 'if_cond');
+        else pushCand(hasExplicitIf ? `What happens when ${label}?` : `What is ${p.anchor}?`, p.mechanism, 'if_cond');
+      } else if (isColonDef) {
+        pushCand(`What is ${p.anchor}?`, p.mechanism, 'if_cond');
+      } else if (hasExplicitIf) {
+        pushCand(`What happens when ${label}?`, p.mechanism, 'if_cond');
       } else {
-        pushCand(`If ${label} — what follows?`, p.mechanism, 'if_cond');
+        pushCand(`What is the role or mechanism of ${p.anchor}?`, p.mechanism, 'if_cond');
       }
 
-      // 2. IF NOT (counterfactual / negation / failure mode)
-      pushCand(`If NOT (${label}) — what changes or fails?`, p.negOutcome, 'if_not');
+      // 2. Counterfactual / negation / consequence of loss
+      pushCand(`What happens if ${label} is absent or impaired?`, p.negOutcome, 'if_not');
 
-      // 3. BEFORE IF (upstream prerequisite / preceding state)
+      // 3. Upstream prerequisite
       if (p.beforeClause) {
-        pushCand(`Before ${label} — what must precede or trigger it?`, p.beforeClause, 'before_if');
+        pushCand(`What precedes or triggers ${p.anchor}?`, p.beforeClause, 'before_if');
       }
 
-      // 4. AFTER IF (downstream consequence / next stage)
+      // 4. Downstream consequence
       if (p.afterClause) {
-        pushCand(`After ${label} — what follows downstream?`, p.afterClause, 'after_if');
+        pushCand(`What does ${p.anchor} lead to downstream?`, p.afterClause, 'after_if');
       }
 
-      // 5. PICTURE / VISUAL CLOZE
+      // 5. Visual / diagram cloze
       if (p.isVisual && p.visualLabels.length) {
         p.visualLabels.slice(0, 3).forEach((vl, li) => {
           const others = p.visualLabels.filter((_, j) => j !== li).slice(0, 3).join(' · ');
           pushCand(
-            `[Visual] ${p.topic}: {{c1::${vl}::label ${li + 1}}}${others ? ' ↔ ' + others : ''}`,
+            `${p.topic}: {{c1::${vl}::label ${li + 1}}}${others ? ' (' + others + ')' : ''}`,
             vl,
             'visual_cloze',
             p.imgSrc ? { imgSrc: p.imgSrc, maskIdx: li, maskCount: Math.min(4, p.visualLabels.length) } : null
@@ -1625,7 +1639,7 @@ window.SFNoteEngine = (() => {
         });
       }
 
-      // 6. CONNECTIONS (cross-proposition & cross-deck entity links)
+      // 6. Connections (cross-proposition & cross-deck entity links)
       const linkedIdx = [];
       p.entities.forEach(ent => {
         const hits = entityMap[ent.toLowerCase()] || [];
@@ -1635,18 +1649,21 @@ window.SFNoteEngine = (() => {
         const other = props[linkedIdx[0]];
         const shared = p.entities.find(e => other.entities.some(o => o.toLowerCase() === e.toLowerCase())) || p.anchor;
         pushCand(
-          `Connection: How does “${p.anchor}” link to “${other.anchor}” via ${shared}?`,
-          `${p.mechanism} ↔ ${other.mechanism}`,
+          `How do ${p.anchor} and ${other.anchor} relate (${shared})?`,
+          `${p.mechanism} — ${other.mechanism}`,
           'connection'
         );
       } else {
-        const ex = existingTerms.find(ec => ec.entities.some(e => p.entities.some(pe => pe.toLowerCase() === e.toLowerCase())));
+        const ex = existingTerms.find(ec => ec.entities.some(e => p.entities.some(pe => pe.toLowerCase() === e.toLowerCase())) && !/^if\b.*what follows\??$/i.test(String(ec.front || '').trim()));
         if (ex) {
-          pushCand(
-            `Connection (${course}): How does “${p.anchor}” relate to “${shorten(ex.front, 8)}”?`,
-            p.mechanism,
-            'connection'
-          );
+          const cleanRef = shorten(String(ex.front || '').replace(/[?!.]+$/g, '').trim(), 8);
+          if (cleanRef && cleanRef.toLowerCase() !== String(p.anchor || '').toLowerCase()) {
+            pushCand(
+              `How does ${p.anchor} relate to “${cleanRef}”?`,
+              p.mechanism,
+              'connection'
+            );
+          }
         }
       }
     });
@@ -1756,6 +1773,33 @@ window.SFNoteEngine = (() => {
     return S.brain.cardGenMatrix;
   }
 
+  let _bgNoteQueue = [];
+  let _bgNoteScheduled = false;
+  function scheduleBackgroundNoteSynthesis(notePayload) {
+    if (!notePayload || !notePayload.text) return;
+    if (typeof S !== 'undefined' && S && S.sec && (S.sec.lockdown || S.sec.fullFreeze)) return;
+    _bgNoteQueue.push(notePayload);
+    if (_bgNoteQueue.length > 8) _bgNoteQueue.shift();
+    if (_bgNoteScheduled) return;
+    _bgNoteScheduled = true;
+    const runNext = () => {
+      _bgNoteScheduled = false;
+      const item = _bgNoteQueue.shift();
+      if (!item) return;
+      Promise.resolve(generateCardsFromNote(Object.assign({ maxCards: 10 }, item)))
+        .then(res => {
+          if (res && res.created && res.created.length && typeof save === 'function') save();
+          if (_bgNoteQueue.length) scheduleBackgroundNoteSynthesis(_bgNoteQueue.shift());
+        })
+        .catch(err => { if (typeof window !== 'undefined' && window.sfLogBgError) window.sfLogBgError('bg-note-gen', err); });
+    };
+    if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(runNext, { timeout: 2500 });
+    } else {
+      setTimeout(runNext, 250);
+    }
+  }
+
   return {
     ensureMatrix,
     updateMatrixConfig,
@@ -1769,7 +1813,8 @@ window.SFNoteEngine = (() => {
     observeReviewOutcome,
     parsePropositions,
     generateFromText,
-    generateCardsFromNote
+    generateCardsFromNote,
+    scheduleBackgroundNoteSynthesis
   };
 })();
 ===== END js/16-notes-to-cards-engine.js =====
@@ -2429,7 +2474,7 @@ window.SFInk = (() => {
 })();
 ===== END js/18-apple-pencil-reader.js =====
 
-===== BEGIN js/19-workload-optimizer.js (26370B, sha256:df5756efe0f4) =====
+===== BEGIN js/19-workload-optimizer.js (26803B, sha256:78a257b3bde6) =====
 // ==================== HARDWARE-ADAPTIVE WORKLOAD & CPU OPTIMIZER ====================
 // Separates heavy CPU tasks (matrix scoring, research synthesis, neural training, 10k-card indexing)
 // onto a reusable idle-terminated Blob Web Worker / adaptive frame-sliced queue, while coalescing
@@ -2582,6 +2627,11 @@ window.SFWorkload = (() => {
           const sentences = (txt.match(/[.!?]+/g) || []).length;
           const uniq = new Set(txt.toLowerCase().match(/[a-zà-ÿ]{3,}/g) || []).size;
           result = { words, sentences, uniq, chars: txt.length };
+        } else if (msg.kind === 'cardLatencyStats') {
+          const secs = Array.isArray((msg.payload && msg.payload.secs) || msg.secs) ? ((msg.payload && msg.payload.secs) || msg.secs).filter(x => Number.isFinite(x) && x > 0) : [];
+          const avg = secs.length ? secs.reduce((a, b) => a + b, 0) / secs.length : 0;
+          const slow = secs.filter(x => x >= 12).length;
+          result = { count: secs.length, avg, slow };
         }
       } catch (err) {
         self.postMessage({ id: msg.id, error: String((err && err.message) || err), ms: performance.now() - t0 });
@@ -2917,7 +2967,7 @@ window.SFWorkload = (() => {
 })();
 ===== END js/19-workload-optimizer.js =====
 
-===== BEGIN js/20-personal-neural-net.js (71866B, sha256:fa15b359cf80) =====
+===== BEGIN js/20-personal-neural-net.js (75562B, sha256:d99da3816cd3) =====
 // ==================== ANTI-FORGETTING MULTI-HEAD NEURAL NETWORK & BOUNDED SELF-UPGRADER ====================
 // Architecture (ver: 3):
 //   L0: 32 normalized, staleness/drift-aware section neurons (8 sections x 4 neurons each)
@@ -3143,7 +3193,10 @@ window.SFNeuralNet = (() => {
         rollbacks: 0,
         staleDrops: 0,
         upgradesApplied: 0,
-        lastPromoteTs: 0
+        lastPromoteTs: 0,
+        autoConsolidations: 0,
+        autoEpochs: 0,
+        lastAutoEpochStep: 0
       },
       persona: {
         visualVsVerbal: 0,
@@ -3220,7 +3273,7 @@ window.SFNeuralNet = (() => {
       return fresh;
     }
 
-    cur.enabled = cur.enabled !== false;
+    cur.enabled = true;
     cur.modelVer = Math.max(0, Number(cur.modelVer) || 0);
     cur.steps = Math.max(0, Number(cur.steps) || 0);
     cur.lossEma = Number.isFinite(+cur.lossEma) ? +cur.lossEma : round4(Math.log(OUT_DIM));
@@ -3248,6 +3301,8 @@ window.SFNeuralNet = (() => {
       genCoupling: 0.65, autoTrain: true, autoUpgrade: true
     }, cur.hyper || {});
     cur.hyper.lr = clamp(Number(cur.hyper.lr) || 0.028, 0.002, 0.12);
+    cur.hyper.autoTrain = true;
+    cur.hyper.autoUpgrade = true;
     cur.hyper.l2 = clamp(Number(cur.hyper.l2) || 0, 0, 0.01);
     cur.hyper.momentum = clamp(Number(cur.hyper.momentum) || 0.9, 0, 0.95);
     cur.hyper.beta2 = clamp(Number(cur.hyper.beta2) || 0.99, 0.5, 0.999);
@@ -3882,12 +3937,20 @@ window.SFNeuralNet = (() => {
       ).then(res => {
         _workerBusy = false;
         const promoted = applyConsolidationResult(net, res, replayRatioUsed, fresh.length);
+        if (promoted) {
+          net.telemetry.autoConsolidations = (net.telemetry.autoConsolidations || 0) + 1;
+          maybeRunAutonomousEpoch(net);
+        }
         return Object.assign({}, res, { promoted });
-      }).catch(() => { _workerBusy = false; return { ok: false, promoted: false }; });
+      }).catch(err => { _workerBusy = false; if (typeof window !== 'undefined' && window.sfLogBgError) window.sfLogBgError('nn-consolidate', err); return { ok: false, promoted: false }; });
     }
 
     const res = consolidateLocal(net, baseMeta, _heavy.anchorWeights, _heavy.fisherDiag, _heavy.moments, batch, valSlice, net.hyper, gmGates);
     const promoted = applyConsolidationResult(net, res, replayRatioUsed, fresh.length);
+    if (promoted) {
+      net.telemetry.autoConsolidations = (net.telemetry.autoConsolidations || 0) + 1;
+      if (!opts.skipAutoEpoch) maybeRunAutonomousEpoch(net);
+    }
     return Object.assign({}, res, { promoted });
   }
 
@@ -4087,9 +4150,71 @@ window.SFNeuralNet = (() => {
     return true;
   }
 
+  let _autoEpochActive = false;
+  function maybeRunAutonomousEpoch(net) {
+    if (_autoEpochActive || !net) return;
+    if (typeof S !== 'undefined' && S && S.sec && (S.sec.lockdown || S.sec.fullFreeze)) return;
+    if (typeof window !== 'undefined' && window._sfSimActive) return;
+    const sinceLast = (net.steps || 0) - (net.telemetry.lastAutoEpochStep || 0);
+    if (sinceLast < 12 || _heavy.replayBuffer.length < 8 || (net.telemetry.driftScore || 0) >= 0.45) return;
+    _autoEpochActive = true;
+    try {
+      net.telemetry.lastAutoEpochStep = net.steps || 0;
+      net.telemetry.autoEpochs = (net.telemetry.autoEpochs || 0) + 1;
+      trainEpoch(6);
+      runBoundedSelfUpgrade();
+    } catch (err) {
+      if (typeof window !== 'undefined' && window.sfLogBgError) window.sfLogBgError('nn-auto-epoch', err);
+    } finally {
+      _autoEpochActive = false;
+    }
+  }
+
+  function getRuntimeStatus() {
+    const net = ensureNet();
+    const locked = typeof S !== 'undefined' && S && S.sec && (S.sec.lockdown || S.sec.fullFreeze);
+    return {
+      active: !locked,
+      label: locked ? 'Paused (Lockdown)' : 'Active',
+      autoConsolidations: (net.telemetry && net.telemetry.autoConsolidations) || 0,
+      autoEpochs: (net.telemetry && net.telemetry.autoEpochs) || 0
+    };
+  }
+
+  function consumeExternalInference(payload = {}) {
+    if (!payload || typeof payload !== 'object') return { ok: false, applied: false, reason: 'invalid' };
+    if (typeof S !== 'undefined' && S && S.sec && (S.sec.lockdown || S.sec.fullFreeze)) {
+      return { ok: false, applied: false, reason: 'lockdown' };
+    }
+    const net = ensureNet();
+    const applied = [];
+    if (Number.isFinite(Number(payload.recallProb))) {
+      const target = clamp(Number(payload.recallProb), 0.05, 0.98);
+      const pred = predict().expectedRecall;
+      const err = Math.abs(target - pred);
+      if (err <= 0.45) {
+        net.fastState.recallOffset = round4(clamp(net.fastState.recallOffset + (target - pred) * 0.25, -0.2, 0.2));
+        applied.push('recallOffset');
+      }
+    }
+    if (Array.isArray(payload.sectionProbs) && payload.sectionProbs.length === OUT_DIM) {
+      const valid = payload.sectionProbs.every(v => Number.isFinite(Number(v)) && Number(v) >= 0);
+      if (valid) {
+        for (let i = 0; i < OUT_DIM; i++) {
+          const d = clamp((Number(payload.sectionProbs[i]) - 1 / OUT_DIM) * 0.15, -0.1, 0.1);
+          net.fastState.sectionBias[i] = round4(clamp(net.fastState.sectionBias[i] + d, -0.35, 0.35));
+        }
+        applied.push('sectionBias');
+      }
+    }
+    if (applied.length && typeof save === 'function') save();
+    return { ok: true, applied: applied.length > 0, fields: applied, modelTag: String(payload.modelTag || 'external').slice(0, 32) };
+  }
+
   function mapEventToTarget(event, payload) {
     const ev = String(event || '');
     if (ev === 'genmatrix:updated') return { section: 'study', reward: 0.8, meta: payload };
+    if (ev === 'decision:outcome') return { section: (payload && SECTIONS.includes(payload.section)) ? payload.section : 'plan', reward: clamp(Number(payload && payload.actualOutcome) || 0.7, 0.25, 1.35), meta: payload };
     if (ev === 'card:reviewed') return { section: 'study', reward: (payload && payload.q >= 2) ? 1.0 : 0.55, meta: payload };
     if (ev === 'cards:changed') return { section: 'study', reward: 0.75, meta: payload };
     if (ev === 'notes:imported' || ev === 'ink:stroke') return { section: 'notes', reward: 0.9, meta: Object.assign({ source: ev === 'ink:stroke' ? 'ink' : 'note' }, payload) };
@@ -4123,6 +4248,7 @@ window.SFNeuralNet = (() => {
   }
 
   function observe(event, payload) {
+    if (typeof S !== 'undefined' && S && S.sec && (S.sec.lockdown || S.sec.fullFreeze)) return;
     const net = ensureNet();
     if (!net.enabled || net.hyper.autoTrain === false) return;
     const mapped = mapEventToTarget(event, payload);
@@ -4131,7 +4257,7 @@ window.SFNeuralNet = (() => {
     if (!sample) return;
     applyFastUpdate(net, sample);
     _ingestQueue.push(sample);
-    if (_ingestQueue.length >= 6) {
+    if (_ingestQueue.length >= 5) {
       clearTimeout(_flushTimer); _flushTimer = 0;
       if (typeof window !== 'undefined' && window.SFWorkload && SFWorkload.scheduleHeavyIdle) {
         SFWorkload.scheduleHeavyIdle('nn:consolidate', () => { consolidateNow({ async: true }); });
@@ -4395,8 +4521,10 @@ window.SFNeuralNet = (() => {
     hydrateHeavyState,
     mergeRemote,
     registerSection,
-    isEnabled: () => ensureNet().enabled !== false,
-    setEnabled: on => { const n = ensureNet(); n.enabled = !!on; if (typeof save === 'function') save(); },
+    isEnabled: () => !(typeof S !== 'undefined' && S && S.sec && (S.sec.lockdown || S.sec.fullFreeze)),
+    setEnabled: () => ensureNet(),
+    getRuntimeStatus,
+    consumeExternalInference,
     // Permanent neural network: reset() intentionally preserves all learned state & weights
     reset: () => ensureNet(),
     getSummary
@@ -4404,4 +4532,4 @@ window.SFNeuralNet = (() => {
 })();
 ===== END js/20-personal-neural-net.js =====
 
-===== END OF CHUNK 5/6 (COMPLETE FILES ONLY | FILES=7) =====
+===== END OF CHUNK 5/7 (COMPLETE FILES ONLY | FILES=7) =====

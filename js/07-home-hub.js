@@ -1,46 +1,148 @@
-// ==================== HOME HUB: WORD OF THE DAY & LITERATURE RECOMMENDATIONS ====================
+// ==================== HOME HUB: WORD OF THE DAY, LITERATURE & CALIBRATED DECISION MATRIX ====================
 // Clean editorial launch view — zero Study/Flashcard/Exam widgets on launch.
 let matrixLaneFilter = 'all';
 let matrixAddOpen = false;
+let matrixWhatIfOpen = false;
+let matrixPreviewWeights = null;
+let matrixSearchOpen = false;
+let matrixSearchQuery = '';
+let matrixSearchOptionId = '';
+let matrixSearchOptionTitle = '';
+let matrixSearchResult = null;
 
 function hubTabsHTML() {
   const dateLabel = new Date().toLocaleDateString((S.uiLang === 'fr' ? 'fr-CA' : 'en-US'), {
     weekday: 'long', month: 'long', day: 'numeric'
   });
-  return `<div class="hub-tabs-bar">
-    <h2 class="hub-date-title">${esc(dateLabel)}</h2>
-    <span class="m">${esc(logicalDay())}</span>
+  const isMatrix = (typeof sec !== 'undefined' && sec === 'plan' && typeof sub !== 'undefined' && sub === 'matrix');
+  return `<div class="hub-tabs-bar" style="flex-wrap:wrap;gap:8px">
+    <div style="display:flex;align-items:baseline;gap:10px;min-width:0">
+      <h2 class="hub-date-title">${esc(dateLabel)}</h2>
+      <span class="m">${esc(logicalDay())}</span>
+    </div>
+    <div class="sf-actions-tight">
+      <button class="b sm${!isMatrix ? ' pri' : ''}" style="margin:0" data-a="navgo" data-g="plan" data-s="cal">${esc(tr('today'))}</button>
+      <button class="b sm${isMatrix ? ' pri' : ''}" style="margin:0" data-a="navgo" data-g="plan" data-s="matrix">${esc(tr('matrix'))}</button>
+    </div>
   </div>`;
 }
 
+function renderMatrixBadges(item) {
+  const pills = [];
+  if (item.scoreDelta) {
+    const cls = item.scoreDelta > 0 ? 'ok' : 'warn';
+    pills.push(`<span class="dm-pill ${cls}">Δ${item.scoreDelta > 0 ? '+' : ''}${item.scoreDelta}</span>`);
+  }
+  if (item.rankShift) {
+    pills.push(`<span class="dm-pill info">${item.rankShift > 0 ? '↑' + item.rankShift : '↓' + Math.abs(item.rankShift)}</span>`);
+  }
+  const confCls = item.confidence === 'High' ? 'ok' : item.confidence === 'Low' ? 'warn' : 'info';
+  pills.push(`<span class="dm-pill ${confCls}">${esc(item.confidence || 'Med')}</span>`);
+  pills.push(`<span class="dm-pill">${item.calibratedEffortMin || item.estEffortMin || 15}m${item.effortMult > 1.05 ? ` (${item.effortMult}x)` : ''}</span>`);
+  if (item.bottleneck && item.bottleneck !== 'clear') {
+    pills.push(`<span class="dm-pill warn">${esc(item.bottleneck)}</span>`);
+  }
+  if (item.gatingTag) {
+    pills.push(`<span class="dm-pill ${item.gatingPct < 0 ? 'warn' : 'ok'}">${esc(item.gatingTag)}</span>`);
+  }
+  if (item.dominated) {
+    pills.push(`<span class="dm-pill err" title="Strictly dominated by ${esc(item.dominatedBy || 'another option')}">Dominated</span>`);
+  }
+  if (item.hasEvidence) {
+    pills.push(`<span class="dm-pill ok">Ev ${Math.round((item.evidenceCoverage || 0) * 100)}%</span>`);
+  }
+  return pills.join('');
+}
+
 function renderMatrixCardItem(item, quadKey) {
+  const scoreTxt = item.manualOverride
+    ? `Raw ${item.rawScore}`
+    : `Adj ${item.adjScore} · Raw ${item.rawScore}`;
   if (item.auto) {
-    return `<div class="dm-item dm-auto">
+    return `<div class="dm-item dm-auto${item.dominated ? ' is-dominated' : ''}">
       <div class="dm-item-main">
-        <div class="dm-item-meta"><span class="m">${esc(item.source)}</span></div>
+        <div class="dm-item-meta">
+          <span class="m">${esc(item.source)}</span>
+          <span class="m"><b>${scoreTxt}</b></span>
+        </div>
         <div class="dm-item-title">${esc(item.title)}</div>
         ${item.detail ? `<div class="m">${esc(item.detail)}</div>` : ''}
+        <div class="dm-pill-row">${renderMatrixBadges(item)}</div>
       </div>
-      <button class="b sm pri" data-dm="exec" data-q="${quadKey}" data-id="${esc(item.id)}">${esc(item.cta || 'Open')}</button>
+      <div class="sf-actions-tight" style="flex-shrink:0">
+        <button class="b sm" style="margin:0" data-dm="research" data-q="${quadKey}" data-id="${esc(item.id)}" data-title="${esc(item.title)}">Evidence</button>
+        <button class="b sm pri" style="margin:0" data-dm="exec" data-q="${quadKey}" data-id="${esc(item.id)}">${esc(item.cta || 'Open')}</button>
+      </div>
     </div>`;
   }
-  return `<div class="dm-item${item.done ? ' is-done' : ''}">
+  return `<div class="dm-item${item.done ? ' is-done' : ''}${item.dominated ? ' is-dominated' : ''}">
     <label class="dm-check">
       <input type="checkbox" data-dm-toggle="${esc(item.id)}"${item.done ? ' checked' : ''}>
       <span class="dm-item-main">
-        <span class="dm-item-title">${esc(item.title)}</span>
+        <span class="dm-item-title">${esc(item.title)} <span class="m" style="font-size:12px;font-weight:600">${scoreTxt}</span></span>
         ${item.detail ? `<span class="m dm-item-sub">${esc(item.detail)}</span>` : ''}
+        <span class="dm-pill-row">${renderMatrixBadges(item)}</span>
       </span>
     </label>
     <div class="dm-item-tools">
-      <span class="m">${esc(item.source)}</span>
+      <button class="b sm" data-dm="research" data-q="${quadKey}" data-id="${esc(item.id)}" data-title="${esc(item.title)}">Evidence</button>
       <button class="b sm" data-dm="del" data-id="${esc(item.id)}" aria-label="Remove">✕</button>
     </div>
   </div>`;
 }
 
+function renderMatrixSearchPanel() {
+  if (!matrixSearchOpen) return '';
+  const r = matrixSearchResult;
+  const colHtml = (title, list, cls) => `<div class="sq-tile">
+    <div class="m" style="margin-bottom:6px"><b class="${cls}">${esc(title)} (${list.length})</b></div>
+    ${list.length ? list.map(h => `<div style="margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid var(--bd)">
+      <div style="font-size:13px;font-weight:600;line-height:1.3">${esc(h.title)}</div>
+      <div class="m" style="font-size:12px;margin:2px 0">${esc(h.snippet || '')}</div>
+      <div class="dm-pill-row">
+        <span class="dm-pill">${esc(h.sourceType || 'Local')}</span>
+        ${h.ageLabel ? `<span class="dm-pill${h.isStale ? ' warn' : ''}">${esc(h.ageLabel)}</span>` : ''}
+        ${(h.gapMatch || []).map(g => `<span class="dm-pill info">${esc(g)}</span>`).join('')}
+        ${h.conflictFlag ? `<span class="dm-pill err">${esc(h.conflictDetail || 'Conflict')}</span>` : ''}
+      </div>
+    </div>`).join('') : '<div class="m" style="font-size:12px">None flagged.</div>'}
+  </div>`;
+  return `<div class="c sq-card" style="margin-bottom:14px">
+    <div class="pillbar" style="margin-bottom:8px;flex-wrap:wrap;gap:8px">
+      <div>
+        <h3 style="margin:0">Decision Search${matrixSearchOptionTitle ? ` · ${esc(matrixSearchOptionTitle)}` : ''}</h3>
+      </div>
+      <button class="b sm" style="margin:0" data-dm="closesearch">${esc(tr('close'))}</button>
+    </div>
+    <div class="sf-inline-pair" style="margin-bottom:10px">
+      <input id="dmSearchIn" placeholder="Topic, deck, or decision…" value="${esc(matrixSearchQuery)}" style="margin:0">
+      <button class="b pri sm" style="margin:0" data-dm="runsearch">Search</button>
+    </div>
+    ${r ? `<div style="margin-bottom:10px">
+      <div class="dm-pill-row">
+        <span class="dm-pill info">${esc(r.expansion.intentTag)}</span>
+        <span class="dm-pill ok">Coverage ${Math.round((r.evidenceCoverage || 0) * 100)}%</span>
+        <span class="dm-pill${r.conflictsCount ? ' err' : ' ok'}">${r.conflictsCount} conflict${r.conflictsCount === 1 ? '' : 's'}</span>
+        ${(r.expansion.failureTagsUsed || []).map(t => `<span class="dm-pill warn">gap: ${esc(t)}</span>`).join('')}
+      </div>
+      <div class="m" style="font-size:12px;margin-top:4px">${esc(r.expansion.expandedQuery)}</div>
+    </div>
+    <div class="grid-3 sf-gap-8">
+      ${colHtml('Pros', r.pros || [], 'dm-col-ok')}
+      ${colHtml('Cons / Failure Modes', r.cons || [], 'dm-col-warn')}
+      ${colHtml('Unknowns', r.unknowns || [], 'dm-col-err')}
+    </div>
+    <div class="sf-actions-tight" style="margin-top:10px">
+      ${matrixSearchOptionId ? `<button class="b pri sm" style="margin:0" data-dm="attachev">Attach Evidence</button>` : ''}
+      <button class="b sm" style="margin:0" data-dm="spawncontrast">+ Contrast Card</button>
+    </div>` : ''}
+  </div>`;
+}
+
 function renderDecisionMatrixView(v) {
-  const { signals, quads } = SFBrain.getMatrix();
+  const { signals, quads, criteria, stateContext, rankFlips } = SFBrain.getMatrix({ previewWeights: matrixPreviewWeights });
+  const mc = SFBrain.ensureMatrixCriteria();
+  const activeW = matrixPreviewWeights || mc.manual;
   const defs = [
     ['do', 'Do Now', 'Urgent · Important'],
     ['schedule', 'Schedule', 'Important · Plan'],
@@ -48,22 +150,45 @@ function renderDecisionMatrixView(v) {
     ['reflect', 'Reflect / Later', 'Steady · Low Rush']
   ];
   const filterItem = it => {
+    it.manualOverride = !!mc.manualOverride;
     if (matrixLaneFilter === 'all') return true;
     if (matrixLaneFilter === 'auto') return !!it.auto;
     return !it.auto && it.lane === matrixLaneFilter;
   };
+  const pct = x => Math.round((Number(x) || 0) * 100);
+  const cRow = (k, lbl) => {
+    const div = criteria && criteria.divergence ? criteria.divergence[k] : 0;
+    return `<span class="dm-pill">${lbl} <b>${pct(criteria.blended[k])}%</b> <span class="m">(M ${pct(criteria.manual[k])} · E ${pct(criteria.empirical[k])}${Math.abs(div) >= 4 ? ` · ${div > 0 ? '+' : ''}${div}` : ''})</span></span>`;
+  };
   v.innerHTML = hubTabsHTML() + `
     <div class="c dm-hero">
-      <div class="pillbar">
+      <div class="pillbar" style="flex-wrap:wrap;gap:8px">
         <div>
-          <h2>Decision Matrix</h2>
-          <div class="m">${signals.dueCardsCount} due · ${signals.weakWords.length} weak words · ${(signals.pinnedDue || []).length} pinned reminder${(signals.pinnedDue || []).length === 1 ? '' : 's'}</div>
+          <h2 style="margin:0">Decision Matrix</h2>
+          <div class="m">${signals.dueCardsCount} due · ${signals.weakWords.length} weak words · Fatigue ${Math.round(((stateContext && stateContext.fatigueIndex) || 0) * 100)}%</div>
         </div>
-        <div class="sf-actions-tight">
-          <button class="b sm pri" data-dm="toggleadd">${matrixAddOpen ? 'Close' : '+ Add Task'}</button>
-          <button class="b sm" data-a="runsynth"${SFBrain.isBusy() ? ' disabled' : ''}>${SFBrain.isBusy() ? 'Syncing…' : 'Refresh Brief'}</button>
+        <div class="sf-actions-tight" style="flex-wrap:wrap">
+          <button class="b sm${mc.manualOverride ? ' pri' : ''}" style="margin:0" data-dm="override">${mc.manualOverride ? 'Manual Override ✓' : 'Manual Override'}</button>
+          <button class="b sm${matrixWhatIfOpen ? ' pri' : ''}" style="margin:0" data-dm="whatif">What-If</button>
+          <button class="b sm${matrixSearchOpen ? ' pri' : ''}" style="margin:0" data-dm="opensearch">Search</button>
+          <button class="b sm pri" style="margin:0" data-dm="toggleadd">${matrixAddOpen ? 'Close' : '+ Add Task'}</button>
+          <button class="b sm" style="margin:0" data-a="runsynth"${SFBrain.isBusy() ? ' disabled' : ''}>${SFBrain.isBusy() ? 'Syncing…' : 'Refresh'}</button>
         </div>
       </div>
+      ${criteria ? `<div class="dm-pill-row" style="margin-top:10px">${cRow('impact','Impact')}${cRow('urgency','Urgency')}${cRow('effort','Effort')}${cRow('risk','Risk')}</div>` : ''}
+      ${matrixWhatIfOpen ? `<div class="sq-tile" style="margin-top:10px">
+        <div class="grid-2 sf-gap-8">
+          ${[['impact','Impact'],['urgency','Urgency'],['effort','Effort'],['risk','Risk']].map(([k, lbl]) => `
+            <label class="m"><b>${lbl}: ${Math.round((activeW[k] || 0.25) * 100)}%</b>
+              <input type="range" min="5" max="70" step="1" data-dm-slider="${k}" value="${Math.round((activeW[k] || 0.25) * 100)}">
+            </label>`).join('')}
+        </div>
+        <div class="sf-actions-tight" style="margin-top:8px">
+          <span class="m">${rankFlips ? `${rankFlips} rank flip${rankFlips === 1 ? '' : 's'} previewed` : 'Drag sliders to preview rank flips'}</span>
+          <button class="b pri sm" style="margin:0" data-dm="commitw">Commit Weights</button>
+          <button class="b sm" style="margin:0" data-dm="resetw">Reset</button>
+        </div>
+      </div>` : ''}
       ${matrixAddOpen ? `<div class="dm-add-form">
         <input id="dmTitle" placeholder="Task or focus item…">
         <select id="dmQuad">
@@ -79,6 +204,7 @@ function renderDecisionMatrixView(v) {
         <button class="b pri sm" data-dm="add">Add</button>
       </div>` : ''}
     </div>
+    ${renderMatrixSearchPanel()}
     <div class="matrix-board">
       ${defs.map(([key, title, subLbl]) => {
         const items = quads[key].filter(filterItem);
@@ -212,8 +338,82 @@ document.addEventListener('click', e => {
   if (act === 'top') SFBrain.executeAction(SFBrain.topAction().action);
   else if (act === 'exec') {
     const qk = t.dataset.q, id = t.dataset.id;
-    const item = (SFBrain.getMatrix().quads[qk] || []).find(x => x.id === id);
+    const mat = SFBrain.getMatrix();
+    const allItems = ['do', 'schedule', 'quick', 'reflect'].flatMap(k => mat.quads[k] || []);
+    const item = (mat.quads[qk] || []).find(x => x.id === id);
+    SFBrain.snapshotMatrixScores(allItems);
+    if (item && window.SFBehavior && SFBehavior.recordDecisionRun) {
+      SFBehavior.recordDecisionRun({
+        optionId: item.id,
+        criteriaWeights: mat.criteria ? mat.criteria.blended : null,
+        estEffortMin: item.calibratedEffortMin || item.estEffortMin || 15,
+        confidence: item.confidence || 'Med',
+        blockers: item.blockers || [],
+        predictedScore: (item.activeScore || 50) / 100,
+        section: item.section || 'study',
+        topic: item.title
+      });
+    }
     if (item && item.action) SFBrain.executeAction(item.action);
+  } else if (act === 'override') {
+    const on = SFBrain.toggleManualOverride();
+    toast(on ? 'Manual Override active (raw scores)' : 'Network-adjusted scoring active');
+    render();
+  } else if (act === 'whatif') {
+    matrixWhatIfOpen = !matrixWhatIfOpen;
+    if (matrixWhatIfOpen && !matrixPreviewWeights) matrixPreviewWeights = Object.assign({}, SFBrain.ensureMatrixCriteria().manual);
+    render();
+  } else if (act === 'commitw') {
+    if (matrixPreviewWeights) SFBrain.setManualWeights(matrixPreviewWeights);
+    matrixPreviewWeights = null;
+    matrixWhatIfOpen = false;
+    toast('Weights committed');
+    render();
+  } else if (act === 'resetw') {
+    matrixPreviewWeights = null;
+    toast('Preview reset');
+    render();
+  } else if (act === 'opensearch') {
+    matrixSearchOpen = !matrixSearchOpen;
+    if (matrixSearchOpen && !matrixSearchOptionId) {
+      matrixSearchOptionTitle = '';
+      if (!matrixSearchResult && window.SFResearch && SFResearch.runDecisionSearch) {
+        matrixSearchResult = SFResearch.runDecisionSearch(matrixSearchQuery || 'study recall');
+      }
+    }
+    render();
+  } else if (act === 'closesearch') {
+    matrixSearchOpen = false; render();
+  } else if (act === 'research') {
+    matrixSearchOptionId = t.dataset.id || '';
+    matrixSearchOptionTitle = t.dataset.title || '';
+    matrixSearchQuery = matrixSearchOptionTitle;
+    matrixSearchOpen = true;
+    if (window.SFResearch && SFResearch.runDecisionSearch) {
+      matrixSearchResult = SFResearch.runDecisionSearch(matrixSearchQuery, { optionId: matrixSearchOptionId, topic: matrixSearchOptionTitle });
+    }
+    render();
+  } else if (act === 'runsearch') {
+    matrixSearchQuery = val('dmSearchIn').trim();
+    if (window.SFResearch && SFResearch.runDecisionSearch) {
+      matrixSearchResult = SFResearch.runDecisionSearch(matrixSearchQuery, { optionId: matrixSearchOptionId, topic: matrixSearchOptionTitle || matrixSearchQuery });
+    }
+    render();
+  } else if (act === 'attachev') {
+    if (matrixSearchOptionId && matrixSearchResult && SFBrain.attachSearchEvidence) {
+      SFBrain.attachSearchEvidence(matrixSearchOptionId, matrixSearchResult);
+      toast('Evidence attached to matrix option');
+      render();
+    }
+  } else if (act === 'spawncontrast') {
+    if (matrixSearchResult && window.SFNoteEngine && SFNoteEngine.queueMinimalPairCard) {
+      const src = (matrixSearchResult.cons && matrixSearchResult.cons[0]) || (matrixSearchResult.hits && matrixSearchResult.hits[0]);
+      const card = SFNoteEngine.queueMinimalPairCard(
+        { id: 'dm_' + (matrixSearchOptionId || 'search'), front: (src && src.title) || matrixSearchQuery, back: (src && src.snippet) || 'Verify rule and boundary conditions.', course: 'Decision Matrix', unit: 'Synthesis' },
+        { inversions: matrixSearchResult.conflictsCount ? ['source conflict'] : ['increase vs. decrease'] }
+      );
+      toast(card ? 'Contrast card added' : 'Contrast card already exists');
+    }
   } else if (act === 'lane') {
     matrixLaneFilter = t.dataset.v; render();
   } else if (act === 'toggleadd') {
@@ -227,6 +427,16 @@ document.addEventListener('click', e => {
     SFBrain.removeGoal(t.dataset.id); render();
   }
 });
+document.addEventListener('input', e => {
+  const sl = e.target && e.target.dataset && e.target.dataset.dmSlider;
+  if (sl) {
+    if (!matrixPreviewWeights) matrixPreviewWeights = Object.assign({}, SFBrain.ensureMatrixCriteria().manual);
+    matrixPreviewWeights[sl] = Math.max(0.05, (+e.target.value || 25) / 100);
+    render(true);
+  } else if (e.target && e.target.id === 'dmSearchIn') {
+    matrixSearchQuery = e.target.value;
+  }
+}, { passive: true });
 document.addEventListener('change', e => {
   if (e.target.dataset.dmToggle) {
     SFBrain.toggleGoal(e.target.dataset.dmToggle); render();

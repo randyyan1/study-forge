@@ -1,12 +1,12 @@
-# Study Forge Code Bundle — Chunk 2/6 (COMPLETE FILES ONLY)
+# Study Forge Code Bundle — Chunk 2/7 (COMPLETE FILES ONLY)
 # Files in chunk: 7 | Total manifest files: 70
 #   - js/04a-anatomy-data.js (23816B)
-#   - js/04b-3d-labs-pdf.js (53237B)
+#   - js/04b-3d-labs-pdf.js (54662B)
 #   - js/05b-views-journal-tracking.js (14154B)
 #   - js/05c-views-reader.js (17646B)
-#   - js/05-views-journal-mind-read.js (25185B)
+#   - js/05-views-journal-mind-read.js (25187B)
 #   - js/06a-views-study-tracking.js (34157B)
-#   - js/06b-views-plan-settings.js (40904B)
+#   - js/06b-views-plan-settings.js (30811B)
 
 ===== BEGIN js/04a-anatomy-data.js (23816B, sha256:66ca530ad9c2) =====
 const ANAT_INFO={
@@ -256,7 +256,7 @@ const DEFAULT_MODEL_SUBJECTS=[
 ];
 ===== END js/04a-anatomy-data.js =====
 
-===== BEGIN js/04b-3d-labs-pdf.js (53237B, sha256:3faf5572f513) =====
+===== BEGIN js/04b-3d-labs-pdf.js (54662B, sha256:7076c5e918e5) =====
 // ==================== THREE.JS r128 MULTI-MODEL 3D ENGINE (ANATOMY, CHEMISTRY, PHYSICS, ENGINEERING, CLAY MORPH, CUSTOM GLB) ====================
 let t3={ren:null,sc:null,cam:null,ctl:null,raf:null,clk:null,ro:null,layers:{},click:[],sel:null,prevE:0,clips:[],dvtEmb:null,dvtCurve:null,heart:null,chemGrp:null,physGrp:null,engGrp:null,customGrp:null,root:null,t:0,bodyMeshes:[],morphCache:[]};
 
@@ -665,7 +665,14 @@ function buildEngScene(){
 function applyClayAndSpec(targetGroup){
   if(!targetGroup)return;
   const sc=Math.max(0.4,Math.min(2.2,+anatScale||1.0));
+  const sig=`${sc}|${anatWire?1:0}|${anatTint||''}`;
+  const isMorphing=anatMorph>0;
+  const needsRestore=!isMorphing&&!!targetGroup.userData._wasMorphed;
+  if(!isMorphing&&!needsRestore&&targetGroup.userData._claySig===sig)return;
+  targetGroup.userData._claySig=sig;
+  targetGroup.userData._wasMorphed=isMorphing;
   targetGroup.scale.setScalar(targetGroup===t3.customGrp?(targetGroup.userData.baseScale||1)*sc:sc);
+  const recomputeNorm=!isMorphing||((t3._normTick=((t3._normTick||0)+1)%3)===0);
   targetGroup.traverse(node=>{
     if(!node.isMesh||!node.material)return;
     const mats=Array.isArray(node.material)?node.material:[node.material];
@@ -678,7 +685,7 @@ function applyClayAndSpec(targetGroup){
         m.color.setHex(m.userData._origColor);
       }
     });
-    if(anatMorph>0&&node.geometry&&node.geometry.attributes&&node.geometry.attributes.position){
+    if(isMorphing&&node.geometry&&node.geometry.attributes&&node.geometry.attributes.position){
       const pos=node.geometry.attributes.position;
       if(!node.geometry.userData._origPos){
         node.geometry.userData._origPos=new Float32Array(pos.array);
@@ -690,7 +697,7 @@ function applyClayAndSpec(targetGroup){
         pos.setXYZ(i,ox*wave,oy*wave,oz*wave);
       }
       pos.needsUpdate=true;
-      node.geometry.computeVertexNormals();
+      if(recomputeNorm)node.geometry.computeVertexNormals();
     }else if(node.geometry&&node.geometry.userData._origPos){
       const pos=node.geometry.attributes.position;
       pos.array.set(node.geometry.userData._origPos);
@@ -1141,18 +1148,21 @@ async function renderPdfPageCanvas(){
     await page.render({canvasContext:ctx,viewport:vp}).promise;
   }catch(e){}
 }
+let _pdfIo=null;
 async function renderPdfContinuousCanvases(){
   if(!cd||!cd.isPdf)return;
   const stack=$('noteReaderScroll');if(!stack)return;
   if(!pdfDocObj){const ok=await ensureNotePdfLoaded();if(!ok)return}
   const gen=++_pdfRenderGen;
+  if(_pdfIo){try{_pdfIo.disconnect()}catch(_){}_pdfIo=null}
   const zoom=Math.max(0.7,Math.min(3.0,+(S.rd.pdfZoom||1.5)));
   const dpr=Math.min(window.devicePixelRatio||1,2);
   const total=pdfDocObj.numPages||cd.n||1;
-  for(let p=1;p<=total;p++){
+  const renderOne=async p=>{
     if(gen!==_pdfRenderGen)return;
     const cv=$('pdfPageCanvas_'+p);
-    if(!cv)continue;
+    if(!cv||cv.dataset.renderedZoom===String(zoom))return;
+    cv.dataset.renderedZoom=String(zoom);
     try{
       const page=await pdfDocObj.getPage(p);
       if(gen!==_pdfRenderGen)return;
@@ -1164,7 +1174,32 @@ async function renderPdfContinuousCanvases(){
       const ctx=cv.getContext('2d');
       ctx.setTransform(1,0,0,1,0,0);
       await page.render({canvasContext:ctx,viewport:vp}).promise;
-    }catch(e){}
+    }catch(err){
+      delete cv.dataset.renderedZoom;
+      if(window.sfLogBgError)sfLogBgError('pdf-page',err);
+    }
+  };
+  const startP=Math.max(1,Math.min(total,(cd.pos||0)+1));
+  await renderOne(startP);
+  if(startP<total)renderOne(startP+1);
+  if(typeof IntersectionObserver==='function'){
+    _pdfIo=new IntersectionObserver(entries=>{
+      if(gen!==_pdfRenderGen)return;
+      entries.forEach(en=>{
+        if(!en.isIntersecting)return;
+        const p=+(en.target.dataset.pdfPage||0);
+        if(p>=1&&p<=total)renderOne(p);
+      });
+    },{root:stack,rootMargin:'600px 0px'});
+    for(let p=1;p<=total;p++){
+      const cv=$('pdfPageCanvas_'+p);
+      if(cv){cv.dataset.pdfPage=String(p);_pdfIo.observe(cv)}
+    }
+  }else{
+    for(let p=1;p<=total;p++){
+      if(gen!==_pdfRenderGen)return;
+      await renderOne(p);
+    }
   }
 }
 // ==================== KINDLE-INSPIRED ADAPTIVE READING PACE MODEL ====================
@@ -1758,7 +1793,7 @@ function renderReading(v){
 }
 ===== END js/05c-views-reader.js =====
 
-===== BEGIN js/05-views-journal-mind-read.js (25185B, sha256:fe4a82649780) =====
+===== BEGIN js/05-views-journal-mind-read.js (25187B, sha256:465b848dc587) =====
 // ==================== MAIN RENDER ROUTER (INPUT-SAFE) ====================
 let _lastRenderKey='';
 function render(preserveAll=false){
@@ -1788,7 +1823,7 @@ function render(preserveAll=false){
   const ae=document.activeElement;
   const shouldKeep=preserveAll||(_lastRenderKey===rKey&&isTyping()&&v.contains(ae));
   // Protect live real-time canvases, timers & Apple Pencil ink strokes from background innerHTML rebuilds
-  if(preserveAll&&((sec=='mind'&&sub=='eye'&&eyeRunning)||(sec=='mind'&&sub=='wordhunt'&&wh&&!wh.over&&wdrag)||(sec=='study'&&sub=='anat'&&t3&&t3.r)||(window.SFInk&&SFInk.isDrawing()))){
+  if(preserveAll&&((sec=='mind'&&sub=='eye'&&eyeRunning)||(sec=='mind'&&sub=='wordhunt'&&wh&&!wh.over&&wdrag)||(sec=='study'&&sub=='anat'&&t3&&t3.ren)||(window.SFInk&&SFInk.isDrawing()))){
     return;
   }
   let snap=[];
@@ -2662,7 +2697,7 @@ function renderTracking(v){
 }
 ===== END js/06a-views-study-tracking.js =====
 
-===== BEGIN js/06b-views-plan-settings.js (40904B, sha256:a41501ea1e81) =====
+===== BEGIN js/06b-views-plan-settings.js (30811B, sha256:643c1270ddd4) =====
 // ==================== RENDER: PLAN (COURSES & WEIGHTED GPA) ====================
 function renderPlan(v){
   const courses=(S.plan&&S.plan.courses)||[];
@@ -3049,165 +3084,35 @@ function renderSettings(v){
     </div>`;
   }else if(activeTab==='training'){
     const nn=window.SFNeuralNet&&SFNeuralNet.getSummary?SFNeuralNet.getSummary():null;
+    const rt=window.SFNeuralNet&&SFNeuralNet.getRuntimeStatus?SFNeuralNet.getRuntimeStatus():{active:true,label:'Active'};
     const gm=window.SFNoteEngine&&SFNoteEngine.ensureMatrix?SFNoteEngine.ensureMatrix():null;
     const wl=window.SFWorkload&&SFWorkload.stats?SFWorkload.stats():null;
-    const pPct=v=>Math.round(Math.max(0,Math.min(100,((Number(v)||0)+1)*50)));
-    const aPct=v=>Math.round(Math.max(0,Math.min(100,(Number(v)||0)*100)));
-    const secs=(window.SFNeuralNet&&SFNeuralNet.SECTIONS)||[];
-    const secLabels=(window.SFNeuralNet&&SFNeuralNet.SECTION_LABELS)||{};
-    const secNeurons=(window.SFNeuralNet&&SFNeuralNet.SECTION_NEURONS)||{};
-    const gmCh=(window.SFNeuralNet&&SFNeuralNet.GEN_CHANNELS)||[];
-    const gmLabels=(window.SFNeuralNet&&SFNeuralNet.GEN_LABELS)||{};
-    const topo=nn&&nn.layerSizes?nn.layerSizes.join('→'):'32→24→16→6→8';
-    const la=(nn&&nn.layerActivations)||{l0:0,l1:0,l2:0,l3:0,l4:0};
-    const hy=(nn&&nn.hyper)||{lr:0.028,l2:0.0004,momentum:0.9,ewcLambda:0.35,maxGradNorm:1.0,replayRatio:0.5,maxForgettingGap:0.08,genCoupling:0.65,autoTrain:true,autoUpgrade:true};
     const tm=(nn&&nn.telemetry)||{lossDelta:0,replayRatio:0,replaySize:0,forgettingGap:0,gradNorm:0,calibError:0,driftScore:0,rollbacks:0,staleDrops:0,upgradesApplied:0,queueSize:0};
     const P=(S.brain&&S.brain.policy)||{};
-    const affMap={};
-    ((nn&&nn.ranked)||[]).forEach(r=>{affMap[r.section]=Math.round((r.score||0)*100)});
+    const ledgerCount=Array.isArray(S.brain&&S.brain.decisionLedger)?S.brain.decisionLedger.length:0;
 
-    body=nn?`<div class="sf-narrow" style="max-width:1040px">
+    body=nn?`<div class="sf-narrow" style="max-width:780px">
       <div class="c sq-card">
-        <div class="pillbar" style="margin-bottom:8px;flex-wrap:wrap;gap:8px">
-          <h2 style="margin:0">Neural &amp; Generation Matrix Training</h2>
-          <div class="sf-actions-tight">
-            <button class="b sm${nn.enabled?' pri':''}" style="margin:0" data-a="nntog">${nn.enabled?'Active ✓':'Paused'}</button>
-            <button class="b sm" style="margin:0" data-a="nnconsolidate">Consolidate Now</button>
-            <button class="b sm pri" style="margin:0" data-a="nnepoch">Run 25-Step Epoch</button>
+        <div class="pillbar" style="margin-bottom:12px;flex-wrap:wrap;gap:8px">
+          <div style="display:flex;align-items:center;gap:8px">
+            <h2 style="margin:0">Training</h2>
+            <span class="badge ${rt.active?'ok':'warn'}">${esc(rt.label)}</span>
           </div>
+          <button class="b sm" style="margin:0" data-a="dljsonl">Export JSONL</button>
         </div>
         <div class="mgrid m4">
-          <div class="mbox"><b style="font-size:15px">v${nn.modelVer||0} (${nn.totalNeurons||88}n)</b><span>${esc(topo)}</span></div>
-          <div class="mbox"><b style="font-size:15px">${Math.round((nn.expectedRecall||0)*100)}% · ${nn.expectedLatencySec||6}s</b><span>Recall / Latency</span></div>
-          <div class="mbox"><b style="font-size:15px">${nn.lossEma} · Δ${tm.forgettingGap||0}</b><span>Loss / Forgetting</span></div>
-          <div class="mbox"><b style="font-size:15px">${tm.replaySize||0}/96</b><span>Replay · ${esc(wl?wl.label:'Std')}</span></div>
-        </div>
-        <div class="m" style="font-size:12px;margin-top:8px;display:flex;flex-wrap:wrap;gap:10px">
-          <span>Samples: <b>${nn.steps}</b></span>
-          <span>Grad Norm: <b>${tm.gradNorm||0}</b></span>
-          <span>Loss Δ: <b>${tm.lossDelta||0}</b></span>
-          <span>Replay: <b>${Math.round((tm.replayRatio||0)*100)}%</b></span>
-          <span>Calib Err: <b>${tm.calibError||0}</b></span>
-          <span>Drift: <b>${tm.driftScore||0}</b></span>
-          <span>Rollbacks: <b>${tm.rollbacks||0}</b></span>
-          <span>Stale Drops: <b>${tm.staleDrops||0}</b></span>
-          <span>Queue: <b>${tm.queueSize||0}</b></span>
+          <div class="mbox"><b style="font-size:15px">v${nn.modelVer||0}</b><span>Model · ${nn.steps} events</span></div>
+          <div class="mbox"><b style="font-size:15px">${Math.round((nn.expectedRecall||0)*100)}% · ${Number(nn.expectedLatencySec||6).toFixed(1)}s</b><span>Recall · Pace</span></div>
+          <div class="mbox"><b style="font-size:15px">${Number(nn.lossEma||0).toFixed(2)} · Δ${Number(tm.forgettingGap||0).toFixed(3)}</b><span>Loss · Drift</span></div>
+          <div class="mbox"><b style="font-size:15px">${tm.replaySize||0}/96</b><span>Replay · ${esc(wl?wl.label:'Auto')}</span></div>
         </div>
         <div style="margin-top:12px">
-          <div class="m" style="font-size:12px"><b>L0 · Section Neurons</b> (8×4 = 32) · ${(la.l0||0).toFixed(2)}</div>
-          <div class="bar" style="margin:3px 0 7px"><i style="width:${Math.min(100,aPct(la.l0))}%"></i></div>
-          <div class="m" style="font-size:12px"><b>L1 · Feature Cortex</b> (24 tanh) · ${(la.l1||0).toFixed(2)}</div>
-          <div class="bar" style="margin:3px 0 7px"><i style="width:${Math.min(100,aPct(la.l1))}%"></i></div>
-          <div class="m" style="font-size:12px"><b>L2 · Cross-Section Synthesis</b> (16 LeakyReLU) · ${(la.l2||0).toFixed(2)}</div>
-          <div class="bar" style="margin:3px 0 7px"><i style="width:${Math.min(100,aPct(la.l2))}%"></i></div>
-          <div class="m" style="font-size:12px"><b>L3 · Generation Matrix Gate</b> (6 channels) · ${(la.l3||0).toFixed(2)}</div>
-          <div class="bar" style="margin:3px 0 7px"><i style="width:${Math.min(100,aPct(la.l3))}%"></i></div>
-          <div class="m" style="font-size:12px"><b>L4 · 3 Task Heads</b> (8 softmax · Recall · Latency · Top: ${esc(nn.topLabel)}) · ${(la.l4||0).toFixed(2)}</div>
-          <div class="bar" style="margin:3px 0 0"><i style="width:${Math.min(100,aPct((nn.ranked&&nn.ranked[0]&&nn.ranked[0].score)||0))}%"></i></div>
+          <div class="row" style="padding:7px 0"><div class="row-body"><b>Focus &amp; Rhythm</b><div class="m">Top: ${esc(nn.topLabel)} · Peak: ${esc(nn.peakWindow)} · Focus: ${nn.recommendedFocusMin}m · Spacing: ${Number(P.spacingMod??1.0).toFixed(2)}x</div></div></div>
+          <div class="row" style="padding:7px 0"><div class="row-body"><b>Background Card Synthesis</b><div class="m">${gm?gm.samples||0:0} cards observed · Cloze ${Math.round(((gm&&gm.clozeRatio)||0.25)*100)}% · Avg ${Math.round((gm&&gm.avgFrontWords)||11)}w / ${Math.round((gm&&gm.avgBackWords)||14)}w</div></div></div>
+          <div class="row" style="padding:7px 0"><div class="row-body"><b>Decision &amp; Search Ledger</b><div class="m">${ledgerCount} logged runs · Calib Err ${Number(tm.calibError||0).toFixed(3)} · Rollbacks ${tm.rollbacks||0}</div></div></div>
         </div>
       </div>
-
-      <div class="c sq-card">
-        <div class="pillbar" style="margin-bottom:8px">
-          <h2 style="margin:0">Section Neurons (8 × 4 = 32)</h2>
-          <span class="m">Peak: ${esc(nn.peakWindow)} · Focus: ${nn.recommendedFocusMin}m</span>
-        </div>
-        <div class="grid-2 sf-gap-8">
-          ${secs.map(sec=>{
-            const vals=(nn.sectionActivations&&nn.sectionActivations[sec])||[0,0,0,0];
-            const names=secNeurons[sec]||['N1','N2','N3','N4'];
-            const gain=(nn.sectionGains&&nn.sectionGains[sec])||1.0;
-            return `<div class="sq-tile">
-              <div class="pillbar" style="margin-bottom:6px">
-                <div><b>${esc(secLabels[sec]||sec)}</b> <span class="m">· ${affMap[sec]||0}%</span></div>
-                <div class="sf-actions-tight">
-                  <input type="number" step="0.1" min="0.2" max="2.5" data-nngain="${esc(sec)}" value="${gain}" aria-label="${esc(sec)} gain" style="width:66px;min-height:28px;padding:3px 6px;margin:0;font-size:12px">
-                  <button class="b sm" style="margin:0;min-height:28px;padding:2px 8px;font-size:12px" data-a="nntrainsec" data-sec="${esc(sec)}">+ Reinforce</button>
-                </div>
-              </div>
-              ${vals.map((v,i)=>`<div style="margin-bottom:4px">
-                <div class="m" style="font-size:11px;display:flex;justify-content:space-between"><span>${esc(names[i])}</span><span>${Math.round(v*100)}%</span></div>
-                <div class="bar" style="margin:2px 0 0;height:5px"><i style="width:${Math.min(100,Math.max(0,Math.round(v*100)))}%"></i></div>
-              </div>`).join('')}
-            </div>`;
-          }).join('')}
-        </div>
-      </div>
-
-      <div class="grid-2 sf-gap-8">
-        <div class="c sq-card">
-          <div class="pillbar" style="margin-bottom:8px">
-            <h2 style="margin:0">Generation Matrix (L3 Gate)</h2>
-            <span class="m">${gm?gm.samples||0:0} samples</span>
-          </div>
-          ${gmCh.map(ch=>{
-            const base=gm&&gm.angleWeights&&gm.angleWeights[ch]!=null?gm.angleWeights[ch]:1.0;
-            const bn=nn.genBottleneck&&nn.genBottleneck[ch];
-            const eff=bn?(base*bn.multiplier).toFixed(2):base.toFixed(2);
-            return `<div style="margin-bottom:8px">
-              <div class="m" style="font-size:12px;display:flex;justify-content:space-between"><b>${esc(gmLabels[ch]||ch)}</b><span>Base ${Number(base).toFixed(2)} → Eff ${eff}</span></div>
-              <input type="number" step="0.05" min="0.4" max="2.0" id="gm_${esc(ch)}" value="${Number(base).toFixed(2)}" style="margin:3px 0 0;min-height:32px">
-            </div>`;
-          }).join('')}
-          <div class="grid-2 sf-gap-6" style="margin-top:8px">
-            <label class="m"><b>Cloze Ratio (%)</b><input id="gmCloze" type="number" min="5" max="85" value="${Math.round(((gm&&gm.clozeRatio)||0.25)*100)}"></label>
-            <label class="m"><b>Alignment</b><select id="gmAlign"><option value="center"${(!gm||gm.preferredAlign!=='left')?' selected':''}>Center</option><option value="left"${(gm&&gm.preferredAlign==='left')?' selected':''}>Left</option></select></label>
-            <label class="m"><b>Target Front Words</b><input id="gmFrontW" type="number" min="3" max="40" value="${(gm&&gm.avgFrontWords)||11}"></label>
-            <label class="m"><b>Target Back Words</b><input id="gmBackW" type="number" min="3" max="50" value="${(gm&&gm.avgBackWords)||14}"></label>
-          </div>
-          <div class="sf-actions" style="margin-top:8px">
-            <button class="b pri sm" data-a="gmsave">Save Matrix</button>
-            <button class="b sm" data-a="gmreset">Reset Matrix</button>
-          </div>
-        </div>
-
-        <div class="c sq-card">
-          <h2>Anti-Forgetting &amp; Hyperparameters</h2>
-          <div class="grid-2 sf-gap-6">
-            <label class="m"><b>Learning Rate</b><input id="nnLr" type="number" step="0.002" min="0.002" max="0.12" value="${hy.lr}"></label>
-            <label class="m"><b>L2 Decay</b><input id="nnL2" type="number" step="0.0001" min="0" max="0.01" value="${hy.l2}"></label>
-            <label class="m"><b>Adam Beta1</b><input id="nnMom" type="number" step="0.05" min="0" max="0.95" value="${hy.momentum}"></label>
-            <label class="m"><b>Matrix Coupling</b><input id="nnCouple" type="number" step="0.05" min="0" max="1" value="${hy.genCoupling}"></label>
-            <label class="m"><b>EWC Anchor λ</b><input id="nnEwc" type="number" step="0.05" min="0" max="5" value="${hy.ewcLambda}"></label>
-            <label class="m"><b>Max Grad Norm</b><input id="nnClip" type="number" step="0.1" min="0.1" max="5" value="${hy.maxGradNorm}"></label>
-            <label class="m"><b>Replay Ratio</b><input id="nnReplay" type="number" step="0.05" min="0" max="0.9" value="${hy.replayRatio}"></label>
-            <label class="m"><b>Max Forget Gap</b><input id="nnForget" type="number" step="0.01" min="0.01" max="0.5" value="${hy.maxForgettingGap}"></label>
-          </div>
-          <label class="m" style="display:flex;align-items:center;gap:8px;margin:8px 0;cursor:pointer">
-            <input type="checkbox" id="nnAuto"${hy.autoTrain!==false?' checked':''}>
-            <span>Auto-train in background</span>
-          </label>
-          <div style="margin-top:8px">
-            <label class="m"><b>Verbal ↔ Visual (${pPct(nn.persona.visualVsVerbal)}%)</b><input id="nnPVis" type="range" min="-1" max="1" step="0.05" value="${nn.persona.visualVsVerbal}"></label>
-            <label class="m"><b>Sprint ↔ Deep (${pPct(nn.persona.deepVsSprint)}%)</b><input id="nnPDeep" type="range" min="-1" max="1" step="0.05" value="${nn.persona.deepVsSprint}"></label>
-            <label class="m"><b>Reflective ↔ Active (${pPct(nn.persona.activeVsReflective)}%)</b><input id="nnPAct" type="range" min="-1" max="1" step="0.05" value="${nn.persona.activeVsReflective}"></label>
-            <label class="m"><b>Challenge Appetite (${pPct(nn.persona.challengeAppetite)}%)</b><input id="nnPChal" type="range" min="-1" max="1" step="0.05" value="${nn.persona.challengeAppetite}"></label>
-          </div>
-          <div class="sf-actions" style="margin-top:10px">
-            <button class="b pri sm" data-a="nnsavecfg">Save Training Config</button>
-          </div>
-          ${wl?`<div class="m" style="font-size:12px;margin-top:10px">Workload: ${wl.cores} cores · Budget ${wl.frameBudgetMs}ms · Flush ${wl.busFlushMs}ms (${wl.busCoalesceScale||1}x) · Worker ${wl.heavyWorkerRuns} · Cache ${wl.cacheHitPct}%</div>`:''}
-        </div>
-      </div>
-
-      <div class="c sq-card">
-        <div class="pillbar" style="margin-bottom:8px;flex-wrap:wrap;gap:8px">
-          <h2 style="margin:0">Bounded Self-Upgrade &amp; App Wiring</h2>
-          <div class="sf-actions-tight">
-            <button class="b sm${hy.autoUpgrade!==false?' pri':''}" style="margin:0" data-a="nnautotog">${hy.autoUpgrade!==false?'Auto-Upgrade ✓':'Manual'}</button>
-            <button class="b sm pri" style="margin:0" data-a="nnupgrade">Run Upgrade Check</button>
-            <button class="b sm" style="margin:0" data-a="nnrollback"${nn.canRollbackUpgrade?'':' disabled'}>Rollback Last</button>
-          </div>
-        </div>
-        <div class="mgrid m4">
-          <div class="mbox"><b style="font-size:15px">${P.spacingMod??1.0}x</b><span>Spacing (0.78–1.32)</span></div>
-          <div class="mbox"><b style="font-size:15px">${P.defaultFocusMin??25}m</b><span>Focus (15–55m)</span></div>
-          <div class="mbox"><b style="font-size:15px">${P.dailyProblemGoal??3}/d</b><span>Problems (2–10)</span></div>
-          <div class="mbox"><b style="font-size:15px">${P.eyeSpeed??1.0}x</b><span>Eye Speed (0.7–1.8)</span></div>
-        </div>
-        ${(nn.upgradeLog||[]).length?`<div style="margin-top:10px">${nn.upgradeLog.map(u=>`<div class="row" style="padding:4px 0"><div class="row-body" style="font-size:12px"><b>v${u.ver}</b> · ${esc((u.changes||[]).join(', '))}</div></div>`).join('')}</div>`:`<div class="m" style="margin-top:8px;font-size:12px">No wiring upgrades applied yet.</div>`}
-      </div>
-    </div>`:'<div class="c m">Neural training engine unavailable.</div>';
+    </div>`:'<div class="c m">Training engine unavailable.</div>';
   }else{
     body=`<div class="grid-2">
       <div class="c">
@@ -3258,4 +3163,4 @@ function renderSettings(v){
 }
 ===== END js/06b-views-plan-settings.js =====
 
-===== END OF CHUNK 2/6 (COMPLETE FILES ONLY | FILES=7) =====
+===== END OF CHUNK 2/7 (COMPLETE FILES ONLY | FILES=7) =====

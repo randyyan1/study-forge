@@ -1,14 +1,14 @@
-# Study Forge Code Bundle — Chunk 4/6 (COMPLETE FILES ONLY)
+# Study Forge Code Bundle — Chunk 4/7 (COMPLETE FILES ONLY)
 # Files in chunk: 7 | Total manifest files: 70
-#   - js/08b-sync-boot.js (26884B)
+#   - js/08b-sync-boot.js (27780B)
 #   - js/09-palette-shortcuts.js (17865B)
 #   - js/10a-problems-catalog.js (53454B)
 #   - js/10b-problems-engine.js (46451B)
-#   - js/11-research-engine.js (11580B)
+#   - js/11-research-engine.js (24069B)
 #   - js/12-cross-link-router.js (7944B)
-#   - js/13-worker-sim.js (36810B)
+#   - js/13-worker-sim.js (37068B)
 
-===== BEGIN js/08b-sync-boot.js (26884B, sha256:74d006aa19d4) =====
+===== BEGIN js/08b-sync-boot.js (27780B, sha256:f4de20821af8) =====
 // ==================== HUB HELPERS, CLOUD SYNC, DESKTOP BACKUP & BOOT ====================
 (()=>{
 const h=()=>S.hub=Object.assign({roll:4,wotd:{},st:{},defs:{},pass:{},last:''},S.hub||{});
@@ -198,6 +198,14 @@ function merge(a,b){
   }
   m.brain.proposals=U(m.brain.proposals,o.brain&&o.brain.proposals);
   m.brain.appliedEvo=U(m.brain.appliedEvo,o.brain&&o.brain.appliedEvo);
+  m.brain.decisionLedger=U(m.brain.decisionLedger,o.brain&&o.brain.decisionLedger).slice(-500);
+  if(o.brain&&o.brain.searchPriors&&m.brain.searchPriors){
+    Object.keys(o.brain.searchPriors).forEach(sk=>{
+      if(Number.isFinite(+o.brain.searchPriors[sk])){
+        m.brain.searchPriors[sk]=Math.round((((+m.brain.searchPriors[sk]||1)+(+o.brain.searchPriors[sk]||1))/2)*100)/100;
+      }
+    });
+  }
   const np=m.problems||{}, op=o.problems||{};
   m.problems=Object.assign({activeTrack:'math',activeUnit:'all',intertwine:false,tracks:{},daily:{},customQueue:[],seenIds:[],hist:[]},op,np);
   m.problems.daily=MMax(np.daily,op.daily);
@@ -235,6 +243,16 @@ function merge(a,b){
   m.hub.defs=Object.assign({},oh.defs,nh.defs);
   m.hub.pass=Object.assign({},oh.pass,nh.pass);
   m.hub.matrixGoals=U(nh.matrixGoals,oh.matrixGoals);
+  if(nh.matrixCriteria&&oh.matrixCriteria&&oh.matrixCriteria.empirical){
+    m.hub.matrixCriteria=Object.assign({},oh.matrixCriteria,nh.matrixCriteria);
+    const me=Object.assign({},nh.matrixCriteria.empirical||{});
+    ['impact','urgency','effort','risk'].forEach(ck=>{
+      if(Number.isFinite(+oh.matrixCriteria.empirical[ck])){
+        me[ck]=Math.round((((+me[ck]||0.25)+(+oh.matrixCriteria.empirical[ck]||0.25))/2)*1000)/1000;
+      }
+    });
+    m.hub.matrixCriteria.empirical=me;
+  }
   m.hub.wotd=Object.assign({},oh.wotd);
   Object.entries(nh.wotd||{}).forEach(([dk,v])=>{const prev=m.hub.wotd[dk];m.hub.wotd[dk]=Object.assign({},prev,v,{fav:(prev&&prev.fav)||(v&&v.fav)?1:0})});
   const mst=Object.assign({},oh.st||{});
@@ -2951,7 +2969,7 @@ ${tk === 'code'
 })();
 ===== END js/10b-problems-engine.js =====
 
-===== BEGIN js/11-research-engine.js (11580B, sha256:73eca252eaa4) =====
+===== BEGIN js/11-research-engine.js (24069B, sha256:690744cc55b3) =====
 // ==================== BACKGROUND RESEARCH & SEARCH ENGINE ====================
 // Separate from SFBrain (decision/multimodal engine). Uses deep-research-pro-preview
 // with web search grounding for Finance market research, Daily Passages, and Literature.
@@ -3163,6 +3181,259 @@ Return ONLY a JSON array: [{"type":"Research Paper","title":"","author":"","sour
     });
   }
 
+  let _extReranker = null;
+  function registerReranker(fn) {
+    _extReranker = typeof fn === 'function' ? fn : null;
+  }
+
+  function ageLabelFromTs(ts) {
+    const t = Number(ts) || 0;
+    if (!t) return { ageMs: 0, ageLabel: 'Local', isStale: false };
+    const ageMs = Math.max(0, Date.now() - t);
+    const hrs = ageMs / 36e5;
+    if (hrs < 6) return { ageMs, ageLabel: 'Fresh', isStale: false };
+    if (hrs <= 24) return { ageMs, ageLabel: `${Math.round(hrs)}h`, isStale: false };
+    return { ageMs, ageLabel: `Stale ${Math.floor(hrs / 24)}d`, isStale: true };
+  }
+
+  function expandDecisionQuery(rawQuery, ctx = {}) {
+    const clean = String(rawQuery || '').trim();
+    const qLow = clean.toLowerCase();
+    const failureTagsUsed = (typeof window !== 'undefined' && window.SFBehavior && SFBehavior.getActiveFailureTags)
+      ? SFBehavior.getActiveFailureTags(ctx.topic || '')
+      : [];
+    const priors = (typeof S !== 'undefined' && S && S.brain && S.brain.searchPriors) || {};
+    let intentTag = 'evidence_synthesis';
+    if (/fail|wrong|miss|trap|leech|error/.test(qLow) || failureTagsUsed.length) intentTag = 'error_remediation';
+    else if (/before|prereq|order|depend|block/.test(qLow)) intentTag = 'prerequisite_audit';
+    else if (/vs|compare|choose|tradeoff|risk|cost/.test(qLow)) intentTag = 'tradeoff_check';
+
+    const angles = [
+      { key: 'counterEvidence', label: 'counter-evidence', w: +priors.counterEvidence || 1.0 },
+      { key: 'failureModes', label: 'failure modes', w: +priors.failureModes || 1.0 },
+      { key: 'numericBounds', label: 'boundary thresholds', w: +priors.numericBounds || 1.0 },
+      { key: 'prerequisites', label: 'switching friction & prerequisites', w: +priors.prerequisites || 1.0 }
+    ].sort((a, b) => b.w - a.w).map(x => x.label);
+
+    const tagHint = failureTagsUsed.length ? ` (${failureTagsUsed.join(', ')})` : '';
+    const expandedQuery = `${clean} — check: ${angles.slice(0, 3).join('; ')}${tagHint}`.trim();
+    return { query: clean, expandedQuery, intentTag, tradeoffAngles: angles, failureTagsUsed };
+  }
+
+  function detectContradictions(hits) {
+    const POS_RE = /\b(increase|increases|elevate|elevates|rise|rises|activate|activates|improve|improves|higher|up)\b/i;
+    const NEG_RE = /\b(decrease|decreases|lower|lowers|drop|drops|inhibit|inhibits|reduce|reduces|worse|down|block|blocks)\b/i;
+    const NUM_RE = /(\d+(?:\.\d+)?)\s*(mmhg|mg|ml|%|min|hr|days|d|s|bpm|meq|mmol|g|kg)/gi;
+    const STOP = new Set(['the','and','for','with','from','that','this','what','when','how','why','does','are','not','into','more','less']);
+    const terms = s => [...new Set(String(s || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(w => w.length >= 4 && !STOP.has(w)))];
+
+    let conflictsCount = 0;
+    const conflictPairs = [];
+    for (let i = 0; i < Math.min(hits.length, 14); i++) {
+      const a = hits[i];
+      const ta = terms(a.title + ' ' + a.snippet);
+      const aPos = POS_RE.test(a.snippet), aNeg = NEG_RE.test(a.snippet);
+      const aNums = [...String(a.snippet || '').matchAll(NUM_RE)].map(m => ({ v: m[1], u: m[2].toLowerCase() }));
+
+      for (let j = i + 1; j < Math.min(hits.length, 14); j++) {
+        const b = hits[j];
+        const tb = terms(b.title + ' ' + b.snippet);
+        const shared = ta.filter(t => tb.includes(t));
+        if (shared.length < 1) continue;
+        const bPos = POS_RE.test(b.snippet), bNeg = NEG_RE.test(b.snippet);
+        let reason = '';
+        if ((aPos && !aNeg && bNeg && !bPos) || (aNeg && !aPos && bPos && !bNeg)) {
+          reason = `Polarity conflict on “${shared[0]}”`;
+        } else if (aNums.length) {
+          const bNums = [...String(b.snippet || '').matchAll(NUM_RE)].map(m => ({ v: m[1], u: m[2].toLowerCase() }));
+          const mismatch = aNums.find(x => bNums.some(y => y.u === x.u && y.v !== x.v));
+          if (mismatch) reason = `Threshold mismatch (${mismatch.u}) on “${shared[0]}”`;
+        }
+        if (reason) {
+          a.conflictFlag = true;
+          b.conflictFlag = true;
+          a.conflictDetail = reason;
+          b.conflictDetail = reason;
+          conflictsCount++;
+          conflictPairs.push({ reason, aTitle: a.title, bTitle: b.title, unit: shared[0] });
+          if (conflictPairs.length >= 6) return { conflictsCount, conflictPairs };
+        }
+      }
+    }
+    return { conflictsCount, conflictPairs };
+  }
+
+  function runDecisionSearch(rawQuery, ctx = {}) {
+    const expansion = expandDecisionQuery(rawQuery, ctx);
+    const qToks = expansion.query.toLowerCase().replace(/[^a-z0-9à-ÿ\s]/g, ' ').split(/\s+/).filter(w => w.length >= 3);
+    const rawCandidates = [];
+    const seenFp = new Set();
+
+    const pushHit = (item) => {
+      const title = String(item.title || 'Source').trim().slice(0, 96);
+      const snippet = String(item.snippet || '').trim().slice(0, 220);
+      const hay = `${title} ${snippet} ${item.topic || ''}`.toLowerCase();
+      let overlap = qToks.length ? qToks.filter(t => hay.includes(t)).length / qToks.length : 0.35;
+      if (!qToks.length && !item.alwaysInclude) return;
+      if (qToks.length && overlap === 0 && !item.alwaysInclude) return;
+
+      const fp = (typeof window !== 'undefined' && window.SFNoteEngine && SFNoteEngine.fingerprint)
+        ? SFNoteEngine.fingerprint(title, snippet, item.sourceType)
+        : `${item.sourceType}:${title.toLowerCase().slice(0, 32)}`;
+      const isDup = seenFp.has(fp);
+      seenFp.add(fp);
+
+      const age = ageLabelFromTs(item.ts);
+      const gapMatch = [];
+      if (expansion.failureTagsUsed.includes('inversion') && /\b(increase|decrease|inhibit|activate|vs|contrast|not|unless)\b/i.test(snippet)) gapMatch.push('inversion');
+      if (expansion.failureTagsUsed.includes('numeric_miss') && /\d/.test(snippet)) gapMatch.push('numeric_miss');
+      if (expansion.failureTagsUsed.includes('cloze_gap') && /\{\{c\d+::/.test(item.raw || '')) gapMatch.push('cloze_gap');
+      const weakBoost = item.isWeak ? 0.25 : 0;
+      let score = (overlap + gapMatch.length * 0.22 + weakBoost + (item.priorityBoost || 0)) * (isDup ? 0.35 : 1.0) * (age.isStale ? 0.85 : 1.0);
+
+      rawCandidates.push({
+        id: item.id || ('hit_' + Math.random().toString(36).slice(2, 8)),
+        title,
+        snippet,
+        sourceType: item.sourceType || 'Local',
+        ageLabel: age.ageLabel,
+        isStale: age.isStale,
+        gapMatch,
+        isDup,
+        polarity: item.polarity || 'pro',
+        conflictFlag: false,
+        conflictDetail: '',
+        url: item.url || '',
+        score: Math.round(score * 1000) / 1000
+      });
+    };
+
+    const st = typeof S !== 'undefined' && S ? S : {};
+    // 1. Cards (mark leeches as counter-evidence/risk items)
+    (st.cards || []).slice(-200).forEach(c => {
+      const isWeak = !!(c.leech || (c.lapses || 0) >= 2);
+      pushHit({
+        id: c.id,
+        title: String(c.front || '').replace(/\{\{c\d+::([^:}]+)(?:::[^}]+)?\}\}/gi, '$1'),
+        snippet: String(c.back || ''),
+        raw: c.front,
+        topic: `${c.course || ''} ${c.unit || ''}`,
+        sourceType: 'Card',
+        isWeak,
+        polarity: isWeak ? 'con' : 'pro',
+        ts: c.due || 0
+      });
+    });
+    // 2. Local notes & documents
+    (st.lib || []).slice(-100).forEach(d => {
+      const hl = Array.isArray(d.hl) ? d.hl.map(h => h.txt).join(' · ') : '';
+      pushHit({
+        id: d.id,
+        title: d.title || 'Note',
+        snippet: hl || `${d.course || 'Notes'} · ${d.unit || ''} (${d.n || 1}p)`,
+        topic: `${d.program || ''} ${d.course || ''} ${d.unit || ''}`,
+        sourceType: 'Note',
+        polarity: 'pro',
+        ts: d.ts || Date.now()
+      });
+    });
+    (st.docs || []).slice(-60).forEach(d => {
+      pushHit({ id: d.id, title: d.title || 'Quick Note', snippet: d.body || '', sourceType: 'Note', polarity: 'pro', ts: d.ts || Date.now() });
+    });
+    // 3. Problems Q&A & Saved Concepts
+    const probs = st.problems || {};
+    (probs.qaDb || []).slice(0, 80).forEach(qa => {
+      pushHit({
+        id: qa.id,
+        title: `${qa.track || 'Problems'}: ${qa.q || ''}`,
+        snippet: qa.a || '',
+        topic: `${qa.track || ''} ${qa.unit || ''}`,
+        sourceType: 'Problems',
+        isWeak: true,
+        polarity: 'con',
+        ts: qa.ts || Date.now()
+      });
+    });
+    (probs.savedConcepts || []).slice(0, 60).forEach(sc => {
+      pushHit({
+        id: sc.id,
+        title: `${sc.label || 'Concept'}: ${sc.unit || ''}`,
+        snippet: sc.prompt + ' — ' + (sc.keyAns || sc.sol || ''),
+        topic: `${sc.label || ''} ${sc.unit || ''}`,
+        sourceType: 'Problems',
+        polarity: 'pro',
+        ts: sc.ts || Date.now()
+      });
+    });
+    // 4. Research cache & public literature
+    const rc = (st.brain && st.brain.researchCache) || {};
+    Object.entries(rc).forEach(([k, v]) => {
+      if (!v) return;
+      pushHit({ title: `Cached Research: ${k}`, snippet: String(v.query || k), sourceType: 'Cache', ts: v.ts || 0, polarity: 'pro' });
+    });
+    PUBLIC_FINANCE_PAPERS.forEach(p => {
+      pushHit({ title: p.title, snippet: p.why, sourceType: 'Literature', url: p.url, polarity: 'pro', ts: Date.now() });
+    });
+    if (typeof window !== 'undefined' && window.SFContentBank && Array.isArray(SFContentBank.LITERATURE)) {
+      SFContentBank.LITERATURE.forEach(l => {
+        pushHit({ title: l.title, snippet: l.why, topic: l.field, sourceType: 'Literature', url: l.url, polarity: 'pro', ts: Date.now() });
+      });
+    }
+
+    // Optional external/distilled reranker hook
+    if (_extReranker && !(st.sec && (st.sec.lockdown || st.sec.fullFreeze))) {
+      try {
+        const rr = _extReranker(expansion.query, rawCandidates);
+        if (Array.isArray(rr) && rr.length) {
+          rr.forEach(item => {
+            const h = rawCandidates.find(c => c.id === item.id);
+            if (h && Number.isFinite(Number(item.score))) h.score = Math.round((h.score * 0.6 + Number(item.score) * 0.4) * 1000) / 1000;
+          });
+          if (typeof window !== 'undefined' && window.SFNeuralNet && SFNeuralNet.consumeExternalInference) {
+            SFNeuralNet.consumeExternalInference({ modelTag: 'search-reranker' });
+          }
+        }
+      } catch (err) {
+        if (typeof window !== 'undefined' && window.sfLogBgError) window.sfLogBgError('reranker', err);
+      }
+    }
+
+    rawCandidates.sort((a, b) => b.score - a.score);
+    const hits = rawCandidates.slice(0, 12);
+    const { conflictsCount, conflictPairs } = detectContradictions(hits);
+
+    const pros = hits.filter(h => h.polarity === 'pro' && !h.conflictFlag).slice(0, 4);
+    const cons = hits.filter(h => h.polarity === 'con' || h.conflictFlag).slice(0, 4);
+    const unknowns = [];
+    conflictPairs.forEach(cp => {
+      unknowns.push({ title: cp.reason, snippet: `Compare “${cp.aTitle.slice(0, 42)}” vs “${cp.bTitle.slice(0, 42)}”`, sourceType: 'Conflict', ageLabel: 'Verify', conflictFlag: true });
+    });
+    const staleCount = hits.filter(h => h.isStale).length;
+    if (staleCount > 0) {
+      unknowns.push({ title: `${staleCount} stale cached source${staleCount === 1 ? '' : 's'}`, snippet: 'Re-verify thresholds older than 24h before committing.', sourceType: 'Cache', ageLabel: 'Stale >24h' });
+    }
+    if (pros.length < 2) {
+      unknowns.push({ title: 'Limited supporting evidence', snippet: `Missing direct notes/cards covering “${expansion.query}”.`, sourceType: 'Gap', ageLabel: 'Missing' });
+    }
+    if (!cons.length) {
+      unknowns.push({ title: 'No counter-evidence found yet', snippet: `Check angle: ${expansion.tradeoffAngles[0] || 'failure modes'}.`, sourceType: 'Check', ageLabel: 'Audit' });
+    }
+
+    const srcDiversity = new Set(hits.map(h => h.sourceType)).size;
+    const evidenceCoverage = Math.round(Math.max(0, Math.min(1, (Math.min(4, hits.length) * 0.16 + Math.min(3, srcDiversity) * 0.12) - (staleCount > 0 ? 0.08 : 0))) * 100) / 100;
+    const search_context = {
+      query: expansion.query,
+      intentTag: expansion.intentTag,
+      failureTagsUsed: expansion.failureTagsUsed,
+      evidenceCoverage,
+      conflictsCount
+    };
+    if (typeof window !== 'undefined' && window.SFBehavior && SFBehavior.recordSearchRun) {
+      SFBehavior.recordSearchRun(search_context, ctx.optionId || '');
+    }
+    return { expansion, hits, pros, cons, unknowns, evidenceCoverage, conflictsCount, search_context };
+  }
+
   return {
     RESEARCH_MODELS,
     PUBLIC_FINANCE_PAPERS,
@@ -3172,6 +3443,9 @@ Return ONLY a JSON array: [{"type":"Research Paper","title":"","author":"","sour
     researchPapers,
     getRecommendations,
     refreshRecommendationsBg,
+    expandDecisionQuery,
+    runDecisionSearch,
+    registerReranker,
     isBusy: () => busy || _bgFinBusy,
     getStatus: () => lastStatus
   };
@@ -3396,70 +3670,30 @@ window.SFLink = (() => {
 })();
 ===== END js/12-cross-link-router.js =====
 
-===== BEGIN js/13-worker-sim.js (36810B, sha256:a574695f024f) =====
-// ==================== INLINE WEB WORKER + 10-YEAR (3,650-DAY) LONGITUDINAL SIMULATOR ====================
-// Offloads background text/CSV stats off the main thread when available, with clean synchronous fallback.
+===== BEGIN js/13-worker-sim.js (37068B, sha256:62f0d903d6e4) =====
+// ==================== CONSOLIDATED WORKER FACADE + 10-YEAR (3,650-DAY) LONGITUDINAL SIMULATOR ====================
+// Delegates heavy background text/latency stats to the single shared SFWorkload Blob Worker.
 window.SFWorker = (() => {
-  const WORKER_SRC = `
-    self.onmessage = function(e) {
-      const msg = e.data || {};
-      if (msg.type === 'textStats') {
-        const txt = String(msg.text || '');
-        const words = txt.trim() ? txt.trim().split(/\\s+/).length : 0;
-        const sentences = (txt.match(/[.!?]+/g) || []).length;
-        const uniq = new Set((txt.toLowerCase().match(/[a-zà-ÿ]{3,}/g) || [])).size;
-        self.postMessage({ id: msg.id, result: { words, sentences, uniq, chars: txt.length } });
-      } else if (msg.type === 'cardLatencyStats') {
-        const secs = Array.isArray(msg.secs) ? msg.secs.filter(x => Number.isFinite(x) && x > 0) : [];
-        const avg = secs.length ? secs.reduce((a, b) => a + b, 0) / secs.length : 0;
-        const slow = secs.filter(x => x >= 12).length;
-        self.postMessage({ id: msg.id, result: { count: secs.length, avg, slow } });
-      }
-    };
-  `;
-  let worker = null;
-  let seq = 1;
-  const pending = new Map();
-
-  function getWorker() {
-    if (worker) return worker;
-    if (typeof Worker !== 'function' || typeof Blob !== 'function' || !URL.createObjectURL) return null;
-    try {
-      const url = URL.createObjectURL(new Blob([WORKER_SRC], { type: 'application/javascript' }));
-      worker = new Worker(url);
-      worker.onmessage = ev => {
-        const { id, result } = ev.data || {};
-        const cb = pending.get(id);
-        if (cb) { pending.delete(id); cb(result); }
-      };
-      worker.onerror = () => { worker = null; };
-    } catch (_) {
-      worker = null;
+  function syncFallback(type, payload) {
+    if (type === 'textStats') {
+      const txt = String((payload && payload.text) || '');
+      const words = txt.trim() ? txt.trim().split(/\s+/).length : 0;
+      const sentences = (txt.match(/[.!?]+/g) || []).length;
+      const uniq = new Set((txt.toLowerCase().match(/[a-zà-ÿ]{3,}/g) || [])).size;
+      return { words, sentences, uniq, chars: txt.length };
     }
-    return worker;
+    const secs = Array.isArray(payload && payload.secs) ? payload.secs.filter(x => Number.isFinite(x) && x > 0) : [];
+    return { count: secs.length, avg: secs.length ? secs.reduce((a, b) => a + b, 0) / secs.length : 0, slow: secs.filter(x => x >= 12).length };
   }
 
   function run(type, payload) {
-    return new Promise(resolve => {
-      const w = getWorker();
-      if (w) {
-        const id = seq++;
-        pending.set(id, resolve);
-        w.postMessage(Object.assign({ id, type }, payload));
-        return;
-      }
-      // Synchronous fallback when Workers are restricted
-      if (type === 'textStats') {
-        const txt = String((payload && payload.text) || '');
-        const words = txt.trim() ? txt.trim().split(/\s+/).length : 0;
-        const sentences = (txt.match(/[.!?]+/g) || []).length;
-        const uniq = new Set((txt.toLowerCase().match(/[a-zà-ÿ]{3,}/g) || [])).size;
-        resolve({ words, sentences, uniq, chars: txt.length });
-      } else {
-        const secs = Array.isArray(payload && payload.secs) ? payload.secs.filter(x => Number.isFinite(x) && x > 0) : [];
-        resolve({ count: secs.length, avg: secs.length ? secs.reduce((a, b) => a + b, 0) / secs.length : 0, slow: secs.filter(x => x >= 12).length });
-      }
-    });
+    if (typeof window !== 'undefined' && window.SFWorkload && typeof SFWorkload.runWorker === 'function') {
+      return SFWorkload.runWorker(type, payload || {}).catch(err => {
+        if (window.sfLogBgError) sfLogBgError('worker', err);
+        return syncFallback(type, payload);
+      });
+    }
+    return Promise.resolve(syncFallback(type, payload));
   }
 
   return { run };
@@ -3943,6 +4177,30 @@ window.SFSimulator = (() => {
         bhDetail = `12-dim vec, NN permanent (v${vAfter}), angle-fp distinct=${fp1 !== fp2}`;
       }
       window._lastSimBh = { bhOk, bhDetail };
+      // Exercise calibrated Decision Matrix, Decision Search synthesis, closed-loop ledger & JSONL export
+      let dmOk = false, dmDetail = 'Unavailable';
+      if (window.SFBrain && SFBrain.getMatrix && window.SFResearch && SFResearch.runDecisionSearch && window.SFBehavior && SFBehavior.exportTrainingJSONL) {
+        const mat = SFBrain.getMatrix();
+        const syn = SFResearch.runDecisionSearch('preload cardiac output', { optionId: 'sim-opt-1', topic: 'Cardio' });
+        SFBrain.attachSearchEvidence('sim-opt-1', syn);
+        SFBehavior.recordDecisionRun({
+          optionId: 'sim-opt-1',
+          criteriaWeights: mat.criteria ? mat.criteria.blended : null,
+          estEffortMin: 15,
+          confidence: 'Med',
+          blockers: [],
+          predictedScore: 0.72,
+          section: 'study',
+          topic: 'Cardio',
+          searchCtx: syn.search_context
+        });
+        const resolved = SFBehavior.resolveActiveDecisionOutcome({ actualSecSpent: 12, recallOrPass: true, postMortemTag: 'confirmed' });
+        const exp = SFBehavior.exportTrainingJSONL();
+        const firstLine = exp.jsonl ? JSON.parse(exp.jsonl.split('\n')[0]) : null;
+        dmOk = !!(mat.criteria && mat.criteria.blended && syn.pros && syn.cons && syn.unknowns && resolved && resolved.outcome_delta && exp.count >= 1 && firstLine && typeof firstLine === 'object');
+        dmDetail = `${exp.count} JSONL rows, ev=${Math.round((syn.evidenceCoverage || 0) * 100)}%, conflicts=${syn.conflictsCount}`;
+      }
+      window._lastSimDm = { dmOk, dmDetail };
       if (window.SFWorkload && SFWorkload.stats && window.SFBrain && SFBrain.computeSignals) {
         const beforeHits = SFWorkload.stats().cacheHits || 0;
         SFBrain.computeSignals();
@@ -4021,6 +4279,7 @@ window.SFSimulator = (() => {
       { name: 'Compact localStorage quota (< 5 MB at 10.5k cards)', pass: compactBytes > 0 && compactBytes < 2.5 * 1024 * 1024, detail: `${(compactBytes / 1024).toFixed(1)} KB (${quotaPct}% of 5 MB)` },
       { name: 'Personal Neural Network & Workload Optimizer', pass: !!(window._lastSimNnWl && window._lastSimNnWl.nnOk && window._lastSimNnWl.wlOk), detail: window._lastSimNnWl ? `${window._lastSimNnWl.nnDetail}; cacheHits+${window._lastSimNnWl.wlHitsGain} (${window._lastSimNnWl.wlTier})` : 'Not run' },
       { name: 'SFBehavior, Permanent NN & Dedup Fingerprints', pass: !!(window._lastSimBh && window._lastSimBh.bhOk), detail: window._lastSimBh ? window._lastSimBh.bhDetail : 'Not run' },
+      { name: 'Decision Matrix, Search Synthesis & JSONL Loop', pass: !!(window._lastSimDm && window._lastSimDm.dmOk), detail: window._lastSimDm ? window._lastSimDm.dmDetail : 'Not run' },
       { name: 'Live state restored cleanly', pass: restoredCleanly, detail: restoredCleanly ? '0 residual mutations' : 'Mismatch detected' }
     ];
     const checksPassed = checks.filter(c => c.pass).length;
@@ -4076,4 +4335,4 @@ window.SFSimulator = (() => {
 })();
 ===== END js/13-worker-sim.js =====
 
-===== END OF CHUNK 4/6 (COMPLETE FILES ONLY | FILES=7) =====
+===== END OF CHUNK 4/7 (COMPLETE FILES ONLY | FILES=7) =====
