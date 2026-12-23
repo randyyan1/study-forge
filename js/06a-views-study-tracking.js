@@ -364,7 +364,7 @@ function renderStudy(v){
     <div class="study-review-fs-top">
       <div class="sf-actions-tight">
         <b>${esc(title)}</b>
-        ${focused?'':`<span class="m" title="Again re-queues a card, so the remaining count stays until you pass it.">${d.length} remaining${reviewSessionTotal?` · ${reviewAnsweredCount}/${reviewSessionTotal} answered`:''}</span>`}
+        ${focused?'':`<span class="m" title="Left counts down through this session. Again keeps the card for another try.">${(()=>{const left=reviewSessionTotal?Math.max(0,reviewSessionTotal-reviewAnsweredCount):d.length;const retry=reviewSessionTotal?Math.max(0,d.length-left):0;return `${left} left${retry?` · ${retry} to retry`:''}${reviewSessionTotal?` · ${Math.min(reviewAnsweredCount,reviewSessionTotal)}/${reviewSessionTotal}`:''}`})()}</span>`}
       </div>
       <div class="sf-actions-tight">
         ${curCard&&!cardEditOpen?`<button class="b sm" style="margin:0" data-a="cedit">${esc(tr('editCard'))}</button>`:''}

@@ -447,6 +447,16 @@ test('check answer grades the saved answer, not the question wording', () => {
   assert.ok(miss.inversions.length || miss.pct < 82);
 });
 
+test('review queue matches ids even when the type differs and Again returns the card', () => {
+  const stepSrc = extractFunction('js/02-navigation-state.js', 'stepReviewQueue');
+  const ctx = makeBrowserCtx({ reviewQueue: [11, 12] });
+  vm.runInContext(stepSrc, ctx);
+  ctx.stepReviewQueue('11', 2);
+  assert.deepEqual(ctx.reviewQueue, [12]);
+  ctx.stepReviewQueue(12, 0);
+  assert.deepEqual(ctx.reviewQueue, [12]);
+});
+
 test('program transcript parser preserves transcript GPA and excludes ungraded or pass courses', () => {
   const ctx = makeBrowserCtx();
   vm.runInContext(fs.readFileSync(path.join(root, 'js/24-program-reference.js'), 'utf8'), ctx);

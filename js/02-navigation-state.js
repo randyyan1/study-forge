@@ -408,10 +408,10 @@ function buildDriveLibraryPlan(){
   return {items,folders:[...folderSet].sort((a,b)=>a.localeCompare(b))};
 }
 function stepReviewQueue(cardId,q){
-  if(!Array.isArray(reviewQueue)||!reviewQueue.length)return;
-  const qi=reviewQueue.indexOf(cardId);
+  if(!Array.isArray(reviewQueue)||!reviewQueue.length||cardId==null)return;
+  const qi=reviewQueue.findIndex(id=>String(id)===String(cardId));
   if(qi>=0)reviewQueue.splice(qi,1);
-  if(q==0)reviewQueue.push(cardId);
+  if(+q===0)reviewQueue.push(cardId);
 }
 const decks=()=>[...new Set(S.cards.map(c=>c.deck))];
 const dueCards=()=>{const list=S.cards.filter(c=>c.due<=Date.now()&&matchHier(c)&&(interleaveMode||deck=='All'||c.deck==deck));if(!interleaveMode){if(window.SFBehavior&&SFBehavior.getSessionFatigue){const fat=SFBehavior.getSessionFatigue().fatigueIndex;return list.slice().sort((a,b)=>{const da=SFBehavior.getTopicDifficulty(a.course||a.deck,a.unit)+(a.leech?2:0)+(a.important?3:0),db=SFBehavior.getTopicDifficulty(b.course||b.deck,b.unit)+(b.leech?2:0)+(b.important?3:0);const ca=(a.genAngle==='if_cond'||a.genAngle==='if_not')?1:0,cb=(b.genAngle==='if_cond'||b.genAngle==='if_not')?1:0;const sa=da+(fat<0.35?ca:-ca),sb=db+(fat<0.35?cb:-cb);return sb-sa})}return list}const byU={};list.forEach(c=>{const k=c.unit||'Unit 1';(byU[k]=byU[k]||[]).push(c)});const keys=shuf(Object.keys(byU)),out=[];while(keys.some(k=>byU[k].length)){keys.forEach(k=>{if(byU[k].length)out.push(byU[k].shift())})}return out};
