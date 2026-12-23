@@ -542,6 +542,12 @@ test('job previews parse radius results and set apply urgency from current pay',
   assert.doesNotMatch(home, /hasAI\(\)\|\|!window\.SFResearch\)return/);
 });
 
+test('check answer generates an answer and the top bar can ask clarifying questions', () => {
+  const events = fs.readFileSync(path.join(root, 'js/08a-events.js'), 'utf8');
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  assert.match(events, /function generateFlashcardAnswer/);
+  assert.match(events, /Generated answer:/);
+  assert.match(html, /data-a="clarifyopen"/);
 });
 
 test('atlas pathophysiology covers every body system', () => {
