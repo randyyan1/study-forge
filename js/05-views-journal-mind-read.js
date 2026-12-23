@@ -42,6 +42,7 @@ function render(preserveAll=false){
   }
   const isFsRead=((sec=='read'||(sec=='study'&&sub=='notes'))&&!!cd&&readerFs);
   document.documentElement.classList.toggle('reader-lock',isFsRead);
+  document.documentElement.classList.toggle('journal-chat-lock',!!(chat&&sec=='journal'));
   v.classList.toggle('wide-read',sec=='read'&&!cd);
   if(sec=='brief')renderBriefing(v);
   else if(sec=='journal')renderJournal(v);
@@ -74,6 +75,128 @@ function render(preserveAll=false){
 }
 window.renderBg=()=>render(true);
 
+
+// ==================== JOURNAL STUDY (weekly / monthly, shown only when warranted) ====================
+const JOURNAL_STOP=new Set('a an the and or but i me my we our you your it this that to of in on for with at from as is was were be been being am are do did have has had will would can could should just really very so if then than too also not no yes about into over after before more most some any all today felt keep kept also want left wondering moving toward towards keep'.split(' '));
+const JOURNAL_THEMES=[
+  {id:'study',en:'study',fr:'études',words:['study','exam','exams','class','clinical','placement','lecture','quiz','homework','school','nursing','unit','revision','examen','clinique','cours']},
+  {id:'work',en:'work',fr:'travail',words:['job','jobs','shift','work','boss','pay','interview','resume','apply','posting','emploi','quart','travail']},
+  {id:'rest',en:'rest',fr:'repos',words:['sleep','tired','rest','exhausted','insomnia','nap','sommeil','fatigue','repos']},
+  {id:'body',en:'body',fr:'corps',words:['run','walk','gym','eat','food','sick','pain','health','marche','santé']},
+  {id:'people',en:'people',fr:'proches',words:['mom','dad','friend','friends','partner','family','roommate','colleague','ami','famille']},
+  {id:'money',en:'money',fr:'argent',words:['rent','bill','budget','money','debt','loyer','argent']},
+  {id:'calm',en:'calm',fr:'calme',words:['calm','anxious','anxiety','stress','stressed','overwhelm','overwhelmed','panic','calme','stress','anxieux']}
+];
+function journalL(en,fr){return (typeof S!=='undefined'&&S&&S.uiLang==='fr')?fr:en}
+function journalPlain(j){return String((j&&j.txt)||'').replace(/\s+/g,' ').trim()}
+function journalTokens(txt){return String(txt||'').toLowerCase().match(/[a-zà-ÿ0-9']+/g)||[]}
+function journalWordCount(entries){return (entries||[]).reduce((a,j)=>a+journalTokens(journalPlain(j)).length,0)}
+function journalInDays(days){
+  const end=(typeof today==='function')?today():new Date().toISOString().slice(0,10);
+  const start=(typeof addDays==='function')?addDays(end,-(Math.max(1,days)-1)):end;
+  const list=(typeof S!=='undefined'&&S&&S.mind&&Array.isArray(S.mind.journal))?S.mind.journal:[];
+  return list.filter(j=>j&&j.d&&j.d>=start&&j.d<=end);
+}
+function journalCrisis(txt){return /\b(kill myself|suicide|end my life|want to die|self[- ]harm|me tuer|en finir avec (la|ma) vie)\b/i.test(String(txt||''))}
+function journalShouldShow(span){
+  const month=span==='month';
+  const entries=journalInDays(month?30:7);
+  const words=journalWordCount(entries);
+  const days=new Set(entries.map(j=>j.d)).size;
+  if(month)return (entries.length>=4&&days>=3)||(entries.length>=3&&words>=240);
+  return entries.length>=2||(entries.length>=1&&words>=80);
+}
+function journalThemeHits(entries){
+  const counts={};
+  (entries||[]).forEach(j=>{
+    const toks=new Set(journalTokens(journalPlain(j)));
+    JOURNAL_THEMES.forEach(th=>{if(th.words.some(w=>toks.has(w)))counts[th.id]=(counts[th.id]||0)+1});
+  });
+  return JOURNAL_THEMES.filter(th=>counts[th.id]).map(th=>({id:th.id,label:journalL(th.en,th.fr),n:counts[th.id]})).sort((a,b)=>b.n-a.n);
+}
+function journalGoalHit(text){
+  const goals=(typeof S!=='undefined'&&S&&S.plan&&Array.isArray(S.plan.goals))?S.plan.goals:[];
+  const words=new Set(journalTokens(text).filter(w=>w.length>=4&&!JOURNAL_STOP.has(w)));
+  for(const g of goals){
+    const gw=journalTokens(g&&g.title).filter(w=>w.length>=4&&!JOURNAL_STOP.has(w));
+    if(gw.some(w=>words.has(w)))return g;
+  }
+  return null;
+}
+function journalStudy(days){
+  const entries=journalInDays(days);
+  const text=entries.map(journalPlain).join(' ');
+  const themes=journalThemeHits(entries);
+  const goal=journalGoalHit(text);
+  const top=themes[0];
+  const repeat=themes.find(th=>th.n>=2)||top;
+  const crisis=entries.some(j=>journalCrisis(journalPlain(j)));
+  let help='';
+  if(crisis)help=journalL('If any of this feels unsafe, reach a trusted person or a local crisis line.','Si quelque chose te semble dangereux, contacte une personne de confiance ou une ligne de crise locale.');
+  else if(goal&&repeat)help=journalL(`Your writing keeps returning to ${repeat.label}, and it already touches your goal “${goal.title}”. A small next step that matches what you wrote is enough.` ,`Ton écriture revient souvent sur ${repeat.label}, et cela touche déjà ton objectif « ${goal.title} ». Un petit pas qui correspond à ce que tu as écrit suffit.`);
+  else if(goal)help=journalL(`What you wrote this period sits next to your goal “${goal.title}”. Notice one concrete moment that moved you toward it.` ,`Ce que tu as écrit touche ton objectif « ${goal.title} ». Remarque un moment concret qui t’en a rapproché.`);
+  else if(repeat&&repeat.id==='rest')help=journalL('Rest keeps showing up in what you wrote. Protecting a quieter evening would match the concern already on the page.','Le repos revient dans ce que tu as écrit. Protéger une soirée plus calme correspond déjà à cette préoccupation.');
+  else if(repeat&&repeat.id==='calm')help=journalL('You are already naming the pressure. One slower pause before the next demand would follow what you wrote.','Tu nommes déjà la pression. Une pause plus lente avant la prochaine exigence suivrait ce que tu as écrit.');
+  else if(repeat)help=journalL(`A quieter thread in your writing is ${repeat.label}. Stay with that, without forcing a conclusion.` ,`Un fil plus discret dans ton écriture est ${repeat.label}. Reste avec cela, sans forcer une conclusion.`);
+  else help=journalL('Your pages are gathering a picture of this period. Keep writing in the same plain way.','Tes pages dessinent déjà cette période. Continue d’écrire de la même façon simple.');
+  if(days>=30&&!crisis){
+    const spanHelp=repeat?journalL(`Across this month, ${repeat.label} stayed with you.` ,`Sur ce mois, ${repeat.label} est resté avec toi.`):'';
+    help=[spanHelp,help].filter(Boolean).join(' ');
+  }
+  const lead=journalL(
+    `You wrote ${entries.length} ${entries.length===1?'time':'times'} across ${new Set(entries.map(j=>j.d)).size} ${new Set(entries.map(j=>j.d)).size===1?'day':'days'}.`,
+    `Tu as écrit ${entries.length} fois sur ${new Set(entries.map(j=>j.d)).size} jour${new Set(entries.map(j=>j.d)).size===1?'':'s'}.`
+  );
+  const themeLine=themes.length?journalL('Coming up: '+themes.slice(0,3).map(th=>th.label).join(', ')+'.','Revient souvent : '+themes.slice(0,3).map(th=>th.label).join(', ')+'.'):'';
+  return {entries,themes,goal,help,lead,themeLine,crisis,words:journalWordCount(entries)};
+}
+function journalAnalysisHTML(span){
+  if(!journalShouldShow(span))return '';
+  const study=journalStudy(span==='month'?30:7);
+  const title=span==='month'?journalL('Monthly','Mensuel'):journalL('Weekly','Hebdomadaire');
+  return `<section class="journal-analysis">
+    <div class="sf-kicker">${esc(title)}</div>
+    <p class="journal-analysis-lead">${esc(study.lead)}</p>
+    ${study.themeLine?`<p>${esc(study.themeLine)}</p>`:''}
+    <p>${esc(study.help)}</p>
+  </section>`;
+}
+function journalSparkPrompt(){
+  const last=(S.mind.journal||[]).slice(-1)[0];
+  if(last){
+    const toks=journalTokens(journalPlain(last)).filter(w=>w.length>4&&!JOURNAL_STOP.has(w));
+    const focus=toks[0]||journalL('that','cela');
+    return journalL(`You wrote about ${focus}. What is still unfinished there?`,`Tu as écrit sur ${focus}. Qu’est-ce qui reste ouvert là-dedans ?`);
+  }
+  return journalL('What felt unfinished today?','Qu’est-ce qui est resté ouvert aujourd’hui ?');
+}
+function journalLocalReply(latest,deeper){
+  const fr=journalL('en','fr')==='fr'||/\b(je|tu|nous|vous|avec|dans|pour|pas|oui|suis)\b/i.test(latest);
+  if(journalCrisis(latest))return fr?'Je suis là. Si tu es en danger, contacte une personne de confiance ou une ligne de crise locale.':'I am here. If you are unsafe, contact a trusted person or a local crisis line.';
+  const words=journalTokens(latest).filter(w=>w.length>3&&!JOURNAL_STOP.has(w));
+  const themeWords=new Set(JOURNAL_THEMES.flatMap(th=>th.words));
+  const chosen=(words.filter(w=>themeWords.has(w)).length?words.filter(w=>themeWords.has(w)):words).slice(0,3);
+  const focus=chosen.join(', ')|| (fr?'ce que tu viens d’écrire':'what you just wrote');
+  const goal=journalGoalHit(latest)||((S.plan&&S.plan.goals)||[])[0];
+  const qs=fr
+    ?['Qu’est-ce qui, dans tout ça, compte le plus pour toi maintenant ?','Où le sens-tu dans ton corps, en ce moment ?','Qu’est-ce qui t’aiderait, même un peu, ce soir ?']
+    :['What in this matters most to you right now?','Where do you feel this in yourself right now?','What would help, even a little, tonight?'];
+  let q=qs[(chosen.length+(deeper?1:0))%qs.length];
+  if(goal&&journalGoalHit(latest))q=fr?`Tu as nommé ${goal.title}. À quoi ressemblerait un petit pas vers cela ?`:`You named ${goal.title}. What would a small step toward that look like?`;
+  else if(deeper)q=fr?'Si tu restes avec cela un peu plus longtemps, qu’est-ce qui apparaît ?':'If you stay with that a little longer, what else appears?';
+  return fr?`J’entends ${focus}. ${q}`:`I hear ${focus}. ${q}`;
+}
+function journalQuietStudy(){
+  if(typeof S==='undefined'||!S)return;
+  S.mind=S.mind||{};
+  const span=journalShouldShow('month')?'month':(journalShouldShow('week')?'week':'');
+  if(!span){S.mind.journalHelp='';return}
+  const study=journalStudy(span==='month'?30:7);
+  if(S.mind.journalHelp===study.help)return;
+  S.mind.journalHelp=study.help;
+  if(study.help&&window.SFBrain&&SFBrain.recordMilestone)SFBrain.recordMilestone('journal',study.help,{span});
+}
+window.SFJournal={journalShouldShow,journalStudy,journalLocalReply,journalCrisis,journalQuietStudy,journalSparkPrompt};
 
 // ==================== RENDER: JOURNAL (CONNECTED GROWTH HUB) ====================
 function renderJournal(v){
@@ -193,41 +316,38 @@ function renderJournal(v){
     return;
   }
   // Sub: Journal (split into Entry vs Live Chat — physical paper upload lives in Settings → Import)
-  const jtMode=window._jTab==='chat'?'chat':'paper';
-  v.innerHTML=`<div class="settings-tabs" role="tablist">
-    <button class="b sm${jtMode==='paper'?' pri':''}" data-a="jtab" data-v="paper">Journal Entry</button>
-    <button class="b sm${jtMode==='chat'?' pri':''}" data-a="jtab" data-v="chat">Live Chat</button>
-  </div>`+(jtMode==='chat'
-    ?`<div class="c sf-narrow">
-      <div class="pillbar"><h2>Live Chat</h2>${chat?'<span class="m">Active</span>':''}</div>
-      <div id="chatBox">${chatHTML()}</div>
-    </div>`
-    :`<div class="grid-asym">
-    <div>
-      <div class="c">
-        <div class="pillbar"><h2>Entry</h2>
-          <button class="b sm" data-a="jspark" style="margin:0">${jSparkOpen?'Hide Spark':'Spark'}</button>
-        </div>
-        ${jSparkOpen?`<div class="sf-meta"><i>${esc(jSpark||'')}</i></div>`:''}
-        <textarea id="jt" style="min-height:132px" placeholder="Write freely…">${esc(jDraft)}</textarea>
-        <label class="row" style="border:0;padding:4px 0"><input type="checkbox" id="jEchoChk"${jEchoOn?' checked':''}><span><b>Remember when…</b></span></label>
-        ${jEchoOn?`<input id="jEchoTitle" placeholder="Title">`:''}
-        <button class="b pri" data-a="jsave">Save</button>
-      </div>
+  if(chat){
+    v.innerHTML=`<div id="chatBox">${chatHTML()}</div>`;
+    const log=$('chatLog');if(log)log.scrollTop=log.scrollHeight;
+    return;
+  }
+  const resume=S.mind.chat&&S.mind.chat.length;
+  v.innerHTML=`<div class="journal-home">
+    <div class="settings-tabs journal-tabs" role="tablist">
+      <button class="b sm pri" data-a="jtab" data-v="paper">${journalL('Journal Entry','Entrée')}</button>
+      <button class="b sm" data-a="jtab" data-v="chat">${resume?journalL('Resume live chat','Reprendre le chat'):journalL('Live Chat','Chat en direct')}</button>
     </div>
-    <div class="c">
-      <h2>Recent Entries (${S.mind.journal.length})</h2>
-      <div class="sf-scroll-q">
-      ${S.mind.journal.slice(-10).reverse().map(j=>`<div class="row journal-entry">
-        <div class="pillbar" style="width:100%">
-          <div class="sf-actions-tight"><b>${esc(j.d)}</b>${j.tag?`<span class="m">· ${esc(j.tag)}</span>`:''}</div>
-        </div>
-        <div class="sf-pre" style="margin:0">${esc(j.txt)}</div>
-        ${j.ai?`<div class="notice info sf-note-body" style="margin:4px 0">${esc(j.ai)}</div>`:''}
-      </div>`).join('')||'<div class="m">No journal entries yet.</div>'}
+    ${journalAnalysisHTML('week')}
+    ${journalAnalysisHTML('month')}
+    <div class="c journal-write">
+      <div class="pillbar"><h2>${journalL('Entry','Entrée')}</h2>
+        <button class="b sm" data-a="jspark" style="margin:0">${jSparkOpen?journalL('Hide Spark','Masquer'):'Spark'}</button>
       </div>
+      ${jSparkOpen?`<div class="sf-meta journal-spark"><i>${esc(jSpark||journalSparkPrompt())}</i></div>`:''}
+      <textarea id="jt" placeholder="${journalL('Write freely…','Écris librement…')}">${esc(jDraft)}</textarea>
+      <label class="row journal-echo"><input type="checkbox" id="jEchoChk"${jEchoOn?' checked':''}><span><b>Remember when…</b></span></label>
+      ${jEchoOn?`<input id="jEchoTitle" placeholder="${journalL('Title','Titre')}">`:''}
+      <button class="b pri" data-a="jsave">${journalL('Save','Enregistrer')}</button>
     </div>
-  </div>`);
+    <div class="journal-recent">
+      <h2>${journalL('Recent Entries','Entrées récentes')} (${S.mind.journal.length})</h2>
+      ${S.mind.journal.slice().sort((a,b)=>String(b.d||'').localeCompare(String(a.d||''))).slice(0,12).map(j=>`<article class="journal-entry">
+        <div class="journal-entry-meta"><b>${esc(j.d)}</b>${j.tag?`<span class="m"> · ${esc(j.tag)}</span>`:''}</div>
+        <div class="sf-pre">${esc(j.txt)}</div>
+        ${j.ai?`<div class="notice info sf-note-body">${esc(j.ai)}</div>`:''}
+      </article>`).join('')||`<div class="m journal-empty">${journalL('No journal entries yet.','Aucune entrée pour le moment.')}</div>`}
+    </div>
+  </div>`;
 }
 
 

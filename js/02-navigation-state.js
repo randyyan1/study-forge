@@ -546,49 +546,77 @@ function courseStats(c){
 // (see the NOTE above it for adding other models). The Background detail from Settings is added to every AI call there.
 let jDraft='',chat=null;
 function chatHTML(){
-  const chatEcho=(window.SFBrain&&SFBrain.pickPertinentEcho)?SFBrain.pickPertinentEcho({kind:'chat',query:chat&&chat.m?chat.m.map(x=>x.t).join(' '):''}):null;
-  const echoBanner=chatEcho?`<div class="notice info sf-note-body" style="margin-bottom:10px">
-    <div class="m"><b>Remember when…</b> (${esc(chatEcho.created||'')})</div>
-    <div class="echo-calligraphy" style="font-size:19px;margin:4px 0">“${esc(chatEcho.txt)}”</div>
-  </div>`:'';
-  if(!chat)return `${echoBanner}<div class="sf-actions">
-      <button class="b pri" data-a="chaton"${hasAI()?'':' disabled'}>${S.mind.chat&&S.mind.chat.length?'Resume live chat':'Start live chat'}</button>
-      <button class="b sm" data-a="navgo" data-g="settings" data-s="">${S.me.bg?'Edit background':'Add background'}</button>
+  if(!chat)return '';
+  const fr=S.uiLang==='fr';
+  return `<div class="journal-chat-fs" role="dialog" aria-modal="true" aria-label="${fr?'Chat en direct':'Live Chat'}">
+    <div class="journal-chat-top">
+      <button class="b sm" data-a="chatleave">${fr?'Quitter':'Leave'}</button>
+      <div class="journal-chat-title">${fr?'Chat en direct':'Live Chat'}</div>
+      <button class="b sm pri" data-a="chatend"${chat.m.length?'':' disabled'}>${fr?'Fin et enregistrer':'End &amp; Save'}</button>
     </div>
-    ${hasAI()?'':'<div class="m" style="margin-top:8px">Configure Gemini or Ollama in Settings → AI &amp; Voice.</div>'}`;
-  return `${echoBanner}<div class="chat-log" id="chatLog">${chat.m.map(x=>`<div class="msg ${x.r}">${esc(x.t)}</div>`).join('')||'<div class="m">Start whenever ready.</div>'}${chat.busy?'<div class="msg a m">Thinking…</div>':''}</div>
+    <div class="chat-log" id="chatLog">${chat.m.map(x=>`<div class="msg ${x.r}">${esc(x.t)}</div>`).join('')||`<div class="m journal-chat-idle">${fr?'Écris quand tu es prêt.':'Write whenever you are ready.'}</div>`}${chat.busy?`<div class="msg a m">${fr?'…':'…'}</div>`:''}</div>
     ${chat.err?`<div class="notice err">${esc(chat.err)}</div>`:''}
-    <textarea id="chatIn" class="chat-input" placeholder="Write here (⌘/Ctrl+Enter sends)">${esc(chat.draft||'')}</textarea>
-    <div class="sf-actions">
-      <button class="b pri" data-a="chatsend"${chat.busy?' disabled':''}>Send</button>
-      <button class="b" data-a="chatend"${chat.m.length?'':' disabled'}>End &amp; Save</button>
-      <button class="b sm" data-a="chatx">Discard</button>
-    </div>`;
+    <textarea id="chatIn" class="chat-input" placeholder="${fr?'Écris ici':'Write here'}">${esc(chat.draft||'')}</textarea>
+    <div class="sf-actions journal-chat-actions">
+      <button class="b pri" data-a="chatsend"${chat.busy?' disabled':''}>${fr?'Envoyer':'Send'}</button>
+      <button class="b" data-a="chatdeep"${chat.busy||!chat.m.some(m=>m.r=='u')?' disabled':''}>${fr?'Aller plus loin':'Go deeper'}</button>
+      <button class="b sm" data-a="chatx">${fr?'Effacer':'Discard'}</button>
+    </div>
+  </div>`;
 }
-function chatPaint(){const b=$('chatBox');if(!b)return;b.innerHTML=chatHTML();const l=$('chatLog');if(l)l.scrollTop=l.scrollHeight}
+function chatPaint(){const b=$('chatBox');if(!b)return;b.innerHTML=chatHTML();const l=$('chatLog');if(l)l.scrollTop=l.scrollHeight;const i=$('chatIn');if(i&&chat&&!chat.busy)i.focus()}
+async function chatReply(c,hist,deeper){
+  const last=(c.m.filter(m=>m.r=='u').slice(-1)[0]||{}).t||'';
+  const local=()=> (window.SFJournal&&SFJournal.journalLocalReply)?SFJournal.journalLocalReply(last,!!deeper):(S.uiLang==='fr'?'Je suis là. Dis-m’en plus.':'I am here. Tell me more?');
+  if(!hasAI())return local();
+  const chatEcho=(window.SFBrain&&SFBrain.pickPertinentEcho)?SFBrain.pickPertinentEcho({kind:'chat',query:hist}):null;
+  const echoCtx=chatEcho?`\n[Saved "Remember when" moment from ${chatEcho.created} — gently weave in only if genuinely supportive: "${chatEcho.txt}"]\n`:'';
+  const goals=((S.plan&&S.plan.goals)||[]).map(g=>g.title).filter(Boolean).slice(0,4).join('; ');
+  const goalCtx=goals?`\nQuietly keep their goals in mind without lecturing: ${goals}\n`:'';
+  try{
+    const r=await askGemini(`You are a warm, concise journaling companion. Reply in the language they write in. First reflect back what you heard in one short sentence, then ask ONE gentle question that helps them notice what matters. Under 60 words, no lists, no diagnosing, no medical advice. If they sound unsafe or in crisis, encourage them to contact a trusted person or a local crisis line.${deeper?' Go one layer deeper on what they just said.':''}\n${echoCtx}${goalCtx}\nConversation so far:\n${hist}\nCompanion:`);
+    return (r&&r.text)||local();
+  }catch(e){return local()}
+}
 async function chatSend(){
   const c=chat,i=$('chatIn'),x=(i?i.value:c&&c.draft||'').trim();if(!c||!x||c.busy)return;
   c.m.push({r:'u',t:x});c.draft='';c.busy=true;c.err='';S.mind.chat=c.m;save();
   if(window.SFBrain&&SFBrain.observeWriting)SFBrain.observeWriting(x,'Live Chat');
   chatPaint();
   const hist=c.m.slice(-12).map(m=>(m.r=='u'?'Student: ':'Companion: ')+m.t).join('\n');
-  const chatEcho=(window.SFBrain&&SFBrain.pickPertinentEcho)?SFBrain.pickPertinentEcho({kind:'chat',query:hist}):null;
-  const echoCtx=chatEcho?`\n[Saved "Remember when" moment from ${chatEcho.created} — gently weave in only if genuinely supportive: "${chatEcho.txt}"]\n`:'';
-  try{
-    const r=await askGemini(`You are a warm, concise journaling companion for a student. Reply in the language they write in. First reflect back what you heard in one short sentence, then ask ONE gentle question that helps them notice what matters. Under 60 words, no lists, no diagnosing, no medical advice. If they sound unsafe or in crisis, encourage them to contact a trusted person or a local crisis line.\n${echoCtx}\nConversation so far:\n${hist}\nCompanion:`);
-    if(chat!==c)return;
-    c.m.push({r:'a',t:r.text||'I am here. Tell me more?'});
-  }catch(e){if(chat!==c)return;c.err=e.message=='NO_KEY'?'Add your Gemini key in Settings.':e.message=='OFFLINE'?'You are offline. Your messages are kept; send again when you are back online.':'No reply ('+e.message+'). Your message is kept; send again.'}
+  const reply=await chatReply(c,hist,false);
+  if(chat!==c)return;
+  c.m.push({r:'a',t:reply});
   c.busy=false;S.mind.chat=c.m;save();chatPaint();
+}
+async function chatDeep(){
+  const c=chat;if(!c||c.busy)return;
+  const last=c.m.filter(m=>m.r=='u').slice(-1)[0];if(!last)return;
+  c.busy=true;c.err='';chatPaint();
+  const hist=c.m.slice(-12).map(m=>(m.r=='u'?'Student: ':'Companion: ')+m.t).join('\n');
+  const reply=await chatReply(c,hist,true);
+  if(chat!==c)return;
+  c.m.push({r:'a',t:reply});
+  c.busy=false;S.mind.chat=c.m;save();chatPaint();
+}
+function chatLeave(){
+  if(chat){S.mind.chat=chat.m;save()}
+  chat=null;window._jTab='paper';render();
 }
 function chatEnd(){
   if(!chat||!chat.m.length)return;
-  const en={id:rid(),d:today(),tag:'Live chat',txt:chat.m.map(m=>(m.r=='u'?'Me: ':'Companion: ')+m.t).join('\n')};
+  const txt=chat.m.map(m=>(m.r=='u'?'Me: ':'Companion: ')+m.t).join('\n');
+  const en={id:rid(),d:today(),tag:'Live chat',txt};
   S.mind.journal.push(en);
   lastJournalId=en.id;
-  chat=null;S.mind.chat=null;save();
+  if(window.SFBrain&&SFBrain.observeWriting)SFBrain.observeWriting(txt,'Journal');
+  if(window.SFJournal&&SFJournal.journalQuietStudy)SFJournal.journalQuietStudy();
+  chat=null;S.mind.chat=null;window._jTab='paper';save();
   if(window.SFBus)SFBus.emit('journal:saved',{d:today(),tag:'Live chat'});
-  render();toast('Saved to your Journal');
+  render();toast(S.uiLang==='fr'?'Enregistré dans ton journal':'Saved to your Journal');
 }
 document.addEventListener('input',e=>{const i=e.target.id;if(i=='jt')jDraft=e.target.value;else if(i=='chatIn'&&chat)chat.draft=e.target.value;else if(i=='bgTxt'){S.me.bg=e.target.value.slice(0,1200);clearTimeout(window._bgSaveT);window._bgSaveT=setTimeout(save,900)}},{passive:true});
-document.addEventListener('keydown',e=>{if(e.target.id=='chatIn'&&e.key=='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();chatSend()}});
+document.addEventListener('keydown',e=>{
+  if(e.target.id=='chatIn'&&e.key=='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();chatSend()}
+  if(e.key==='Escape'&&chat){e.preventDefault();chatLeave()}
+});

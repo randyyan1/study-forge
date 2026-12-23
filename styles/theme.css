@@ -1084,3 +1084,62 @@ mark.sf-hl{background:rgba(250,204,21,.42);color:inherit;padding:1px 3px;border-
   .home-top-grid{grid-template-columns:minmax(240px,0.95fr) minmax(0,1.15fr)}
   .main{padding-left:18px;padding-right:18px}
 }
+
+/* ==================== JOURNAL BREATHING ROOM & FULLSCREEN CHAT ==================== */
+.journal-home{max-width:720px;margin:0 auto;padding:8px 0 36px}
+.journal-tabs{margin:0 0 28px;padding-bottom:16px}
+.journal-write{padding:26px 24px 22px;margin-bottom:36px}
+.journal-write textarea#jt{
+  min-height:min(42vh,340px);line-height:1.8;font-size:17px;
+  padding:18px 18px;margin:14px 0 18px;resize:vertical;
+}
+.journal-echo{border:0;padding:8px 0 12px}
+.journal-spark{margin:12px 0 4px;line-height:1.7}
+.journal-analysis{
+  padding:8px 2px 28px;margin:0 0 8px;
+}
+.journal-analysis p{margin:10px 0 0;line-height:1.75;font-size:16px}
+.journal-analysis-lead{font-size:18px;line-height:1.7}
+.journal-recent{padding:8px 2px 12px}
+.journal-recent h2{margin:0 0 18px;font-weight:500}
+.journal-entry{padding:22px 0;border-top:1px solid var(--bd)}
+.journal-entry:first-of-type{border-top:0;padding-top:4px}
+.journal-entry .sf-pre{margin:10px 0 0;line-height:1.8;font-size:16px}
+.journal-entry-meta{color:var(--mut);font-size:13.5px}
+.journal-empty{padding:12px 0 8px}
+html.journal-chat-lock,html.journal-chat-lock body{overflow:hidden!important;overscroll-behavior:none}
+html.journal-chat-lock .topbar,
+html.journal-chat-lock .drawer,
+html.journal-chat-lock .drawer-backdrop,
+html.journal-chat-lock #cmdRoot,
+html.journal-chat-lock #modalRoot,
+html.journal-chat-lock #toast{display:none!important}
+html.journal-chat-lock .main{max-width:none;padding:0;margin:0}
+.journal-chat-fs{
+  position:fixed;inset:0;z-index:1100;
+  display:flex;flex-direction:column;
+  width:100vw;height:100vh;height:100dvh;
+  background:var(--bg);color:var(--fg);
+  padding:calc(12px + env(safe-area-inset-top)) 20px calc(14px + env(safe-area-inset-bottom));
+}
+.journal-chat-top{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:4px 0 12px;
+}
+.journal-chat-top .b{margin:0}
+.journal-chat-title{font-size:15px;color:var(--mut);letter-spacing:.02em}
+.journal-chat-fs .chat-log{
+  flex:1;max-height:none;min-height:0;margin:8px 0 16px;padding:8px 2px 12px;
+  gap:14px;
+}
+.journal-chat-fs .msg{max-width:min(92%,640px);padding:14px 16px;line-height:1.7;font-size:16px}
+.journal-chat-idle{padding:28px 4px;line-height:1.7}
+.journal-chat-fs .chat-input{
+  min-height:88px;line-height:1.7;font-size:16px;padding:14px 16px;margin:0 0 8px;
+}
+.journal-chat-actions{margin-top:4px}
+@media(max-width:720px){
+  .journal-write{padding:22px 16px 18px}
+  .journal-write textarea#jt{min-height:38vh;font-size:16.5px}
+  .journal-chat-fs{padding-left:14px;padding-right:14px}
+}

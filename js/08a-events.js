@@ -398,8 +398,13 @@ const ACTIONS={
   rskip:()=>{pendingReflect=null;renderModal()},
 
   // Journal
-  jspark:()=>{jSparkOpen=!jSparkOpen;render()},
-  jtab:t=>{window._jTab=t.dataset.v||'paper';render()},
+  jspark:()=>{jSparkOpen=!jSparkOpen;if(jSparkOpen&&!jSpark&&window.SFJournal)jSpark=SFJournal.journalSparkPrompt?SFJournal.journalSparkPrompt():'';render()},
+  jtab:t=>{
+    const mode=t.dataset.v||'paper';
+    window._jTab=mode;
+    if(mode==='chat'){chat={m:S.mind.chat||[],busy:false,err:'',draft:''};render();setTimeout(()=>{const i=$('chatIn');if(i)i.focus()},0)}
+    else{chat=null;render()}
+  },
   jsave:()=>{
     const x=val('jt').trim();if(!x)return;
     const en={id:rid(),d:today(),txt:x};S.mind.journal.push(en);jDraft='';lastJournalId=en.id;
@@ -411,6 +416,7 @@ const ACTIONS={
     if(window.SFBrain&&SFBrain.observeWriting)SFBrain.observeWriting(x,'Journal');
     if(window.SFBrain&&SFBrain.extractRemindersFromText)SFBrain.extractRemindersFromText(x,'Journal');
     if(window.SFBrain&&SFBrain.recordMilestone)SFBrain.recordMilestone('journal','Journal reflection saved',{d:today()});
+    if(window.SFJournal&&SFJournal.journalQuietStudy)SFJournal.journalQuietStudy();
     save();emitJournal({d:today()});render();
   },
   jtomatrix:t=>{
@@ -442,10 +448,12 @@ const ACTIONS={
     else{S.plan.events.push({id:rid(),title:ti,cat,date:da,time:''});toast('Added to Plan → Calendar');if(window.SFBus)SFBus.emit('event:added',{title:ti})}
     jQuickMode='';jQuickId='';save();render();
   },
-  chaton:()=>{chat={m:S.mind.chat||[],busy:false,err:'',draft:''};render();setTimeout(()=>{const i=$('chatIn');if(i)i.focus()},0)},
+  chaton:()=>{chat={m:S.mind.chat||[],busy:false,err:'',draft:''};window._jTab='chat';render();setTimeout(()=>{const i=$('chatIn');if(i)i.focus()},0)},
   chatsend:()=>chatSend(),
+  chatdeep:()=>chatDeep(),
+  chatleave:()=>chatLeave(),
   chatend:()=>chatEnd(),
-  chatx:()=>{chat=null;S.mind.chat=null;save();render()},
+  chatx:()=>{chat=null;S.mind.chat=null;window._jTab='paper';save();render()},
   qj:()=>setRoute('journal','write'),
   bradd:t=>{
     const list=(S.mind.brec&&S.mind.brec.items)||[];

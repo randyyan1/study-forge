@@ -653,3 +653,52 @@ test('SFResearch query expansion, contradiction detection, and closed-loop JSONL
   const parsed = exp.jsonl.split('\n').map(l => JSON.parse(l));
   assert.ok(parsed.some(r => r.kind === 'decision_contract' && r.matrix_context && r.search_context && r.outcome_delta));
 });
+
+test('journal weekly and monthly analysis appear only when entries warrant them', () => {
+  const names = ['journalL', 'journalTokens', 'journalPlain', 'journalWordCount', 'journalInDays', 'journalShouldShow', 'journalCrisis', 'journalLocalReply', 'journalThemeHits', 'journalGoalHit', 'journalStudy'];
+  const src = names.map(n => extractFunction('js/05-views-journal-mind-read.js', n)).join('\n');
+  const ctx = makeBrowserCtx({
+    today: () => '2026-12-23',
+    addDays: (d, n) => {
+      const dt = new Date(d + 'T12:00:00');
+      dt.setDate(dt.getDate() + n);
+      return dt.toISOString().slice(0, 10);
+    },
+    S: { uiLang: 'en', mind: { journal: [] }, plan: { goals: [{ title: 'Become a nurse' }] } },
+    JOURNAL_STOP: new Set('a an the and or but i me my we our you your it this that to of in on for with at from as is was were be been being am are do did have has had will would can could should just really very so if then than too also not no yes about into over after before more most some any all today felt keep kept also want'.split(' ')),
+    JOURNAL_THEMES: [
+      { id: 'study', en: 'study', fr: 'études', words: ['study', 'exam', 'exams', 'class', 'clinical', 'placement'] },
+      { id: 'work', en: 'work', fr: 'travail', words: ['job', 'jobs', 'shift', 'work'] },
+      { id: 'rest', en: 'rest', fr: 'repos', words: ['sleep', 'tired', 'rest'] },
+      { id: 'calm', en: 'calm', fr: 'calme', words: ['calm', 'anxious', 'stress'] }
+    ]
+  });
+  vm.runInContext(`${src}
+    this.journalShouldShow = journalShouldShow;
+    this.journalStudy = journalStudy;
+    this.journalCrisis = journalCrisis;
+    this.journalLocalReply = journalLocalReply;
+  `, ctx);
+
+  assert.equal(ctx.journalShouldShow('week'), false);
+  assert.equal(ctx.journalShouldShow('month'), false);
+
+  ctx.S.mind.journal = [{ d: '2026-12-23', txt: 'Short note.' }];
+  assert.equal(ctx.journalShouldShow('week'), false);
+
+  ctx.S.mind.journal.push({ d: '2026-12-22', txt: 'Clinical felt long and I kept thinking about sleep and the nurse role I want. I also scrolled job posts instead of resting before exams, and I want to be calmer tomorrow.' });
+  assert.equal(ctx.journalShouldShow('week'), true);
+  assert.equal(ctx.journalShouldShow('month'), false);
+
+  ctx.S.mind.journal.push(
+    { d: '2026-12-10', txt: 'A quiet morning of study before clinical placement.' },
+    { d: '2026-12-04', txt: 'Slept poorly and felt the week already pressing in.' }
+  );
+  assert.equal(ctx.journalShouldShow('month'), true);
+
+  const weekly = ctx.journalStudy(7);
+  assert.ok(weekly.help);
+  assert.match(weekly.help, /nurse|sleep|Rest|writing|goal/i);
+  assert.equal(ctx.journalCrisis('I want to die'), true);
+  assert.match(ctx.journalLocalReply('Clinical was heavy and I could not sleep.', false), /hear|Clinical|sleep/i);
+});
