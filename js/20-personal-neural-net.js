@@ -1494,7 +1494,7 @@ window.SFNeuralNet = (() => {
 
   function mapEventToTarget(event, payload) {
     const ev = String(event || '');
-    if (ev === 'genmatrix:updated') return { section: 'study', reward: 0.8, meta: payload };
+    if (ev === 'genmatrix:updated') return { section: 'study', reward: payload && payload.rating === 'good' ? 1.15 : payload && payload.rating === 'bad' ? 0.35 : 0.8, meta: payload };
     if (ev === 'decision:outcome') return { section: (payload && SECTIONS.includes(payload.section)) ? payload.section : 'plan', reward: clamp(Number(payload && payload.actualOutcome) || 0.7, 0.25, 1.35), meta: payload };
     if (ev === 'card:reviewed') return { section: 'study', reward: (payload && payload.q >= 2) ? 1.0 : 0.55, meta: payload };
     if (ev === 'cards:changed') return { section: 'study', reward: 0.75, meta: payload };
