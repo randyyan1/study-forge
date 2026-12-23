@@ -1065,3 +1065,6 @@ mark.sf-hl{background:rgba(250,204,21,.42);color:inherit;padding:1px 3px;border-
 .home-literature{margin-top:14px}
 .gpa-course-list{max-height:420px;overflow:auto;margin-top:8px}
 @media(max-width:760px){.home-top-grid{grid-template-columns:1fr}.home-literature{margin-top:12px}}
+
+/* Keep Home split beside Today on compact desktop and tablet widths. */
+@media(min-width:641px) and (max-width:760px){.home-top-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
