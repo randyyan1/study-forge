@@ -65,6 +65,14 @@
     draw();document.body.appendChild(o);
   };
   // Pop-ups that use a separate layer should also close on Escape / browser Back.
+  document.addEventListener('click',e=>{
+    if(typeof rToolsOpen==='undefined')return;
+    if(!(rToolsOpen||rsOpen||rHlOpen||rBmOpen))return;
+    if(e.target.closest('.reader-more-panel,.reader-primary-bar,.reader-quick-panel,.sf-ink-bar,[data-a="rtools"],[data-a="rset"],[data-a="rhlview"],[data-a="rbmview"],[data-a="rhl"],[data-a="rbm"]'))return;
+    if(!e.target.closest('.reader-fs-scroll,.sf-page-surface,.reader-inline-wrap'))return;
+    rToolsOpen=false;rsOpen=false;rHlOpen=false;rBmOpen=false;
+    if(typeof render==='function')render();
+  });
   document.addEventListener('keydown',e=>{
     if(e.key!=='Escape')return;
     const p=document.querySelector('.sf-peek');if(p){p.remove();return}
