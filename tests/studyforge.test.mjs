@@ -495,7 +495,7 @@ test('startup network grows specialist nodes before real study data arrives', ()
 });
 
 test('resume signals rank Montfort and The Ottawa Hospital for a bilingual Ottawa care profile', () => {
-  const state = { briefing: { preferences: { resume: 'Nursing student in Ottawa. Bilingual French and English. Hospital clinical placement and patient care.' }, accounts: {}, jobs: [], results: [] }, me: { bg: '' }, cards: [] };
+  const state = { briefing: { preferences: { resume: 'Nursing student in Ottawa. Bilingual French and English. Hospital clinical placement and patient care.' }, accounts: {}, jobs: [], results: [] }, me: { bg: '' }, cards: [], studyUnits: [{ program: 'Nursing', course: 'Pathophysiology', year: 'Year 2', unit: 'Cardiac' }], plan: { courses: [], events: [{ title: 'Hospital placement' }], transcripts: [{ programName: 'Nursing', gpa: 3.4, courses: [{ name: 'Clinical placement' }] }] }, problems: { matrixPointers: [{ unit: 'Shock' }] } };
   const ctx = makeBrowserCtx({
     S: state,
     esc: s => String(s || ''),
@@ -507,6 +507,10 @@ test('resume signals rank Montfort and The Ottawa Hospital for a bilingual Ottaw
     document: { addEventListener() {} }
   });
   vm.runInContext(fs.readFileSync(path.join(root, 'js/22-briefing.js'), 'utf8'), ctx);
+  const ctxInfo = ctx.SFJobs.collectJobContext();
+  assert.ok(ctxInfo.courses.includes('Pathophysiology'));
+  assert.equal(ctxInfo.gpa, 3.4);
+  assert.ok(ctxInfo.events.includes('Hospital placement'));
   const fits = ctx.SFJobs.localOpportunities();
   assert.ok(fits.some(j => /Montfort/.test(j.org)));
   assert.ok(fits.some(j => /Ottawa Hospital/.test(j.org)));

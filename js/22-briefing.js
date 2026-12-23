@@ -23,10 +23,37 @@
   ];
   const safe=u=>/^https:\/\//i.test(u||'')?u:'';
   const link=(u,label)=>`<a class="b sm" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`;
-  const profileText=()=>{
+  const collectJobContext=()=>{
     const b=data(),p=b.preferences;
-    const shared=Object.values(b.accounts).map(a=>a&&a.summary||'').join('\n');
-    return [p.resume,p.skills,p.resumeDraft,shared,(S.me&&S.me.bg)||''].join('\n');
+    const units=Array.isArray(S.studyUnits)?S.studyUnits:[];
+    const transcripts=(S.plan&&Array.isArray(S.plan.transcripts))?S.plan.transcripts:[];
+    const latest=transcripts[transcripts.length-1]||null;
+    const courses=[...new Set([
+      ...units.map(u=>u&&u.course),
+      ...((S.plan&&S.plan.courses)||[]).map(c=>c&&c.name),
+      ...transcripts.flatMap(t=>(t.courses||[]).map(c=>c&&(c.name||c.code)))
+    ].filter(Boolean))].slice(0,30);
+    const programs=[...new Set([
+      ...units.map(u=>u&&u.program),
+      ...transcripts.map(t=>t&&(t.programName||t.programCode))
+    ].filter(Boolean))];
+    const weak=((S.problems&&S.problems.matrixPointers)||[]).slice(-8).map(x=>x&&(x.unit||x.track)).filter(Boolean);
+    const events=((S.plan&&S.plan.events)||[]).slice(0,8).map(e=>e&&(e.title||e.name)).filter(Boolean);
+    const shared=Object.values(b.accounts).map(a=>a&&a.summary||'').filter(Boolean);
+    return {
+      resume:p.resume||'',
+      skills:p.skills||'',
+      background:(S.me&&S.me.bg)||'',
+      courses,programs,weak,events,shared,
+      gpa:latest&&latest.gpa!=null?latest.gpa:null,
+      program:latest?(latest.programName||latest.programCode||''):'',
+      query:b.query||'',
+      place:b.place||''
+    };
+  };
+  const profileText=()=>{
+    const c=collectJobContext();
+    return [c.resume,c.skills,c.background,c.program,c.programs.join(', '),c.courses.join(', '),c.weak.join(', '),c.events.join(', '),c.shared.join('\n'),c.gpa!=null?('GPA '+c.gpa):''].join('\n');
   };
   const resumeSignals=text=>{
     const t=String(text||'').toLowerCase();
@@ -48,13 +75,16 @@
     }catch(_){return 0}
   };
   const scoreOpportunity=job=>{
+    const ctx=collectJobContext();
     const sig=resumeSignals(profileText());
     const need=job.need||[];
     const hits=need.filter(k=>sig[k]).length;
     const fit=need.length?hits/need.length:0.4;
-    const local=sig.ottawa||/ottawa/i.test(job.location||'')?1:0.4;
+    const local=sig.ottawa||/ottawa/i.test(job.location||ctx.place||'')?1:0.4;
+    const courseFit=ctx.courses.some(c=>/nurs|infirm|clinical|patho|anatomy|pharma/i.test(c))?8:0;
+    const gpaFit=ctx.gpa!=null&&ctx.gpa>=3?4:0;
     const nn=window.SFNeuralNet&&SFNeuralNet.getSummary?Math.round((SFNeuralNet.getSummary().expectedRecall||0.7)*8):4;
-    return Math.max(1,Math.min(100,Math.round(fit*62+local*18+nn+matrixBoost())));
+    return Math.max(1,Math.min(100,Math.round(fit*62+local*18+nn+matrixBoost()+courseFit+gpaFit)));
   };
   const localOpportunities=()=>{
     const sig=resumeSignals(profileText());
@@ -76,18 +106,51 @@
   const ranked=()=>data().jobs.slice().sort((a,b)=>score(b)-score(a));
   const connected=()=>Object.keys(SITES).filter(k=>data().accounts[k]&&data().accounts[k].connected);
 
-  window.SFJobs={resumeSignals,localOpportunities,scoreOpportunity,profileText};
 
+  const PAY_FLOOR=26;
+  const hourlyPay=job=>{
+    const raw=job&& (job.payHour!=null?job.payHour:job.pay);
+    const n=parseFloat(String(raw==null?'':raw).replace(/[^0-9.]/g,''));
+    if(!Number.isFinite(n)||n<=0)return null;
+    if(/year|annual|yr/i.test(String(job.payUnit||job.pay||''))||n>200)return Math.round((n/2080)*100)/100;
+    return n;
+  };
+  const todayKey=()=>typeof logicalDay==='function'?logicalDay():new Date().toISOString().slice(0,10);
+  const dailyJobs=()=>{
+    const b=data();
+    const day=todayKey();
+    if(!b.daily||b.daily.d!==day)return [];
+    return (b.daily.items||[]).filter(j=>hourlyPay(j)>PAY_FLOOR).sort((a,c)=>scoreOpportunity(c)-scoreOpportunity(a));
+  };
+  let seekBusy=false;
+  const seekDailyJobs=async()=>{
+    const b=data(),day=todayKey();
+    if(seekBusy)return;
+    if(b.daily&&b.daily.d===day&&(b.daily.items||[]).length>=5)return;
+    if(typeof hasAI!=='function'||!hasAI()||!window.SFResearch)return;
+    seekBusy=true;
+    try{
+      const ctx=collectJobContext();
+      const r=await SFResearch.search(`Find at least 5 current job openings in ${ctx.place||'Ottawa, ON'} that pay more than ${PAY_FLOOR} dollars per hour. Use the candidate profile and app context. Prefer hospital and care roles such as Montfort or The Ottawa Hospital only when the profile supports that fit. Each item needs a direct posting URL, employer, title, location, hourly pay as a number, and a one-sentence reason. Drop any job that does not clearly pay more than ${PAY_FLOOR}/hour. Return ONLY JSON array [{"title":"","org":"","location":"","url":"https://","payHour":0,"reason":""}]. Profile and app context: ${JSON.stringify(ctx).slice(0,3500)}`,{topic:'jobs',json:true,search:true,maxOut:1800});
+      let a=Array.isArray(r.data)?r.data:[];
+      if(!a.length&&r.text){const m=r.text.match(/\[[\s\S]*\]/);if(m)a=JSON.parse(m[0])}
+      const items=a.filter(x=>x&&x.title&&/^https:\/\//i.test(x.url||'')&&hourlyPay(x)>PAY_FLOOR).map((x,i)=>({id:'opp_'+day+'_'+i,title:String(x.title),org:String(x.org||''),location:String(x.location||ctx.place||''),url:String(x.url),payHour:hourlyPay(x),reason:String(x.reason||''),need:[]}));
+      b.daily={d:day,items,at:Date.now()};
+      if(window.SFNeuralNet&&SFNeuralNet.trainStep)SFNeuralNet.trainStep('plan',items.length>=5?0.95:0.4,undefined,{source:'job-seek',recallY:items.length>=5?0.85:0.3});
+      save();
+      if(typeof renderBg==='function')renderBg();
+    }catch(_){}
+    seekBusy=false;
+  };
+  window.SFJobs={resumeSignals,localOpportunities,scoreOpportunity,profileText,collectJobContext,hourlyPay,PAY_FLOOR};
   window.briefingHomeHTML=()=>{
-    const b=data(),open=ranked().filter(j=>!j.applied),fits=localOpportunities().slice(0,3),live=connected();
-    const top=fits[0]||open[0];
+    const jobs=dailyJobs(),live=connected();
+    if((!data().daily||data().daily.d!==todayKey())&&!seekBusy)setTimeout(seekDailyJobs,30);
     return `<section class="c sq-card home-briefing">
       <div class="pillbar"><h2>Briefing</h2><span class="badge info">Today</span></div>
-      <div class="home-briefing-block"><b>Jobs</b>
-        <div class="m">${top?`Best fit: ${esc(top.org||top.title)} · ${top.score||score(top)}/100`:'Upload a resume in Job Search settings to rank local employers.'}</div>
-        ${fits.map(j=>`<div class="m" style="margin-top:4px"><b>${esc(j.org)}</b> · ${j.score}/100<div>${esc(j.why)}</div></div>`).join('')}
-        <button class="b sm" style="margin-top:7px" data-a="navgo" data-g="brief" data-s="jobs">Open job searches</button>
-        <button class="b sm" style="margin-top:7px" data-a="briefsettingsgo">Job search settings</button>
+      <div class="home-briefing-block"><b>Opportunities</b>
+        <div class="m">Found for you. Only roles paying more than $${PAY_FLOOR}/hour. Ranked by the decision matrix.</div>
+        ${jobs.length?jobs.map(j=>`<div class="m" style="margin-top:8px"><b>${esc(j.title)}</b> · ${esc(j.org)}<div>${esc(j.location)} · $${j.payHour}/hour · matrix ${scoreOpportunity(j)}/100</div><div>${esc(j.reason||'')}</div>${safe(j.url)?link(j.url,'Open posting'):''}</div>`).join(''):`<div class="m" style="margin-top:8px">${seekBusy|| (typeof hasAI==='function'&&hasAI())?'Looking for today’s openings…':'Connect AI in settings so the app can research today’s openings.'}</div>`}
       </div>
       <div class="m" style="margin-top:8px">${live.length?live.map(k=>SITES[k]+' connected').join(' · '):'No job accounts connected'}</div>
     </section>`;
@@ -99,17 +162,7 @@
       v.innerHTML=(typeof hubTabsHTML==='function'?hubTabsHTML():'')+window.briefingHomeHTML();
       return;
     }
-    v.innerHTML=(typeof hubTabsHTML==='function'?hubTabsHTML():'')+`<div class="pillbar" style="margin-bottom:8px"><button class="b sm" data-a="navgo" data-g="plan" data-s="cal">← Home · Briefing</button><h2 style="margin:0">Job opportunities</h2></div>
-      <div class="c"><div class="m">Ranked from your resume, connected profiles, and the decision matrix.</div>
-      ${fits.map(j=>`<div class="row"><div class="row-body"><b>${esc(j.org)}</b><div class="m">${esc(j.location)} · ${j.score}/100 · ${esc(j.why)}</div></div>${link(`https://ca.indeed.com/jobs?q=${encodeURIComponent(j.title+' '+j.org)}&l=${l}`,'Search')}</div>`).join('')||'<div class="m">No local employer fit yet. Add a resume in settings.</div>'}
-      </div>
-      <div class="c"><label class="m">Job<input id="bq" value="${esc(b.query)}"></label><label class="m">Where<input id="bp" value="${esc(b.place)}"></label>
-      <button class="b sm" data-a="briefsearch">Save search</button> <button class="b sm pri" data-a="briefdeep"${typeof hasAI==='function'&&!hasAI()?' disabled':''}>Search with resume and matrix</button>
-      <div class="m" style="margin-top:6px">${link(`https://ca.indeed.com/jobs?q=${q}&l=${l}`,'Indeed')} ${link(`https://www.linkedin.com/jobs/search/?keywords=${q}&location=${l}`,'LinkedIn')} ${link(`https://www.jobbank.gc.ca/jobsearch/jobsearch?searchstring=${q}&locationstring=${l}`,'Job Bank')}</div></div>
-      ${b.results.map(j=>`<div class="c"><b>${score(j)}/100 · ${esc(j.title)}</b><div class="m">${esc(j.org||'')} · ${esc(j.location||b.place)} · ${esc(j.reason||'')}</div>${safe(j.url)?link(j.url,'View opportunity'):''} <button class="b sm" data-a="briefsavefound" data-id="${esc(j.id)}">Save</button> ${safe(j.url)?`<button class="b sm pri" data-a="briefapply" data-id="${esc(j.id)}">Apply</button>`:''}</div>`).join('')}
-      ${ranked().map(j=>`<div class="c"><b>${score(j)}/100 · ${esc(j.title)}</b>${j.applied?' <span class="m">Applied</span>':''}<div>
-        ${safe(j.url)?link(j.url,'Open posting'):''} <button class="b sm" data-a="briefapplied" data-id="${j.id}">${j.applied?'Undo':'Mark applied'}</button>
-        <button class="b sm" data-a="briefdel" data-id="${j.id}">Remove</button></div></div>`).join('')}`;
+    v.innerHTML=(typeof hubTabsHTML==='function'?hubTabsHTML():'')+`<div class="pillbar" style="margin-bottom:8px"><button class="b sm" data-a="navgo" data-g="plan" data-s="cal">← Home</button><h2 style="margin:0">Opportunities</h2></div>`+window.briefingHomeHTML();
   };
 
   const oauthCfg=()=>{try{return JSON.parse(localStorage.getItem('sf-oauth')||'{}')}catch(_){return {}}};
@@ -176,8 +229,9 @@
       const b=data(),p=b.preferences;b.query=($('bq')&&val('bq').trim())||b.query;b.place=($('bp')&&val('bp').trim())||b.place;
       const fits=localOpportunities().slice(0,4).map(j=>`${j.org} (${j.score}/100): ${j.why}`).join('\n');
       const resume=profileText().slice(0,8000);
+      const appCtx=JSON.stringify(collectJobContext()).slice(0,2500);
       try{
-        const r=await SFResearch.search(`Find up to 8 current job opportunities in ${b.place} for ${b.query}. Use this candidate profile and prefer employers where the resume shows a realistic chance of success, including Ottawa hospitals such as Montfort and The Ottawa Hospital when the profile supports nursing, bilingual, or clinical care work.\nProfile:\n${resume||'none'}\nLocal matrix fits:\n${fits||'none'}\nReturn ONLY JSON array with title, org, location, url, reason, fit, schedule, pay, commute. Ratings are 1 to 5. Prefer verified current postings with direct URLs.`,{topic:'jobs',json:true,search:true,maxOut:1800});
+        const r=await SFResearch.search(`Find up to 8 current job opportunities in ${b.place} for ${b.query}. Use this candidate profile and prefer employers where the resume shows a realistic chance of success, including Ottawa hospitals such as Montfort and The Ottawa Hospital when the profile supports nursing, bilingual, or clinical care work.\nProfile:\n${resume||'none'}\nApp context:\n${appCtx}\nLocal matrix fits:\n${fits||'none'}\nReturn ONLY JSON array with title, org, location, url, reason, fit, schedule, pay, commute. Ratings are 1 to 5. Prefer verified current postings with direct URLs.`,{topic:'jobs',json:true,search:true,maxOut:1800});
         let a=Array.isArray(r.data)?r.data:[];
         if(!a.length&&r.text){const m=r.text.match(/\[[\s\S]*\]/);if(m)a=JSON.parse(m[0])}
         b.results=a.filter(x=>x&&x.title).map((x,i)=>({id:'job_'+Date.now().toString(36)+'_'+i,title:String(x.title),org:String(x.org||''),location:String(x.location||b.place),url:safe(x.url),reason:String(x.reason||''),fit:+x.fit||3,schedule:+x.schedule||3,pay:+x.pay||3,commute:+x.commute||3}));
