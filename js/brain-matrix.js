@@ -1599,6 +1599,20 @@ Return ONLY valid JSON:
     decayMatrixPointers,
     examPaceFor: al => computeExamPace(al, logicalDay()),
     getMatrix,
+    clarifyQuestions: () => {
+      const b = (typeof S !== 'undefined' && S.briefing) || {};
+      const p = b.preferences || {};
+      const c = (typeof S !== 'undefined' && S.clarify) || {};
+      const goals = (typeof S !== 'undefined' && S.plan && S.plan.goals) || [];
+      const qs = [];
+      if (!b.place && !c.area) qs.push({ id: 'area', q: 'What city or area should job search use?', hint: 'City, province', value: '' });
+      if (!p.currentJob && !c.job) qs.push({ id: 'job', q: 'What is your current job?', hint: 'Student, PSW, none', value: '' });
+      if (!p.currentPay && !c.pay) qs.push({ id: 'pay', q: 'What is your current hourly pay?', hint: 'e.g. 22', value: '' });
+      if (!b.query && !c.role) qs.push({ id: 'role', q: 'What role should the matrix search for?', hint: 'Leave blank to infer', value: '' });
+      if (!goals.length && !c.goal) qs.push({ id: 'goal', q: 'What is the one goal that matters most this week?', hint: 'Study, apply, budget', value: '' });
+      if (!qs.length) qs.push({ id: 'goal', q: 'Anything the matrix should treat as more urgent today?', hint: 'Optional', value: c.goal || '' });
+      return qs.slice(0, 4);
+    },
     ensureMatrixCriteria,
     getCriteriaWeights,
     setManualWeights,

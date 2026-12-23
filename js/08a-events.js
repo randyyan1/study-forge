@@ -1292,6 +1292,36 @@ const ACTIONS={
   runsynth:()=>{if(window._sfRunSynth)window._sfRunSynth()},
   testen:()=>speakText('Accurate vital signs give clinicians an early picture of patient stability.','en'),
   testfr:()=>speakText('La prise des signes vitaux permet d’évaluer rapidement l’état général du patient.','fr'),
+  clarifyopen:()=>{
+    const qs=(window.SFBrain&&SFBrain.clarifyQuestions)?SFBrain.clarifyQuestions():[];
+    const root=$('modalRoot');
+    if(!root)return;
+    root.innerHTML=`<div class="overlay" data-a="clarifyclose"><div class="modal sq-card clarify-modal" onclick="event.stopPropagation()">
+      <div class="pillbar"><h2>Clarify</h2><button class="b sm" data-a="clarifyclose">Close</button></div>
+      <div class="m">The decision matrix asks only what it still needs.</div>
+      ${qs.map((q,i)=>`<label class="m"><b>${esc(q.q)}</b><input id="cl_${esc(q.id)}" value="${esc(q.value||'')}" placeholder="${esc(q.hint||'')}"></label>`).join('')||'<div class="m">Nothing else is needed right now.</div>'}
+      ${qs.length?`<button class="b pri" data-a="clarifysave">Save answers</button>`:''}
+    </div></div>`;
+  },
+  clarifyclose:()=>{const root=$('modalRoot');if(root)root.innerHTML=''},
+  clarifysave:()=>{
+    const qs=(window.SFBrain&&SFBrain.clarifyQuestions)?SFBrain.clarifyQuestions():[];
+    S.clarify=S.clarify||{};
+    qs.forEach(q=>{const el=$('cl_'+q.id);if(el)S.clarify[q.id]=val('cl_'+q.id).trim()});
+    S.briefing=S.briefing||{};
+    S.briefing.preferences=S.briefing.preferences||{};
+    if(S.clarify.area){S.briefing.place=S.clarify.area;S.briefing.lat=null;S.briefing.lon=null;S.briefing.daily=null}
+    if(S.clarify.job)S.briefing.preferences.currentJob=S.clarify.job;
+    if(S.clarify.pay)S.briefing.preferences.currentPay=S.clarify.pay;
+    if(S.clarify.role)S.briefing.query=S.clarify.role;
+    if(S.clarify.goal&&S.plan){S.plan.goals=S.plan.goals||[];if(!S.plan.goals.some(g=>g&&g.title===S.clarify.goal))S.plan.goals.push({id:Date.now().toString(36),title:S.clarify.goal,prog:0})}
+    save();
+    const root=$('modalRoot');if(root)root.innerHTML='';
+    if(window.SFJobs&&SFJobs.seekDailyJobs)SFJobs.seekDailyJobs(true);
+    if(window.SFNeuralNet&&SFNeuralNet.trainStep)SFNeuralNet.trainStep('plan',0.8,undefined,{source:'clarify'});
+    toast('Saved. The matrix will use these answers.');
+    render();
+  },
   dljsonl:()=>{
     if(!window.SFBehavior||!SFBehavior.exportTrainingJSONL){toast('JSONL exporter unavailable');return}
     const res=SFBehavior.exportTrainingJSONL();
