@@ -4,7 +4,7 @@ const NAV=[
   {id:'plan',labelKey:'hub',subs:[['cal','today'],['grades','grades']]},
   {id:'study',labelKey:'study',noteKey:'study',subs:[
     ['review','review'],['notes','notes'],
-    ['problems','problems'],['qm','qm'],['anat','anat'],['labs','labs'],['library','library'],['import','importSub']
+    ['problems','problems'],['qm','qm'],['anat','anat'],['labs','labs'],['library','library']
   ]},
   {id:'read',labelKey:'read',subs:[['reader','reader'],['books','books']]},
   {id:'journal',labelKey:'journal',subs:[

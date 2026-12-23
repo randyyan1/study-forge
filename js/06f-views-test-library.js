@@ -117,6 +117,10 @@ function renderTestView(v){
 
 // Self-contained viewable deposit of QCards and Notes — NEVER links or redirects to other pages
 function renderLibraryView(v){
+  renderLibraryBody(v);
+  v.insertAdjacentHTML('afterbegin','<div style="margin-bottom:8px"><button class="b sm" data-a="libimport">+ Import</button></div>');
+}
+function renderLibraryBody(v){
   const all=libraryDecks();
   if(libDepositKey){
     const d=all.find(x=>x.key===libDepositKey);

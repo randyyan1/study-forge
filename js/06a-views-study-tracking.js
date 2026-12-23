@@ -28,10 +28,10 @@ function importPanelHTML(){
         <button class="b sm" style="margin:0" data-a="togimpdest">${impDestOpen?'Done':'Change'}</button>
       </div>
       ${impDestOpen?`<div class="grid-2 sf-gap-6" style="margin-top:10px">
-        <input id="impProg" list="impProgList" placeholder="Program" value="${esc(defProg)}">
-        <input id="impYear" list="impYearList" placeholder="Year" value="${esc(defYear)}">
-        <input id="impCrs" list="impCrsList" placeholder="Class" value="${esc(defCrs)}">
-        <input id="impUnit" list="impUnitList" placeholder="Unit / Module" value="${esc(defUnit)}">
+        ${clsSelect("impProg",progList(),esc(defProg))}
+        ${clsSelect("impYear",yearList(),esc(defYear))}
+        ${clsSelect("impCrs",courseList(),esc(defCrs))}
+        ${clsSelect("impUnit",unitList(),esc(defUnit))}
       </div>`:''}
     </div>
     <div class="c sq-card">
@@ -63,7 +63,7 @@ function importPanelHTML(){
       <div class="sf-actions" style="margin-top:6px">
         <button class="b pri" style="margin:0" data-a="ntcgen"${genBusy?' disabled':''}>${genBusy?'Generating…':'Generate cards'}</button>
       </div>
-      ${addMsg?`<div class="m" role="status" style="margin-top:8px">${esc(addMsg)}</div>`:''}
+      ${addMsg?`<button class="b sm" data-a="navgo" data-g="study" data-s="library" style="margin-top:8px">${esc(addMsg)} · View in Library →</button>`:''}
     </div>
     <div class="c sq-card">
       <div class="pillbar">
@@ -224,7 +224,7 @@ function renderStudy(v){
     if(window.SFProblems){SFProblems.render(v);return}
   }
   if(sub=='import'){
-    v.innerHTML=importPanelHTML();
+    v.innerHTML='<button class="b sm pri" data-a="navgo" data-g="study" data-s="library">← Library</button>'+importPanelHTML();
     return;
   }
   if(sub=='library'||sub=='lib'){
@@ -306,10 +306,10 @@ function renderStudy(v){
   }else if(cardEditOpen){
     stageHtml=`<div class="rv-card al-left" style="justify-content:flex-start"><div class="card-edit-box" style="max-width:760px;width:100%;margin:0 auto">
       <div class="grid-2 sf-gap-6">
-        <input id="ceProg" value="${esc(curCard.program||'General')}" placeholder="Program">
-        <input id="ceYear" value="${esc(curCard.year||'Year 1')}" placeholder="Year">
-        <input id="ceCrs" value="${esc(curCard.course||curCard.deck||'General')}" placeholder="Class">
-        <input id="ceUnit" value="${esc(curCard.unit||'Unit 1')}" placeholder="Unit / Module">
+        ${clsSelect("ceProg",progList(),esc(curCard.program||'General'))}
+        ${clsSelect("ceYear",yearList(),esc(curCard.year||'Year 1'))}
+        ${clsSelect("ceCrs",courseList(),esc(curCard.course||curCard.deck||'General'))}
+        ${clsSelect("ceUnit",unitList(),esc(curCard.unit||'Unit 1'))}
       </div>
       <input id="ceDeck" value="${esc(curCard.deck||'General')}" placeholder="Deck">
       <textarea id="ceFront" style="min-height:68px" placeholder="Front">${esc(curCard.front)}</textarea>
@@ -460,4 +460,9 @@ function renderTracking(v){
       ${list.map(g=>`<div class="c"><div class="pillbar"><b>${esc(g.title)}</b><span class="badge info">${esc(g.cat)}</span></div><div class="m">${esc(g.date||'—')} · <b>${g.prog}%</b></div><input type="range" data-glprog="${g.id}" min="0" max="100" step="5" value="${g.prog}"><button class="b sm" data-a="gldel" data-id="${g.id}">✕</button></div>`).join('')||'<div class="c m">—</div>'}
     </div>
   </div>`;
+}
+
+function clsSelect(id,list,cur){
+  const all=[...new Set([cur,...list].filter(x=>x&&x!=='All'))];
+  return `<select id="${id}">${(all.length?all:['General']).map(x=>`<option${x===cur?' selected':''}>${esc(x)}</option>`).join('')}</select>`;
 }
