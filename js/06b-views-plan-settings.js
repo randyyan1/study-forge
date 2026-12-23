@@ -143,6 +143,7 @@ function renderSettings(v){
         <h2>Learner Background</h2>
         <textarea id="bgTxt" style="min-height:140px" placeholder="">${esc((S.me&&S.me.bg)||'')}</textarea>
       </div>
+      <div class="c"><h2>Local sample data</h2><div class="m">Add a small practice set of flashcards, a note, and test questions. Items are labeled Sample and stay in your app data.</div><button class="b sm pri" data-a="loadsamplepack">Add sample study set</button></div>
     </div>`;
   }else if(activeTab==='jobs'){
     body=window.jobSettingsHTML?window.jobSettingsHTML():'';
