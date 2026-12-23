@@ -34,6 +34,7 @@ const APP_SHELL = [
   './js/08a-events.js',
   './js/08b-sync-boot.js',
   './js/22-briefing.js',
+  './js/23-ui-tweaks.js',
   './js/09-palette-shortcuts.js',
   './js/10a-problems-catalog.js',
   './js/10b-problems-engine.js',
