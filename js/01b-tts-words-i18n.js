@@ -393,7 +393,7 @@ const I18N={
   en:{
     hub:'Home',today:'Today',matrix:'Decision Matrix',calendar:'Calendar',
     study:'Study',tracking:'Tracking',read:'Reading',journal:'Journal',mind:'Mind',plan:'Plan & Goals',settings:'Settings',
-    review:'Flashcard Review',notes:'Notes',problems:'Problems',qm:'Test',add:'Add Card',anat:'Models',labs:'Labs',lib:'Library',cardsOnly:'Library',library:'Library',importSub:'Import',
+    briefing:'Briefing',briefToday:'Today',briefJobs:'Jobs',review:'Flashcard Review',notes:'Notes',problems:'Problems',qm:'Test',add:'Add Card',anat:'Models',labs:'Labs',lib:'Library',cardsOnly:'Library',library:'Library',importSub:'Import',
     goals:'Goals',wins:'Deliberate Record',screentime:'Screen Time',finance:'Finance',finBudget:'Budget & Cash',finInvest:'Investments & Market',finResearch:'Research & Recommendations',finAuto:'Autonomous Fund & Security',consistency:'Consistency & Streaks',
     reader:'Reader',books:'Book Log',write:'Journal',daily:'Literature',recaps:'Recaps & Remember When',
     words:'Database',wordhunt:'Word Hunt',coach:'Speak & Read Coach',eye:'Eye Training',focus:'Focus & Memory',
@@ -423,7 +423,7 @@ const I18N={
   fr:{
     hub:'Accueil',today:'Aujourd’hui',matrix:'Matrice',calendar:'Calendrier',
     study:'Études',tracking:'Suivi',read:'Lecture',journal:'Journal',mind:'Esprit',plan:'Plan et objectifs',settings:'Paramètres',
-    review:'Révision',notes:'Notes',problems:'Problèmes',qm:'Test',add:'Ajouter',anat:'Modèles',labs:'Labos',lib:'Bibliothèque',cardsOnly:'Bibliothèque',library:'Bibliothèque',importSub:'Importer',
+    briefing:'Briefing',briefToday:'Aujourd’hui',briefJobs:'Emplois',review:'Révision',notes:'Notes',problems:'Problèmes',qm:'Test',add:'Ajouter',anat:'Modèles',labs:'Labos',lib:'Bibliothèque',cardsOnly:'Bibliothèque',library:'Bibliothèque',importSub:'Importer',
     goals:'Objectifs',wins:'Carnet de progrès',screentime:'Temps d’écran',finance:'Finances',finBudget:'Budget et liquidités',finInvest:'Investissements et marché',finResearch:'Recherche et recommandations',finAuto:'Fonds autonome & Sécurité',consistency:'Régularité et séries',
     reader:'Lecteur',books:'Carnet de lecture',write:'Journal',daily:'Littérature',recaps:'Bilans et souvenirs',
     words:'Base de mots',wordhunt:'Chasse aux mots',coach:'Coach oral et lecture',eye:'Entraînement visuel',focus:'Focus et mémoire',

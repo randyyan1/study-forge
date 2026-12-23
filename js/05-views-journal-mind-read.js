@@ -43,7 +43,8 @@ function render(preserveAll=false){
   const isFsRead=((sec=='read'||(sec=='study'&&sub=='notes'))&&!!cd&&readerFs);
   document.documentElement.classList.toggle('reader-lock',isFsRead);
   v.classList.toggle('wide-read',sec=='read'&&!cd);
-  if(sec=='journal')renderJournal(v);
+  if(sec=='brief')renderBriefing(v);
+  else if(sec=='journal')renderJournal(v);
   else if(sec=='mind')renderMind(v);
   else if(sec=='read')renderReading(v);
   else if(sec=='study')renderStudy(v);
