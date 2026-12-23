@@ -1289,12 +1289,16 @@ Return ONLY valid JSON:
     return `${topic}: “${cleanFront}” links directly to ${cleanBack || 'the core mechanism'}. Connect cause -> effect and verify how it differs from look-alike concepts.`;
   }
   function buildOfflineCardMnemonic(card) {
-    const front = String(card.front || '').replace(/\{\{c\d+::([^:}]+)(?:::[^}]+)?\}\}/gi, '$1').replace(/\s+/g, ' ').trim();
-    const back = String(card.back || '').replace(/\s+/g, ' ').trim();
-    if (!front && !back) return 'Picture the key idea as one vivid action, then say the action aloud once.';
-    if (!front) return `Picture “${back}” as a short scene. Make its main action oversized and unusual, then replay that image to retrieve the answer.`;
-    if (!back) return `Turn “${front}” into a vivid scene and attach the answer you recall to one clear action in that scene.`;
-    return `Memory scene: picture “${front}” causing “${back}”. Make cause and result visibly interact in one exaggerated image; replay the scene to retrieve the answer.`;
+    const clean = s => String(s || '').replace(/\{\{c\d+::([^:}]+)(?:::[^}]+)?\}\}/gi, '$1').replace(/\s+/g, ' ').trim();
+    const front = clean(card.front).replace(/^(what|why|how|when|where|which|who)\b[^?]{0,80}\?/i, '').trim() || clean(card.front);
+    const back = clean(card.back);
+    const lead = front.replace(/[?]/g, '').trim();
+    if (!lead && !back) return 'Picture the key idea as one vivid action, then say the action aloud once.';
+    if (!lead) return `Picture “${back}” as a short scene. Make its main action oversized and unusual, then replay that image to retrieve the answer.`;
+    if (!back) return `Turn “${lead}” into a vivid scene and attach the answer you recall to one clear action in that scene.`;
+    const actor = lead.slice(0, 80);
+    const result = back.slice(0, 140);
+    return `Picture ${actor} physically causing ${result}. Freeze that one exaggerated action, then replay the scene out loud to retrieve the answer.`;
   }
   function buildOfflineCardWhyQ(card) {
     const f = String(card.front || '').replace(/\{\{c\d+::([^:}]+)(?:::[^}]+)?\}\}/gi, '$1').replace(/\s+/g, ' ').trim().slice(0, 90);
