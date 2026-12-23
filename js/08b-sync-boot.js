@@ -486,7 +486,8 @@ window.renderBg=()=>render(true);
 calSel=ld();calYear=+calSel.slice(0,4);calMonth=+calSel.slice(5,7)-1;
 const hash=(location.hash||'').replace(/^#/,'').split('/');
 const validG=NAV.find(x=>x.id===hash[0]);
-if(hash[0]==='brief'){sec='brief';sub='jobs';openNavGrp='plan'}
+if(hash[0]==='brief'&&hash[1]==='jobs'){sec='brief';sub='jobs';openNavGrp='plan'}
+else if(hash[0]==='brief'){sec='plan';sub='cal';openNavGrp='plan'}
 else if(validG){sec=validG.id;sub=(validG.subs.some(x=>x[0]===hash[1])?hash[1]:(validG.subs[0]?validG.subs[0][0]:''));openNavGrp=sec}
 else{sec='plan';sub='cal';openNavGrp='plan'}
 SFBrain.seedDefaultMatrixGoals();

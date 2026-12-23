@@ -494,6 +494,25 @@ test('startup network grows specialist nodes before real study data arrives', ()
   assert.ok(summary.totalNeurons > summary.layerSizes.reduce((a, n) => a + n, 0));
 });
 
+test('resume signals rank Montfort and The Ottawa Hospital for a bilingual Ottawa care profile', () => {
+  const state = { briefing: { preferences: { resume: 'Nursing student in Ottawa. Bilingual French and English. Hospital clinical placement and patient care.' }, accounts: {}, jobs: [], results: [] }, me: { bg: '' }, cards: [] };
+  const ctx = makeBrowserCtx({
+    S: state,
+    esc: s => String(s || ''),
+    save: () => {},
+    render: () => {},
+    toast: () => {},
+    ACTIONS: {},
+    val: () => '',
+    document: { addEventListener() {} }
+  });
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/22-briefing.js'), 'utf8'), ctx);
+  const fits = ctx.SFJobs.localOpportunities();
+  assert.ok(fits.some(j => /Montfort/.test(j.org)));
+  assert.ok(fits.some(j => /Ottawa Hospital/.test(j.org)));
+  assert.ok(fits[0].score >= fits[fits.length - 1].score);
+});
+
 test('program transcript parser preserves transcript GPA and excludes ungraded or pass courses', () => {
   const ctx = makeBrowserCtx();
   vm.runInContext(fs.readFileSync(path.join(root, 'js/24-program-reference.js'), 'utf8'), ctx);
