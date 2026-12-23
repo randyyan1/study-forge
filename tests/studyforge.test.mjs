@@ -433,6 +433,20 @@ test('sync merge keeps library files from both copies', () => {
   assert.match(src, /\['cards','studyUnits','words','books','docs','lib','labs','sessions','models3d'\]/);
 });
 
+test('check answer grades the saved answer, not the question wording', () => {
+  const src = fs.readFileSync(path.join(root, 'js/08a-events.js'), 'utf8');
+  const start = src.indexOf('function gradeWrittenFlashcardAnswer(');
+  const end = src.indexOf('async function runCardAI(', start);
+  const fn = vm.runInNewContext(`(${src.slice(start, end).trim()})`, {});
+  const card = { front: 'What does aldosterone do in the kidney?', back: 'Increases sodium reabsorption and potassium excretion.' };
+  const hit = fn(card, 'It increases sodium reabsorption and potassium excretion');
+  const miss = fn(card, 'It decreases sodium reabsorption');
+  assert.ok(hit.pct >= 82, `expected a strong score, got ${hit.pct}`);
+  assert.match(hit.message, /Target Answer: Increases sodium reabsorption/);
+  assert.ok(miss.pct < hit.pct);
+  assert.ok(miss.inversions.length || miss.pct < 82);
+});
+
 test('program transcript parser preserves transcript GPA and excludes ungraded or pass courses', () => {
   const ctx = makeBrowserCtx();
   vm.runInContext(fs.readFileSync(path.join(root, 'js/24-program-reference.js'), 'utf8'), ctx);

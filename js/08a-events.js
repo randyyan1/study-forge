@@ -1474,9 +1474,9 @@ function gradeWrittenFlashcardAnswer(card, ansTxt){
     return d+(a.length-i)+(b.length-j)<=1;
   };
   const normNum=n=>n.replace(/,/g,'').replace(/^\+/,'');
-  const refTxt=(cleanCloze(front)+' '+back).trim();
-  const ansLow=norm(rawAns), refLow=norm(refTxt);
   const clozeBlanks=[...front.matchAll(/\{\{c\d+::([^:}]+)(?:::[^}]+)?\}\}/gi)].map(m=>String(m[1]).trim()).filter(Boolean);
+  const refTxt=(clozeBlanks.length?clozeBlanks.join(' ; '):(back||cleanCloze(front))).trim();
+  const ansLow=norm(rawAns), refLow=norm(refTxt);
   const refTerms=extractTerms(refTxt), ansTerms=extractTerms(rawAns);
   const ansStems=ansTerms.map(stem);
   const termInAnswer=rt=>{
