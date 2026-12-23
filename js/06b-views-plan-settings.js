@@ -11,8 +11,8 @@ function renderPlan(v){
     courses.forEach(c=>{const st=courseStats(c);if(st.curAvg!=null){const cr=+c.credits||3;wSum+=st.curAvg*cr;wCred+=cr}});
     const oldAvg=wCred>0?wSum/wCred:null;
     const oldApprox=oldAvg==null?'—':(oldAvg>=90?'4.0':oldAvg>=85?'3.9':oldAvg>=80?'3.7':oldAvg>=77?'3.3':oldAvg>=73?'3.0':oldAvg>=70?'2.7':oldAvg>=65?'2.3':oldAvg>=60?'2.0':'<2.0');
-    const homeGpa=(!showTranscript&&latest&&latest.gpa!=null)?Number(latest.gpa).toFixed(2):oldApprox;
-    const homeGpaLabel=(!showTranscript&&latest&&latest.gpa!=null)?'GPA (4.0)':'Est. GPA (4.0)';
+    const homeGpa=(showTranscript&&latest&&latest.gpa!=null)?Number(latest.gpa).toFixed(2):oldApprox;
+    const homeGpaLabel=(showTranscript&&latest&&latest.gpa!=null)?'GPA (4.0)':'Est. GPA (4.0)';
     const selectedProgram=window.gpaProgramDraft||(latest&&latest.programCode)||(programOpts[0]&&programOpts[0].code)||'';
     const refProg=(progRef&&progRef.findProgram?progRef.findProgram(selectedProgram):null)||programOpts.find(p=>p.code===selectedProgram)||null;
     const categoryRows=refProg&&refProg.categories?Object.entries(refProg.categories):[];
