@@ -101,6 +101,9 @@ window.SFSimulator = (() => {
     const origSnap = JSON.stringify(S);
     const origCardCount = (S.cards || []).length;
     const origJournalCount = ((S.mind && S.mind.journal) || []).length;
+    const origNnHeavy = (window.SFNeuralNet && SFNeuralNet.exportHeavyState) ? JSON.parse(JSON.stringify(SFNeuralNet.exportHeavyState())) : null;
+    const prevSimFlag = typeof window !== 'undefined' ? window._sfSimActive : false;
+    if (typeof window !== 'undefined') window._sfSimActive = true;
     const errors = [];
     const rng = mulberry32(20261221);
 
@@ -507,21 +510,26 @@ window.SFSimulator = (() => {
       recInvest = (rec.invest || []).length;
       recPapers = (rec.papers || []).length;
 
-      // Exercise Multi-Layer Neural Network (32->24->16->6 GM->8) & Workload Optimizer memoization cache
+      // Exercise Multi-Layer Neural Network (32->24->16->6 GM->3 Heads) with Replay, EWC, Shadow Gate & Self-Upgrade
       let nnOk = false, nnDetail = 'Unavailable', wlOk = false, wlHitsGain = 0;
       if (window.SFNeuralNet && SFNeuralNet.trainStep && SFNeuralNet.predict) {
         const secs = SFNeuralNet.SECTIONS || ['study', 'notes', 'problems', 'test', 'read', 'journal', 'mind', 'plan'];
         const enc = SFNeuralNet.encodeContext(S, 14);
         for (let ni = 0; ni < 16; ni++) {
-          SFNeuralNet.trainStep(secs[ni % secs.length], 0.9, enc, { hour: 9 + (ni % 12), source: ni % 3 === 0 ? 'ink' : 'sim', angle: ni % 2 === 0 ? 'if_cond' : 'if_not' });
+          SFNeuralNet.trainStep(secs[ni % secs.length], 0.9, enc, { hour: 9 + (ni % 12), course: ni % 2 === 0 ? 'Physio' : 'Pharm', recallY: ni % 3 === 0 ? 0.55 : 0.9, sec: 5 + (ni % 8), angle: ni % 2 === 0 ? 'if_cond' : 'if_not' }, { allowSynthetic: true });
         }
         const np = SFNeuralNet.predict(S, 14);
         const net = SFNeuralNet.ensureNet();
         const mod = SFNeuralNet.getGenMatrixModulation ? SFNeuralNet.getGenMatrixModulation() : null;
         const pSum = (np.probs || []).reduce((a, b) => a + b, 0);
-        const finiteW = net.W1.flat().every(Number.isFinite) && net.W2.flat().every(Number.isFinite) && net.W3.flat().every(Number.isFinite) && net.W4.flat().every(Number.isFinite);
-        nnOk = finiteW && Math.abs(pSum - 1) < 1e-3 && net.steps >= 16 && (enc.flat || []).length === 32 && !!(mod && mod.angleMultipliers && mod.angleMultipliers.if_cond > 0);
-        nnDetail = `${(np.layerSizes || []).join('→')}, ${net.steps} steps, sum=${pSum.toFixed(3)}, top=${np.topLabel || np.topSection}`;
+        const finiteW = net.W1.flat().every(Number.isFinite) && net.W2.flat().every(Number.isFinite) && net.W3.flat().every(Number.isFinite) && net.W4.flat().every(Number.isFinite) && net.wRecall.every(Number.isFinite) && net.wLatency.every(Number.isFinite);
+        const headsOk = Number.isFinite(np.expectedRecall) && np.expectedRecall > 0 && np.expectedRecall < 1 && np.expectedLatencySec >= 1 && np.expectedLatencySec <= 45;
+        const upRes = SFNeuralNet.runBoundedSelfUpgrade ? SFNeuralNet.runBoundedSelfUpgrade() : { ok: true };
+        const limOk = S.brain.policy.spacingMod >= 0.78 && S.brain.policy.spacingMod <= 1.32;
+        if (SFNeuralNet.rollbackUpgrade && upRes && upRes.changes && upRes.changes.length) SFNeuralNet.rollbackUpgrade();
+        const lsSlim = !/replayBuffer|anchorWeights|fisherDiag/.test(buildCompactLsPayload());
+        nnOk = finiteW && headsOk && limOk && lsSlim && Math.abs(pSum - 1) < 1e-3 && net.modelVer >= 1 && (enc.flat || []).length === 32 && !!(mod && mod.angleMultipliers && mod.angleMultipliers.if_cond > 0);
+        nnDetail = `${(np.layerSizes || []).join('→')}, v${net.modelVer}, R=${Math.round(np.expectedRecall * 100)}%, T=${np.expectedLatencySec}s, gap=${np.telemetry.forgettingGap}, slimLS=${lsSlim ? 'OK' : 'BLOAT'}`;
       }
       if (window.SFWorkload && SFWorkload.stats && window.SFBrain && SFBrain.computeSignals) {
         const beforeHits = SFWorkload.stats().cacheHits || 0;
@@ -565,8 +573,10 @@ window.SFSimulator = (() => {
     } catch (err) {
       errors.push(err && err.message ? err.message : String(err));
     } finally {
+      if (typeof window !== 'undefined') window._sfSimActive = prevSimFlag;
       // Restore live user state cleanly with zero residual mutation
       S = JSON.parse(origSnap);
+      if (origNnHeavy && window.SFNeuralNet && SFNeuralNet.hydrateHeavyState) SFNeuralNet.hydrateHeavyState(origNnHeavy, true);
     }
 
     const totalMs = Math.max(1, performance.now() - t0);

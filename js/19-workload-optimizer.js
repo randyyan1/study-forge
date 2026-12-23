@@ -61,6 +61,76 @@ window.SFWorkload = (() => {
           const b1 = net.b1.map((b, j) => round4(b - lr * clamp(dH1[j] * (1 - h1[j] * h1[j]))));
           const loss = -Math.log(Math.max(1e-6, probs[targetIdx] || 1e-6));
           result = { W1, b1, W2, b2, W3, b3, W4, b4, loss, genLoss, probs, gmGated };
+        } else if (msg.kind === 'neuralConsolidate') {
+          const { baseModelVer, net, anchor, fisher, moments, batch, valSlice, hyper, gmGates } = msg;
+          const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Number.isFinite(v) ? v : 0));
+          const round4 = v => Math.round((Number.isFinite(v) ? v : 0) * 10000) / 10000;
+          const sig = v => 1 / (1 + Math.exp(-clamp(v, -20, 20)));
+          const lrelu = v => (v >= 0 ? v : 0.1 * v);
+          const cloneMat = m => m.map(r => r.slice());
+          const zMat = (r, c) => Array.from({ length: r }, () => new Array(c).fill(0));
+          const H1 = net.b1.length, I = net.W1[0].length, H2 = net.b2.length, G = net.b3.length, O = net.b4.length, L4I = G + H2;
+          const coup = clamp(hyper.genCoupling != null ? +hyper.genCoupling : 0.65, 0, 1);
+          const fastB = (net.fastState && Array.isArray(net.fastState.sectionBias)) ? net.fastState.sectionBias : new Array(O).fill(0);
+          const temp = 1 + 1.5 * clamp((net.telemetry && net.telemetry.calibError) || 0, 0, 0.6) + 0.8 * clamp((net.telemetry && net.telemetry.driftScore) || 0, 0, 0.6);
+          const w = { W1: cloneMat(net.W1), b1: net.b1.slice(), W2: cloneMat(net.W2), b2: net.b2.slice(), W3: cloneMat(net.W3), b3: net.b3.slice(), W4: cloneMat(net.W4), b4: net.b4.slice(), wRecall: net.wRecall.slice(), bRecall: net.bRecall, wLatency: net.wLatency.slice(), bLatency: net.bLatency };
+          const fwd = (x, ww) => {
+            const h1 = new Array(H1); for (let j = 0; j < H1; j++) { let s = ww.b1[j]; const r = ww.W1[j]; for (let i = 0; i < I; i++) s += r[i] * x[i]; h1[j] = Math.tanh(s); }
+            const z2 = new Array(H2), h2 = new Array(H2); for (let j = 0; j < H2; j++) { let s = ww.b2[j]; const r = ww.W2[j]; for (let i = 0; i < H1; i++) s += r[i] * h1[i]; z2[j] = s; h2[j] = lrelu(s); }
+            const gmRaw = new Array(G), gmGated = new Array(G); for (let m = 0; m < G; m++) { let s = ww.b3[m]; const r = ww.W3[m]; for (let j = 0; j < H2; j++) s += r[j] * h2[j]; gmRaw[m] = sig(s); const gate = 1 + ((gmGates[m] || 1) - 1) * coup; gmGated[m] = Math.tanh(gmRaw[m] * gate); }
+            const l4in = gmGated.concat(h2);
+            const logits = new Array(O); let maxL = -Infinity;
+            for (let k = 0; k < O; k++) { let s = ww.b4[k] + (fastB[k] || 0); const r = ww.W4[k]; for (let i = 0; i < L4I; i++) s += r[i] * l4in[i]; logits[k] = s / temp; if (logits[k] > maxL) maxL = logits[k]; }
+            let sumE = 0; const probs = new Array(O); for (let k = 0; k < O; k++) { probs[k] = Math.exp(clamp(logits[k] - maxL, -30, 30)); sumE += probs[k]; }
+            for (let k = 0; k < O; k++) probs[k] /= (sumE || 1);
+            let rS = ww.bRecall + ((net.fastState && net.fastState.recallOffset) || 0); for (let i = 0; i < L4I; i++) rS += ww.wRecall[i] * l4in[i];
+            let lS = ww.bLatency + ((net.fastState && net.fastState.latencyOffset) || 0); for (let i = 0; i < L4I; i++) lS += ww.wLatency[i] * l4in[i];
+            return { x, h1, z2, h2, gmRaw, gmGated, l4in, probs, recallProb: sig(rS), latNorm: sig(lS) };
+          };
+          const evalS = (ww, sl) => { if (!sl || !sl.length) return 0; let ls = 0; for (let i = 0; i < sl.length; i++) { const f = fwd(sl[i].x, ww); ls += -Math.log(Math.max(1e-6, f.probs[sl[i].targetIdx] || 1e-6)); } return ls / sl.length; };
+          const N = batch.length;
+          const prevBL = evalS(w, batch), oldBL = evalS(w, valSlice);
+          const f = { W1: cloneMat(fisher.W1), W2: cloneMat(fisher.W2), W3: cloneMat(fisher.W3), W4: cloneMat(fisher.W4), wRecall: fisher.wRecall.slice(), wLatency: fisher.wLatency.slice() };
+          const mo = { t: (moments.t || 0) + 1, m: { W1: cloneMat(moments.m.W1), W2: cloneMat(moments.m.W2), W3: cloneMat(moments.m.W3), W4: cloneMat(moments.m.W4), wRecall: moments.m.wRecall.slice(), wLatency: moments.m.wLatency.slice() }, v: { W1: cloneMat(moments.v.W1), W2: cloneMat(moments.v.W2), W3: cloneMat(moments.v.W3), W4: cloneMat(moments.v.W4), wRecall: moments.v.wRecall.slice(), wLatency: moments.v.wLatency.slice() } };
+          const gW1 = zMat(H1, I), gb1 = new Array(H1).fill(0), gW2 = zMat(H2, H1), gb2 = new Array(H2).fill(0), gW3 = zMat(G, H2), gb3 = new Array(G).fill(0), gW4 = zMat(O, L4I), gb4 = new Array(O).fill(0), gwR = new Array(L4I).fill(0), gwL = new Array(L4I).fill(0);
+          let gbR = 0, gbL = 0, rLS = 0, rN = 0, lLS = 0, lN = 0;
+          for (let bi = 0; bi < N; bi++) {
+            const s = batch[bi], fw = fwd(s.x, w);
+            const dLog = fw.probs.map((p, k) => (p - (k === s.targetIdx ? 1 : 0)) * (s.reward || 1));
+            const dL4I = new Array(L4I).fill(0);
+            for (let k = 0; k < O; k++) { for (let i = 0; i < L4I; i++) { dL4I[i] += w.W4[k][i] * dLog[k]; gW4[k][i] += dLog[k] * fw.l4in[i]; } gb4[k] += dLog[k]; }
+            if (s.recallY != null) { const dR = (fw.recallProb - s.recallY) * 0.6; rLS += -(s.recallY * Math.log(Math.max(1e-6, fw.recallProb)) + (1 - s.recallY) * Math.log(Math.max(1e-6, 1 - fw.recallProb))); rN++; for (let i = 0; i < L4I; i++) { gwR[i] += dR * fw.l4in[i]; dL4I[i] += w.wRecall[i] * dR; } gbR += dR; }
+            if (s.latY != null) { const err = fw.latNorm - s.latY, ae = Math.abs(err); lLS += ae <= 0.15 ? 0.5 * err * err : 0.15 * (ae - 0.075); lN++; const dh = ae <= 0.15 ? err : 0.15 * Math.sign(err); const dL = dh * fw.latNorm * (1 - fw.latNorm) * 0.8; for (let i = 0; i < L4I; i++) { gwL[i] += dL * fw.l4in[i]; dL4I[i] += w.wLatency[i] * dL; } gbL += dL; }
+            const dGm = new Array(G); for (let m = 0; m < G; m++) { const gate = 1 + ((gmGates[m] || 1) - 1) * coup; const ds = fw.gmRaw[m] * (1 - fw.gmRaw[m]); dGm[m] = dL4I[m] * (1 - fw.gmGated[m] * fw.gmGated[m]) * gate * ds; }
+            const dH2 = new Array(H2); for (let j = 0; j < H2; j++) dH2[j] = dL4I[G + j];
+            for (let m = 0; m < G; m++) { for (let j = 0; j < H2; j++) { dH2[j] += w.W3[m][j] * dGm[m]; gW3[m][j] += dGm[m] * fw.h2[j]; } gb3[m] += dGm[m]; }
+            const dH1 = new Array(H1).fill(0);
+            for (let j = 0; j < H2; j++) { const dz = dH2[j] * (fw.z2[j] >= 0 ? 1 : 0.1); for (let i = 0; i < H1; i++) { dH1[i] += w.W2[j][i] * dz; gW2[j][i] += dz * fw.h1[i]; } gb2[j] += dz; }
+            for (let j = 0; j < H1; j++) { const dz = dH1[j] * (1 - fw.h1[j] * fw.h1[j]); for (let i = 0; i < I; i++) gW1[j][i] += dz * fw.x[i]; gb1[j] += dz; }
+          }
+          const invN = 1 / N, ewcL = Math.max(0, Number(hyper.ewcLambda) || 0);
+          let sq = 0;
+          const addE = (ga, wa, aa, fa) => { for (let i = 0; i < ga.length; i++) { ga[i] = ga[i] * invN + ewcL * fa[i] * (wa[i] - aa[i]); sq += ga[i] * ga[i]; } };
+          gW1.forEach((r, j) => addE(r, w.W1[j], anchor.W1[j], f.W1[j])); gW2.forEach((r, j) => addE(r, w.W2[j], anchor.W2[j], f.W2[j])); gW3.forEach((r, j) => addE(r, w.W3[j], anchor.W3[j], f.W3[j])); gW4.forEach((r, j) => addE(r, w.W4[j], anchor.W4[j], f.W4[j]));
+          addE(gwR, w.wRecall, anchor.wRecall, f.wRecall); addE(gwL, w.wLatency, anchor.wLatency, f.wLatency);
+          const gradNorm = Math.sqrt(sq), clip = gradNorm > (hyper.maxGradNorm || 1) ? (hyper.maxGradNorm || 1) / gradNorm : 1;
+          const warmup = Math.min(1, mo.t / 12), dDamp = (net.telemetry && net.telemetry.driftScore > 0.35) ? 0.65 : 1;
+          const lr = clamp((Number(hyper.lr) || 0.028) * (0.35 + 0.65 * warmup) / Math.sqrt(1 + 0.018 * (baseModelVer || 0)) * dDamp, 0.001, 0.12);
+          const b1 = clamp(Number(hyper.momentum) || 0.9, 0, 0.95), b2 = clamp(Number(hyper.beta2) || 0.99, 0.5, 0.999), l2 = Math.max(0, Number(hyper.l2) || 0.0004);
+          const bc1 = 1 - Math.pow(b1, mo.t), bc2 = 1 - Math.pow(b2, mo.t);
+          const adam = (wa, ga, ma, va, fa) => { for (let i = 0; i < wa.length; i++) { const g = ga[i] * clip; ma[i] = b1 * ma[i] + (1 - b1) * g; va[i] = b2 * va[i] + (1 - b2) * g * g; wa[i] = round4(clamp(wa[i] - lr * ((ma[i] / (bc1 || 1)) / (Math.sqrt(va[i] / (bc2 || 1)) + 1e-6) + l2 * wa[i]), -4, 4)); fa[i] = round4(clamp(fa[i] * 0.92 + g * g * 0.08, 0, 5)); } };
+          w.W1.forEach((r, j) => adam(r, gW1[j], mo.m.W1[j], mo.v.W1[j], f.W1[j])); w.W2.forEach((r, j) => adam(r, gW2[j], mo.m.W2[j], mo.v.W2[j], f.W2[j])); w.W3.forEach((r, j) => adam(r, gW3[j], mo.m.W3[j], mo.v.W3[j], f.W3[j])); w.W4.forEach((r, j) => adam(r, gW4[j], mo.m.W4[j], mo.v.W4[j], f.W4[j]));
+          adam(w.wRecall, gwR, mo.m.wRecall, mo.v.wRecall, f.wRecall); adam(w.wLatency, gwL, mo.m.wLatency, mo.v.wLatency, f.wLatency);
+          for (let j = 0; j < H1; j++) w.b1[j] = round4(clamp(w.b1[j] - lr * gb1[j] * invN * clip, -3, 3));
+          for (let j = 0; j < H2; j++) w.b2[j] = round4(clamp(w.b2[j] - lr * gb2[j] * invN * clip, -3, 3));
+          for (let m = 0; m < G; m++) w.b3[m] = round4(clamp(w.b3[m] - lr * gb3[m] * invN * clip, -3, 3));
+          for (let k = 0; k < O; k++) w.b4[k] = round4(clamp(w.b4[k] - lr * gb4[k] * invN * clip, -3, 3));
+          w.bRecall = round4(clamp(w.bRecall - lr * gbR * invN * clip, -3, 3)); w.bLatency = round4(clamp(w.bLatency - lr * gbL * invN * clip, -3, 3));
+          const fin = w.W1.flat().every(Number.isFinite) && w.W2.flat().every(Number.isFinite) && w.W3.flat().every(Number.isFinite) && w.W4.flat().every(Number.isFinite);
+          const candBL = evalS(w, batch), oldAL = evalS(w, valSlice);
+          const forgettingGap = round4(Math.max(0, oldAL - oldBL)), lossDelta = round4(candBL - prevBL);
+          const promoted = fin && forgettingGap <= (Number(hyper.maxForgettingGap) || 0.08);
+          result = { ok: true, promoted, baseModelVer, nextModelVer: baseModelVer + (promoted ? 1 : 0), weights: w, fisher: f, moments: mo, telemetry: { lossAfter: round4(candBL), lossDelta, forgettingGap, gradNorm: round4(gradNorm), recallLoss: rN ? round4(rLS / rN) : null, latencyLoss: lN ? round4(lLS / lN) : null }, updatedAt: Date.now() };
         } else if (msg.kind === 'indexCards') {
           const cards = Array.isArray(msg.cards) ? msg.cards : [];
           const now = Number(msg.now) || Date.now();
@@ -248,6 +318,11 @@ window.SFWorkload = (() => {
 
   function flushIdleQueue() {
     idleScheduled = false;
+    // Defer background training/consolidation while active 60fps loops (Eye Training / Apple Pencil ink) run
+    if ((typeof eyeRunning !== 'undefined' && eyeRunning) || (typeof window !== 'undefined' && window.SFInk && SFInk.isDrawing && SFInk.isDrawing())) {
+      setTimeout(scheduleIdleFlush, 250);
+      return;
+    }
     const t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
     const budget = cachedProfile.frameBudgetMs;
     const entries = Array.from(idleQueue.entries());
@@ -354,6 +429,21 @@ window.SFWorkload = (() => {
     else Promise.resolve().then(fn);
   }
 
+  let busCoalesceScale = 1.0;
+  let memoLimit = 64;
+  let hotSection = '';
+
+  function tuneRuntime(patch = {}) {
+    if (patch.busCoalesceScale != null && Number.isFinite(+patch.busCoalesceScale)) {
+      busCoalesceScale = Math.max(0.75, Math.min(1.35, +patch.busCoalesceScale));
+    }
+    if (patch.memoLimit != null && Number.isFinite(+patch.memoLimit)) {
+      memoLimit = Math.max(64, Math.min(128, Math.round(+patch.memoLimit)));
+    }
+    if (patch.hotSection) hotSection = String(patch.hotSection);
+    return { busCoalesceScale, memoLimit, hotSection };
+  }
+
   function stats() {
     const totalMemo = cacheHits + cacheMisses;
     return {
@@ -364,7 +454,10 @@ window.SFWorkload = (() => {
       memGb: cachedProfile.memGb,
       frameBudgetMs: cachedProfile.frameBudgetMs,
       saveDebounceMs: cachedProfile.saveDebounceMs,
-      busFlushMs: cachedProfile.busFlushMs,
+      busFlushMs: Math.round(cachedProfile.busFlushMs * busCoalesceScale),
+      busCoalesceScale,
+      memoLimit,
+      hotSection,
       workerActive: !!worker,
       heavyWorkerRuns,
       heavyIdleRuns,
@@ -386,6 +479,7 @@ window.SFWorkload = (() => {
     invalidate,
     emitLight,
     scheduleLight,
+    tuneRuntime,
     stats
   };
 })();

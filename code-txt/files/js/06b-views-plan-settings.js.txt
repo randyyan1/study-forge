@@ -395,7 +395,9 @@ function renderSettings(v){
     const gmLabels=(window.SFNeuralNet&&SFNeuralNet.GEN_LABELS)||{};
     const topo=nn&&nn.layerSizes?nn.layerSizes.join('→'):'32→24→16→6→8';
     const la=(nn&&nn.layerActivations)||{l0:0,l1:0,l2:0,l3:0,l4:0};
-    const hy=(nn&&nn.hyper)||{lr:0.03,l2:0.0004,momentum:0.5,genCoupling:0.65,autoTrain:true};
+    const hy=(nn&&nn.hyper)||{lr:0.028,l2:0.0004,momentum:0.9,ewcLambda:0.35,maxGradNorm:1.0,replayRatio:0.5,maxForgettingGap:0.08,genCoupling:0.65,autoTrain:true,autoUpgrade:true};
+    const tm=(nn&&nn.telemetry)||{lossDelta:0,replayRatio:0,replaySize:0,forgettingGap:0,gradNorm:0,calibError:0,driftScore:0,rollbacks:0,staleDrops:0,upgradesApplied:0,queueSize:0};
+    const P=(S.brain&&S.brain.policy)||{};
     const affMap={};
     ((nn&&nn.ranked)||[]).forEach(r=>{affMap[r.section]=Math.round((r.score||0)*100)});
 
@@ -405,16 +407,27 @@ function renderSettings(v){
           <h2 style="margin:0">Neural &amp; Generation Matrix Training</h2>
           <div class="sf-actions-tight">
             <button class="b sm${nn.enabled?' pri':''}" style="margin:0" data-a="nntog">${nn.enabled?'Active ✓':'Paused'}</button>
-            <button class="b sm" style="margin:0" data-a="nntrain">Train Step</button>
+            <button class="b sm" style="margin:0" data-a="nnconsolidate">Consolidate Now</button>
             <button class="b sm pri" style="margin:0" data-a="nnepoch">Run 25-Step Epoch</button>
             <button class="b sm" style="margin:0" data-a="nnreset">Reset Network</button>
           </div>
         </div>
         <div class="mgrid m4">
-          <div class="mbox"><b style="font-size:15px">${esc(topo)}</b><span>Topology (${nn.totalNeurons||86}n)</span></div>
-          <div class="mbox"><b>${nn.steps}</b><span>Samples Trained</span></div>
-          <div class="mbox"><b>${nn.lossEma}</b><span>Loss EMA</span></div>
-          <div class="mbox"><b style="font-size:15px">${esc(wl?wl.label:'Standard')}</b><span>CPU Profile</span></div>
+          <div class="mbox"><b style="font-size:15px">v${nn.modelVer||0} · ${esc(topo)}</b><span>Model (${nn.totalNeurons||88}n)</span></div>
+          <div class="mbox"><b style="font-size:15px">${Math.round((nn.expectedRecall||0)*100)}% · ${nn.expectedLatencySec||6}s</b><span>Recall / Latency</span></div>
+          <div class="mbox"><b style="font-size:15px">${nn.lossEma} · Δ${tm.forgettingGap||0}</b><span>Loss / Forgetting</span></div>
+          <div class="mbox"><b style="font-size:15px">${tm.replaySize||0}/96</b><span>Replay · ${esc(wl?wl.label:'Std')}</span></div>
+        </div>
+        <div class="m" style="font-size:12px;margin-top:8px;display:flex;flex-wrap:wrap;gap:10px">
+          <span>Samples: <b>${nn.steps}</b></span>
+          <span>Grad Norm: <b>${tm.gradNorm||0}</b></span>
+          <span>Loss Δ: <b>${tm.lossDelta||0}</b></span>
+          <span>Replay: <b>${Math.round((tm.replayRatio||0)*100)}%</b></span>
+          <span>Calib Err: <b>${tm.calibError||0}</b></span>
+          <span>Drift: <b>${tm.driftScore||0}</b></span>
+          <span>Rollbacks: <b>${tm.rollbacks||0}</b></span>
+          <span>Stale Drops: <b>${tm.staleDrops||0}</b></span>
+          <span>Queue: <b>${tm.queueSize||0}</b></span>
         </div>
         <div style="margin-top:12px">
           <div class="m" style="font-size:12px"><b>L0 · Section Neurons</b> (8×4 = 32) · ${(la.l0||0).toFixed(2)}</div>
@@ -425,7 +438,7 @@ function renderSettings(v){
           <div class="bar" style="margin:3px 0 7px"><i style="width:${Math.min(100,aPct(la.l2))}%"></i></div>
           <div class="m" style="font-size:12px"><b>L3 · Generation Matrix Gate</b> (6 channels) · ${(la.l3||0).toFixed(2)}</div>
           <div class="bar" style="margin:3px 0 7px"><i style="width:${Math.min(100,aPct(la.l3))}%"></i></div>
-          <div class="m" style="font-size:12px"><b>L4 · Output Heads</b> (8 softmax · Top: ${esc(nn.topLabel)}) · ${(la.l4||0).toFixed(2)}</div>
+          <div class="m" style="font-size:12px"><b>L4 · 3 Task Heads</b> (8 softmax · Recall · Latency · Top: ${esc(nn.topLabel)}) · ${(la.l4||0).toFixed(2)}</div>
           <div class="bar" style="margin:3px 0 0"><i style="width:${Math.min(100,aPct((nn.ranked&&nn.ranked[0]&&nn.ranked[0].score)||0))}%"></i></div>
         </div>
       </div>
@@ -485,18 +498,22 @@ function renderSettings(v){
         </div>
 
         <div class="c sq-card">
-          <h2>Hyperparameters &amp; Persona</h2>
+          <h2>Anti-Forgetting &amp; Hyperparameters</h2>
           <div class="grid-2 sf-gap-6">
-            <label class="m"><b>Learning Rate</b><input id="nnLr" type="number" step="0.005" min="0.005" max="0.15" value="${hy.lr}"></label>
+            <label class="m"><b>Learning Rate</b><input id="nnLr" type="number" step="0.002" min="0.002" max="0.12" value="${hy.lr}"></label>
             <label class="m"><b>L2 Decay</b><input id="nnL2" type="number" step="0.0001" min="0" max="0.01" value="${hy.l2}"></label>
-            <label class="m"><b>Momentum</b><input id="nnMom" type="number" step="0.05" min="0" max="0.95" value="${hy.momentum}"></label>
+            <label class="m"><b>Adam Beta1</b><input id="nnMom" type="number" step="0.05" min="0" max="0.95" value="${hy.momentum}"></label>
             <label class="m"><b>Matrix Coupling</b><input id="nnCouple" type="number" step="0.05" min="0" max="1" value="${hy.genCoupling}"></label>
+            <label class="m"><b>EWC Anchor λ</b><input id="nnEwc" type="number" step="0.05" min="0" max="5" value="${hy.ewcLambda}"></label>
+            <label class="m"><b>Max Grad Norm</b><input id="nnClip" type="number" step="0.1" min="0.1" max="5" value="${hy.maxGradNorm}"></label>
+            <label class="m"><b>Replay Ratio</b><input id="nnReplay" type="number" step="0.05" min="0" max="0.9" value="${hy.replayRatio}"></label>
+            <label class="m"><b>Max Forget Gap</b><input id="nnForget" type="number" step="0.01" min="0.01" max="0.5" value="${hy.maxForgettingGap}"></label>
           </div>
           <label class="m" style="display:flex;align-items:center;gap:8px;margin:8px 0;cursor:pointer">
             <input type="checkbox" id="nnAuto"${hy.autoTrain!==false?' checked':''}>
             <span>Auto-train in background</span>
           </label>
-          <div style="margin-top:10px">
+          <div style="margin-top:8px">
             <label class="m"><b>Verbal ↔ Visual (${pPct(nn.persona.visualVsVerbal)}%)</b><input id="nnPVis" type="range" min="-1" max="1" step="0.05" value="${nn.persona.visualVsVerbal}"></label>
             <label class="m"><b>Sprint ↔ Deep (${pPct(nn.persona.deepVsSprint)}%)</b><input id="nnPDeep" type="range" min="-1" max="1" step="0.05" value="${nn.persona.deepVsSprint}"></label>
             <label class="m"><b>Reflective ↔ Active (${pPct(nn.persona.activeVsReflective)}%)</b><input id="nnPAct" type="range" min="-1" max="1" step="0.05" value="${nn.persona.activeVsReflective}"></label>
@@ -505,8 +522,26 @@ function renderSettings(v){
           <div class="sf-actions" style="margin-top:10px">
             <button class="b pri sm" data-a="nnsavecfg">Save Training Config</button>
           </div>
-          ${wl?`<div class="m" style="font-size:12px;margin-top:10px">Workload: ${wl.cores} cores · Budget ${wl.frameBudgetMs}ms · Save ${wl.saveDebounceMs}ms · Worker ${wl.heavyWorkerRuns} · Cache ${wl.cacheHitPct}%</div>`:''}
+          ${wl?`<div class="m" style="font-size:12px;margin-top:10px">Workload: ${wl.cores} cores · Budget ${wl.frameBudgetMs}ms · Flush ${wl.busFlushMs}ms (${wl.busCoalesceScale||1}x) · Worker ${wl.heavyWorkerRuns} · Cache ${wl.cacheHitPct}%</div>`:''}
         </div>
+      </div>
+
+      <div class="c sq-card">
+        <div class="pillbar" style="margin-bottom:8px;flex-wrap:wrap;gap:8px">
+          <h2 style="margin:0">Bounded Self-Upgrade &amp; App Wiring</h2>
+          <div class="sf-actions-tight">
+            <button class="b sm${hy.autoUpgrade!==false?' pri':''}" style="margin:0" data-a="nnautotog">${hy.autoUpgrade!==false?'Auto-Upgrade ✓':'Manual'}</button>
+            <button class="b sm pri" style="margin:0" data-a="nnupgrade">Run Upgrade Check</button>
+            <button class="b sm" style="margin:0" data-a="nnrollback"${nn.canRollbackUpgrade?'':' disabled'}>Rollback Last</button>
+          </div>
+        </div>
+        <div class="mgrid m4">
+          <div class="mbox"><b style="font-size:15px">${P.spacingMod??1.0}x</b><span>Spacing (0.78–1.32)</span></div>
+          <div class="mbox"><b style="font-size:15px">${P.defaultFocusMin??25}m</b><span>Focus (15–55m)</span></div>
+          <div class="mbox"><b style="font-size:15px">${P.dailyProblemGoal??3}/d</b><span>Problems (2–10)</span></div>
+          <div class="mbox"><b style="font-size:15px">${P.eyeSpeed??1.0}x</b><span>Eye Speed (0.7–1.8)</span></div>
+        </div>
+        ${(nn.upgradeLog||[]).length?`<div style="margin-top:10px">${nn.upgradeLog.map(u=>`<div class="row" style="padding:4px 0"><div class="row-body" style="font-size:12px"><b>v${u.ver}</b> · ${esc((u.changes||[]).join(', '))}</div></div>`).join('')}</div>`:`<div class="m" style="margin-top:8px;font-size:12px">No wiring upgrades applied yet.</div>`}
       </div>
     </div>`:'<div class="c m">Neural training engine unavailable.</div>';
   }else{

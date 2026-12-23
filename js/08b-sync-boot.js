@@ -164,7 +164,11 @@ function merge(a,b){
   m.brain=Object.assign({},o.brain||{},m.brain||{});
   m.brain.policy=Object.assign({},(o.brain&&o.brain.policy)||{},(m.brain&&m.brain.policy)||{});
   const mNn=m.brain&&m.brain.neuralNet, oNn=o.brain&&o.brain.neuralNet;
-  if(mNn||oNn)m.brain.neuralNet=((+(mNn&&mNn.steps)||0)>=(+(oNn&&oNn.steps)||0))?(mNn||oNn):(oNn||mNn);
+  if(mNn||oNn){
+    const mScore=(+(mNn&&mNn.modelVer)||0)*1e6+(+(mNn&&mNn.steps)||0);
+    const oScore=(+(oNn&&oNn.modelVer)||0)*1e6+(+(oNn&&oNn.steps)||0);
+    m.brain.neuralNet=mScore>=oScore?(mNn||oNn):(oNn||mNn);
+  }
   m.brain.proposals=U(m.brain.proposals,o.brain&&o.brain.proposals);
   m.brain.appliedEvo=U(m.brain.appliedEvo,o.brain&&o.brain.appliedEvo);
   const np=m.problems||{}, op=o.problems||{};

@@ -132,6 +132,7 @@ export interface SFWorkloadAPI {
   memo<T>(key: string, revision: string | number, computeFn: () => T): T;
   invalidate(prefix?: string): void;
   emitLight(event: string, payload?: unknown): void;
+  tuneRuntime(patch?: { busCoalesceScale?: number; memoLimit?: number; hotSection?: string }): { busCoalesceScale: number; memoLimit: number; hotSection: string };
   stats(): Record<string, unknown>;
 }
 
@@ -141,6 +142,7 @@ export interface SFNeuralNetAPI {
   SECTION_NEURONS: Record<string, string[]>;
   GEN_CHANNELS: string[];
   GEN_LABELS: Record<string, string>;
+  WIRING_LIMITS: Record<string, [number, number]>;
   ensureNet(): Record<string, unknown>;
   encodeContext(stateOverride?: unknown, hourOverride?: number): { flat: number[]; bySection: Record<string, number[]> };
   forward(x: number[] | { flat: number[] }, netOverride?: unknown, gmGatesOverride?: number[]): {
@@ -151,11 +153,20 @@ export interface SFNeuralNetAPI {
     gmGated: number[];
     logits: number[];
     probs: number[];
+    recallProb: number;
+    latNorm: number;
+    expectedLatencySec: number;
+    temp: number;
     genProfile: Record<string, number>;
   };
   predict(stateOverride?: unknown, hourOverride?: number): Record<string, unknown>;
-  trainStep(targetSection: string, reward?: number, xOverride?: number[] | { flat: number[] }, meta?: unknown): { loss: number; genLoss: number; probs: number[] } | null;
-  trainEpoch(cycles?: number): { steps: number; totalSteps?: number; lossEma: number; genLossEma?: number };
+  trainStep(targetSection: string, reward?: number, xOverride?: number[] | { flat: number[] }, meta?: unknown, opts?: { allowSynthetic?: boolean }): { loss: number; genLoss: number; forgettingGap: number; promoted: boolean; probs: number[] } | null;
+  trainEpoch(cycles?: number): { steps: number; promoted?: number; totalSteps?: number; modelVer?: number; lossEma: number; forgettingGap?: number };
+  consolidateNow(opts?: { async?: boolean; seedIfEmpty?: boolean }): unknown;
+  runBoundedSelfUpgrade(): { ok: boolean; changes: string[]; limits?: Record<string, [number, number]> };
+  rollbackUpgrade(): boolean;
+  exportHeavyState(): Record<string, unknown>;
+  hydrateHeavyState(hv: Record<string, unknown>): boolean;
   updateHyper(patch?: Record<string, unknown>): Record<string, unknown>;
   setSectionGain(section: string, val: number): number | null;
   getGenMatrixModulation(): { angleMultipliers: Record<string, number>; targetClozeShift: number; targetBackScale: number; coupling: number };

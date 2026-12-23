@@ -5,7 +5,7 @@
 #   - js/06e-views-notes.js (15508B)
 #   - js/06f-views-test-library.js (13474B)
 #   - js/07-home-hub.js (11517B)
-#   - js/08a-events.js (117414B)
+#   - js/08a-events.js (118720B)
 
 ===== BEGIN js/06c-views-finance.js (25768B, sha256:836ac4eb2a69) =====
 // ==================== TOP-LEVEL FINANCE VIEW (BUDGET SVG GRAPH, INVESTMENTS & RESEARCH/RECOMMENDATIONS) ====================
@@ -1251,7 +1251,7 @@ document.addEventListener('change', e => {
 });
 ===== END js/07-home-hub.js =====
 
-===== BEGIN js/08a-events.js (117414B, sha256:7365372b3150) =====
+===== BEGIN js/08a-events.js (118720B, sha256:918a209d512f) =====
 // ==================== GLOBAL EVENT DELEGATION (ACTION MAP) ====================
 $('menuToggle').addEventListener('click',()=>{drawerOpen=!drawerOpen;renderDrawer()});
 $('drawerBg').addEventListener('click',()=>{drawerOpen=false;renderDrawer()});
@@ -1355,16 +1355,29 @@ const ACTIONS={
   togimpother:()=>{impOtherOpen=!impOtherOpen;render()},
   nntog:()=>{if(window.SFNeuralNet){SFNeuralNet.setEnabled(!SFNeuralNet.isEnabled());toast(SFNeuralNet.isEnabled()?'Neural Network active':'Neural Network paused');render()}},
   nntrain:()=>{if(window.SFNeuralNet){const s=SFNeuralNet.getSummary();const order=['study','notes','problems','test','read','journal','mind','plan'];const target=order[s.steps%order.length];SFNeuralNet.trainStep(target,0.85,undefined,{source:'manual'});toast('Neural step updated');render()}},
-  nnepoch:()=>{if(window.SFNeuralNet&&SFNeuralNet.trainEpoch){const r=SFNeuralNet.trainEpoch(25);toast(`Trained ${r.steps}-step epoch (loss ${r.lossEma})`);render()}},
+  nnconsolidate:async()=>{
+    if(!window.SFNeuralNet||!SFNeuralNet.consolidateNow)return;
+    const r=await SFNeuralNet.consolidateNow({async:true,seedIfEmpty:true});
+    toast(r&&r.promoted?`Consolidated v${r.nextModelVer} (gap ${r.telemetry.forgettingGap})`:(r&&r.reason==='empty_queue'?'Queue empty':'Shadow gate rolled back candidate'));
+    render();
+  },
+  nnautotog:()=>{if(window.SFNeuralNet){const cur=SFNeuralNet.ensureNet().hyper.autoUpgrade!==false;SFNeuralNet.updateHyper({autoUpgrade:!cur});toast(!cur?'Auto-Upgrade enabled':'Auto-Upgrade manual');render()}},
+  nnupgrade:()=>{if(window.SFNeuralNet&&SFNeuralNet.runBoundedSelfUpgrade){const r=SFNeuralNet.runBoundedSelfUpgrade();toast(r.changes&&r.changes.length?'Upgraded: '+r.changes.join(', '):'Already optimal within limits');render()}},
+  nnrollback:()=>{if(window.SFNeuralNet&&SFNeuralNet.rollbackUpgrade){toast(SFNeuralNet.rollbackUpgrade()?'Rolled back last upgrade':'No snapshot to rollback');render()}},
+  nnepoch:()=>{if(window.SFNeuralNet&&SFNeuralNet.trainEpoch){const r=SFNeuralNet.trainEpoch(25);toast(`Trained ${r.steps}-step epoch (v${r.modelVer}, loss ${r.lossEma})`);render()}},
   nntrainsec:t=>{if(window.SFNeuralNet&&t.dataset.sec){SFNeuralNet.trainStep(t.dataset.sec,1.0,undefined,{source:'studio'});toast(`Reinforced ${SFNeuralNet.SECTION_LABELS[t.dataset.sec]||t.dataset.sec}`);render()}},
   nnsavecfg:()=>{
     if(!window.SFNeuralNet||!SFNeuralNet.updateHyper)return;
     const sectionGains={};
     document.querySelectorAll('[data-nngain]').forEach(el=>{sectionGains[el.dataset.nngain]=+el.value||1});
     SFNeuralNet.updateHyper({
-      lr:+val('nnLr')||0.03,
+      lr:+val('nnLr')||0.028,
       l2:+val('nnL2')||0.0004,
-      momentum:+val('nnMom')||0.5,
+      momentum:+val('nnMom')||0.9,
+      ewcLambda:$('nnEwc')?+$('nnEwc').value:0.35,
+      maxGradNorm:$('nnClip')?+$('nnClip').value:1.0,
+      replayRatio:$('nnReplay')?+$('nnReplay').value:0.5,
+      maxForgettingGap:$('nnForget')?+$('nnForget').value:0.08,
       genCoupling:+$('nnCouple').value,
       autoTrain:$('nnAuto')?!!$('nnAuto').checked:true,
       sectionGains,
@@ -1974,7 +1987,7 @@ const ACTIONS={
   csave:()=>{if(!curCard)return;curCard.program=val('ceProg').trim()||'General';curCard.year=($('ceYear')?val('ceYear').trim():curCard.year||'Year 1')||'Year 1';curCard.course=val('ceCrs').trim()||curCard.deck||'General';curCard.unit=val('ceUnit').trim()||'Unit 1';curCard.deck=val('ceDeck').trim()||'General';const nf=val('ceFront').trim(),nb=val('ceBack').trim();if(nf)curCard.front=nf;if(nb)curCard.back=nb;curCard.align=(val('ceAlign')||'center')==='left'?'left':'center';curCard.aiExplain='';curCard.aiMnemonic='';curCard.aiWhyQ='';curCard._aiPreloaded=0;if(window.SFNoteEngine&&SFNoteEngine.observeUserCard)SFNoteEngine.observeUserCard(curCard,'edit');if(window.SFBrain&&SFBrain.observeWriting)SFBrain.observeWriting(nf+' '+nb,'Card Edit');cardEditOpen=false;save();emitCardChange({id:curCard.id,deck:curCard.deck});toast('Card updated');render()},
   examprep:t=>{const ev=S.plan.events.find(x=>x.id==t.dataset.id);if(ev){const mc=matchCardsForEvent(ev);if(mc.length){const c0=mc[0];fProg='All';fCourse=c0.course||c0.deck||'All';fUnit='All';selectedDeckKeys=[...new Set(mc.map(c=>cardDeckKey(c)))];deck='All';interleaveMode=false;reviewActive=false;reviewFs=false;focusCardId=null;curCard=null;cardShown=false;sec='study';sub='review';openNavGrp='study';render();toast('Filtered to '+fCourse)}}},
   libedit:t=>{const c=S.cards.find(x=>x.id==t.dataset.id);if(c){focusCardId=c.id;reviewActive=true;reviewFs=false;cardEditOpen=true;sec='study';sub='review';openNavGrp='study';curCard=c;cardShown=false;render()}},
-  rate:t=>{if(!curCard)return;bumpRev();const q=+t.dataset.q;const secSpent=cardStartedTs?(Date.now()-cardStartedTs)/1000:0;if($('whyIn'))whyNote=$('whyIn').value.trim();if(whyNote){curCard.whyNote=whyNote;if(window.SFBrain&&SFBrain.observeWriting)SFBrain.observeWriting(whyNote,'Why Recall')}rateCard(curCard,q,curConf,secSpent);const totR=Object.values(S.mind.rev||{}).reduce((a,n)=>a+(+n||0),0);if(totR>0&&totR%25===0&&window.SFBrain&&SFBrain.recordMilestone)SFBrain.recordMilestone('cards',`${totR} flashcard reviews reached`,{total:totR});save();if(window.SFBus)SFBus.emit('card:reviewed',{q,sec:secSpent});focusCardId=null;curCard=null;cardShown=false;cardFb='';cardAns='';curConf='';whyNote='';cardOptOpen=false;cardEditOpen=false;cardStartedTs=Date.now();render()},
+  rate:t=>{if(!curCard)return;const rc=curCard;bumpRev();const q=+t.dataset.q;const secSpent=cardStartedTs?(Date.now()-cardStartedTs)/1000:0;if($('whyIn'))whyNote=$('whyIn').value.trim();if(whyNote){rc.whyNote=whyNote;if(window.SFBrain&&SFBrain.observeWriting)SFBrain.observeWriting(whyNote,'Why Recall')}rateCard(rc,q,curConf,secSpent);const totR=Object.values(S.mind.rev||{}).reduce((a,n)=>a+(+n||0),0);if(totR>0&&totR%25===0&&window.SFBrain&&SFBrain.recordMilestone)SFBrain.recordMilestone('cards',`${totR} flashcard reviews reached`,{total:totR});save();if(window.SFBus)SFBus.emit('card:reviewed',{q,sec:secSpent,course:rc.course||rc.deck||'General',leech:!!rc.leech,angle:rc.genAngle||''});focusCardId=null;curCard=null;cardShown=false;cardFb='';cardAns='';curConf='';whyNote='';cardOptOpen=false;cardEditOpen=false;cardStartedTs=Date.now();render()},
   revclass:t=>{
     const cl=t.dataset.v||'';if(!cl)return;
     selectedClasses=(Array.isArray(selectedClasses)&&selectedClasses[0]===cl)?[]:[cl];

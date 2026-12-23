@@ -1,12 +1,22 @@
-// ==================== DEEP SECTION-CLUSTERED NEURAL NETWORK -> GENERATION MATRIX ====================
-// On-device 4-layer architecture:
-//   L0: 32 section sensory neurons (8 sections x 4 dedicated neurons each)
+// ==================== ANTI-FORGETTING MULTI-HEAD NEURAL NETWORK & BOUNDED SELF-UPGRADER ====================
+// Architecture (ver: 3):
+//   L0: 32 normalized, staleness/drift-aware section neurons (8 sections x 4 neurons each)
 //   L1: 24 tanh feature extraction neurons (section-gain weighted)
 //   L2: 16 LeakyReLU cross-section synthesis neurons
-//   L3:  6 sigmoid Generation Matrix bottleneck neurons (if_cond, if_not, before_if, after_if, visual_cloze, connection)
-//        gated directly by live S.brain.cardGenMatrix weights
-//   L4:  8 softmax section output heads (consuming BOTH L3 GM bottleneck + L2 synthesis skip = 22 inputs)
-// Persists compact quantized weights inside S.brain.neuralNet (ver: 2).
+//   L3:  6 sigmoid Generation Matrix bottleneck neurons (gated by live S.brain.cardGenMatrix)
+//   L4:  3 task-specific heads consuming L3 (6) + L2 skip (16) = 22 dims:
+//        - Head A: Next-best-activity (8 softmax, calibration-temperature scaled)
+//        - Head B: Recall / success probability (1 sigmoid, BCE loss)
+//        - Head C: Expected response latency (1 sigmoid -> 1..45s, smooth Huber loss)
+// Anti-forgetting & stability:
+//   - Decoupled fast online state (instant session bias) vs. slow batched consolidation
+//   - Bounded stratified Experience Replay buffer (hard/leech + course/track strata)
+//   - EWC parameter-importance diagonal anchoring (theta*, F_i)
+//   - AdamW/RMSprop moments + warmup/decay/drift LR schedule + global L2 gradient clipping
+//   - Shadow evaluation & rollback gate on held-out older replay slice
+//   - Generation-versioned Web Worker consolidation (modelVer guard)
+//   - CSP-safe bounded self-upgrade of app policy, Generation Matrix & workload tuning
+// Heavy buffers (replayBuffer, anchorWeights, fisherDiag, moments, upgradeLog) persist in IndexedDB (__sf_heavy).
 window.SFNeuralNet = (() => {
   const SECTIONS = ['study', 'notes', 'problems', 'test', 'read', 'journal', 'mind', 'plan'];
   const SECTION_LABELS = {
@@ -38,6 +48,15 @@ window.SFNeuralNet = (() => {
     visual_cloze: 'Visual / Cloze',
     connection: 'Connection'
   };
+  const WIRING_LIMITS = {
+    spacingMod: [0.78, 1.32],
+    defaultFocusMin: [15, 55],
+    dailyProblemGoal: [2, 10],
+    eyeSpeed: [0.7, 1.8],
+    angleWeight: [0.45, 1.9],
+    clozeRatio: [0.08, 0.78],
+    busCoalesceScale: [0.75, 1.35]
+  };
 
   const NEURONS_PER_SEC = 4;
   const IN_DIM = SECTIONS.length * NEURONS_PER_SEC; // 32
@@ -47,16 +66,33 @@ window.SFNeuralNet = (() => {
   const L4_IN_DIM = GM_DIM + H2_DIM; // 22
   const OUT_DIM = SECTIONS.length; // 8
   const LRELU_A = 0.1;
+  const REPLAY_MAX = 96;
+  const UPGRADE_LOG_MAX = 20;
+  const HUBER_DELTA = 0.15;
 
   const customSections = new Map();
   let _busWired = false;
   let _workerBusy = false;
-  let _vel = null; // transient momentum buffer (not persisted)
+  let _flushTimer = 0;
+  const _ingestQueue = [];
+
+  // Heavy memory state (persisted in IndexedDB __sf_heavy, NOT localStorage)
+  let _heavy = {
+    modelVer: 0,
+    replayBuffer: [],
+    anchorWeights: null,
+    fisherDiag: null,
+    moments: null,
+    upgradeLog: [],
+    lastWiringSnap: null
+  };
 
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Number.isFinite(v) ? v : 0));
   const round4 = v => Math.round((Number.isFinite(v) ? v : 0) * 10000) / 10000;
   const sigmoid = x => 1 / (1 + Math.exp(-clamp(x, -20, 20)));
   const leakyRelu = x => (x >= 0 ? x : LRELU_A * x);
+  const normLogLatency = sec => clamp(Math.log1p(clamp(Number(sec) || 0, 0.4, 180)) / Math.log1p(60), 0.02, 1);
+  const denormLatencySec = norm => round4(clamp(Math.expm1(clamp(norm, 0, 1) * Math.log1p(60)), 1, 45));
 
   function seededRand(seed) {
     let a = seed >>> 0;
@@ -73,6 +109,53 @@ window.SFNeuralNet = (() => {
       Array.from({ length: cols }, () => round4((rng() * 2 - 1) * scale))
     );
   }
+  function zerosMat(rows, cols) {
+    return Array.from({ length: rows }, () => new Array(cols).fill(0));
+  }
+  function cloneMat(m) {
+    return m.map(r => r.slice());
+  }
+  function extractWeights(net) {
+    return {
+      W1: cloneMat(net.W1), b1: net.b1.slice(),
+      W2: cloneMat(net.W2), b2: net.b2.slice(),
+      W3: cloneMat(net.W3), b3: net.b3.slice(),
+      W4: cloneMat(net.W4), b4: net.b4.slice(),
+      wRecall: net.wRecall.slice(), bRecall: net.bRecall,
+      wLatency: net.wLatency.slice(), bLatency: net.bLatency
+    };
+  }
+  function makeZeroStats() {
+    return {
+      W1: zerosMat(H1_DIM, IN_DIM),
+      W2: zerosMat(H2_DIM, H1_DIM),
+      W3: zerosMat(GM_DIM, H2_DIM),
+      W4: zerosMat(OUT_DIM, L4_IN_DIM),
+      wRecall: new Array(L4_IN_DIM).fill(0),
+      wLatency: new Array(L4_IN_DIM).fill(0)
+    };
+  }
+  function makeEmptyMoments() {
+    return { t: 0, m: makeZeroStats(), v: makeZeroStats() };
+  }
+  function ensureHeavyStructures(net) {
+    if (!_heavy.anchorWeights || !isValidMat(_heavy.anchorWeights.W1, H1_DIM, IN_DIM) || !Array.isArray(_heavy.anchorWeights.wRecall)) {
+      _heavy.anchorWeights = extractWeights(net);
+    }
+    if (!_heavy.fisherDiag || !isValidMat(_heavy.fisherDiag.W1, H1_DIM, IN_DIM) || !Array.isArray(_heavy.fisherDiag.wRecall)) {
+      _heavy.fisherDiag = makeZeroStats();
+    }
+    if (!_heavy.moments || !_heavy.moments.m || !isValidMat(_heavy.moments.m.W1, H1_DIM, IN_DIM) || !Array.isArray(_heavy.moments.m.wRecall)) {
+      _heavy.moments = makeEmptyMoments();
+    }
+    if (!Array.isArray(_heavy.replayBuffer)) _heavy.replayBuffer = [];
+    if (!Array.isArray(_heavy.upgradeLog)) _heavy.upgradeLog = [];
+    _heavy.modelVer = Math.max(_heavy.modelVer || 0, net.modelVer || 0);
+  }
+
+  function isValidMat(m, r, c) {
+    return Array.isArray(m) && m.length === r && Array.isArray(m[0]) && m[0].length === c;
+  }
 
   function createFreshNet(seed = 20261224) {
     const rng = seededRand(seed);
@@ -84,26 +167,63 @@ window.SFNeuralNet = (() => {
     const b3 = new Array(GM_DIM).fill(0.15);
     const W4 = makeMat(OUT_DIM, L4_IN_DIM, Math.sqrt(2 / (L4_IN_DIM + OUT_DIM)), rng);
     const b4 = new Array(OUT_DIM).fill(0);
+    const wRecall = Array.from({ length: L4_IN_DIM }, () => round4((rng() * 2 - 1) * 0.12));
+    const wLatency = Array.from({ length: L4_IN_DIM }, () => round4((rng() * 2 - 1) * 0.1));
 
     const sectionCounts = {};
     const sectionGains = {};
-    SECTIONS.forEach(s => { sectionCounts[s] = 0; sectionGains[s] = 1.0; });
-    return {
+    const sectionLastTs = {};
+    SECTIONS.forEach(s => { sectionCounts[s] = 0; sectionGains[s] = 1.0; sectionLastTs[s] = 0; });
+    const net = {
       enabled: true,
-      ver: 2,
+      ver: 3,
+      modelVer: 0,
+      updatedAt: 0,
       steps: 0,
       lastTrained: 0,
       lossEma: round4(Math.log(OUT_DIM)),
       genLossEma: 0.25,
+      recallLossEma: 0.69,
+      latencyLossEma: 0.1,
       W1, b1, W2, b2, W3, b3, W4, b4,
+      wRecall, bRecall: 0.7,
+      wLatency, bLatency: -0.3,
       sectionCounts,
       sectionGains,
+      sectionLastTs,
+      featBase: new Array(IN_DIM).fill(0.5),
+      featFast: new Array(IN_DIM).fill(0.5),
+      fastState: {
+        sectionBias: new Array(OUT_DIM).fill(0),
+        recallOffset: 0,
+        latencyOffset: 0,
+        pendingCount: 0
+      },
       hyper: {
-        lr: 0.03,
+        lr: 0.028,
         l2: 0.0004,
-        momentum: 0.5,
+        momentum: 0.9,
+        beta2: 0.99,
+        ewcLambda: 0.35,
+        maxGradNorm: 1.0,
+        replayRatio: 0.5,
+        maxForgettingGap: 0.08,
         genCoupling: 0.65,
-        autoTrain: true
+        autoTrain: true,
+        autoUpgrade: true
+      },
+      telemetry: {
+        lossDelta: 0,
+        replayRatio: 0,
+        replaySize: 0,
+        forgettingGap: 0,
+        gradNorm: 0,
+        calibError: 0.18,
+        driftScore: 0,
+        rollbacks: 0,
+        staleDrops: 0,
+        upgradesApplied: 0,
+        lastPromoteTs: 0
       },
       persona: {
         visualVsVerbal: 0,
@@ -120,10 +240,16 @@ window.SFNeuralNet = (() => {
         night: { sum: 0, n: 0 }
       }
     };
-  }
-
-  function isValidMat(m, r, c) {
-    return Array.isArray(m) && m.length === r && Array.isArray(m[0]) && m[0].length === c;
+    _heavy = {
+      modelVer: 0,
+      replayBuffer: [],
+      anchorWeights: extractWeights(net),
+      fisherDiag: makeZeroStats(),
+      moments: makeEmptyMoments(),
+      upgradeLog: [],
+      lastWiringSnap: null
+    };
+    return net;
   }
 
   function ensureNet() {
@@ -131,11 +257,13 @@ window.SFNeuralNet = (() => {
     S.brain = S.brain && typeof S.brain === 'object' ? S.brain : {};
     const cur = S.brain.neuralNet;
     const valid = cur &&
-      cur.ver === 2 &&
+      cur.ver === 3 &&
       isValidMat(cur.W1, H1_DIM, IN_DIM) &&
       isValidMat(cur.W2, H2_DIM, H1_DIM) &&
       isValidMat(cur.W3, GM_DIM, H2_DIM) &&
       isValidMat(cur.W4, OUT_DIM, L4_IN_DIM) &&
+      Array.isArray(cur.wRecall) && cur.wRecall.length === L4_IN_DIM &&
+      Array.isArray(cur.wLatency) && cur.wLatency.length === L4_IN_DIM &&
       Array.isArray(cur.b1) && cur.b1.length === H1_DIM &&
       Array.isArray(cur.b2) && cur.b2.length === H2_DIM &&
       Array.isArray(cur.b3) && cur.b3.length === GM_DIM &&
@@ -143,37 +271,77 @@ window.SFNeuralNet = (() => {
 
     if (!valid) {
       const fresh = createFreshNet();
-      // Preserve prior persona / counts / enabled flag when migrating from ver 1
       if (cur && typeof cur === 'object') {
         fresh.enabled = cur.enabled !== false;
+        fresh.modelVer = Math.max(0, Number(cur.modelVer) || 0);
         if (cur.persona && typeof cur.persona === 'object') fresh.persona = Object.assign(fresh.persona, cur.persona);
         if (cur.circadianAcc && typeof cur.circadianAcc === 'object') fresh.circadianAcc = Object.assign(fresh.circadianAcc, cur.circadianAcc);
         if (cur.sectionCounts && typeof cur.sectionCounts === 'object') {
           SECTIONS.forEach(s => { fresh.sectionCounts[s] = Math.max(0, Number(cur.sectionCounts[s]) || 0); });
         }
+        if (cur.sectionGains && typeof cur.sectionGains === 'object') {
+          SECTIONS.forEach(s => {
+            const g = Number(cur.sectionGains[s]);
+            if (Number.isFinite(g)) fresh.sectionGains[s] = clamp(g, 0.2, 2.5);
+          });
+        }
+        // Carry over matching trunk weights when upgrading ver 2 -> ver 3
+        if (isValidMat(cur.W1, H1_DIM, IN_DIM) && isValidMat(cur.W2, H2_DIM, H1_DIM) && isValidMat(cur.W3, GM_DIM, H2_DIM) && isValidMat(cur.W4, OUT_DIM, L4_IN_DIM)) {
+          fresh.W1 = cloneMat(cur.W1); fresh.b1 = cur.b1.slice();
+          fresh.W2 = cloneMat(cur.W2); fresh.b2 = cur.b2.slice();
+          fresh.W3 = cloneMat(cur.W3); fresh.b3 = cur.b3.slice();
+          fresh.W4 = cloneMat(cur.W4); fresh.b4 = cur.b4.slice();
+          fresh.steps = Math.max(0, Number(cur.steps) || 0);
+          fresh.lossEma = Number.isFinite(+cur.lossEma) ? +cur.lossEma : fresh.lossEma;
+        }
       }
       S.brain.neuralNet = fresh;
-      _vel = null;
+      ensureHeavyStructures(fresh);
       return fresh;
     }
 
     cur.enabled = cur.enabled !== false;
+    cur.modelVer = Math.max(0, Number(cur.modelVer) || 0);
     cur.steps = Math.max(0, Number(cur.steps) || 0);
     cur.lossEma = Number.isFinite(+cur.lossEma) ? +cur.lossEma : round4(Math.log(OUT_DIM));
     cur.genLossEma = Number.isFinite(+cur.genLossEma) ? +cur.genLossEma : 0.25;
+    cur.recallLossEma = Number.isFinite(+cur.recallLossEma) ? +cur.recallLossEma : 0.69;
+    cur.latencyLossEma = Number.isFinite(+cur.latencyLossEma) ? +cur.latencyLossEma : 0.1;
     cur.sectionCounts = cur.sectionCounts && typeof cur.sectionCounts === 'object' ? cur.sectionCounts : {};
     cur.sectionGains = cur.sectionGains && typeof cur.sectionGains === 'object' ? cur.sectionGains : {};
+    cur.sectionLastTs = cur.sectionLastTs && typeof cur.sectionLastTs === 'object' ? cur.sectionLastTs : {};
     SECTIONS.forEach(s => {
       cur.sectionCounts[s] = Math.max(0, Number(cur.sectionCounts[s]) || 0);
       const g = Number(cur.sectionGains[s]);
       cur.sectionGains[s] = Number.isFinite(g) ? clamp(g, 0.2, 2.5) : 1.0;
+      cur.sectionLastTs[s] = Math.max(0, Number(cur.sectionLastTs[s]) || 0);
     });
-    cur.hyper = Object.assign({ lr: 0.03, l2: 0.0004, momentum: 0.5, genCoupling: 0.65, autoTrain: true }, cur.hyper || {});
-    cur.hyper.lr = clamp(Number(cur.hyper.lr) || 0.03, 0.005, 0.15);
+    if (!Array.isArray(cur.featBase) || cur.featBase.length !== IN_DIM) cur.featBase = new Array(IN_DIM).fill(0.5);
+    if (!Array.isArray(cur.featFast) || cur.featFast.length !== IN_DIM) cur.featFast = new Array(IN_DIM).fill(0.5);
+    cur.fastState = Object.assign({ sectionBias: new Array(OUT_DIM).fill(0), recallOffset: 0, latencyOffset: 0, pendingCount: 0 }, cur.fastState || {});
+    if (!Array.isArray(cur.fastState.sectionBias) || cur.fastState.sectionBias.length !== OUT_DIM) {
+      cur.fastState.sectionBias = new Array(OUT_DIM).fill(0);
+    }
+    cur.hyper = Object.assign({
+      lr: 0.028, l2: 0.0004, momentum: 0.9, beta2: 0.99, ewcLambda: 0.35,
+      maxGradNorm: 1.0, replayRatio: 0.5, maxForgettingGap: 0.08,
+      genCoupling: 0.65, autoTrain: true, autoUpgrade: true
+    }, cur.hyper || {});
+    cur.hyper.lr = clamp(Number(cur.hyper.lr) || 0.028, 0.002, 0.12);
     cur.hyper.l2 = clamp(Number(cur.hyper.l2) || 0, 0, 0.01);
-    cur.hyper.momentum = clamp(Number(cur.hyper.momentum) || 0, 0, 0.95);
+    cur.hyper.momentum = clamp(Number(cur.hyper.momentum) || 0.9, 0, 0.95);
+    cur.hyper.beta2 = clamp(Number(cur.hyper.beta2) || 0.99, 0.5, 0.999);
+    cur.hyper.ewcLambda = clamp(Number.isFinite(+cur.hyper.ewcLambda) ? +cur.hyper.ewcLambda : 0.35, 0, 5.0);
+    cur.hyper.maxGradNorm = clamp(Number(cur.hyper.maxGradNorm) || 1.0, 0.1, 5.0);
+    cur.hyper.replayRatio = clamp(Number.isFinite(+cur.hyper.replayRatio) ? +cur.hyper.replayRatio : 0.5, 0, 0.9);
+    cur.hyper.maxForgettingGap = clamp(Number.isFinite(+cur.hyper.maxForgettingGap) ? +cur.hyper.maxForgettingGap : 0.08, 0.01, 0.5);
     cur.hyper.genCoupling = clamp(Number.isFinite(+cur.hyper.genCoupling) ? +cur.hyper.genCoupling : 0.65, 0, 1.0);
     cur.hyper.autoTrain = cur.hyper.autoTrain !== false;
+    cur.hyper.autoUpgrade = cur.hyper.autoUpgrade !== false;
+    cur.telemetry = Object.assign({
+      lossDelta: 0, replayRatio: 0, replaySize: 0, forgettingGap: 0, gradNorm: 0,
+      calibError: 0.18, driftScore: 0, rollbacks: 0, staleDrops: 0, upgradesApplied: 0, lastPromoteTs: 0
+    }, cur.telemetry || {});
     cur.persona = Object.assign({
       visualVsVerbal: 0, deepVsSprint: 0, activeVsReflective: 0,
       morningVsNight: 0, challengeAppetite: 0, consistencyRhythm: 0.5
@@ -182,6 +350,7 @@ window.SFNeuralNet = (() => {
       morning: { sum: 0, n: 0 }, afternoon: { sum: 0, n: 0 },
       evening: { sum: 0, n: 0 }, night: { sum: 0, n: 0 }
     }, cur.circadianAcc || {});
+    ensureHeavyStructures(cur);
     return cur;
   }
 
@@ -203,6 +372,13 @@ window.SFNeuralNet = (() => {
     return 'night';
   }
 
+  function secRecency(net, sec, now) {
+    const ts = +(net.sectionLastTs && net.sectionLastTs[sec]) || 0;
+    if (!ts) return 0.5;
+    const days = Math.max(0, (now - ts) / 864e5);
+    return round4(Math.exp(-days / 7));
+  }
+
   function encodeContext(stateOverride, hourOverride) {
     const st = stateOverride || (typeof S !== 'undefined' && S ? S : {});
     const now = Date.now();
@@ -210,13 +386,13 @@ window.SFNeuralNet = (() => {
     const dToday = typeof today === 'function' ? today() : new Date().toLocaleDateString('en-CA');
     const net = ensureNet();
 
-    // 1. study (4 neurons)
+    // 1. study (4 standardized neurons with log-clamped latency & stability)
     const cards = Array.isArray(st.cards) ? st.cards : [];
     const dueCards = cards.filter(c => (+c.due || 0) <= now).length;
     const duePressure = cards.length ? clamp(dueCards / Math.max(10, cards.length), 0, 1) : 0;
     const timed = cards.filter(c => +c.avgSec > 0);
-    const avgSec = timed.length ? timed.reduce((a, c) => a + (+c.avgSec || 0), 0) / timed.length : 6;
-    const recallSpeed = clamp(1 - (avgSec / 25), 0, 1);
+    const avgSec = timed.length ? timed.reduce((a, c) => a + clamp(+c.avgSec || 0, 0.4, 180), 0) / timed.length : 6;
+    const recallSpeed = clamp(1 - normLogLatency(avgSec), 0, 1);
     const lapses = cards.filter(c => c.leech || (+c.lapses || 0) >= 3).length;
     const stabilityIdx = cards.length ? clamp(1 - (lapses / Math.max(5, cards.length)), 0, 1) : 0.7;
     const clozeIo = cards.length ? clamp(cards.filter(c => (c.io && c.io.img) || /\{\{c\d+::/i.test(c.front || '')).length / cards.length, 0, 1) : 0.25;
@@ -230,7 +406,7 @@ window.SFNeuralNet = (() => {
     const bmInkEngage = clamp(bmInkTotal / 20, 0, 1);
     const pageVel = lib.length ? clamp(lib.reduce((a, d) => a + ((+d.pos || 0) + 1) / Math.max(1, +d.n || 1), 0) / lib.length, 0, 1) : 0;
 
-    // 3. problems (4 neurons)
+    // 3. problems (4 neurons, incorporating active track hash)
     const pHist = (st.problems && Array.isArray(st.problems.hist)) ? st.problems.hist.slice(-30) : [];
     const probAcc = pHist.length ? pHist.filter(x => x && x.ok).length / pHist.length : 0.5;
     const pToday = (st.problems && st.problems.daily && +st.problems.daily[dToday]) || 0;
@@ -255,27 +431,28 @@ window.SFNeuralNet = (() => {
     const activeBookProg = activeBooks.length ? clamp(activeBooks.reduce((a, b) => a + ((+b.page || 0) / Math.max(1, +b.pages || 200)), 0) / activeBooks.length, 0, 1) : 0;
     const trophies = clamp(books.filter(b => b && b.st === 'done').length / 20, 0, 1);
     const wpmCal = clamp(((st.rd && +st.rd.baseWpm) || 210) / 400, 0, 1);
-    const readConsist = clamp((net.sectionCounts.read || 0) / 20, 0, 1);
+    const readConsist = secRecency(net, 'read', now);
 
     // 6. journal (4 neurons)
     const journals = (st.mind && Array.isArray(st.mind.journal)) ? st.mind.journal : [];
-    const journalToday = journals.some(j => j && j.d === dToday) ? 1 : 0;
+    const journalToday = journals.some(j => j && j.d === dToday) ? 1 : secRecency(net, 'journal', now) * 0.6;
     const cadence7d = clamp(journals.slice(-7).length / 7, 0, 1);
     const lastJ = journals.length ? journals[journals.length - 1] : null;
     const jDepth = lastJ ? clamp(String(lastJ.txt || '').length / 400, 0, 1) : 0;
     const echoes = (st.mind && Array.isArray(st.mind.echoes)) ? st.mind.echoes.length : 0;
     const echoLink = clamp(echoes / 12, 0, 1);
 
-    // 7. mind (4 neurons)
+    // 7. mind (4 neurons, incorporating language categorical flag)
     const focusMin = ((st.mind && st.mind.focus && +st.mind.focus[dToday]) || 0);
     const focusNorm = clamp(focusMin / 60, 0, 1);
     const words = Array.isArray(st.words) ? st.words : [];
     const wordMastery = words.length ? clamp(words.reduce((a, w) => a + (+w.lvl || 1), 0) / (words.length * 4), 0, 1) : 0.5;
     const sp = (st.mind && st.mind.spellStats) || { ok: 0, tot: 0 };
     const coachAcc = (+sp.tot || 0) > 0 ? clamp((+sp.ok || 0) / (+sp.tot || 1), 0, 1) : 0.5;
-    const eyeNorm = clamp((((st.mind && st.mind.eyeBest && +st.mind.eyeBest.sessions) || 0) / 15), 0, 1);
+    const langFlag = st.uiLang === 'fr' ? 1 : 0;
+    const eyeNorm = clamp(((((st.mind && st.mind.eyeBest && +st.mind.eyeBest.sessions) || 0) / 15) * 0.8) + langFlag * 0.2, 0, 1);
 
-    // 8. plan (4 neurons)
+    // 8. plan (4 neurons + circadian phase)
     const goals = (st.plan && Array.isArray(st.plan.goals)) ? st.plan.goals : [];
     const goalUrg = goals.length ? clamp(goals.filter(g => (+g.prog || 0) < 100).length / 6, 0, 1) : 0;
     const courses = (st.plan && Array.isArray(st.plan.courses)) ? st.plan.courses : [];
@@ -314,6 +491,18 @@ window.SFNeuralNet = (() => {
     return { flat, bySection };
   }
 
+  function updateDriftTracker(net, flat) {
+    let diffSum = 0;
+    for (let i = 0; i < IN_DIM; i++) {
+      const v = clamp(Number(flat[i]) || 0, 0, 2.5);
+      net.featFast[i] = round4(net.featFast[i] * 0.8 + v * 0.2);
+      net.featBase[i] = round4(net.featBase[i] * 0.97 + v * 0.03);
+      diffSum += Math.abs(net.featFast[i] - net.featBase[i]);
+    }
+    net.telemetry.driftScore = round4(clamp(diffSum / IN_DIM, 0, 1));
+    return net.telemetry.driftScore;
+  }
+
   function normalizeX(x) {
     if (Array.isArray(x) && x.length === IN_DIM) return x;
     if (x && Array.isArray(x.flat) && x.flat.length === IN_DIM) return x.flat;
@@ -326,7 +515,6 @@ window.SFNeuralNet = (() => {
     const gmGates = Array.isArray(gmGatesOverride) && gmGatesOverride.length === GM_DIM ? gmGatesOverride : getGenMatrixGates();
     const coupling = clamp(Number(net.hyper && net.hyper.genCoupling != null ? net.hyper.genCoupling : 0.65), 0, 1);
 
-    // L1: feature extraction (24 tanh)
     const h1 = new Array(H1_DIM);
     for (let j = 0; j < H1_DIM; j++) {
       let s = net.b1[j] || 0;
@@ -335,7 +523,6 @@ window.SFNeuralNet = (() => {
       h1[j] = Math.tanh(s);
     }
 
-    // L2: cross-section synthesis (16 LeakyReLU)
     const z2 = new Array(H2_DIM);
     const h2 = new Array(H2_DIM);
     for (let j = 0; j < H2_DIM; j++) {
@@ -346,7 +533,6 @@ window.SFNeuralNet = (() => {
       h2[j] = leakyRelu(s);
     }
 
-    // L3: Generation Matrix bottleneck (6 sigmoid channels, gated by live cardGenMatrix weights)
     const gmRaw = new Array(GM_DIM);
     const gmGated = new Array(GM_DIM);
     for (let m = 0; m < GM_DIM; m++) {
@@ -358,16 +544,19 @@ window.SFNeuralNet = (() => {
       gmGated[m] = Math.tanh(gmRaw[m] * gate);
     }
 
-    // L4: output heads (8 softmax) combining L3 GM bottleneck (6) + L2 skip (16)
     const l4in = gmGated.concat(h2);
+    const fastBias = (net.fastState && Array.isArray(net.fastState.sectionBias)) ? net.fastState.sectionBias : new Array(OUT_DIM).fill(0);
+    const temp = 1 + 1.5 * clamp((net.telemetry && net.telemetry.calibError) || 0, 0, 0.6) + 0.8 * clamp((net.telemetry && net.telemetry.driftScore) || 0, 0, 0.6);
+
+    // Head A: Next-best-activity (softmax w/ calibration temperature)
     const logits = new Array(OUT_DIM);
     let maxL = -Infinity;
     for (let k = 0; k < OUT_DIM; k++) {
-      let s = net.b4[k] || 0;
+      let s = (net.b4[k] || 0) + (fastBias[k] || 0);
       const row = net.W4[k];
       for (let i = 0; i < L4_IN_DIM; i++) s += (row[i] || 0) * l4in[i];
-      logits[k] = s;
-      if (s > maxL) maxL = s;
+      logits[k] = s / temp;
+      if (logits[k] > maxL) maxL = logits[k];
     }
     const probs = new Array(OUT_DIM);
     let sumExp = 0;
@@ -378,13 +567,24 @@ window.SFNeuralNet = (() => {
     }
     for (let k = 0; k < OUT_DIM; k++) probs[k] /= (sumExp || 1);
 
+    // Head B: Recall / success probability
+    let rSum = (net.bRecall || 0) + ((net.fastState && net.fastState.recallOffset) || 0);
+    const wR = net.wRecall || new Array(L4_IN_DIM).fill(0);
+    for (let i = 0; i < L4_IN_DIM; i++) rSum += (wR[i] || 0) * l4in[i];
+    const recallProb = sigmoid(rSum);
+
+    // Head C: Expected normalized log-latency
+    let lSum = (net.bLatency || 0) + ((net.fastState && net.fastState.latencyOffset) || 0);
+    const wL = net.wLatency || new Array(L4_IN_DIM).fill(0);
+    for (let i = 0; i < L4_IN_DIM; i++) lSum += (wL[i] || 0) * l4in[i];
+    const latNorm = sigmoid(lSum);
+
     const genProfile = {};
     GEN_CHANNELS.forEach((ch, idx) => { genProfile[ch] = round4(gmGated[idx]); });
-    return { x, h1, z2, h2, gmRaw, gmGated, gmGates, l4in, logits, probs, genProfile };
+    return { x, h1, z2, h2, gmRaw, gmGated, gmGates, l4in, logits, probs, recallProb, latNorm, expectedLatencySec: denormLatencySec(latNorm), temp: round4(temp), genProfile };
   }
 
   function inferGenTarget(section, gmRaw, meta) {
-    // Derive soft target distribution across the 6 Generation Matrix channels from the live event
     const tgt = gmRaw.slice();
     if (meta && meta.angle) {
       const ai = GEN_CHANNELS.indexOf(meta.angle);
@@ -400,92 +600,365 @@ window.SFNeuralNet = (() => {
     return tgt;
   }
 
-  function trainStepLocal(net, xIn, targetIdx, gmGates, lr, l2, momentum, gradScale, gmTarget) {
-    const fw = forward(xIn, net, gmGates);
-    const { x, h1, z2, h2, gmRaw, l4in, probs } = fw;
-    const coupling = clamp(Number(net.hyper && net.hyper.genCoupling != null ? net.hyper.genCoupling : 0.65), 0, 1);
+  function sanitizeSample(section, reward, xOverride, meta, opts = {}) {
+    if (!opts.allowSynthetic && ((typeof window !== 'undefined' && window._sfSimActive) || (meta && meta.synthetic))) return null;
+    const targetIdx = SECTIONS.indexOf(section);
+    if (targetIdx < 0) return null;
+    const x = normalizeX(xOverride);
+    if (!x.every(Number.isFinite)) return null;
+    const safeReward = clamp(Number(reward) || 0.75, 0.1, 1.5);
+    const hasRecall = meta && (meta.recallY != null || meta.q != null || typeof meta.ok === 'boolean' || meta.acc != null);
+    const recallY = hasRecall
+      ? clamp(meta.recallY != null ? +meta.recallY : meta.q != null ? (meta.q >= 2 ? 1 : meta.q === 1 ? 0.55 : 0) : typeof meta.ok === 'boolean' ? (meta.ok ? 1 : 0) : (+meta.acc || 70) / 100, 0, 1)
+      : null;
+    const hasLat = meta && Number.isFinite(Number(meta.sec)) && Number(meta.sec) > 0;
+    const latY = hasLat ? normLogLatency(meta.sec) : null;
+    const stratum = `${section}:${String((meta && (meta.course || meta.track || meta.source)) || 'general').slice(0, 24)}`;
+    const isHard = !!(meta && (meta.leech || meta.ok === false || (meta.q != null && meta.q === 0)));
+    return { section, targetIdx, x: x.slice(), reward: safeReward, recallY, latY, stratum, isHard, ts: Date.now(), meta: meta || {} };
+  }
 
-    if (!_vel || !isValidMat(_vel.W1, H1_DIM, IN_DIM)) {
-      _vel = {
-        W1: Array.from({ length: H1_DIM }, () => new Array(IN_DIM).fill(0)),
-        W2: Array.from({ length: H2_DIM }, () => new Array(H1_DIM).fill(0)),
-        W3: Array.from({ length: GM_DIM }, () => new Array(H2_DIM).fill(0)),
-        W4: Array.from({ length: OUT_DIM }, () => new Array(L4_IN_DIM).fill(0))
-      };
-    }
-
-    // L4 gradients
-    const dLog = new Array(OUT_DIM);
-    for (let k = 0; k < OUT_DIM; k++) {
-      dLog[k] = clamp((probs[k] - (k === targetIdx ? 1 : 0)) * gradScale, -1, 1);
-    }
-    const dL4In = new Array(L4_IN_DIM).fill(0);
-    for (let k = 0; k < OUT_DIM; k++) {
-      const row = net.W4[k], vrow = _vel.W4[k];
-      for (let i = 0; i < L4_IN_DIM; i++) {
-        dL4In[i] += row[i] * dLog[k];
-        const g = dLog[k] * l4in[i] + l2 * row[i];
-        vrow[i] = momentum * vrow[i] + g;
-        row[i] = round4(row[i] - lr * vrow[i]);
+  function pushReplay(sample) {
+    ensureHeavyStructures(ensureNet());
+    const buf = _heavy.replayBuffer;
+    if (buf.length >= REPLAY_MAX) {
+      const counts = {};
+      buf.forEach(item => { counts[item.stratum] = (counts[item.stratum] || 0) + 1; });
+      let evictIdx = -1, maxC = -1;
+      for (let i = 0; i < buf.length; i++) {
+        if (buf[i].isHard) continue;
+        const c = counts[buf[i].stratum] || 1;
+        if (c > maxC) { maxC = c; evictIdx = i; }
       }
-      net.b4[k] = round4(net.b4[k] - lr * dLog[k]);
+      buf.splice(evictIdx >= 0 ? evictIdx : 0, 1);
     }
+    buf.push(sample);
+  }
 
-    // L3 Generation Matrix bottleneck gradients (joint section gradient + auxiliary GM alignment loss)
-    const dGm = new Array(GM_DIM);
-    let genLoss = 0;
-    for (let m = 0; m < GM_DIM; m++) {
-      const gate = 1 + (gmGates[m] - 1) * coupling;
-      const gOut = fw.gmGated[m];
-      const auxErr = gmTarget ? (gmRaw[m] - gmTarget[m]) : 0;
-      genLoss += auxErr * auxErr;
-      const dSig = gmRaw[m] * (1 - gmRaw[m]);
-      const dPath = dL4In[m] * (1 - gOut * gOut) * gate * dSig;
-      dGm[m] = clamp(dPath + 0.35 * auxErr * dSig, -1, 1);
+  function pickReplayAndValSlices(freshCount, replayRatio) {
+    const buf = _heavy.replayBuffer || [];
+    if (!buf.length) return { replay: [], valSlice: [] };
+    const sorted = buf.slice().sort((a, b) => (a.ts || 0) - (b.ts || 0));
+    const valSize = Math.min(10, Math.max(2, Math.floor(sorted.length * 0.25)));
+    const valSlice = [];
+    const seenStrata = new Set();
+    for (let i = 0; i < sorted.length && valSlice.length < valSize; i++) {
+      if (!seenStrata.has(sorted[i].stratum) || i >= sorted.length - valSize) {
+        valSlice.push(sorted[i]);
+        seenStrata.add(sorted[i].stratum);
+      }
     }
-    genLoss /= GM_DIM;
+    const desired = Math.min(buf.length, Math.max(2, Math.round(freshCount * (replayRatio / Math.max(0.1, 1 - replayRatio)))));
+    const replay = [];
+    const step = Math.max(1, Math.floor(buf.length / desired));
+    for (let i = 0; i < buf.length && replay.length < desired; i += step) replay.push(buf[i]);
+    return { replay, valSlice };
+  }
 
-    const dH2 = new Array(H2_DIM);
-    for (let j = 0; j < H2_DIM; j++) dH2[j] = dL4In[GM_DIM + j]; // residual skip from L4
-    for (let m = 0; m < GM_DIM; m++) {
-      const row = net.W3[m], vrow = _vel.W3[m];
+  function evalSlice(weights, netMeta, slice, gmGates) {
+    if (!slice || !slice.length) return { loss: 0, acc: 1 };
+    const probe = Object.assign({}, netMeta, weights);
+    let lossSum = 0, hits = 0;
+    for (let i = 0; i < slice.length; i++) {
+      const s = slice[i];
+      const fw = forward(s.x, probe, gmGates);
+      lossSum += -Math.log(Math.max(1e-6, fw.probs[s.targetIdx] || 1e-6));
+      let best = 0;
+      for (let k = 1; k < OUT_DIM; k++) if (fw.probs[k] > fw.probs[best]) best = k;
+      if (best === s.targetIdx) hits++;
+    }
+    return { loss: lossSum / slice.length, acc: hits / slice.length };
+  }
+
+  function consolidateLocal(weightsIn, netMeta, anchor, fisher, momentsIn, batch, valSlice, hyper, gmGates) {
+    const N = batch.length;
+    if (!N) return { ok: false, promoted: false, reason: 'empty_batch' };
+    const w = extractWeights(weightsIn);
+    const f = {
+      W1: cloneMat(fisher.W1), W2: cloneMat(fisher.W2),
+      W3: cloneMat(fisher.W3), W4: cloneMat(fisher.W4),
+      wRecall: fisher.wRecall.slice(), wLatency: fisher.wLatency.slice()
+    };
+    const m = { t: (momentsIn.t || 0) + 1, m: { W1: cloneMat(momentsIn.m.W1), W2: cloneMat(momentsIn.m.W2), W3: cloneMat(momentsIn.m.W3), W4: cloneMat(momentsIn.m.W4), wRecall: momentsIn.m.wRecall.slice(), wLatency: momentsIn.m.wLatency.slice() }, v: { W1: cloneMat(momentsIn.v.W1), W2: cloneMat(momentsIn.v.W2), W3: cloneMat(momentsIn.v.W3), W4: cloneMat(momentsIn.v.W4), wRecall: momentsIn.v.wRecall.slice(), wLatency: momentsIn.v.wLatency.slice() } };
+
+    const prevBatchLoss = evalSlice(w, netMeta, batch, gmGates).loss;
+    const oldBefore = evalSlice(w, netMeta, valSlice, gmGates);
+
+    // Accumulate gradients across mini-batch
+    const gW1 = zerosMat(H1_DIM, IN_DIM), gb1 = new Array(H1_DIM).fill(0);
+    const gW2 = zerosMat(H2_DIM, H1_DIM), gb2 = new Array(H2_DIM).fill(0);
+    const gW3 = zerosMat(GM_DIM, H2_DIM), gb3 = new Array(GM_DIM).fill(0);
+    const gW4 = zerosMat(OUT_DIM, L4_IN_DIM), gb4 = new Array(OUT_DIM).fill(0);
+    const gwR = new Array(L4_IN_DIM).fill(0); let gbR = 0;
+    const gwL = new Array(L4_IN_DIM).fill(0); let gbL = 0;
+    const coupling = clamp(hyper.genCoupling != null ? +hyper.genCoupling : 0.65, 0, 1);
+
+    let recallLossSum = 0, recallN = 0, latLossSum = 0, latN = 0;
+    for (let bi = 0; bi < N; bi++) {
+      const s = batch[bi];
+      const probe = Object.assign({}, netMeta, w);
+      const fw = forward(s.x, probe, gmGates);
+      const gmTarget = s.gmTarget || inferGenTarget(s.section, fw.gmRaw, s.meta);
+      const dLog = fw.probs.map((p, k) => (p - (k === s.targetIdx ? 1 : 0)) * (s.reward || 1));
+
+      const dL4In = new Array(L4_IN_DIM).fill(0);
+      for (let k = 0; k < OUT_DIM; k++) {
+        for (let i = 0; i < L4_IN_DIM; i++) {
+          dL4In[i] += w.W4[k][i] * dLog[k];
+          gW4[k][i] += dLog[k] * fw.l4in[i];
+        }
+        gb4[k] += dLog[k];
+      }
+
+      if (s.recallY != null) {
+        const dR = (fw.recallProb - s.recallY) * 0.6;
+        recallLossSum += -(s.recallY * Math.log(Math.max(1e-6, fw.recallProb)) + (1 - s.recallY) * Math.log(Math.max(1e-6, 1 - fw.recallProb)));
+        recallN++;
+        for (let i = 0; i < L4_IN_DIM; i++) { gwR[i] += dR * fw.l4in[i]; dL4In[i] += w.wRecall[i] * dR; }
+        gbR += dR;
+      }
+
+      if (s.latY != null) {
+        const err = fw.latNorm - s.latY;
+        const absErr = Math.abs(err);
+        latLossSum += absErr <= HUBER_DELTA ? 0.5 * err * err : HUBER_DELTA * (absErr - 0.5 * HUBER_DELTA);
+        latN++;
+        const dHuber = absErr <= HUBER_DELTA ? err : HUBER_DELTA * Math.sign(err);
+        const dL = dHuber * fw.latNorm * (1 - fw.latNorm) * 0.8;
+        for (let i = 0; i < L4_IN_DIM; i++) { gwL[i] += dL * fw.l4in[i]; dL4In[i] += w.wLatency[i] * dL; }
+        gbL += dL;
+      }
+
+      const dGm = new Array(GM_DIM);
+      for (let gmIdx = 0; gmIdx < GM_DIM; gmIdx++) {
+        const gate = 1 + ((gmGates[gmIdx] || 1) - 1) * coupling;
+        const dSig = fw.gmRaw[gmIdx] * (1 - fw.gmRaw[gmIdx]);
+        const aux = gmTarget ? (fw.gmRaw[gmIdx] - gmTarget[gmIdx]) : 0;
+        dGm[gmIdx] = dL4In[gmIdx] * (1 - fw.gmGated[gmIdx] * fw.gmGated[gmIdx]) * gate * dSig + 0.3 * aux * dSig;
+      }
+
+      const dH2 = new Array(H2_DIM);
+      for (let j = 0; j < H2_DIM; j++) dH2[j] = dL4In[GM_DIM + j];
+      for (let gmIdx = 0; gmIdx < GM_DIM; gmIdx++) {
+        for (let j = 0; j < H2_DIM; j++) {
+          dH2[j] += w.W3[gmIdx][j] * dGm[gmIdx];
+          gW3[gmIdx][j] += dGm[gmIdx] * fw.h2[j];
+        }
+        gb3[gmIdx] += dGm[gmIdx];
+      }
+
+      const dH1 = new Array(H1_DIM).fill(0);
       for (let j = 0; j < H2_DIM; j++) {
-        dH2[j] += row[j] * dGm[m];
-        const g = dGm[m] * h2[j] + l2 * row[j];
-        vrow[j] = momentum * vrow[j] + g;
-        row[j] = round4(row[j] - lr * vrow[j]);
+        const dZ2 = dH2[j] * (fw.z2[j] >= 0 ? 1 : LRELU_A);
+        for (let i = 0; i < H1_DIM; i++) {
+          dH1[i] += w.W2[j][i] * dZ2;
+          gW2[j][i] += dZ2 * fw.h1[i];
+        }
+        gb2[j] += dZ2;
       }
-      net.b3[m] = round4(net.b3[m] - lr * dGm[m]);
+
+      for (let j = 0; j < H1_DIM; j++) {
+        const dZ1 = dH1[j] * (1 - fw.h1[j] * fw.h1[j]);
+        for (let i = 0; i < IN_DIM; i++) gW1[j][i] += dZ1 * fw.x[i];
+        gb1[j] += dZ1;
+      }
     }
 
-    // L2 LeakyReLU gradients
-    const dH1 = new Array(H1_DIM).fill(0);
-    for (let j = 0; j < H2_DIM; j++) {
-      const dZ2 = clamp(dH2[j] * (z2[j] >= 0 ? 1 : LRELU_A), -1, 1);
-      const row = net.W2[j], vrow = _vel.W2[j];
-      for (let i = 0; i < H1_DIM; i++) {
-        dH1[i] += row[i] * dZ2;
-        const g = dZ2 * h1[i] + l2 * row[i];
-        vrow[i] = momentum * vrow[i] + g;
-        row[i] = round4(row[i] - lr * vrow[i]);
+    // Average gradients + add EWC anchor gradient & compute global L2 norm
+    const invN = 1 / N;
+    const ewcL = Math.max(0, Number(hyper.ewcLambda) || 0);
+    let sqSum = 0;
+    const addEwcAndSum = (gArr, wArr, aArr, fArr) => {
+      for (let i = 0; i < gArr.length; i++) {
+        const g = gArr[i] * invN + ewcL * fArr[i] * (wArr[i] - aArr[i]);
+        gArr[i] = g;
+        sqSum += g * g;
       }
-      net.b2[j] = round4(net.b2[j] - lr * dZ2);
+    };
+    gW1.forEach((r, j) => addEwcAndSum(r, w.W1[j], anchor.W1[j], f.W1[j]));
+    gW2.forEach((r, j) => addEwcAndSum(r, w.W2[j], anchor.W2[j], f.W2[j]));
+    gW3.forEach((r, j) => addEwcAndSum(r, w.W3[j], anchor.W3[j], f.W3[j]));
+    gW4.forEach((r, j) => addEwcAndSum(r, w.W4[j], anchor.W4[j], f.W4[j]));
+    addEwcAndSum(gwR, w.wRecall, anchor.wRecall, f.wRecall);
+    addEwcAndSum(gwL, w.wLatency, anchor.wLatency, f.wLatency);
+
+    const gradNorm = Math.sqrt(sqSum);
+    const maxNorm = Math.max(0.1, Number(hyper.maxGradNorm) || 1.0);
+    const clip = gradNorm > maxNorm ? maxNorm / gradNorm : 1.0;
+
+    // Warmup + cosine/inverse-sqrt decay + drift damping
+    const warmup = Math.min(1, m.t / 12);
+    const driftDamp = (netMeta.telemetry && netMeta.telemetry.driftScore > 0.35) ? 0.65 : 1.0;
+    const lr = clamp((Number(hyper.lr) || 0.028) * (0.35 + 0.65 * warmup) / Math.sqrt(1 + 0.018 * (netMeta.modelVer || 0)) * driftDamp, 0.001, 0.12);
+    const b1 = clamp(Number(hyper.momentum) || 0.9, 0, 0.95);
+    const b2 = clamp(Number(hyper.beta2) || 0.99, 0.5, 0.999);
+    const l2 = Math.max(0, Number(hyper.l2) || 0.0004);
+    const bc1 = 1 - Math.pow(b1, m.t);
+    const bc2 = 1 - Math.pow(b2, m.t);
+
+    const applyAdamW = (wArr, gArr, mArr, vArr, fArr) => {
+      for (let i = 0; i < wArr.length; i++) {
+        const g = gArr[i] * clip;
+        mArr[i] = b1 * mArr[i] + (1 - b1) * g;
+        vArr[i] = b2 * vArr[i] + (1 - b2) * g * g;
+        const mHat = mArr[i] / (bc1 || 1);
+        const vHat = vArr[i] / (bc2 || 1);
+        const upd = lr * (mHat / (Math.sqrt(vHat) + 1e-6) + l2 * wArr[i]);
+        wArr[i] = round4(clamp(wArr[i] - upd, -4, 4));
+        fArr[i] = round4(clamp(fArr[i] * 0.92 + (g * g) * 0.08, 0, 5));
+      }
+    };
+
+    w.W1.forEach((r, j) => applyAdamW(r, gW1[j], m.m.W1[j], m.v.W1[j], f.W1[j]));
+    w.W2.forEach((r, j) => applyAdamW(r, gW2[j], m.m.W2[j], m.v.W2[j], f.W2[j]));
+    w.W3.forEach((r, j) => applyAdamW(r, gW3[j], m.m.W3[j], m.v.W3[j], f.W3[j]));
+    w.W4.forEach((r, j) => applyAdamW(r, gW4[j], m.m.W4[j], m.v.W4[j], f.W4[j]));
+    applyAdamW(w.wRecall, gwR, m.m.wRecall, m.v.wRecall, f.wRecall);
+    applyAdamW(w.wLatency, gwL, m.m.wLatency, m.v.wLatency, f.wLatency);
+    for (let j = 0; j < H1_DIM; j++) w.b1[j] = round4(clamp(w.b1[j] - lr * gb1[j] * invN * clip, -3, 3));
+    for (let j = 0; j < H2_DIM; j++) w.b2[j] = round4(clamp(w.b2[j] - lr * gb2[j] * invN * clip, -3, 3));
+    for (let j = 0; j < GM_DIM; j++) w.b3[j] = round4(clamp(w.b3[j] - lr * gb3[j] * invN * clip, -3, 3));
+    for (let k = 0; k < OUT_DIM; k++) w.b4[k] = round4(clamp(w.b4[k] - lr * gb4[k] * invN * clip, -3, 3));
+    w.bRecall = round4(clamp(w.bRecall - lr * gbR * invN * clip, -3, 3));
+    w.bLatency = round4(clamp(w.bLatency - lr * gbL * invN * clip, -3, 3));
+
+    const finite = w.W1.flat().every(Number.isFinite) && w.W2.flat().every(Number.isFinite) && w.W3.flat().every(Number.isFinite) && w.W4.flat().every(Number.isFinite) && w.wRecall.every(Number.isFinite) && w.wLatency.every(Number.isFinite);
+    const candBatchLoss = evalSlice(w, netMeta, batch, gmGates).loss;
+    const oldAfter = evalSlice(w, netMeta, valSlice, gmGates);
+    const forgettingGap = round4(Math.max(0, oldAfter.loss - oldBefore.loss));
+    const lossDelta = round4(candBatchLoss - prevBatchLoss);
+    const maxGap = Number(hyper.maxForgettingGap) || 0.08;
+    const promoted = finite && forgettingGap <= maxGap;
+
+    return {
+      ok: true,
+      promoted,
+      baseModelVer: netMeta.modelVer || 0,
+      nextModelVer: (netMeta.modelVer || 0) + (promoted ? 1 : 0),
+      weights: w,
+      fisher: f,
+      moments: m,
+      telemetry: {
+        lossAfter: round4(candBatchLoss),
+        lossDelta,
+        forgettingGap,
+        gradNorm: round4(gradNorm),
+        recallLoss: recallN ? round4(recallLossSum / recallN) : null,
+        latencyLoss: latN ? round4(latLossSum / latN) : null
+      },
+      updatedAt: Date.now()
+    };
+  }
+
+  function applyConsolidationResult(net, res, replayRatioUsed, freshCount, metaHint) {
+    if (!res || !res.ok) return false;
+    if ((res.baseModelVer || 0) !== (net.modelVer || 0)) {
+      net.telemetry.staleDrops = (net.telemetry.staleDrops || 0) + 1;
+      return false;
+    }
+    net.telemetry.gradNorm = res.telemetry.gradNorm;
+    net.telemetry.lossDelta = res.telemetry.lossDelta;
+    net.telemetry.forgettingGap = res.telemetry.forgettingGap;
+    net.telemetry.replayRatio = round4(replayRatioUsed);
+    net.telemetry.replaySize = _heavy.replayBuffer.length;
+
+    if (!res.promoted) {
+      net.telemetry.rollbacks = (net.telemetry.rollbacks || 0) + 1;
+      if (typeof save === 'function') save();
+      return false;
     }
 
-    // L1 tanh gradients
-    for (let j = 0; j < H1_DIM; j++) {
-      const dZ1 = clamp(dH1[j] * (1 - h1[j] * h1[j]), -1, 1);
-      const row = net.W1[j], vrow = _vel.W1[j];
-      for (let i = 0; i < IN_DIM; i++) {
-        const g = dZ1 * x[i] + l2 * row[i];
-        vrow[i] = momentum * vrow[i] + g;
-        row[i] = round4(row[i] - lr * vrow[i]);
-      }
-      net.b1[j] = round4(net.b1[j] - lr * dZ1);
+    Object.assign(net, res.weights);
+    net.modelVer = res.nextModelVer;
+    net.updatedAt = res.updatedAt || Date.now();
+    net.steps += freshCount;
+    net.lastTrained = net.updatedAt;
+    net.lossEma = round4(net.lossEma * 0.85 + (res.telemetry.lossAfter || net.lossEma) * 0.15);
+    if (res.telemetry.recallLoss != null) net.recallLossEma = round4(net.recallLossEma * 0.85 + res.telemetry.recallLoss * 0.15);
+    if (res.telemetry.latencyLoss != null) net.latencyLossEma = round4(net.latencyLossEma * 0.85 + res.telemetry.latencyLoss * 0.15);
+    net.telemetry.lastPromoteTs = net.updatedAt;
+
+    // Fold fast online state gently into core biases
+    for (let k = 0; k < OUT_DIM; k++) {
+      net.b4[k] = round4(clamp(net.b4[k] + net.fastState.sectionBias[k] * 0.35, -3, 3));
+      net.fastState.sectionBias[k] = round4(net.fastState.sectionBias[k] * 0.65);
+    }
+    net.bRecall = round4(clamp(net.bRecall + net.fastState.recallOffset * 0.35, -3, 3));
+    net.fastState.recallOffset = round4(net.fastState.recallOffset * 0.65);
+    net.bLatency = round4(clamp(net.bLatency + net.fastState.latencyOffset * 0.35, -3, 3));
+    net.fastState.latencyOffset = round4(net.fastState.latencyOffset * 0.65);
+    net.fastState.pendingCount = 0;
+
+    _heavy.modelVer = net.modelVer;
+    _heavy.fisherDiag = res.fisher;
+    _heavy.moments = res.moments;
+    // Slowly blend consolidated anchor theta* toward promoted weights
+    const blend = (a, b) => a.map((row, i) => Array.isArray(row) ? row.map((v, j) => round4(v * 0.82 + b[i][j] * 0.18)) : round4(row * 0.82 + b[i] * 0.18));
+    _heavy.anchorWeights = {
+      W1: blend(_heavy.anchorWeights.W1, net.W1), b1: blend(_heavy.anchorWeights.b1, net.b1),
+      W2: blend(_heavy.anchorWeights.W2, net.W2), b2: blend(_heavy.anchorWeights.b2, net.b2),
+      W3: blend(_heavy.anchorWeights.W3, net.W3), b3: blend(_heavy.anchorWeights.b3, net.b3),
+      W4: blend(_heavy.anchorWeights.W4, net.W4), b4: blend(_heavy.anchorWeights.b4, net.b4),
+      wRecall: blend(_heavy.anchorWeights.wRecall, net.wRecall), bRecall: round4(_heavy.anchorWeights.bRecall * 0.82 + net.bRecall * 0.18),
+      wLatency: blend(_heavy.anchorWeights.wLatency, net.wLatency), bLatency: round4(_heavy.anchorWeights.bLatency * 0.82 + net.bLatency * 0.18)
+    };
+
+    if (net.hyper.autoUpgrade && net.modelVer % 3 === 0) {
+      runBoundedSelfUpgrade(metaHint || {});
+    }
+    if (typeof save === 'function') save();
+    return true;
+  }
+
+  function consolidateNow(opts = {}) {
+    const net = ensureNet();
+    if (!net.enabled) return { ok: false, promoted: false, reason: 'disabled' };
+    ensureHeavyStructures(net);
+
+    let fresh = _ingestQueue.splice(0, _ingestQueue.length);
+    if (!fresh.length && opts.seedIfEmpty) {
+      const enc = encodeContext();
+      const target = SECTIONS[net.steps % SECTIONS.length];
+      fresh = [sanitizeSample(target, 0.85, enc, { source: 'manual' }, { allowSynthetic: true })].filter(Boolean);
+    }
+    if (!fresh.length && !_heavy.replayBuffer.length) {
+      return { ok: false, promoted: false, reason: 'empty_queue' };
+    }
+    fresh.forEach(pushReplay);
+
+    const { replay, valSlice } = pickReplayAndValSlices(Math.max(1, fresh.length), net.hyper.replayRatio);
+    const batch = fresh.concat(replay);
+    const replayRatioUsed = batch.length ? replay.length / batch.length : 0;
+    const gmGates = getGenMatrixGates();
+    const baseMeta = { modelVer: net.modelVer, fastState: net.fastState, telemetry: net.telemetry, hyper: net.hyper };
+
+    if (opts.async && typeof window !== 'undefined' && window.SFWorkload && SFWorkload.runHeavy && !_workerBusy) {
+      _workerBusy = true;
+      const payload = {
+        baseModelVer: net.modelVer,
+        net: Object.assign(extractWeights(net), { modelVer: net.modelVer, fastState: net.fastState, telemetry: net.telemetry, hyper: net.hyper }),
+        anchor: _heavy.anchorWeights,
+        fisher: _heavy.fisherDiag,
+        moments: _heavy.moments,
+        batch,
+        valSlice,
+        hyper: net.hyper,
+        gmGates
+      };
+      return SFWorkload.runHeavy(
+        'neuralConsolidate',
+        payload,
+        () => consolidateLocal(net, baseMeta, _heavy.anchorWeights, _heavy.fisherDiag, _heavy.moments, batch, valSlice, net.hyper, gmGates)
+      ).then(res => {
+        _workerBusy = false;
+        const promoted = applyConsolidationResult(net, res, replayRatioUsed, fresh.length);
+        return Object.assign({}, res, { promoted });
+      }).catch(() => { _workerBusy = false; return { ok: false, promoted: false }; });
     }
 
-    const loss = -Math.log(Math.max(1e-6, probs[targetIdx] || 1e-6));
-    return { loss, genLoss, probs, gmGated: fw.gmGated };
+    const res = consolidateLocal(net, baseMeta, _heavy.anchorWeights, _heavy.fisherDiag, _heavy.moments, batch, valSlice, net.hyper, gmGates);
+    const promoted = applyConsolidationResult(net, res, replayRatioUsed, fresh.length);
+    return Object.assign({}, res, { promoted });
   }
 
   function updatePersona(net, section, reward, meta) {
@@ -506,9 +979,7 @@ window.SFNeuralNet = (() => {
       p.activeVsReflective = clamp(p.activeVsReflective + alpha * 0.85, -1, 1);
       p.challengeAppetite = clamp(p.challengeAppetite + alpha * (r >= 0.8 ? 0.65 : -0.35), -1, 1);
     }
-    if (section === 'journal') {
-      p.activeVsReflective = clamp(p.activeVsReflective - alpha * 0.95, -1, 1);
-    }
+    if (section === 'journal') p.activeVsReflective = clamp(p.activeVsReflective - alpha * 0.95, -1, 1);
     if (section === 'mind') {
       const mins = Number(meta && meta.min) || 0;
       if (mins >= 25) p.deepVsSprint = clamp(p.deepVsSprint + alpha * 0.7, -1, 1);
@@ -525,32 +996,39 @@ window.SFNeuralNet = (() => {
     Object.keys(p).forEach(k => { p[k] = round4(p[k]); });
   }
 
-  function applyTrainedResult(net, targetSection, reward, res, meta) {
-    net.steps += 1;
-    net.lastTrained = Date.now();
-    net.lossEma = round4(net.lossEma * 0.92 + (Number.isFinite(res.loss) ? res.loss : 2.08) * 0.08);
-    if (Number.isFinite(res.genLoss)) net.genLossEma = round4(net.genLossEma * 0.92 + res.genLoss * 0.08);
-    net.sectionCounts[targetSection] = (net.sectionCounts[targetSection] || 0) + 1;
-    updatePersona(net, targetSection, reward, meta);
-    if (typeof save === 'function') save();
+  function applyFastUpdate(net, sample) {
+    const fw = forward(sample.x, net);
+    net.fastState.sectionBias[sample.targetIdx] = round4(clamp(net.fastState.sectionBias[sample.targetIdx] + 0.008 * (1 - fw.probs[sample.targetIdx]), -0.35, 0.35));
+    if (sample.recallY != null) {
+      const err = Math.abs(fw.recallProb - sample.recallY);
+      net.telemetry.calibError = round4(net.telemetry.calibError * 0.9 + err * 0.1);
+      net.fastState.recallOffset = round4(clamp(net.fastState.recallOffset + 0.015 * (sample.recallY - fw.recallProb), -0.2, 0.2));
+    }
+    if (sample.latY != null) {
+      net.fastState.latencyOffset = round4(clamp(net.fastState.latencyOffset + 0.012 * (sample.latY - fw.latNorm), -0.2, 0.2));
+    }
+    net.fastState.pendingCount = _ingestQueue.length;
+    net.sectionCounts[sample.section] = (net.sectionCounts[sample.section] || 0) + 1;
+    net.sectionLastTs[sample.section] = sample.ts;
+    updateDriftTracker(net, sample.x);
+    updatePersona(net, sample.section, sample.reward, sample.meta);
   }
 
-  function trainStep(targetSection, reward = 1, xOverride, meta) {
-    const targetIdx = SECTIONS.indexOf(targetSection);
-    if (targetIdx < 0) return null;
+  function trainStep(targetSection, reward = 1, xOverride, meta, opts = {}) {
     const net = ensureNet();
     if (!net.enabled) return null;
-    const x = normalizeX(xOverride);
-    const gmGates = getGenMatrixGates();
-    const fw0 = forward(x, net, gmGates);
-    const gmTarget = inferGenTarget(targetSection, fw0.gmRaw, meta);
-    const lr = clamp((Number(net.hyper.lr) || 0.03) / (1 + 0.0012 * net.steps), 0.002, 0.15);
-    const l2 = Number(net.hyper.l2) || 0.0004;
-    const mom = Number(net.hyper.momentum) || 0.5;
-    const gradScale = clamp(reward, 0.15, 1.5);
-    const res = trainStepLocal(net, x, targetIdx, gmGates, lr, l2, mom, gradScale, gmTarget);
-    applyTrainedResult(net, targetSection, reward, res, meta || {});
-    return res;
+    const sample = sanitizeSample(targetSection, reward, xOverride, meta, { allowSynthetic: opts.allowSynthetic !== false });
+    if (!sample) return null;
+    applyFastUpdate(net, sample);
+    _ingestQueue.push(sample);
+    const res = consolidateNow({ async: false });
+    return {
+      loss: res && res.telemetry ? res.telemetry.lossAfter : net.lossEma,
+      genLoss: net.genLossEma,
+      forgettingGap: res && res.telemetry ? res.telemetry.forgettingGap : 0,
+      promoted: !!(res && res.promoted),
+      probs: forward(sample.x, net).probs
+    };
   }
 
   function trainEpoch(cycles = 25) {
@@ -558,48 +1036,125 @@ window.SFNeuralNet = (() => {
     if (!net.enabled) return { steps: 0, lossEma: net.lossEma };
     const n = Math.max(1, Math.min(200, Math.round(+cycles || 25)));
     const enc = encodeContext();
-    let done = 0;
+    let promotedCount = 0;
     for (let i = 0; i < n; i++) {
       const sec = SECTIONS[(net.steps + i) % SECTIONS.length];
-      const weightBoost = 0.65 + (enc.bySection[sec] ? enc.bySection[sec][0] * 0.4 : 0);
-      if (trainStep(sec, clamp(weightBoost, 0.4, 1.2), enc.flat, { source: 'epoch' })) done++;
+      const rBoost = 0.65 + (enc.bySection[sec] ? enc.bySection[sec][0] * 0.4 : 0);
+      const s = sanitizeSample(sec, clamp(rBoost, 0.4, 1.2), enc.flat, { source: 'epoch', recallY: sec === 'study' ? 0.85 : 0.75, sec: 6 + (i % 7) }, { allowSynthetic: true });
+      if (s) {
+        applyFastUpdate(net, s);
+        _ingestQueue.push(s);
+      }
+      if (_ingestQueue.length >= 5 || i === n - 1) {
+        const res = consolidateNow({ async: false });
+        if (res && res.promoted) promotedCount++;
+      }
     }
-    return { steps: done, totalSteps: net.steps, lossEma: net.lossEma, genLossEma: net.genLossEma };
+    return { steps: n, promoted: promotedCount, totalSteps: net.steps, modelVer: net.modelVer, lossEma: net.lossEma, forgettingGap: net.telemetry.forgettingGap };
   }
 
-  function trainStepAsync(targetSection, reward = 1, meta) {
-    const targetIdx = SECTIONS.indexOf(targetSection);
-    if (targetIdx < 0) return;
+  // ---- Bounded CSP-Safe Self-Upgrade of App Function & Wiring ----
+  function snapshotWiring() {
+    const P = (typeof S !== 'undefined' && S && S.brain && S.brain.policy) || {};
+    const gm = (typeof window !== 'undefined' && window.SFNoteEngine && SFNoteEngine.ensureMatrix) ? SFNoteEngine.ensureMatrix() : null;
+    return {
+      spacingMod: +P.spacingMod || 1.0,
+      defaultFocusMin: +P.defaultFocusMin || 25,
+      dailyProblemGoal: +P.dailyProblemGoal || 3,
+      eyeSpeed: +P.eyeSpeed || 1.0,
+      clozeRatio: gm ? +gm.clozeRatio || 0.25 : 0.25,
+      angleWeights: gm ? Object.assign({}, gm.angleWeights) : null,
+      busCoalesceScale: (typeof window !== 'undefined' && window.SFWorkload && SFWorkload.stats) ? (+(SFWorkload.stats().busCoalesceScale || 1.0)) : 1.0
+    };
+  }
+
+  function runBoundedSelfUpgrade() {
+    if (typeof S === 'undefined' || !S) return { ok: false, changes: [] };
+    S.brain = S.brain || {};
+    S.brain.policy = S.brain.policy || {};
+    const P = S.brain.policy;
     const net = ensureNet();
-    if (!net.enabled || net.hyper.autoTrain === false) return;
-    const x = encodeContext().flat;
-    const gmGates = getGenMatrixGates();
-    const fw0 = forward(x, net, gmGates);
-    const gmTarget = inferGenTarget(targetSection, fw0.gmRaw, meta);
-    const lr = clamp((Number(net.hyper.lr) || 0.03) / (1 + 0.0012 * net.steps), 0.002, 0.15);
-    const l2 = Number(net.hyper.l2) || 0.0004;
-    const mom = Number(net.hyper.momentum) || 0.5;
-    const coupling = Number(net.hyper.genCoupling) || 0.65;
-    const gradScale = clamp(reward, 0.15, 1.5);
-    if (window.SFWorkload && SFWorkload.runHeavy && !_workerBusy) {
-      _workerBusy = true;
-      SFWorkload.runHeavy(
-        'neuralStep',
-        { net: { W1: net.W1, b1: net.b1, W2: net.W2, b2: net.b2, W3: net.W3, b3: net.b3, W4: net.W4, b4: net.b4 }, x, gmGates, gmTarget, targetIdx, lr, l2, coupling, gradScale },
-        () => Object.assign({ local: true }, trainStepLocal(net, x, targetIdx, gmGates, lr, l2, mom, gradScale, gmTarget))
-      ).then(res => {
-        _workerBusy = false;
-        if (res && !res.local && isValidMat(res.W1, H1_DIM, IN_DIM) && isValidMat(res.W4, OUT_DIM, L4_IN_DIM)) {
-          net.W1 = res.W1; net.b1 = res.b1;
-          net.W2 = res.W2; net.b2 = res.b2;
-          net.W3 = res.W3; net.b3 = res.b3;
-          net.W4 = res.W4; net.b4 = res.b4;
-        }
-        if (res) applyTrainedResult(net, targetSection, reward, res, meta || {});
-      }).catch(() => { _workerBusy = false; });
-      return;
+    const pred = predict();
+    const snap = snapshotWiring();
+    const changes = [];
+
+    const nudge = (cur, target, step, bounds) => round4(clamp(cur + clamp(target - cur, -step, step), bounds[0], bounds[1]));
+
+    // 1. Spacing modifier tailored by calibrated recall probability & latency
+    const targetSpace = pred.expectedRecall < 0.72 ? 0.85 : (pred.expectedRecall > 0.88 && pred.expectedLatencySec < 7) ? 1.18 : 1.0;
+    const nextSpace = nudge(+P.spacingMod || 1.0, targetSpace, 0.03, WIRING_LIMITS.spacingMod);
+    if (Math.abs(nextSpace - (+P.spacingMod || 1.0)) >= 0.005) { P.spacingMod = nextSpace; changes.push(`spacing ${nextSpace}`); }
+
+    // 2. Focus sprint length tailored by Sprint <-> Deep persona
+    const targetFocus = Math.round(25 + (net.persona.deepVsSprint || 0) * 16);
+    const nextFocus = Math.round(nudge(+P.defaultFocusMin || 25, targetFocus, 2, WIRING_LIMITS.defaultFocusMin));
+    if (nextFocus !== (+P.defaultFocusMin || 25)) { P.defaultFocusMin = nextFocus; changes.push(`focus ${nextFocus}m`); }
+
+    // 3. Daily problem target tailored by challenge appetite
+    const targetProb = Math.round(4 + (net.persona.challengeAppetite || 0) * 3);
+    const nextProb = Math.round(nudge(+P.dailyProblemGoal || 3, targetProb, 1, WIRING_LIMITS.dailyProblemGoal));
+    if (nextProb !== (+P.dailyProblemGoal || 3)) { P.dailyProblemGoal = nextProb; changes.push(`problems ${nextProb}/d`); }
+
+    // 4. Eye speed calibrated gently by visual affinity
+    const targetEye = 1.0 + (net.persona.visualVsVerbal || 0) * 0.25;
+    const nextEye = nudge(+P.eyeSpeed || 1.0, targetEye, 0.05, WIRING_LIMITS.eyeSpeed);
+    if (Math.abs(nextEye - (+P.eyeSpeed || 1.0)) >= 0.01) { P.eyeSpeed = nextEye; if (typeof eyeSpeed !== 'undefined') eyeSpeed = nextEye; changes.push(`eye ${nextEye}x`); }
+
+    // 5. Generation Matrix L3 bounded nudge
+    if (typeof window !== 'undefined' && window.SFNoteEngine && SFNoteEngine.ensureMatrix && SFNoteEngine.updateMatrixConfig) {
+      const gm = SFNoteEngine.ensureMatrix();
+      const nextAw = {};
+      let gmChanged = false;
+      GEN_CHANNELS.forEach(ch => {
+        const mult = (pred.genBottleneck[ch] && pred.genBottleneck[ch].multiplier) || 1.0;
+        const curW = +gm.angleWeights[ch] || 1.0;
+        const nw = nudge(curW, curW * mult, 0.04, WIRING_LIMITS.angleWeight);
+        nextAw[ch] = nw;
+        if (Math.abs(nw - curW) >= 0.01) gmChanged = true;
+      });
+      const nextCloze = nudge(+gm.clozeRatio || 0.25, 0.28 + (net.persona.visualVsVerbal || 0) * 0.14, 0.03, WIRING_LIMITS.clozeRatio);
+      if (gmChanged || Math.abs(nextCloze - (+gm.clozeRatio || 0.25)) >= 0.005) {
+        SFNoteEngine.updateMatrixConfig({ angleWeights: nextAw, clozeRatio: nextCloze });
+        changes.push(`matrix cloze ${Math.round(nextCloze * 100)}%`);
+      }
     }
-    trainStep(targetSection, reward, x, meta);
+
+    // 6. Workload runtime tuning for snappier responsiveness
+    if (typeof window !== 'undefined' && window.SFWorkload && SFWorkload.tuneRuntime) {
+      const busScale = clamp(net.telemetry.driftScore > 0.3 ? 1.2 : 0.9, WIRING_LIMITS.busCoalesceScale[0], WIRING_LIMITS.busCoalesceScale[1]);
+      SFWorkload.tuneRuntime({ hotSection: pred.topSection, busCoalesceScale: busScale });
+      changes.push(`runtime ${busScale}x`);
+    }
+
+    if (changes.length) {
+      _heavy.lastWiringSnap = snap;
+      _heavy.upgradeLog.unshift({ ver: net.modelVer, ts: Date.now(), changes });
+      if (_heavy.upgradeLog.length > UPGRADE_LOG_MAX) _heavy.upgradeLog = _heavy.upgradeLog.slice(0, UPGRADE_LOG_MAX);
+      net.telemetry.upgradesApplied = (net.telemetry.upgradesApplied || 0) + 1;
+      if (typeof save === 'function') save();
+    }
+    return { ok: true, changes, limits: WIRING_LIMITS };
+  }
+
+  function rollbackUpgrade() {
+    const snap = _heavy.lastWiringSnap;
+    if (!snap || typeof S === 'undefined' || !S) return false;
+    S.brain = S.brain || {};
+    S.brain.policy = Object.assign(S.brain.policy || {}, {
+      spacingMod: snap.spacingMod,
+      defaultFocusMin: snap.defaultFocusMin,
+      dailyProblemGoal: snap.dailyProblemGoal,
+      eyeSpeed: snap.eyeSpeed
+    });
+    if (snap.angleWeights && typeof window !== 'undefined' && window.SFNoteEngine && SFNoteEngine.updateMatrixConfig) {
+      SFNoteEngine.updateMatrixConfig({ angleWeights: snap.angleWeights, clozeRatio: snap.clozeRatio });
+    }
+    if (typeof window !== 'undefined' && window.SFWorkload && SFWorkload.tuneRuntime) {
+      SFWorkload.tuneRuntime({ busCoalesceScale: snap.busCoalesceScale || 1.0 });
+    }
+    _heavy.lastWiringSnap = null;
+    if (typeof save === 'function') save();
+    return true;
   }
 
   function mapEventToTarget(event, payload) {
@@ -623,15 +1178,38 @@ window.SFNeuralNet = (() => {
     return null;
   }
 
+  function scheduleQueueFlush() {
+    if (_flushTimer) return;
+    const isMob = typeof window !== 'undefined' && window.SFWorkload && SFWorkload.profile().isMobile;
+    const delay = isMob ? 4000 : 2200;
+    _flushTimer = setTimeout(() => {
+      _flushTimer = 0;
+      if (typeof window !== 'undefined' && window.SFWorkload && SFWorkload.scheduleHeavyIdle) {
+        SFWorkload.scheduleHeavyIdle('nn:consolidate', () => { consolidateNow({ async: true }); });
+      } else {
+        consolidateNow({ async: true });
+      }
+    }, delay);
+  }
+
   function observe(event, payload) {
+    const net = ensureNet();
+    if (!net.enabled || net.hyper.autoTrain === false) return;
     const mapped = mapEventToTarget(event, payload);
     if (!mapped) return;
-    if (window.SFWorkload && SFWorkload.scheduleHeavyIdle) {
-      SFWorkload.scheduleHeavyIdle('nn:train:' + mapped.section, () => {
-        trainStepAsync(mapped.section, mapped.reward, mapped.meta);
-      });
+    const sample = sanitizeSample(mapped.section, mapped.reward, undefined, mapped.meta);
+    if (!sample) return;
+    applyFastUpdate(net, sample);
+    _ingestQueue.push(sample);
+    if (_ingestQueue.length >= 6) {
+      clearTimeout(_flushTimer); _flushTimer = 0;
+      if (typeof window !== 'undefined' && window.SFWorkload && SFWorkload.scheduleHeavyIdle) {
+        SFWorkload.scheduleHeavyIdle('nn:consolidate', () => { consolidateNow({ async: true }); });
+      } else {
+        consolidateNow({ async: true });
+      }
     } else {
-      trainStepAsync(mapped.section, mapped.reward, mapped.meta);
+      scheduleQueueFlush();
     }
   }
 
@@ -651,7 +1229,6 @@ window.SFNeuralNet = (() => {
     })).sort((a, b) => b.score - a.score);
     const baseFocus = (typeof S !== 'undefined' && S && S.brain && S.brain.policy && +S.brain.policy.defaultFocusMin) || 25;
     const recommendedFocusMin = Math.round(clamp(baseFocus + (net.persona.deepVsSprint || 0) * 15, 10, 60));
-    const challengeBias = round4(net.persona.challengeAppetite || 0);
     const genBottleneck = {};
     GEN_CHANNELS.forEach((ch, idx) => {
       genBottleneck[ch] = {
@@ -667,15 +1244,21 @@ window.SFNeuralNet = (() => {
       ranked,
       topSection: ranked[0] ? ranked[0].section : 'study',
       topLabel: ranked[0] ? ranked[0].label : 'Flashcards',
+      expectedRecall: round4(fw.recallProb),
+      expectedLatencySec: fw.expectedLatencySec,
+      calibrationTemp: fw.temp,
       recommendedFocusMin,
-      challengeBias,
+      challengeBias: round4(net.persona.challengeAppetite || 0),
       persona: Object.assign({}, net.persona),
       steps: net.steps,
+      modelVer: net.modelVer,
       lossEma: net.lossEma,
       genLossEma: net.genLossEma,
+      recallLossEma: net.recallLossEma,
+      latencyLossEma: net.latencyLossEma,
       enabled: net.enabled,
       linkedSections: SECTIONS.length + customSections.size,
-      totalNeurons: IN_DIM + H1_DIM + H2_DIM + GM_DIM + OUT_DIM,
+      totalNeurons: IN_DIM + H1_DIM + H2_DIM + GM_DIM + OUT_DIM + 2,
       layerSizes: [IN_DIM, H1_DIM, H2_DIM, GM_DIM, OUT_DIM],
       layerActivations: {
         l0: meanAbs(enc.flat),
@@ -687,7 +1270,11 @@ window.SFNeuralNet = (() => {
       sectionActivations: enc.bySection,
       sectionGains: Object.assign({}, net.sectionGains),
       genBottleneck,
-      hyper: Object.assign({}, net.hyper)
+      hyper: Object.assign({}, net.hyper),
+      telemetry: Object.assign({}, net.telemetry, {
+        replaySize: _heavy.replayBuffer.length,
+        queueSize: _ingestQueue.length
+      })
     };
   }
 
@@ -708,11 +1295,16 @@ window.SFNeuralNet = (() => {
 
   function updateHyper(patch = {}) {
     const net = ensureNet();
-    if (patch.lr != null) net.hyper.lr = clamp(Number(patch.lr) || 0.03, 0.005, 0.15);
+    if (patch.lr != null) net.hyper.lr = clamp(Number(patch.lr) || 0.028, 0.002, 0.12);
     if (patch.l2 != null) net.hyper.l2 = clamp(Number(patch.l2) || 0, 0, 0.01);
-    if (patch.momentum != null) net.hyper.momentum = clamp(Number(patch.momentum) || 0, 0, 0.95);
+    if (patch.momentum != null) net.hyper.momentum = clamp(Number(patch.momentum) || 0.9, 0, 0.95);
+    if (patch.ewcLambda != null) net.hyper.ewcLambda = clamp(Number(patch.ewcLambda), 0, 5.0);
+    if (patch.maxGradNorm != null) net.hyper.maxGradNorm = clamp(Number(patch.maxGradNorm) || 1.0, 0.1, 5.0);
+    if (patch.replayRatio != null) net.hyper.replayRatio = clamp(Number(patch.replayRatio), 0, 0.9);
+    if (patch.maxForgettingGap != null) net.hyper.maxForgettingGap = clamp(Number(patch.maxForgettingGap) || 0.08, 0.01, 0.5);
     if (patch.genCoupling != null) net.hyper.genCoupling = clamp(Number(patch.genCoupling), 0, 1.0);
     if (typeof patch.autoTrain === 'boolean') net.hyper.autoTrain = patch.autoTrain;
+    if (typeof patch.autoUpgrade === 'boolean') net.hyper.autoUpgrade = patch.autoUpgrade;
     if (patch.sectionGains && typeof patch.sectionGains === 'object') {
       SECTIONS.forEach(s => {
         if (patch.sectionGains[s] != null) net.sectionGains[s] = round4(clamp(Number(patch.sectionGains[s]) || 1, 0.2, 2.5));
@@ -727,12 +1319,32 @@ window.SFNeuralNet = (() => {
     return net.hyper;
   }
 
-  function setSectionGain(section, val) {
+  function exportHeavyState() {
     const net = ensureNet();
-    if (!SECTIONS.includes(section)) return null;
-    net.sectionGains[section] = round4(clamp(Number(val) || 1, 0.2, 2.5));
-    if (typeof save === 'function') save();
-    return net.sectionGains[section];
+    return {
+      modelVer: net.modelVer,
+      replayBuffer: _heavy.replayBuffer.slice(-REPLAY_MAX),
+      anchorWeights: _heavy.anchorWeights,
+      fisherDiag: _heavy.fisherDiag,
+      moments: _heavy.moments,
+      upgradeLog: _heavy.upgradeLog.slice(0, UPGRADE_LOG_MAX),
+      lastWiringSnap: _heavy.lastWiringSnap
+    };
+  }
+
+  function hydrateHeavyState(hv, force) {
+    if (!hv || typeof hv !== 'object') return false;
+    const net = ensureNet();
+    if (!force && (+hv.modelVer || 0) < (net.modelVer || 0)) return false;
+    _heavy.modelVer = +hv.modelVer || 0;
+    if (Array.isArray(hv.replayBuffer)) _heavy.replayBuffer = hv.replayBuffer.slice(-REPLAY_MAX);
+    if (hv.anchorWeights && isValidMat(hv.anchorWeights.W1, H1_DIM, IN_DIM)) _heavy.anchorWeights = hv.anchorWeights;
+    if (hv.fisherDiag && isValidMat(hv.fisherDiag.W1, H1_DIM, IN_DIM)) _heavy.fisherDiag = hv.fisherDiag;
+    if (hv.moments && hv.moments.m && isValidMat(hv.moments.m.W1, H1_DIM, IN_DIM)) _heavy.moments = hv.moments;
+    if (Array.isArray(hv.upgradeLog)) _heavy.upgradeLog = hv.upgradeLog.slice(0, UPGRADE_LOG_MAX);
+    _heavy.lastWiringSnap = hv.lastWiringSnap || null;
+    net.telemetry.replaySize = _heavy.replayBuffer.length;
+    return true;
   }
 
   function peakWindow(net) {
@@ -750,7 +1362,10 @@ window.SFNeuralNet = (() => {
     return Object.assign({}, pred, {
       peakWindow: peakWindow(net),
       sectionCounts: Object.assign({}, net.sectionCounts),
-      lastTrained: net.lastTrained
+      lastTrained: net.lastTrained,
+      upgradeLog: _heavy.upgradeLog.slice(0, 6),
+      canRollbackUpgrade: !!_heavy.lastWiringSnap,
+      wiringLimits: WIRING_LIMITS
     });
   }
 
@@ -767,12 +1382,8 @@ window.SFNeuralNet = (() => {
     SFBus.on('*', msg => {
       if (!msg || !msg.event) return;
       if (window.SFWorkload && SFWorkload.invalidate) {
-        if (/^(card|problem|book|journal|goal|event|finance|notes)/.test(msg.event)) {
-          SFWorkload.invalidate('brain:');
-        }
-        if (/^finance/.test(msg.event)) {
-          SFWorkload.invalidate('research:');
-        }
+        if (/^(card|problem|book|journal|goal|event|finance|notes)/.test(msg.event)) SFWorkload.invalidate('brain:');
+        if (/^finance/.test(msg.event)) SFWorkload.invalidate('research:');
       }
       observe(msg.event, msg.payload);
     });
@@ -786,21 +1397,30 @@ window.SFNeuralNet = (() => {
     SECTION_NEURONS,
     GEN_CHANNELS,
     GEN_LABELS,
+    WIRING_LIMITS,
     ensureNet,
     encodeContext,
     forward,
     predict,
     trainStep,
     trainEpoch,
+    consolidateNow,
+    consolidateLocal,
+    applyConsolidationResult,
+    runBoundedSelfUpgrade,
+    rollbackUpgrade,
     observe,
     updateHyper,
-    setSectionGain,
+    setSectionGain: (sec, val) => { const n = ensureNet(); if (!SECTIONS.includes(sec)) return null; n.sectionGains[sec] = round4(clamp(Number(val) || 1, 0.2, 2.5)); if (typeof save === 'function') save(); return n.sectionGains[sec]; },
     getGenMatrixModulation,
+    exportHeavyState,
+    hydrateHeavyState,
     registerSection,
     isEnabled: () => ensureNet().enabled !== false,
     setEnabled: on => { const n = ensureNet(); n.enabled = !!on; if (typeof save === 'function') save(); },
     reset: () => {
-      _vel = null;
+      _ingestQueue.length = 0;
+      clearTimeout(_flushTimer); _flushTimer = 0;
       if (typeof S !== 'undefined' && S) {
         S.brain = S.brain || {};
         S.brain.neuralNet = createFreshNet();

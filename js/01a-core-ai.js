@@ -269,6 +269,7 @@ async function persistHeavyToIdb(){
         pass:(S.hub&&S.hub.pass)||{},
         defs:(S.hub&&S.hub.defs)||{},
         brief:(S.brain&&S.brain.brief)||null,
+        neuralHeavy:(window.SFNeuralNet&&SFNeuralNet.exportHeavyState)?SFNeuralNet.exportHeavyState():null,
         books:Array.isArray(S.books)?S.books:[],
         lib:Array.isArray(S.lib)?S.lib:[],
         cardShards,
@@ -350,6 +351,16 @@ const buildCompactLsPayload=()=>{
   if(S.brain){
     const B=Object.assign({},S.brain);
     if(B.brief&&B.brief.d&&B.brief.d!==d)B.brief=null;
+    if(B.neuralNet&&typeof B.neuralNet==='object'){
+      const nn=Object.assign({},B.neuralNet);
+      delete nn.replayBuffer;
+      delete nn.anchorWeights;
+      delete nn.fisherDiag;
+      delete nn.moments;
+      delete nn.upgradeLog;
+      delete nn.lastWiringSnap;
+      B.neuralNet=nn;
+    }
     clone.brain=B;
   }
   return JSON.stringify(clone);
@@ -422,6 +433,9 @@ async function hydrateHeavyFromIdb(){
     if(hv.brief&&(!S.brain.brief||String(hv.brief.d||'')>String(S.brain.brief.d||''))){
       S.brain.brief=hv.brief;changed=true;
     }
+    if(hv.neuralHeavy&&window.SFNeuralNet&&SFNeuralNet.hydrateHeavyState){
+      SFNeuralNet.hydrateHeavyState(hv.neuralHeavy);
+    }
   }
   _idbHydrated=true;
   if(navigator.storage&&navigator.storage.persist){navigator.storage.persist().catch(()=>{})}
@@ -430,7 +444,7 @@ async function hydrateHeavyFromIdb(){
 
 function flush(){
   clearTimeout(_sv);_sv=0;if(typeof checkAch==='function')checkAch(true);
-  if(_idbHydrated||(S.cards&&S.cards.length>900)||(S.books&&S.books.length>80)||(S.lib&&S.lib.length>120)||(S.mind&&S.mind.journal&&S.mind.journal.length>25)||(S.sessions&&S.sessions.length>60)){
+  if(_idbHydrated||(S.cards&&S.cards.length>900)||(S.books&&S.books.length>80)||(S.lib&&S.lib.length>120)||(S.mind&&S.mind.journal&&S.mind.journal.length>25)||(S.sessions&&S.sessions.length>60)||(S.brain&&S.brain.neuralNet&&(S.brain.neuralNet.modelVer||0)>0)){
     persistHeavyToIdb();
   }
   const put=()=>localStorage.setItem(K,buildCompactLsPayload());

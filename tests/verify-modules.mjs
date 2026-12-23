@@ -86,4 +86,10 @@ if (!fs.existsSync(path.join(root, 'desktop/entitlements.mac.inherit.plist'))) {
   throw new Error('Missing desktop/entitlements.mac.inherit.plist');
 }
 
+// 6. Verify neural heavy buffers stay in IndexedDB (__sf_heavy), never localStorage
+const coreAi = fs.readFileSync(path.join(root, 'js/01a-core-ai.js'), 'utf8');
+if (!coreAi.includes('neuralHeavy') || !coreAi.includes('delete nn.replayBuffer') || !coreAi.includes('delete nn.anchorWeights')) {
+  throw new Error('js/01a-core-ai.js must store neuralHeavy in __sf_heavy and strip replay/anchor fields from compact localStorage');
+}
+
 console.log(`Module & Security Verification Passed: ${jsFiles.length} JS modules, ${requiredSymbols.length} contracts, CSP synced.`);

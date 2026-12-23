@@ -374,8 +374,9 @@
         bumpRev();
         if($('whyIn'))whyNote=$('whyIn').value.trim();
         if(whyNote)curCard.whyNote=whyNote;
-        rateCard(curCard,q,curConf,secSpent);save();
-        if(window.SFBus)SFBus.emit('card:reviewed',{q,sec:secSpent});
+        const rc=curCard;
+        rateCard(rc,q,curConf,secSpent);save();
+        if(window.SFBus)SFBus.emit('card:reviewed',{q,sec:secSpent,course:rc.course||rc.deck||'General',leech:!!rc.leech,angle:rc.genAngle||''});
         focusCardId=null;curCard=null;cardShown=false;cardFb='';cardAns='';curConf='';whyNote='';cardOptOpen=false;cardEditOpen=false;cardStartedTs=Date.now();
         render();
         return;
