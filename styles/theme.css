@@ -1069,3 +1069,7 @@ mark.sf-hl{background:rgba(250,204,21,.42);color:inherit;padding:1px 3px;border-
 @media(max-width:720px){.matrix-pair{grid-template-columns:minmax(0,1fr)}}
 .gpa-course-list{max-height:420px;overflow:auto;margin-top:8px}
 @media(max-width:640px){.home-top-grid{grid-template-columns:1fr}.home-literature{margin-top:12px}}
+.job-card{margin-top:8px;padding:8px 0;border-top:1px solid var(--bd)}
+.job-card.job-high{border-left:3px solid var(--warn-fg);padding-left:8px}
+.job-why{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.job-accounts summary{cursor:pointer;font-weight:600}

@@ -359,6 +359,7 @@ function renderFinance(v){
     <div class="grid-2">
       <div class="c">
         <h2>Budget &amp; Savings</h2>
+        <div class="m">Job urgency uses the current job and hourly pay saved here.</div>
         <div class="grid-2 sf-gap-8">
           <label class="m"><b>Cash Balance</b><input id="finCash" type="number" step="0.01" value="${esc(fin.cash||'')}"></label>
           <label class="m"><b>Monthly Budget</b><input id="finBud" type="number" step="1" value="${esc(fin.monthlyBudget||1500)}"></label>
@@ -366,6 +367,10 @@ function renderFinance(v){
           <label class="m"><b>Savings Saved</b><input id="finSavNow" type="number" step="1" value="${esc(fin.savingsSaved||'')}"></label>
         </div>
         <label class="m"><b>Savings Goal ($)</b><input id="finSavGoal" type="number" step="1" value="${esc(fin.savingsGoal||5000)}"></label>
+        <div class="grid-2 sf-gap-8">
+          <label class="m"><b>Current job</b><input id="finJob" value="${esc((S.briefing&&S.briefing.preferences&&S.briefing.preferences.currentJob)||'')}" placeholder="Used for job urgency"></label>
+          <label class="m"><b>Current pay ($/hour)</b><input id="finPay" value="${esc((S.briefing&&S.briefing.preferences&&S.briefing.preferences.currentPay)||'')}" placeholder="Optional"></label>
+        </div>
         <div class="m">Monthly Spending</div>
         <div class="prog-bar" style="margin:4px 0 8px"><div class="prog-fill" style="width:${bud?Math.min(100,Math.round((spent/bud)*100)):0}%"></div></div>
         <div class="m">Savings Progress (${savPct}%)</div>

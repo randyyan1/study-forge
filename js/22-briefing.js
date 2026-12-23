@@ -4,9 +4,10 @@
     const b=S.briefing=S.briefing||{};
     b.links=b.links||{};b.jobs=Array.isArray(b.jobs)?b.jobs:[];
     b.accounts=b.accounts&&typeof b.accounts==='object'?b.accounts:{};
-    b.query=b.query||'personal support worker';b.place=b.place||'Ottawa, ON';
+    b.query=b.query||'';b.place=b.place||'';
+    b.radiusKm=Math.max(10,Math.min(120,+b.radiusKm||40));
     b.preferences=b.preferences||{};
-    ['skills','schedule','minPay','remote','resume','resumeDraft'].forEach(k=>{b.preferences[k]=b.preferences[k]||''});
+    ['skills','schedule','minPay','remote','resume','resumeDraft','currentJob','currentPay'].forEach(k=>{b.preferences[k]=b.preferences[k]||''});
     b.results=Array.isArray(b.results)?b.results:[];
     b.resumeHistory=Array.isArray(b.resumeHistory)?b.resumeHistory:[];
     return b;
@@ -14,13 +15,113 @@
   const SITES={linkedin:'LinkedIn',indeed:'Indeed',instagram:'Instagram'};
   const LOGIN={linkedin:'https://www.linkedin.com/login',indeed:'https://secure.indeed.com/auth',instagram:'https://www.instagram.com/accounts/login/'};
   const CRIT=[['fit','Fit',3],['schedule','Works with school',3],['pay','Pay',2],['commute','Commute',1]];
-  const EMPLOYERS=[
-    {org:'Hôpital Montfort',location:'Ottawa, ON',need:['nursing','french','hospital'],why:'Montfort hires bilingual hospital staff. A nursing or care resume with French is a strong fit.'},
-    {org:'The Ottawa Hospital',location:'Ottawa, ON',need:['nursing','hospital'],why:'TOH is a major Ottawa hospital employer for nursing, clinical support, and patient care.'},
-    {org:'CHEO',location:'Ottawa, ON',need:['nursing','hospital'],why:'CHEO fits a care resume aimed at hospital or pediatric support roles.'},
-    {org:'Bruyère Health',location:'Ottawa, ON',need:['nursing','care'],why:'Bruyère fits continuing care, rehab, and support-work experience.'},
-    {org:'Perley Health',location:'Ottawa, ON',need:['care','psw'],why:'Perley fits personal support and long-term care experience.'}
-  ];
+  const kmBetween=(a,b,c,d)=>{
+    const toR=x=>x*Math.PI/180,R=6371;
+    const dLat=toR(c-a),dLon=toR(d-b);
+    const s=Math.sin(dLat/2)**2+Math.cos(toR(a))*Math.cos(toR(c))*Math.sin(dLon/2)**2;
+    return 2*R*Math.asin(Math.min(1,Math.sqrt(s)));
+  };
+  const jsonp=(url,cbName='cb')=>new Promise((resolve,reject)=>{
+    if(typeof document==='undefined'){reject(new Error('no document'));return}
+    const name='sfjb_'+Math.random().toString(36).slice(2);
+    const s=document.createElement('script');
+    const timer=setTimeout(()=>{cleanup();reject(new Error('timeout'))},8000);
+    const cleanup=()=>{clearTimeout(timer);try{delete window[name]}catch(_){window[name]=undefined}if(s.parentNode)s.parentNode.removeChild(s)};
+    window[name]=data=>{cleanup();resolve(data)};
+    s.onerror=()=>{cleanup();reject(new Error('jsonp'))};
+    s.src=url+(url.includes('?')?'&':'?')+'json.wrf='+name;
+    document.head.appendChild(s);
+  });
+  const fetchText=async url=>{
+    const local=/^(localhost|127\.0\.0\.1)$/i.test(location.hostname)?[location.origin+'/job-proxy?url='+encodeURIComponent(url)]:[];
+    const tries=[url,...local,'https://api.allorigins.win/raw?url='+encodeURIComponent(url),'https://api.allorigins.win/get?url='+encodeURIComponent(url),'https://corsproxy.org/?'+encodeURIComponent(url)];
+    for(const href of tries){
+      try{
+        const r=await fetch(href,{credentials:'omit'});
+        if(!r.ok)continue;
+        let t=await r.text();
+        if(t&&t.trim().startsWith('{')&&/"contents"\s*:/.test(t.slice(0,80))){
+          try{const wrapped=JSON.parse(t); if(wrapped&&wrapped.contents)t=String(wrapped.contents)}catch(_){}
+        }
+        if(t&&t.length>80&&!/error code:|Internal Server Error|Request Timeout|keyless_legacy|Oops/i.test(t.slice(0,180)))return t;
+      }catch(_){}
+    }
+    return '';
+  };
+  const PROV={ontario:'ON',quebec:'QC','british columbia':'BC',alberta:'AB',manitoba:'MB',saskatchewan:'SK','nova scotia':'NS','new brunswick':'NB','newfoundland and labrador':'NL','prince edward island':'PE',yukon:'YT','northwest territories':'NT',nunavut:'NU'};
+  const provCode=raw=>{
+    const s=String(raw||'').trim();
+    if(/^[A-Z]{2}$/i.test(s))return s.toUpperCase();
+    return PROV[s.toLowerCase()]||s;
+  };
+  const parseJobSearchHtml=html=>{
+    const out=[],src=String(html||'');
+    const re=/<article id="article-(\d+)"[\s\S]*?<\/article>/gi;
+    let m;
+    while((m=re.exec(src))){
+      const block=m[0];
+      const plain=s=>String(s||'').replace(/<[^>]+>/g,' ').replace(/&amp;/g,'&').replace(/&nbsp;/g,' ').replace(/&#39;/g,"'").replace(/&quot;/g,'"').replace(/\s+/g,' ').trim();
+      const title=plain((block.match(/class="noctitle">([\s\S]*?)<\/span>/i)||[])[1]||'');
+      const org=plain((block.match(/<li class="business">([\s\S]*?)<\/li>/i)||[])[1]||'');
+      const loc=((block.match(/<li class="location">([\s\S]*?)<\/li>/i)||[])[1]||'').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim().replace(/^Location\s*/i,'').trim();
+      const sal=((block.match(/<li class="salary">([\s\S]*?)<\/li>/i)||[])[1]||'').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').replace(/^Salary\s*/i,'').trim();
+      const path=((block.match(/href="(\/jobsearch\/jobposting\/\d+)/i)||[])[1]||'');
+      if(!title||!path)continue;
+      out.push({title,org,location:loc,pay:sal,url:'https://www.jobbank.gc.ca'+path,source:'radius'});
+    }
+    return out;
+  };
+  const deriveJobQuery=()=>{
+    const b=data(),sig=resumeSignals(profileText());
+    if(b.query)return b.query;
+    if(sig.nursing)return 'nurse';
+    if(sig.psw)return 'personal support worker';
+    if(sig.care||sig.hospital)return 'care aide';
+    const ctx=collectJobContext();
+    const course=((ctx.courses||[])[0]||ctx.program||'').split(/\s+/).slice(0,3).join(' ');
+    if(course)return course;
+    const bg=String((S.me&&S.me.bg)||'').trim().split(/\s+/).slice(0,4).join(' ');
+    if(bg)return bg;
+    const book=String(((S.books||[])[0]||{}).title||((S.lib||[])[0]||{}).course||'').trim().split(/\s+/).slice(0,3).join(' ');
+    return book||'jobs';
+  };
+  const currentPayHour=()=>{
+    const p=data().preferences;
+    const raw=p.currentPay||(S.clarify&&S.clarify.pay)||'';
+    const typed=parseFloat(String(raw).replace(/[^0-9.]/g,''));
+    if(Number.isFinite(typed)&&typed>0)return typed>200?Math.round((typed/2080)*100)/100:typed;
+    return 0;
+  };
+  const jobFitsProfile=job=>{
+    const text=profileText().toLowerCase();
+    if(text.replace(/\s+/g,'').length<8)return true;
+    const hay=String((job&&job.title)||'')+' '+String((job&&job.org)||'');
+    const sig=resumeSignals(text);
+    if(sig.nursing&&/nurs|infirm|clinical|patient|hospital|care/i.test(hay))return true;
+    if(sig.psw&&/support|psw|aide|care|resident/i.test(hay))return true;
+    if((sig.care||sig.hospital)&&/care|aide|hospital|clinic|health|patient/i.test(hay))return true;
+    const tokens=text.replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(w=>w.length>4).slice(0,24);
+    return tokens.some(w=>hay.toLowerCase().includes(w));
+  };
+  const keepStrongJobs=items=>{
+    const list=(items||[]).filter(j=>j&&j.title);
+    const paid=list.filter(j=>{const p=hourlyPay(j);return p!=null&&p>PAY_FLOOR});
+    const fit=paid.filter(jobFitsProfile);
+    if(fit.length)return fit;
+    if(paid.length)return paid;
+    const best=list.slice().sort((a,c)=>(hourlyPay(c)||0)-(hourlyPay(a)||0))[0];
+    return best?[best]:[];
+  };
+  const urgencyForJob=job=>{
+    const pay=hourlyPay(job);
+    const cur=currentPayHour();
+    const jobless=!String(data().preferences.currentJob||'').trim();
+    if(jobless||!cur)return {level:'high',label:'Apply now',why:'No current pay is on file, so a fitting opening should be acted on quickly.'};
+    if(pay&&pay>=cur*1.12)return {level:'high',label:'Apply now',why:`Listed pay is above your current about $${cur}/hour.`};
+    if(pay&&pay>=cur*0.95)return {level:'medium',label:'Apply this week',why:`Pay is close to your current about $${cur}/hour.`};
+    if(pay&&pay<cur)return {level:'low',label:'Review soon',why:`Pay is below your current about $${cur}/hour, but the role still fits your area.`};
+    return {level:'medium',label:'Apply this week',why:'Pay is not listed. Fit and distance still make this worth a look.'};
+  };
   const safe=u=>/^https:\/\//i.test(u||'')?u:'';
   const link=(u,label)=>`<a class="b sm" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`;
   const collectJobContext=()=>{
@@ -48,7 +149,10 @@
       gpa:latest&&latest.gpa!=null?latest.gpa:null,
       program:latest?(latest.programName||latest.programCode||''):'',
       query:b.query||'',
-      place:b.place||''
+      place:b.place||'',
+      radiusKm:b.radiusKm||40,
+      currentJob:p.currentJob||'',
+      currentPay:currentPayHour()
     };
   };
   const profileText=()=>{
@@ -80,22 +184,13 @@
     const need=job.need||[];
     const hits=need.filter(k=>sig[k]).length;
     const fit=need.length?hits/need.length:0.4;
-    const local=sig.ottawa||/ottawa/i.test(job.location||ctx.place||'')?1:0.4;
+    const local=job.distanceKm!=null?Math.max(0.25,1-(job.distanceKm/Math.max(20,data().radiusKm||40))):(/remote/i.test(job.location||'')?0.45:0.7);
     const courseFit=ctx.courses.some(c=>/nurs|infirm|clinical|patho|anatomy|pharma/i.test(c))?8:0;
     const gpaFit=ctx.gpa!=null&&ctx.gpa>=3?4:0;
     const nn=window.SFNeuralNet&&SFNeuralNet.getSummary?Math.round((SFNeuralNet.getSummary().expectedRecall||0.7)*8):4;
     return Math.max(1,Math.min(100,Math.round(fit*62+local*18+nn+matrixBoost()+courseFit+gpaFit)));
   };
-  const localOpportunities=()=>{
-    const sig=resumeSignals(profileText());
-    if(!sig.nursing&&!sig.psw&&!sig.care&&!sig.hospital)return [];
-    return EMPLOYERS.map(job=>Object.assign({},job,{
-      id:'local_'+job.org.replace(/\W+/g,'').toLowerCase(),
-      title:sig.nursing?'Nursing or clinical support':'Care or support role',
-      score:scoreOpportunity(job),
-      url:''
-    })).filter(job=>job.score>=55).sort((a,b)=>b.score-a.score);
-  };
+  const localOpportunities=()=>dailyJobs().map(job=>Object.assign({},job,{score:scoreOpportunity(job)})).sort((a,b)=>b.score-a.score);
   const score=j=>{
     if(j&&j.need)return scoreOpportunity(j);
     const p=data().preferences, weights={fit:4,schedule:3,pay:2,commute:1};
@@ -110,7 +205,8 @@
   const PAY_FLOOR=26;
   const hourlyPay=job=>{
     const raw=job&& (job.payHour!=null?job.payHour:job.pay);
-    const n=parseFloat(String(raw==null?'':raw).replace(/[^0-9.]/g,''));
+    const nums=[...String(raw==null?'':raw).replace(/,/g,'').matchAll(/(\d+(?:\.\d+)?)/g)].map(m=>+m[1]).filter(n=>n>0);
+    const n=nums.length?Math.max(...nums):NaN;
     if(!Number.isFinite(n)||n<=0)return null;
     if(/year|annual|yr/i.test(String(job.payUnit||job.pay||''))||n>200)return Math.round((n/2080)*100)/100;
     return n;
@@ -120,39 +216,154 @@
     const b=data();
     const day=todayKey();
     if(!b.daily||b.daily.d!==day)return [];
-    return (b.daily.items||[]).filter(j=>hourlyPay(j)>PAY_FLOOR).sort((a,c)=>scoreOpportunity(c)-scoreOpportunity(a));
+    const items=keepStrongJobs(b.daily.items||[]).slice().sort((a,c)=>scoreOpportunity(c)-scoreOpportunity(a));
+    return items;
+  };
+  const detectArea=async()=>{
+    const b=data();
+    if(b.lat&&b.lon&&b.place)return {place:b.place,lat:+b.lat,lon:+b.lon,country:b.country||''};
+    const fromGeo=()=>new Promise(resolve=>{
+      if(!navigator.geolocation){resolve(null);return}
+      navigator.geolocation.getCurrentPosition(pos=>resolve({lat:pos.coords.latitude,lon:pos.coords.longitude}),()=>resolve(null),{timeout:6000,maximumAge:600000});
+    });
+    let lat=null,lon=null,place='',country='';
+    const geo=await fromGeo();
+    if(geo){lat=geo.lat;lon=geo.lon}
+    if(lat==null){
+      try{
+        const geo=await fetch('https://get.geojs.io/v1/ip/geo.json').then(r=>r.json());
+        if(geo&&geo.latitude){lat=+geo.latitude;lon=+geo.longitude;place=[geo.city,provCode(geo.region)].filter(Boolean).join(', ');country=geo.country_code||''}
+      }catch(_){}
+    }
+    if(lat==null){
+      try{
+        const ip=await fetch('https://ipwho.is/').then(r=>r.json());
+        if(ip&&ip.success!==false){lat=+ip.latitude;lon=+ip.longitude;place=[ip.city,ip.region_code||provCode(ip.region)].filter(Boolean).join(', ');country=ip.country_code||''}
+      }catch(_){}
+    }
+    if(lat!=null&&lon!=null&&!place){
+      try{
+        const rev=await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json`,{headers:{Accept:'application/json'}}).then(r=>r.json());
+        const a=rev&&rev.address||{};
+        place=[a.city||a.town||a.village||a.municipality,a.state].filter(Boolean).join(', ');
+        country=(a.country_code||'').toUpperCase();
+      }catch(_){}
+    }
+    if(!place)place=b.place||'your area';
+    b.lat=lat;b.lon=lon;b.place=place;b.country=country||b.country||'';
+    return {place,lat,lon,country:b.country};
+  };
+  const cityPts={};
+  const lookupCity=async place=>{
+    const q=String(place||'').split(',')[0].trim();
+    if(!q)return null;
+    try{
+      const raw=await fetchText('https://www.jobbank.gc.ca/core/ta-cityprovsuggest_en/select?wt=json&rows=5&q='+encodeURIComponent(q));
+      const data=JSON.parse(raw);
+      return data&&data.response&&data.response.docs&&data.response.docs[0]||null;
+    }catch(_){return null}
+  };
+  const filterByRadius=async(items,lat,lon,km,homePlace)=>{
+    if(lat==null||lon==null)return items;
+    const home=String(homePlace||'').split(',')[0].trim().toLowerCase();
+    const out=[];
+    for(const job of items){
+      const city=String(job.location||'').replace(/\s*\([A-Z]{2}\)\s*/i,'').split(',')[0].trim();
+      if(!city){if(home&&String(job.location||'').toLowerCase().includes(home))out.push(job);continue}
+      const key=city.toLowerCase();
+      if(!cityPts[key]){
+        const doc=await lookupCity(city);
+        cityPts[key]=doc&&doc.latitude?{lat:+doc.latitude,lon:+doc.longitude}:null;
+      }
+      const pt=cityPts[key];
+      if(!pt){if(key===home)out.push(job);continue}
+      const distanceKm=Math.round(kmBetween(+lat,+lon,pt.lat,pt.lon));
+      if(distanceKm<=km)out.push(Object.assign({},job,{lat:pt.lat,lon:pt.lon,distanceKm}));
+    }
+    return out;
+  };
+  const rankFound=items=>{
+    const b=data();
+    return items.filter(j=>j&&j.title&&safe(j.url)).map((j,i)=>{
+      const payHour=hourlyPay(j);
+      const urg=urgencyForJob(Object.assign({},j,{payHour}));
+      let distanceKm=null;
+      if(b.lat&&j.lat&&j.lon)distanceKm=Math.round(kmBetween(+b.lat,+b.lon,+j.lat,+j.lon));
+      return {id:j.id||('opp_'+todayKey()+'_'+i),title:String(j.title),org:String(j.org||''),location:String(j.location||b.place||''),url:String(j.url),payHour,pay:j.pay||'',reason:j.reason||urg.why,urgency:urg.level,urgencyLabel:urg.label,distanceKm,need:[]};
+    }).sort((a,c)=>scoreOpportunity(c)-scoreOpportunity(a));
   };
   let seekBusy=false;
-  const seekDailyJobs=async()=>{
+  const seekDailyJobs=async(force)=>{
     const b=data(),day=todayKey();
     if(seekBusy)return;
-    if(b.daily&&b.daily.d===day&&(b.daily.items||[]).length>=5)return;
-    if(typeof hasAI!=='function'||!hasAI()||!window.SFResearch)return;
+    const stale=(b.daily&&b.daily.items||[]).some(j=>/remotive\.com/i.test(j&&j.url||''));
+    const cachedStrong=keepStrongJobs(b.daily&&b.daily.items||[]);
+    const unscoped=b.daily&&b.daily.v!==2;
+    if(!force&&!stale&&!unscoped&&b.daily&&b.daily.d===day&&cachedStrong.length>=1&&cachedStrong.length===(b.daily.items||[]).length)return;
     seekBusy=true;
     try{
-      const ctx=collectJobContext();
-      const r=await SFResearch.search(`Find at least 5 current job openings in ${ctx.place||'Ottawa, ON'} that pay more than ${PAY_FLOOR} dollars per hour. Use the candidate profile and app context. Prefer hospital and care roles such as Montfort or The Ottawa Hospital only when the profile supports that fit. Each item needs a direct posting URL, employer, title, location, hourly pay as a number, and a one-sentence reason. Drop any job that does not clearly pay more than ${PAY_FLOOR}/hour. Return ONLY JSON array [{"title":"","org":"","location":"","url":"https://","payHour":0,"reason":""}]. Profile and app context: ${JSON.stringify(ctx).slice(0,3500)}`,{topic:'jobs',json:true,search:true,maxOut:1800});
-      let a=Array.isArray(r.data)?r.data:[];
-      if(!a.length&&r.text){const m=r.text.match(/\[[\s\S]*\]/);if(m)a=JSON.parse(m[0])}
-      const items=a.filter(x=>x&&x.title&&/^https:\/\//i.test(x.url||'')&&hourlyPay(x)>PAY_FLOOR).map((x,i)=>({id:'opp_'+day+'_'+i,title:String(x.title),org:String(x.org||''),location:String(x.location||ctx.place||''),url:String(x.url),payHour:hourlyPay(x),reason:String(x.reason||''),need:[]}));
-      b.daily={d:day,items,at:Date.now()};
-      if(window.SFNeuralNet&&SFNeuralNet.trainStep)SFNeuralNet.trainStep('plan',items.length>=5?0.95:0.4,undefined,{source:'job-seek',recallY:items.length>=5?0.85:0.3});
+      const area=await detectArea();
+      const query=deriveJobQuery();
+      let found=[];
+      let searchedKm=b.radiusKm;
+      const city=await lookupCity(area.place);
+      if(city&&city.city_id){
+        b.cityId=city.city_id;
+        if(city.latitude&&city.longitude){b.lat=+city.latitude;b.lon=+city.longitude}
+        const radii=[b.radiusKm,Math.min(120,b.radiusKm*2),120];
+        for(const km of radii){
+          const html=await fetchText(`https://www.jobbank.gc.ca/jobsearch/jobsearch?searchstring=${encodeURIComponent(query)}&locationstring=${encodeURIComponent(area.place)}&mid=${encodeURIComponent(city.city_id)}&d=${km}&sort=D`);
+          found=parseJobSearchHtml(html);
+          const prov=((area.place||'').match(/\b(ON|QC|BC|AB|MB|SK|NS|NB|NL|PE|YT|NT|NU)\b/i)||[])[1];
+          if(prov)found=found.filter(j=>!/\b(ON|QC|BC|AB|MB|SK|NS|NB|NL|PE|YT|NT|NU)\b/i.test(j.location||'')||new RegExp('\\b'+prov+'\\b','i').test(j.location||''));
+          found=await filterByRadius(found,b.lat,b.lon,km,area.place);
+          found=keepStrongJobs(found);
+          if(found.length){searchedKm=km;break}
+        }
+        if(!found.length){
+          const html=await fetchText(`https://www.jobbank.gc.ca/jobsearch/jobsearch?locationstring=${encodeURIComponent(area.place)}&mid=${encodeURIComponent(city.city_id)}&d=${Math.min(120,b.radiusKm*2)}&sort=D`);
+          found=keepStrongJobs(await filterByRadius(parseJobSearchHtml(html),b.lat,b.lon,Math.min(120,b.radiusKm*2),area.place));
+        }
+      }
+      if(!found.length&&typeof hasAI==='function'&&hasAI()&&window.SFResearch){
+        const ctx=collectJobContext();
+        const r=await SFResearch.search(`Find current job openings within ${b.radiusKm} km of ${area.place||'the user area'}. Use the candidate profile. Each item needs a direct posting URL, employer, title, location, and hourly pay as a number when listed. Return ONLY JSON array [{"title":"","org":"","location":"","url":"https://","payHour":0,"reason":""}]. Profile: ${JSON.stringify(ctx).slice(0,2800)}`,{topic:'jobs',json:true,search:true,maxOut:1600});
+        let a=Array.isArray(r.data)?r.data:[];
+        if(!a.length&&r.text){const m=r.text.match(/\[[\s\S]*\]/);if(m)a=JSON.parse(m[0])}
+        found=a.filter(x=>x&&x.title&&/^https:\/\//i.test(x.url||''));
+      }
+      let items=rankFound(found);
+      if(!items.length&&b.daily&&b.daily.items&&b.daily.items.length&&!b.daily.items.some(j=>/remotive\.com/i.test(j&&j.url||'')))items=keepStrongJobs(b.daily.items);
+      b.daily={d:day,items,at:Date.now(),place:area.place,query,v:2,radiusKm:searchedKm};
+      if(window.SFNeuralNet&&SFNeuralNet.trainStep)SFNeuralNet.trainStep('plan',items.length?0.9:0.35,undefined,{source:'job-seek',recallY:items.length?0.8:0.25});
       save();
       if(typeof renderBg==='function')renderBg();
     }catch(_){}
     seekBusy=false;
   };
-  window.SFJobs={resumeSignals,localOpportunities,scoreOpportunity,profileText,collectJobContext,hourlyPay,PAY_FLOOR};
+  window.SFJobs={resumeSignals,localOpportunities,scoreOpportunity,profileText,collectJobContext,hourlyPay,PAY_FLOOR,parseJobSearchHtml,kmBetween,urgencyForJob,deriveJobQuery,currentPayHour,keepStrongJobs,seekDailyJobs};
   window.briefingHomeHTML=()=>{
-    const jobs=dailyJobs(),live=connected();
-    if((!data().daily||data().daily.d!==todayKey())&&!seekBusy)setTimeout(seekDailyJobs,30);
+    const b=data(),jobs=dailyJobs(),min=!!b.minimized;
+    if((!b.daily||b.daily.d!==todayKey()||!(b.daily.items||[]).length)&&!seekBusy)setTimeout(()=>seekDailyJobs(false),30);
+    const area=b.place||'Finding your area…';
+    if(min){
+      const top=jobs[0];
+      return `<section class="c sq-card home-briefing job-min">
+        <div class="pillbar"><h2>Jobs</h2><button class="b sm" data-a="briefmin">Show</button></div>
+        <div class="m">${esc(area)} · ${(b.daily&&b.daily.radiusKm)||b.radiusKm} km${top?` · ${esc(top.title)} · ${esc(top.urgencyLabel||'Apply')}`:seekBusy?' · Looking…':''}</div>
+      </section>`;
+    }
     return `<section class="c sq-card home-briefing">
-      <div class="pillbar"><h2>Briefing</h2><span class="badge info">Today</span></div>
-      <div class="home-briefing-block"><b>Opportunities</b>
-        <div class="m">Found for you. Only roles paying more than $${PAY_FLOOR}/hour. Ranked by the decision matrix.</div>
-        ${jobs.length?jobs.map(j=>`<div class="m" style="margin-top:8px"><b>${esc(j.title)}</b> · ${esc(j.org)}<div>${esc(j.location)} · $${j.payHour}/hour · matrix ${scoreOpportunity(j)}/100</div><div>${esc(j.reason||'')}</div>${safe(j.url)?link(j.url,'Open posting'):''}</div>`).join(''):`<div class="m" style="margin-top:8px">${seekBusy|| (typeof hasAI==='function'&&hasAI())?'Looking for today’s openings…':'Connect AI in settings so the app can research today’s openings.'}</div>`}
+      <div class="pillbar"><h2>Jobs near you</h2><div class="sf-actions-tight"><span class="badge info">${esc(area)}</span><button class="b sm" data-a="briefloc">Use my area</button><button class="b sm" data-a="briefmin">Minimize</button></div></div>
+      <div class="m">${(b.daily&&b.daily.radiusKm)||b.radiusKm} km radius. No account needed. Ranked for your background, current job, and pay.</div>
+      <div class="home-briefing-block">
+        ${jobs.length?jobs.slice(0,4).map(j=>{
+          const urg=j.urgencyLabel||urgencyForJob(j).label;
+          const pay=j.payHour?`$${Number(j.payHour).toFixed(2).replace(/\.00$/,'')}/hour`:(j.pay||'Pay not listed');
+          const dist=j.distanceKm!=null?` · ${j.distanceKm} km`:'';
+          return `<div class="job-card job-${esc(j.urgency||'medium')}"><div class="pillbar"><b>${esc(j.title)}</b><span class="badge ${j.urgency==='high'?'warn':'info'}">${esc(urg)}</span></div><div class="m">${esc(j.org)} · ${esc(j.location)}${dist} · ${esc(pay)}</div><div class="m job-why">${esc(j.reason||'')}</div>${safe(j.url)?link(j.url,'Open posting'):''}</div>`;
+        }).join(''):`<div class="m" style="margin-top:8px">${seekBusy?'Looking for openings in your radius…':'No posting loaded yet. Tap Use my area to search again.'}</div>`}
       </div>
-      <div class="m" style="margin-top:8px">${live.length?live.map(k=>SITES[k]+' connected').join(' · '):'No job accounts connected'}</div>
     </section>`;
   };
 
@@ -168,39 +379,44 @@
   const oauthCfg=()=>{try{return JSON.parse(localStorage.getItem('sf-oauth')||'{}')}catch(_){return {}}};
   const redirectUri=()=>new URL('oauth-callback.html',location.href).href;
   window.jobSettingsHTML=()=>{
-    const b=data(),p=b.preferences,cfg=oauthCfg();
-    return `<h2>Job Search</h2>
-    <div class="c"><b>Connected services</b>
-      <div class="m">Developer sign-in opens a small window. This page stays here. Add each provider’s client ID and secret once. Instagram uses the Meta app ID.</div>
-      ${Object.keys(SITES).map(k=>{const acc=b.accounts[k]||{},c=cfg[k]||{};return `<div class="row"><div class="row-body"><b>${SITES[k]}</b><div class="m">${acc.connected?('Connected'+(acc.name?' as '+esc(acc.name):'')):'Not connected'}</div></div>
-        ${acc.connected?`<button class="b sm" data-a="briefdisconnect" data-site="${k}">Disconnect</button>`:`<button class="b sm pri" data-a="briefconnect" data-site="${k}">Sign in</button>`}</div>
-        <label class="m">${SITES[k]} client ID<input id="oa_id_${k}" value="${esc(c.id||'')}" autocomplete="off"></label>
-        <label class="m">${SITES[k]} client secret<input id="oa_sec_${k}" type="password" value="${esc(c.secret||'')}" autocomplete="off"></label>`;}).join('')}
-      <button class="b sm" data-a="briefoauthsave">Save developer login</button>
+    const b=data(),p=b.preferences;
+    return `<h2>Jobs</h2>
+    <div class="c job-settings">
+      <div class="pillbar"><b>Your area</b><button class="b sm" data-a="briefloc">Detect area</button></div>
+      <div class="grid-2 sf-gap-8">
+        <label class="m">Area<input id="bp" value="${esc(b.place)}" placeholder="City, province"></label>
+        <label class="m">Radius (km)<input id="brad" type="number" min="10" max="120" value="${esc(b.radiusKm)}"></label>
+        <label class="m">Current job<input id="bjob" value="${esc(p.currentJob)}" placeholder="Optional"></label>
+        <label class="m">Current pay ($/hour)<input id="bpay" value="${esc(p.currentPay)}" placeholder="Optional"></label>
+      </div>
+      <label class="m">Role hint<input id="bq" value="${esc(b.query)}" placeholder="Leave blank to use your resume and courses"></label>
+      <button class="b sm pri" data-a="briefsettings">Save</button>
     </div>
     <div class="c"><b>Resume</b>
       <label class="m">Upload resume (.txt or .md)<input type="file" id="bresume" accept=".txt,.md,text/plain"></label>
       <div class="m">${p.resume?`Resume is updated in the background (${p.resume.length.toLocaleString()} characters).`:'No resume uploaded yet.'}</div>
     </div>
-    <div class="c"><b>Search defaults</b>
-      <label class="m">Role<input id="bq" value="${esc(b.query)}"></label>
-      <label class="m">Location<input id="bp" value="${esc(b.place)}"></label>
-      <button class="b sm pri" data-a="briefsettings">Save</button>
-    </div>`;
+    <details class="c job-accounts"><summary>Account sign-in</summary>
+      <div class="m">Job previews do not need an account. Sign in only if you want a profile connected.</div>
+      ${['instagram'].map(k=>{const acc=b.accounts[k]||{};return `<div class="row"><div class="row-body"><b>${SITES[k]}</b><div class="m">${acc.connected?('Connected'+(acc.name?' as '+esc(acc.name):'')):'Not connected'}</div></div>
+        ${acc.connected?`<button class="b sm" data-a="briefdisconnect" data-site="${k}">Disconnect</button>`:`<button class="b sm pri" data-a="briefconnect" data-site="${k}">Sign in</button>`}</div>`}).join('')}
+    </details>`;
   };
 
   const proposeResume=text=>{
     const sig=resumeSignals(text);
     const lines=String(text||'').split(/\n/).map(l=>l.replace(/^\s*(responsible for|duties included)\s+/i,'').replace(/\s+/g,' ').trim()).filter(Boolean);
     const head=[];
-    if(sig.nursing||sig.psw||sig.care)head.push('Target roles: hospital and care positions in Ottawa, including Montfort and The Ottawa Hospital when the resume supports that fit.');
+    if(sig.nursing||sig.psw||sig.care)head.push('Target roles: care and clinical positions within commuting distance of the saved home area.');
     if(sig.french)head.push('Languages: French and English, if the current resume already shows both.');
     return head.concat(lines).join('\n').slice(0,20000);
   };
 
   const done=()=>{save();render()};
   Object.assign(ACTIONS,{
-    briefsettings:()=>{const b=data();b.query=val('bq').trim()||b.query;b.place=val('bp').trim()||b.place;done()},
+    briefsettings:()=>{const b=data(),p=b.preferences;b.query=($('bq')&&val('bq').trim())||'';b.place=($('bp')&&val('bp').trim())||b.place;b.radiusKm=Math.max(10,Math.min(120,+(($('brad')&&val('brad'))||b.radiusKm)||40));p.currentJob=($('bjob')&&val('bjob').trim())||'';p.currentPay=($('bpay')&&val('bpay').trim())||'';b.daily=null;done();seekDailyJobs(true)},
+    briefmin:()=>{const b=data();b.minimized=!b.minimized;done()},
+    briefloc:async()=>{const b=data();b.lat=null;b.lon=null;b.place='';await seekDailyJobs(true);done()},
     briefsearch:()=>{const b=data();b.query=val('bq').trim();b.place=val('bp').trim();done()},
     briefsettingsgo:()=>{settingsTab='jobs';setRoute('settings','')},
     briefoauthsave:()=>{
@@ -213,25 +429,25 @@
     briefconnect:t=>{
       const site=t.dataset.site;if(!SITES[site])return;
       const c=oauthCfg()[site]||{};
-      if(!c.id){toast('Save the '+SITES[site]+' developer client ID first');return}
       const state=site+'.'+Math.random().toString(36).slice(2);
       sessionStorage.setItem('sf-oauth-state',state);
       const redir=encodeURIComponent(redirectUri());
-      const auth=site==='linkedin'
+      const auth=c.id?(site==='linkedin'
         ?`https://www.linkedin.com/oauth/v2/authorization?response_type=code&client_id=${encodeURIComponent(c.id)}&redirect_uri=${redir}&state=${encodeURIComponent(state)}&scope=${encodeURIComponent('openid profile email')}`
         :site==='instagram'
         ?`https://www.facebook.com/v19.0/dialog/oauth?client_id=${encodeURIComponent(c.id)}&redirect_uri=${redir}&state=${encodeURIComponent(state)}&scope=${encodeURIComponent('public_profile')}&response_type=code`
-        :`https://secure.indeed.com/oauth/v2/authorize?client_id=${encodeURIComponent(c.id)}&redirect_uri=${redir}&response_type=code&state=${encodeURIComponent(state)}`;
+        :`https://secure.indeed.com/oauth/v2/authorize?client_id=${encodeURIComponent(c.id)}&redirect_uri=${redir}&response_type=code&state=${encodeURIComponent(state)}`):LOGIN[site];
       window.open(auth,'sf-signin-'+site,'popup=yes,width=520,height=740');
+      if(!c.id&&typeof toast==='function')toast('Sign-in opened. Job previews do not need an account.');
     },
     briefdisconnect:t=>{const site=t.dataset.site,b=data();if(b.accounts[site])b.accounts[site]={connected:false};done()},
     briefdeep:async()=>{
       const b=data(),p=b.preferences;b.query=($('bq')&&val('bq').trim())||b.query;b.place=($('bp')&&val('bp').trim())||b.place;
-      const fits=localOpportunities().slice(0,4).map(j=>`${j.org} (${j.score}/100): ${j.why}`).join('\n');
+      const fits=localOpportunities().slice(0,4).map(j=>`${j.org} (${j.score}/100): ${j.reason||j.title}`).join('\n');
       const resume=profileText().slice(0,8000);
       const appCtx=JSON.stringify(collectJobContext()).slice(0,2500);
       try{
-        const r=await SFResearch.search(`Find up to 8 current job opportunities in ${b.place} for ${b.query}. Use this candidate profile and prefer employers where the resume shows a realistic chance of success, including Ottawa hospitals such as Montfort and The Ottawa Hospital when the profile supports nursing, bilingual, or clinical care work.\nProfile:\n${resume||'none'}\nApp context:\n${appCtx}\nLocal matrix fits:\n${fits||'none'}\nReturn ONLY JSON array with title, org, location, url, reason, fit, schedule, pay, commute. Ratings are 1 to 5. Prefer verified current postings with direct URLs.`,{topic:'jobs',json:true,search:true,maxOut:1800});
+        const r=await SFResearch.search(`Find up to 8 current job opportunities within ${b.radiusKm||40} km of ${b.place||'the user area'} for ${b.query||deriveJobQuery()}. Use this candidate profile and prefer employers where the resume shows a realistic chance of success.\nProfile:\n${resume||'none'}\nApp context:\n${appCtx}\nLocal matrix fits:\n${fits||'none'}\nReturn ONLY JSON array with title, org, location, url, reason, fit, schedule, pay, commute. Ratings are 1 to 5. Prefer verified current postings with direct URLs.`,{topic:'jobs',json:true,search:true,maxOut:1800});
         let a=Array.isArray(r.data)?r.data:[];
         if(!a.length&&r.text){const m=r.text.match(/\[[\s\S]*\]/);if(m)a=JSON.parse(m[0])}
         b.results=a.filter(x=>x&&x.title).map((x,i)=>({id:'job_'+Date.now().toString(36)+'_'+i,title:String(x.title),org:String(x.org||''),location:String(x.location||b.place),url:safe(x.url),reason:String(x.reason||''),fit:+x.fit||3,schedule:+x.schedule||3,pay:+x.pay||3,commute:+x.commute||3}));

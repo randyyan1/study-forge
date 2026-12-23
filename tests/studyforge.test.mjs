@@ -494,7 +494,7 @@ test('startup network grows specialist nodes before real study data arrives', ()
   assert.ok(summary.totalNeurons > summary.layerSizes.reduce((a, n) => a + n, 0));
 });
 
-test('resume signals rank Montfort and The Ottawa Hospital for a bilingual Ottawa care profile', () => {
+test('job previews parse radius results and set apply urgency from current pay', () => {
   const state = { briefing: { preferences: { resume: 'Nursing student in Ottawa. Bilingual French and English. Hospital clinical placement and patient care.' }, accounts: {}, jobs: [], results: [] }, me: { bg: '' }, cards: [], studyUnits: [{ program: 'Nursing', course: 'Pathophysiology', year: 'Year 2', unit: 'Cardiac' }], plan: { courses: [], events: [{ title: 'Hospital placement' }], transcripts: [{ programName: 'Nursing', gpa: 3.4, courses: [{ name: 'Clinical placement' }] }] }, problems: { matrixPointers: [{ unit: 'Shock' }] } };
   const ctx = makeBrowserCtx({
     S: state,
@@ -511,10 +511,37 @@ test('resume signals rank Montfort and The Ottawa Hospital for a bilingual Ottaw
   assert.ok(ctxInfo.courses.includes('Pathophysiology'));
   assert.equal(ctxInfo.gpa, 3.4);
   assert.ok(ctxInfo.events.includes('Hospital placement'));
-  const fits = ctx.SFJobs.localOpportunities();
-  assert.ok(fits.some(j => /Montfort/.test(j.org)));
-  assert.ok(fits.some(j => /Ottawa Hospital/.test(j.org)));
-  assert.ok(fits[0].score >= fits[fits.length - 1].score);
+  const html = '<article id="article-1"><span class="noctitle"> staff nurse </span><li class="business">Guelph General</li><li class="location"><span class="wb-inv">Location</span> Guelph (ON)</li><li class="salary">Salary $36.00 hourly</li><a href="/jobsearch/jobposting/50983392">open</a></article>';
+  const parsed = ctx.SFJobs.parseJobSearchHtml(html);
+  assert.equal(parsed.length, 1);
+  assert.equal(parsed[0].org, 'Guelph General');
+  assert.match(parsed[0].url, /jobposting\/50983392/);
+  assert.ok(ctx.SFJobs.kmBetween(43.54, -80.25, 43.45, -80.49) < 40);
+  assert.equal(ctx.SFJobs.hourlyPay({ pay: 'Salary $26.00 to $32.00 hourly' }), 32);
+  assert.ok(ctx.SFJobs.hourlyPay({ pay: 'Salary $63,000.00 annually' }) > 26);
+  state.briefing.preferences.currentJob = '';
+  state.briefing.preferences.currentPay = '';
+  assert.equal(ctx.SFJobs.urgencyForJob({ payHour: 36 }).level, 'high');
+  state.briefing.preferences.currentJob = 'Clinic aide';
+  state.briefing.preferences.currentPay = '22';
+  assert.equal(ctx.SFJobs.urgencyForJob({ payHour: 36 }).level, 'high');
+  state.finance = { monthlyBudget: 1500 };
+  state.briefing.preferences.currentPay = '';
+  assert.equal(ctx.SFJobs.currentPayHour(), 0);
+  const kept = ctx.SFJobs.keepStrongJobs([
+    { title: 'staff nurse', org: 'Guelph General', pay: '$36.00 hourly', url: 'https://www.jobbank.gc.ca/jobsearch/jobposting/1' },
+    { title: 'customer service agent', org: 'Shop', pay: '$15.00 hourly', url: 'https://www.jobbank.gc.ca/jobsearch/jobposting/2' }
+  ]);
+  assert.equal(kept.length, 1);
+  assert.equal(kept[0].title, 'staff nurse');
+  const settings = ctx.window.jobSettingsHTML();
+  assert.doesNotMatch(settings, /client ID|Indeed|LinkedIn|Job Bank/i);
+  const home = fs.readFileSync(path.join(root, 'js/22-briefing.js'), 'utf8');
+  assert.doesNotMatch(home, /Connect AI in settings/);
+  assert.match(home, /seekDailyJobs/);
+  assert.doesNotMatch(home, /hasAI\(\)\|\|!window\.SFResearch\)return/);
+});
+
 });
 
 test('atlas pathophysiology covers every body system', () => {
