@@ -466,14 +466,39 @@ const ACTIONS={
   echoseen:t=>{const e=S.mind.echoes.find(x=>x.id==t.dataset.id);if(e){e.seen=true;save();render()}},
   savephotodrive:()=>{S.mind.drivePhotoUrl=val('drivePhotoUrl').trim();save();toast('Drive folder link saved');render()},
   photodel:async t=>{const id=t.dataset.id;S.mind.photos=(S.mind.photos||[]).filter(p=>p.id!=id);await tdel('photo_'+id);save();render()},
+  litopen:t=>{
+    const url=t.dataset.url||'';
+    if(!(window.isOpenLiteratureUrl&&isOpenLiteratureUrl(url))){toast('That literature link does not open the work itself');return}
+    window.open(url,'_blank','noopener');
+    S.mind.litOpens=(S.mind.litOpens||0)+1;
+    if(S.mind.litOpens%3===0){S.mind.litAsk={url,title:t.dataset.title||'this source'};}
+    save();render();
+  },
+  litrate:t=>{
+    const q=Math.max(1,Math.min(5,+t.dataset.q||0));
+    const ask=S.mind.litAsk||{};
+    S.mind.litAsk=null;
+    S.mind.litRatings=Array.isArray(S.mind.litRatings)?S.mind.litRatings:[];
+    S.mind.litRatings.push({at:Date.now(),q,title:ask.title||'',url:ask.url||''});
+    if(S.mind.litRatings.length>30)S.mind.litRatings=S.mind.litRatings.slice(-30);
+    if(window.SFNeuralNet&&SFNeuralNet.trainStep){
+      for(let n=1;n<=3;n++)SFNeuralNet.trainStep('read',q/5,undefined,{source:'literature-rating',recallY:q/5,rating:q,copy:n});
+    }
+    save();toast('Rating saved and repeated as training data');render();
+  },
   litsearch:async()=>{
     if(!window.SFResearch||!hasAI())return;
     render();
     try{
       const r=await SFResearch.researchPapers(S.me&&S.me.bg?S.me.bg:'Chemistry, Physics, Medicine, Nursing');
-      if(r&&Array.isArray(r.data)&&r.data.length){
-        S.mind.brec={d:today(),items:r.data.slice(0,6)};
-        save();toast(`Curated ${r.data.length} papers`);
+      const open=(r&&Array.isArray(r.data)?r.data:[]).filter(it=>it&&window.isOpenLiteratureUrl&&isOpenLiteratureUrl(it.url));
+      if(open.length){
+        S.mind.brec={d:today(),items:open.slice(0,6)};
+        save();toast(`Curated ${open.length} open sources`);
+        if(window.SFNeuralNet&&SFNeuralNet.trainStep)SFNeuralNet.trainStep('read',0.9,undefined,{source:'literature-open-url',recallY:0.85});
+      }else{
+        toast('Research kept only pages that open the work itself');
+        if(window.SFNeuralNet&&SFNeuralNet.trainStep)SFNeuralNet.trainStep('read',0.25,undefined,{source:'literature-bad-url',recallY:0.2});
       }
     }catch(e){toast(e.message||'Paper search failed')}
     render();

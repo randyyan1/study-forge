@@ -283,6 +283,7 @@ function renderTodayHomeView(v) {
       </div>
     </div>
 
+    ${S.mind&&S.mind.litAsk?`<section class="c sq-card" style="margin-bottom:14px"><div class="m">Was this literature page useful?</div><div class="sf-actions-tight" style="margin-top:6px">${[1,2,3,4,5].map(n=>`<button class="b sm" data-a="litrate" data-q="${n}">${n}</button>`).join('')}</div></section>`:''}
     <section class="c sq-card home-literature">
       <div class="pillbar" style="margin-bottom:10px">
         <h2>Literature &amp; Research Recommendations</h2>
@@ -291,14 +292,14 @@ function renderTodayHomeView(v) {
       <div class="grid-2">
         ${picks.slice(0, 2).map((it, i) => {
           const isBook = /^book$/i.test(it.type || '');
-          const safeUrl = it.url && /^https?:\/\//.test(it.url) ? it.url : '';
+          const safeUrl = window.isOpenLiteratureUrl && isOpenLiteratureUrl(it.url) ? it.url : '';
           return `<div class="sq-tile">
             <div class="m" style="font-size:11.5px;text-transform:uppercase;letter-spacing:.05em">${esc(it.field || it.source || it.type || 'Reading')}</div>
             <div style="font-weight:600;font-size:16px;margin:4px 0 2px">${esc(it.title)}</div>
             <div class="m">${esc(it.author || '')}</div>
             <p class="m" style="margin:6px 0 10px;line-height:1.5">${esc(it.why || '')}</p>
             <div class="sf-actions-tight">
-              ${safeUrl ? `<a class="b sm" href="${esc(safeUrl)}" target="_blank" rel="noopener noreferrer">Open ↗</a>` : ''}
+              ${safeUrl ? `<button class="b sm" data-a="litopen" data-url="${esc(safeUrl)}" data-title="${esc(it.title)}">Open ↗</button>` : ''}
               <button class="b sm pri" data-a="bradd" data-i="${i}" data-title="${esc(it.title)}" data-author="${esc(it.author||'')}" data-type="${esc(it.type||'')}" data-url="${esc(it.url||'')}" data-why="${esc(it.why||'')}">${isBook ? '+ Book Log' : '+ Notes'}</button>
             </div>
           </div>`;

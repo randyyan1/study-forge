@@ -1193,14 +1193,25 @@ window.SFBrain = (() => {
     });
   }
 
+  function isOpenLiteratureUrl(url) {
+    const u = String(url || '').trim();
+    if (!/^https:\/\//i.test(u)) return false;
+    if (/[?&](term|q|query|search)=/i.test(u)) return false;
+    if (/\/search\/?(\?|$)/i.test(u)) return false;
+    if (/pubmed\.ncbi\.nlm\.nih\.gov\/?(\?|$)/i.test(u)) return false;
+    if (/pmc\.ncbi\.nlm\.nih\.gov\/?(\?|$)/i.test(u)) return false;
+    return true;
+  }
+  window.isOpenLiteratureUrl = isOpenLiteratureUrl;
+
   function normalizeLitItems(arr) {
     if (!Array.isArray(arr)) return [];
-    return arr.filter(x => x && x.title).slice(0, 5).map(x => ({
+    return arr.filter(x => x && x.title && isOpenLiteratureUrl(x.url)).slice(0, 6).map(x => ({
       type: x.type || 'Book',
       title: String(x.title).trim(),
       author: String(x.author || '').trim(),
       source: String(x.source || x.type || 'Book').trim(),
-      url: (x.url && /^https?:\/\//.test(x.url)) ? x.url.trim() : '',
+      url: String(x.url).trim(),
       why: String(x.why || '').trim()
     }));
   }
@@ -1272,7 +1283,7 @@ Requirements:
 2. "aphorism": ONE real, verifiable quote fitting their current moment, with author and a 1-sentence grounded reflection note.
 3. "wotd": ONE useful uncommon English or French academic/clinical word relevant to their studies or reading.
 4. "targetWords": 5 pertinent academic or everyday precision words derived from their courses, weak areas, and journals, each with {"word":"","lang":"en|fr","def":"concise 1-sentence definition","why":"1-phrase link"}.
-5. "literature": 4 varied recommendations mixing formats: include at least ONE "Book" (never duplicate currentlyReading or finishedBooks), at least ONE "Poem" or "Short Story", and at least TWO "Research Paper" items curated across their interests (Chemistry, Physics, Engineering, Medicine, Nursing, Research) from trusted sources (PubMed, NIH/PMC, Mayo Clinic, Nature, NEJM, ACS, APS, NASA) with real URLs when available.
+5. "literature": 4 varied recommendations mixing formats: include at least ONE "Book", at least ONE "Poem" or "Short Story", and at least TWO "Research Paper" items. Each url MUST open the work itself: a full poem, book text, or article page. Never return a search-results URL, a ?term= query, or an empty url.
 6. "seedProblems": 2 original extrapolated practice problems matching their "matrixPointers" and "problemPractice" tracks (each: {"track":"math|chem|phys|eng|mcat|code","unit":"topic","lvl":2,"type":"mcq","prompt":"...","options":["...","...","...","..."],"ans":0,"hints":["..."],"sol":"..."}).
 
 Return ONLY valid JSON:
@@ -1661,13 +1672,13 @@ window.SFContentBank = (() => {
   ];
 
   const LITERATURE = [
-    { type: 'Research Paper', field: 'Medicine', title: 'Heart Failure Diagnosis & Guideline-Directed Management', author: 'Mayo Clinic / PubMed', source: 'PubMed', url: 'https://pubmed.ncbi.nlm.nih.gov/?term=heart+failure+guideline+directed+medical+therapy', why: 'Core pathophysiology linking cardiac output, renal compensation, and clinical signs.' },
-    { type: 'Research Paper', field: 'Chemistry', title: 'Acid-Base Homeostasis & Clinical Buffer Systems', author: 'NIH / StatPearls', source: 'NIH/PMC', url: 'https://pmc.ncbi.nlm.nih.gov/?term=acid+base+physiology+bicarbonate+buffer', why: 'Bridges general chemistry pKa/Henderson-Hasselbalch equations with ABG interpretation.' },
-    { type: 'Research Paper', field: 'Physics', title: 'Hemodynamics: Pressure, Flow, and Vascular Resistance', author: 'NIH / NCBI Bookshelf', source: 'NIH/PMC', url: 'https://pmc.ncbi.nlm.nih.gov/?term=hemodynamics+poiseuille+vascular+resistance', why: 'Connects fluid mechanics and Poiseuille’s law to blood pressure regulation.' },
-    { type: 'Research Paper', field: 'Nursing', title: 'Clinical Reasoning & Early Recognition of Deterioration', author: 'PubMed Nursing Research', source: 'PubMed', url: 'https://pubmed.ncbi.nlm.nih.gov/?term=nursing+clinical+judgment+early+warning+signs', why: 'Evidence-based bedside surveillance and OSCE prioritization framework.' },
-    { type: 'Research Paper', field: 'Research', title: 'Strengthening Learning via Spaced Retrieval Practice', author: 'NIH / Cognitive Science', source: 'NIH/PMC', url: 'https://pmc.ncbi.nlm.nih.gov/?term=spaced+retrieval+practice+medical+education', why: 'Empirical evidence behind spaced recall, elaborative interrogation, and interleaving.' },
-    { type: 'Book', field: 'Medicine', title: 'Being Mortal', author: 'Atul Gawande', source: 'Book', url: '', why: 'Grounded clinical perspective on dignity and patient-centered care.' },
-    { type: 'Poem', field: 'Reflection', title: 'Wild Geese', author: 'Mary Oliver', source: 'Poetry', url: '', why: 'Quiet reset for perspective and steadiness during demanding study weeks.' }
+    { type: 'Research Paper', field: 'Medicine', title: 'Heart Failure', author: 'NHLBI, NIH', source: 'NHLBI', url: 'https://www.nhlbi.nih.gov/health/heart-failure', why: 'Opens the heart-failure page itself: pump failure, congestion, and why organs lose perfusion.' },
+    { type: 'Research Paper', field: 'Chemistry', title: 'Your Digestive System and How It Works', author: 'NIDDK, NIH', source: 'NIDDK', url: 'https://www.niddk.nih.gov/health-information/digestive-diseases/digestive-system-how-it-works', why: 'Opens the digestion page: acids, enzymes, and how nutrients are broken down and absorbed.' },
+    { type: 'Research Paper', field: 'Physics', title: 'High Blood Pressure', author: 'NHLBI, NIH', source: 'NHLBI', url: 'https://www.nhlbi.nih.gov/health/high-blood-pressure', why: 'Opens the blood-pressure page, where pressure, flow, and vessel resistance are explained.' },
+    { type: 'Research Paper', field: 'Nursing', title: 'COPD', author: 'NHLBI, NIH', source: 'NHLBI', url: 'https://www.nhlbi.nih.gov/health/copd', why: 'Opens the COPD page used for airway assessment, emphysema, and chronic bronchitis.' },
+    { type: 'Research Paper', field: 'Research', title: 'Circadian Rhythms', author: 'NIGMS, NIH', source: 'NIGMS', url: 'https://www.nigms.nih.gov/education/fact-sheets/Pages/circadian-rhythms.aspx', why: 'Opens the circadian-rhythm research page on biological clocks and sleep timing.' },
+    { type: 'Book', field: 'Literature', title: 'The Yellow Wallpaper', author: 'Charlotte Perkins Gilman', source: 'Project Gutenberg', url: 'https://www.gutenberg.org/files/1952/1952-h/1952-h.htm', why: 'Opens the full public-domain text, not a catalog search.' },
+    { type: 'Poem', field: 'Reflection', title: 'The Summer Day', author: 'Mary Oliver', source: 'Poetry', url: 'https://poets.org/poem/summer-day', why: 'Opens the poem itself on the Academy of American Poets page.' }
   ];
 
   function dayIndex(dKey) {

@@ -116,7 +116,7 @@ function renderJournal(v){
           ${picks.map((it,i)=>{
             const kind=it.type||'Book';
             const isBook=/^book$/i.test(kind);
-            const safeUrl=it.url&&/^https?:\/\//.test(it.url)?it.url:'';
+            const safeUrl=window.isOpenLiteratureUrl&&isOpenLiteratureUrl(it.url)?it.url:'';
             return `<div class="row">
               <div class="row-body">
                 <div class="sf-actions-tight">
@@ -127,7 +127,7 @@ function renderJournal(v){
                 <div class="m" style="margin-top:4px">${esc(it.why||'')}</div>
               </div>
               <div class="sf-actions-tight">
-                ${safeUrl?`<a class="b sm" href="${esc(safeUrl)}" target="_blank" rel="noopener noreferrer">Open ↗</a>`:''}
+                ${safeUrl?`<button class="b sm" data-a="litopen" data-url="${esc(safeUrl)}" data-title="${esc(it.title)}">Open ↗</button>`:''}
                 <button class="b sm pri" data-a="bradd" data-i="${i}">${isBook?'+ Book Log':'+ Save Note'}</button>
               </div>
             </div>`;

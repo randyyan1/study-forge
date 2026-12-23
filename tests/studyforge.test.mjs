@@ -524,6 +524,17 @@ test('atlas pathophysiology covers every body system', () => {
   assert.ok(ctx.PATHOLOGIES.length >= 30);
 });
 
+test('literature links must open the work, not a search page', () => {
+  const src = fs.readFileSync(path.join(root, 'js/brain-matrix.js'), 'utf8');
+  const start = src.indexOf('function isOpenLiteratureUrl(');
+  const end = src.indexOf('window.isOpenLiteratureUrl', start);
+  const fn = vm.runInNewContext(`(${src.slice(start, end).trim()})`, {});
+  assert.equal(fn('https://pubmed.ncbi.nlm.nih.gov/?term=heart+failure'), false);
+  assert.equal(fn('https://poets.org/poem/summer-day'), true);
+  assert.equal(fn('https://www.nhlbi.nih.gov/health/heart-failure'), true);
+  assert.equal(fn('https://www.gutenberg.org/files/1952/1952-h/1952-h.htm'), true);
+});
+
 test('program transcript parser preserves transcript GPA and excludes ungraded or pass courses', () => {
   const ctx = makeBrowserCtx();
   vm.runInContext(fs.readFileSync(path.join(root, 'js/24-program-reference.js'), 'utf8'), ctx);
