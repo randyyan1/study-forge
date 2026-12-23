@@ -14,6 +14,21 @@ const {
 
 const root = process.cwd();
 
+function makeBrowserCtx(extra = {}) {
+  const ctx = vm.createContext(Object.assign({
+    Date, Math, Number, String, Boolean, Array, Object, Map, Set, RegExp, Error, Promise, Int32Array, Float64Array, JSON, console,
+    setTimeout: () => 1,
+    clearTimeout: () => {},
+    queueMicrotask: fn => fn()
+  }, extra));
+  if (extra.window && typeof extra.window === 'object') {
+    Object.assign(ctx, extra.window);
+  }
+  ctx.window = ctx;
+  ctx.globalThis = ctx;
+  return ctx;
+}
+
 function extractFunction(fileRel, fnName) {
   const src = fs.readFileSync(path.join(root, fileRel), 'utf8');
   const start = src.indexOf(`function ${fnName}(`);
@@ -47,14 +62,10 @@ test('normalizeTimeHHMM handles 12h, 24h, clamping, and invalid inputs', () => {
 test('SM-2 rateCard spacing intervals, latency modifier, lapses & leech threshold', () => {
   const rateSrc = extractFunction('js/02-navigation-state.js', 'rateCard');
   const stepSrc = extractFunction('js/02-navigation-state.js', 'stepReviewQueue');
-  const ctx = vm.createContext({
+  const ctx = makeBrowserCtx({
     S: { brain: { policy: { spacingMod: 1.0 } } },
     reviewQueue: ['c1', 'c2'],
     today: () => '2026-12-22',
-    Date,
-    Math,
-    Number,
-    Array,
     window: {}
   });
   vm.runInContext(`${stepSrc}\n${rateSrc}`, ctx);
@@ -87,7 +98,7 @@ test('gradeReading DP alignment calculates exact accuracy, sub/omi/ins, and miss
   const src = extractFunction('js/03-wordhunt-eye-coach.js', 'gradeReading');
   const added = [];
   const emitted = [];
-  const ctx = vm.createContext({
+  const ctx = makeBrowserCtx({
     rcText: 'Heart pumps blood steadily',
     rcLang: 'en',
     rcReport: null,
@@ -97,8 +108,7 @@ test('gradeReading DP alignment calculates exact accuracy, sub/omi/ins, and miss
     today: () => '2026-12-22',
     save: () => {},
     render: () => {},
-    window: { SFBus: { emit: (ev, data) => emitted.push({ ev, data }) } },
-    Int32Array, Set, Math, String
+    window: { SFBus: { emit: (ev, data) => emitted.push({ ev, data }) } }
   });
   vm.runInContext(src, ctx);
 
@@ -194,12 +204,10 @@ test('code-txt export bundle has complete BEGIN/END markers and footer', () => {
 
 test('SFWorkload detects desktop vs mobile CPU tiers and memoizes hot calls', () => {
   const wlSrc = fs.readFileSync(path.join(root, 'js/19-workload-optimizer.js'), 'utf8');
-  const ctx = vm.createContext({
+  const ctx = makeBrowserCtx({
     window: {},
     navigator: { hardwareConcurrency: 8, userAgent: 'Macintosh Mac OS X' },
-    performance: { now: () => Date.now() },
-    Date, Math, Number, String, Array, Object, Map, Set, Promise, JSON,
-    setTimeout, clearTimeout, queueMicrotask, console
+    performance: { now: () => Date.now() }
   });
   vm.runInContext(wlSrc, ctx);
   const wl = ctx.window.SFWorkload;
@@ -229,12 +237,11 @@ test('SFNeuralNet v3 anti-forgetting replay, unrounded Float64, held-out validat
     finance: { monthlyBudget: 1500, spent: 400 },
     brain: { policy: { spacingMod: 1.0, defaultFocusMin: 25, dailyProblemGoal: 3, eyeSpeed: 1.0 }, proposals: [], appliedEvo: [], cardGenMatrix: { angleWeights: { if_cond: 1.2, if_not: 1.1, before_if: 0.9, after_if: 1.0, visual_cloze: 1.3, connection: 0.95 }, clozeRatio: 0.25 } }
   };
-  const ctx = vm.createContext({
+  const ctx = makeBrowserCtx({
     window: { _sfSimActive: false },
     S: state,
     today: () => '2026-12-23',
-    save: () => {},
-    Date, Math, Number, String, Array, Object, Map, Set, JSON, console, setTimeout, clearTimeout
+    save: () => {}
   });
   vm.runInContext(nnSrc, ctx);
   const nn = ctx.window.SFNeuralNet;
@@ -278,11 +285,14 @@ test('SFNeuralNet v3 anti-forgetting replay, unrounded Float64, held-out validat
   const hasFullPrecision = net.W1.flat().some(w => Math.abs(w - Math.round(w * 1e4) / 1e4) > 1e-8);
   assert.equal(hasFullPrecision, true, 'Training weights must retain unrounded Float64 precision');
 
-  // Causal _prevX check: first observe() primes _prevX without recording; second pairs earlier state
+  // Causal _prevX check: first observe() only primes _prevX; second pairs earlier state with new action
+  assert.equal(nn.getPrevX(), null, 'Expected _prevX to start null before any observe()');
   const realCountBeforeObs = net.realSampleCount;
   nn.observe('card:reviewed', { q: 4, sec: 6, course: 'Physio', hour: 11 });
   assert.equal(nn.getPrevX().length, 32);
-  assert.ok(net.realSampleCount === realCountBeforeObs || net.realSampleCount === realCountBeforeObs + 1);
+  assert.equal(net.realSampleCount, realCountBeforeObs, 'First observe() should only prime _prevX');
+  nn.observe('problem:solved', { ok: true, sec: 9, track: 'Math', hour: 11 });
+  assert.equal(net.realSampleCount, realCountBeforeObs + 1, 'Second observe() should pair earlier _prevX with new action');
 
   // Shadow rollback gate rejects impossible forgetting gap / NaN candidate without clobbering modelVer
   const prevVer = net.modelVer;
@@ -329,11 +339,10 @@ test('SFNeuralNet v3 anti-forgetting replay, unrounded Float64, held-out validat
 test('SFBehavior tracks latency z-score, error taxonomy, smart distractors & privacy-safe merges', () => {
   const bhSrc = fs.readFileSync(path.join(root, 'js/21-behavior-telemetry.js'), 'utf8');
   const state = { brain: {}, sec: {} };
-  const ctx = vm.createContext({
+  const ctx = makeBrowserCtx({
     window: {},
     S: state,
-    save: () => {},
-    Date, Math, Number, String, Array, Object, Map, Set, JSON, console
+    save: () => {}
   });
   vm.runInContext(bhSrc, ctx);
   const bh = ctx.window.SFBehavior;
@@ -370,7 +379,7 @@ test('Fisher-Yates shuf does not mutate input array', () => {
 test('SFNoteEngine produces natural flashcard questions without robotic prefixes', () => {
   const src = fs.readFileSync(path.join(root, 'js/16-notes-to-cards-engine.js'), 'utf8');
   const state = { cards: [], studyUnits: [], brain: {} };
-  const ctx = vm.createContext({ window: {}, S: state, addCard: (f, b, d) => state.cards.push({ id: 'c' + state.cards.length, front: f, back: b, deck: d }), rid: () => 'r1', save: () => {}, Date, Math, Number, String, Array, Object, Set, JSON, console, setTimeout, clearTimeout });
+  const ctx = makeBrowserCtx({ window: {}, S: state, addCard: (f, b, d) => state.cards.push({ id: 'c' + state.cards.length, front: f, back: b, deck: d }), rid: () => 'r1', save: () => {} });
   vm.runInContext(src, ctx);
   const res = ctx.window.SFNoteEngine.generateFromText('If preload increases, stroke volume increases. Baroreceptors: pressure sensors in the aortic arch that stabilize mean arterial pressure.');
   assert.ok(res.cards.length >= 3);
@@ -391,11 +400,11 @@ test('SFResearch query expansion, contradiction detection, and closed-loop JSONL
       { id: 'c2', front: 'MAP septic shock', back: 'Mean arterial pressure decreases below 80 mmHg', course: 'Physio', unit: 'Shock', due: Date.now(), lapses: 4, leech: true }
     ]
   };
-  const win = {};
-  const ctx = vm.createContext({
-    window: win, S: state, save: () => {}, today: () => '2026-12-23',
-    hasAI: () => false, Date, Math, Number, String, Array, Object, Map, Set, JSON, console
+  const ctx = makeBrowserCtx({
+    S: state, save: () => {}, today: () => '2026-12-23',
+    hasAI: () => false
   });
+  const win = ctx.window;
   vm.runInContext(bhSrc, ctx);
   vm.runInContext(resSrc, ctx);
   win.SFBehavior.recordDiagnostic({ inversions: ['increase vs. decrease'], missedNums: ['65'], missingCount: 1 });
