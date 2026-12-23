@@ -1,9 +1,9 @@
 # Study Forge Full Code Bundle (.txt)
-# Exported: 2026-12-23 10:16:24 -05:00
+# Exported: 2026-12-23 10:39:00 -05:00
 # File count: 70
-# [1] .github/workflows/ci.yml (3698 bytes, sha256:4f7b498260ee)
+# [1] .github/workflows/ci.yml (3749 bytes, sha256:42b2b4082c2c)
 # [2] .github/workflows/pages.yml (886 bytes, sha256:3208d4db292a)
-# [3] .github/workflows/release.yml (1691 bytes, sha256:c3ac6295b5de)
+# [3] .github/workflows/release.yml (2663 bytes, sha256:db6bc7b8dc67)
 # [4] .gitignore (242 bytes, sha256:bd012d3e5ba9)
 # [5] desktop/apps-script-killswitch.gs (13734 bytes, sha256:9fcfe1ea68a4)
 # [6] desktop/csp-policy.json (828 bytes, sha256:7c333ef0b4cf)
@@ -14,7 +14,7 @@
 # [11] desktop/package.json (1923 bytes, sha256:585b54d4b71c)
 # [12] desktop/preload.js (552 bytes, sha256:c3142830a085)
 # [13] desktop/README-MAC.md (4021 bytes, sha256:bd9e2e817b2a)
-# [14] desktop/Start-StudyForge-Mac.command (2155 bytes, sha256:90ff6c6ba1f9)
+# [14] desktop/Start-StudyForge-Mac.command (3708 bytes, sha256:7b9ecaa7bf70)
 # [15] desktop/Start-StudyForge-Windows.ps1 (6350 bytes, sha256:966e8ceb19c0)
 # [16] desktop/vps/Caddyfile (1376 bytes, sha256:078d64503bbf)
 # [17] desktop/vps/install-vps.sh (3354 bytes, sha256:e66c5aa738ef)
@@ -27,7 +27,7 @@
 # [24] desktop/vps/studyforge-sync.timer (166 bytes, sha256:c27dbd23f506)
 # [25] desktop/vps/update-from-git.sh (844 bytes, sha256:d7dc9cf85afd)
 # [26] index.html (4128 bytes, sha256:1fe5df354901)
-# [27] js/01a-core-ai.js (38845 bytes, sha256:d7b4a1c90ace)
+# [27] js/01a-core-ai.js (41567 bytes, sha256:cbbe38b86504)
 # [28] js/01b-tts-words-i18n.js (27276 bytes, sha256:bab713e76a58)
 # [29] js/02-navigation-state.js (35494 bytes, sha256:d06c91e6797e)
 # [30] js/03-wordhunt-eye-coach.js (19515 bytes, sha256:ade93ba60869)
@@ -43,8 +43,8 @@
 # [40] js/06e-views-notes.js (15788 bytes, sha256:d6c4e77555e6)
 # [41] js/06f-views-test-library.js (13702 bytes, sha256:0bc8c5565fa4)
 # [42] js/07-home-hub.js (23020 bytes, sha256:63eaa33f461e)
-# [43] js/08a-events.js (123502 bytes, sha256:1bfeb1ec8509)
-# [44] js/08b-sync-boot.js (27780 bytes, sha256:f4de20821af8)
+# [43] js/08a-events.js (123817 bytes, sha256:0960bb5cfed0)
+# [44] js/08b-sync-boot.js (28302 bytes, sha256:9204beb85db3)
 # [45] js/09-palette-shortcuts.js (17715 bytes, sha256:3d560307086a)
 # [46] js/10a-problems-catalog.js (53454 bytes, sha256:07023a31dd11)
 # [47] js/10b-problems-engine.js (46451 bytes, sha256:b106ab9b010a)
@@ -57,7 +57,7 @@
 # [54] js/17-picture-to-notes.js (11895 bytes, sha256:00ebc4256a6b)
 # [55] js/18-apple-pencil-reader.js (12980 bytes, sha256:4dd74e3b7b9b)
 # [56] js/19-workload-optimizer.js (26549 bytes, sha256:427e41de920f)
-# [57] js/20-personal-neural-net.js (89160 bytes, sha256:cfaead629f09)
+# [57] js/20-personal-neural-net.js (90117 bytes, sha256:bb1a5305d0d1)
 # [58] js/21-behavior-telemetry.js (30907 bytes, sha256:da971ee7da06)
 # [59] js/brain-matrix.js (79408 bytes, sha256:662a2dd1a075)
 # [60] manifest.webmanifest (1242 bytes, sha256:76213684c302)
@@ -67,12 +67,12 @@
 # [64] Start-StudyForge-Windows.bat (113 bytes, sha256:140242a8bdc7)
 # [65] styles/reader.css (11592 bytes, sha256:0a8a71afe8db)
 # [66] styles/theme.css (52000 bytes, sha256:ac7635178467)
-# [67] sw.js (4160 bytes, sha256:46a7bafcda81)
-# [68] tests/studyforge.test.mjs (20516 bytes, sha256:ef0bf88ec268)
-# [69] tests/verify-modules.mjs (8152 bytes, sha256:965dfcae70a8)
+# [67] sw.js (4160 bytes, sha256:cf932af8a34b)
+# [68] tests/studyforge.test.mjs (22149 bytes, sha256:6e9170618eac)
+# [69] tests/verify-modules.mjs (8659 bytes, sha256:1017916d0d9e)
 # [70] types/studyforge.d.ts (8931 bytes, sha256:89bb1f0d198c)
 
-===== BEGIN .github/workflows/ci.yml (3698B, sha256:4f7b498260ee) =====
+===== BEGIN .github/workflows/ci.yml (3749B, sha256:42b2b4082c2c) =====
 name: StudyForge CI Quality Gate
 
 on:
@@ -80,6 +80,9 @@ on:
     branches: ["main"]
   pull_request:
     branches: ["main"]
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
 
 jobs:
   audit:
@@ -90,7 +93,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
       - name: Syntax-check all JS modules & relay
         run: |
           for f in js/*.js desktop/main.js desktop/preload.js desktop/ibkr-relay-template.mjs tests/*.mjs; do
@@ -182,13 +185,17 @@ jobs:
         uses: actions/deploy-pages@v4
 ===== END .github/workflows/pages.yml =====
 
-===== BEGIN .github/workflows/release.yml (1691B, sha256:c3ac6295b5de) =====
+===== BEGIN .github/workflows/release.yml (2663B, sha256:db6bc7b8dc67) =====
 name: Release StudyForge Desktop (macOS / Windows / Linux)
 
 on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
 
 permissions:
   contents: write
@@ -206,7 +213,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
       - name: Install desktop dependencies
         working-directory: desktop
         run: npm install --no-audit --no-fund
@@ -222,17 +229,42 @@ jobs:
           fi
       - name: Build & publish artifacts
         working-directory: desktop
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_LINK: ${{ secrets.CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
-        run: npx electron-builder --publish always
+        run: |
+          if [ -z "${CSC_LINK:-}" ]; then
+            export CSC_IDENTITY_AUTO_DISCOVERY=false
+          fi
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            npx electron-builder --publish always
+          else
+            npx electron-builder --publish never
+          fi
       - name: Generate SHA-256 checksums
         shell: bash
         run: |
           cd desktop/dist
-          sha256sum *.dmg *.zip *.exe *.AppImage 2>/dev/null > SHA256SUMS-${{ runner.os }}.txt || true
+          if command -v sha256sum >/dev/null 2>&1; then
+            sha256sum *.dmg *.zip *.exe *.AppImage 2>/dev/null > "SHA256SUMS-${{ runner.os }}.txt" || true
+          else
+            shasum -a 256 *.dmg *.zip *.exe *.AppImage 2>/dev/null > "SHA256SUMS-${{ runner.os }}.txt" || true
+          fi
+      - name: Upload desktop build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: studyforge-desktop-${{ runner.os }}
+          path: |
+            desktop/dist/*.dmg
+            desktop/dist/*.zip
+            desktop/dist/*.exe
+            desktop/dist/*.AppImage
+            desktop/dist/SHA256SUMS-*.txt
+          if-no-files-found: warn
       - name: Upload checksums to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           prerelease: ${{ steps.chan.outputs.prerelease == 'true' }}
@@ -1796,7 +1828,7 @@ Then open **Settings → AI & Voice**, switch Provider to **Ollama**, and verify
 > **Tip:** Moving data between the browser and the app? Use **Settings → Sync & Backup → Download JSON / `.sfenc` → Restore File** (supports both plain JSON and SHA-256 desktop backup envelopes), or connect your personal Google Drive Cloud Sync.
 ===== END desktop/README-MAC.md =====
 
-===== BEGIN desktop/Start-StudyForge-Mac.command (2155B, sha256:90ff6c6ba1f9) =====
+===== BEGIN desktop/Start-StudyForge-Mac.command (3708B, sha256:7b9ecaa7bf70) =====
 #!/bin/bash
 # StudyForge v9 — Zero-Install MacBook App Mode Launcher
 # Starts a loopback-only HTTP server (for camera, mic, crypto & offline cache) and opens in app mode.
@@ -1834,7 +1866,43 @@ if lsof -iTCP:$PORT -sTCP:LISTEN -t >/dev/null 2>&1; then
   fi
 else
   cd "$APP_DIR" || exit 1
-  nohup python3 -m http.server "$PORT" --bind 127.0.0.1 >>"$LOG_FILE" 2>&1 &
+  nohup python3 - "$APP_DIR" "$PORT" "$SCRIPT_DIR/csp-policy.json" >>"$LOG_FILE" 2>&1 <<'PY' &
+import http.server, json, os, socketserver, sys
+app_dir, port, csp_file = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+with open(csp_file, 'r', encoding='utf-8') as f:
+    CSP = (json.load(f).get('csp') or '').strip()
+os.chdir(app_dir)
+
+class SFHandler(http.server.SimpleHTTPRequestHandler):
+    extensions_map = {
+        **http.server.SimpleHTTPRequestHandler.extensions_map,
+        '.js': 'application/javascript; charset=utf-8',
+        '.mjs': 'application/javascript; charset=utf-8',
+        '.css': 'text/css; charset=utf-8',
+        '.html': 'text/html; charset=utf-8',
+        '.json': 'application/json; charset=utf-8',
+        '.webmanifest': 'application/manifest+json; charset=utf-8',
+        '.svg': 'image/svg+xml',
+        '.glb': 'model/gltf-binary',
+        '.gltf': 'model/gltf+json',
+        '.woff2': 'font/woff2',
+    }
+    def end_headers(self):
+        p = self.path.split('?', 1)[0].split('#', 1)[0]
+        if CSP and (p == '/' or p.endswith('/') or p.lower().endswith('.html')):
+            self.send_header('Content-Security-Policy', CSP)
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.send_header('X-Frame-Options', 'SAMEORIGIN')
+        self.send_header('Referrer-Policy', 'no-referrer')
+        super().end_headers()
+
+class ReusableTCPServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+ReusableTCPServer(('127.0.0.1', port), SFHandler).serve_forever()
+PY
   STARTED=0
   for _ in 1 2 3 4 5 6 7 8 9 10; do
     if is_studyforge_up; then
@@ -2401,7 +2469,7 @@ echo "Updated Study Forge to $REMOTE_HEAD"
 </html>
 ===== END index.html =====
 
-===== BEGIN js/01a-core-ai.js (38845B, sha256:d7b4a1c90ace) =====
+===== BEGIN js/01a-core-ai.js (41567B, sha256:cbbe38b86504) =====
 // ==================== CORE UTILITIES ====================
 const $=id=>document.getElementById(id);
 const val=id=>{const e=$(id);return e?e.value:''};
@@ -2459,6 +2527,7 @@ try{const r=localStorage.getItem(K);if(r)S=JSON.parse(r)}catch(e){}
 function computeWordLvl(w){const avg=(w.r+w.w+w.c)/3;return avg<40?1:avg<65?2:avg<85?3:4}
 
 function normState(){
+  delete S._backupBundle; delete S._neuralHeavy;
   const prevVer=+S._schemaVersion||1;
   S._schemaVersion=SCHEMA_VERSION;
   if(prevVer<9){S._migratedFrom=prevVer}
@@ -2677,7 +2746,59 @@ let _cardsDirtySeq=0, _cardsSliceRev='', _cardsHotCache=null;
 let _heavyDirtySeq=0, _persistChain=Promise.resolve();
 const markCardsDirty=()=>{_cardsDirtySeq++;_heavyDirtySeq++};
 const markHeavyDirty=()=>{_heavyDirtySeq++};
-window.SFStorage={PAGE_CHUNK_SIZE,CARD_SHARD_SIZE,tputPages,tgetPages,tgetPageChunk,tdelPages,markCardsDirty,markHeavyDirty,flushPromise:()=>_persistChain};
+async function exportBackupObject(opts){
+  const includeMedia=!opts||opts.includeMedia!==false;
+  const clone=Object.assign({},S);
+  delete clone._backupBundle;delete clone._neuralHeavy;
+  const bundle={
+    v:1,
+    ts:Date.now(),
+    neuralHeavy:(window.SFNeuralNet&&SFNeuralNet.exportHeavyState)?SFNeuralNet.exportHeavyState():null,
+    docPages:{},docInk:{},docImgs:{},ioImgs:{},photos:{}
+  };
+  if(includeMedia){
+    const libs=Array.isArray(S.lib)?S.lib:[];
+    for(let i=0;i<libs.length;i++){
+      const id=libs[i]&&libs[i].id;if(!id)continue;
+      const pgs=await tgetPages(id);if(Array.isArray(pgs)&&pgs.length)bundle.docPages[id]=pgs;
+      const ink=await tget('ink_'+id);if(ink)bundle.docInk[id]=ink;
+      const imgs=await tget(id+'_imgs');if(imgs)bundle.docImgs[id]=imgs;
+    }
+    const seenIo=new Set(),cards=Array.isArray(S.cards)?S.cards:[];
+    for(let i=0;i<cards.length;i++){
+      const k=cards[i]&&cards[i].io&&cards[i].io.img;
+      if(k&&typeof k==='string'&&!seenIo.has(k)){seenIo.add(k);const im=await tget(k);if(im)bundle.ioImgs[k]=im}
+    }
+    const phs=(S.mind&&Array.isArray(S.mind.photos))?S.mind.photos:[];
+    for(let i=0;i<phs.length;i++){
+      const pid=phs[i]&&(phs[i].id||phs[i]);
+      if(pid&&typeof pid==='string'){const ph=await tget('photo_'+pid);if(ph)bundle.photos[pid]=ph}
+    }
+  }
+  clone._backupBundle=bundle;
+  return clone;
+}
+async function restoreBackupObject(rawObj){
+  const bundle=(rawObj&&rawObj._backupBundle&&typeof rawObj._backupBundle==='object')?rawObj._backupBundle:null;
+  const legacyHeavy=(!bundle&&rawObj&&rawObj._neuralHeavy&&typeof rawObj._neuralHeavy==='object')?rawObj._neuralHeavy:null;
+  const clean=Object.assign({},rawObj);
+  delete clean._backupBundle;delete clean._neuralHeavy;
+  S=clean;normState();
+  const nh=(bundle&&bundle.neuralHeavy)||legacyHeavy;
+  if(nh&&window.SFNeuralNet&&SFNeuralNet.hydrateHeavyState){
+    SFNeuralNet.hydrateHeavyState(nh,true);
+  }
+  if(bundle){
+    for(const [id,pgs] of Object.entries(bundle.docPages||{})){if(Array.isArray(pgs))await tputPages(id,pgs)}
+    for(const [id,ink] of Object.entries(bundle.docInk||{})){if(ink)await tput('ink_'+id,ink)}
+    for(const [id,imgs] of Object.entries(bundle.docImgs||{})){if(imgs)await tput(id+'_imgs',imgs)}
+    for(const [k,im] of Object.entries(bundle.ioImgs||{})){if(im)await tput(k,im)}
+    for(const [pid,ph] of Object.entries(bundle.photos||{})){if(ph)await tput('photo_'+pid,ph)}
+  }
+  await persistHeavyToIdb();save();
+  return {restoredHeavy:!!nh,docPagesCount:bundle?Object.keys(bundle.docPages||{}).length:0};
+}
+window.SFStorage={PAGE_CHUNK_SIZE,CARD_SHARD_SIZE,tputPages,tgetPages,tgetPageChunk,tdelPages,markCardsDirty,markHeavyDirty,exportBackupObject,restoreBackupObject,flushPromise:()=>_persistChain};
 
 // Saves are coalesced (~400 ms, and always on hide/close).
 // Full 10,000+ cards, 500+ books (250,000+ pages), 10,000+ note pages, journal, sessions & passages live in IndexedDB
@@ -2723,6 +2844,7 @@ function persistHeavyToIdb(){
 const buildCompactLsPayload=()=>{
   const d=logicalDay();
   const clone=Object.assign({},S);
+  delete clone._backupBundle;delete clone._neuralHeavy;
   const H=Object.assign({},S.hub||{});
   if(H.pass&&Object.keys(H.pass).length>1){
     const slimPass={};if(H.pass[d])slimPass[d]=H.pass[d];
@@ -9177,7 +9299,7 @@ document.addEventListener('change', e => {
 });
 ===== END js/07-home-hub.js =====
 
-===== BEGIN js/08a-events.js (123502B, sha256:1bfeb1ec8509) =====
+===== BEGIN js/08a-events.js (123817B, sha256:0960bb5cfed0) =====
 // ==================== GLOBAL EVENT DELEGATION (ACTION MAP) ====================
 $('menuToggle').addEventListener('click',()=>{drawerOpen=!drawerOpen;renderDrawer()});
 $('drawerBg').addEventListener('click',()=>{drawerOpen=false;renderDrawer()});
@@ -10331,8 +10453,8 @@ const ACTIONS={
     setTimeout(()=>URL.revokeObjectURL(u),1e3);
     toast(`Exported ${res.count} JSONL training record${res.count===1?'':'s'}`);
   },
-  dlb:()=>{const b=new Blob([JSON.stringify(S)],{type:'application/json'}),u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download='studyforge-backup.json';l.click();setTimeout(()=>URL.revokeObjectURL(u),1e3)},
-  dlenc:async()=>{const pw=val('encPass');if(!pw){if($('bkMsg'))$('bkMsg').innerHTML='<div class="notice err">Enter a password first.</div>';return}const enc=await encryptBackup(JSON.stringify(S),pw);const b=new Blob([enc],{type:'application/json'}),u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download='studyforge-backup.sfenc';l.click();setTimeout(()=>URL.revokeObjectURL(u),1e3);if($('bkMsg'))$('bkMsg').innerHTML='<div class="notice ok">Encrypted backup downloaded.</div>'},
+  dlb:async()=>{const obj=(window.SFStorage&&SFStorage.exportBackupObject)?await SFStorage.exportBackupObject():S;const b=new Blob([JSON.stringify(obj)],{type:'application/json'}),u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download='studyforge-backup.json';l.click();setTimeout(()=>URL.revokeObjectURL(u),1e3)},
+  dlenc:async()=>{const pw=val('encPass');if(!pw){if($('bkMsg'))$('bkMsg').innerHTML='<div class="notice err">Enter a password first.</div>';return}const obj=(window.SFStorage&&SFStorage.exportBackupObject)?await SFStorage.exportBackupObject():S;const enc=await encryptBackup(JSON.stringify(obj),pw);const b=new Blob([enc],{type:'application/json'}),u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download='studyforge-backup.sfenc';l.click();setTimeout(()=>URL.revokeObjectURL(u),1e3);if($('bkMsg'))$('bkMsg').innerHTML='<div class="notice ok">Encrypted backup downloaded.</div>'},
   macbackup:()=>{if(window.SFDesktopBackup)window.SFDesktopBackup(true)},
   spview:()=>{window._spShowWord=!window._spShowWord;render()},
   finsave:()=>{S.finance=Object.assign({cash:0,invested:0,monthlyBudget:1500,spent:0,savingsGoal:5000,savingsSaved:0,tx:[],cats:{},holdings:[],researchNote:'',tab:'budget'},S.finance||{});S.finance.cash=+$('finCash')?.value||0;if($('finBud'))S.finance.monthlyBudget=+$('finBud').value||1500;if($('finSpent'))S.finance.spent=+$('finSpent').value||0;if($('finInv'))S.finance.invested=+$('finInv').value||0;if($('finSavNow'))S.finance.savingsSaved=+$('finSavNow').value||0;if($('finSavGoal'))S.finance.savingsGoal=+$('finSavGoal').value||5000;save();toast('Budget saved');render()},
@@ -11123,7 +11245,9 @@ document.addEventListener('change',async e=>{
         o=o.data;
       }
       if(!o||!Array.isArray(o.cards))throw new Error('Invalid backup structure');
-      S=o;normState();await persistHeavyToIdb();save();render();
+      if(window.SFStorage&&SFStorage.restoreBackupObject){await SFStorage.restoreBackupObject(o)}
+      else{S=o;normState();await persistHeavyToIdb();save()}
+      render();
       if($('bkMsg'))$('bkMsg').innerHTML='<div class="notice ok">Backup restored!'+verifiedMsg+'</div>';
     }catch(x){if($('bkMsg'))$('bkMsg').innerHTML='<div class="notice err">Restore failed: '+esc((x&&x.message)||'Check password if encrypted.')+'</div>'}
   }
@@ -11153,7 +11277,7 @@ document.addEventListener('scroll',e=>{
 },{passive:true,capture:true});
 ===== END js/08a-events.js =====
 
-===== BEGIN js/08b-sync-boot.js (27780B, sha256:f4de20821af8) =====
+===== BEGIN js/08b-sync-boot.js (28302B, sha256:9204beb85db3) =====
 // ==================== HUB HELPERS, CLOUD SYNC, DESKTOP BACKUP & BOOT ====================
 (()=>{
 const h=()=>S.hub=Object.assign({roll:4,wotd:{},st:{},defs:{},pass:{},last:''},S.hub||{});
@@ -11511,14 +11635,20 @@ async function sync(manual){
     const raw=res.data||res.raw||'';
     if(raw&&raw.length>2){
       const rm=JSON.parse(await decryptBackup(raw,gpw()));
+      const rmHeavy=rm&&rm._neuralHeavy;
+      if(rm){delete rm._neuralHeavy;delete rm._backupBundle}
       dirty=rm.t>S.t;S=merge(S,rm);normState();
+      if(rmHeavy&&window.SFNeuralNet&&SFNeuralNet.mergeHeavyState)SFNeuralNet.mergeHeavyState(rmHeavy);
       if(typeof persistHeavyToIdb==='function')await persistHeavyToIdb();
       try{localStorage.setItem(K,buildCompactLsPayload())}catch(_){}
     }
     if(res.brief){SFBrain.applyBrief(res.brief);dirty=1;if(pend&&h().pass[ld()]){pend=false;setTimeout(()=>passage(),300)}}
     const dNotes=await buildDriveSyncPayload();
     const dShards=await buildDriveShardPayload();
-    const syncSnap=(S.cards&&S.cards.length>2500)?buildCompactLsPayload():JSON.stringify(S);
+    const nnHeavy=(window.SFNeuralNet&&SFNeuralNet.exportHeavyState)?SFNeuralNet.exportHeavyState():null;
+    const syncBase=(S.cards&&S.cards.length>2500)?JSON.parse(buildCompactLsPayload()):Object.assign({},S);
+    if(nnHeavy)syncBase._neuralHeavy=nnHeavy;
+    const syncSnap=JSON.stringify(syncBase);
     const putRes=await rl(await encryptBackup(syncSnap,gpw()),SFBrain.buildDigest(),dNotes,dShards);
     if(putRes&&!putRes.err){
       if(dNotes.length){
@@ -11567,7 +11697,8 @@ function applyDesktopBackupResult(j,fromEvent){
 window.SFDesktopBackup=async function(force=false){
   if(!window.SFDesktopBridge||!window.SFDesktopBridge.isDesktop)return null;
   try{
-    const j=await window.SFDesktopBridge.writeBackup(JSON.stringify(S),!!force);
+    const obj=(window.SFStorage&&SFStorage.exportBackupObject)?await SFStorage.exportBackupObject():S;
+    const j=await window.SFDesktopBridge.writeBackup(JSON.stringify(obj),!!force);
     if(!j)return null;
     if(typeof window.SFDesktopBridge.onBackupResult!=='function'){
       applyDesktopBackupResult(j,false);
@@ -18441,7 +18572,7 @@ window.SFWorkload = (() => {
 })();
 ===== END js/19-workload-optimizer.js =====
 
-===== BEGIN js/20-personal-neural-net.js (89160B, sha256:cfaead629f09) =====
+===== BEGIN js/20-personal-neural-net.js (90117B, sha256:bb1a5305d0d1) =====
 // ==================== ANTI-FORGETTING MULTI-HEAD NEURAL NETWORK & BOUNDED SELF-UPGRADER ====================
 // Architecture (ver: 3):
 //   L0: 32 normalized, staleness/drift-aware section neurons (8 sections x 4 neurons each)
@@ -20181,6 +20312,32 @@ window.SFNeuralNet = (() => {
     return true;
   }
 
+  function mergeHeavyState(remoteHv) {
+    if (!remoteHv || typeof remoteHv !== 'object') return false;
+    const net = ensureNet();
+    ensureHeavyStructures(net);
+    if (_heavy.replayBuffer.length === 0 && _heavy.validationSet.length === 0) {
+      return hydrateHeavyState(remoteHv, true);
+    }
+    if (Array.isArray(remoteHv.validationSet)) {
+      remoteHv.validationSet.forEach(s => {
+        if (!s || !s.id) return;
+        if (_heavy.validationSet.some(v => v && v.id === s.id)) return;
+        pushValidation(s, _heavy);
+      });
+    }
+    if (Array.isArray(remoteHv.replayBuffer)) {
+      remoteHv.replayBuffer.forEach(s => {
+        if (!s || !s.id) return;
+        if (_heavy.replayBuffer.some(r => r && r.id === s.id)) return;
+        pushReplay(s, _heavy);
+      });
+    }
+    net.telemetry.replaySize = _heavy.replayBuffer.length;
+    net.telemetry.validationSize = _heavy.validationSet.length;
+    return true;
+  }
+
   function peakWindow(net) {
     let bestKey = 'morning', bestScore = -1;
     Object.entries(net.circadianAcc || {}).forEach(([k, v]) => {
@@ -20303,6 +20460,7 @@ window.SFNeuralNet = (() => {
     getGenMatrixModulation,
     exportHeavyState,
     hydrateHeavyState,
+    mergeHeavyState,
     mergeRemote,
     registerSection,
     isEnabled: () => !(typeof S !== 'undefined' && S && S.sec && (S.sec.lockdown || S.sec.fullFreeze)),
@@ -24150,9 +24308,9 @@ mark.sf-hl{background:rgba(250,204,21,.42);color:inherit;padding:1px 3px;border-
 @media(prefers-reduced-motion:reduce){#v.sf-view-in{animation:none}*{transition-duration:.01ms!important}}
 ===== END styles/theme.css =====
 
-===== BEGIN sw.js (4160B, sha256:46a7bafcda81) =====
+===== BEGIN sw.js (4160B, sha256:cf932af8a34b) =====
 /* StudyForge v8 Offline-First App Shell + CDN Runtime/Pre-Warm Cache Service Worker */
-const SHELL_CACHE = 'studyforge-v8-shell-v42';
+const SHELL_CACHE = 'studyforge-v8-shell-v43';
 const CDN_CACHE = 'studyforge-v8-cdn-v1';
 const APP_SHELL = [
   './',
@@ -24272,7 +24430,7 @@ self.addEventListener('fetch', event => {
 });
 ===== END sw.js =====
 
-===== BEGIN tests/studyforge.test.mjs (20516B, sha256:ef0bf88ec268) =====
+===== BEGIN tests/studyforge.test.mjs (22149B, sha256:6e9170618eac) =====
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -24609,6 +24767,22 @@ test('SFNeuralNet v3 anti-forgetting replay, unrounded Float64, held-out validat
   assert.ok(merged.modelVer > twin.modelVer);
   assert.ok(merged.steps >= twin.steps);
   assert.ok(merged.W1.flat().every(Number.isFinite));
+
+  // Cross-machine mergeHeavyState keeps validationSet & replayBuffer strictly disjoint and preserves Float64 precision
+  const hvBefore = nn.exportHeavyState();
+  const sampleVal = { id: 'remote_val_1', section: 'study', targetIdx: 0, x: enc.flat.slice(), hour: 11, reward: 1, recallY: 0.9, latY: 0.3, stratum: 'study:Physio', isHard: false, ts: Date.now(), synthetic: false, meta: {} };
+  const sampleRep = { id: 'remote_rep_1', section: 'problems', targetIdx: 2, x: enc.flat.slice(), hour: 12, reward: 1, recallY: 0.7, latY: 0.4, stratum: 'problems:Math', isHard: false, ts: Date.now(), synthetic: false, meta: {} };
+  const sampleDup = { id: 'remote_val_1', section: 'study', targetIdx: 0, x: enc.flat.slice(), hour: 11, reward: 1, recallY: 0.9, latY: 0.3, stratum: 'study:Physio', isHard: false, ts: Date.now(), synthetic: false, meta: {} };
+  assert.equal(nn.mergeHeavyState({ modelVer: hvBefore.modelVer, validationSet: [sampleVal], replayBuffer: [sampleRep, sampleDup] }), true);
+  const hvMerged = nn.exportHeavyState();
+  assert.ok(hvMerged.validationSet.some(x => x.id === 'remote_val_1'));
+  assert.ok(hvMerged.replayBuffer.some(x => x.id === 'remote_rep_1'));
+  const mergedValIds = new Set(hvMerged.validationSet.map(x => x.id));
+  assert.ok(hvMerged.replayBuffer.every(x => !mergedValIds.has(x.id)), 'Merged replayBuffer must remain disjoint from validationSet');
+  // Full hydrateHeavyState restores exact Float64 weights
+  assert.equal(nn.hydrateHeavyState(hvMerged, true), true);
+  const wAfterHydrate = nn.exportHeavyState().anchorWeights.W1[0][0];
+  assert.equal(wAfterHydrate, hvMerged.anchorWeights.W1[0][0]);
 });
 
 test('SFBehavior tracks latency z-score, error taxonomy, smart distractors & privacy-safe merges', () => {
@@ -24709,7 +24883,7 @@ test('SFResearch query expansion, contradiction detection, and closed-loop JSONL
 });
 ===== END tests/studyforge.test.mjs =====
 
-===== BEGIN tests/verify-modules.mjs (8152B, sha256:965dfcae70a8) =====
+===== BEGIN tests/verify-modules.mjs (8659B, sha256:1017916d0d9e) =====
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -24787,6 +24961,10 @@ const winPs1 = fs.readFileSync(path.join(root, 'desktop/Start-StudyForge-Windows
 if (!winPs1.includes('csp-policy.json')) {
   throw new Error('desktop/Start-StudyForge-Windows.ps1 must load desktop/csp-policy.json');
 }
+const macCmd = fs.readFileSync(path.join(root, 'desktop/Start-StudyForge-Mac.command'), 'utf8');
+if (!macCmd.includes('csp-policy.json') || macCmd.includes('\r\n')) {
+  throw new Error('desktop/Start-StudyForge-Mac.command must load csp-policy.json and use LF line endings');
+}
 
 // 5. Ensure VPS sync has no sudoers / sudo restart dependency and macOS entitlements split is intact
 const updateSh = fs.readFileSync(path.join(root, 'desktop/vps/update-from-git.sh'), 'utf8');
@@ -24803,6 +24981,9 @@ if (!fs.existsSync(path.join(root, 'desktop/entitlements.mac.inherit.plist'))) {
 const coreAi = fs.readFileSync(path.join(root, 'js/01a-core-ai.js'), 'utf8');
 if (!coreAi.includes('neuralHeavy') || !coreAi.includes('delete nn.replayBuffer') || !coreAi.includes('delete nn.validationSet') || !coreAi.includes('delete nn.anchorWeights')) {
   throw new Error('js/01a-core-ai.js must store neuralHeavy in __sf_heavy and strip replay/validation/anchor fields from compact localStorage');
+}
+if (!coreAi.includes('function exportBackupObject(') || !coreAi.includes('function restoreBackupObject(')) {
+  throw new Error('js/01a-core-ai.js must define exportBackupObject and restoreBackupObject for lossless migration');
 }
 const nnMod = fs.readFileSync(path.join(root, 'js/20-personal-neural-net.js'), 'utf8');
 const wlMod = fs.readFileSync(path.join(root, 'js/19-workload-optimizer.js'), 'utf8');

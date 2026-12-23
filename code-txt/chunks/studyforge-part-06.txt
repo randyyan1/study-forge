@@ -1,5 +1,6 @@
 # Study Forge Code Bundle — Chunk 6/7 (COMPLETE FILES ONLY)
-# Files in chunk: 12 | Total manifest files: 70
+# Files in chunk: 8 | Total manifest files: 70
+#   - js/20-personal-neural-net.js (90117B)
 #   - js/21-behavior-telemetry.js (30907B)
 #   - js/brain-matrix.js (79408B)
 #   - manifest.webmanifest (1242B)
@@ -7,11 +8,1908 @@
 #   - reports/nightly-2026-12-21.md (1703B)
 #   - reports/nightly-2026-12-22.md (2012B)
 #   - Start-StudyForge-Windows.bat (113B)
-#   - styles/reader.css (11592B)
-#   - styles/theme.css (52000B)
-#   - sw.js (4160B)
-#   - tests/studyforge.test.mjs (20516B)
-#   - tests/verify-modules.mjs (8152B)
+
+===== BEGIN js/20-personal-neural-net.js (90117B, sha256:bb1a5305d0d1) =====
+// ==================== ANTI-FORGETTING MULTI-HEAD NEURAL NETWORK & BOUNDED SELF-UPGRADER ====================
+// Architecture (ver: 3):
+//   L0: 32 normalized, staleness/drift-aware section neurons (8 sections x 4 neurons each)
+//   L1: 24 tanh feature extraction neurons (section-gain weighted)
+//   L2: 16 LeakyReLU cross-section synthesis neurons
+//   L3:  6 sigmoid Generation Matrix bottleneck neurons (gated by live S.brain.cardGenMatrix)
+//   L4:  3 task-specific heads consuming L3 (6) + L2 skip (16) = 22 dims:
+//        - Head A: Next-best-activity (8 softmax, calibration-temperature scaled)
+//        - Head B: Recall / success probability (1 sigmoid, BCE loss)
+//        - Head C: Expected response latency (1 sigmoid -> 1..45s, smooth Huber loss)
+// Anti-forgetting & stability:
+//   - Decoupled fast online state (instant session bias) vs. slow batched consolidation
+//   - Bounded stratified Experience Replay buffer (hard/leech + course/track strata)
+//   - EWC parameter-importance diagonal anchoring (theta*, F_i)
+//   - AdamW/RMSprop moments + warmup/decay/drift LR schedule + global L2 gradient clipping
+//   - Shadow evaluation & rollback gate on held-out older replay slice
+//   - Generation-versioned Web Worker consolidation (modelVer guard)
+//   - CSP-safe bounded self-upgrade of app policy, Generation Matrix & workload tuning
+// Heavy buffers (replayBuffer, anchorWeights, fisherDiag, moments, upgradeLog) persist in IndexedDB (__sf_heavy).
+window.SFNeuralNet = (() => {
+  const SECTIONS = ['study', 'notes', 'problems', 'test', 'read', 'journal', 'mind', 'plan'];
+  const SECTION_LABELS = {
+    study: 'Flashcards',
+    notes: 'Notes',
+    problems: 'Problems',
+    test: 'Test',
+    read: 'Reading',
+    journal: 'Journal',
+    mind: 'Mind & Focus',
+    plan: 'Plan & Finance'
+  };
+  const SECTION_NEURONS = {
+    study: ['Due Pressure', 'Recall Speed', 'Stability Index', 'Cloze / Visual'],
+    notes: ['Doc Volume', 'Highlights', 'Bookmark / Ink', 'Page Velocity'],
+    problems: ['Accuracy', 'Daily Quota', 'Rating Tier', 'Track Breadth'],
+    test: ['Quiz / Match', 'Cadence', 'Concept Cover', 'Speed / Prec.'],
+    read: ['Book Progress', 'Trophies', 'WPM Calib.', 'Consistency'],
+    journal: ['Recency', '7d Cadence', 'Depth', 'Echo Link'],
+    mind: ['Focus Sprint', 'Word Mastery', 'Coach Acc.', 'Eye Training'],
+    plan: ['Goal Urgency', 'Course Health', 'Budget Disc.', 'Circadian']
+  };
+  const GEN_CHANNELS = ['if_cond', 'if_not', 'before_if', 'after_if', 'visual_cloze', 'connection'];
+  const GEN_LABELS = {
+    if_cond: 'IF Condition',
+    if_not: 'IF NOT Counter.',
+    before_if: 'BEFORE Prereq.',
+    after_if: 'AFTER Conseq.',
+    visual_cloze: 'Visual / Cloze',
+    connection: 'Connection'
+  };
+  const WIRING_LIMITS = {
+    spacingMod: [0.78, 1.32],
+    defaultFocusMin: [15, 55],
+    dailyProblemGoal: [2, 10],
+    eyeSpeed: [0.7, 1.8],
+    angleWeight: [0.45, 1.9],
+    clozeRatio: [0.08, 0.78],
+    busCoalesceScale: [0.75, 1.35]
+  };
+
+  const NEURONS_PER_SEC = 4;
+  const IN_DIM = SECTIONS.length * NEURONS_PER_SEC; // 32
+  const H1_DIM = 24;
+  const H2_DIM = 16;
+  const GM_DIM = GEN_CHANNELS.length; // 6
+  const L4_IN_DIM = GM_DIM + H2_DIM; // 22
+  const OUT_DIM = SECTIONS.length; // 8
+  const LRELU_A = 0.1;
+  const REPLAY_MAX = 96;
+  const VAL_MAX = 48;
+  const UPGRADE_LOG_MAX = 20;
+  const HUBER_DELTA = 0.15;
+  const MIN_REAL_DATA_STEPS = 30;
+  const MIN_REAL_OUTCOMES = 12;
+  const MIN_VAL_ACTIVITY = 8;
+  const MIN_VAL_HEAD = 5;
+
+  const customSections = new Map();
+  let _busWired = false;
+  let _workerBusy = false;
+  let _flushTimer = 0;
+  let _sampleSeq = 0;
+  let _prevX = null;
+  let _prevHour = null;
+  let _demoSandbox = null;
+  const _ingestQueue = [];
+
+  // Heavy memory state (persisted in IndexedDB __sf_heavy, NOT localStorage)
+  let _heavy = {
+    modelVer: 0,
+    replayBuffer: [],
+    validationSet: [],
+    anchorWeights: null,
+    fisherDiag: null,
+    moments: null,
+    upgradeLog: [],
+    lastWiringSnap: null
+  };
+
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Number.isFinite(v) ? v : 0));
+  const sigmoid = x => 1 / (1 + Math.exp(-clamp(x, -20, 20)));
+  const leakyRelu = x => (x >= 0 ? x : LRELU_A * x);
+  const normLogLatency = sec => clamp(Math.log1p(clamp(Number(sec) || 0, 0.4, 180)) / Math.log1p(60), 0.02, 1);
+  const denormLatencySec = norm => clamp(Math.expm1(clamp(norm, 0, 1) * Math.log1p(60)), 1, 45);
+
+  function seededRand(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function makeMat(rows, cols, scale, rng) {
+    return Array.from({ length: rows }, () =>
+      Array.from({ length: cols }, () => (rng() * 2 - 1) * scale)
+    );
+  }
+  function zerosMat(rows, cols) {
+    return Array.from({ length: rows }, () => new Array(cols).fill(0));
+  }
+  function cloneMat(m) {
+    return m.map(r => r.slice());
+  }
+  function extractWeights(net) {
+    return {
+      W1: cloneMat(net.W1), b1: net.b1.slice(),
+      W2: cloneMat(net.W2), b2: net.b2.slice(),
+      W3: cloneMat(net.W3), b3: net.b3.slice(),
+      W4: cloneMat(net.W4), b4: net.b4.slice(),
+      wRecall: net.wRecall.slice(), bRecall: net.bRecall,
+      wLatency: net.wLatency.slice(), bLatency: net.bLatency
+    };
+  }
+  function makeZeroStats() {
+    return {
+      W1: zerosMat(H1_DIM, IN_DIM),
+      W2: zerosMat(H2_DIM, H1_DIM),
+      W3: zerosMat(GM_DIM, H2_DIM),
+      W4: zerosMat(OUT_DIM, L4_IN_DIM),
+      wRecall: new Array(L4_IN_DIM).fill(0),
+      wLatency: new Array(L4_IN_DIM).fill(0)
+    };
+  }
+  function makeEmptyMoments() {
+    return { t: 0, m: makeZeroStats(), v: makeZeroStats() };
+  }
+  function ensureHeavyStructures(net) {
+    if (!_heavy.anchorWeights || !isValidMat(_heavy.anchorWeights.W1, H1_DIM, IN_DIM) || !Array.isArray(_heavy.anchorWeights.wRecall)) {
+      _heavy.anchorWeights = extractWeights(net);
+    }
+    if (!_heavy.fisherDiag || !isValidMat(_heavy.fisherDiag.W1, H1_DIM, IN_DIM) || !Array.isArray(_heavy.fisherDiag.wRecall)) {
+      _heavy.fisherDiag = makeZeroStats();
+    }
+    if (!_heavy.moments || !_heavy.moments.m || !isValidMat(_heavy.moments.m.W1, H1_DIM, IN_DIM) || !Array.isArray(_heavy.moments.m.wRecall)) {
+      _heavy.moments = makeEmptyMoments();
+    }
+    if (!Array.isArray(_heavy.replayBuffer)) _heavy.replayBuffer = [];
+    if (!Array.isArray(_heavy.validationSet)) _heavy.validationSet = [];
+    if (!Array.isArray(_heavy.upgradeLog)) _heavy.upgradeLog = [];
+    _heavy.modelVer = Math.max(_heavy.modelVer || 0, net.modelVer || 0);
+  }
+
+  function makeDefaultBaselines() {
+    return {
+      hourSectionCounts: Array.from({ length: 24 }, () => new Array(OUT_DIM).fill(0)),
+      sectionTotals: new Array(OUT_DIM).fill(0),
+      totalCount: 0,
+      recallSum: 0,
+      recallCount: 0,
+      latNormSum: 0,
+      latNormCount: 0
+    };
+  }
+
+  function ensureBaselines(net) {
+    const b = net.baselines;
+    if (!b || typeof b !== 'object' || !Array.isArray(b.hourSectionCounts) || b.hourSectionCounts.length !== 24) {
+      net.baselines = makeDefaultBaselines();
+      return net.baselines;
+    }
+    if (!Array.isArray(b.sectionTotals) || b.sectionTotals.length !== OUT_DIM) b.sectionTotals = new Array(OUT_DIM).fill(0);
+    for (let h = 0; h < 24; h++) {
+      if (!Array.isArray(b.hourSectionCounts[h]) || b.hourSectionCounts[h].length !== OUT_DIM) {
+        b.hourSectionCounts[h] = new Array(OUT_DIM).fill(0);
+      }
+    }
+    b.totalCount = Math.max(0, Number(b.totalCount) || 0);
+    b.recallSum = Number.isFinite(Number(b.recallSum)) ? Number(b.recallSum) : 0;
+    b.recallCount = Math.max(0, Number(b.recallCount) || 0);
+    b.latNormSum = Number.isFinite(Number(b.latNormSum)) ? Number(b.latNormSum) : 0;
+    b.latNormCount = Math.max(0, Number(b.latNormCount) || 0);
+    return b;
+  }
+
+  function updateBaselines(net, sample) {
+    const b = ensureBaselines(net);
+    const hr = ((Math.floor(Number.isFinite(sample.hour) ? sample.hour : new Date(sample.ts || Date.now()).getHours()) % 24) + 24) % 24;
+    b.hourSectionCounts[hr][sample.targetIdx] += 1;
+    b.sectionTotals[sample.targetIdx] += 1;
+    b.totalCount += 1;
+    if (sample.recallY != null && Number.isFinite(sample.recallY)) {
+      b.recallSum += sample.recallY;
+      b.recallCount += 1;
+    }
+    if (sample.latY != null && Number.isFinite(sample.latY)) {
+      b.latNormSum += sample.latY;
+      b.latNormCount += 1;
+    }
+  }
+
+  function baselineSectionProbs(net, hrRaw) {
+    const b = ensureBaselines(net);
+    const hr = ((Math.floor(Number.isFinite(hrRaw) ? hrRaw : new Date().getHours()) % 24) + 24) % 24;
+    const prevHr = (hr + 23) % 24;
+    const nextHr = (hr + 1) % 24;
+    const scores = new Array(OUT_DIM);
+    let sum = 0;
+    for (let k = 0; k < OUT_DIM; k++) {
+      const hrSmooth = b.hourSectionCounts[hr][k] + 0.35 * (b.hourSectionCounts[prevHr][k] + b.hourSectionCounts[nextHr][k]);
+      const globalShare = b.totalCount > 0 ? b.sectionTotals[k] / b.totalCount : 1 / OUT_DIM;
+      // Laplace-smoothed empirical probability for "most frequent section at this hour"
+      const val = hrSmooth + 0.5 * globalShare + 1e-4;
+      scores[k] = val;
+      sum += val;
+    }
+    for (let k = 0; k < OUT_DIM; k++) scores[k] /= (sum || 1);
+    return scores;
+  }
+
+  function baselineAvgRecall(net) {
+    const b = ensureBaselines(net);
+    return b.recallCount > 0 ? clamp(b.recallSum / b.recallCount, 0.01, 0.99) : 0.78;
+  }
+
+  function baselineAvgLatNorm(net) {
+    const b = ensureBaselines(net);
+    return b.latNormCount > 0 ? clamp(b.latNormSum / b.latNormCount, 0.02, 0.98) : normLogLatency(8);
+  }
+
+  function isValidMat(m, r, c) {
+    return Array.isArray(m) && m.length === r && Array.isArray(m[0]) && m[0].length === c;
+  }
+
+  function createFreshNet(seed = 20261224) {
+    const rng = seededRand(seed);
+    const W1 = makeMat(H1_DIM, IN_DIM, Math.sqrt(2 / (IN_DIM + H1_DIM)), rng);
+    const b1 = new Array(H1_DIM).fill(0);
+    const W2 = makeMat(H2_DIM, H1_DIM, Math.sqrt(2 / (H1_DIM + H2_DIM)), rng);
+    const b2 = new Array(H2_DIM).fill(0);
+    const W3 = makeMat(GM_DIM, H2_DIM, Math.sqrt(2 / (H2_DIM + GM_DIM)), rng);
+    const b3 = new Array(GM_DIM).fill(0.15);
+    const W4 = makeMat(OUT_DIM, L4_IN_DIM, Math.sqrt(2 / (L4_IN_DIM + OUT_DIM)), rng);
+    const b4 = new Array(OUT_DIM).fill(0);
+    const wRecall = Array.from({ length: L4_IN_DIM }, () => (rng() * 2 - 1) * 0.12);
+    const wLatency = Array.from({ length: L4_IN_DIM }, () => (rng() * 2 - 1) * 0.1);
+
+    const sectionCounts = {};
+    const sectionGains = {};
+    const sectionLastTs = {};
+    SECTIONS.forEach(s => { sectionCounts[s] = 0; sectionGains[s] = 1.0; sectionLastTs[s] = 0; });
+    const net = {
+      enabled: true,
+      ver: 3,
+      modelVer: 0,
+      updatedAt: 0,
+      steps: 0,
+      realSampleCount: 0,
+      lastTrained: 0,
+      lossEma: Math.log(OUT_DIM),
+      genLossEma: 0.25,
+      recallLossEma: 0.69,
+      latencyLossEma: 0.1,
+      W1, b1, W2, b2, W3, b3, W4, b4,
+      wRecall, bRecall: 0.7,
+      wLatency, bLatency: -0.3,
+      sectionCounts,
+      sectionGains,
+      sectionLastTs,
+      featBase: new Array(IN_DIM).fill(0.5),
+      featFast: new Array(IN_DIM).fill(0.5),
+      fastState: {
+        sectionBias: new Array(OUT_DIM).fill(0),
+        recallOffset: 0,
+        latencyOffset: 0,
+        pendingCount: 0
+      },
+      baselines: makeDefaultBaselines(),
+      hyper: {
+        lr: 0.028,
+        l2: 0.0004,
+        momentum: 0.9,
+        beta2: 0.99,
+        ewcLambda: 0.35,
+        maxGradNorm: 1.0,
+        replayRatio: 0.5,
+        maxForgettingGap: 0.08,
+        genCoupling: 0.65,
+        autoTrain: true,
+        autoUpgrade: true
+      },
+      telemetry: {
+        lossDelta: 0,
+        replayRatio: 0,
+        replaySize: 0,
+        validationSize: 0,
+        forgettingGap: 0,
+        gradNorm: 0,
+        calibError: 0.18,
+        driftScore: 0,
+        rollbacks: 0,
+        staleDrops: 0,
+        upgradesApplied: 0,
+        suggestionsQueued: 0,
+        lastPromoteTs: 0,
+        autoConsolidations: 0,
+        autoEpochs: 0,
+        lastAutoEpochStep: 0
+      },
+      persona: {
+        visualVsVerbal: 0,
+        deepVsSprint: 0,
+        activeVsReflective: 0,
+        morningVsNight: 0,
+        challengeAppetite: 0,
+        consistencyRhythm: 0.5
+      },
+      circadianAcc: {
+        morning: { sum: 0, n: 0 },
+        afternoon: { sum: 0, n: 0 },
+        evening: { sum: 0, n: 0 },
+        night: { sum: 0, n: 0 }
+      }
+    };
+    _heavy = {
+      modelVer: 0,
+      replayBuffer: [],
+      validationSet: [],
+      anchorWeights: extractWeights(net),
+      fisherDiag: makeZeroStats(),
+      moments: makeEmptyMoments(),
+      upgradeLog: [],
+      lastWiringSnap: null
+    };
+    return net;
+  }
+
+  function ensureNet() {
+    if (typeof S === 'undefined' || !S) return createFreshNet();
+    S.brain = S.brain && typeof S.brain === 'object' ? S.brain : {};
+    const cur = S.brain.neuralNet;
+    const valid = cur &&
+      cur.ver === 3 &&
+      isValidMat(cur.W1, H1_DIM, IN_DIM) &&
+      isValidMat(cur.W2, H2_DIM, H1_DIM) &&
+      isValidMat(cur.W3, GM_DIM, H2_DIM) &&
+      isValidMat(cur.W4, OUT_DIM, L4_IN_DIM) &&
+      Array.isArray(cur.wRecall) && cur.wRecall.length === L4_IN_DIM &&
+      Array.isArray(cur.wLatency) && cur.wLatency.length === L4_IN_DIM &&
+      Array.isArray(cur.b1) && cur.b1.length === H1_DIM &&
+      Array.isArray(cur.b2) && cur.b2.length === H2_DIM &&
+      Array.isArray(cur.b3) && cur.b3.length === GM_DIM &&
+      Array.isArray(cur.b4) && cur.b4.length === OUT_DIM;
+
+    if (!valid) {
+      const fresh = createFreshNet();
+      if (cur && typeof cur === 'object') {
+        fresh.enabled = cur.enabled !== false;
+        fresh.modelVer = Math.max(0, Number(cur.modelVer) || 0);
+        if (cur.persona && typeof cur.persona === 'object') fresh.persona = Object.assign(fresh.persona, cur.persona);
+        if (cur.circadianAcc && typeof cur.circadianAcc === 'object') fresh.circadianAcc = Object.assign(fresh.circadianAcc, cur.circadianAcc);
+        if (cur.sectionCounts && typeof cur.sectionCounts === 'object') {
+          SECTIONS.forEach(s => { fresh.sectionCounts[s] = Math.max(0, Number(cur.sectionCounts[s]) || 0); });
+        }
+        if (cur.sectionGains && typeof cur.sectionGains === 'object') {
+          SECTIONS.forEach(s => {
+            const g = Number(cur.sectionGains[s]);
+            if (Number.isFinite(g)) fresh.sectionGains[s] = clamp(g, 0.2, 2.5);
+          });
+        }
+        // Carry over matching trunk weights when upgrading ver 2 -> ver 3
+        if (isValidMat(cur.W1, H1_DIM, IN_DIM) && isValidMat(cur.W2, H2_DIM, H1_DIM) && isValidMat(cur.W3, GM_DIM, H2_DIM) && isValidMat(cur.W4, OUT_DIM, L4_IN_DIM)) {
+          fresh.W1 = cloneMat(cur.W1); fresh.b1 = cur.b1.slice();
+          fresh.W2 = cloneMat(cur.W2); fresh.b2 = cur.b2.slice();
+          fresh.W3 = cloneMat(cur.W3); fresh.b3 = cur.b3.slice();
+          fresh.W4 = cloneMat(cur.W4); fresh.b4 = cur.b4.slice();
+          fresh.steps = Math.max(0, Number(cur.steps) || 0);
+          fresh.lossEma = Number.isFinite(+cur.lossEma) ? +cur.lossEma : fresh.lossEma;
+        }
+      }
+      S.brain.neuralNet = fresh;
+      ensureHeavyStructures(fresh);
+      return fresh;
+    }
+
+    cur.enabled = true;
+    cur.modelVer = Math.max(0, Number(cur.modelVer) || 0);
+    cur.steps = Math.max(0, Number(cur.steps) || 0);
+    cur.realSampleCount = Math.max(0, Number(cur.realSampleCount) || 0);
+    cur.lossEma = Number.isFinite(+cur.lossEma) ? +cur.lossEma : Math.log(OUT_DIM);
+    ensureBaselines(cur);
+    cur.genLossEma = Number.isFinite(+cur.genLossEma) ? +cur.genLossEma : 0.25;
+    cur.recallLossEma = Number.isFinite(+cur.recallLossEma) ? +cur.recallLossEma : 0.69;
+    cur.latencyLossEma = Number.isFinite(+cur.latencyLossEma) ? +cur.latencyLossEma : 0.1;
+    cur.sectionCounts = cur.sectionCounts && typeof cur.sectionCounts === 'object' ? cur.sectionCounts : {};
+    cur.sectionGains = cur.sectionGains && typeof cur.sectionGains === 'object' ? cur.sectionGains : {};
+    cur.sectionLastTs = cur.sectionLastTs && typeof cur.sectionLastTs === 'object' ? cur.sectionLastTs : {};
+    SECTIONS.forEach(s => {
+      cur.sectionCounts[s] = Math.max(0, Number(cur.sectionCounts[s]) || 0);
+      const g = Number(cur.sectionGains[s]);
+      cur.sectionGains[s] = Number.isFinite(g) ? clamp(g, 0.2, 2.5) : 1.0;
+      cur.sectionLastTs[s] = Math.max(0, Number(cur.sectionLastTs[s]) || 0);
+    });
+    if (!Array.isArray(cur.featBase) || cur.featBase.length !== IN_DIM) cur.featBase = new Array(IN_DIM).fill(0.5);
+    if (!Array.isArray(cur.featFast) || cur.featFast.length !== IN_DIM) cur.featFast = new Array(IN_DIM).fill(0.5);
+    cur.fastState = Object.assign({ sectionBias: new Array(OUT_DIM).fill(0), recallOffset: 0, latencyOffset: 0, pendingCount: 0 }, cur.fastState || {});
+    if (!Array.isArray(cur.fastState.sectionBias) || cur.fastState.sectionBias.length !== OUT_DIM) {
+      cur.fastState.sectionBias = new Array(OUT_DIM).fill(0);
+    }
+    cur.hyper = Object.assign({
+      lr: 0.028, l2: 0.0004, momentum: 0.9, beta2: 0.99, ewcLambda: 0.35,
+      maxGradNorm: 1.0, replayRatio: 0.5, maxForgettingGap: 0.08,
+      genCoupling: 0.65, autoTrain: true, autoUpgrade: true
+    }, cur.hyper || {});
+    cur.hyper.lr = clamp(Number(cur.hyper.lr) || 0.028, 0.002, 0.12);
+    cur.hyper.autoTrain = true;
+    cur.hyper.autoUpgrade = true;
+    cur.hyper.l2 = clamp(Number(cur.hyper.l2) || 0, 0, 0.01);
+    cur.hyper.momentum = clamp(Number(cur.hyper.momentum) || 0.9, 0, 0.95);
+    cur.hyper.beta2 = clamp(Number(cur.hyper.beta2) || 0.99, 0.5, 0.999);
+    cur.hyper.ewcLambda = clamp(Number.isFinite(+cur.hyper.ewcLambda) ? +cur.hyper.ewcLambda : 0.35, 0, 5.0);
+    cur.hyper.maxGradNorm = clamp(Number(cur.hyper.maxGradNorm) || 1.0, 0.1, 5.0);
+    cur.hyper.replayRatio = clamp(Number.isFinite(+cur.hyper.replayRatio) ? +cur.hyper.replayRatio : 0.5, 0, 0.9);
+    cur.hyper.maxForgettingGap = clamp(Number.isFinite(+cur.hyper.maxForgettingGap) ? +cur.hyper.maxForgettingGap : 0.08, 0.01, 0.5);
+    cur.hyper.genCoupling = clamp(Number.isFinite(+cur.hyper.genCoupling) ? +cur.hyper.genCoupling : 0.65, 0, 1.0);
+    cur.hyper.autoTrain = cur.hyper.autoTrain !== false;
+    cur.hyper.autoUpgrade = cur.hyper.autoUpgrade !== false;
+    cur.telemetry = Object.assign({
+      lossDelta: 0, replayRatio: 0, replaySize: 0, forgettingGap: 0, gradNorm: 0,
+      calibError: 0.18, driftScore: 0, rollbacks: 0, staleDrops: 0, upgradesApplied: 0, lastPromoteTs: 0
+    }, cur.telemetry || {});
+    cur.persona = Object.assign({
+      visualVsVerbal: 0, deepVsSprint: 0, activeVsReflective: 0,
+      morningVsNight: 0, challengeAppetite: 0, consistencyRhythm: 0.5
+    }, cur.persona || {});
+    cur.circadianAcc = Object.assign({
+      morning: { sum: 0, n: 0 }, afternoon: { sum: 0, n: 0 },
+      evening: { sum: 0, n: 0 }, night: { sum: 0, n: 0 }
+    }, cur.circadianAcc || {});
+    ensureHeavyStructures(cur);
+    return cur;
+  }
+
+  function getGenMatrixGates() {
+    let gm = null;
+    if (typeof window !== 'undefined' && window.SFNoteEngine && SFNoteEngine.ensureMatrix) {
+      try { gm = SFNoteEngine.ensureMatrix(); } catch (_) {}
+    } else if (typeof S !== 'undefined' && S && S.brain && S.brain.cardGenMatrix) {
+      gm = S.brain.cardGenMatrix;
+    }
+    const aw = (gm && gm.angleWeights && typeof gm.angleWeights === 'object') ? gm.angleWeights : {};
+    return GEN_CHANNELS.map(ch => clamp(Number(aw[ch]) || 1.0, 0.4, 2.0));
+  }
+
+  function hourBucket(hr) {
+    if (hr >= 5 && hr < 12) return 'morning';
+    if (hr >= 12 && hr < 17) return 'afternoon';
+    if (hr >= 17 && hr < 22) return 'evening';
+    return 'night';
+  }
+
+  function secRecency(net, sec, now) {
+    const ts = +(net.sectionLastTs && net.sectionLastTs[sec]) || 0;
+    if (!ts) return 0.5;
+    const days = Math.max(0, (now - ts) / 864e5);
+    return Math.exp(-days / 7);
+  }
+
+  function encodeContext(stateOverride, hourOverride) {
+    const st = stateOverride || (typeof S !== 'undefined' && S ? S : {});
+    const now = Date.now();
+    const hr = Number.isFinite(hourOverride) ? hourOverride : new Date().getHours();
+    const dToday = typeof today === 'function' ? today() : new Date().toLocaleDateString('en-CA');
+    const net = ensureNet();
+
+    // 1. study (4 standardized neurons with log-clamped latency & stability)
+    const cards = Array.isArray(st.cards) ? st.cards : [];
+    const dueCards = cards.filter(c => (+c.due || 0) <= now).length;
+    const duePressure = cards.length ? clamp(dueCards / Math.max(10, cards.length), 0, 1) : 0;
+    const timed = cards.filter(c => +c.avgSec > 0);
+    const avgSec = timed.length ? timed.reduce((a, c) => a + clamp(+c.avgSec || 0, 0.4, 180), 0) / timed.length : 6;
+    const recallSpeed = clamp(1 - normLogLatency(avgSec), 0, 1);
+    const lapses = cards.filter(c => c.leech || (+c.lapses || 0) >= 3).length;
+    const stabilityIdx = cards.length ? clamp(1 - (lapses / Math.max(5, cards.length)), 0, 1) : 0.7;
+    const clozeIo = cards.length ? clamp(cards.filter(c => (c.io && c.io.img) || /\{\{c\d+::/i.test(c.front || '')).length / cards.length, 0, 1) : 0.25;
+
+    // 2. notes (4 neurons)
+    const lib = Array.isArray(st.lib) ? st.lib : [];
+    const docVol = clamp(lib.length / 25, 0, 1);
+    const hlTotal = lib.reduce((a, d) => a + (Array.isArray(d.hl) ? d.hl.length : 0), 0);
+    const hlDensity = clamp(hlTotal / Math.max(10, lib.length * 4), 0, 1);
+    const bmInkTotal = lib.reduce((a, d) => a + (Array.isArray(d.bm) ? d.bm.length : 0) + (d.pnotes ? Object.keys(d.pnotes).length : 0), 0);
+    const bmInkEngage = clamp(bmInkTotal / 20, 0, 1);
+    const pageVel = lib.length ? clamp(lib.reduce((a, d) => a + ((+d.pos || 0) + 1) / Math.max(1, +d.n || 1), 0) / lib.length, 0, 1) : 0;
+
+    // 3. problems (4 neurons, incorporating active track hash)
+    const pHist = (st.problems && Array.isArray(st.problems.hist)) ? st.problems.hist.slice(-30) : [];
+    const probAcc = pHist.length ? pHist.filter(x => x && x.ok).length / pHist.length : 0.5;
+    const pToday = (st.problems && st.problems.daily && +st.problems.daily[dToday]) || 0;
+    const pGoal = Math.max(1, +(st.brain && st.brain.policy && st.brain.policy.dailyProblemGoal) || 3);
+    const probQuota = clamp(pToday / pGoal, 0, 1);
+    const tracks = (st.problems && st.problems.tracks && typeof st.problems.tracks === 'object') ? Object.values(st.problems.tracks) : [];
+    const avgRating = tracks.length ? tracks.reduce((a, t) => a + (+t.rating || 1050), 0) / tracks.length : 1050;
+    const ratingTier = clamp((avgRating - 800) / 800, 0, 1);
+    const trackBreadth = tracks.length ? clamp(tracks.filter(t => (+t.attempted || 0) > 0).length / tracks.length, 0, 1) : 0;
+
+    // 4. test (4 neurons)
+    const rs = (st.mind && Array.isArray(st.mind.readScores)) ? st.mind.readScores.slice(-10) : [];
+    const testAcc = rs.length ? clamp((rs.reduce((a, r) => a + (+r.acc || 0), 0) / rs.length) / 100, 0, 1) : 0.5;
+    const testCadence = clamp((net.sectionCounts.test || 0) / 20, 0, 1);
+    const savedConc = (st.problems && Array.isArray(st.problems.savedConcepts)) ? st.problems.savedConcepts.length : 0;
+    const conceptCov = clamp(savedConc / 20, 0, 1);
+    const testSpeed = rs.length ? clamp((rs.reduce((a, r) => a + (+r.wpm || 120), 0) / rs.length) / 260, 0, 1) : 0.5;
+
+    // 5. read (4 neurons)
+    const books = Array.isArray(st.books) ? st.books : [];
+    const activeBooks = books.filter(b => b && b.st !== 'done');
+    const activeBookProg = activeBooks.length ? clamp(activeBooks.reduce((a, b) => a + ((+b.page || 0) / Math.max(1, +b.pages || 200)), 0) / activeBooks.length, 0, 1) : 0;
+    const trophies = clamp(books.filter(b => b && b.st === 'done').length / 20, 0, 1);
+    const wpmCal = clamp(((st.rd && +st.rd.baseWpm) || 210) / 400, 0, 1);
+    const readConsist = secRecency(net, 'read', now);
+
+    // 6. journal (4 neurons)
+    const journals = (st.mind && Array.isArray(st.mind.journal)) ? st.mind.journal : [];
+    const journalToday = journals.some(j => j && j.d === dToday) ? 1 : secRecency(net, 'journal', now) * 0.6;
+    const cadence7d = clamp(journals.slice(-7).length / 7, 0, 1);
+    const lastJ = journals.length ? journals[journals.length - 1] : null;
+    const jDepth = lastJ ? clamp(String(lastJ.txt || '').length / 400, 0, 1) : 0;
+    const echoes = (st.mind && Array.isArray(st.mind.echoes)) ? st.mind.echoes.length : 0;
+    const echoLink = clamp(echoes / 12, 0, 1);
+
+    // 7. mind (4 neurons, incorporating language categorical flag)
+    const focusMin = ((st.mind && st.mind.focus && +st.mind.focus[dToday]) || 0);
+    const focusNorm = clamp(focusMin / 60, 0, 1);
+    const words = Array.isArray(st.words) ? st.words : [];
+    const wordMastery = words.length ? clamp(words.reduce((a, w) => a + (+w.lvl || 1), 0) / (words.length * 4), 0, 1) : 0.5;
+    const sp = (st.mind && st.mind.spellStats) || { ok: 0, tot: 0 };
+    const coachAcc = (+sp.tot || 0) > 0 ? clamp((+sp.ok || 0) / (+sp.tot || 1), 0, 1) : 0.5;
+    const langFlag = st.uiLang === 'fr' ? 1 : 0;
+    const eyeNorm = clamp(((((st.mind && st.mind.eyeBest && +st.mind.eyeBest.sessions) || 0) / 15) * 0.8) + langFlag * 0.2, 0, 1);
+
+    // 8. plan (4 neurons + circadian phase)
+    const goals = (st.plan && Array.isArray(st.plan.goals)) ? st.plan.goals : [];
+    const goalUrg = goals.length ? clamp(goals.filter(g => (+g.prog || 0) < 100).length / 6, 0, 1) : 0;
+    const courses = (st.plan && Array.isArray(st.plan.courses)) ? st.plan.courses : [];
+    let gapSum = 0, gapN = 0;
+    courses.forEach(c => {
+      if (typeof courseStats === 'function') {
+        const cs = courseStats(c);
+        if (cs && cs.curAvg != null) { gapSum += clamp(1 - ((+c.target - cs.curAvg) / 30), 0, 1); gapN++; }
+      }
+    });
+    const courseHealth = gapN ? gapSum / gapN : 0.65;
+    const fin = st.finance || {};
+    const bud = Math.max(100, +fin.monthlyBudget || 1500);
+    const budgetDisc = clamp(1 - ((+fin.spent || 0) / bud), 0, 1);
+    const circadianPhase = (Math.sin((2 * Math.PI * (hr % 24)) / 24) + 1) * 0.5;
+
+    const bySection = {
+      study: [duePressure, recallSpeed, stabilityIdx, clozeIo],
+      notes: [docVol, hlDensity, bmInkEngage, pageVel],
+      problems: [probAcc, probQuota, ratingTier, trackBreadth],
+      test: [testAcc, testCadence, conceptCov, testSpeed],
+      read: [activeBookProg, trophies, wpmCal, readConsist],
+      journal: [journalToday, cadence7d, jDepth, echoLink],
+      mind: [focusNorm, wordMastery, coachAcc, eyeNorm],
+      plan: [goalUrg, courseHealth, budgetDisc, circadianPhase]
+    };
+    // Gently blend normalized SFBehavior telemetry into section sensory neurons
+    if (typeof window !== 'undefined' && window.SFBehavior && SFBehavior.getFeatureVector) {
+      const bv = SFBehavior.getFeatureVector();
+      bySection.study[1] = clamp(bySection.study[1] * 0.78 + bv[10] * 0.22, 0, 1); // calibrated vs fragile
+      bySection.study[2] = clamp(bySection.study[2] * 0.8 + (1 - bv[3]) * 0.2, 0, 1); // inversion resistance
+      bySection.notes[3] = clamp(bySection.notes[3] * 0.75 + bv[11] * 0.25, 0, 1); // revisit ratio
+      bySection.test[1] = clamp(bySection.test[1] * 0.7 + bv[8] * 0.3, 0, 1); // error queue pressure
+      bySection.problems[3] = clamp(bySection.problems[3] * 0.75 + bv[9] * 0.25, 0, 1); // bridge urgency
+      bySection.mind[0] = clamp(bySection.mind[0] * 0.8 + (1 - bv[6]) * 0.2, 0, 1); // freshness (1 - fatigue)
+    }
+
+    const flat = [];
+    SECTIONS.forEach(sec => {
+      const gain = clamp(Number(net.sectionGains[sec]) || 1.0, 0.2, 2.5);
+      const vals = bySection[sec] || [0, 0, 0, 0];
+      for (let i = 0; i < NEURONS_PER_SEC; i++) {
+        flat.push(clamp((vals[i] || 0) * gain, 0, 2.5));
+      }
+    });
+    return { flat, bySection };
+  }
+
+  function updateDriftTracker(net, flat) {
+    let diffSum = 0;
+    for (let i = 0; i < IN_DIM; i++) {
+      const v = clamp(Number(flat[i]) || 0, 0, 2.5);
+      net.featFast[i] = net.featFast[i] * 0.8 + v * 0.2;
+      net.featBase[i] = net.featBase[i] * 0.97 + v * 0.03;
+      diffSum += Math.abs(net.featFast[i] - net.featBase[i]);
+    }
+    net.telemetry.driftScore = clamp(diffSum / IN_DIM, 0, 1);
+    return net.telemetry.driftScore;
+  }
+
+  function normalizeX(x) {
+    if (Array.isArray(x) && x.length === IN_DIM) return x;
+    if (x && Array.isArray(x.flat) && x.flat.length === IN_DIM) return x.flat;
+    return encodeContext().flat;
+  }
+
+  function forward(xIn, netOverride, gmGatesOverride) {
+    const net = netOverride || ensureNet();
+    const x = normalizeX(xIn);
+    const gmGates = Array.isArray(gmGatesOverride) && gmGatesOverride.length === GM_DIM ? gmGatesOverride : getGenMatrixGates();
+    const coupling = clamp(Number(net.hyper && net.hyper.genCoupling != null ? net.hyper.genCoupling : 0.65), 0, 1);
+
+    const h1 = new Array(H1_DIM);
+    for (let j = 0; j < H1_DIM; j++) {
+      let s = net.b1[j] || 0;
+      const row = net.W1[j];
+      for (let i = 0; i < IN_DIM; i++) s += (row[i] || 0) * (x[i] || 0);
+      h1[j] = Math.tanh(s);
+    }
+
+    const z2 = new Array(H2_DIM);
+    const h2 = new Array(H2_DIM);
+    for (let j = 0; j < H2_DIM; j++) {
+      let s = net.b2[j] || 0;
+      const row = net.W2[j];
+      for (let i = 0; i < H1_DIM; i++) s += (row[i] || 0) * h1[i];
+      z2[j] = s;
+      h2[j] = leakyRelu(s);
+    }
+
+    const gmRaw = new Array(GM_DIM);
+    const gmGated = new Array(GM_DIM);
+    for (let m = 0; m < GM_DIM; m++) {
+      let s = net.b3[m] || 0;
+      const row = net.W3[m];
+      for (let j = 0; j < H2_DIM; j++) s += (row[j] || 0) * h2[j];
+      gmRaw[m] = sigmoid(s);
+      const gate = 1 + (gmGates[m] - 1) * coupling;
+      gmGated[m] = Math.tanh(gmRaw[m] * gate);
+    }
+
+    const l4in = gmGated.concat(h2);
+    const fastBias = (net.fastState && Array.isArray(net.fastState.sectionBias)) ? net.fastState.sectionBias : new Array(OUT_DIM).fill(0);
+    const temp = 1 + 1.5 * clamp((net.telemetry && net.telemetry.calibError) || 0, 0, 0.6) + 0.8 * clamp((net.telemetry && net.telemetry.driftScore) || 0, 0, 0.6);
+
+    // Head A: Next-best-activity (softmax w/ calibration temperature)
+    const logits = new Array(OUT_DIM);
+    let maxL = -Infinity;
+    for (let k = 0; k < OUT_DIM; k++) {
+      let s = (net.b4[k] || 0) + (fastBias[k] || 0);
+      const row = net.W4[k];
+      for (let i = 0; i < L4_IN_DIM; i++) s += (row[i] || 0) * l4in[i];
+      logits[k] = s / temp;
+      if (logits[k] > maxL) maxL = logits[k];
+    }
+    const probs = new Array(OUT_DIM);
+    let sumExp = 0;
+    for (let k = 0; k < OUT_DIM; k++) {
+      const e = Math.exp(clamp(logits[k] - maxL, -30, 30));
+      probs[k] = e;
+      sumExp += e;
+    }
+    for (let k = 0; k < OUT_DIM; k++) probs[k] /= (sumExp || 1);
+
+    // Head B: Recall / success probability
+    let rSum = (net.bRecall || 0) + ((net.fastState && net.fastState.recallOffset) || 0);
+    const wR = net.wRecall || new Array(L4_IN_DIM).fill(0);
+    for (let i = 0; i < L4_IN_DIM; i++) rSum += (wR[i] || 0) * l4in[i];
+    const recallProb = sigmoid(rSum);
+
+    // Head C: Expected normalized log-latency
+    let lSum = (net.bLatency || 0) + ((net.fastState && net.fastState.latencyOffset) || 0);
+    const wL = net.wLatency || new Array(L4_IN_DIM).fill(0);
+    for (let i = 0; i < L4_IN_DIM; i++) lSum += (wL[i] || 0) * l4in[i];
+    const latNorm = sigmoid(lSum);
+
+    const genProfile = {};
+    GEN_CHANNELS.forEach((ch, idx) => { genProfile[ch] = gmGated[idx]; });
+    return { x, h1, z2, h2, gmRaw, gmGated, gmGates, l4in, logits, probs, recallProb, latNorm, expectedLatencySec: denormLatencySec(latNorm), temp, genProfile };
+  }
+
+  function inferGenTarget(section, gmRaw, meta) {
+    const tgt = gmRaw.slice();
+    if (meta && meta.angle) {
+      const ai = GEN_CHANNELS.indexOf(meta.angle);
+      if (ai >= 0) {
+        tgt.forEach((_, i) => { tgt[i] = i === ai ? 0.92 : Math.max(0.18, tgt[i] * 0.85); });
+        return tgt;
+      }
+    }
+    if (section === 'notes' || section === 'read') { tgt[2] = 0.72; tgt[3] = 0.76; tgt[5] = 0.78; if (meta && meta.source === 'ink') tgt[4] = 0.9; }
+    else if (section === 'study') { tgt[0] = 0.82; tgt[1] = 0.78; if (meta && (meta.source === 'io' || meta.source === '3d')) tgt[4] = 0.92; }
+    else if (section === 'problems' || section === 'test') { tgt[0] = 0.85; tgt[1] = 0.86; tgt[3] = 0.75; }
+    else if (section === 'journal') { tgt[5] = 0.84; tgt[2] = 0.65; }
+    return tgt;
+  }
+
+  function sanitizeSample(section, reward, xOverride, meta, opts = {}) {
+    if (!opts.allowSynthetic && ((typeof window !== 'undefined' && window._sfSimActive) || (meta && (meta.synthetic || meta.demo || meta.source === 'epoch')))) return null;
+    const targetIdx = SECTIONS.indexOf(section);
+    if (targetIdx < 0) return null;
+    const x = normalizeX(xOverride);
+    if (!x.every(Number.isFinite)) return null;
+    const safeReward = clamp(Number(reward) || 0.75, 0.1, 1.5);
+    const hasRecall = meta && (meta.recallY != null || meta.q != null || typeof meta.ok === 'boolean' || meta.acc != null);
+    const recallY = hasRecall
+      ? clamp(meta.recallY != null ? +meta.recallY : meta.q != null ? (meta.q >= 2 ? 1 : meta.q === 1 ? 0.55 : 0) : typeof meta.ok === 'boolean' ? (meta.ok ? 1 : 0) : (+meta.acc || 70) / 100, 0, 1)
+      : null;
+    const hasLat = meta && Number.isFinite(Number(meta.sec)) && Number(meta.sec) > 0;
+    const latY = hasLat ? normLogLatency(meta.sec) : null;
+    const stratum = `${section}:${String((meta && (meta.course || meta.track || meta.source)) || 'general').slice(0, 24)}`;
+    const isHard = !!(meta && (meta.leech || meta.ok === false || (meta.q != null && meta.q === 0)));
+    const nowTs = Date.now();
+    const hr = Number.isFinite(meta && meta.hour) ? ((Math.floor(meta.hour) % 24) + 24) % 24 : new Date(nowTs).getHours();
+    return {
+      id: `ns_${++_sampleSeq}_${nowTs}`,
+      section,
+      targetIdx,
+      x: x.slice(),
+      hour: hr,
+      reward: safeReward,
+      recallY,
+      latY,
+      stratum,
+      isHard,
+      ts: nowTs,
+      synthetic: !!(meta && (meta.synthetic || meta.demo || meta.source === 'epoch')),
+      meta: meta || {}
+    };
+  }
+
+  function pushToBoundedBuffer(buf, maxLen, sample) {
+    if (buf.length >= maxLen) {
+      const counts = {};
+      buf.forEach(item => { counts[item.stratum] = (counts[item.stratum] || 0) + 1; });
+      let evictIdx = -1, maxC = -1;
+      for (let i = 0; i < buf.length; i++) {
+        if (buf[i].isHard) continue;
+        const c = counts[buf[i].stratum] || 1;
+        if (c > maxC) { maxC = c; evictIdx = i; }
+      }
+      buf.splice(evictIdx >= 0 ? evictIdx : 0, 1);
+    }
+    buf.push(sample);
+  }
+
+  function pushReplay(sample, heavyTarget) {
+    const hv = heavyTarget || _heavy;
+    if (!heavyTarget) ensureHeavyStructures(ensureNet());
+    // Enforce strict disjointness: validation samples must never enter replay/training buffer
+    if (sample.id && hv.validationSet && hv.validationSet.some(v => v && v.id === sample.id)) return;
+    pushToBoundedBuffer(hv.replayBuffer, REPLAY_MAX, sample);
+  }
+
+  function pushValidation(sample, heavyTarget) {
+    const hv = heavyTarget || _heavy;
+    if (!heavyTarget) ensureHeavyStructures(ensureNet());
+    if (sample.id && hv.replayBuffer && hv.replayBuffer.some(r => r && r.id === sample.id)) return;
+    pushToBoundedBuffer(hv.validationSet, VAL_MAX, sample);
+  }
+
+  function pickReplaySlice(freshCount, replayRatio, heavyTarget) {
+    const hv = heavyTarget || _heavy;
+    const buf = hv.replayBuffer || [];
+    if (!buf.length) return [];
+    const desired = Math.min(buf.length, Math.max(2, Math.round(freshCount * (replayRatio / Math.max(0.1, 1 - replayRatio)))));
+    const replay = [];
+    const step = Math.max(1, Math.floor(buf.length / desired));
+    for (let i = 0; i < buf.length && replay.length < desired; i += step) replay.push(buf[i]);
+    return replay;
+  }
+
+  function evaluateAgainstBaselines(netOverride, heavyOverride, gmGatesOverride) {
+    const net = netOverride || ensureNet();
+    const hv = heavyOverride || _heavy;
+    const val = (hv && Array.isArray(hv.validationSet)) ? hv.validationSet : [];
+    const gmGates = Array.isArray(gmGatesOverride) && gmGatesOverride.length === GM_DIM ? gmGatesOverride : getGenMatrixGates();
+    const avgRec = baselineAvgRecall(net);
+    const avgLat = baselineAvgLatNorm(net);
+
+    let actN = 0, nnActLoss = 0, baseActLoss = 0, nnActHits = 0, baseActHits = 0;
+    let recN = 0, nnRecLoss = 0, baseRecLoss = 0;
+    let latN = 0, nnLatLoss = 0, baseLatLoss = 0;
+    const huber = err => { const a = Math.abs(err); return a <= HUBER_DELTA ? 0.5 * err * err : HUBER_DELTA * (a - 0.5 * HUBER_DELTA); };
+    const bce = (p, y) => -(y * Math.log(Math.max(1e-6, p)) + (1 - y) * Math.log(Math.max(1e-6, 1 - p)));
+
+    for (let i = 0; i < val.length; i++) {
+      const s = val[i];
+      if (!s) continue;
+      const fw = forward(s.x, net, gmGates);
+      const bProbs = baselineSectionProbs(net, s.hour);
+      nnActLoss += -Math.log(Math.max(1e-6, fw.probs[s.targetIdx] || 1e-6));
+      baseActLoss += -Math.log(Math.max(1e-6, bProbs[s.targetIdx] || 1e-6));
+      let nnBest = 0, bBest = 0;
+      for (let k = 1; k < OUT_DIM; k++) {
+        if (fw.probs[k] > fw.probs[nnBest]) nnBest = k;
+        if (bProbs[k] > bProbs[bBest]) bBest = k;
+      }
+      if (nnBest === s.targetIdx) nnActHits++;
+      if (bBest === s.targetIdx) baseActHits++;
+      actN++;
+
+      if (s.recallY != null && Number.isFinite(s.recallY)) {
+        nnRecLoss += bce(fw.recallProb, s.recallY);
+        baseRecLoss += bce(avgRec, s.recallY);
+        recN++;
+      }
+      if (s.latY != null && Number.isFinite(s.latY)) {
+        nnLatLoss += huber(fw.latNorm - s.latY);
+        baseLatLoss += huber(avgLat - s.latY);
+        latN++;
+      }
+    }
+
+    const res = {
+      valCount: actN,
+      recallValCount: recN,
+      latencyValCount: latN,
+      nnActLoss: actN ? nnActLoss / actN : null,
+      baseActLoss: actN ? baseActLoss / actN : null,
+      nnActAcc: actN ? nnActHits / actN : null,
+      baseActAcc: actN ? baseActHits / actN : null,
+      nnRecallLoss: recN ? nnRecLoss / recN : null,
+      baseRecallLoss: recN ? baseRecLoss / recN : null,
+      nnLatLoss: latN ? nnLatLoss / latN : null,
+      baseLatLoss: latN ? baseLatLoss / latN : null,
+      nnBeatsActivity: actN >= MIN_VAL_ACTIVITY && (nnActLoss / actN) < (baseActLoss / actN) - 1e-4,
+      nnBeatsRecall: recN >= MIN_VAL_HEAD && (nnRecLoss / recN) < (baseRecLoss / recN) - 1e-4,
+      nnBeatsLatency: latN >= MIN_VAL_HEAD && (nnLatLoss / latN) < (baseLatLoss / latN) - 1e-4
+    };
+    return res;
+  }
+
+  function evalSlice(weights, netMeta, slice, gmGates) {
+    if (!slice || !slice.length) return { loss: 0, acc: 1 };
+    const probe = Object.assign({}, netMeta, weights);
+    let lossSum = 0, hits = 0;
+    for (let i = 0; i < slice.length; i++) {
+      const s = slice[i];
+      const fw = forward(s.x, probe, gmGates);
+      lossSum += -Math.log(Math.max(1e-6, fw.probs[s.targetIdx] || 1e-6));
+      let best = 0;
+      for (let k = 1; k < OUT_DIM; k++) if (fw.probs[k] > fw.probs[best]) best = k;
+      if (best === s.targetIdx) hits++;
+    }
+    return { loss: lossSum / slice.length, acc: hits / slice.length };
+  }
+
+  function consolidateLocal(weightsIn, netMeta, anchor, fisher, momentsIn, batch, valSlice, hyper, gmGates) {
+    const N = batch.length;
+    if (!N) return { ok: false, promoted: false, reason: 'empty_batch' };
+    const w = extractWeights(weightsIn);
+    const f = {
+      W1: cloneMat(fisher.W1), W2: cloneMat(fisher.W2),
+      W3: cloneMat(fisher.W3), W4: cloneMat(fisher.W4),
+      wRecall: fisher.wRecall.slice(), wLatency: fisher.wLatency.slice()
+    };
+    const m = { t: (momentsIn.t || 0) + 1, m: { W1: cloneMat(momentsIn.m.W1), W2: cloneMat(momentsIn.m.W2), W3: cloneMat(momentsIn.m.W3), W4: cloneMat(momentsIn.m.W4), wRecall: momentsIn.m.wRecall.slice(), wLatency: momentsIn.m.wLatency.slice() }, v: { W1: cloneMat(momentsIn.v.W1), W2: cloneMat(momentsIn.v.W2), W3: cloneMat(momentsIn.v.W3), W4: cloneMat(momentsIn.v.W4), wRecall: momentsIn.v.wRecall.slice(), wLatency: momentsIn.v.wLatency.slice() } };
+
+    const prevBatchLoss = evalSlice(w, netMeta, batch, gmGates).loss;
+    const oldBefore = evalSlice(w, netMeta, valSlice, gmGates);
+
+    // Accumulate gradients across mini-batch
+    const gW1 = zerosMat(H1_DIM, IN_DIM), gb1 = new Array(H1_DIM).fill(0);
+    const gW2 = zerosMat(H2_DIM, H1_DIM), gb2 = new Array(H2_DIM).fill(0);
+    const gW3 = zerosMat(GM_DIM, H2_DIM), gb3 = new Array(GM_DIM).fill(0);
+    const gW4 = zerosMat(OUT_DIM, L4_IN_DIM), gb4 = new Array(OUT_DIM).fill(0);
+    const gwR = new Array(L4_IN_DIM).fill(0); let gbR = 0;
+    const gwL = new Array(L4_IN_DIM).fill(0); let gbL = 0;
+    const coupling = clamp(hyper.genCoupling != null ? +hyper.genCoupling : 0.65, 0, 1);
+
+    let recallLossSum = 0, recallN = 0, latLossSum = 0, latN = 0;
+    for (let bi = 0; bi < N; bi++) {
+      const s = batch[bi];
+      const probe = Object.assign({}, netMeta, w);
+      const fw = forward(s.x, probe, gmGates);
+      const gmTarget = s.gmTarget || inferGenTarget(s.section, fw.gmRaw, s.meta);
+      const dLog = fw.probs.map((p, k) => (p - (k === s.targetIdx ? 1 : 0)) * (s.reward || 1));
+
+      const dL4In = new Array(L4_IN_DIM).fill(0);
+      for (let k = 0; k < OUT_DIM; k++) {
+        for (let i = 0; i < L4_IN_DIM; i++) {
+          dL4In[i] += w.W4[k][i] * dLog[k];
+          gW4[k][i] += dLog[k] * fw.l4in[i];
+        }
+        gb4[k] += dLog[k];
+      }
+
+      if (s.recallY != null) {
+        const dR = (fw.recallProb - s.recallY) * 0.6;
+        recallLossSum += -(s.recallY * Math.log(Math.max(1e-6, fw.recallProb)) + (1 - s.recallY) * Math.log(Math.max(1e-6, 1 - fw.recallProb)));
+        recallN++;
+        for (let i = 0; i < L4_IN_DIM; i++) { gwR[i] += dR * fw.l4in[i]; dL4In[i] += w.wRecall[i] * dR; }
+        gbR += dR;
+      }
+
+      if (s.latY != null) {
+        const err = fw.latNorm - s.latY;
+        const absErr = Math.abs(err);
+        latLossSum += absErr <= HUBER_DELTA ? 0.5 * err * err : HUBER_DELTA * (absErr - 0.5 * HUBER_DELTA);
+        latN++;
+        const dHuber = absErr <= HUBER_DELTA ? err : HUBER_DELTA * Math.sign(err);
+        const dL = dHuber * fw.latNorm * (1 - fw.latNorm) * 0.8;
+        for (let i = 0; i < L4_IN_DIM; i++) { gwL[i] += dL * fw.l4in[i]; dL4In[i] += w.wLatency[i] * dL; }
+        gbL += dL;
+      }
+
+      const dGm = new Array(GM_DIM);
+      for (let gmIdx = 0; gmIdx < GM_DIM; gmIdx++) {
+        const gate = 1 + ((gmGates[gmIdx] || 1) - 1) * coupling;
+        const dSig = fw.gmRaw[gmIdx] * (1 - fw.gmRaw[gmIdx]);
+        const aux = gmTarget ? (fw.gmRaw[gmIdx] - gmTarget[gmIdx]) : 0;
+        dGm[gmIdx] = dL4In[gmIdx] * (1 - fw.gmGated[gmIdx] * fw.gmGated[gmIdx]) * gate * dSig + 0.3 * aux * dSig;
+      }
+
+      const dH2 = new Array(H2_DIM);
+      for (let j = 0; j < H2_DIM; j++) dH2[j] = dL4In[GM_DIM + j];
+      for (let gmIdx = 0; gmIdx < GM_DIM; gmIdx++) {
+        for (let j = 0; j < H2_DIM; j++) {
+          dH2[j] += w.W3[gmIdx][j] * dGm[gmIdx];
+          gW3[gmIdx][j] += dGm[gmIdx] * fw.h2[j];
+        }
+        gb3[gmIdx] += dGm[gmIdx];
+      }
+
+      const dH1 = new Array(H1_DIM).fill(0);
+      for (let j = 0; j < H2_DIM; j++) {
+        const dZ2 = dH2[j] * (fw.z2[j] >= 0 ? 1 : LRELU_A);
+        for (let i = 0; i < H1_DIM; i++) {
+          dH1[i] += w.W2[j][i] * dZ2;
+          gW2[j][i] += dZ2 * fw.h1[i];
+        }
+        gb2[j] += dZ2;
+      }
+
+      for (let j = 0; j < H1_DIM; j++) {
+        const dZ1 = dH1[j] * (1 - fw.h1[j] * fw.h1[j]);
+        for (let i = 0; i < IN_DIM; i++) gW1[j][i] += dZ1 * fw.x[i];
+        gb1[j] += dZ1;
+      }
+    }
+
+    // Average gradients + add EWC anchor gradient & compute global L2 norm
+    const invN = 1 / N;
+    const ewcL = Math.max(0, Number(hyper.ewcLambda) || 0);
+    let sqSum = 0;
+    const addEwcAndSum = (gArr, wArr, aArr, fArr) => {
+      for (let i = 0; i < gArr.length; i++) {
+        const g = gArr[i] * invN + ewcL * fArr[i] * (wArr[i] - aArr[i]);
+        gArr[i] = g;
+        sqSum += g * g;
+      }
+    };
+    gW1.forEach((r, j) => addEwcAndSum(r, w.W1[j], anchor.W1[j], f.W1[j]));
+    gW2.forEach((r, j) => addEwcAndSum(r, w.W2[j], anchor.W2[j], f.W2[j]));
+    gW3.forEach((r, j) => addEwcAndSum(r, w.W3[j], anchor.W3[j], f.W3[j]));
+    gW4.forEach((r, j) => addEwcAndSum(r, w.W4[j], anchor.W4[j], f.W4[j]));
+    addEwcAndSum(gwR, w.wRecall, anchor.wRecall, f.wRecall);
+    addEwcAndSum(gwL, w.wLatency, anchor.wLatency, f.wLatency);
+
+    const gradNorm = Math.sqrt(sqSum);
+    const maxNorm = Math.max(0.1, Number(hyper.maxGradNorm) || 1.0);
+    const clip = gradNorm > maxNorm ? maxNorm / gradNorm : 1.0;
+
+    // Warmup + cosine/inverse-sqrt decay + drift damping
+    const warmup = Math.min(1, m.t / 12);
+    const driftDamp = (netMeta.telemetry && netMeta.telemetry.driftScore > 0.35) ? 0.65 : 1.0;
+    const lr = clamp((Number(hyper.lr) || 0.028) * (0.35 + 0.65 * warmup) / Math.sqrt(1 + 0.018 * (netMeta.modelVer || 0)) * driftDamp, 0.001, 0.12);
+    const b1 = clamp(Number(hyper.momentum) || 0.9, 0, 0.95);
+    const b2 = clamp(Number(hyper.beta2) || 0.99, 0.5, 0.999);
+    const l2 = Math.max(0, Number(hyper.l2) || 0.0004);
+    const bc1 = 1 - Math.pow(b1, m.t);
+    const bc2 = 1 - Math.pow(b2, m.t);
+
+    const applyAdamW = (wArr, gArr, mArr, vArr, fArr) => {
+      for (let i = 0; i < wArr.length; i++) {
+        const g = gArr[i] * clip;
+        mArr[i] = b1 * mArr[i] + (1 - b1) * g;
+        vArr[i] = b2 * vArr[i] + (1 - b2) * g * g;
+        const mHat = mArr[i] / (bc1 || 1);
+        const vHat = vArr[i] / (bc2 || 1);
+        const upd = lr * (mHat / (Math.sqrt(vHat) + 1e-6) + l2 * wArr[i]);
+        wArr[i] = clamp(wArr[i] - upd, -4, 4);
+        fArr[i] = clamp(fArr[i] * 0.92 + (g * g) * 0.08, 0, 5);
+      }
+    };
+
+    w.W1.forEach((r, j) => applyAdamW(r, gW1[j], m.m.W1[j], m.v.W1[j], f.W1[j]));
+    w.W2.forEach((r, j) => applyAdamW(r, gW2[j], m.m.W2[j], m.v.W2[j], f.W2[j]));
+    w.W3.forEach((r, j) => applyAdamW(r, gW3[j], m.m.W3[j], m.v.W3[j], f.W3[j]));
+    w.W4.forEach((r, j) => applyAdamW(r, gW4[j], m.m.W4[j], m.v.W4[j], f.W4[j]));
+    applyAdamW(w.wRecall, gwR, m.m.wRecall, m.v.wRecall, f.wRecall);
+    applyAdamW(w.wLatency, gwL, m.m.wLatency, m.v.wLatency, f.wLatency);
+    for (let j = 0; j < H1_DIM; j++) w.b1[j] = clamp(w.b1[j] - lr * gb1[j] * invN * clip, -3, 3);
+    for (let j = 0; j < H2_DIM; j++) w.b2[j] = clamp(w.b2[j] - lr * gb2[j] * invN * clip, -3, 3);
+    for (let j = 0; j < GM_DIM; j++) w.b3[j] = clamp(w.b3[j] - lr * gb3[j] * invN * clip, -3, 3);
+    for (let k = 0; k < OUT_DIM; k++) w.b4[k] = clamp(w.b4[k] - lr * gb4[k] * invN * clip, -3, 3);
+    w.bRecall = clamp(w.bRecall - lr * gbR * invN * clip, -3, 3);
+    w.bLatency = clamp(w.bLatency - lr * gbL * invN * clip, -3, 3);
+
+    const finite = w.W1.flat().every(Number.isFinite) && w.W2.flat().every(Number.isFinite) && w.W3.flat().every(Number.isFinite) && w.W4.flat().every(Number.isFinite) && w.wRecall.every(Number.isFinite) && w.wLatency.every(Number.isFinite);
+    const candBatchLoss = evalSlice(w, netMeta, batch, gmGates).loss;
+    const oldAfter = evalSlice(w, netMeta, valSlice, gmGates);
+    const forgettingGap = valSlice && valSlice.length ? Math.max(0, oldAfter.loss - oldBefore.loss) : 0;
+    const lossDelta = candBatchLoss - prevBatchLoss;
+    const maxGap = Number(hyper.maxForgettingGap) || 0.08;
+    const promoted = finite && forgettingGap <= maxGap;
+
+    return {
+      ok: true,
+      promoted,
+      baseModelVer: netMeta.modelVer || 0,
+      nextModelVer: (netMeta.modelVer || 0) + (promoted ? 1 : 0),
+      weights: w,
+      fisher: f,
+      moments: m,
+      telemetry: {
+        lossAfter: candBatchLoss,
+        lossDelta,
+        forgettingGap,
+        gradNorm,
+        valLossAfter: valSlice && valSlice.length ? oldAfter.loss : null,
+        recallLoss: recallN ? recallLossSum / recallN : null,
+        latencyLoss: latN ? latLossSum / latN : null
+      },
+      updatedAt: Date.now()
+    };
+  }
+
+  function applyConsolidationResult(net, res, replayRatioUsed, freshCount, metaHint) {
+    if (!res || !res.ok) return false;
+    if ((res.baseModelVer || 0) !== (net.modelVer || 0)) {
+      net.telemetry.staleDrops = (net.telemetry.staleDrops || 0) + 1;
+      return false;
+    }
+    const hv = (metaHint && metaHint.heavyTarget) || _heavy;
+    net.telemetry.gradNorm = res.telemetry.gradNorm;
+    net.telemetry.lossDelta = res.telemetry.lossDelta;
+    net.telemetry.forgettingGap = res.telemetry.forgettingGap;
+    net.telemetry.replayRatio = replayRatioUsed;
+    net.telemetry.replaySize = hv.replayBuffer.length;
+    net.telemetry.validationSize = hv.validationSet.length;
+
+    if (!res.promoted) {
+      net.telemetry.rollbacks = (net.telemetry.rollbacks || 0) + 1;
+      if (!(metaHint && metaHint.isDemo) && typeof save === 'function') save();
+      return false;
+    }
+
+    Object.assign(net, res.weights);
+    net.modelVer = res.nextModelVer;
+    net.updatedAt = res.updatedAt || Date.now();
+    net.steps += freshCount;
+    net.lastTrained = net.updatedAt;
+    net.lossEma = net.lossEma * 0.85 + (res.telemetry.lossAfter || net.lossEma) * 0.15;
+    if (res.telemetry.recallLoss != null) net.recallLossEma = net.recallLossEma * 0.85 + res.telemetry.recallLoss * 0.15;
+    if (res.telemetry.latencyLoss != null) net.latencyLossEma = net.latencyLossEma * 0.85 + res.telemetry.latencyLoss * 0.15;
+    net.telemetry.lastPromoteTs = net.updatedAt;
+
+    // Fold fast online state gently into core biases (full IEEE-754 precision)
+    for (let k = 0; k < OUT_DIM; k++) {
+      net.b4[k] = clamp(net.b4[k] + net.fastState.sectionBias[k] * 0.35, -3, 3);
+      net.fastState.sectionBias[k] = net.fastState.sectionBias[k] * 0.65;
+    }
+    net.bRecall = clamp(net.bRecall + net.fastState.recallOffset * 0.35, -3, 3);
+    net.fastState.recallOffset = net.fastState.recallOffset * 0.65;
+    net.bLatency = clamp(net.bLatency + net.fastState.latencyOffset * 0.35, -3, 3);
+    net.fastState.latencyOffset = net.fastState.latencyOffset * 0.65;
+    net.fastState.pendingCount = 0;
+
+    hv.modelVer = net.modelVer;
+    hv.fisherDiag = res.fisher;
+    hv.moments = res.moments;
+    const blend = (a, b) => a.map((row, i) => Array.isArray(row) ? row.map((v, j) => v * 0.82 + b[i][j] * 0.18) : (row * 0.82 + b[i] * 0.18));
+    hv.anchorWeights = {
+      W1: blend(hv.anchorWeights.W1, net.W1), b1: blend(hv.anchorWeights.b1, net.b1),
+      W2: blend(hv.anchorWeights.W2, net.W2), b2: blend(hv.anchorWeights.b2, net.b2),
+      W3: blend(hv.anchorWeights.W3, net.W3), b3: blend(hv.anchorWeights.b3, net.b3),
+      W4: blend(hv.anchorWeights.W4, net.W4), b4: blend(hv.anchorWeights.b4, net.b4),
+      wRecall: blend(hv.anchorWeights.wRecall, net.wRecall), bRecall: hv.anchorWeights.bRecall * 0.82 + net.bRecall * 0.18,
+      wLatency: blend(hv.anchorWeights.wLatency, net.wLatency), bLatency: hv.anchorWeights.bLatency * 0.82 + net.bLatency * 0.18
+    };
+
+    if (!(metaHint && metaHint.isDemo)) {
+      if (net.hyper.autoUpgrade && net.modelVer % 3 === 0) {
+        // Suggestion-only: queues a proposal when minimum real data threshold is met
+        runBoundedSelfUpgrade(metaHint || {});
+      }
+      if (typeof save === 'function') save();
+    }
+    return true;
+  }
+
+  function consolidateNow(opts = {}) {
+    const net = ensureNet();
+    if (!net.enabled) return { ok: false, promoted: false, reason: 'disabled' };
+    ensureHeavyStructures(net);
+
+    // Strictly real samples only — never seed synthetic data on automatic or manual real consolidation
+    const fresh = _ingestQueue.splice(0, _ingestQueue.length).filter(s => s && !s.synthetic);
+    if (!fresh.length && !_heavy.replayBuffer.length) {
+      return { ok: false, promoted: false, reason: 'empty_queue' };
+    }
+    fresh.forEach(s => pushReplay(s, _heavy));
+
+    const replay = pickReplaySlice(Math.max(1, fresh.length), net.hyper.replayRatio, _heavy);
+    const valSlice = _heavy.validationSet.slice();
+    const batch = fresh.concat(replay);
+    if (!batch.length) return { ok: false, promoted: false, reason: 'empty_batch' };
+    const replayRatioUsed = batch.length ? replay.length / batch.length : 0;
+    const gmGates = getGenMatrixGates();
+    const baseMeta = { modelVer: net.modelVer, fastState: net.fastState, telemetry: net.telemetry, hyper: net.hyper };
+
+    if (opts.async && typeof window !== 'undefined' && window.SFWorkload && SFWorkload.runHeavy && !_workerBusy) {
+      _workerBusy = true;
+      const payload = {
+        baseModelVer: net.modelVer,
+        net: Object.assign(extractWeights(net), { modelVer: net.modelVer, fastState: net.fastState, telemetry: net.telemetry, hyper: net.hyper }),
+        anchor: _heavy.anchorWeights,
+        fisher: _heavy.fisherDiag,
+        moments: _heavy.moments,
+        batch,
+        valSlice,
+        hyper: net.hyper,
+        gmGates
+      };
+      return SFWorkload.runHeavy(
+        'neuralConsolidate',
+        payload,
+        () => consolidateLocal(net, baseMeta, _heavy.anchorWeights, _heavy.fisherDiag, _heavy.moments, batch, valSlice, net.hyper, gmGates)
+      ).then(res => {
+        _workerBusy = false;
+        const promoted = applyConsolidationResult(net, res, replayRatioUsed, fresh.length);
+        if (promoted) net.telemetry.autoConsolidations = (net.telemetry.autoConsolidations || 0) + 1;
+        return Object.assign({}, res, { promoted });
+      }).catch(err => { _workerBusy = false; if (typeof window !== 'undefined' && window.sfLogBgError) window.sfLogBgError('nn-consolidate', err); return { ok: false, promoted: false }; });
+    }
+
+    const res = consolidateLocal(net, baseMeta, _heavy.anchorWeights, _heavy.fisherDiag, _heavy.moments, batch, valSlice, net.hyper, gmGates);
+    const promoted = applyConsolidationResult(net, res, replayRatioUsed, fresh.length);
+    if (promoted) net.telemetry.autoConsolidations = (net.telemetry.autoConsolidations || 0) + 1;
+    return Object.assign({}, res, { promoted });
+  }
+
+  function updatePersona(net, section, reward, meta) {
+    const p = net.persona;
+    const alpha = 0.08;
+    const r = clamp(reward, -1, 1.5);
+    if (section === 'notes' || section === 'read') {
+      p.deepVsSprint = clamp(p.deepVsSprint + alpha * 0.6, -1, 1);
+      if (meta && meta.source === 'ink') p.visualVsVerbal = clamp(p.visualVsVerbal + alpha * 1.1, -1, 1);
+      else p.visualVsVerbal = clamp(p.visualVsVerbal - alpha * 0.2, -1, 1);
+    }
+    if (section === 'study') {
+      if (meta && (meta.source === 'io' || meta.source === '3d')) p.visualVsVerbal = clamp(p.visualVsVerbal + alpha * 0.9, -1, 1);
+      p.activeVsReflective = clamp(p.activeVsReflective + alpha * 0.5, -1, 1);
+      if (r > 0.7) p.challengeAppetite = clamp(p.challengeAppetite + alpha * 0.35, -1, 1);
+    }
+    if (section === 'problems' || section === 'test') {
+      p.activeVsReflective = clamp(p.activeVsReflective + alpha * 0.85, -1, 1);
+      p.challengeAppetite = clamp(p.challengeAppetite + alpha * (r >= 0.8 ? 0.65 : -0.35), -1, 1);
+    }
+    if (section === 'journal') p.activeVsReflective = clamp(p.activeVsReflective - alpha * 0.95, -1, 1);
+    if (section === 'mind') {
+      const mins = Number(meta && meta.min) || 0;
+      if (mins >= 25) p.deepVsSprint = clamp(p.deepVsSprint + alpha * 0.7, -1, 1);
+      else if (mins > 0) p.deepVsSprint = clamp(p.deepVsSprint - alpha * 0.4, -1, 1);
+    }
+    const hr = Number.isFinite(meta && meta.hour) ? meta.hour : new Date().getHours();
+    const bkt = hourBucket(hr);
+    if (!net.circadianAcc[bkt]) net.circadianAcc[bkt] = { sum: 0, n: 0 };
+    net.circadianAcc[bkt].sum = net.circadianAcc[bkt].sum + Math.max(0.1, r);
+    net.circadianAcc[bkt].n += 1;
+    const shift = (hr >= 5 && hr < 13) ? -alpha * 0.5 : (hr >= 19 || hr < 5) ? alpha * 0.5 : 0;
+    p.morningVsNight = clamp(p.morningVsNight + shift, -1, 1);
+    p.consistencyRhythm = clamp(p.consistencyRhythm * 0.95 + (r >= 0.5 ? 0.05 : 0.01), 0, 1);
+  }
+
+  function applyFastUpdate(net, sample) {
+    const fw = forward(sample.x, net);
+    net.fastState.sectionBias[sample.targetIdx] = clamp(net.fastState.sectionBias[sample.targetIdx] + 0.008 * (1 - fw.probs[sample.targetIdx]), -0.35, 0.35);
+    if (sample.recallY != null) {
+      const err = Math.abs(fw.recallProb - sample.recallY);
+      net.telemetry.calibError = net.telemetry.calibError * 0.9 + err * 0.1;
+      net.fastState.recallOffset = clamp(net.fastState.recallOffset + 0.015 * (sample.recallY - fw.recallProb), -0.2, 0.2);
+    }
+    if (sample.latY != null) {
+      net.fastState.latencyOffset = clamp(net.fastState.latencyOffset + 0.012 * (sample.latY - fw.latNorm), -0.2, 0.2);
+    }
+    net.fastState.pendingCount = _ingestQueue.length;
+    net.sectionCounts[sample.section] = (net.sectionCounts[sample.section] || 0) + 1;
+    net.sectionLastTs[sample.section] = sample.ts;
+    updateDriftTracker(net, sample.x);
+    updatePersona(net, sample.section, sample.reward, sample.meta);
+  }
+
+  function routeRealSample(net, sample) {
+    net.realSampleCount = (net.realSampleCount || 0) + 1;
+    const trainTotal = _heavy.replayBuffer.length + _ingestQueue.length;
+    // Hold out every 5th real sample (after initial 4 training samples) into disjoint validationSet
+    const sendToVal = trainTotal >= 4 && (net.realSampleCount % 5 === 0);
+    if (sendToVal) {
+      pushValidation(sample, _heavy);
+      net.telemetry.validationSize = _heavy.validationSet.length;
+      if (typeof save === 'function') save();
+      return { split: 'validation', sample };
+    }
+    updateBaselines(net, sample);
+    applyFastUpdate(net, sample);
+    _ingestQueue.push(sample);
+    net.fastState.pendingCount = _ingestQueue.length;
+    return { split: 'train', sample };
+  }
+
+  function ensureDemoSandbox() {
+    if (_demoSandbox) return _demoSandbox;
+    const prevHeavy = _heavy;
+    const net = createFreshNet(909090);
+    const hv = {
+      modelVer: 0,
+      replayBuffer: [],
+      validationSet: [],
+      anchorWeights: extractWeights(net),
+      fisherDiag: makeZeroStats(),
+      moments: makeEmptyMoments(),
+      upgradeLog: [],
+      lastWiringSnap: null
+    };
+    _heavy = prevHeavy; // restore live heavy immediately
+    _demoSandbox = { net, heavy: hv };
+    return _demoSandbox;
+  }
+
+  function trainStep(targetSection, reward = 1, xOverride, meta, opts = {}) {
+    if (opts.demo || opts.allowSynthetic || (meta && (meta.synthetic || meta.demo || meta.source === 'epoch'))) {
+      // Isolate synthetic/demo steps strictly inside _demoSandbox (never mutates real S.brain.neuralNet)
+      const sb = ensureDemoSandbox();
+      const s = sanitizeSample(targetSection, reward, xOverride, meta, { allowSynthetic: true });
+      if (!s) return null;
+      updateBaselines(sb.net, s);
+      applyFastUpdate(sb.net, s);
+      pushReplay(s, sb.heavy);
+      const gmGates = getGenMatrixGates();
+      const res = consolidateLocal(sb.net, sb.net, sb.heavy.anchorWeights, sb.heavy.fisherDiag, sb.heavy.moments, [s].concat(pickReplaySlice(1, 0.5, sb.heavy)), sb.heavy.validationSet, sb.net.hyper, gmGates);
+      const promoted = applyConsolidationResult(sb.net, res, 0.5, 1, { isDemo: true, heavyTarget: sb.heavy });
+      return { demo: true, loss: res.telemetry.lossAfter, forgettingGap: res.telemetry.forgettingGap, promoted, probs: forward(s.x, sb.net).probs };
+    }
+    const net = ensureNet();
+    if (!net.enabled) return null;
+    const sample = sanitizeSample(targetSection, reward, xOverride, meta, { allowSynthetic: false });
+    if (!sample) return null;
+    const routed = routeRealSample(net, sample);
+    if (routed.split === 'validation') {
+      return { split: 'validation', promoted: false, valSize: _heavy.validationSet.length, probs: forward(sample.x, net).probs };
+    }
+    const res = consolidateNow({ async: false });
+    return {
+      split: 'train',
+      loss: res && res.telemetry ? res.telemetry.lossAfter : net.lossEma,
+      genLoss: net.genLossEma,
+      forgettingGap: res && res.telemetry ? res.telemetry.forgettingGap : 0,
+      promoted: !!(res && res.promoted),
+      probs: forward(sample.x, net).probs
+    };
+  }
+
+  function trainEpoch(cycles = 25) {
+    // Demo/benchmark training is ALWAYS isolated in _demoSandbox away from the real user model
+    const sb = ensureDemoSandbox();
+    const n = Math.max(1, Math.min(200, Math.round(+cycles || 25)));
+    const enc = encodeContext();
+    const gmGates = getGenMatrixGates();
+    let promotedCount = 0;
+    const q = [];
+    for (let i = 0; i < n; i++) {
+      const sec = SECTIONS[(sb.net.steps + i) % SECTIONS.length];
+      const rBoost = 0.65 + (enc.bySection[sec] ? enc.bySection[sec][0] * 0.4 : 0);
+      const s = sanitizeSample(sec, clamp(rBoost, 0.4, 1.2), enc.flat, { source: 'epoch', demo: true, recallY: sec === 'study' ? 0.85 : 0.75, sec: 6 + (i % 7) }, { allowSynthetic: true });
+      if (!s) continue;
+      if (i >= 4 && i % 5 === 0) {
+        pushValidation(s, sb.heavy);
+        continue;
+      }
+      updateBaselines(sb.net, s);
+      applyFastUpdate(sb.net, s);
+      pushReplay(s, sb.heavy);
+      q.push(s);
+      if (q.length >= 5 || i === n - 1) {
+        const batch = q.splice(0, q.length).concat(pickReplaySlice(4, 0.5, sb.heavy));
+        const res = consolidateLocal(sb.net, sb.net, sb.heavy.anchorWeights, sb.heavy.fisherDiag, sb.heavy.moments, batch, sb.heavy.validationSet, sb.net.hyper, gmGates);
+        if (applyConsolidationResult(sb.net, res, 0.5, batch.length, { isDemo: true, heavyTarget: sb.heavy })) promotedCount++;
+      }
+    }
+    return { demo: true, isolated: true, steps: n, promoted: promotedCount, totalSteps: sb.net.steps, modelVer: sb.net.modelVer, lossEma: sb.net.lossEma, forgettingGap: sb.net.telemetry.forgettingGap, valSize: sb.heavy.validationSet.length };
+  }
+
+  // ---- Bounded CSP-Safe Self-Upgrade of App Function & Wiring ----
+  function snapshotWiring() {
+    const P = (typeof S !== 'undefined' && S && S.brain && S.brain.policy) || {};
+    const gm = (typeof window !== 'undefined' && window.SFNoteEngine && SFNoteEngine.ensureMatrix) ? SFNoteEngine.ensureMatrix() : null;
+    return {
+      spacingMod: +P.spacingMod || 1.0,
+      defaultFocusMin: +P.defaultFocusMin || 25,
+      dailyProblemGoal: +P.dailyProblemGoal || 3,
+      eyeSpeed: +P.eyeSpeed || 1.0,
+      clozeRatio: gm ? +gm.clozeRatio || 0.25 : 0.25,
+      angleWeights: gm ? Object.assign({}, gm.angleWeights) : null,
+      busCoalesceScale: (typeof window !== 'undefined' && window.SFWorkload && SFWorkload.stats) ? (+(SFWorkload.stats().busCoalesceScale || 1.0)) : 1.0
+    };
+  }
+
+  function runBoundedSelfUpgrade() {
+    if (typeof S === 'undefined' || !S) return { ok: false, suggested: false, changes: [], reason: 'no_state' };
+    S.brain = S.brain || {};
+    S.brain.policy = S.brain.policy || {};
+    S.brain.proposals = Array.isArray(S.brain.proposals) ? S.brain.proposals : [];
+    const P = S.brain.policy;
+    const net = ensureNet();
+    const realSteps = Math.max(net.realSampleCount || 0, net.steps || 0);
+    const realOutcomes = (net.baselines && net.baselines.recallCount) || 0;
+    if (realSteps < MIN_REAL_DATA_STEPS) {
+      return { ok: true, suggested: false, changes: [], reason: 'insufficient_data', realSteps, required: MIN_REAL_DATA_STEPS };
+    }
+    const pred = predict();
+    const changes = [];
+    const policyPatch = {};
+    let matrixPatch = null;
+    const nudge = (cur, target, step, bounds) => clamp(cur + clamp(target - cur, -step, step), bounds[0], bounds[1]);
+
+    // Outcome-dependent tweaks require minimum real recall outcomes
+    if (realOutcomes >= MIN_REAL_OUTCOMES) {
+      const targetSpace = pred.expectedRecall < 0.72 ? 0.85 : (pred.expectedRecall > 0.88 && pred.expectedLatencySec < 7) ? 1.18 : 1.0;
+      const nextSpace = Math.round(nudge(+P.spacingMod || 1.0, targetSpace, 0.03, WIRING_LIMITS.spacingMod) * 100) / 100;
+      if (Math.abs(nextSpace - (+P.spacingMod || 1.0)) >= 0.01) { policyPatch.spacingMod = nextSpace; changes.push(`spacing ${nextSpace}x`); }
+
+      const targetProb = Math.round(4 + (net.persona.challengeAppetite || 0) * 3);
+      const nextProb = Math.round(nudge(+P.dailyProblemGoal || 3, targetProb, 1, WIRING_LIMITS.dailyProblemGoal));
+      if (nextProb !== (+P.dailyProblemGoal || 3)) { policyPatch.dailyProblemGoal = nextProb; changes.push(`problems ${nextProb}/d`); }
+    }
+
+    const targetFocus = Math.round(25 + (net.persona.deepVsSprint || 0) * 16);
+    const nextFocus = Math.round(nudge(+P.defaultFocusMin || 25, targetFocus, 2, WIRING_LIMITS.defaultFocusMin));
+    if (nextFocus !== (+P.defaultFocusMin || 25)) { policyPatch.defaultFocusMin = nextFocus; changes.push(`focus ${nextFocus}m`); }
+
+    const targetEye = 1.0 + (net.persona.visualVsVerbal || 0) * 0.25;
+    const nextEye = Math.round(nudge(+P.eyeSpeed || 1.0, targetEye, 0.05, WIRING_LIMITS.eyeSpeed) * 100) / 100;
+    if (Math.abs(nextEye - (+P.eyeSpeed || 1.0)) >= 0.01) { policyPatch.eyeSpeed = nextEye; changes.push(`eye ${nextEye}x`); }
+
+    if (typeof window !== 'undefined' && window.SFNoteEngine && SFNoteEngine.ensureMatrix) {
+      const gm = SFNoteEngine.ensureMatrix();
+      const nextAw = {};
+      let gmChanged = false;
+      GEN_CHANNELS.forEach(ch => {
+        const mult = (pred.genBottleneck[ch] && pred.genBottleneck[ch].multiplier) || 1.0;
+        const curW = +gm.angleWeights[ch] || 1.0;
+        const nw = Math.round(nudge(curW, curW * mult, 0.04, WIRING_LIMITS.angleWeight) * 100) / 100;
+        nextAw[ch] = nw;
+        if (Math.abs(nw - curW) >= 0.01) gmChanged = true;
+      });
+      const nextCloze = Math.round(nudge(+gm.clozeRatio || 0.25, 0.28 + (net.persona.visualVsVerbal || 0) * 0.14, 0.03, WIRING_LIMITS.clozeRatio) * 100) / 100;
+      if (gmChanged || Math.abs(nextCloze - (+gm.clozeRatio || 0.25)) >= 0.01) {
+        matrixPatch = { angleWeights: nextAw, clozeRatio: nextCloze };
+        changes.push(`cloze ${Math.round(nextCloze * 100)}%`);
+      }
+    }
+
+    if (!changes.length) return { ok: true, suggested: false, changes: [], reason: 'no_change', limits: WIRING_LIMITS };
+
+    // Queue a user-accepted suggestion in S.brain.proposals — NEVER mutate settings silently
+    const key = changes.join('|');
+    const exists = S.brain.proposals.some(p => p && p.source === 'neural-suggestion' && p.sig === key);
+    if (!exists) {
+      S.brain.proposals.push({
+        id: 'nns_' + Math.random().toString(36).slice(2, 10),
+        kind: 'policy',
+        source: 'neural-suggestion',
+        sig: key,
+        title: 'Suggested Setting Adjustment',
+        rationale: `Based on ${realSteps} real events (${realOutcomes} outcomes): ${changes.join(', ')}.`,
+        patch: policyPatch,
+        matrixPatch
+      });
+      net.telemetry.suggestionsQueued = (net.telemetry.suggestionsQueued || 0) + 1;
+      if (typeof save === 'function') save();
+    }
+    return { ok: true, suggested: true, changes, limits: WIRING_LIMITS };
+  }
+
+  function acceptSuggestion(proposalId) {
+    if (typeof S === 'undefined' || !S || !S.brain || !Array.isArray(S.brain.proposals)) return false;
+    const idx = S.brain.proposals.findIndex(p => p && p.id === proposalId);
+    if (idx < 0) return false;
+    const prop = S.brain.proposals.splice(idx, 1)[0];
+    const snap = snapshotWiring();
+    S.brain.policy = S.brain.policy || {};
+    if (prop.patch && typeof prop.patch === 'object') {
+      if (prop.patch.spacingMod != null) S.brain.policy.spacingMod = clamp(+prop.patch.spacingMod, WIRING_LIMITS.spacingMod[0], WIRING_LIMITS.spacingMod[1]);
+      if (prop.patch.defaultFocusMin != null) S.brain.policy.defaultFocusMin = Math.round(clamp(+prop.patch.defaultFocusMin, WIRING_LIMITS.defaultFocusMin[0], WIRING_LIMITS.defaultFocusMin[1]));
+      if (prop.patch.dailyProblemGoal != null) S.brain.policy.dailyProblemGoal = Math.round(clamp(+prop.patch.dailyProblemGoal, WIRING_LIMITS.dailyProblemGoal[0], WIRING_LIMITS.dailyProblemGoal[1]));
+      if (prop.patch.eyeSpeed != null) {
+        S.brain.policy.eyeSpeed = clamp(+prop.patch.eyeSpeed, WIRING_LIMITS.eyeSpeed[0], WIRING_LIMITS.eyeSpeed[1]);
+        if (typeof eyeSpeed !== 'undefined') eyeSpeed = S.brain.policy.eyeSpeed;
+      }
+    }
+    if (prop.matrixPatch && typeof window !== 'undefined' && window.SFNoteEngine && SFNoteEngine.updateMatrixConfig) {
+      SFNoteEngine.updateMatrixConfig(prop.matrixPatch);
+    }
+    _heavy.lastWiringSnap = snap;
+    const net = ensureNet();
+    _heavy.upgradeLog.unshift({ ver: net.modelVer, ts: Date.now(), changes: [prop.sig || prop.title] });
+    if (_heavy.upgradeLog.length > UPGRADE_LOG_MAX) _heavy.upgradeLog = _heavy.upgradeLog.slice(0, UPGRADE_LOG_MAX);
+    net.telemetry.upgradesApplied = (net.telemetry.upgradesApplied || 0) + 1;
+    S.brain.appliedEvo = Array.isArray(S.brain.appliedEvo) ? S.brain.appliedEvo : [];
+    S.brain.appliedEvo.push({ id: prop.id, title: prop.title || 'Setting Adjustment', kind: 'policy', appliedAt: new Date().toLocaleDateString('en-CA') });
+    if (typeof save === 'function') save();
+    return true;
+  }
+
+  function rollbackUpgrade() {
+    const snap = _heavy.lastWiringSnap;
+    if (!snap || typeof S === 'undefined' || !S) return false;
+    S.brain = S.brain || {};
+    S.brain.policy = Object.assign(S.brain.policy || {}, {
+      spacingMod: snap.spacingMod,
+      defaultFocusMin: snap.defaultFocusMin,
+      dailyProblemGoal: snap.dailyProblemGoal,
+      eyeSpeed: snap.eyeSpeed
+    });
+    if (snap.angleWeights && typeof window !== 'undefined' && window.SFNoteEngine && SFNoteEngine.updateMatrixConfig) {
+      SFNoteEngine.updateMatrixConfig({ angleWeights: snap.angleWeights, clozeRatio: snap.clozeRatio });
+    }
+    if (typeof window !== 'undefined' && window.SFWorkload && SFWorkload.tuneRuntime) {
+      SFWorkload.tuneRuntime({ busCoalesceScale: snap.busCoalesceScale || 1.0 });
+    }
+    _heavy.lastWiringSnap = null;
+    if (typeof save === 'function') save();
+    return true;
+  }
+
+  function getRuntimeStatus() {
+    const net = ensureNet();
+    const locked = typeof S !== 'undefined' && S && S.sec && (S.sec.lockdown || S.sec.fullFreeze);
+    return {
+      active: !locked,
+      label: locked ? 'Paused (Lockdown)' : 'Active',
+      autoConsolidations: (net.telemetry && net.telemetry.autoConsolidations) || 0,
+      autoEpochs: 0
+    };
+  }
+
+  function consumeExternalInference(payload = {}) {
+    if (!payload || typeof payload !== 'object') return { ok: false, applied: false, reason: 'invalid' };
+    if (typeof S !== 'undefined' && S && S.sec && (S.sec.lockdown || S.sec.fullFreeze)) {
+      return { ok: false, applied: false, reason: 'lockdown' };
+    }
+    const net = ensureNet();
+    const applied = [];
+    if (Number.isFinite(Number(payload.recallProb))) {
+      const target = clamp(Number(payload.recallProb), 0.05, 0.98);
+      const pred = predict().expectedRecall;
+      const err = Math.abs(target - pred);
+      if (err <= 0.45) {
+        net.fastState.recallOffset = clamp(net.fastState.recallOffset + (target - pred) * 0.25, -0.2, 0.2);
+        applied.push('recallOffset');
+      }
+    }
+    if (Array.isArray(payload.sectionProbs) && payload.sectionProbs.length === OUT_DIM) {
+      const valid = payload.sectionProbs.every(v => Number.isFinite(Number(v)) && Number(v) >= 0);
+      if (valid) {
+        for (let i = 0; i < OUT_DIM; i++) {
+          const d = clamp((Number(payload.sectionProbs[i]) - 1 / OUT_DIM) * 0.15, -0.1, 0.1);
+          net.fastState.sectionBias[i] = clamp(net.fastState.sectionBias[i] + d, -0.35, 0.35);
+        }
+        applied.push('sectionBias');
+      }
+    }
+    if (applied.length && typeof save === 'function') save();
+    return { ok: true, applied: applied.length > 0, fields: applied, modelTag: String(payload.modelTag || 'external').slice(0, 32) };
+  }
+
+  function mapEventToTarget(event, payload) {
+    const ev = String(event || '');
+    if (ev === 'genmatrix:updated') return { section: 'study', reward: 0.8, meta: payload };
+    if (ev === 'decision:outcome') return { section: (payload && SECTIONS.includes(payload.section)) ? payload.section : 'plan', reward: clamp(Number(payload && payload.actualOutcome) || 0.7, 0.25, 1.35), meta: payload };
+    if (ev === 'card:reviewed') return { section: 'study', reward: (payload && payload.q >= 2) ? 1.0 : 0.55, meta: payload };
+    if (ev === 'cards:changed') return { section: 'study', reward: 0.75, meta: payload };
+    if (ev === 'notes:imported' || ev === 'ink:stroke') return { section: 'notes', reward: 0.9, meta: Object.assign({ source: ev === 'ink:stroke' ? 'ink' : 'note' }, payload) };
+    if (ev === 'problem:solved') return { section: 'problems', reward: (payload && payload.ok === false) ? 0.5 : 1.05, meta: payload };
+    if (ev === 'test:completed') return { section: 'test', reward: Math.max(0.4, (Number(payload && payload.acc) || 70) / 100), meta: payload };
+    if (ev === 'book:updated' || ev === 'reader:page') return { section: 'read', reward: 0.85, meta: payload };
+    if (ev === 'journal:saved') return { section: 'journal', reward: 0.95, meta: payload };
+    if (ev === 'focus:completed' || ev === 'coach:graded' || ev === 'words:changed' || ev === 'eye:completed') return { section: 'mind', reward: 0.9, meta: payload };
+    if (ev === 'goal:updated' || ev === 'event:added' || ev === 'finance:updated' || ev === 'screentime:logged') return { section: 'plan', reward: 0.8, meta: payload };
+    if (ev === 'lab:added') return { section: 'study', reward: 0.85, meta: payload };
+    if (ev === 'route:changed' && payload && payload.sec) {
+      if (payload.sec === 'study') return { section: payload.sub === 'problems' ? 'problems' : payload.sub === 'notes' ? 'notes' : payload.sub === 'qm' ? 'test' : 'study', reward: 0.25, meta: payload };
+      if (SECTIONS.includes(payload.sec)) return { section: payload.sec, reward: 0.25, meta: payload };
+      if (payload.sec === 'finance') return { section: 'plan', reward: 0.25, meta: payload };
+    }
+    return null;
+  }
+
+  function scheduleQueueFlush() {
+    if (_flushTimer) return;
+    const isMob = typeof window !== 'undefined' && window.SFWorkload && SFWorkload.profile().isMobile;
+    const delay = isMob ? 4000 : 2200;
+    _flushTimer = setTimeout(() => {
+      _flushTimer = 0;
+      if (typeof window !== 'undefined' && window.SFWorkload && SFWorkload.scheduleHeavyIdle) {
+        SFWorkload.scheduleHeavyIdle('nn:consolidate', () => { consolidateNow({ async: true }); });
+      } else {
+        consolidateNow({ async: true });
+      }
+    }, delay);
+  }
+
+  function primePrevState(stateOverride, hourOverride) {
+    const enc = encodeContext(stateOverride, hourOverride);
+    _prevX = enc.flat.slice();
+    _prevHour = Number.isFinite(hourOverride) ? hourOverride : new Date().getHours();
+    return _prevX.slice();
+  }
+
+  function observe(event, payload) {
+    if (typeof S !== 'undefined' && S && S.sec && (S.sec.lockdown || S.sec.fullFreeze)) return;
+    if (typeof window !== 'undefined' && window._sfSimActive) return;
+    const net = ensureNet();
+    if (!net.enabled || net.hyper.autoTrain === false) return;
+
+    const postEnc = encodeContext();
+    const nowHr = (payload && Number.isFinite(payload.hour)) ? payload.hour : new Date().getHours();
+    // Causal transition: require an earlier state _prevX before pairing with the action that just occurred
+    if (!_prevX || _prevX.length !== IN_DIM) {
+      _prevX = postEnc.flat.slice();
+      _prevHour = nowHr;
+      return;
+    }
+    const xEarlier = _prevX.slice();
+    const hrEarlier = Number.isFinite(_prevHour) ? _prevHour : nowHr;
+    _prevX = postEnc.flat.slice();
+    _prevHour = nowHr;
+
+    const mapped = mapEventToTarget(event, payload);
+    if (!mapped) return;
+    const metaWithHour = Object.assign({ hour: hrEarlier }, mapped.meta || {});
+    const sample = sanitizeSample(mapped.section, mapped.reward, xEarlier, metaWithHour, { allowSynthetic: false });
+    if (!sample) return;
+    const routed = routeRealSample(net, sample);
+    if (routed.split === 'validation') return;
+    if (_ingestQueue.length >= 5) {
+      clearTimeout(_flushTimer); _flushTimer = 0;
+      if (typeof window !== 'undefined' && window.SFWorkload && SFWorkload.scheduleHeavyIdle) {
+        SFWorkload.scheduleHeavyIdle('nn:consolidate', () => { consolidateNow({ async: true }); });
+      } else {
+        consolidateNow({ async: true });
+      }
+    } else {
+      scheduleQueueFlush();
+    }
+  }
+
+  function meanAbs(arr) {
+    if (!Array.isArray(arr) || !arr.length) return 0;
+    return arr.reduce((s, v) => s + Math.abs(v || 0), 0) / arr.length;
+  }
+
+  function predict(stateOverride, hourOverride) {
+    const net = ensureNet();
+    const hr = Number.isFinite(hourOverride) ? hourOverride : new Date().getHours();
+    const enc = encodeContext(stateOverride, hr);
+    const fw = forward(enc.flat, net);
+    const valComp = evaluateAgainstBaselines(net, _heavy, fw.gmGates);
+    const baseProbs = baselineSectionProbs(net, hr);
+    const baseRec = baselineAvgRecall(net);
+    const baseLatNorm = baselineAvgLatNorm(net);
+
+    // Use simple empirical baselines unless neural head strictly beats them on held-out validationSet
+    const useNnAct = !!valComp.nnBeatsActivity;
+    const useNnRec = !!valComp.nnBeatsRecall;
+    const useNnLat = !!valComp.nnBeatsLatency;
+    const activeProbs = useNnAct ? fw.probs : baseProbs;
+    const activeRecall = useNnRec ? fw.recallProb : baseRec;
+    const activeLatSec = useNnLat ? fw.expectedLatencySec : denormLatencySec(baseLatNorm);
+
+    const ranked = SECTIONS.map((s, i) => ({
+      section: s,
+      label: SECTION_LABELS[s] || s,
+      score: activeProbs[i]
+    })).sort((a, b) => b.score - a.score);
+    const baseFocus = (typeof S !== 'undefined' && S && S.brain && S.brain.policy && +S.brain.policy.defaultFocusMin) || 25;
+    const recommendedFocusMin = Math.round(clamp(baseFocus + (net.persona.deepVsSprint || 0) * 15, 10, 60));
+    const genBottleneck = {};
+    GEN_CHANNELS.forEach((ch, idx) => {
+      genBottleneck[ch] = {
+        label: GEN_LABELS[ch],
+        raw: fw.gmRaw[idx],
+        gate: fw.gmGates[idx],
+        gated: fw.gmGated[idx],
+        multiplier: clamp(0.75 + fw.gmGated[idx] * 0.75, 0.55, 1.55)
+      };
+    });
+    return {
+      probs: activeProbs,
+      nnProbs: fw.probs,
+      baselineProbs: baseProbs,
+      ranked,
+      topSection: ranked[0] ? ranked[0].section : 'study',
+      topLabel: ranked[0] ? ranked[0].label : 'Flashcards',
+      expectedRecall: activeRecall,
+      nnRecall: fw.recallProb,
+      baselineRecall: baseRec,
+      expectedLatencySec: activeLatSec,
+      baselineLatencySec: denormLatencySec(baseLatNorm),
+      activeSource: {
+        activity: useNnAct ? 'neural' : 'hourly-baseline',
+        recall: useNnRec ? 'neural' : 'avg-baseline',
+        latency: useNnLat ? 'neural' : 'avg-baseline'
+      },
+      valComparison: valComp,
+      calibrationTemp: fw.temp,
+      recommendedFocusMin,
+      challengeBias: net.persona.challengeAppetite || 0,
+      persona: Object.assign({}, net.persona),
+      steps: net.steps,
+      realSampleCount: net.realSampleCount || 0,
+      modelVer: net.modelVer,
+      lossEma: net.lossEma,
+      genLossEma: net.genLossEma,
+      recallLossEma: net.recallLossEma,
+      latencyLossEma: net.latencyLossEma,
+      enabled: net.enabled,
+      linkedSections: SECTIONS.length + customSections.size,
+      totalNeurons: IN_DIM + H1_DIM + H2_DIM + GM_DIM + OUT_DIM + 2,
+      layerSizes: [IN_DIM, H1_DIM, H2_DIM, GM_DIM, OUT_DIM],
+      layerActivations: {
+        l0: meanAbs(enc.flat),
+        l1: meanAbs(fw.h1),
+        l2: meanAbs(fw.h2),
+        l3: meanAbs(fw.gmGated),
+        l4: meanAbs(activeProbs)
+      },
+      sectionActivations: enc.bySection,
+      sectionGains: Object.assign({}, net.sectionGains),
+      genBottleneck,
+      hyper: Object.assign({}, net.hyper),
+      telemetry: Object.assign({}, net.telemetry, {
+        replaySize: _heavy.replayBuffer.length,
+        validationSize: _heavy.validationSet.length,
+        queueSize: _ingestQueue.length
+      })
+    };
+  }
+
+  function getGenMatrixModulation() {
+    const net = ensureNet();
+    const pred = predict();
+    const angleMultipliers = {};
+    GEN_CHANNELS.forEach(ch => {
+      angleMultipliers[ch] = pred.genBottleneck[ch] ? pred.genBottleneck[ch].multiplier : 1.0;
+    });
+    return {
+      angleMultipliers,
+      targetClozeShift: (net.persona.visualVsVerbal || 0) * 0.12,
+      targetBackScale: clamp(1 - (net.persona.deepVsSprint || 0) * 0.12, 0.8, 1.25),
+      coupling: net.hyper.genCoupling
+    };
+  }
+
+  function updateHyper(patch = {}) {
+    const net = ensureNet();
+    if (patch.lr != null) net.hyper.lr = clamp(Number(patch.lr) || 0.028, 0.002, 0.12);
+    if (patch.l2 != null) net.hyper.l2 = clamp(Number(patch.l2) || 0, 0, 0.01);
+    if (patch.momentum != null) net.hyper.momentum = clamp(Number(patch.momentum) || 0.9, 0, 0.95);
+    if (patch.ewcLambda != null) net.hyper.ewcLambda = clamp(Number(patch.ewcLambda), 0, 5.0);
+    if (patch.maxGradNorm != null) net.hyper.maxGradNorm = clamp(Number(patch.maxGradNorm) || 1.0, 0.1, 5.0);
+    if (patch.replayRatio != null) net.hyper.replayRatio = clamp(Number(patch.replayRatio), 0, 0.9);
+    if (patch.maxForgettingGap != null) net.hyper.maxForgettingGap = clamp(Number(patch.maxForgettingGap) || 0.08, 0.01, 0.5);
+    if (patch.genCoupling != null) net.hyper.genCoupling = clamp(Number(patch.genCoupling), 0, 1.0);
+    if (typeof patch.autoTrain === 'boolean') net.hyper.autoTrain = patch.autoTrain;
+    if (typeof patch.autoUpgrade === 'boolean') net.hyper.autoUpgrade = patch.autoUpgrade;
+    if (patch.sectionGains && typeof patch.sectionGains === 'object') {
+      SECTIONS.forEach(s => {
+        if (patch.sectionGains[s] != null) net.sectionGains[s] = clamp(Number(patch.sectionGains[s]) || 1, 0.2, 2.5);
+      });
+    }
+    if (patch.persona && typeof patch.persona === 'object') {
+      ['visualVsVerbal', 'deepVsSprint', 'activeVsReflective', 'challengeAppetite'].forEach(k => {
+        if (patch.persona[k] != null) net.persona[k] = clamp(Number(patch.persona[k]) || 0, -1, 1);
+      });
+    }
+    if (typeof save === 'function') save();
+    return net.hyper;
+  }
+
+  function exportHeavyState() {
+    const net = ensureNet();
+    return {
+      modelVer: net.modelVer,
+      replayBuffer: _heavy.replayBuffer.slice(-REPLAY_MAX),
+      validationSet: _heavy.validationSet.slice(-VAL_MAX),
+      anchorWeights: _heavy.anchorWeights,
+      fisherDiag: _heavy.fisherDiag,
+      moments: _heavy.moments,
+      upgradeLog: _heavy.upgradeLog.slice(0, UPGRADE_LOG_MAX),
+      lastWiringSnap: _heavy.lastWiringSnap
+    };
+  }
+
+  function hydrateHeavyState(hv, force) {
+    if (!hv || typeof hv !== 'object') return false;
+    const net = ensureNet();
+    if (!force && (+hv.modelVer || 0) < (net.modelVer || 0)) return false;
+    _heavy.modelVer = +hv.modelVer || 0;
+    if (Array.isArray(hv.replayBuffer)) _heavy.replayBuffer = hv.replayBuffer.slice(-REPLAY_MAX);
+    if (Array.isArray(hv.validationSet)) _heavy.validationSet = hv.validationSet.slice(-VAL_MAX);
+    if (hv.anchorWeights && isValidMat(hv.anchorWeights.W1, H1_DIM, IN_DIM)) _heavy.anchorWeights = hv.anchorWeights;
+    if (hv.fisherDiag && isValidMat(hv.fisherDiag.W1, H1_DIM, IN_DIM)) _heavy.fisherDiag = hv.fisherDiag;
+    if (hv.moments && hv.moments.m && isValidMat(hv.moments.m.W1, H1_DIM, IN_DIM)) _heavy.moments = hv.moments;
+    if (Array.isArray(hv.upgradeLog)) _heavy.upgradeLog = hv.upgradeLog.slice(0, UPGRADE_LOG_MAX);
+    _heavy.lastWiringSnap = hv.lastWiringSnap || null;
+    net.telemetry.replaySize = _heavy.replayBuffer.length;
+    net.telemetry.validationSize = _heavy.validationSet.length;
+    return true;
+  }
+
+  function mergeHeavyState(remoteHv) {
+    if (!remoteHv || typeof remoteHv !== 'object') return false;
+    const net = ensureNet();
+    ensureHeavyStructures(net);
+    if (_heavy.replayBuffer.length === 0 && _heavy.validationSet.length === 0) {
+      return hydrateHeavyState(remoteHv, true);
+    }
+    if (Array.isArray(remoteHv.validationSet)) {
+      remoteHv.validationSet.forEach(s => {
+        if (!s || !s.id) return;
+        if (_heavy.validationSet.some(v => v && v.id === s.id)) return;
+        pushValidation(s, _heavy);
+      });
+    }
+    if (Array.isArray(remoteHv.replayBuffer)) {
+      remoteHv.replayBuffer.forEach(s => {
+        if (!s || !s.id) return;
+        if (_heavy.replayBuffer.some(r => r && r.id === s.id)) return;
+        pushReplay(s, _heavy);
+      });
+    }
+    net.telemetry.replaySize = _heavy.replayBuffer.length;
+    net.telemetry.validationSize = _heavy.validationSet.length;
+    return true;
+  }
+
+  function peakWindow(net) {
+    let bestKey = 'morning', bestScore = -1;
+    Object.entries(net.circadianAcc || {}).forEach(([k, v]) => {
+      const avg = v && v.n > 0 ? v.sum / v.n : 0;
+      if (avg > bestScore) { bestScore = avg; bestKey = k; }
+    });
+    return bestScore > 0 ? bestKey.charAt(0).toUpperCase() + bestKey.slice(1) : 'Adapting';
+  }
+
+  function getSummary() {
+    const net = ensureNet();
+    const pred = predict();
+    return Object.assign({}, pred, {
+      peakWindow: peakWindow(net),
+      sectionCounts: Object.assign({}, net.sectionCounts),
+      lastTrained: net.lastTrained,
+      upgradeLog: _heavy.upgradeLog.slice(0, 6),
+      canRollbackUpgrade: !!_heavy.lastWiringSnap,
+      wiringLimits: WIRING_LIMITS
+    });
+  }
+
+  function registerSection(id, extractor) {
+    const k = String(id || '').trim().toLowerCase();
+    if (!k) return false;
+    customSections.set(k, typeof extractor === 'function' ? extractor : () => 0);
+    return true;
+  }
+
+  function initBusHooks() {
+    if (_busWired || typeof window === 'undefined' || !window.SFBus || !SFBus.on) return;
+    _busWired = true;
+    SFBus.on('*', msg => {
+      if (!msg || !msg.event) return;
+      if (window.SFWorkload && SFWorkload.invalidate) {
+        if (/^(card|problem|book|journal|goal|event|finance|notes)/.test(msg.event)) SFWorkload.invalidate('brain:');
+        if (/^finance/.test(msg.event)) SFWorkload.invalidate('research:');
+      }
+      observe(msg.event, msg.payload);
+    });
+  }
+
+  initBusHooks();
+
+  function mergeRemote(primaryNet, secondaryNet) {
+    const a = primaryNet && typeof primaryNet === 'object' ? primaryNet : null;
+    const b = secondaryNet && typeof secondaryNet === 'object' ? secondaryNet : null;
+    if (!a && !b) return null;
+    if (!a) return JSON.parse(JSON.stringify(b));
+    if (!b) return JSON.parse(JSON.stringify(a));
+    const validPair = isValidMat(a.W1, H1_DIM, IN_DIM) && isValidMat(b.W1, H1_DIM, IN_DIM) &&
+      isValidMat(a.W4, OUT_DIM, L4_IN_DIM) && isValidMat(b.W4, OUT_DIM, L4_IN_DIM);
+    if (!validPair) return ((+a.modelVer || 0) >= (+b.modelVer || 0)) ? JSON.parse(JSON.stringify(a)) : JSON.parse(JSON.stringify(b));
+    if (a.modelVer === b.modelVer && a.updatedAt === b.updatedAt) return JSON.parse(JSON.stringify(a));
+
+    const out = JSON.parse(JSON.stringify(a));
+    const wA = clamp((+a.steps || 0) + 1, 1, 5000);
+    const wB = clamp((+b.steps || 0) + 1, 1, 5000);
+    const t = wB / (wA + wB);
+    const blendArr = (x, y) => x.map((v, i) => Array.isArray(v) ? blendArr(v, y[i]) : clamp(v * (1 - t) + (Number.isFinite(+y[i]) ? +y[i] : v) * t, -4, 4));
+    out.W1 = blendArr(a.W1, b.W1); out.b1 = blendArr(a.b1, b.b1);
+    out.W2 = blendArr(a.W2, b.W2); out.b2 = blendArr(a.b2, b.b2);
+    out.W3 = blendArr(a.W3, b.W3); out.b3 = blendArr(a.b3, b.b3);
+    out.W4 = blendArr(a.W4, b.W4); out.b4 = blendArr(a.b4, b.b4);
+    if (Array.isArray(a.wRecall) && Array.isArray(b.wRecall)) {
+      out.wRecall = blendArr(a.wRecall, b.wRecall);
+      out.bRecall = (+a.bRecall || 0) * (1 - t) + (+b.bRecall || 0) * t;
+    }
+    if (Array.isArray(a.wLatency) && Array.isArray(b.wLatency)) {
+      out.wLatency = blendArr(a.wLatency, b.wLatency);
+      out.bLatency = (+a.bLatency || 0) * (1 - t) + (+b.bLatency || 0) * t;
+    }
+    out.modelVer = Math.max(+a.modelVer || 0, +b.modelVer || 0) + 1;
+    out.steps = Math.max(+a.steps || 0, +b.steps || 0);
+    out.updatedAt = Math.max(+a.updatedAt || 0, +b.updatedAt || 0, Date.now());
+    out.sectionCounts = out.sectionCounts || {};
+    SECTIONS.forEach(s => {
+      out.sectionCounts[s] = Math.max(+(a.sectionCounts && a.sectionCounts[s]) || 0, +(b.sectionCounts && b.sectionCounts[s]) || 0);
+    });
+    if (a.persona && b.persona) {
+      Object.keys(out.persona || {}).forEach(k => {
+        if (Number.isFinite(+b.persona[k])) out.persona[k] = (+a.persona[k] || 0) * (1 - t) + (+b.persona[k] || 0) * t;
+      });
+    }
+    if (a.sectionGains && b.sectionGains) {
+      SECTIONS.forEach(s => {
+        out.sectionGains[s] = clamp((+a.sectionGains[s] || 1) * (1 - t) + (+b.sectionGains[s] || 1) * t, 0.2, 2.5);
+      });
+    }
+    return out;
+  }
+
+  return {
+    SECTIONS,
+    SECTION_LABELS,
+    SECTION_NEURONS,
+    GEN_CHANNELS,
+    GEN_LABELS,
+    WIRING_LIMITS,
+    MIN_REAL_DATA_STEPS,
+    MIN_REAL_OUTCOMES,
+    ensureNet,
+    encodeContext,
+    primePrevState,
+    getPrevX: () => (_prevX ? _prevX.slice() : null),
+    forward,
+    predict,
+    evaluateAgainstBaselines,
+    trainStep,
+    trainEpoch,
+    consolidateNow,
+    consolidateLocal,
+    applyConsolidationResult,
+    runBoundedSelfUpgrade,
+    acceptSuggestion,
+    rollbackUpgrade,
+    observe,
+    updateHyper,
+    setSectionGain: (sec, val) => { const n = ensureNet(); if (!SECTIONS.includes(sec)) return null; n.sectionGains[sec] = clamp(Number(val) || 1, 0.2, 2.5); if (typeof save === 'function') save(); return n.sectionGains[sec]; },
+    getGenMatrixModulation,
+    exportHeavyState,
+    hydrateHeavyState,
+    mergeHeavyState,
+    mergeRemote,
+    registerSection,
+    isEnabled: () => !(typeof S !== 'undefined' && S && S.sec && (S.sec.lockdown || S.sec.fullFreeze)),
+    setEnabled: () => ensureNet(),
+    getRuntimeStatus,
+    consumeExternalInference,
+    // Permanent neural network: reset() intentionally preserves all learned state & weights
+    reset: () => ensureNet(),
+    getSummary
+  };
+})();
+===== END js/20-personal-neural-net.js =====
 
 ===== BEGIN js/21-behavior-telemetry.js (30907B, sha256:da971ee7da06) =====
 // ==================== PRIVACY-FIRST BEHAVIOR TELEMETRY COLLECTOR ====================
@@ -2571,1976 +4469,4 @@ Open `http://127.0.0.1:4173` — or see [desktop/README-MAC.md](desktop/README-M
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0desktop\Start-StudyForge-Windows.ps1" %*
 ===== END Start-StudyForge-Windows.bat =====
 
-===== BEGIN styles/reader.css (11592B, sha256:0a8a71afe8db) =====
-/* ==================== V4 FULL-SCREEN READING, INTERLINK & POLISH ==================== */
-html.reader-lock,html.reader-lock body{overflow:hidden!important;overscroll-behavior:none}
-.main.wide-read{max-width:none;padding:14px 20px 48px}
-.reader-fs{
-  position:fixed;inset:0;z-index:850;
-  display:flex;flex-direction:column;
-  width:100vw;height:100vh;height:100dvh;
-  overflow:hidden;
-  background:var(--r-bg,#f4ecd8);color:var(--r-fg,#2a2219);
-}
-.reader-fs[data-rtint="paper"]{--r-bg:#fbfaf7;--r-fg:#111315;--r-bar:#f2efe7;--r-bd:#c8c2b4;--r-mut:#4b5563;--r-chip:#e7e3d8}
-.reader-fs[data-rtint="cream"]{--r-bg:#f4ecd8;--r-fg:#2a2219;--r-bar:#ebe0c6;--r-bd:#cbbda0;--r-mut:#5a4d3c;--r-chip:#e1d3b3}
-.reader-fs[data-rtint="blue"]{--r-bg:#e6eef6;--r-fg:#102136;--r-bar:#d7e3ef;--r-bd:#aec3d9;--r-mut:#35506d;--r-chip:#c8d8e8}
-.reader-fs[data-rtint="dark"]{--r-bg:#121417;--r-fg:#f2f0e8;--r-bar:#1a1e24;--r-bd:#3a434f;--r-mut:#b6c0cc;--r-chip:#262d36}
-.reader-fs .b{
-  background:var(--r-chip);color:var(--r-fg);border-color:var(--r-bd);box-shadow:none;
-}
-.reader-fs .b:hover:not(:disabled){
-  background:color-mix(in srgb,var(--r-fg) 8%,var(--r-chip));
-  color:var(--r-fg);border-color:var(--r-bd);
-}
-.reader-fs .b.pri{
-  background:var(--ac);color:var(--acf);border-color:var(--ac);
-}
-.reader-fs .b.pri:hover:not(:disabled){
-  background:var(--ac);color:var(--acf);border-color:var(--ac);filter:brightness(1.08);
-}
-.reader-fs .b.err{background:var(--err-bg);color:var(--err-fg);border-color:var(--err-bd)}
-.reader-fs .b:disabled{background:var(--r-bar);color:var(--r-mut);border-color:var(--r-bd);opacity:.55}
-.reader-fs select,.reader-fs input,.reader-fs textarea{
-  background:var(--r-bg);color:var(--r-fg);border-color:var(--r-bd);
-}
-.reader-fs .m{color:var(--r-mut)}
-.reader-fs .badge{background:var(--r-chip);color:var(--r-fg);border-color:var(--r-bd)}
-.reader-fs .badge.ok{background:var(--ok-bg);border-color:var(--ok-bd);color:var(--ok-fg)}
-.reader-fs .badge.info{background:var(--info-bg);border-color:var(--info-bd);color:var(--info-fg)}
-.reader-fs .badge.warn{background:var(--warn-bg);border-color:var(--warn-bd);color:var(--warn-fg)}
-.reader-fs-top{
-  flex-shrink:0;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;
-  padding:calc(8px + env(safe-area-inset-top,0px)) calc(16px + env(safe-area-inset-right,0px)) 8px calc(16px + env(safe-area-inset-left,0px));
-  background:var(--r-bar);border-bottom:1px solid var(--r-bd);color:var(--r-fg);
-  transition:opacity .22s cubic-bezier(.2,0,0,1),transform .22s cubic-bezier(.2,0,0,1),border-color .22s;
-}
-.reader-fs.chrome-auto-hidden .reader-fs-top{
-  opacity:0;transform:translateY(-10px);pointer-events:none;border-bottom-color:transparent;
-}
-.reader-fs.chrome-auto-hidden .reader-fs-bot{
-  opacity:.18;transition:opacity .22s cubic-bezier(.2,0,0,1);
-}
-.reader-fs.chrome-auto-hidden .reader-fs-bot:hover{opacity:1}
-.reader-fs-title{
-  font-family:var(--app-font);font-weight:600;font-size:14.5px;
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:42vw;
-}
-.reader-fs-tools{
-  flex-shrink:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px;
-  padding:7px calc(16px + env(safe-area-inset-right,0px)) 7px calc(16px + env(safe-area-inset-left,0px));
-  background:var(--r-bar);border-bottom:1px solid var(--r-bd);
-}
-.reader-fs-tools .b{margin:0;box-shadow:none;font-size:13px;min-height:32px;padding:4px 10px}
-.reader-capture-tray{
-  flex-shrink:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px;
-  padding:8px calc(16px + env(safe-area-inset-right,0px)) 8px calc(16px + env(safe-area-inset-left,0px));
-  background:var(--r-bar);border-bottom:1px solid var(--r-bd);
-}
-.reader-capture-tray .b{margin:0;box-shadow:none;font-size:13px;min-height:32px;padding:4px 10px}
-.reader-status-bar{
-  display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;
-  font-size:12.5px;color:var(--r-mut,var(--mut));line-height:1.35;
-}
-.reader-fs-opts,.reader-quick-panel{
-  flex-shrink:0;max-height:46vh;overflow-y:auto;
-  padding:12px calc(16px + env(safe-area-inset-right,0px)) 12px calc(16px + env(safe-area-inset-left,0px));
-  background:var(--r-bar);border-bottom:2px solid var(--r-bd);color:var(--r-fg);
-  box-shadow:0 8px 24px rgba(0,0,0,.16);
-}
-.reader-fs-opts .opt-grid{
-  display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px 14px;align-items:end;
-}
-.reader-fs-opts label{display:block;font-size:13px;font-weight:700;color:var(--r-mut)}
-.reader-fs-opts select,.reader-fs-opts input[type=range]{margin:4px 0 0;min-height:36px}
-.reader-fs-scroll{
-  flex:1;min-height:0;overflow-y:auto;overflow-x:auto;-webkit-overflow-scrolling:touch;
-  padding:22px calc(18px + env(safe-area-inset-right,0px)) 42px calc(18px + env(safe-area-inset-left,0px));
-  background:var(--r-bg);color:var(--r-fg);
-}
-.reader-fs-page{margin:0 auto;width:100%}
-.reader-fs-page p{margin:0 0 1.05em}
-.reader-fs-bot{
-  flex-shrink:0;display:flex;flex-direction:column;gap:5px;
-  padding:8px calc(16px + env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) calc(16px + env(safe-area-inset-left,0px));
-  background:var(--r-bar);border-top:1px solid var(--r-bd);color:var(--r-fg);
-}
-.reader-fs-bot input[type=range]{margin:0}
-.reader-fs-fab{
-  position:fixed;
-  top:calc(10px + env(safe-area-inset-top,0px));
-  right:calc(12px + env(safe-area-inset-right,0px));
-  z-index:860;display:flex;gap:6px;align-items:center;
-  opacity:.92;
-}
-.reader-fs-fab .b{box-shadow:0 4px 16px rgba(0,0,0,.22);margin:0}
-.reader-hl-item{
-  padding:8px 10px;border-radius:var(--r-sm);border:0;
-  background:var(--r-bg);margin-top:6px;
-}
-.reader-inline-wrap .pdf-wrap{margin:10px 0}
-.reader-inline-wrap .reader-fs-tools{
-  border:0;border-radius:var(--r-md);background:var(--surf);padding:6px;
-}
-.reader-inline-wrap .reader-fs-bot{
-  border:0;border-radius:var(--r-md);background:var(--surf);margin-top:10px;padding:8px 10px;
-}
-.pdf-wrap.fs-pdf{
-  border:0;border-radius:0;background:transparent;overflow:auto;
-  margin:0 auto;padding:0;max-width:100%;
-}
-.pdf-canvas.zoomed{max-width:none;height:auto}
-.exam-prep-banner{
-  background:var(--info-bg);border:0;color:var(--info-fg);
-  border-radius:var(--r-md);padding:11px 14px;margin-bottom:10px;
-}
-.h-tip-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-.b.warn{background:var(--warn-bg);color:var(--warn-fg);border-color:transparent}
-.cal-due-badge{
-  display:inline-flex;align-items:center;padding:1px 8px;border-radius:999px;
-  font-size:11px;font-weight:700;background:var(--warn-bg);color:var(--warn-fg);
-  border:0;cursor:pointer;margin-left:4px;
-}
-.j-quick-box{
-  margin-top:8px;padding:12px;border-radius:var(--r-md);
-  background:var(--surf);border:0;width:100%;
-}
-.model-bar,.path-sys-bar{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
-.path-card{padding:12px 14px;border-radius:var(--r-md);background:var(--surf);border:0;margin-top:8px}
-.audit-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--bd);flex-wrap:wrap}
-.audit-row:last-child{border-bottom:0}
-.audit-btns{display:flex;gap:4px;flex-wrap:wrap}
-.audit-btn{padding:5px 9px;border-radius:var(--r-sm);border:0;background:var(--surf);color:var(--fg);font:600 12px inherit;cursor:pointer;transition:background-color var(--dur) var(--ease)}
-.audit-btn.ok{background:var(--ok-bg);color:var(--ok-fg)}
-.audit-btn.no{background:var(--err-bg);color:var(--err-fg)}
-.audit-btn.st{background:var(--warn-bg);color:var(--warn-fg)}
-.cam-preview{width:100%;max-height:180px;border-radius:var(--r-md);background:#0b1014;object-fit:cover;border:0;margin-top:6px}
-.evo-code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;background:var(--surf);padding:10px;border-radius:var(--r-sm);overflow:auto;max-height:160px;border:0;white-space:pre-wrap}
-.brief-banner{background:var(--ok-bg);border:0;color:var(--ok-fg);border-radius:var(--r-md);padding:11px 14px;margin-bottom:10px}
-.brief-banner .m{color:var(--ok-fg);opacity:.9}
-@media(max-width:640px){
-  .reader-fs-top{padding:calc(6px + env(safe-area-inset-top,0px)) 10px 6px}
-  .reader-fs-tools{padding:6px 10px}
-  .reader-fs-scroll{padding:16px 12px 32px}
-  .reader-fs-bot{padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px))}
-  .reader-fs-title{max-width:48vw;font-size:13.5px}
-  .reader-fs-tools .b.sm{padding:5px 8px;font-size:12.5px;min-height:32px}
-}
-
-/* ==================== READER & CLINICAL HUB POLISH ==================== */
-.cal-grid-7{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
-.cal-cell-sq{aspect-ratio:1/1;min-height:44px;border-radius:var(--r-sm);border:0;background:var(--surf);padding:6px;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer;text-align:left;overflow:hidden;transition:background-color var(--dur) var(--ease),box-shadow var(--dur) var(--ease)}
-.cal-cell-sq.today{box-shadow:inset 0 0 0 2px var(--ac)}
-.cal-cell-sq.sel{background:var(--card);box-shadow:inset 0 0 0 2px var(--ac2)}
-@media(max-width:640px){.cal-grid-7{gap:4px}.cal-cell-sq{padding:4px;border-radius:var(--r-sm)}}
-.matrix-board{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
-@media(max-width:860px){.matrix-board{grid-template-columns:minmax(0,1fr)}}
-.matrix-quad{border:0;border-radius:var(--r-lg);padding:14px;background:var(--surf)}
-
-/* ==================== APPLE PENCIL INK, BOOKMARKS & 2-PAGE SPREAD ==================== */
-.sf-page-surface{position:relative;width:100%}
-.sf-page-surface.ink-capture{touch-action:none;user-select:none;-webkit-user-select:none;cursor:crosshair}
-.sf-ink-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4;border-radius:inherit}
-.sf-ink-bar{
-  margin:8px 0;padding:10px 12px;border-radius:var(--r-md);
-  background:var(--surf);color:var(--fg);display:flex;flex-direction:column;gap:8px;
-}
-.sf-ink-bar.is-fs{
-  flex-shrink:0;margin:0;border-radius:0;background:var(--r-bar,var(--surf));
-  border-bottom:1px solid var(--r-bd,var(--bd));padding:8px 16px;
-}
-.sf-ink-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.sf-ink-swatch{
-  width:24px;height:24px;border-radius:999px;border:2px solid transparent;cursor:pointer;padding:0;
-  transition:transform var(--dur) var(--ease),border-color var(--dur) var(--ease);
-}
-.sf-ink-swatch.on{border-color:var(--fg);transform:scale(1.12)}
-.sf-ink-pnote{
-  margin:0;min-height:46px;resize:vertical;border-radius:var(--r-sm);font-size:13.5px;padding:7px 10px;
-}
-.reader-bm-ribbon{
-  position:absolute;top:0;right:16px;width:14px;height:24px;
-  background:#be123c;border-radius:0 0 4px 4px;z-index:5;pointer-events:none;
-  clip-path:polygon(0 0,100% 0,100% 100%,50% 76%,0 100%);
-}
-.reader-spread-grid{
-  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px;
-  width:100%;max-width:1440px;margin:10px auto 0;
-  background:color-mix(in srgb,var(--fg) 10%,transparent);border-radius:var(--r-md);overflow:hidden;
-}
-.reader-spread-grid .spread-leaf{
-  min-height:58vh;border-radius:0!important;margin:0!important;max-width:none!important;
-}
-.reader-spread-grid .spread-leaf.is-blank{
-  opacity:.4;display:flex;align-items:center;justify-content:center;
-}
-@media(max-width:860px){
-  .reader-spread-grid{grid-template-columns:minmax(0,1fr);gap:0}
-  .reader-spread-grid .spread-leaf{min-height:auto}
-}
-.lib-note-inline{
-  margin-top:10px;padding:18px 20px;border-radius:var(--r-md);
-  background:var(--card);max-height:62vh;overflow-y:auto;line-height:1.65;white-space:pre-wrap;
-}
-===== END styles/reader.css =====
-
-===== BEGIN styles/theme.css (52000B, sha256:ac7635178467) =====
-/* ==================== EXECUTIVE WHITE-COLLAR THEME & TYPOGRAPHY ==================== */
-:root{
-  --app-font:"Lexend",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
-  --bg:#f7f7f5;
-  --card:#ffffff;
-  --surf:#f1f1ee;
-  --fg:#18181b;
-  --mut:#52525b;
-  --bd:#e4e4e0;
-  --bd-strong:#d0d0ca;
-  --ac:#1e3a5f;
-  --acf:#ffffff;
-  --ac2:#2563eb;
-  --ok-bg:#ecfdf5; --ok-fg:#065f46; --ok-bd:#a7f3d0;
-  --err-bg:#fef2f2; --err-fg:#991b1b; --err-bd:#fecaca;
-  --warn-bg:#fffbeb; --warn-fg:#92400e; --warn-bd:#fde68a;
-  --info-bg:#eff6ff; --info-fg:#1e40af; --info-bd:#bfdbfe;
-  --dis-bg:#f1f1ee; --dis-fg:#71717a; --dis-bd:#e4e4e0;
-  --shadow-sm:0 1px 2px rgba(15,23,42,.04);
-  --shadow:0 6px 20px rgba(15,23,42,.06),0 1px 3px rgba(15,23,42,.04);
-  --ease:cubic-bezier(.2,0,0,1);
-  --dur:.22s;
-  --dur-fast:.16s;
-  --r-lg:18px;
-  --r-md:14px;
-  --r-sm:12px;
-  --r-pill:999px;
-}
-:root[data-font="jakarta"]{--app-font:"Plus Jakarta Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-:root[data-font="atkinson"]{--app-font:"Atkinson Hyperlegible",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-:root[data-font="verdana"]{--app-font:Verdana,Geneva,sans-serif}
-
-@media(prefers-color-scheme:dark){
-  :root:not([data-theme="light"]){
-    --bg:#111316; --card:#171a1f; --surf:#1f232a; --fg:#eceef2; --mut:#9ca3af;
-    --bd:#282e37; --bd-strong:#363e4a;
-    --ac:#e2e8f0; --acf:#111316; --ac2:#60a5fa;
-    --ok-bg:#0f2922; --ok-fg:#a7f3d0; --ok-bd:#1f4d3d;
-    --err-bg:#321619; --err-fg:#fecaca; --err-bd:#5f272c;
-    --warn-bg:#2e220d; --warn-fg:#fde68a; --warn-bd:#5a4116;
-    --info-bg:#14223a; --info-fg:#bfdbfe; --info-bd:#273f69;
-    --dis-bg:#1d2128; --dis-fg:#6b7280; --dis-bd:#282e37;
-    --shadow-sm:0 1px 2px rgba(0,0,0,.22);
-    --shadow:0 10px 28px rgba(0,0,0,.42);
-    color-scheme:dark;
-  }
-}
-:root[data-theme="dark"]{
-  --bg:#111316; --card:#171a1f; --surf:#1f232a; --fg:#eceef2; --mut:#9ca3af;
-  --bd:#282e37; --bd-strong:#363e4a;
-  --ac:#e2e8f0; --acf:#111316; --ac2:#60a5fa;
-  --ok-bg:#0f2922; --ok-fg:#a7f3d0; --ok-bd:#1f4d3d;
-  --err-bg:#321619; --err-fg:#fecaca; --err-bd:#5f272c;
-  --warn-bg:#2e220d; --warn-fg:#fde68a; --warn-bd:#5a4116;
-  --info-bg:#14223a; --info-fg:#bfdbfe; --info-bd:#273f69;
-  --dis-bg:#1d2128; --dis-fg:#6b7280; --dis-bd:#282e37;
-  --shadow-sm:0 1px 2px rgba(0,0,0,.22);
-  --shadow:0 10px 28px rgba(0,0,0,.42);
-  color-scheme:dark;
-}
-*{box-sizing:border-box}
-html,body{
-  margin:0;padding:0;width:100%;max-width:100%;min-height:100%;
-  background:var(--bg);color:var(--fg);overflow-x:hidden;overflow-x:clip;
-  -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
-}
-body{
-  font:400 15.5px/1.6 var(--app-font);
-  letter-spacing:.01em;
-  padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);
-}
-h1,h2,h3{margin:0;color:var(--fg);font-family:var(--app-font);font-weight:600;letter-spacing:-.015em}
-h2{font-size:18px;margin-bottom:8px;line-height:1.3}
-h3{font-size:15px;margin-bottom:6px;line-height:1.35}
-a{color:var(--ac2);text-decoration:none;font-weight:500}
-a:hover{text-decoration:underline;text-underline-offset:2px}
-button,select,input,textarea{font-family:var(--app-font);font-size:inherit;line-height:inherit;color:var(--fg)}
-code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.88em;background:var(--surf);padding:1px 6px;border-radius:6px;border:0}
-
-/* ==================== CALM TOP BAR & BORDERLESS DRAWER ==================== */
-.topbar{
-  position:sticky;top:0;z-index:100;
-  display:flex;align-items:center;gap:10px;
-  padding:10px 18px;width:100%;max-width:100%;
-  background:color-mix(in srgb,var(--card) 94%,transparent);
-  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
-  border-bottom:1px solid var(--bd);
-}
-.topbar-home{margin:0;white-space:nowrap;flex-shrink:0}
-.menu-btn{
-  width:38px;height:38px;border-radius:var(--r-sm);border:0;
-  background:transparent;color:var(--fg);cursor:pointer;
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
-  flex-shrink:0;padding:0;
-  transition:background-color var(--dur) var(--ease);
-}
-.menu-btn:hover{background:var(--surf)}
-.menu-btn span{display:block;width:16px;height:1.5px;background:var(--fg);border-radius:2px}
-.brand-title{
-  display:flex;align-items:center;gap:10px;flex-wrap:nowrap;
-  flex:1 1 auto;min-width:0;overflow:hidden;
-}
-.topbar-back{
-  margin:0;padding:4px 10px;min-height:30px;font-size:13px;white-space:nowrap;flex-shrink:0;
-}
-.brand-name{
-  font:600 17px/1.2 var(--app-font);color:var(--fg);letter-spacing:-.02em;
-  cursor:pointer;white-space:nowrap;
-}
-.brand-sec{
-  font:400 13.5px/1.2 var(--app-font);color:var(--mut);
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;
-}
-
-.drawer-backdrop{
-  position:fixed;inset:0;background:rgba(15,23,42,.36);z-index:200;display:none;
-  backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);
-}
-.drawer-backdrop.open{display:block}
-.drawer{
-  position:fixed;top:0;left:0;bottom:0;width:276px;max-width:84vw;z-index:201;
-  background:var(--card);border-right:1px solid var(--bd);box-shadow:var(--shadow);
-  padding:calc(14px + env(safe-area-inset-top,0px)) 14px calc(20px + env(safe-area-inset-bottom,0px));
-  overflow-y:auto;transform:translateX(-105%);transition:transform var(--dur) var(--ease);
-}
-.drawer.open{transform:translateX(0)}
-.drawer-head{
-  display:flex;align-items:center;justify-content:space-between;
-  margin-bottom:12px;padding:0 4px 10px;border-bottom:1px solid var(--bd);
-}
-.drawer-title{
-  font:600 11.5px/1.2 var(--app-font);letter-spacing:.08em;text-transform:uppercase;color:var(--mut);
-}
-.drawer-close{margin:0;min-height:30px;padding:3px 9px;font-size:12.5px}
-.nav-grp{
-  margin-bottom:2px;border:0;border-radius:0;background:transparent;
-}
-.nav-grp-btn{
-  width:100%;padding:9px 10px;background:transparent;border:0;border-radius:var(--r-sm);color:var(--fg);
-  font:500 14.5px/1.35 var(--app-font);letter-spacing:.005em;
-  text-align:left;cursor:pointer;display:flex;align-items:center;justify-content:space-between;
-  gap:8px;min-height:38px;
-  transition:background-color var(--dur) var(--ease),color var(--dur) var(--ease);
-}
-.nav-grp-btn:hover{background:var(--surf)}
-.nav-grp-btn.active{background:var(--surf);color:var(--fg);font-weight:600}
-.nav-chev{font-size:11px;color:var(--mut);flex-shrink:0}
-.nav-sub-list{
-  display:flex;flex-direction:column;gap:2px;
-  margin:2px 0 8px 14px;padding:2px 0 2px 10px;border-left:1px solid var(--bd);
-}
-.nav-sub{
-  width:100%;padding:7px 10px;border-radius:var(--r-sm);border:0;
-  background:transparent;color:var(--mut);text-align:left;cursor:pointer;
-  font:400 14px/1.4 var(--app-font);min-height:34px;
-  transition:background-color var(--dur) var(--ease),color var(--dur) var(--ease);
-}
-.nav-sub:hover{background:var(--surf);color:var(--fg)}
-.nav-sub.on{
-  background:color-mix(in srgb,var(--ac) 10%,var(--surf));
-  color:var(--fg);font-weight:500;border-color:transparent;
-}
-
-/* ==================== RESPONSIVE GRID ==================== */
-.main{width:100%;padding:clamp(14px,2.2vw,26px) clamp(12px,2.4vw,26px) 56px;max-width:1440px;margin:0 auto}
-.grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
-.grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
-.grid-asym{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:16px;align-items:start}
-.grid-auto{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
-.c,.grid-2>*,.grid-3>*,.grid-asym>*,.grid-auto>*,.row>*,.pillbar>*{min-width:0}
-@media(max-width:1020px){.grid-asym{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:920px){.grid-3{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:720px){.grid-2,.grid-3,.grid-asym{grid-template-columns:minmax(0,1fr)}}
-
-/* ==================== SURFACES, CONTROLS & BADGES ==================== */
-.c{
-  background:var(--card);border:0;border-radius:var(--r-lg);
-  padding:18px;margin-bottom:16px;overflow-wrap:break-word;
-  box-shadow:none;
-}
-.sf-card-ac,.sf-card-ac2{border:0}
-.sf-narrow{max-width:760px;margin:0 auto}
-.sf-compact{max-width:620px;margin:0 auto}
-.sf-wide-panel{max-width:900px;margin:0 auto}
-.sf-scroll-q{max-height:62vh;overflow-y:auto;padding-right:2px}
-.sf-pre{white-space:pre-wrap;line-height:1.65;margin:8px 0}
-.sf-note-body{font-weight:400}
-.sf-meta{color:var(--mut);font-size:13.5px;margin:4px 0 10px;line-height:1.55}
-.sf-kicker{
-  font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;
-  color:var(--mut);
-}
-.sf-big-val{text-align:center;font-size:clamp(30px,8vw,44px);font-weight:600;line-height:1.2}
-.sf-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
-.sf-actions .b,.sf-actions label.b{margin:0}
-.sf-actions-tight{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-.sf-actions-tight .b,.sf-actions-tight label.b{margin:0}
-.sf-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:12px}
-.sf-inline-pair{display:flex;gap:8px;align-items:center}
-.sf-inline-pair input{margin:0;min-width:0;flex:1 1 auto}
-.sf-inline-pair .b{margin:0;flex-shrink:0}
-.sf-gap-8{gap:8px}
-.sf-gap-6{gap:6px}
-
-.q{font-size:clamp(17px,3vw,20px);min-height:42px;white-space:pre-wrap;padding:10px 0;color:var(--fg);overflow-wrap:break-word;line-height:1.55}
-input,textarea,select{
-  width:100%;max-width:100%;min-width:0;padding:9px 12px;border:1px solid transparent;border-radius:var(--r-sm);
-  background:var(--surf);color:var(--fg);margin:4px 0 10px;min-height:40px;font-weight:400;
-  transition:border-color var(--dur) var(--ease),background-color var(--dur) var(--ease),box-shadow var(--dur) var(--ease);
-}
-input:hover,textarea:hover,select:hover{background:color-mix(in srgb,var(--fg) 6%,var(--surf));border-color:transparent}
-input:focus,textarea:focus,select:focus{outline:none;border-color:color-mix(in srgb,var(--ac) 45%,transparent);background:var(--card)}
-input[type=range]{min-height:28px;padding:0;accent-color:var(--ac);border:0;background:transparent}
-input[type=range]:hover,input[type=range]:focus{border:0;background:transparent}
-input[type=checkbox]{width:18px;height:18px;min-height:18px;margin:0;accent-color:var(--ac);flex-shrink:0}
-textarea{min-height:88px;resize:vertical}
-input::placeholder,textarea::placeholder{color:color-mix(in srgb,var(--mut) 75%,transparent)}
-.chat-input{min-height:66px}
-.deck-sel{width:auto;max-width:100%;min-width:140px;margin:0;min-height:36px}
-.compact-sel{width:auto;max-width:100%;min-height:36px;margin:0}
-.card-edit-box{
-  margin:10px 0;padding:14px;border-radius:var(--r-md);
-  background:var(--surf);border:0;
-}
-
-/* ==================== NATURAL TACTILE BUTTONS ==================== */
-.b{
-  padding:8px 14px;border:1px solid transparent;background:var(--surf);
-  color:var(--fg);border-radius:var(--r-sm);margin:2px 6px 4px 0;cursor:pointer;
-  font-weight:500;font-size:14.5px;min-height:38px;
-  display:inline-flex;align-items:center;justify-content:center;gap:6px;
-  max-width:100%;text-align:center;line-height:1.25;
-  box-shadow:none;
-  transition:
-    background-color var(--dur) var(--ease),
-    color var(--dur) var(--ease),
-    border-color var(--dur) var(--ease),
-    box-shadow var(--dur) var(--ease),
-    filter var(--dur) var(--ease);
-}
-.b:hover:not(:disabled){
-  background:color-mix(in srgb,var(--fg) 8%,var(--surf));
-  border-color:transparent;
-}
-.b:active:not(:disabled){
-  background:color-mix(in srgb,var(--fg) 12%,var(--surf));
-  box-shadow:none;
-}
-.b.pri{background:var(--ac);color:var(--acf);border-color:transparent;font-weight:500}
-.b.pri:hover:not(:disabled){filter:brightness(1.08);background:var(--ac);border-color:transparent}
-.b.pri:active:not(:disabled){filter:brightness(.95);background:var(--ac);border-color:transparent}
-.b.sm{padding:5px 11px;font-size:13.5px;min-height:34px;border-radius:var(--r-sm)}
-.b.err{background:var(--err-bg);color:var(--err-fg);border-color:transparent}
-.b.warn{background:var(--warn-bg);color:var(--warn-fg);border-color:transparent}
-.b:disabled{background:var(--dis-bg);color:var(--dis-fg);border-color:transparent;cursor:not-allowed;box-shadow:none;opacity:.7}
-.r4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
-.r4 .b{margin:0;width:100%}
-.m{color:var(--mut);font-size:13.5px;line-height:1.5}
-.pillbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
-.pillbar h2,.pillbar h3{margin:0}
-.row{display:flex;gap:10px;align-items:flex-start;padding:11px 0;border-top:1px solid var(--bd)}
-.row:first-of-type{border-top:0}
-.row-body{flex:1;min-width:0;overflow-wrap:break-word}
-.journal-entry{flex-direction:column;gap:6px}
-.opt{display:block;width:100%;text-align:left;margin:6px 0;justify-content:flex-start}
-.opt.ok{background:var(--ok-bg);color:var(--ok-fg);border-color:transparent}
-.opt.no{background:var(--err-bg);color:var(--err-fg);border-color:transparent;text-decoration:line-through}
-
-.badge{
-  display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:var(--r-pill);
-  font-size:12px;font-weight:500;background:var(--surf);border:0;color:var(--mut);
-  max-width:100%;line-height:1.35;
-}
-.badge.ok{background:var(--ok-bg);color:var(--ok-fg)}
-.badge.warn{background:var(--warn-bg);color:var(--warn-fg)}
-.badge.err{background:var(--err-bg);color:var(--err-fg)}
-.badge.info{background:var(--info-bg);color:var(--info-fg)}
-
-.notice{
-  padding:12px 15px;border-radius:var(--r-md);border:0;margin:8px 0;
-  font-weight:500;font-size:14px;overflow-wrap:break-word;background:var(--surf);
-}
-.notice.ok{background:var(--ok-bg);color:var(--ok-fg)}
-.notice.err{background:var(--err-bg);color:var(--err-fg)}
-.notice.warn{background:var(--warn-bg);color:var(--warn-fg)}
-.notice.info{background:var(--info-bg);color:var(--info-fg)}
-.qbox{border-left:3px solid var(--bd-strong);padding:6px 0 6px 14px;margin:10px 0;font-family:var(--app-font);font-size:17.5px;line-height:1.6;color:var(--fg);font-style:italic}
-.prog-bar{height:7px;border-radius:var(--r-pill);background:var(--surf);border:0;overflow:hidden;margin:8px 0}
-.prog-fill{height:100%;background:var(--ac);transition:width var(--dur) var(--ease)}
-
-/* ==================== FLUID WORD HUNT ==================== */
-.wh-stage{position:relative;max-width:min(360px,100%);margin:10px auto;user-select:none;-webkit-user-select:none}
-.wh-float{text-align:center;min-height:40px;display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:8px}
-.wh-word-pill{
-  display:inline-flex;align-items:center;gap:6px;padding:6px 16px;border-radius:var(--r-pill);
-  font-size:clamp(16px,4.5vw,20px);font-weight:600;letter-spacing:1.4px;border:0;
-  background:var(--surf);color:var(--fg);transition:transform var(--dur-fast) var(--ease),background-color var(--dur) var(--ease);max-width:100%;
-}
-.wh-word-pill.ok{background:var(--ok-bg);color:var(--ok-fg);transform:scale(1.04)}
-.wh-word-pill.tw{background:var(--warn-bg);color:var(--warn-fg);transform:scale(1.06)}
-.wh-word-pill.dup{background:var(--warn-bg);color:var(--warn-fg)}
-.wh-word-pill.bad{background:var(--err-bg);color:var(--err-fg);animation:shake .28s}
-@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
-.wh-board-wrap{position:relative;padding:12px;border-radius:var(--r-lg);background:var(--surf);border:0;touch-action:none}
-.wh-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
-.wg{position:relative;z-index:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-.wt{
-  aspect-ratio:1;display:flex;align-items:center;justify-content:center;
-  font-size:clamp(22px,6.5vw,28px);font-weight:600;background:var(--card);color:var(--fg);
-  border:0;border-radius:var(--r-md);cursor:pointer;
-  transition:transform var(--dur-fast) var(--ease),background-color var(--dur) var(--ease);box-shadow:none;
-}
-.wt.on{background:var(--ac);color:var(--acf);transform:scale(.95);box-shadow:none}
-.wchip{display:inline-block;padding:3px 10px;margin:3px 4px 3px 0;border-radius:var(--r-sm);font-size:13px;font-weight:500;background:var(--surf);color:var(--fg);border:0}
-.wchip.ok{background:var(--ok-bg);color:var(--ok-fg)}
-.wchip.tw{background:var(--warn-bg);color:var(--warn-fg)}
-
-/* ==================== SPEAK, READ, EYE, 3D, HUB & CALENDAR ==================== */
-.mgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:10px;margin:10px 0}
-.mbox{background:var(--card);border:0;border-radius:var(--r-md);padding:12px 10px;text-align:center;box-shadow:none;min-width:0}
-.mbox b{display:block;font-size:clamp(16px,2.4vw,21px);font-weight:600;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mbox span{display:block;font-size:12px;color:var(--mut);font-weight:400;line-height:1.3;word-break:normal;overflow-wrap:normal}
-.mgrid.m4{grid-template-columns:repeat(auto-fit,minmax(115px,1fr))}
-.rpass{line-height:1.95;font-size:16px;padding:14px;background:var(--surf);border:0;border-radius:var(--r-md);margin:10px 0;color:var(--fg)}
-.rw{display:inline-block;padding:2px 6px;margin:2px;border-radius:6px;font-weight:500}
-.rw.ok{background:var(--ok-bg);color:var(--ok-fg);border:0}
-.rw.sub{background:var(--err-bg);color:var(--err-fg);border:0;cursor:pointer}
-.rw.omi{background:var(--warn-bg);color:var(--warn-fg);border:1px dashed var(--warn-bd);text-decoration:line-through;cursor:pointer}
-.rw.ins{background:var(--info-bg);color:var(--info-fg);border:0;font-style:italic}
-
-.pdf-wrap{width:100%;overflow:auto;border-radius:var(--r-md);border:0;background:#fff;text-align:center;margin:10px 0}
-.pdf-canvas{display:block;max-width:100%;height:auto;margin:0 auto}
-.tint-cream{filter:sepia(.24) brightness(.98) contrast(.96)}
-.tint-blue{filter:sepia(.10) hue-rotate(175deg) brightness(.98) contrast(.96)}
-.tint-dark{filter:invert(.92) hue-rotate(180deg) contrast(1.04)}
-
-.eye-wrap,.v3d-wrap{width:100%;border-radius:var(--r-lg);overflow:hidden;border:0;margin:10px 0;position:relative;background:#0f1419}
-.eye-canvas{display:block;width:100%;height:340px;cursor:pointer;touch-action:manipulation}
-.v3d-box{width:100%;height:420px;background:#0f1419;touch-action:none}
-.ecg-canvas{display:block;width:100%;height:115px;background:#09140f;border-radius:var(--r-md);border:0;margin-top:8px}
-.unity-frame{width:100%;height:420px;border:0;border-radius:var(--r-lg);background:#000}
-
-.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:10px}
-.cal-head{text-align:center;font-weight:500;font-size:12.5px;color:var(--mut);padding:4px 0}
-.cal-day{
-  min-height:64px;padding:6px;border-radius:var(--r-sm);border:0;
-  background:var(--surf);cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;
-  transition:background-color var(--dur) var(--ease),box-shadow var(--dur) var(--ease);
-}
-.cal-day.today{box-shadow:0 0 0 2px var(--ac)}
-.cal-day.sel{background:color-mix(in srgb,var(--ac) 12%,var(--surf));box-shadow:0 0 0 2px var(--ac2)}
-.cal-dots{display:flex;gap:4px;flex-wrap:wrap}
-.cal-dot{width:8px;height:8px;border-radius:50%}
-
-/* Hub Calendar, Schedule & Forms */
-.hrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.hscroll{max-height:54vh;overflow:auto;position:relative}
-.dayr{display:flex;gap:10px;padding:8px;border-bottom:1px solid var(--bd);cursor:pointer;border-radius:8px;align-items:flex-start}
-.dayr.today{background:color-mix(in srgb,var(--ac) 8%,transparent)}
-.dayr.sel{outline:1.5px solid var(--ac)}
-.dn{min-width:54px;font-weight:500;font-size:13.5px;flex-shrink:0}
-.hr{display:flex;gap:10px;min-height:34px;border-bottom:1px dashed var(--bd);align-items:center}
-.hr>i{min-width:44px;font-style:normal;opacity:.65;font-size:12px;flex-shrink:0}
-#hTip{position:fixed;left:12px;right:12px;bottom:12px;z-index:99;max-width:520px;margin:0 auto;box-shadow:var(--shadow)}
-
-.hub-tabs-bar{
-  display:flex;gap:8px 12px;align-items:center;justify-content:space-between;
-  flex-wrap:wrap;margin-bottom:14px;
-}
-.hub-date-title{margin:0;font-size:clamp(18px,3.8vw,22px);font-weight:600;letter-spacing:-.02em}
-.hub-tab-strip{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
-.hub-tab-strip .b{margin:0;box-shadow:none}
-.hub-summary{color:var(--mut);font-size:13.5px;margin-bottom:10px;line-height:1.5}
-.hub-event-form{
-  display:grid;grid-template-columns:minmax(0,1.7fr) minmax(105px,1fr) minmax(105px,1fr) auto;
-  gap:8px;align-items:center;margin-top:10px;
-}
-.hub-event-form input,.hub-event-form select,.hub-event-form .b{margin:0;min-width:0}
-.st-form{
-  display:grid;grid-template-columns:minmax(0,2fr) minmax(72px,1fr) auto;
-  gap:8px;align-items:center;margin:8px 0;
-}
-.st-form input,.st-form .b{margin:0;min-width:0}
-
-/* ==================== OVERLAYS, MODALS & POLISH ==================== */
-.overlay{
-  position:fixed;inset:0;background:rgba(15,23,42,.56);z-index:999;
-  backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
-  display:flex;align-items:center;justify-content:center;
-  padding:max(14px,env(safe-area-inset-top,0px)) 14px max(14px,env(safe-area-inset-bottom,0px));
-}
-.modal{
-  background:var(--card);border:0;border-radius:var(--r-lg);padding:22px;
-  width:100%;max-width:480px;max-height:min(88vh,88dvh);overflow-y:auto;box-shadow:var(--shadow);
-}
-.modal-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-.modal-actions .b{margin:0}
-.frame-strip{display:flex;gap:8px;overflow-x:auto;padding:6px 0}
-.frame-strip img{height:84px;border-radius:var(--r-sm);border:0}
-
-button,.b,label.b,select,summary,[data-a],[data-h],.nav-sub,.nav-grp-btn,.cal-day,.dayr{
-  touch-action:manipulation;-webkit-tap-highlight-color:transparent;
-}
-:focus-visible{outline:2px solid color-mix(in srgb,var(--ac2) 55%,transparent);outline-offset:1px}
-.logo{width:30px;height:30px;border-radius:8px;flex-shrink:0;display:block}
-.logo.lg{width:64px;height:64px;border-radius:14px;margin:0 auto 12px}
-.chat-log{max-height:44vh;overflow:auto;display:flex;flex-direction:column;gap:8px;margin:8px 0}
-.msg{padding:10px 14px;border-radius:var(--r-md);max-width:88%;white-space:pre-wrap;border:0;overflow-wrap:anywhere}
-.msg.u{align-self:flex-end;background:var(--ac);color:var(--acf)}
-.msg.a{align-self:flex-start;background:var(--surf)}
-.ach{display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--bd)}
-.ach .ic{font-size:22px;width:34px;text-align:center;filter:grayscale(1);opacity:.4}
-.ach.on .ic{filter:none;opacity:1}
-#toast{
-  position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));
-  transform:translateX(-50%);z-index:1200;max-width:92vw;box-shadow:var(--shadow);
-  background:var(--card);color:var(--fg);border:0;border-radius:var(--r-pill);
-  font-weight:500;
-}
-@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
-
-.lang-tog{display:inline-flex;border:0;border-radius:var(--r-sm);overflow:hidden;flex-shrink:0;background:var(--surf);padding:2px}
-.lang-tog button{border:0;border-radius:10px;background:transparent;color:var(--mut);padding:5px 9px;font-weight:500;cursor:pointer;min-height:30px;font-size:12.5px;transition:background-color var(--dur) var(--ease),color var(--dur) var(--ease)}
-.lang-tog button.on{background:var(--card);color:var(--fg);box-shadow:var(--shadow-sm)}
-.hier-bar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px}
-.hier-bar select{margin:0;min-height:38px}
-.conf-row{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
-.conf-btn.sel{background:var(--ac);color:var(--acf);border-color:transparent}
-.leech-box{background:var(--warn-bg);color:var(--warn-fg);border:0;border-radius:var(--r-md);padding:11px 14px;margin:8px 0}
-.match-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
-.match-tile{margin:0;min-height:56px;font-size:14px}
-
-/* ==================== MOBILE BREAKPOINTS ==================== */
-@media(max-width:720px){
-  .hier-bar{grid-template-columns:1fr}
-  .match-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-}
-@media(max-width:640px){
-  .topbar{padding:8px 10px;gap:6px;flex-wrap:wrap}
-  .topbar-home,.topbar-back{padding:4px 8px;min-height:30px;font-size:12.5px}
-  .menu-btn{width:34px;height:34px;border-radius:var(--r-sm)}
-  .menu-btn span{width:15px}
-  .logo{width:24px;height:24px;border-radius:8px}
-  .brand-title{flex-direction:row;align-items:center;gap:6px}
-  .brand-name{font-size:15px}
-  .brand-sec{font-size:11.5px}
-  .lang-tog button{padding:4px 8px;min-height:28px;font-size:12px}
-  .c{padding:14px;border-radius:var(--r-lg);margin-bottom:12px}
-  .eye-canvas{height:260px}
-  .v3d-box{height:310px}
-  .unity-frame{height:300px}
-  .hub-event-form{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
-  .hub-event-form #hTitle{grid-column:1 / -1}
-  .hub-event-form [data-h="add"]{grid-column:1 / -1}
-  .cal-grid{gap:4px}
-  .cal-day{min-height:48px;padding:4px;border-radius:var(--r-sm);font-size:13px}
-}
-@media(max-width:480px){
-  .topbar-home,.topbar-back{padding:4px 7px;min-height:28px;font-size:12px}
-  .r4{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .mgrid.m4{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .audit-row{flex-direction:column;align-items:flex-start}
-  .modal{padding:16px;border-radius:var(--r-lg)}
-  .modal-actions .b{flex:1 1 auto}
-}
-@media(max-width:400px){
-  .mgrid{gap:6px}
-  .mbox{padding:8px 4px}
-  .mbox span{font-size:11.5px}
-  .hub-tab-strip .b.sm{padding:5px 8px;font-size:12.5px;min-height:32px}
-}
-
-/* ==================== CALM HOME HUB, DECISION MATRIX & APP MODE ==================== */
-.sf-focus-card{
-  background:var(--card);
-  border:0;
-  padding:clamp(18px,2.5vw,26px);
-}
-.sf-focus-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}
-.sf-focus-title{font-size:clamp(20px,2.8vw,25px);font-weight:600;line-height:1.25;margin-bottom:6px;letter-spacing:-.02em}
-
-.sf-kpi-strip{margin:0 0 16px}
-.sf-kpi-btn{
-  cursor:pointer;font:inherit;color:var(--fg);width:100%;
-  border:0;background:var(--card);border-radius:var(--r-md);
-  transition:background-color var(--dur) var(--ease);
-}
-.sf-kpi-btn:hover{background:color-mix(in srgb,var(--fg) 5%,var(--card))}
-.sf-kpi-btn:active{background:color-mix(in srgb,var(--fg) 9%,var(--card))}
-
-.sf-ctx-bar{
-  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
-  padding:10px 14px;margin-bottom:14px;border-radius:var(--r-md);
-  background:var(--surf);border:0;
-  font-size:13.5px;color:var(--fg);
-}
-.sf-ctx-bar .b{margin:0;min-height:32px;padding:4px 10px;font-size:12.5px}
-
-.app-mode-box{
-  margin:14px 0 4px;padding:12px 14px;border-radius:var(--r-md);
-  background:var(--surf);border:0;
-}
-
-.dm-hero{margin-bottom:16px}
-.dm-add-form{
-  display:grid;grid-template-columns:minmax(0,1.9fr) minmax(115px,1fr) minmax(105px,1fr) auto;
-  gap:8px;align-items:center;margin-top:12px;padding-top:12px;border-top:1px solid var(--bd);
-}
-.dm-add-form input,.dm-add-form select,.dm-add-form .b{margin:0;min-width:0}
-.dm-group-label{
-  font:600 11.5px/1.2 var(--app-font);text-transform:uppercase;letter-spacing:.07em;
-  color:var(--mut);margin:12px 0 6px;
-}
-.dm-list{display:flex;flex-direction:column;gap:8px}
-.dm-item{
-  display:flex;align-items:center;justify-content:space-between;gap:10px;
-  padding:10px 14px;border-radius:var(--r-md);background:var(--surf);border:0;
-  transition:background-color var(--dur) var(--ease);
-}
-.dm-item.dm-auto{background:var(--bg)}
-.dm-item.is-done{opacity:.55}
-.dm-item.is-done .dm-item-title{text-decoration:line-through}
-.dm-item-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.dm-item-meta{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:2px}
-.dm-item-title{font-weight:500;font-size:14.5px;line-height:1.35;overflow-wrap:break-word}
-.dm-item-sub{font-size:12.5px}
-.dm-item-tools{display:flex;align-items:center;gap:6px;flex-shrink:0}
-.dm-item-tools .b{margin:0;min-height:30px;padding:3px 8px;font-size:12px;box-shadow:none}
-.dm-item .b.pri{margin:0;flex-shrink:0}
-.dm-check{display:flex;align-items:flex-start;gap:9px;flex:1;min-width:0;cursor:pointer}
-.dm-check input{margin-top:3px}
-
-.sf-quick-row{
-  display:flex;gap:6px;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px solid var(--bd);
-}
-.sf-quick-row .b{margin:0;box-shadow:none}
-.sf-inline-add{
-  display:flex;gap:8px;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid var(--bd);
-}
-.sf-inline-add input{margin:0;flex:1;min-width:0;min-height:36px}
-.sf-inline-add .b{margin:0;min-height:36px;min-width:38px}
-
-@media(max-width:640px){
-  .dm-add-form{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
-  .dm-add-form #dmTitle,.dm-add-form [data-dm="add"]{grid-column:1 / -1}
-  .dm-item{flex-wrap:wrap}
-  .dm-item-tools{margin-left:auto}
-}
-
-/* ==================== COMMAND PALETTE, QUICK CAPTURE & SUB-TABS ==================== */
-.cmd-btn{
-  margin:0;flex-shrink:0;padding:5px 10px;min-height:32px;font-size:12.5px;
-  font-family:var(--app-font);font-weight:500;margin-left:auto;
-  background:var(--surf);border:0;color:var(--mut);box-shadow:none;border-radius:var(--r-sm);
-}
-.cmd-btn:hover{color:var(--fg)}
-.cmd-overlay{
-  position:fixed;inset:0;z-index:1100;background:rgba(15,23,42,.48);
-  backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
-  display:flex;align-items:flex-start;justify-content:center;
-  padding:min(12vh,88px) 14px 16px;
-}
-.cmd-box{
-  width:100%;max-width:600px;background:var(--card);border:0;
-  border-radius:var(--r-lg);box-shadow:var(--shadow);overflow:hidden;
-}
-.cmd-head{
-  display:flex;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--bd);
-}
-.cmd-input{margin:0;flex:1;min-height:40px;font-size:15px;border-color:transparent}
-.cmd-list{max-height:54vh;overflow-y:auto;padding:6px}
-.cmd-item{
-  width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;
-  padding:9px 11px;border-radius:var(--r-sm);border:0;
-  background:transparent;color:var(--fg);cursor:pointer;text-align:left;
-  font-family:var(--app-font);
-  transition:background-color var(--dur) var(--ease),color var(--dur) var(--ease);
-}
-.cmd-item:hover,.cmd-item.on{
-  background:var(--surf);
-}
-.cmd-kbd{
-  display:inline-flex;align-items:center;padding:2px 7px;border-radius:7px;
-  font:500 11px/1.2 var(--app-font);
-  background:var(--surf);border:0;color:var(--mut);flex-shrink:0;
-}
-.cmd-foot{
-  display:flex;gap:12px;flex-wrap:wrap;align-items:center;
-  padding:8px 12px;border-top:1px solid var(--bd);background:var(--surf);
-  font-size:12px;color:var(--mut);
-}
-.settings-tabs{
-  display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 14px;padding-bottom:10px;
-  border-bottom:1px solid var(--bd);
-}
-.settings-tabs .b{margin:0;box-shadow:none}
-
-/* ==================== CLOZE PILLS & SOFT STUDY MOTION ==================== */
-.cloze-blank{
-  display:inline-block;padding:1px 9px;margin:0 2px;border-radius:6px;
-  background:color-mix(in srgb,var(--ac) 11%,var(--surf));color:var(--ac);
-  border:1px dashed color-mix(in srgb,var(--ac) 35%,var(--bd-strong));
-  font-weight:600;
-}
-.cloze-ans{
-  display:inline-block;padding:1px 9px;margin:0 2px;border-radius:6px;
-  background:var(--ok-bg);color:var(--ok-fg);border:1px solid var(--ok-bd);
-  font-weight:600;
-}
-@keyframes sfCardIn{
-  from{opacity:0;transform:translateY(5px)}
-  to{opacity:1;transform:translateY(0)}
-}
-@keyframes sfRevealIn{
-  from{opacity:0;transform:translateY(4px)}
-  to{opacity:1;transform:translateY(0)}
-}
-.sf-study-card{animation:sfCardIn var(--dur) var(--ease)}
-.sf-study-reveal{animation:sfRevealIn var(--dur) var(--ease)}
-
-/* ==================== ADAPTIVE PROBLEMS & CODE SANDBOX ==================== */
-.prob-track-bar{
-  display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;
-}
-.prob-track-bar .b{margin:0;box-shadow:none}
-.prob-meta-bar{
-  display:flex;gap:14px;flex-wrap:wrap;align-items:center;
-  padding:9px 14px;margin-bottom:12px;border-radius:var(--r-md);
-  background:var(--surf);border:0;
-  font-size:13px;color:var(--mut);
-}
-.prob-meta-bar b{color:var(--fg);font-weight:600}
-.prob-passage{
-  padding:12px 15px;margin-bottom:12px;border-radius:var(--r-md);
-  background:var(--surf);border-left:3px solid var(--ac);
-  font-size:14.5px;line-height:1.65;color:var(--fg);
-}
-.prob-code-ed{
-  width:100%;min-height:170px;padding:12px 14px;border-radius:var(--r-md);
-  font:400 13.5px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-  background:color-mix(in srgb,var(--fg) 4%,var(--surf));
-  border:1px solid transparent;color:var(--fg);
-  resize:vertical;tab-size:2;margin:0;
-}
-.prob-tests{display:flex;flex-direction:column;gap:6px;margin-top:8px}
-.prob-test-row{
-  display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;
-  padding:8px 12px;border-radius:var(--r-sm);font-size:13px;
-  background:var(--surf);border:0;
-}
-.prob-test-row.pass{background:var(--ok-bg);color:var(--ok-fg)}
-.prob-test-row.fail{background:var(--warn-bg);color:var(--warn-fg)}
-.prob-hint{
-  margin-top:8px;padding:10px 14px;border-radius:var(--r-sm);
-  background:var(--surf);border:0;
-  font-size:13.5px;line-height:1.5;
-}
-
-/* ==================== IPAD & APPLE PENCIL POLISH ==================== */
-button, .b, .wt, .apple-cal-cell{touch-action:manipulation}
-input[type="date"], input[type="time"], input[type="number"]{
-  max-width:100%;min-width:0;box-sizing:border-box;
-  font-family:var(--app-font);font-size:14px;
-}
-.echo-calligraphy{
-  font-family:"Cormorant Garamond",Georgia,serif;
-  font-style:italic;font-size:clamp(21px,2.8vw,27px);line-height:1.5;
-  color:var(--fg);margin:8px 0 10px;
-}
-.due-plain{
-  font-size:13px;font-weight:500;color:#fff;opacity:.92;letter-spacing:.01em;
-}
-:root[data-theme="light"] .due-plain{color:var(--mut)}
-.apple-cal-dow{
-  display:grid;grid-template-columns:repeat(7,1fr);gap:4px;
-  text-align:center;font-size:11.5px;font-weight:600;color:var(--mut);
-  margin-bottom:4px;text-transform:uppercase;letter-spacing:.04em;
-}
-.apple-cal-grid{
-  display:grid;grid-template-columns:repeat(7,1fr);gap:5px;
-}
-.apple-cal-cell{
-  min-height:76px;padding:7px;border-radius:var(--r-sm);
-  border:0;background:var(--surf);color:var(--fg);
-  display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:3px;
-  cursor:pointer;text-align:left;font-family:var(--app-font);overflow:hidden;
-  transition:background-color var(--dur) var(--ease),box-shadow var(--dur) var(--ease);
-}
-.cal-ev-chip{
-  display:block;width:100%;padding:2px 6px;border-radius:7px;
-  font-size:10.5px;font-weight:500;line-height:1.35;
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-  background:color-mix(in srgb,var(--ac) 16%,transparent);color:var(--fg);
-}
-.cal-ev-chip.exam{background:color-mix(in srgb,#e11d48 20%,transparent);color:#fda4af}
-.cal-ev-chip.clinical{background:color-mix(in srgb,#0d9488 22%,transparent);color:#5eead4}
-.cal-ev-chip.deadline{background:color-mix(in srgb,#d97706 22%,transparent);color:#fcd34d}
-.cal-ev-chip.personal{background:color-mix(in srgb,#3b82f6 22%,transparent);color:#93c5fd}
-:root[data-theme="light"] .cal-ev-chip.exam{color:#9f1239}
-:root[data-theme="light"] .cal-ev-chip.clinical{color:#115e59}
-:root[data-theme="light"] .cal-ev-chip.deadline{color:#92400e}
-:root[data-theme="light"] .cal-ev-chip.personal{color:#1d4ed8}
-.apple-cal-cell:hover{background:color-mix(in srgb,var(--fg) 7%,var(--surf))}
-.apple-cal-cell.empty{background:transparent;cursor:default}
-.apple-cal-cell.today .cal-num{
-  background:var(--ac);color:#fff;border-radius:999px;
-  width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;
-}
-.apple-cal-cell.sel{
-  background:color-mix(in srgb,var(--ac) 14%,var(--surf));
-  box-shadow:0 0 0 2px var(--ac);
-}
-.cal-num{font-size:13px;font-weight:600;line-height:1}
-.cal-dots{display:flex;gap:3px;flex-wrap:wrap;align-items:center;font-size:10px}
-.cal-dot{width:6px;height:6px;border-radius:999px;background:var(--ac);display:inline-block}
-.cal-dot.exam{background:var(--warn-fg)}
-.cal-dot.jr{background:var(--ok-fg)}
-@media (pointer: coarse), (max-width: 1024px){
-  input, textarea, select{font-size:16px}
-  .prob-code-ed{font-size:15px;min-height:190px}
-  .b{min-height:42px}
-  .b.sm{min-height:36px}
-  .apple-cal-cell{min-height:54px;padding:7px}
-}
-
-/* ==================== MODELS WORKSPACE, PHOTOS & LAB KINETIC OVERLAY ==================== */
-.models-shell{
-  display:grid;grid-template-columns:210px minmax(0,1fr);gap:14px;align-items:start;
-}
-.models-sidebar{
-  background:var(--card);border:0;border-radius:var(--r-lg);padding:14px;
-  display:flex;flex-direction:column;gap:6px;
-}
-.models-nav-btn{
-  width:100%;text-align:left;justify-content:flex-start;margin:0;
-}
-.models-fs{
-  position:fixed;inset:0;z-index:860;background:#0b1015;color:#f6f5f0;
-  display:flex;flex-direction:column;overflow:hidden;
-}
-.models-fs-top{
-  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
-  padding:10px 14px;background:#121821;border-bottom:1px solid #2b3440;
-}
-.models-fs-body{
-  position:relative;flex:1;min-height:0;display:flex;
-}
-.models-fs-stage{
-  flex:1;min-width:0;height:100%;
-}
-.models-fs-stage .v3d-box{height:100%;min-height:360px;border-radius:0;border:0}
-.models-fs-drawer{
-  width:340px;max-width:92vw;overflow-y:auto;padding:14px;
-  background:#151b23;border-left:1px solid #2b3440;color:#f6f5f0;
-}
-.models-fs-drawer .c{background:#1b222c;border-color:#2f3a47}
-.photo-gallery{
-  display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin-top:12px;
-}
-.photo-tile{
-  border:0;border-radius:var(--r-md);padding:8px;background:var(--surf);
-}
-.photo-thumb{
-  width:100%;height:130px;object-fit:cover;border-radius:var(--r-sm);display:block;background:var(--card);
-}
-.lab-cam-wrap{position:relative;margin-top:6px}
-.lab-kinetic-canvas{
-  position:absolute;inset:0;width:100%;height:100%;pointer-events:none;border-radius:var(--r-md);
-}
-@media(max-width:820px){
-  .models-shell{grid-template-columns:minmax(0,1fr)}
-  .models-fs-body{flex-direction:column}
-  .models-fs-drawer{width:100%;max-height:46vh;border-left:0;border-top:1px solid #2b3440}
-}
-
-/* ==================== FULL-SCREEN REVIEW, PROBLEMS SIDEBAR & TROPHY CASE ==================== */
-.study-review-fs{
-  position:fixed;inset:0;z-index:850;background:var(--bg);color:var(--fg);
-  display:flex;flex-direction:column;overflow:hidden;
-}
-.study-review-fs-top{
-  display:flex;align-items:center;justify-content:space-between;gap:10px;
-  padding:12px 18px;border-bottom:0;background:var(--card);
-}
-.study-review-fs-stage{
-  flex:1;min-height:0;overflow-y:auto;padding:24px 18px;
-  display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
-}
-.rv-conf-wrap{display:flex;flex-direction:column;align-items:center;margin:0 0 14px}
-.rv-conf-lbl{font-family:var(--app-font);font-size:11.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--mut);margin-bottom:5px}
-.rv-conf{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:0}
-.rv-conf .b{margin:0}
-.rv-your-ans{max-width:680px;margin:16px auto 0;padding:10px 14px;border-radius:var(--r-md);background:var(--surf);text-align:left}
-.rv-your-lbl{font-size:11.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--mut);margin-bottom:3px}
-.qm-opt-list{display:flex;flex-direction:column;gap:8px;max-width:680px;width:100%;margin:22px auto 0}
-.qm-opt-list .b.opt{margin:0;text-align:left;padding:12px 16px;border-radius:var(--r-md);border:0}
-.qm-match-stage{max-width:960px;width:100%;margin:auto;padding:8px 0}
-.qm-match-stage .match-tile{min-height:84px;padding:12px 14px;border-radius:var(--r-md);border:0;line-height:1.4}
-mark.sf-hl{background:rgba(250,204,21,.42);color:inherit;padding:1px 3px;border-radius:4px}
-.rv-card{width:100%;max-width:920px;flex:1 0 auto;display:flex;flex-direction:column;justify-content:center;padding:8px 4px}
-.rv-card.al-center{text-align:center}
-.rv-card.al-left{text-align:left}
-.rv-q{font-size:clamp(20px,3vw,30px);line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
-.rv-a{font-size:clamp(18px,2.6vw,25px);line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:20px;padding-top:20px;border-top:1px solid var(--bd)}
-.rv-why{text-align:center;margin-top:22px}
-.rv-why-q{font-weight:600;margin-bottom:8px}
-.rv-why input{max-width:560px;margin:0 auto}
-.rv-ans{max-width:560px;margin:18px auto 0;min-height:46px}
-.rv-opts{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:14px}
-.rv-opts .b{margin:0}
-.rv-fb{max-width:760px;width:100%;margin:10px auto 0}
-.study-review-fs-bot{flex-shrink:0;display:flex;justify-content:center;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));background:var(--card)}
-.study-review-fs-bot .r4{width:100%;max-width:720px;margin:0}
-.rv-show{width:100%;max-width:420px;margin:0}
-.deck-check{width:24px;height:24px;border-radius:999px;border:2px solid var(--bd-strong);background:transparent;color:var(--acf);display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;cursor:pointer;font-size:13px;padding:0;transition:background-color var(--dur) var(--ease),border-color var(--dur) var(--ease)}
-.deck-check.on{background:var(--ac);border-color:var(--ac)}
-.study-flat-bar.lib-bar{grid-template-columns:repeat(4,minmax(0,1fr)) minmax(140px,1fr)}
-.io-canvas{display:block;width:100%;height:auto;border-radius:var(--r-md);background:var(--surf);touch-action:none}
-.io-edit{cursor:crosshair}
-.io-editor{margin:10px 0}
-.io-review{max-width:900px;margin:0 auto}
-.cls-row{display:flex;gap:8px;align-items:center;margin:4px 0}
-.cls-row input{margin:0;flex:1;min-width:0}
-.cls-row .b{margin:0;flex-shrink:0}
-.cls-row.l2{padding-left:16px}
-.cls-row.l3{padding-left:32px}
-.study-lobby-grid{
-  display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;
-}
-.deck-pick-card{
-  border:0;border-radius:var(--r-md);padding:14px;background:var(--surf);
-  display:flex;flex-direction:column;gap:4px;
-  transition:background-color var(--dur) var(--ease),box-shadow var(--dur) var(--ease);
-}
-.deck-pick-card.active{box-shadow:0 0 0 2px var(--ac)}
-.prob-shell{
-  display:grid;grid-template-columns:250px minmax(0,1fr);gap:14px;align-items:start;
-}
-.prob-sidebar{
-  background:var(--card);border:0;border-radius:var(--r-lg);padding:14px;
-  display:flex;flex-direction:column;gap:6px;position:sticky;top:68px;max-height:calc(100vh - 96px);
-}
-.prob-subj-list{display:flex;flex-direction:column;gap:4px}
-.prob-topic-scroll{
-  display:flex;flex-direction:column;gap:4px;overflow-y:auto;max-height:46vh;padding-right:4px;
-}
-.trophy-case{
-  background:var(--card);border:0;border-radius:var(--r-lg);padding:18px;margin-top:12px;
-}
-.trophy-shelf{
-  display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;
-}
-.trophy-plaque{
-  border:0;
-  border-radius:var(--r-md);padding:14px 12px;text-align:center;
-  background:linear-gradient(180deg,color-mix(in srgb,#f59e0b 11%,var(--surf)),var(--surf));
-  display:flex;flex-direction:column;align-items:center;
-}
-.trophy-crest{font-size:22px;letter-spacing:2px;color:#d97706;margin-bottom:6px}
-.trophy-title{font-weight:600;font-size:15px;line-height:1.3;margin-bottom:3px}
-@media(max-width:860px){
-  .prob-shell{grid-template-columns:minmax(0,1fr)}
-  .prob-sidebar{position:static;max-height:none}
-  .prob-topic-scroll{max-height:220px}
-}
-
-/* ==================== SOFT ROUNDED BORDERLESS LAYOUT ==================== */
-.sq-card{border-radius:var(--r-lg)!important;border:0!important}
-.sq-btn{border-radius:var(--r-sm)!important}
-.sq-tile{
-  border:0;border-radius:var(--r-md);padding:12px 14px;
-  background:var(--surf);color:var(--fg);
-}
-.sq-class-strip{display:flex;flex-wrap:wrap;gap:6px}
-.sq-class-btn{margin:0;border-radius:var(--r-sm)!important}
-.sq-preview-grid{
-  display:flex;flex-direction:column;gap:8px;
-}
-.sq-preview-card{
-  text-align:left;padding:14px 16px;border:0;border-radius:var(--r-md);
-  background:var(--surf);color:var(--fg);cursor:pointer;font-family:var(--app-font);
-  display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:14px;min-height:56px;width:100%;
-  transition:background-color var(--dur) var(--ease);
-}
-.sq-preview-card:hover{background:color-mix(in srgb,var(--fg) 8%,var(--surf))}
-.sq-preview-front{font-size:14.5px;font-weight:500;line-height:1.4;overflow-wrap:anywhere}
-.sq-preview-meta{flex-shrink:0;font-size:11.5px;color:var(--mut);text-align:right}
-.prob-sq-grid{
-  display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px;
-}
-.chart-table{
-  width:100%;border-collapse:collapse;margin-bottom:10px;font-size:13.5px;
-  border:0;border-radius:var(--r-md);overflow:hidden;background:var(--surf);
-}
-.chart-table th,.chart-table td{
-  padding:8px 10px;border:1px solid var(--bd);text-align:left;vertical-align:top;line-height:1.45;
-}
-.chart-table th{
-  width:118px;font-weight:600;background:var(--card);color:var(--mut);white-space:nowrap;
-}
-.models-sidebar,.prob-sidebar{border-radius:var(--r-lg);border:0}
-
-/* ==================== UNIFORM FLAT STUDY LOBBY (NO WHITE CONTOURS) ==================== */
-.study-flat-lobby{
-  width:100%;max-width:100%;
-  background:transparent;border:0;box-shadow:none;padding:4px 0 24px;
-}
-.study-flat-bar{
-  display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:8px;align-items:center;
-  margin-bottom:14px;
-}
-.study-flat-bar select{
-  margin:0;border:0;border-radius:var(--r-sm);box-shadow:none;
-  background:var(--surf);color:var(--fg);min-height:40px;padding:8px 12px;
-  transition:background-color var(--dur) var(--ease);
-}
-.study-flat-bar select:hover{background:color-mix(in srgb,var(--fg) 8%,var(--surf));border:0}
-.study-flat-panel{
-  background:var(--surf);border:0;border-radius:var(--r-md);box-shadow:none;padding:16px;
-}
-.study-flat-panel input{
-  border:0;background:var(--card);border-radius:var(--r-sm);box-shadow:none;
-}
-.study-flat-tile{
-  text-align:left;padding:14px 18px;border:0;border-radius:var(--r-md);box-shadow:none;
-  background:var(--surf);color:var(--fg);cursor:pointer;font-family:var(--app-font);
-  display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:14px;min-height:56px;width:100%;
-  transition:background-color var(--dur) var(--ease);
-}
-.study-flat-tile .sq-preview-front{flex:1 1 auto;min-width:0}
-.study-flat-tile .sq-preview-meta{flex-shrink:0;font-size:11.5px;color:var(--mut);text-align:right}
-.study-flat-tile:hover{background:color-mix(in srgb,var(--fg) 8%,var(--surf))}
-.study-flat-tile:active{background:color-mix(in srgb,var(--fg) 12%,var(--surf))}
-@media(max-width:860px){
-  .study-flat-bar{grid-template-columns:repeat(2,minmax(0,1fr))}
-}
-@media(max-width:520px){
-  .study-flat-bar{grid-template-columns:minmax(0,1fr)}
-  .study-flat-tile{flex-direction:column;align-items:flex-start;gap:4px}
-  .study-flat-tile .sq-preview-meta{text-align:left}
-}
-
-/* ==================== LIBRARY COLLAPSIBLE HIERARCHY & NOTE-TO-CARDS ==================== */
-.lib-collapse{
-  border:0;border-radius:var(--r-md);background:var(--card);margin-bottom:10px;overflow:hidden;
-}
-.lib-collapse-sub{
-  margin-top:10px;margin-bottom:0;background:var(--surf);
-}
-.lib-collapse-head{
-  width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;
-  padding:12px 16px;border:0;background:transparent;color:var(--fg);cursor:pointer;
-  font-family:var(--app-font);font-size:14.5px;text-align:left;
-  transition:background-color var(--dur) var(--ease);
-}
-.lib-collapse-head:hover{background:var(--surf)}
-.lib-collapse-body{
-  padding:12px 16px 16px;border-top:0;
-}
-.lib-tree-wrap{display:flex;flex-direction:column;gap:8px;margin-top:8px}
-.lib-tree-node{
-  border:0;border-radius:var(--r-md);background:var(--card);overflow:hidden;
-}
-.lib-tree-year,.lib-tree-class,.lib-tree-unit{
-  border:0;border-top:1px solid var(--bd);border-radius:0;background:transparent;
-}
-.lib-tree-sum{
-  display:flex;align-items:center;justify-content:space-between;gap:10px;
-  padding:10px 14px;cursor:pointer;list-style:none;user-select:none;
-  transition:background-color var(--dur) var(--ease);
-}
-.lib-tree-sum::-webkit-details-marker{display:none}
-.lib-tree-sum:hover{background:var(--surf)}
-.lib-tree-children{
-  padding:0 0 4px 14px;border-left:2px solid var(--bd);margin-left:12px;
-}
-.lib-item-row{
-  display:flex;align-items:flex-start;justify-content:space-between;gap:10px;
-  padding:8px 10px 8px 4px;border-top:1px solid var(--bd);
-}
-.lib-item-row:first-child{border-top:0}
-
-/* ==================== STUDY READER: ORIGINAL LAYOUT & SEAMLESS CONTINUOUS SCROLL ==================== */
-.note-cont-scroll{
-  max-height:76vh;overflow-y:auto;overflow-x:auto;-webkit-overflow-scrolling:touch;
-  padding:0;display:flex;flex-direction:column;gap:0;align-items:center;
-  border-radius:var(--r-md);
-}
-.note-cont-scroll.is-fs{
-  max-height:none;overflow:visible;border-radius:0;
-}
-.note-cont-sheet{
-  width:100%;padding:24px 28px;border-radius:var(--r-md);border:0;margin:0 auto;
-}
-.reader-fs .note-cont-sheet{
-  border-radius:0;
-}
-.note-cont-seg{
-  margin:0;padding:0;border:0;
-}
-.note-cont-seg:empty{
-  display:none;
-}
-.note-cont-sheet p{
-  margin:0 0 .85em;
-}
-.note-cont-seg:last-child p:last-child{
-  margin-bottom:0;
-}
-.pdf-cont-stack{
-  background:transparent;border-radius:var(--r-md);gap:0;padding:0;
-}
-.pdf-page-frame{
-  display:flex;flex-direction:column;align-items:center;gap:0;margin:0;padding:0;width:100%;
-}
-.pdf-page-frame .pdf-canvas{
-  display:block;margin:0 auto;border-radius:0;box-shadow:none;
-}
-.note-page-lbl{
-  font-size:11.5px;font-weight:600;color:var(--mut);letter-spacing:.02em;align-self:flex-start;
-  padding-left:4px;
-}
-.orig-doc-sheet{
-  width:100%;max-width:860px;margin:0 auto;padding:20px 24px;
-  background:#fbfaf7;color:#111315;border:0;border-radius:var(--r-md);
-}
-.orig-doc-body{
-  white-space:pre-wrap;font-family:var(--app-font);font-size:14.5px;line-height:1.55;
-  overflow-wrap:anywhere;
-}
-.note-reflow-sheet{
-  border:0;border-radius:var(--r-md);margin:10px auto 0;
-}
-
-.modal.modal-wide{max-width:640px}
-.deck-preview-scroll{max-height:56vh;overflow-y:auto;display:flex;flex-direction:column;gap:8px;margin:12px 0;padding-right:4px}
-.study-flat-tile.is-sel{background:color-mix(in srgb,var(--ac) 11%,var(--surf))}
-.study-flat-tile.is-sel:hover{background:color-mix(in srgb,var(--ac) 15%,var(--surf))}
-.deck-row-body{flex:1 1 auto;min-width:0;cursor:pointer}
-
-/* ==================== NEURAL & TRAINING METERS ==================== */
-.bar{width:100%;height:7px;background:color-mix(in srgb,var(--fg) 12%,transparent);border-radius:999px;overflow:hidden}
-.bar>i{display:block;height:100%;background:var(--ac);border-radius:999px;transition:width .24s var(--ease)}
-
-/* ==================== DECISION MATRIX MICRO-BADGES ==================== */
-.dm-pill-row{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
-.dm-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font:500 11px/1.3 var(--app-font);background:color-mix(in srgb,var(--fg) 7%,transparent);color:var(--mut)}
-.dm-pill.ok{background:var(--ok-bg);color:var(--ok-fg)}
-.dm-pill.warn{background:color-mix(in srgb,#d97706 14%,transparent);color:#b45309}
-.dm-pill.err{background:color-mix(in srgb,#dc2626 14%,transparent);color:#b91c1c}
-.dm-pill.info{background:color-mix(in srgb,var(--ac) 13%,transparent);color:var(--ac)}
-.dm-item.is-dominated{opacity:.78}
-.dm-col-ok{color:var(--ok-fg)}
-.dm-col-warn{color:#b45309}
-.dm-col-err{color:#b91c1c}
-
-/* ==================== VIEW SWITCH MOTION (MATCHES SIDEBAR) ==================== */
-@keyframes sfViewIn{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}
-#v.sf-view-in{animation:sfViewIn var(--dur) var(--ease)}
-@media(prefers-reduced-motion:reduce){#v.sf-view-in{animation:none}*{transition-duration:.01ms!important}}
-===== END styles/theme.css =====
-
-===== BEGIN sw.js (4160B, sha256:46a7bafcda81) =====
-/* StudyForge v8 Offline-First App Shell + CDN Runtime/Pre-Warm Cache Service Worker */
-const SHELL_CACHE = 'studyforge-v8-shell-v42';
-const CDN_CACHE = 'studyforge-v8-cdn-v1';
-const APP_SHELL = [
-  './',
-  './index.html',
-  './manifest.webmanifest',
-  './icons/icon.svg',
-  './icons/icon-192.png',
-  './icons/icon-512.png',
-  './styles/theme.css',
-  './styles/reader.css',
-  './js/01a-core-ai.js',
-  './js/19-workload-optimizer.js',
-  './js/01b-tts-words-i18n.js',
-  './js/02-navigation-state.js',
-  './js/brain-matrix.js',
-  './js/21-behavior-telemetry.js',
-  './js/20-personal-neural-net.js',
-  './js/11-research-engine.js',
-  './js/03-wordhunt-eye-coach.js',
-  './js/04a-anatomy-data.js',
-  './js/04b-3d-labs-pdf.js',
-  './js/05-views-journal-mind-read.js',
-  './js/05b-views-journal-tracking.js',
-  './js/05c-views-reader.js',
-  './js/06a-views-study-tracking.js',
-  './js/06b-views-plan-settings.js',
-  './js/06c-views-finance.js',
-  './js/06d-views-models.js',
-  './js/06e-views-notes.js',
-  './js/06f-views-test-library.js',
-  './js/07-home-hub.js',
-  './js/08a-events.js',
-  './js/08b-sync-boot.js',
-  './js/09-palette-shortcuts.js',
-  './js/10a-problems-catalog.js',
-  './js/10b-problems-engine.js',
-  './js/12-cross-link-router.js',
-  './js/15-image-occlusion.js',
-  './js/16-notes-to-cards-engine.js',
-  './js/17-picture-to-notes.js',
-  './js/18-apple-pencil-reader.js',
-  './js/14-autonomous-fund-security.js',
-  './js/13-worker-sim.js'
-];
-const CDN_PREWARM = [
-  'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
-  'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js',
-  'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js',
-  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
-  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',
-  'https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500&family=Lexend:wght@300;400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap'
-];
-const CDN_HOSTS = new Set([
-  'cdnjs.cloudflare.com',
-  'cdn.jsdelivr.net',
-  'fonts.googleapis.com',
-  'fonts.gstatic.com'
-]);
-
-self.addEventListener('install', event => {
-  event.waitUntil(
-    caches.open(SHELL_CACHE)
-      .then(cache => cache.addAll(APP_SHELL))
-      .then(() => caches.open(CDN_CACHE).then(cache =>
-        Promise.allSettled(CDN_PREWARM.map(u => cache.add(u).catch(() => {})))
-      ))
-      .then(() => self.skipWaiting())
-  );
-});
-
-self.addEventListener('activate', event => {
-  const keep = new Set([SHELL_CACHE, CDN_CACHE]);
-  event.waitUntil(
-    caches.keys()
-      .then(keys => Promise.all(keys.filter(k => !keep.has(k)).map(k => caches.delete(k))))
-      .then(() => self.clients.claim())
-  );
-});
-
-self.addEventListener('fetch', event => {
-  const req = event.request;
-  if (req.method !== 'GET') return;
-
-  const url = new URL(req.url);
-
-  // Skip Electron desktop loopback bridge endpoints
-  if (url.pathname.startsWith('/__desktop/')) return;
-
-  // Cache Three.js, PDF.js, Fonts, and EN/FR Scrabble dictionaries once fetched so offline launches work 100%
-  if (url.origin !== self.location.origin) {
-    if (!CDN_HOSTS.has(url.hostname)) return;
-    event.respondWith(
-      caches.open(CDN_CACHE).then(async cache => {
-        const hit = await cache.match(req);
-        const net = fetch(req).then(res => {
-          if (res && (res.ok || res.type === 'opaque')) cache.put(req, res.clone()).catch(() => {});
-          return res;
-        }).catch(() => hit);
-        return hit || net;
-      })
-    );
-    return;
-  }
-
-  // Same-origin app shell: network-first so updates appear fast, offline cache fallback always ready
-  event.respondWith(
-    fetch(req)
-      .then(res => {
-        if (res && res.ok) {
-          const copy = res.clone();
-          caches.open(SHELL_CACHE).then(cache => cache.put(req, copy)).catch(() => {});
-        }
-        return res;
-      })
-      .catch(() => caches.match(req).then(hit => hit || (req.mode === 'navigate' ? caches.match('./index.html') : undefined)))
-  );
-});
-===== END sw.js =====
-
-===== BEGIN tests/studyforge.test.mjs (20516B, sha256:ef0bf88ec268) =====
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
-import vm from 'node:vm';
-import crypto from 'node:crypto';
-
-process.env.SF_TEST_IMPORT = '1';
-const {
-  MAX_SKEW_MS,
-  validateSignedOrderEnvelope,
-  computeRolling24hSpend
-} = await import('../desktop/ibkr-relay-template.mjs');
-
-const root = process.cwd();
-
-function makeBrowserCtx(extra = {}) {
-  const ctx = vm.createContext(Object.assign({
-    Date, Math, Number, String, Boolean, Array, Object, Map, Set, RegExp, Error, Promise, Int32Array, Float64Array, JSON, console,
-    setTimeout: () => 1,
-    clearTimeout: () => {},
-    queueMicrotask: fn => fn()
-  }, extra));
-  if (extra.window && typeof extra.window === 'object') {
-    Object.assign(ctx, extra.window);
-  }
-  ctx.window = ctx;
-  ctx.globalThis = ctx;
-  return ctx;
-}
-
-function extractFunction(fileRel, fnName) {
-  const src = fs.readFileSync(path.join(root, fileRel), 'utf8');
-  const start = src.indexOf(`function ${fnName}(`);
-  if (start < 0) throw new Error(`Function ${fnName} not found in ${fileRel}`);
-  let braceStart = src.indexOf('{', start);
-  let depth = 0;
-  for (let i = braceStart; i < src.length; i++) {
-    if (src[i] === '{') depth++;
-    else if (src[i] === '}') {
-      depth--;
-      if (depth === 0) return src.slice(start, i + 1);
-    }
-  }
-  throw new Error(`Unbalanced braces for ${fnName} in ${fileRel}`);
-}
-
-test('normalizeTimeHHMM handles 12h, 24h, clamping, and invalid inputs', () => {
-  const fnSrc = extractFunction('js/05b-views-journal-tracking.js', 'normalizeTimeHHMM');
-  const ctx = vm.createContext({});
-  const fn = vm.runInContext(`(${fnSrc})`, ctx);
-  assert.equal(fn('9am'), '09:00');
-  assert.equal(fn('12:00 am'), '00:00');
-  assert.equal(fn('12:30 pm'), '12:30');
-  assert.equal(fn('2:45 PM'), '14:45');
-  assert.equal(fn('8:05'), '08:05');
-  assert.equal(fn('25:99'), '23:59');
-  assert.equal(fn('not a time'), '');
-  assert.equal(fn(''), '');
-});
-
-test('SM-2 rateCard spacing intervals, latency modifier, lapses & leech threshold', () => {
-  const rateSrc = extractFunction('js/02-navigation-state.js', 'rateCard');
-  const stepSrc = extractFunction('js/02-navigation-state.js', 'stepReviewQueue');
-  const ctx = makeBrowserCtx({
-    S: { brain: { policy: { spacingMod: 1.0 } } },
-    reviewQueue: ['c1', 'c2'],
-    today: () => '2026-12-22',
-    window: {}
-  });
-  vm.runInContext(`${stepSrc}\n${rateSrc}`, ctx);
-
-  // Good progression: 1d -> 6d -> ~15d (6 * 2.5)
-  const card = { id: 'c1', ease: 2.5, int: 0, reps: 0, due: 0, lapses: 0, leech: false };
-  ctx.rateCard(card, 2, 'med', 8);
-  assert.equal(card.reps, 1);
-  assert.equal(card.int, 1);
-  ctx.rateCard(card, 2, 'med', 8);
-  assert.equal(card.reps, 2);
-  assert.equal(card.int, 6);
-  ctx.rateCard(card, 2, 'high', 4); // fast latency (<6s) applies 1.1x modifier
-  assert.equal(card.reps, 3);
-  assert.equal(card.int, Math.round(6 * 2.5 * 1.1));
-
-  // Four lapses trigger leech flag and queue re-append
-  for (let i = 0; i < 4; i++) {
-    ctx.reviewQueue = ['c1', 'c2'];
-    ctx.rateCard(card, 0, 'low', 12);
-    assert.equal(card.reps, 0);
-    assert.equal(card.int, 0);
-    assert.deepEqual([...ctx.reviewQueue], ['c2', 'c1']);
-  }
-  assert.equal(card.lapses, 4);
-  assert.equal(card.leech, true);
-});
-
-test('gradeReading DP alignment calculates exact accuracy, sub/omi/ins, and missed words', () => {
-  const src = extractFunction('js/03-wordhunt-eye-coach.js', 'gradeReading');
-  const added = [];
-  const emitted = [];
-  const ctx = makeBrowserCtx({
-    rcText: 'Heart pumps blood steadily',
-    rcLang: 'en',
-    rcReport: null,
-    S: { mind: { readScores: [] } },
-    normWord: s => String(s || '').toLowerCase().replace(/[^a-z]/g, ''),
-    addWord: w => added.push(w),
-    today: () => '2026-12-22',
-    save: () => {},
-    render: () => {},
-    window: { SFBus: { emit: (ev, data) => emitted.push({ ev, data }) } }
-  });
-  vm.runInContext(src, ctx);
-
-  // Exact match
-  ctx.gradeReading('Heart pumps blood steadily', 60);
-  assert.equal(ctx.rcReport.acc, 100);
-  assert.equal(ctx.rcReport.sub, 0);
-  assert.equal(ctx.rcReport.omi, 0);
-  assert.equal(ctx.rcReport.ins, 0);
-  assert.equal(ctx.rcReport.wpm, 4);
-  assert.equal(ctx.rcReport.cwpm, 4);
-
-  // Substitution + omission + insertion
-  ctx.gradeReading('Heart pushes blood extra steadily', 60);
-  assert.equal(ctx.rcReport.ok, 3);
-  assert.equal(ctx.rcReport.sub, 1);
-  assert.equal(ctx.rcReport.ins, 1);
-  assert.ok(added.includes('pumps'));
-  assert.equal(emitted.length, 2);
-});
-
-test('IBKR relay validates HMAC, ±45s skew, persisted nonces, monotonic seq, and 24h cap', () => {
-  const secret = '0123456789abcdef0123456789abcdef';
-  const now = Date.parse('2026-12-22T12:00:00.000Z');
-  const sign = env => {
-    const payload = JSON.stringify(env);
-    const signature = crypto.createHmac('sha256', secret).update(payload).digest('hex');
-    return { payload, signature };
-  };
-  const state = { idempotency: {}, spendLedger: [], nonces: {}, lastSeq: {} };
-  const baseEnv = {
-    order: { ticker: 'XEQT', side: 'BUY', estAmount: 400 },
-    ts: new Date(now).toISOString(),
-    nonce: 'nonce_alpha_001',
-    dev: 'DEV_TEST',
-    seq: 1,
-    idempotencyKey: 'ord_test_0001'
-  };
-
-  // Valid order passes
-  const r1 = validateSignedOrderEnvelope({ body: sign(baseEnv), hmacSecret: secret, state, now });
-  assert.equal(r1.ok, true);
-  assert.equal(r1.status, 200);
-  state.spendLedger.push({ ts: now, amount: 400 });
-
-  // Bad signature rejected 403
-  const bad = sign(Object.assign({}, baseEnv, { nonce: 'nonce_bad_sig', seq: 2 }));
-  bad.signature = 'f'.repeat(64);
-  assert.equal(validateSignedOrderEnvelope({ body: bad, hmacSecret: secret, state, now }).status, 403);
-
-  // Stale timestamp (> ±45s) rejected 409
-  const staleEnv = Object.assign({}, baseEnv, { ts: new Date(now - (MAX_SKEW_MS + 1000)).toISOString(), nonce: 'nonce_stale', seq: 2 });
-  assert.equal(validateSignedOrderEnvelope({ body: sign(staleEnv), hmacSecret: secret, state, now }).status, 409);
-
-  // Persisted nonce replay rejected 409 even after simulated restart (JSON round-trip)
-  const reloaded = JSON.parse(JSON.stringify(state));
-  assert.equal(validateSignedOrderEnvelope({ body: sign(baseEnv), hmacSecret: secret, state: reloaded, now }).status, 409);
-
-  // Non-monotonic sequence rejected 409
-  const seqBadEnv = Object.assign({}, baseEnv, { nonce: 'nonce_seq_low', seq: 1 });
-  assert.equal(validateSignedOrderEnvelope({ body: sign(seqBadEnv), hmacSecret: secret, state: reloaded, now }).status, 409);
-
-  // Daily cap exceeded rejected 422 (400 used + 400 + 400 > 1000)
-  reloaded.spendLedger.push({ ts: now - 3600 * 1000, amount: 400 });
-  assert.equal(computeRolling24hSpend(reloaded.spendLedger, now), 800);
-  const capEnv = Object.assign({}, baseEnv, { nonce: 'nonce_cap_hit', seq: 2, idempotencyKey: 'ord_test_0002' });
-  const rCap = validateSignedOrderEnvelope({ body: sign(capEnv), hmacSecret: secret, state: reloaded, now });
-  assert.equal(rCap.ok, false);
-  assert.equal(rCap.status, 422);
-});
-
-test('code-txt export bundle has complete BEGIN/END markers and footer', () => {
-  const bundlePath = path.join(root, 'code-txt', 'studyforge-full-code.txt');
-  const txt = fs.readFileSync(bundlePath, 'utf8');
-  assert.match(txt, /COMPLETE=TRUE/);
-  const begins = txt.match(/^===== BEGIN /gm) || [];
-  const ends = txt.match(/^===== END (?!OF (?:BUNDLE|CHUNK)\b)/gm) || [];
-  assert.equal(begins.length, ends.length);
-  assert.ok(begins.length >= 50);
-
-  const chunksDir = path.join(root, 'code-txt', 'chunks');
-  assert.ok(fs.existsSync(chunksDir));
-  const chunks = fs.readdirSync(chunksDir).filter(f => f.endsWith('.txt'));
-  assert.ok(chunks.length >= 2);
-  for (const ch of chunks) {
-    const ctxt = fs.readFileSync(path.join(chunksDir, ch), 'utf8');
-    assert.match(ctxt, /COMPLETE FILES ONLY/);
-    const cb = ctxt.match(/^===== BEGIN /gm) || [];
-    const ce = ctxt.match(/^===== END (?!OF (?:BUNDLE|CHUNK)\b)/gm) || [];
-    assert.equal(cb.length, ce.length, `Unbalanced chunk file markers in ${ch}`);
-  }
-});
-
-test('SFWorkload detects desktop vs mobile CPU tiers and memoizes hot calls', () => {
-  const wlSrc = fs.readFileSync(path.join(root, 'js/19-workload-optimizer.js'), 'utf8');
-  const ctx = makeBrowserCtx({
-    window: {},
-    navigator: { hardwareConcurrency: 8, userAgent: 'Macintosh Mac OS X' },
-    performance: { now: () => Date.now() }
-  });
-  vm.runInContext(wlSrc, ctx);
-  const wl = ctx.window.SFWorkload;
-  const hi = wl.detectProfile({ navigator: { hardwareConcurrency: 10, deviceMemory: 16, userAgent: 'Macintosh Mac OS X' }, coarsePointer: false });
-  const lo = wl.detectProfile({ navigator: { hardwareConcurrency: 4, deviceMemory: 4, userAgent: 'iPhone OS 18_0' }, coarsePointer: true });
-  assert.equal(hi.tier, 'desktop-high');
-  assert.equal(lo.tier, 'mobile-low');
-  assert.ok(hi.frameBudgetMs > lo.frameBudgetMs);
-  assert.ok(hi.saveDebounceMs < lo.saveDebounceMs);
-
-  let runs = 0;
-  const fn = () => { runs++; return { total: 42 }; };
-  assert.deepEqual(wl.memo('k1', 'r1', fn), { total: 42 });
-  assert.deepEqual(wl.memo('k1', 'r1', fn), { total: 42 });
-  assert.equal(runs, 1);
-  wl.memo('k1', 'r2', fn);
-  assert.equal(runs, 2);
-});
-
-test('SFNeuralNet v3 anti-forgetting replay, unrounded Float64, held-out validation, baseline fallback, causal _prevX, demo isolation & user-accepted suggestions', () => {
-  const nnSrc = fs.readFileSync(path.join(root, 'js/20-personal-neural-net.js'), 'utf8');
-  const state = {
-    cards: [], lib: [], books: [], words: [],
-    problems: { hist: [], daily: {}, tracks: {} },
-    mind: { journal: [], focus: {}, readScores: [], echoes: [] },
-    plan: { goals: [], courses: [] },
-    finance: { monthlyBudget: 1500, spent: 400 },
-    brain: { policy: { spacingMod: 1.0, defaultFocusMin: 25, dailyProblemGoal: 3, eyeSpeed: 1.0 }, proposals: [], appliedEvo: [], cardGenMatrix: { angleWeights: { if_cond: 1.2, if_not: 1.1, before_if: 0.9, after_if: 1.0, visual_cloze: 1.3, connection: 0.95 }, clozeRatio: 0.25 } }
-  };
-  const ctx = makeBrowserCtx({
-    window: { _sfSimActive: false },
-    S: state,
-    today: () => '2026-12-23',
-    save: () => {}
-  });
-  vm.runInContext(nnSrc, ctx);
-  const nn = ctx.window.SFNeuralNet;
-  const enc = nn.encodeContext(state, 10);
-  assert.equal(enc.flat.length, 32, 'Expected 8 sections x 4 sensory neurons = 32 inputs');
-  const before = nn.predict(state, 10);
-  assert.deepEqual([...before.layerSizes], [32, 24, 16, 6, 8]);
-  assert.equal(Object.keys(before.genBottleneck).length, 6);
-  assert.ok(before.expectedRecall > 0 && before.expectedRecall < 1);
-  assert.ok(before.expectedLatencySec >= 1 && before.expectedLatencySec <= 45);
-  assert.equal(before.activeSource.activity, 'hourly-baseline');
-  assert.equal(before.activeSource.recall, 'avg-baseline');
-  const sumBefore = before.probs.reduce((a, b) => a + b, 0);
-  assert.ok(Math.abs(sumBefore - 1) < 1e-4, `Softmax sum drift: ${sumBefore}`);
-
-  // Synthetic/demo trainEpoch MUST run strictly inside isolated sandbox without touching real model
-  const realVerInit = nn.ensureNet().modelVer;
-  const realStepsInit = nn.ensureNet().steps;
-  const demoRes = nn.trainEpoch(18);
-  assert.equal(demoRes.demo, true);
-  assert.equal(demoRes.isolated, true);
-  assert.equal(nn.ensureNet().modelVer, realVerInit);
-  assert.equal(nn.ensureNet().steps, realStepsInit);
-  assert.equal(nn.exportHeavyState().validationSet.length, 0);
-
-  // Train real model across multiple strata and confirm replay & validation sets are strictly disjoint and weights keep full Float64 precision
-  for (let i = 0; i < 32; i++) {
-    const sec = i % 2 === 0 ? 'problems' : 'study';
-    nn.trainStep(sec, 1.0, enc, { hour: 10, course: sec === 'study' ? 'Physio' : 'Math', recallY: i % 3 === 0 ? 0.55 : 0.9, sec: 5 + (i % 8), angle: 'if_not' });
-  }
-  const net = nn.ensureNet();
-  const heavy = nn.exportHeavyState();
-  assert.ok(heavy.replayBuffer.length >= 12);
-  assert.ok(heavy.validationSet.length >= 4);
-  const valIds = new Set(heavy.validationSet.map(x => x.id));
-  assert.ok(heavy.replayBuffer.every(x => !valIds.has(x.id)), 'Validation samples must never leak into replayBuffer');
-  assert.ok(net.modelVer >= 1);
-  assert.ok(net.W1.flat().every(Number.isFinite) && net.W4.flat().every(Number.isFinite));
-  assert.ok(net.wRecall.every(Number.isFinite) && net.wLatency.every(Number.isFinite));
-  // Unrounded Float64 check: at least one weight should have more than 4 decimal places
-  const hasFullPrecision = net.W1.flat().some(w => Math.abs(w - Math.round(w * 1e4) / 1e4) > 1e-8);
-  assert.equal(hasFullPrecision, true, 'Training weights must retain unrounded Float64 precision');
-
-  // Causal _prevX check: first observe() only primes _prevX; second pairs earlier state with new action
-  assert.equal(nn.getPrevX(), null, 'Expected _prevX to start null before any observe()');
-  const realCountBeforeObs = net.realSampleCount;
-  nn.observe('card:reviewed', { q: 4, sec: 6, course: 'Physio', hour: 11 });
-  assert.equal(nn.getPrevX().length, 32);
-  assert.equal(net.realSampleCount, realCountBeforeObs, 'First observe() should only prime _prevX');
-  nn.observe('problem:solved', { ok: true, sec: 9, track: 'Math', hour: 11 });
-  assert.equal(net.realSampleCount, realCountBeforeObs + 1, 'Second observe() should pair earlier _prevX with new action');
-
-  // Shadow rollback gate rejects impossible forgetting gap / NaN candidate without clobbering modelVer
-  const prevVer = net.modelVer;
-  const prevRollbacks = net.telemetry.rollbacks;
-  const badRes = {
-    ok: true, promoted: false, baseModelVer: prevVer, nextModelVer: prevVer,
-    weights: null, fisher: heavy.fisherDiag, moments: heavy.moments,
-    telemetry: { lossAfter: 9.9, lossDelta: 8.1, forgettingGap: 0.95, gradNorm: 1.0 }
-  };
-  assert.equal(nn.applyConsolidationResult(net, badRes, 0.5, 1), false);
-  assert.equal(net.modelVer, prevVer);
-  assert.equal(net.telemetry.rollbacks, prevRollbacks + 1);
-
-  // Suggestion-only self-upgrade: does NOT mutate settings until acceptSuggestion(id) is called
-  const origSpace = state.brain.policy.spacingMod;
-  const up = nn.runBoundedSelfUpgrade();
-  assert.equal(up.ok, true);
-  assert.equal(state.brain.policy.spacingMod, origSpace, 'Settings must not mutate silently without user approval');
-  const sug = state.brain.proposals.find(p => p.source === 'neural-suggestion');
-  if (sug) {
-    assert.equal(nn.acceptSuggestion(sug.id), true);
-    assert.ok(state.brain.policy.spacingMod >= 0.78 && state.brain.policy.spacingMod <= 1.32);
-    assert.equal(nn.rollbackUpgrade(), true);
-    assert.equal(state.brain.policy.spacingMod, origSpace);
-  }
-
-  // Permanent neural network: reset() MUST NOT erase learned modelVer or steps
-  const verBeforeReset = net.modelVer;
-  const stepsBeforeReset = net.steps;
-  nn.reset();
-  assert.equal(nn.ensureNet().modelVer, verBeforeReset);
-  assert.equal(nn.ensureNet().steps, stepsBeforeReset);
-
-  // Multi-device mergeRemote blends weights cleanly without losing learned steps
-  const twin = JSON.parse(JSON.stringify(net));
-  twin.modelVer = net.modelVer + 2;
-  twin.steps = net.steps + 10;
-  const merged = nn.mergeRemote(net, twin);
-  assert.ok(merged.modelVer > twin.modelVer);
-  assert.ok(merged.steps >= twin.steps);
-  assert.ok(merged.W1.flat().every(Number.isFinite));
-});
-
-test('SFBehavior tracks latency z-score, error taxonomy, smart distractors & privacy-safe merges', () => {
-  const bhSrc = fs.readFileSync(path.join(root, 'js/21-behavior-telemetry.js'), 'utf8');
-  const state = { brain: {}, sec: {} };
-  const ctx = makeBrowserCtx({
-    window: {},
-    S: state,
-    save: () => {}
-  });
-  vm.runInContext(bhSrc, ctx);
-  const bh = ctx.window.SFBehavior;
-  [4, 5, 4.5, 5.2, 4.8].forEach(s => bh.computeLatencyZ('Physio', s));
-  const slow = bh.computeLatencyZ('Physio', 24);
-  assert.equal(slow.fragile, true);
-  bh.recordDiagnostic({ cardId: 'c1', course: 'Physio', unit: 'Heart', inversions: ['increase vs. decrease'], missedNums: ['65'], missingCount: 2, isCloze: false });
-  bh.recordTestMiss({ cardId: 'c1', course: 'Physio', unit: 'Heart', mode: 'quiz', chosenWrong: 'Decreases preload' });
-  const d = bh.getSmartDistractors({ id: 'c1', course: 'Physio', back: 'Increases preload' }, [{ id: 'c2', back: 'Other' }], []);
-  assert.equal(d[0], 'Decreases preload');
-  const vec = bh.getFeatureVector();
-  assert.equal(vec.length, 12);
-  assert.ok(vec.every(v => Number.isFinite(v) && v >= 0 && v <= 1));
-  const remote = JSON.parse(JSON.stringify(state.brain.behavior));
-  remote.errorTags.inversion += 3;
-  remote.missedTestIds.push('c99');
-  const merged = bh.mergeRemote(state.brain.behavior, remote);
-  assert.equal(merged.errorTags.inversion, state.brain.behavior.errorTags.inversion + 3);
-  assert.ok(merged.missedTestIds.includes('c99'));
-});
-
-test('Fisher-Yates shuf does not mutate input array', () => {
-  const coreSrc = fs.readFileSync(path.join(root, 'js/01a-core-ai.js'), 'utf8');
-  const m = coreSrc.match(/const shuf=([^\n]+);/);
-  assert.ok(m, 'shuf helper must exist');
-  const ctx = vm.createContext({ Math, Array });
-  const shuf = vm.runInContext(m[1], ctx);
-  const orig = [1, 2, 3, 4, 5, 6];
-  const out = shuf(orig);
-  assert.deepEqual(orig, [1, 2, 3, 4, 5, 6]);
-  assert.deepEqual([...out].sort((a, b) => a - b), orig);
-});
-
-test('SFNoteEngine produces natural flashcard questions without robotic prefixes', () => {
-  const src = fs.readFileSync(path.join(root, 'js/16-notes-to-cards-engine.js'), 'utf8');
-  const state = { cards: [], studyUnits: [], brain: {} };
-  const ctx = makeBrowserCtx({ window: {}, S: state, addCard: (f, b, d) => state.cards.push({ id: 'c' + state.cards.length, front: f, back: b, deck: d }), rid: () => 'r1', save: () => {} });
-  vm.runInContext(src, ctx);
-  const res = ctx.window.SFNoteEngine.generateFromText('If preload increases, stroke volume increases. Baroreceptors: pressure sensors in the aortic arch that stabilize mean arterial pressure.');
-  assert.ok(res.cards.length >= 3);
-  assert.ok(res.cards.every(c => !/^If NOT \(|^Connection:|^\[Visual\]/.test(c.front)), 'Prompts should read naturally without robotic prefixes');
-});
-
-test('SFResearch query expansion, contradiction detection, and closed-loop JSONL export', () => {
-  const bhSrc = fs.readFileSync(path.join(root, 'js/21-behavior-telemetry.js'), 'utf8');
-  const resSrc = fs.readFileSync(path.join(root, 'js/11-research-engine.js'), 'utf8');
-  const state = {
-    brain: { searchPriors: { counterEvidence: 1, failureModes: 1, numericBounds: 1, prerequisites: 1 }, researchCache: {} },
-    sec: {},
-    lib: [],
-    docs: [],
-    problems: { qaDb: [], savedConcepts: [] },
-    cards: [
-      { id: 'c1', front: 'MAP target', back: 'Mean arterial pressure increases to 65 mmHg', course: 'Physio', unit: 'Shock', due: Date.now() },
-      { id: 'c2', front: 'MAP septic shock', back: 'Mean arterial pressure decreases below 80 mmHg', course: 'Physio', unit: 'Shock', due: Date.now(), lapses: 4, leech: true }
-    ]
-  };
-  const ctx = makeBrowserCtx({
-    S: state, save: () => {}, today: () => '2026-12-23',
-    hasAI: () => false
-  });
-  const win = ctx.window;
-  vm.runInContext(bhSrc, ctx);
-  vm.runInContext(resSrc, ctx);
-  win.SFBehavior.recordDiagnostic({ inversions: ['increase vs. decrease'], missedNums: ['65'], missingCount: 1 });
-  const syn = win.SFResearch.runDecisionSearch('arterial pressure', { optionId: 'opt-map', topic: 'Physio' });
-  assert.ok(syn.expansion.tradeoffAngles.includes('counter-evidence'));
-  assert.ok(syn.expansion.failureTagsUsed.includes('inversion'));
-  assert.ok(syn.conflictsCount >= 1, 'Expected contradiction flag on opposing polarity/threshold');
-  assert.ok(syn.pros && syn.cons && syn.unknowns);
-
-  win.SFBehavior.recordDecisionRun({
-    optionId: 'opt-map',
-    criteriaWeights: { impact: 0.4, urgency: 0.3, effort: 0.15, risk: 0.15 },
-    estEffortMin: 15,
-    confidence: 'Med',
-    blockers: [],
-    predictedScore: 0.78,
-    section: 'study',
-    topic: 'Physio',
-    searchCtx: syn.search_context
-  });
-  const done = win.SFBehavior.resolveActiveDecisionOutcome({ actualSecSpent: 14, recallOrPass: false, postMortemTag: 'gap_exposed' });
-  assert.equal(done.outcome_delta.recallOrPass, false);
-  const exp = win.SFBehavior.exportTrainingJSONL();
-  assert.ok(exp.count >= 2);
-  const parsed = exp.jsonl.split('\n').map(l => JSON.parse(l));
-  assert.ok(parsed.some(r => r.kind === 'decision_contract' && r.matrix_context && r.search_context && r.outcome_delta));
-});
-===== END tests/studyforge.test.mjs =====
-
-===== BEGIN tests/verify-modules.mjs (8152B, sha256:965dfcae70a8) =====
-import fs from 'node:fs';
-import path from 'node:path';
-
-const root = process.cwd();
-const idx = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-const jsDir = path.join(root, 'js');
-const jsFiles = fs.readdirSync(jsDir).filter(f => f.endsWith('.js')).sort();
-
-// 1. Strict index.html <-> sw.js <-> js/*.js parity
-const scriptMatches = [...idx.matchAll(/<script\s+src="(js\/[^"]+)"><\/script>/g)].map(m => m[1]);
-const scriptSet = new Set(scriptMatches);
-if (scriptSet.size !== scriptMatches.length) {
-  throw new Error('Duplicate <script> tags found in index.html');
-}
-for (const f of jsFiles) {
-  const rel = 'js/' + f;
-  if (!scriptSet.has(rel)) throw new Error(`Unloaded JS module in index.html: ${rel}`);
-  if (!sw.includes(`./${rel}`)) throw new Error(`Uncached JS module in sw.js APP_SHELL: ${rel}`);
-}
-
-// 2. Verify all required cross-file globals & SF* namespaces are defined
-const combined = scriptMatches.map(rel => fs.readFileSync(path.join(root, rel), 'utf8')).join('\n');
-const requiredSymbols = [
-  { name: 'normState', re: /function\s+normState\s*\(/ },
-  { name: 'render', re: /function\s+render\s*\(/ },
-  { name: 'renderBg', re: /window\.renderBg\s*=/ },
-  { name: 'sfPatch', re: /window\.sfPatch\s*=/ },
-  { name: 'setRoute', re: /function\s+setRoute\s*\(/ },
-  { name: 'rateCard', re: /function\s+rateCard\s*\(/ },
-  { name: 'gradeReading', re: /function\s+gradeReading\s*\(/ },
-  { name: 'normalizeTimeHHMM', re: /function\s+normalizeTimeHHMM\s*\(/ },
-  { name: 'renderReading', re: /function\s+renderReading\s*\(/ },
-  { name: 'renderStudyNotes', re: /function\s+renderStudyNotes\s*\(/ },
-  { name: 'renderTestView', re: /function\s+renderTestView\s*\(/ },
-  { name: 'renderLibraryView', re: /function\s+renderLibraryView\s*\(/ },
-  { name: 'SFStorage', re: /window\.SFStorage\s*=/ },
-  { name: 'SFInk', re: /window\.SFInk\s*=/ },
-  { name: 'SFPicNotes', re: /window\.SFPicNotes\s*=/ },
-  { name: 'SFNoteEngine', re: /window\.SFNoteEngine\s*=/ },
-  { name: 'SFOcclusion', re: /window\.SFOcclusion\s*=/ },
-  { name: 'SFProblems', re: /window\.SFProblems\s*=/ },
-  { name: 'SFSecurity', re: /window\.SFSecurity\s*=/ },
-  { name: 'SFAutoFund', re: /window\.SFAutoFund\s*=/ },
-  { name: 'SFWorkload', re: /window\.SFWorkload\s*=/ },
-  { name: 'SFNeuralNet', re: /window\.SFNeuralNet\s*=/ },
-  { name: 'SFBehavior', re: /window\.SFBehavior\s*=/ }
-];
-for (const sym of requiredSymbols) {
-  if (!sym.re.test(combined)) throw new Error(`Missing required symbol definition: ${sym.name}`);
-}
-
-// 3. Ensure critical view functions are defined exactly once (prevent silent shadowing)
-const uniqueFns = ['renderReading', 'renderStudyNotes', 'renderTestView', 'renderLibraryView', 'renderStudy', 'renderSettings'];
-for (const fn of uniqueFns) {
-  const hits = combined.match(new RegExp(`function\\s+${fn}\\s*\\(`, 'g')) || [];
-  if (hits.length !== 1) throw new Error(`Expected exactly 1 definition of function ${fn}, found ${hits.length}`);
-}
-
-// 4. Centralized CSP consistency across Caddyfile, main.js, and Start-StudyForge-Windows.ps1
-const cspJson = JSON.parse(fs.readFileSync(path.join(root, 'desktop/csp-policy.json'), 'utf8'));
-const canonicalCsp = String(cspJson.csp || '').trim();
-if (!canonicalCsp || canonicalCsp.includes('unsafe-eval')) {
-  throw new Error('desktop/csp-policy.json must be non-empty and free of unsafe-eval');
-}
-const caddy = fs.readFileSync(path.join(root, 'desktop/vps/Caddyfile'), 'utf8');
-if (caddy.includes('unsafe-eval')) throw new Error('Caddyfile must not contain unsafe-eval');
-if (!caddy.includes(canonicalCsp)) throw new Error('Caddyfile CSP drifted from desktop/csp-policy.json');
-
-const mainJs = fs.readFileSync(path.join(root, 'desktop/main.js'), 'utf8');
-if (!mainJs.includes('csp-policy.json') || !mainJs.includes(canonicalCsp)) {
-  throw new Error('desktop/main.js must load and match desktop/csp-policy.json');
-}
-const winPs1 = fs.readFileSync(path.join(root, 'desktop/Start-StudyForge-Windows.ps1'), 'utf8');
-if (!winPs1.includes('csp-policy.json')) {
-  throw new Error('desktop/Start-StudyForge-Windows.ps1 must load desktop/csp-policy.json');
-}
-
-// 5. Ensure VPS sync has no sudoers / sudo restart dependency and macOS entitlements split is intact
-const updateSh = fs.readFileSync(path.join(root, 'desktop/vps/update-from-git.sh'), 'utf8');
-if (/sudo\s+\/bin\/systemctl/.test(updateSh)) throw new Error('update-from-git.sh must not invoke sudo systemctl');
-const macPlist = fs.readFileSync(path.join(root, 'desktop/entitlements.mac.plist'), 'utf8');
-if (macPlist.includes('allow-unsigned-executable-memory') || macPlist.includes('allow-jit')) {
-  throw new Error('Main macOS entitlements must not grant allow-jit or allow-unsigned-executable-memory');
-}
-if (!fs.existsSync(path.join(root, 'desktop/entitlements.mac.inherit.plist'))) {
-  throw new Error('Missing desktop/entitlements.mac.inherit.plist');
-}
-
-// 6. Verify neural heavy buffers stay in IndexedDB (__sf_heavy), never localStorage, and NN reset button is removed
-const coreAi = fs.readFileSync(path.join(root, 'js/01a-core-ai.js'), 'utf8');
-if (!coreAi.includes('neuralHeavy') || !coreAi.includes('delete nn.replayBuffer') || !coreAi.includes('delete nn.validationSet') || !coreAi.includes('delete nn.anchorWeights')) {
-  throw new Error('js/01a-core-ai.js must store neuralHeavy in __sf_heavy and strip replay/validation/anchor fields from compact localStorage');
-}
-const nnMod = fs.readFileSync(path.join(root, 'js/20-personal-neural-net.js'), 'utf8');
-const wlMod = fs.readFileSync(path.join(root, 'js/19-workload-optimizer.js'), 'utf8');
-for (const reqToken of ['_prevX', 'validationSet', 'evaluateAgainstBaselines', 'acceptSuggestion']) {
-  if (!nnMod.includes(reqToken)) throw new Error(`js/20-personal-neural-net.js missing required symbol: ${reqToken}`);
-}
-if (nnMod.includes('round4') || wlMod.includes('round4')) {
-  throw new Error('Training state must not be rounded with round4 in js/20-personal-neural-net.js or js/19-workload-optimizer.js');
-}
-const settingsView = fs.readFileSync(path.join(root, 'js/06b-views-plan-settings.js'), 'utf8');
-for (const forbidden of ['data-a="nnreset"', 'data-a="nnepoch"', 'data-a="nnconsolidate"', 'data-a="nntog"', 'data-a="nnsavecfg"', 'data-a="gmsave"']) {
-  if (settingsView.includes(forbidden)) {
-    throw new Error(`Manual training control must not appear in Settings -> Training: ${forbidden}`);
-  }
-}
-if (!settingsView.includes('data-a="dljsonl"')) {
-  throw new Error('Settings -> Developer -> Stats must expose Export JSONL button (data-a="dljsonl")');
-}
-if (!settingsView.includes("['developer','Developer']") || !settingsView.includes('sfDecisionMatrixOverviewHTML')) {
-  throw new Error('Settings must expose Developer section containing Decision Matrix Overview under Stats');
-}
-const navSrc = fs.readFileSync(path.join(root, 'js/02-navigation-state.js'), 'utf8');
-if (navSrc.includes("['matrix','matrix']")) {
-  throw new Error('Standalone Decision Matrix page must not be exposed in NAV');
-}
-
-// 7. Verify Decision Matrix / Search closed-loop contract, JSONL exporter, and t3.ren guard
-const researchSrc = fs.readFileSync(path.join(root, 'js/11-research-engine.js'), 'utf8');
-if (!researchSrc.includes('expandDecisionQuery') || !researchSrc.includes('runDecisionSearch')) {
-  throw new Error('js/11-research-engine.js must expose expandDecisionQuery and runDecisionSearch');
-}
-const behSrc = fs.readFileSync(path.join(root, 'js/21-behavior-telemetry.js'), 'utf8');
-for (const field of ['matrix_context', 'search_context', 'outcome_delta', 'exportTrainingJSONL']) {
-  if (!behSrc.includes(field)) throw new Error(`js/21-behavior-telemetry.js missing contract field: ${field}`);
-}
-const viewRouterSrc = fs.readFileSync(path.join(root, 'js/05-views-journal-mind-read.js'), 'utf8');
-if (!viewRouterSrc.includes('t3&&t3.ren') || viewRouterSrc.includes('t3&&t3.r)')) {
-  throw new Error('js/05-views-journal-mind-read.js must guard 3D live canvas with t3&&t3.ren');
-}
-
-console.log(`Module & Security Verification Passed: ${jsFiles.length} JS modules, ${requiredSymbols.length} contracts, CSP synced.`);
-===== END tests/verify-modules.mjs =====
-
-===== END OF CHUNK 6/7 (COMPLETE FILES ONLY | FILES=12) =====
+===== END OF CHUNK 6/7 (COMPLETE FILES ONLY | FILES=8) =====

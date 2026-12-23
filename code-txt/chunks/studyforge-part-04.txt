@@ -1,6 +1,6 @@
 # Study Forge Code Bundle — Chunk 4/7 (COMPLETE FILES ONLY)
 # Files in chunk: 7 | Total manifest files: 70
-#   - js/08b-sync-boot.js (27780B)
+#   - js/08b-sync-boot.js (28302B)
 #   - js/09-palette-shortcuts.js (17715B)
 #   - js/10a-problems-catalog.js (53454B)
 #   - js/10b-problems-engine.js (46451B)
@@ -8,7 +8,7 @@
 #   - js/12-cross-link-router.js (7944B)
 #   - js/13-worker-sim.js (37455B)
 
-===== BEGIN js/08b-sync-boot.js (27780B, sha256:f4de20821af8) =====
+===== BEGIN js/08b-sync-boot.js (28302B, sha256:9204beb85db3) =====
 // ==================== HUB HELPERS, CLOUD SYNC, DESKTOP BACKUP & BOOT ====================
 (()=>{
 const h=()=>S.hub=Object.assign({roll:4,wotd:{},st:{},defs:{},pass:{},last:''},S.hub||{});
@@ -366,14 +366,20 @@ async function sync(manual){
     const raw=res.data||res.raw||'';
     if(raw&&raw.length>2){
       const rm=JSON.parse(await decryptBackup(raw,gpw()));
+      const rmHeavy=rm&&rm._neuralHeavy;
+      if(rm){delete rm._neuralHeavy;delete rm._backupBundle}
       dirty=rm.t>S.t;S=merge(S,rm);normState();
+      if(rmHeavy&&window.SFNeuralNet&&SFNeuralNet.mergeHeavyState)SFNeuralNet.mergeHeavyState(rmHeavy);
       if(typeof persistHeavyToIdb==='function')await persistHeavyToIdb();
       try{localStorage.setItem(K,buildCompactLsPayload())}catch(_){}
     }
     if(res.brief){SFBrain.applyBrief(res.brief);dirty=1;if(pend&&h().pass[ld()]){pend=false;setTimeout(()=>passage(),300)}}
     const dNotes=await buildDriveSyncPayload();
     const dShards=await buildDriveShardPayload();
-    const syncSnap=(S.cards&&S.cards.length>2500)?buildCompactLsPayload():JSON.stringify(S);
+    const nnHeavy=(window.SFNeuralNet&&SFNeuralNet.exportHeavyState)?SFNeuralNet.exportHeavyState():null;
+    const syncBase=(S.cards&&S.cards.length>2500)?JSON.parse(buildCompactLsPayload()):Object.assign({},S);
+    if(nnHeavy)syncBase._neuralHeavy=nnHeavy;
+    const syncSnap=JSON.stringify(syncBase);
     const putRes=await rl(await encryptBackup(syncSnap,gpw()),SFBrain.buildDigest(),dNotes,dShards);
     if(putRes&&!putRes.err){
       if(dNotes.length){
@@ -422,7 +428,8 @@ function applyDesktopBackupResult(j,fromEvent){
 window.SFDesktopBackup=async function(force=false){
   if(!window.SFDesktopBridge||!window.SFDesktopBridge.isDesktop)return null;
   try{
-    const j=await window.SFDesktopBridge.writeBackup(JSON.stringify(S),!!force);
+    const obj=(window.SFStorage&&SFStorage.exportBackupObject)?await SFStorage.exportBackupObject():S;
+    const j=await window.SFDesktopBridge.writeBackup(JSON.stringify(obj),!!force);
     if(!j)return null;
     if(typeof window.SFDesktopBridge.onBackupResult!=='function'){
       applyDesktopBackupResult(j,false);

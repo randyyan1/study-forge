@@ -1737,6 +1737,32 @@ window.SFNeuralNet = (() => {
     return true;
   }
 
+  function mergeHeavyState(remoteHv) {
+    if (!remoteHv || typeof remoteHv !== 'object') return false;
+    const net = ensureNet();
+    ensureHeavyStructures(net);
+    if (_heavy.replayBuffer.length === 0 && _heavy.validationSet.length === 0) {
+      return hydrateHeavyState(remoteHv, true);
+    }
+    if (Array.isArray(remoteHv.validationSet)) {
+      remoteHv.validationSet.forEach(s => {
+        if (!s || !s.id) return;
+        if (_heavy.validationSet.some(v => v && v.id === s.id)) return;
+        pushValidation(s, _heavy);
+      });
+    }
+    if (Array.isArray(remoteHv.replayBuffer)) {
+      remoteHv.replayBuffer.forEach(s => {
+        if (!s || !s.id) return;
+        if (_heavy.replayBuffer.some(r => r && r.id === s.id)) return;
+        pushReplay(s, _heavy);
+      });
+    }
+    net.telemetry.replaySize = _heavy.replayBuffer.length;
+    net.telemetry.validationSize = _heavy.validationSet.length;
+    return true;
+  }
+
   function peakWindow(net) {
     let bestKey = 'morning', bestScore = -1;
     Object.entries(net.circadianAcc || {}).forEach(([k, v]) => {
@@ -1859,6 +1885,7 @@ window.SFNeuralNet = (() => {
     getGenMatrixModulation,
     exportHeavyState,
     hydrateHeavyState,
+    mergeHeavyState,
     mergeRemote,
     registerSection,
     isEnabled: () => !(typeof S !== 'undefined' && S && S.sec && (S.sec.lockdown || S.sec.fullFreeze)),

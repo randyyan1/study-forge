@@ -1151,8 +1151,8 @@ const ACTIONS={
     setTimeout(()=>URL.revokeObjectURL(u),1e3);
     toast(`Exported ${res.count} JSONL training record${res.count===1?'':'s'}`);
   },
-  dlb:()=>{const b=new Blob([JSON.stringify(S)],{type:'application/json'}),u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download='studyforge-backup.json';l.click();setTimeout(()=>URL.revokeObjectURL(u),1e3)},
-  dlenc:async()=>{const pw=val('encPass');if(!pw){if($('bkMsg'))$('bkMsg').innerHTML='<div class="notice err">Enter a password first.</div>';return}const enc=await encryptBackup(JSON.stringify(S),pw);const b=new Blob([enc],{type:'application/json'}),u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download='studyforge-backup.sfenc';l.click();setTimeout(()=>URL.revokeObjectURL(u),1e3);if($('bkMsg'))$('bkMsg').innerHTML='<div class="notice ok">Encrypted backup downloaded.</div>'},
+  dlb:async()=>{const obj=(window.SFStorage&&SFStorage.exportBackupObject)?await SFStorage.exportBackupObject():S;const b=new Blob([JSON.stringify(obj)],{type:'application/json'}),u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download='studyforge-backup.json';l.click();setTimeout(()=>URL.revokeObjectURL(u),1e3)},
+  dlenc:async()=>{const pw=val('encPass');if(!pw){if($('bkMsg'))$('bkMsg').innerHTML='<div class="notice err">Enter a password first.</div>';return}const obj=(window.SFStorage&&SFStorage.exportBackupObject)?await SFStorage.exportBackupObject():S;const enc=await encryptBackup(JSON.stringify(obj),pw);const b=new Blob([enc],{type:'application/json'}),u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download='studyforge-backup.sfenc';l.click();setTimeout(()=>URL.revokeObjectURL(u),1e3);if($('bkMsg'))$('bkMsg').innerHTML='<div class="notice ok">Encrypted backup downloaded.</div>'},
   macbackup:()=>{if(window.SFDesktopBackup)window.SFDesktopBackup(true)},
   spview:()=>{window._spShowWord=!window._spShowWord;render()},
   finsave:()=>{S.finance=Object.assign({cash:0,invested:0,monthlyBudget:1500,spent:0,savingsGoal:5000,savingsSaved:0,tx:[],cats:{},holdings:[],researchNote:'',tab:'budget'},S.finance||{});S.finance.cash=+$('finCash')?.value||0;if($('finBud'))S.finance.monthlyBudget=+$('finBud').value||1500;if($('finSpent'))S.finance.spent=+$('finSpent').value||0;if($('finInv'))S.finance.invested=+$('finInv').value||0;if($('finSavNow'))S.finance.savingsSaved=+$('finSavNow').value||0;if($('finSavGoal'))S.finance.savingsGoal=+$('finSavGoal').value||5000;save();toast('Budget saved');render()},
@@ -1943,7 +1943,9 @@ document.addEventListener('change',async e=>{
         o=o.data;
       }
       if(!o||!Array.isArray(o.cards))throw new Error('Invalid backup structure');
-      S=o;normState();await persistHeavyToIdb();save();render();
+      if(window.SFStorage&&SFStorage.restoreBackupObject){await SFStorage.restoreBackupObject(o)}
+      else{S=o;normState();await persistHeavyToIdb();save()}
+      render();
       if($('bkMsg'))$('bkMsg').innerHTML='<div class="notice ok">Backup restored!'+verifiedMsg+'</div>';
     }catch(x){if($('bkMsg'))$('bkMsg').innerHTML='<div class="notice err">Restore failed: '+esc((x&&x.message)||'Check password if encrypted.')+'</div>'}
   }

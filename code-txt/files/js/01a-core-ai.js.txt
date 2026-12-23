@@ -55,6 +55,7 @@ try{const r=localStorage.getItem(K);if(r)S=JSON.parse(r)}catch(e){}
 function computeWordLvl(w){const avg=(w.r+w.w+w.c)/3;return avg<40?1:avg<65?2:avg<85?3:4}
 
 function normState(){
+  delete S._backupBundle; delete S._neuralHeavy;
   const prevVer=+S._schemaVersion||1;
   S._schemaVersion=SCHEMA_VERSION;
   if(prevVer<9){S._migratedFrom=prevVer}
@@ -273,7 +274,59 @@ let _cardsDirtySeq=0, _cardsSliceRev='', _cardsHotCache=null;
 let _heavyDirtySeq=0, _persistChain=Promise.resolve();
 const markCardsDirty=()=>{_cardsDirtySeq++;_heavyDirtySeq++};
 const markHeavyDirty=()=>{_heavyDirtySeq++};
-window.SFStorage={PAGE_CHUNK_SIZE,CARD_SHARD_SIZE,tputPages,tgetPages,tgetPageChunk,tdelPages,markCardsDirty,markHeavyDirty,flushPromise:()=>_persistChain};
+async function exportBackupObject(opts){
+  const includeMedia=!opts||opts.includeMedia!==false;
+  const clone=Object.assign({},S);
+  delete clone._backupBundle;delete clone._neuralHeavy;
+  const bundle={
+    v:1,
+    ts:Date.now(),
+    neuralHeavy:(window.SFNeuralNet&&SFNeuralNet.exportHeavyState)?SFNeuralNet.exportHeavyState():null,
+    docPages:{},docInk:{},docImgs:{},ioImgs:{},photos:{}
+  };
+  if(includeMedia){
+    const libs=Array.isArray(S.lib)?S.lib:[];
+    for(let i=0;i<libs.length;i++){
+      const id=libs[i]&&libs[i].id;if(!id)continue;
+      const pgs=await tgetPages(id);if(Array.isArray(pgs)&&pgs.length)bundle.docPages[id]=pgs;
+      const ink=await tget('ink_'+id);if(ink)bundle.docInk[id]=ink;
+      const imgs=await tget(id+'_imgs');if(imgs)bundle.docImgs[id]=imgs;
+    }
+    const seenIo=new Set(),cards=Array.isArray(S.cards)?S.cards:[];
+    for(let i=0;i<cards.length;i++){
+      const k=cards[i]&&cards[i].io&&cards[i].io.img;
+      if(k&&typeof k==='string'&&!seenIo.has(k)){seenIo.add(k);const im=await tget(k);if(im)bundle.ioImgs[k]=im}
+    }
+    const phs=(S.mind&&Array.isArray(S.mind.photos))?S.mind.photos:[];
+    for(let i=0;i<phs.length;i++){
+      const pid=phs[i]&&(phs[i].id||phs[i]);
+      if(pid&&typeof pid==='string'){const ph=await tget('photo_'+pid);if(ph)bundle.photos[pid]=ph}
+    }
+  }
+  clone._backupBundle=bundle;
+  return clone;
+}
+async function restoreBackupObject(rawObj){
+  const bundle=(rawObj&&rawObj._backupBundle&&typeof rawObj._backupBundle==='object')?rawObj._backupBundle:null;
+  const legacyHeavy=(!bundle&&rawObj&&rawObj._neuralHeavy&&typeof rawObj._neuralHeavy==='object')?rawObj._neuralHeavy:null;
+  const clean=Object.assign({},rawObj);
+  delete clean._backupBundle;delete clean._neuralHeavy;
+  S=clean;normState();
+  const nh=(bundle&&bundle.neuralHeavy)||legacyHeavy;
+  if(nh&&window.SFNeuralNet&&SFNeuralNet.hydrateHeavyState){
+    SFNeuralNet.hydrateHeavyState(nh,true);
+  }
+  if(bundle){
+    for(const [id,pgs] of Object.entries(bundle.docPages||{})){if(Array.isArray(pgs))await tputPages(id,pgs)}
+    for(const [id,ink] of Object.entries(bundle.docInk||{})){if(ink)await tput('ink_'+id,ink)}
+    for(const [id,imgs] of Object.entries(bundle.docImgs||{})){if(imgs)await tput(id+'_imgs',imgs)}
+    for(const [k,im] of Object.entries(bundle.ioImgs||{})){if(im)await tput(k,im)}
+    for(const [pid,ph] of Object.entries(bundle.photos||{})){if(ph)await tput('photo_'+pid,ph)}
+  }
+  await persistHeavyToIdb();save();
+  return {restoredHeavy:!!nh,docPagesCount:bundle?Object.keys(bundle.docPages||{}).length:0};
+}
+window.SFStorage={PAGE_CHUNK_SIZE,CARD_SHARD_SIZE,tputPages,tgetPages,tgetPageChunk,tdelPages,markCardsDirty,markHeavyDirty,exportBackupObject,restoreBackupObject,flushPromise:()=>_persistChain};
 
 // Saves are coalesced (~400 ms, and always on hide/close).
 // Full 10,000+ cards, 500+ books (250,000+ pages), 10,000+ note pages, journal, sessions & passages live in IndexedDB
@@ -319,6 +372,7 @@ function persistHeavyToIdb(){
 const buildCompactLsPayload=()=>{
   const d=logicalDay();
   const clone=Object.assign({},S);
+  delete clone._backupBundle;delete clone._neuralHeavy;
   const H=Object.assign({},S.hub||{});
   if(H.pass&&Object.keys(H.pass).length>1){
     const slimPass={};if(H.pass[d])slimPass[d]=H.pass[d];

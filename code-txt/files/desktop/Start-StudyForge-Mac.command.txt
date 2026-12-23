@@ -35,7 +35,43 @@ if lsof -iTCP:$PORT -sTCP:LISTEN -t >/dev/null 2>&1; then
   fi
 else
   cd "$APP_DIR" || exit 1
-  nohup python3 -m http.server "$PORT" --bind 127.0.0.1 >>"$LOG_FILE" 2>&1 &
+  nohup python3 - "$APP_DIR" "$PORT" "$SCRIPT_DIR/csp-policy.json" >>"$LOG_FILE" 2>&1 <<'PY' &
+import http.server, json, os, socketserver, sys
+app_dir, port, csp_file = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+with open(csp_file, 'r', encoding='utf-8') as f:
+    CSP = (json.load(f).get('csp') or '').strip()
+os.chdir(app_dir)
+
+class SFHandler(http.server.SimpleHTTPRequestHandler):
+    extensions_map = {
+        **http.server.SimpleHTTPRequestHandler.extensions_map,
+        '.js': 'application/javascript; charset=utf-8',
+        '.mjs': 'application/javascript; charset=utf-8',
+        '.css': 'text/css; charset=utf-8',
+        '.html': 'text/html; charset=utf-8',
+        '.json': 'application/json; charset=utf-8',
+        '.webmanifest': 'application/manifest+json; charset=utf-8',
+        '.svg': 'image/svg+xml',
+        '.glb': 'model/gltf-binary',
+        '.gltf': 'model/gltf+json',
+        '.woff2': 'font/woff2',
+    }
+    def end_headers(self):
+        p = self.path.split('?', 1)[0].split('#', 1)[0]
+        if CSP and (p == '/' or p.endswith('/') or p.lower().endswith('.html')):
+            self.send_header('Content-Security-Policy', CSP)
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.send_header('X-Frame-Options', 'SAMEORIGIN')
+        self.send_header('Referrer-Policy', 'no-referrer')
+        super().end_headers()
+
+class ReusableTCPServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+ReusableTCPServer(('127.0.0.1', port), SFHandler).serve_forever()
+PY
   STARTED=0
   for _ in 1 2 3 4 5 6 7 8 9 10; do
     if is_studyforge_up; then

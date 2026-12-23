@@ -75,6 +75,10 @@ const winPs1 = fs.readFileSync(path.join(root, 'desktop/Start-StudyForge-Windows
 if (!winPs1.includes('csp-policy.json')) {
   throw new Error('desktop/Start-StudyForge-Windows.ps1 must load desktop/csp-policy.json');
 }
+const macCmd = fs.readFileSync(path.join(root, 'desktop/Start-StudyForge-Mac.command'), 'utf8');
+if (!macCmd.includes('csp-policy.json') || macCmd.includes('\r\n')) {
+  throw new Error('desktop/Start-StudyForge-Mac.command must load csp-policy.json and use LF line endings');
+}
 
 // 5. Ensure VPS sync has no sudoers / sudo restart dependency and macOS entitlements split is intact
 const updateSh = fs.readFileSync(path.join(root, 'desktop/vps/update-from-git.sh'), 'utf8');
@@ -91,6 +95,9 @@ if (!fs.existsSync(path.join(root, 'desktop/entitlements.mac.inherit.plist'))) {
 const coreAi = fs.readFileSync(path.join(root, 'js/01a-core-ai.js'), 'utf8');
 if (!coreAi.includes('neuralHeavy') || !coreAi.includes('delete nn.replayBuffer') || !coreAi.includes('delete nn.validationSet') || !coreAi.includes('delete nn.anchorWeights')) {
   throw new Error('js/01a-core-ai.js must store neuralHeavy in __sf_heavy and strip replay/validation/anchor fields from compact localStorage');
+}
+if (!coreAi.includes('function exportBackupObject(') || !coreAi.includes('function restoreBackupObject(')) {
+  throw new Error('js/01a-core-ai.js must define exportBackupObject and restoreBackupObject for lossless migration');
 }
 const nnMod = fs.readFileSync(path.join(root, 'js/20-personal-neural-net.js'), 'utf8');
 const wlMod = fs.readFileSync(path.join(root, 'js/19-workload-optimizer.js'), 'utf8');

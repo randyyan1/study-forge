@@ -334,6 +334,22 @@ test('SFNeuralNet v3 anti-forgetting replay, unrounded Float64, held-out validat
   assert.ok(merged.modelVer > twin.modelVer);
   assert.ok(merged.steps >= twin.steps);
   assert.ok(merged.W1.flat().every(Number.isFinite));
+
+  // Cross-machine mergeHeavyState keeps validationSet & replayBuffer strictly disjoint and preserves Float64 precision
+  const hvBefore = nn.exportHeavyState();
+  const sampleVal = { id: 'remote_val_1', section: 'study', targetIdx: 0, x: enc.flat.slice(), hour: 11, reward: 1, recallY: 0.9, latY: 0.3, stratum: 'study:Physio', isHard: false, ts: Date.now(), synthetic: false, meta: {} };
+  const sampleRep = { id: 'remote_rep_1', section: 'problems', targetIdx: 2, x: enc.flat.slice(), hour: 12, reward: 1, recallY: 0.7, latY: 0.4, stratum: 'problems:Math', isHard: false, ts: Date.now(), synthetic: false, meta: {} };
+  const sampleDup = { id: 'remote_val_1', section: 'study', targetIdx: 0, x: enc.flat.slice(), hour: 11, reward: 1, recallY: 0.9, latY: 0.3, stratum: 'study:Physio', isHard: false, ts: Date.now(), synthetic: false, meta: {} };
+  assert.equal(nn.mergeHeavyState({ modelVer: hvBefore.modelVer, validationSet: [sampleVal], replayBuffer: [sampleRep, sampleDup] }), true);
+  const hvMerged = nn.exportHeavyState();
+  assert.ok(hvMerged.validationSet.some(x => x.id === 'remote_val_1'));
+  assert.ok(hvMerged.replayBuffer.some(x => x.id === 'remote_rep_1'));
+  const mergedValIds = new Set(hvMerged.validationSet.map(x => x.id));
+  assert.ok(hvMerged.replayBuffer.every(x => !mergedValIds.has(x.id)), 'Merged replayBuffer must remain disjoint from validationSet');
+  // Full hydrateHeavyState restores exact Float64 weights
+  assert.equal(nn.hydrateHeavyState(hvMerged, true), true);
+  const wAfterHydrate = nn.exportHeavyState().anchorWeights.W1[0][0];
+  assert.equal(wAfterHydrate, hvMerged.anchorWeights.W1[0][0]);
 });
 
 test('SFBehavior tracks latency z-score, error taxonomy, smart distractors & privacy-safe merges', () => {

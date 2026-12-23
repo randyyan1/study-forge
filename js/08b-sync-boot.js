@@ -355,14 +355,20 @@ async function sync(manual){
     const raw=res.data||res.raw||'';
     if(raw&&raw.length>2){
       const rm=JSON.parse(await decryptBackup(raw,gpw()));
+      const rmHeavy=rm&&rm._neuralHeavy;
+      if(rm){delete rm._neuralHeavy;delete rm._backupBundle}
       dirty=rm.t>S.t;S=merge(S,rm);normState();
+      if(rmHeavy&&window.SFNeuralNet&&SFNeuralNet.mergeHeavyState)SFNeuralNet.mergeHeavyState(rmHeavy);
       if(typeof persistHeavyToIdb==='function')await persistHeavyToIdb();
       try{localStorage.setItem(K,buildCompactLsPayload())}catch(_){}
     }
     if(res.brief){SFBrain.applyBrief(res.brief);dirty=1;if(pend&&h().pass[ld()]){pend=false;setTimeout(()=>passage(),300)}}
     const dNotes=await buildDriveSyncPayload();
     const dShards=await buildDriveShardPayload();
-    const syncSnap=(S.cards&&S.cards.length>2500)?buildCompactLsPayload():JSON.stringify(S);
+    const nnHeavy=(window.SFNeuralNet&&SFNeuralNet.exportHeavyState)?SFNeuralNet.exportHeavyState():null;
+    const syncBase=(S.cards&&S.cards.length>2500)?JSON.parse(buildCompactLsPayload()):Object.assign({},S);
+    if(nnHeavy)syncBase._neuralHeavy=nnHeavy;
+    const syncSnap=JSON.stringify(syncBase);
     const putRes=await rl(await encryptBackup(syncSnap,gpw()),SFBrain.buildDigest(),dNotes,dShards);
     if(putRes&&!putRes.err){
       if(dNotes.length){
@@ -411,7 +417,8 @@ function applyDesktopBackupResult(j,fromEvent){
 window.SFDesktopBackup=async function(force=false){
   if(!window.SFDesktopBridge||!window.SFDesktopBridge.isDesktop)return null;
   try{
-    const j=await window.SFDesktopBridge.writeBackup(JSON.stringify(S),!!force);
+    const obj=(window.SFStorage&&SFStorage.exportBackupObject)?await SFStorage.exportBackupObject():S;
+    const j=await window.SFDesktopBridge.writeBackup(JSON.stringify(obj),!!force);
     if(!j)return null;
     if(typeof window.SFDesktopBridge.onBackupResult!=='function'){
       applyDesktopBackupResult(j,false);
