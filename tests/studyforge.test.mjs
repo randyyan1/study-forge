@@ -442,7 +442,7 @@ test('check answer grades the saved answer, not the question wording', () => {
   const hit = fn(card, 'It increases sodium reabsorption and potassium excretion');
   const miss = fn(card, 'It decreases sodium reabsorption');
   assert.ok(hit.pct >= 82, `expected a strong score, got ${hit.pct}`);
-  assert.match(hit.message, /Target Answer: Increases sodium reabsorption/);
+  assert.match(hit.message, /Answer: Increases sodium reabsorption/);
   assert.ok(miss.pct < hit.pct);
   assert.ok(miss.inversions.length || miss.pct < 82);
 });

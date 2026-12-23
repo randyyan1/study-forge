@@ -1570,10 +1570,9 @@ function gradeWrittenFlashcardAnswer(card, ansTxt){
   const lines=[];
   if(!rawAns){
     const preview=extractTerms(refTxt).slice(0,6).join(', ');
-    lines.push('Write an answer above before checking to receive full diagnostic grading.');
-    lines.push(`Key concepts to recall: ${preview||'see answer'}`);
-    lines.push(`Target Answer: ${back}`);
-    return {verdict:'No answer entered',pct:0,matched:[],nearMatched:[],missing:refTerms,inversions:[],missedNums:[],clozeBlanks:clozeBlanks.length,message:lines.join('\n')};
+    lines.push(`Answer: ${back||'No saved answer on this card.'}`);
+    lines.push(`Key concepts: ${preview||'see answer'}`);
+    return {verdict:'Answer',pct:0,matched:[],nearMatched:[],missing:refTerms,inversions:[],missedNums:[],clozeBlanks:clozeBlanks.length,message:lines.join('\n')};
   }
   lines.push(`Verdict: ${verdict} — ${Math.round(effHits)}/${denom} ${clozeBlanks.length?'cloze blank(s)':'core concepts'} captured.`);
   if(matched.length||nearMatched.length)lines.push(`Matched: ${[...matched,...nearMatched.map(w=>w+' (~spelling)')].slice(0,10).join(', ')}`);
@@ -1582,7 +1581,7 @@ function gradeWrittenFlashcardAnswer(card, ansTxt){
   const missedNumSet=new Set(missedNums.map(n=>normNum(n).toLowerCase()));
   const nonNumMissing=missing.filter(m=>!missedNumSet.has(normNum(m).toLowerCase()));
   if(nonNumMissing.length)lines.push(`${clozeBlanks.length?'Missing Blank(s)':'Missing Concepts'}: ${nonNumMissing.slice(0,8).join(', ')}`);
-  lines.push(`Target Answer: ${back}`);
+  lines.unshift(`Answer: ${back||'No saved answer on this card.'}`);
   return {verdict,pct,matched,nearMatched,missing:nonNumMissing,inversions,missedNums,clozeBlanks:clozeBlanks.length,message:lines.join('\n')};
 }
 
