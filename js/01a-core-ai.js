@@ -597,6 +597,10 @@ let cfg={key:'',model:'gemini-3.5-flash-lite',engine:'gemini',ollamaUrl:'http://
 try{const r=localStorage.getItem('sf-ai');if(r)cfg=Object.assign(cfg,JSON.parse(r))}catch(e){}
 if(!cfg.model||cfg.model==='gemini-2.5-flash'||cfg.model==='gemini-2.0-flash'){cfg.model='gemini-3.5-flash-lite';try{localStorage.setItem('sf-ai',JSON.stringify(cfg))}catch(e){}}
 const hasGeminiKey=()=>!!(cfg.key&&cfg.key.trim()&&navigator.onLine);
+if(S&&S.tts&&!S.tts._v8NeuralDefault){
+  S.tts.engine=hasGeminiKey()?'gemini':'browser';
+  S.tts._v8NeuralDefault=1;
+}
 const hasOllama=()=>cfg.engine==='ollama'&&!!(cfg.ollamaUrl&&cfg.ollamaUrl.trim());
 const hasAI=()=>hasOllama()||hasGeminiKey();
 

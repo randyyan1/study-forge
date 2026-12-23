@@ -116,10 +116,11 @@ function pickBrowserVoice(lang){
     const n=String(v.name||'');
     const l=String(v.lang||'').toLowerCase();
     if(noveltyRe.test(n))s-=50;
-    if(v.localService)s+=20;
+    if(/google|microsoft/i.test(n)&&!v.localService)s+=28;
     if(/siri/i.test(n))s+=22;
-    if(/premium|natural|neural/i.test(n))s+=16;
+    if(/premium|natural|neural|online/i.test(n))s+=20;
     if(/enhanced/i.test(n))s+=14;
+    if(v.localService&&!/premium|natural|neural|enhanced|siri/i.test(n))s-=8;
     if(/ava|zoe|samantha|daniel|karen|moira|tessa|david|zira|mark|hazel|george|am[eé]lie|thomas|audrey|aurelie|chantal|nicolas|hortense|paul|julie/i.test(n))s+=12;
     if(pref==='fr'&&/fr-ca|fr_ca/.test(l))s+=6;
     if(pref==='en'&&/en-ca|en-us|en-gb/.test(l))s+=4;
@@ -237,13 +238,33 @@ async function playTtsEntryGapless(entry,rate,seq){
     curAudio.play().catch(reject);
   });
 }
+let lastTtsExport=null;
+async function exportSpokenAudio(text,langHint){
+  const sample=String(text||'Accurate vital signs give clinicians an early picture of patient stability.').slice(0,400);
+  const lang=langHint||detectLang(sample);
+  if(hasGeminiKey()){
+    const voiceName=lang.startsWith('fr')?(S.tts.gemFr||'Kore'):(S.tts.gemEn||'Aoede');
+    const entry=await fetchGeminiTtsAudio(sample,voiceName,false);
+    const blob=pcmToWavBlob(entry.b64,entry.sampleRate||24000);
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');
+    a.href=url;a.download='study-forge-voice.wav';a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),4000);
+    lastTtsExport={engine:'gemini',voice:voiceName};
+    return lastTtsExport;
+  }
+  await speakText(sample,lang);
+  lastTtsExport={engine:'browser',voice:(pickBrowserVoice(lang)||{}).name||'best available'};
+  return lastTtsExport;
+}
 async function speakText(text,langHint,onEnd){
   if(!text){if(onEnd)onEnd();return}
   stopTTS();
   const seq=ttsSeq;
   const lang=langHint||detectLang(text);
   const rate=Math.max(0.7,Math.min(2.0,S.tts.rate||1.05));
-  if(S.tts.engine=='gemini'&&hasGeminiKey()){
+  const useGemini=(S.tts.engine==='gemini'||(!S.tts.engine&&hasGeminiKey()))&&hasGeminiKey();
+  if(useGemini){
     const voiceName=lang.startsWith('fr')?(S.tts.gemFr||'Kore'):(S.tts.gemEn||'Aoede');
     const chunks=chunkSpeechText(String(text).slice(0,1200),220,95);
     if(chunks.length){

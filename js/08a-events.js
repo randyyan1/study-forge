@@ -1292,6 +1292,12 @@ const ACTIONS={
   runsynth:()=>{if(window._sfRunSynth)window._sfRunSynth()},
   testen:()=>speakText('Accurate vital signs give clinicians an early picture of patient stability.','en'),
   testfr:()=>speakText('La prise des signes vitaux permet d’évaluer rapidement l’état général du patient.','fr'),
+  ttsexport:async()=>{
+    try{
+      const info=await exportSpokenAudio('Accurate vital signs give clinicians an early picture of patient stability.','en');
+      toast(info.engine==='gemini'?'Exported neural voice sample':'Played the best available voice. Add a Gemini key to export neural audio.');
+    }catch(e){toast(e.message||'Could not export speech')}
+  },
   clarifyopen:()=>{
     const qs=(window.SFBrain&&SFBrain.clarifyQuestions)?SFBrain.clarifyQuestions():[];
     const root=$('modalRoot');

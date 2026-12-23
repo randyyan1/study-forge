@@ -347,8 +347,8 @@ function renderSettings(v){
         <h2>Voice, Speech &amp; AI HD Ear</h2>
         <label class="m"><b>TTS Engine</b>
           <select id="ttsEng">
-            <option value="browser"${S.tts.engine=='browser'?' selected':''}>Device / Browser Voices (Instant &amp; Offline)</option>
-            <option value="gemini"${S.tts.engine=='gemini'?' selected':''}>Gemini Neural Voices (Cloud PCM)</option>
+            <option value="gemini"${S.tts.engine=='gemini'?' selected':''}>Neural voice (better than the device default)</option>
+            <option value="browser"${S.tts.engine=='browser'?' selected':''}>Best available system voice</option>
           </select>
         </label>
         <div class="grid-2 sf-gap-8">
@@ -375,6 +375,7 @@ function renderSettings(v){
         <div class="sf-actions">
           <button class="b sm" data-a="testen">Test EN</button>
           <button class="b sm" data-a="testfr">Test FR</button>
+          <button class="b sm" data-a="ttsexport">Export spoken sample</button>
         </div>
       </div>
     </div>`;
