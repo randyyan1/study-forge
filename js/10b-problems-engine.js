@@ -711,12 +711,23 @@ ${tk === 'code'
 
     if (!probSessionActive) {
       const topicLbl = P.activeUnit === 'all' ? 'All Topics' : P.activeUnit;
+      const preview = curProb && curProb.track === tk && (P.activeUnit === 'all' || curProb.unit === P.activeUnit) ? curProb : null;
       v.innerHTML = `<div class="prob-shell">
         ${sidebar}
-        <div class="c sq-card" style="padding:28px 24px">
-          <div class="m" style="margin-bottom:6px">${esc(meta.label)}</div>
-          <h2 style="margin:0 0 18px">${esc(topicLbl)}</h2>
-          <button class="b pri" style="margin:0" data-prob="startsession">Begin Session</button>
+        <div class="c sq-card" style="padding:22px 24px;min-width:0">
+          <div class="m" style="margin-bottom:6px">Subject preview</div>
+          <h2 style="margin:0 0 12px">${esc(meta.label)} · ${esc(topicLbl)}</h2>
+          ${preview ? `<div class="sq-tile" style="margin-bottom:14px">
+            <div class="m" style="margin-bottom:6px">Sample problem · Level ${esc(preview.lvl || 2)}</div>
+            <div class="q" style="font-size:18px;line-height:1.5">${esc(preview.prompt)}</div>
+            ${preview.type === 'mcq' ? `<div style="display:grid;gap:6px;margin-top:10px">${(preview.options || []).map((opt,i)=>`<div class="prob-preview-option">${String.fromCharCode(65+i)}. ${esc(opt)}</div>`).join('')}</div>` : ''}
+            ${showSol && preview.sol ? `<div class="sq-tile sf-study-reveal" style="margin-top:10px"><b>Answer preview</b><div class="sf-pre" style="margin-top:5px">${esc(preview.sol)}</div></div>` : ''}
+            <div class="sf-actions-tight" style="margin-top:12px">
+              ${preview.sol ? `<button class="b sm" data-prob="sol">${showSol ? 'Hide answer' : 'Preview answer'}</button>` : ''}
+              <button class="b sm" data-prob="next">Another sample</button>
+              <button class="b pri" data-prob="startsession">Begin Session</button>
+            </div>
+          </div>` : `<div class="m" style="margin:8px 0 14px">Choose a subject or topic to preview a sample problem.</div>`}
         </div>
       </div>`;
       return;
