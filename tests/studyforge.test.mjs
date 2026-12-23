@@ -428,6 +428,11 @@ test('home keeps briefing beside today and literature underneath', () => {
   assert.doesNotMatch(nav, /id:'brief'/);
 });
 
+test('sync merge keeps library files from both copies', () => {
+  const src = fs.readFileSync(path.join(root, 'js/08b-sync-boot.js'), 'utf8');
+  assert.match(src, /\['cards','studyUnits','words','books','docs','lib','labs','sessions','models3d'\]/);
+});
+
 test('program transcript parser preserves transcript GPA and excludes ungraded or pass courses', () => {
   const ctx = makeBrowserCtx();
   vm.runInContext(fs.readFileSync(path.join(root, 'js/24-program-reference.js'), 'utf8'), ctx);
