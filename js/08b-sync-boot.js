@@ -140,7 +140,7 @@ function merge(a,b){
   const U=(x,y)=>{x=x||[];const s=new Set(x.map(k));return x.concat((y||[]).filter(i=>!s.has(k(i))))};
   const MMax=(x,y)=>{const r=Object.assign({},y||{});Object.entries(x||{}).forEach(([dk,v])=>{r[dk]=Math.max(+r[dk]||0,+v||0)});return r};
   ['cards','studyUnits','words','books','docs','labs','sessions','models3d'].forEach(f=>m[f]=U(m[f],o[f]));
-  m.plan=m.plan||{};['events','goals','courses'].forEach(f=>m.plan[f]=U(m.plan[f],(o.plan||{})[f]));
+  m.plan=m.plan||{};['events','goals','courses','transcripts'].forEach(f=>m.plan[f]=U(m.plan[f],(o.plan||{})[f]));
   m.mind=m.mind||{};const om=o.mind||{};
   ['journal','wins','echoes','milestones','milestoneLedger','reminders'].forEach(f=>m.mind[f]=U(m.mind[f],om[f]));
   if(om.drivePhotoUrl&&!m.mind.drivePhotoUrl)m.mind.drivePhotoUrl=om.drivePhotoUrl;
@@ -486,7 +486,8 @@ window.renderBg=()=>render(true);
 calSel=ld();calYear=+calSel.slice(0,4);calMonth=+calSel.slice(5,7)-1;
 const hash=(location.hash||'').replace(/^#/,'').split('/');
 const validG=NAV.find(x=>x.id===hash[0]);
-if(validG){sec=validG.id;sub=(validG.subs.some(x=>x[0]===hash[1])?hash[1]:(validG.subs[0]?validG.subs[0][0]:''));openNavGrp=sec}
+if(hash[0]==='brief'){sec='brief';sub='jobs';openNavGrp='plan'}
+else if(validG){sec=validG.id;sub=(validG.subs.some(x=>x[0]===hash[1])?hash[1]:(validG.subs[0]?validG.subs[0][0]:''));openNavGrp=sec}
 else{sec='plan';sub='cal';openNavGrp='plan'}
 SFBrain.seedDefaultMatrixGoals();
 render();

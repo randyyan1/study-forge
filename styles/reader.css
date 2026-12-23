@@ -57,6 +57,18 @@ html.reader-lock,html.reader-lock body{overflow:hidden!important;overscroll-beha
   padding:7px calc(16px + env(safe-area-inset-right,0px)) 7px calc(16px + env(safe-area-inset-left,0px));
   background:var(--r-bar);border-bottom:1px solid var(--r-bd);
 }
+.reader-primary-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.reader-primary-bar .b{margin:0}
+.reader-more-panel{
+  flex-shrink:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px;
+  padding:8px calc(16px + env(safe-area-inset-right,0px)) 8px calc(16px + env(safe-area-inset-left,0px));
+  background:var(--r-bar);border-bottom:1px solid var(--r-bd);
+}
+.reader-more-panel .b{margin:0;font-size:13px;min-height:32px;padding:4px 10px}
+.reader-inline-wrap .reader-more-panel{
+  background:var(--surf);border:1px solid var(--bd);border-radius:var(--r-md);padding:8px;margin-top:6px;
+}
+.reader-inline-wrap .reader-primary-bar{justify-content:flex-end}
 .reader-fs-tools .b{margin:0;box-shadow:none;font-size:13px;min-height:32px;padding:4px 10px}
 .reader-capture-tray{
   flex-shrink:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px;

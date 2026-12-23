@@ -838,7 +838,7 @@ const ACTIONS={
   csave:()=>{if(!curCard)return;curCard.program=val('ceProg').trim()||'General';curCard.year=($('ceYear')?val('ceYear').trim():curCard.year||'Year 1')||'Year 1';curCard.course=val('ceCrs').trim()||curCard.deck||'General';curCard.unit=val('ceUnit').trim()||'Unit 1';curCard.deck=val('ceDeck').trim()||'General';const nf=val('ceFront').trim(),nb=val('ceBack').trim();if(nf)curCard.front=nf;if(nb)curCard.back=nb;curCard.align=(val('ceAlign')||'center')==='left'?'left':'center';curCard.aiExplain='';curCard.aiMnemonic='';curCard.aiWhyQ='';curCard._aiPreloaded=0;if(window.SFNoteEngine&&SFNoteEngine.observeUserCard)SFNoteEngine.observeUserCard(curCard,'edit');if(window.SFBrain&&SFBrain.observeWriting)SFBrain.observeWriting(nf+' '+nb,'Card Edit');if(window.SFBus&&SFBus.emitLight)SFBus.emitLight('card:edited',{course:curCard.course});cardEditOpen=false;save();emitCardChange({id:curCard.id,deck:curCard.deck});toast('Card updated');render()},
   examprep:t=>{const ev=S.plan.events.find(x=>x.id==t.dataset.id);if(ev){const mc=matchCardsForEvent(ev);if(mc.length){const c0=mc[0];fProg='All';fCourse=c0.course||c0.deck||'All';fUnit='All';selectedDeckKeys=[...new Set(mc.map(c=>cardDeckKey(c)))];deck='All';interleaveMode=false;reviewActive=false;reviewFs=false;focusCardId=null;curCard=null;cardShown=false;sec='study';sub='review';openNavGrp='study';render();toast('Filtered to '+fCourse)}}},
   libedit:t=>{const c=S.cards.find(x=>x.id==t.dataset.id);if(c){focusCardId=c.id;reviewActive=true;reviewFs=false;cardEditOpen=true;sec='study';sub='review';openNavGrp='study';curCard=c;cardShown=false;render()}},
-  rate:t=>{if(!curCard)return;const rc=curCard;bumpRev();const q=+t.dataset.q;const secSpent=cardStartedTs?(Date.now()-cardStartedTs)/1000:0;if($('whyIn'))whyNote=$('whyIn').value.trim();if(whyNote){rc.whyNote=whyNote;if(window.SFBrain&&SFBrain.observeWriting)SFBrain.observeWriting(whyNote,'Why Recall')}const whyWords=whyNote?whyNote.split(/\s+/).filter(Boolean).length:0;rateCard(rc,q,curConf,secSpent);const totR=Object.values(S.mind.rev||{}).reduce((a,n)=>a+(+n||0),0);if(totR>0&&totR%25===0&&window.SFBrain&&SFBrain.recordMilestone)SFBrain.recordMilestone('cards',`${totR} flashcard reviews reached`,{total:totR});save();if(window.SFBus)SFBus.emit('card:reviewed',{cardId:rc.id,q,sec:secSpent,course:rc.course||rc.deck||'General',unit:rc.unit||'Unit 1',leech:!!rc.leech,angle:rc.genAngle||'',whyWords});focusCardId=null;curCard=null;cardShown=false;cardFb='';cardAns='';curConf='';whyNote='';cardOptOpen=false;cardEditOpen=false;cardStartedTs=Date.now();render()},
+  rate:t=>{if(!curCard)return;const rc=curCard;bumpRev();const q=+t.dataset.q;const secSpent=cardStartedTs?(Date.now()-cardStartedTs)/1000:0;if($('whyIn'))whyNote=$('whyIn').value.trim();if(whyNote){rc.whyNote=whyNote;if(window.SFBrain&&SFBrain.observeWriting)SFBrain.observeWriting(whyNote,'Why Recall')}const whyWords=whyNote?whyNote.split(/\s+/).filter(Boolean).length:0;rateCard(rc,q,curConf,secSpent);reviewAnsweredCount++;if(reviewSessionTotal&&reviewAnsweredCount>reviewSessionTotal)reviewSessionTotal=reviewAnsweredCount;const totR=Object.values(S.mind.rev||{}).reduce((a,n)=>a+(+n||0),0);if(totR>0&&totR%25===0&&window.SFBrain&&SFBrain.recordMilestone)SFBrain.recordMilestone('cards',`${totR} flashcard reviews reached`,{total:totR});save();if(window.SFBus)SFBus.emit('card:reviewed',{cardId:rc.id,q,sec:secSpent,course:rc.course||rc.deck||'General',unit:rc.unit||'Unit 1',leech:!!rc.leech,angle:rc.genAngle||'',whyWords});focusCardId=null;curCard=null;cardShown=false;cardFb='';cardAns='';curConf='';whyNote='';cardOptOpen=false;cardEditOpen=false;cardStartedTs=Date.now();render()},
   revclass:t=>{
     const cl=t.dataset.v||'';if(!cl)return;
     selectedClasses=(Array.isArray(selectedClasses)&&selectedClasses[0]===cl)?[]:[cl];
@@ -1182,12 +1182,35 @@ const ACTIONS={
   glfilt:t=>{goalFilter=t.dataset.v;render()},
   gldel:t=>{S.plan.goals=S.plan.goals.filter(x=>x.id!=t.dataset.id);save();if(window.SFBus)SFBus.emit('goal:updated',{});render()},
   cradd:()=>{const n=val('crName').trim();if(n){S.plan.courses.push({id:rid(),name:n,credits:+val('crCred')||3,target:+val('crTgt')||85,items:[]});save();if(window.SFBus)SFBus.emit('grade:updated',{});render()}},
-  classgpa:t=>{window.gpaProgramDraft=t.dataset.prog||'';setRoute('plan','grades')},
-  gpaapproveclass:t=>{const tr=(S.plan.transcripts||[]).find(x=>x.id===t.dataset.ti),i=+t.dataset.ci,c=tr&&tr.suggestions&&tr.suggestions[i];if(!c)return;const program=(window.SFProgramReference&&SFProgramReference.findProgram(tr.programCode))||{};const courseName=c.name||c.code;S.studyUnits.push({id:rid(),program:program.name||tr.programName||'Program',year:'Year 1',course:courseName,unit:'Course overview'});tr.suggestions.splice(i,1);save();render()},
-  gpaskipclass:t=>{const tr=(S.plan.transcripts||[]).find(x=>x.id===t.dataset.ti);if(tr&&tr.suggestions){tr.suggestions.splice(+t.dataset.ci,1);save();render()}},
+  classgpa:t=>{
+    window.gpaProgramDraft=t.dataset.prog||'';
+    const ref=window.SFProgramReference&&SFProgramReference.programs.find(p=>p.name===window.gpaProgramDraft||p.code===window.gpaProgramDraft);
+    if(ref)window.gpaProgramDraft=ref.code;
+    setRoute('plan','grades');
+  },
+  gpaapproveclass:t=>{
+    const tr=(S.plan.transcripts||[]).find(x=>x.id===t.dataset.ti),i=+t.dataset.ci,c=tr&&tr.suggestions&&tr.suggestions[i];
+    if(!c)return;
+    const program=(window.SFProgramReference&&SFProgramReference.findProgram(tr.programCode))||{};
+    const courseName=c.name||c.code;
+    const progName=program.name||tr.programName||'Program';
+    S.studyUnits=Array.isArray(S.studyUnits)?S.studyUnits:[];
+    const exists=S.studyUnits.some(u=>u.program===progName&&(u.course===courseName||u.course===(c.code||'')));
+    tr.approvals=Array.isArray(tr.approvals)?tr.approvals:[];
+    tr.approvals.push({code:c.code,name:courseName,category:c.categoryLabel||c.category||'',credits:c.credits,approvedAt:Date.now(),alreadyPresent:exists});
+    if(!exists)S.studyUnits.push({id:rid(),program:progName,year:'Year 1',course:courseName,unit:'Course overview',code:c.code||'',category:c.categoryLabel||c.category||''});
+    tr.suggestions.splice(i,1);
+    save();
+    if(window.SFBus&&SFBus.emitLight)SFBus.emitLight('cards:changed',{source:'transcript-class-approved',deck:courseName,count:1});
+    toast(exists?`${courseName} is already in Programs & Classes`:`Approved ${courseName} → Programs & Classes`);
+    render();
+  },
+  gpaskipclass:t=>{const tr=(S.plan.transcripts||[]).find(x=>x.id===t.dataset.ti);if(tr&&tr.suggestions){tr.skipped=Array.isArray(tr.skipped)?tr.skipped:[];tr.skipped.push(tr.suggestions[+t.dataset.ci]);tr.suggestions.splice(+t.dataset.ci,1);save();render()}},
+  gpadel:t=>{const id=t.dataset.ti;S.plan.transcripts=(S.plan.transcripts||[]).filter(x=>x.id!==id);save();toast('Transcript GPA removed');render()},
   matrixtest:()=>{const raw=val('matrixTestSentence').trim();if(!raw)return toast('Enter a sentence first.');const started=Date.now();const made=SFNoteEngine.generateFromText(raw,{maxCards:8,existingCards:S.cards||[]});S.brain=S.brain||{};S.brain.matrixTest={at:Date.now(),ms:Date.now()-started,input:raw,cards:made.slice(0,8).map(c=>({front:c.front,back:c.back,angle:c.angle,genAngle:c.angle}))};save();render()},
   matrixrate:t=>{const test=S.brain&&S.brain.matrixTest,c=test&&test.cards&&test.cards[+t.dataset.i];if(!c)return;const reps=Math.max(1,Math.min(3,+val('matrixRepeat')||1));SFNoteEngine.rateGeneratedCard(c,t.dataset.rating,reps);test.rated=(test.rated||0)+1;test.good=(test.good||0)+(t.dataset.rating==='good'?1:0);test.bad=(test.bad||0)+(t.dataset.rating==='bad'?1:0);save();render()},
   genrate:t=>{const c=(S.cards||[]).find(x=>String(x.id)===String(t.dataset.id));if(!c||!c.genAngle||c.matrixRating)return;const good=t.dataset.rating==='good';SFNoteEngine.rateGeneratedCard(c,good?'good':'bad',1);c.matrixRating=good?'good':'bad';save();toast(good?'Thanks — local card generation feedback saved.':'Thanks — the matrix will reduce this card style.');render()},
+  cardimp:t=>{const c=(S.cards||[]).find(x=>String(x.id)===String(t.dataset.id));if(!c)return;c.important=!c.important;save();render()},
   matrixsanity:()=>{const m=SFNoteEngine.ensureMatrix(),t=S.brain.matrixTest||{},cards=t.cards||[];const checks=[['Generated cards',cards.length>0,cards.length+' from last run'],['Distinct prompts',new Set(cards.map(c=>c.front)).size===cards.length,(new Set(cards.map(c=>c.front)).size)+' unique'],['Answers present',cards.every(c=>String(c.back||'').trim().length>0),cards.filter(c=>c.back).length+'/'+cards.length+' with answers'],['Matrix samples',m.samples>=0,(m.samples||0)+' samples'],['Local feedback',true,(m.negativeFeedback||0)+' negative signals']];S.brain.matrixSanity={at:Date.now(),checks,passed:checks.filter(x=>x[1]).length,total:checks.length};save();render()},
   crdel:t=>{S.plan.courses=S.plan.courses.filter(x=>x.id!=t.dataset.id);save();if(window.SFBus)SFBus.emit('grade:updated',{});render()},
   asadd:t=>{const c=S.plan.courses.find(x=>x.id==t.dataset.id);if(c){const n=val('an'+c.id).trim(),w=+val('aw'+c.id),sc=+val('as'+c.id);if(n&&w>0){c.items.push({name:n,weight:w,score:sc});save();if(window.SFBus)SFBus.emit('grade:updated',{course:c.name});render()}}},
@@ -1421,6 +1444,115 @@ const ACTIONS={
   }
 };
 
+// Deterministic, answer-key-grounded written-answer grading for flashcards.
+// Pure function (exported for tests and for the Check Answer button).
+function gradeWrittenFlashcardAnswer(card, ansTxt){
+  const front=String(card&&card.front||''), back=String(card&&card.back||'').trim();
+  const rawAns=String(ansTxt==null?'':ansTxt).trim();
+  const cleanCloze=s=>String(s||'').replace(/\{\{c\d+::([^:}]+)(?:::[^}]+)?\}\}/gi,'$1');
+  const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[’`]/g,"'").replace(/[^a-z0-9%+'\-\s/.]/g,' ').replace(/\s+/g,' ').trim();
+  const stopWords=new Set(['the','and','for','with','that','from','are','this','into','when','then','than','also','have','has','had','will','would','should','could','their','there','which','where','while','about','between','through','due','via','per','near','such','both','each','most','more','less','only','very','upon','onto','its','it','is','be','of','to','in','on','at','by','or','an','as','a']);
+  const stem=w=>w.replace(/(?:ing|tion|sion|ment|ness|ally|ed|es|s)$/,'');
+  const extractTerms=s=>{
+    const seen=new Set(), list=[];
+    norm(s).split(/[^a-z0-9à-ÿ.%+-]+/).forEach(raw=>{
+      const keepPct=/%$/.test(raw)&&/\d/.test(raw);
+      const w=raw.replace(/^[.%+-]+|[.%+-]+$/g,'')+(keepPct?'%':'');
+      if(!w||stopWords.has(w))return;
+      if(w.length<3&&!/\d/.test(w))return;
+      if(!seen.has(w)){seen.add(w);list.push(w)}
+    });
+    return list;
+  };
+  const editDist1=(a,b)=>{
+    if(Math.abs(a.length-b.length)>1)return false;
+    let i=0,j=0,d=0;
+    while(i<a.length&&j<b.length){
+      if(a[i]===b[j]){i++;j++}
+      else{if(++d>1)return false;if(a.length>b.length)i++;else if(b.length>a.length)j++;else{i++;j++}}
+    }
+    return d+(a.length-i)+(b.length-j)<=1;
+  };
+  const normNum=n=>n.replace(/,/g,'').replace(/^\+/,'');
+  const refTxt=(cleanCloze(front)+' '+back).trim();
+  const ansLow=norm(rawAns), refLow=norm(refTxt);
+  const clozeBlanks=[...front.matchAll(/\{\{c\d+::([^:}]+)(?:::[^}]+)?\}\}/gi)].map(m=>String(m[1]).trim()).filter(Boolean);
+  const refTerms=extractTerms(refTxt), ansTerms=extractTerms(rawAns);
+  const ansStems=ansTerms.map(stem);
+  const termInAnswer=rt=>{
+    if(ansTerms.includes(rt))return 'hit';
+    const rs=stem(rt);
+    if(rs.length>=4&&ansStems.includes(rs))return 'hit';
+    if(rt.length>=5&&ansTerms.some(at=>at.length>=5&&editDist1(rt,at)))return 'near';
+    return '';
+  };
+  let matched=[],nearMatched=[],missing=[];
+  if(clozeBlanks.length){
+    clozeBlanks.forEach(b=>{
+      const bt=extractTerms(b);
+      const states=bt.length?bt.map(termInAnswer):[norm(rawAns).includes(norm(b))?'hit':''];
+      if(states.every(s=>s==='hit'))matched.push(b);
+      else if(states.every(s=>s))nearMatched.push(b);
+      else missing.push(b);
+    });
+  }
+  if(!clozeBlanks.length){
+    refTerms.forEach(rt=>{
+      const st=termInAnswer(rt);
+      if(st==='hit')matched.push(rt);
+      else if(st==='near')nearMatched.push(rt);
+      else missing.push(rt);
+    });
+  }
+  // Numeric details: compare as plain numbers so "40" and "40.0" are equal.
+  const refNums=(refTxt.match(/-?\d+(?:[.,]\d+)?%?/g)||[]).map(normNum);
+  const ansNums=new Set((rawAns.match(/-?\d+(?:[.,]\d+)?%?/g)||[]).map(normNum));
+  const missedNums=[...new Set(refNums.filter(n=>{
+    if(ansNums.has(n))return false;
+    const a=parseFloat(n),hasPct=/%$/.test(n);
+    return ![...ansNums].some(x=>{const b=parseFloat(x);return Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<1e-9&&hasPct===x.endsWith('%')});
+  }))];
+  const polarPairs=[
+    [/\b(increase[sd]?|rising|rises|elevate[sd]?|higher|up|hyper\w*)\b/i,/\b(decrease[sd]?|falling|falls|drop[sd]?|lower|down|hypo\w*)\b/i,'increase vs. decrease'],
+    [/\b(inhibit[sd]?|block[sd]?|suppress(?:es|ed)?|prevent[sd]?)\b/i,/\b(activate[sd]?|stimulate[sd]?|promote[sd]?|trigger[sd]?)\b/i,'activation vs. inhibition'],
+    [/\b(before|prior|pre-?\w+)\b/i,/\b(after|following|post-?\w+)\b/i,'sequence order (before vs. after)'],
+    [/\b(not|never|without|unless|absent)\b/i,/\b(always|with|present)\b/i,'negation / condition']
+  ];
+  const inversions=[];
+  polarPairs.forEach(([reA,reB,lbl])=>{
+    const refA=reA.test(refTxt), refB=reB.test(refTxt), ansA=reA.test(rawAns), ansB=reB.test(rawAns);
+    if((refA&&!refB&&ansB&&!ansA)||(refB&&!refA&&ansA&&!ansB))inversions.push(lbl);
+  });
+  const denom=clozeBlanks.length?clozeBlanks.length:Math.max(1,refTerms.length);
+  const effHits=clozeBlanks.length?(matched.length+nearMatched.length*0.8):(matched.length+nearMatched.length*0.8);
+  let pct=ansLow&&refLow&&ansLow===refLow?100:(ansLow?Math.round((effHits/denom)*100):0);
+  pct=Math.max(0,Math.min(100,pct));
+  if(inversions.length)pct=Math.min(pct,45);
+  if(missedNums.length&&pct>=82)pct=Math.min(pct,78);
+  const verdict=inversions.length
+    ?`Directional Inversion Detected (${pct}%)`
+    :pct>=82?`Strong Recall (${pct}%)`
+    :pct>=50?`Partial Recall (${pct}%)`
+    :`Needs Tightening (${pct}%)`;
+  const lines=[];
+  if(!rawAns){
+    const preview=extractTerms(refTxt).slice(0,6).join(', ');
+    lines.push('Write an answer above before checking to receive full diagnostic grading.');
+    lines.push(`Key concepts to recall: ${preview||'see answer'}`);
+    lines.push(`Target Answer: ${back}`);
+    return {verdict:'No answer entered',pct:0,matched:[],nearMatched:[],missing:refTerms,inversions:[],missedNums:[],clozeBlanks:clozeBlanks.length,message:lines.join('\n')};
+  }
+  lines.push(`Verdict: ${verdict} — ${Math.round(effHits)}/${denom} ${clozeBlanks.length?'cloze blank(s)':'core concepts'} captured.`);
+  if(matched.length||nearMatched.length)lines.push(`Matched: ${[...matched,...nearMatched.map(w=>w+' (~spelling)')].slice(0,10).join(', ')}`);
+  if(inversions.length)lines.push(`Precision Alert: Check polarity/direction on ${inversions.join('; ')}.`);
+  if(missedNums.length)lines.push(`Numeric Detail Missed: ${missedNums.join(', ')}`);
+  const missedNumSet=new Set(missedNums.map(n=>normNum(n).toLowerCase()));
+  const nonNumMissing=missing.filter(m=>!missedNumSet.has(normNum(m).toLowerCase()));
+  if(nonNumMissing.length)lines.push(`${clozeBlanks.length?'Missing Blank(s)':'Missing Concepts'}: ${nonNumMissing.slice(0,8).join(', ')}`);
+  lines.push(`Target Answer: ${back}`);
+  return {verdict,pct,matched,nearMatched,missing:nonNumMissing,inversions,missedNums,clozeBlanks:clozeBlanks.length,message:lines.join('\n')};
+}
+
 async function runCardAI(kind){
   if(!curCard)return;
   cardOptOpen=true;
@@ -1438,101 +1570,18 @@ async function runCardAI(kind){
   // Check Answer stays deterministic and grounded in the saved answer key.
   const ansTxt=($('ans')?$('ans').value:cardAns||'').trim();
   cardAns=ansTxt;
-  const clozeRef=(typeof hasCloze==='function'&&hasCloze(curCard.front))?extractClozeAnswers(curCard.front):'';
-  const refTxt=((clozeRef?clozeRef+' ':'')+(curCard.back||'')).trim();
-  const stopWords=new Set(['the','and','for','with','that','from','are','this','into','when','then','than','also','have','has','had','will','would','should','could','their','there','which','where','while','about','between','through','due','via','per','near','such','both','each','most','more','less','only','very','upon','onto']);
-  const stem=w=>w.replace(/(?:ing|tion|sion|ment|ness|ally|ed|es|s)$/,'');
-  const extractTerms=s=>{
-    const seen=new Set(), list=[];
-    String(s||'').toLowerCase().split(/[^a-z0-9à-ÿ.%+-]+/).forEach(raw=>{
-      const keepPct=/%$/.test(raw)&&/\d/.test(raw);
-      const w=raw.replace(/^[.%+-]+|[.%+-]+$/g,'')+(keepPct?'%':'');
-      if(w.length<2||stopWords.has(w))return;
-      if(w.length<3&&!/\d/.test(w))return;
-      if(!seen.has(w)){seen.add(w);list.push(w)}
-    });
-    return list;
-  };
-  const editDist1=(a,b)=>{
-    if(Math.abs(a.length-b.length)>1)return false;
-    let i=0,j=0,d=0;
-    while(i<a.length&&j<b.length){
-      if(a[i]===b[j]){i++;j++}
-      else{if(++d>1)return false;if(a.length>b.length)i++;else if(b.length>a.length)j++;else{i++;j++}}
-    }
-    return d+(a.length-i)+(b.length-j)<=1;
-  };
-  if(!ansTxt){
-    const keyPreview=extractTerms(refTxt).slice(0,6).join(', ');
-    cardFb=`Write an answer above before checking to receive full diagnostic grading.\nKey concepts to recall: ${keyPreview||'see answer'}\nTarget: ${curCard.back}`;
-    render();return;
-  }
-  const refTerms=extractTerms(refTxt);
-  const ansTerms=extractTerms(ansTxt);
-  const ansStems=ansTerms.map(stem);
-  const matched=[], nearMatched=[], missing=[];
-  refTerms.forEach(rt=>{
-    const rStem=stem(rt);
-    if(ansTerms.includes(rt)||(rStem.length>=4&&ansStems.includes(rStem))){
-      matched.push(rt);
-    }else if(rt.length>=5&&ansTerms.some(at=>at.length>=5&&editDist1(rt,at))){
-      nearMatched.push(rt);
-    }else{
-      missing.push(rt);
-    }
-  });
-
-  // Numeric & directional/polarity precision checks
-  const refNums=(refTxt.match(/-?\d+(?:\.\d+)?%?/g)||[]);
-  const ansNums=new Set(ansTxt.match(/-?\d+(?:\.\d+)?%?/g)||[]);
-  const missedNums=refNums.filter(n=>!ansNums.has(n));
-  const polarPairs=[
-    [/\b(increase[sd]?|rising|rises|elevate[sd]?|higher|up|hyper\w*)\b/i,/\b(decrease[sd]?|falling|falls|drop[sd]?|lower|down|hypo\w*)\b/i,'increase vs. decrease'],
-    [/\b(inhibit[sd]?|block[sd]?|suppress(?:es|ed)?|prevent[sd]?)\b/i,/\b(activate[sd]?|stimulate[sd]?|promote[sd]?|trigger[sd]?)\b/i,'activation vs. inhibition'],
-    [/\b(before|prior|pre-?\w+)\b/i,/\b(after|following|post-?\w+)\b/i,'sequence order (before vs. after)'],
-    [/\b(not|never|without|unless|absent)\b/i,/\b(always|with|present)\b/i,'negation / condition']
-  ];
-  const inversions=[];
-  polarPairs.forEach(([reA,reB,lbl])=>{
-    const refA=reA.test(refTxt), refB=reB.test(refTxt);
-    const ansA=reA.test(ansTxt), ansB=reB.test(ansTxt);
-    if((refA&&!refB&&ansB&&!ansA)||(refB&&!refA&&ansA&&!ansB))inversions.push(lbl);
-  });
-
-  const effHits=matched.length+nearMatched.length*0.8;
-  let pct=refTerms.length?Math.round((effHits/refTerms.length)*100):100;
-  if(inversions.length)pct=Math.min(pct,45);
-  const verdict=inversions.length
-    ?`Directional Inversion Detected (${pct}%)`
-    :pct>=82?`Strong Recall (${pct}%)`
-    :pct>=50?`Partial Recall (${pct}%)`
-    :`Needs Tightening (${pct}%)`;
-
-  const lines=[`Verdict: ${verdict} — ${matched.length+nearMatched.length}/${Math.max(1,refTerms.length)} core concepts captured.`];
-  if(matched.length||nearMatched.length){
-    lines.push(`Matched: ${[...matched,...nearMatched.map(w=>w+' (~spelling)')].slice(0,10).join(', ')}`);
-  }
-  if(inversions.length){
-    lines.push(`Precision Alert: Check polarity/direction on ${inversions.join('; ')}.`);
-  }
-  if(missedNums.length){
-    lines.push(`Numeric Detail Missed: ${[...new Set(missedNums)].join(', ')}`);
-  }
-  const missedNumSet=new Set(missedNums.map(n=>n.toLowerCase()));
-  const nonNumMissing=missing.filter(m=>!missedNumSet.has(m));
-  if(nonNumMissing.length){
-    lines.push(`Missing Concepts: ${nonNumMissing.slice(0,8).join(', ')}`);
-  }
-  lines.push(`Target Answer: ${curCard.back}`);
+  const graded=gradeWrittenFlashcardAnswer(curCard,ansTxt);
+  const clozeRef=graded.clozeBlanks>0;
+  const inversions=graded.inversions, missedNums=graded.missedNums, nonNumMissing=graded.missing;
   // Emit structured diagnostic tags & auto-queue minimal-pair contrast card on inversions or numeric misses
   if(window.SFBus){
     SFBus.emit('card:diagnostic',{cardId:curCard.id,course:curCard.course||curCard.deck||'General',unit:curCard.unit||'Unit 1',inversions,missedNums,missingCount:nonNumMissing.length,isCloze:!!clozeRef});
   }
   if((inversions.length||missedNums.length)&&window.SFNoteEngine&&SFNoteEngine.queueMinimalPairCard){
     const mp=SFNoteEngine.queueMinimalPairCard(curCard,{inversions,missedNums});
-    if(mp)lines.push('Queued 1 contrast card for this trap.');
+    if(mp)graded.message+='\nQueued 1 contrast card for this trap.';
   }
-  cardFb=lines.join('\n');
+  cardFb=graded.message;
   render();
 }
 
@@ -1756,7 +1805,20 @@ document.addEventListener('change',async e=>{
   const id=e.target.id;
   if(id==='gpaTranscriptFile'&&e.target.files&&e.target.files[0]){
     const file=e.target.files[0];e.target.value='';
-    try{const tr=await SFProgramReference.readPdf(file);const selected=val('gpaProgramSel');if(selected){tr.programCode=selected;const p=SFProgramReference.findProgram(selected);if(p)tr.programName=p.name}tr.id=rid();tr.suggestions=tr.courses.filter(c=>!((S.studyUnits||[]).some(u=>(u.program||'').toLowerCase()===(tr.programName||'').toLowerCase()&&(u.course||'').toLowerCase()===(c.name||'').toLowerCase()))).map(c=>Object.assign({},c));S.plan.transcripts.push(tr);save();toast(`Transcript GPA calculated: ${tr.gpa==null?'no graded courses':tr.gpa.toFixed(2)+' / 4.0'}`);render()}catch(err){toast('Transcript import failed: '+(err.message||err))}
+    try{
+      if(!window.SFProgramReference)throw new Error('Program reference is not loaded.');
+      const isText=/\.txt$/i.test(file.name||'')||/^text\/plain$/i.test(file.type||'');
+      const tr=isText?SFProgramReference.parseTranscriptText(await file.text(),file.name):await SFProgramReference.readPdf(file);
+      const selected=val('gpaProgramSel');
+      if(selected){tr.programCode=selected;const p=SFProgramReference.findProgram(selected);if(p)tr.programName=p.name}
+      tr.id=rid();
+      tr.suggestions=tr.courses.filter(c=>!((S.studyUnits||[]).some(u=>(u.program||'').toLowerCase()===(tr.programName||'').toLowerCase()&&(u.course||'').toLowerCase()===(c.name||'').toLowerCase()))).map(c=>Object.assign({},c));
+      if(!Array.isArray(S.plan.transcripts))S.plan.transcripts=[];
+      S.plan.transcripts.push(tr);
+      save();
+      toast(`New GPA saved for ${tr.programName||'program'}: ${tr.gpa==null?'no graded courses':tr.gpa.toFixed(2)+' / 4.0'} · ${tr.suggestions.length} class suggestion${tr.suggestions.length===1?'':'s'} await approval`);
+      render();
+    }catch(err){toast('Transcript import failed: '+(err.message||err))}
   }
   else if(id=='afBroker'||id=='afMode'){
     if(window.SFAutoFund){

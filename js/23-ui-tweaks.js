@@ -1,9 +1,34 @@
 // ==================== HOME TABS, CARD PREVIEW, TOUCH & PENCIL ====================
 (()=>{
-  // Pencil toolbar stays hidden until a stylus is actually used on this device
-  addEventListener('pointerdown',e=>{if(e.pointerType==='pen')document.documentElement.classList.add('has-pen')},true);
+  // Show the stylus/ink controls as soon as a pen is detected (or on a device where a pen was used before).
+  const html=document.documentElement;
+  const ensurePenBadge=()=>{
+    let b=document.getElementById('sfPenBadge');
+    if(b)return b;
+    const top=document.querySelector('.topbar');
+    if(!top)return null;
+    b=document.createElement('span');
+    b.id='sfPenBadge';
+    b.className='badge ok';
+    b.title='A stylus/pen was detected. Ink and Write with stylus tools are available.';
+    b.textContent='✎ Stylus ready';
+    top.appendChild(b);
+    return b;
+  };
+  const markPen=()=>{
+    if(html.classList.contains('has-pen'))return;
+    html.classList.add('has-pen');
+    try{localStorage.setItem('sf-pen','1')}catch(_){}
+    ensurePenBadge();
+  };
+  try{if(localStorage.getItem('sf-pen')==='1')html.classList.add('has-pen')}catch(_){}
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ensurePenBadge);else ensurePenBadge();
+  addEventListener('pointerdown',e=>{if(e.pointerType==='pen')markPen()},true);
+  addEventListener('pointermove',e=>{if(e.pointerType==='pen')markPen()},{capture:true,passive:true});
   const css=document.createElement('style');
   css.textContent=`html:not(.has-pen) .sf-ink-bar{display:none!important}
+  #sfPenBadge{display:none!important}
+  html.has-pen #sfPenBadge{display:inline-flex!important;align-items:center;gap:4px;margin-left:4px;font-size:11px;padding:3px 7px;white-space:nowrap}
   .sf-peek{position:fixed;inset:0;z-index:999;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px}
   .sf-peek>div{width:100%;max-width:480px;max-height:80vh;overflow:auto;white-space:pre-wrap}`;
   document.head.appendChild(css);
@@ -38,4 +63,12 @@
     addEventListener('hashchange',()=>o.remove(),{once:true});
     draw();document.body.appendChild(o);
   };
+  // Pop-ups that use a separate layer should also close on Escape / browser Back.
+  document.addEventListener('keydown',e=>{
+    if(e.key!=='Escape')return;
+    const p=document.querySelector('.sf-peek');if(p){p.remove();return}
+    if(matrixWhatIfOpen){matrixWhatIfOpen=false;matrixPreviewWeights=null;render();return}
+    if(matrixSearchOpen){matrixSearchOpen=false;render();return}
+    if(matrixAddOpen){matrixAddOpen=false;render();return}
+  });
 })();

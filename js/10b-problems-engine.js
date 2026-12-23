@@ -715,7 +715,7 @@ ${tk === 'code'
       v.innerHTML = `<div class="prob-shell">
         ${sidebar}
         <div class="c sq-card" style="padding:22px 24px;min-width:0">
-          <div class="m" style="margin-bottom:6px">Subject preview</div>
+          <div class="m" style="margin-bottom:6px">Subject preview · ${todaySolved()}/${dailyGoal()} solved today</div>
           <h2 style="margin:0 0 12px">${esc(meta.label)} · ${esc(topicLbl)}</h2>
           ${preview ? `<div class="sq-tile" style="margin-bottom:14px">
             <div class="m" style="margin-bottom:6px">Sample problem · Level ${esc(preview.lvl || 2)}</div>
@@ -792,6 +792,7 @@ ${tk === 'code'
       <div class="study-review-fs-top">
         <div class="sf-actions-tight">
           <b>${esc(meta.label)} · ${esc(prob.unit)}</b>
+          <span class="m" title="Daily problem goal progress">${todaySolved()}/${dailyGoal()} today${P.activeUnit==='all'?'':' · '+esc(P.activeUnit)}</span>
         </div>
         <div class="sf-actions-tight">
           <button class="b sm" style="margin:0" data-prob="next">Next Problem →</button>

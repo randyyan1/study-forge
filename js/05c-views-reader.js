@@ -123,27 +123,30 @@ function renderReading(v){
     const inkBarHTML=window.SFInk?SFInk.toolbarHTML(cd,curPage):'';
     const ts=typeof readerTimeStats==='function'?readerTimeStats(cd):{wpm:cd.wpm||210,pct:totalPages>0?Math.round((curPage/totalPages)*100):0,calibrated:false,pageLabel:'',bookLabel:`~${estMinutesLeft(cd)} min left`};
     const annotCount=hls.filter(h=>!h.p||h.p===curPage).length+((window.SFInk&&SFInk.strokeCount)?SFInk.strokeCount(cd.id,curPage):0)+(cd.pnotes&&cd.pnotes[curPage]?1:0);
-    const allReaderButtonsHTML=`<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-      <button class="b sm${rsOpen?' pri':''}" style="margin:0" data-a="rset">Aa</button>
-      <button class="b sm${window.SFInk&&SFInk.isOpen()?' pri':''}" style="margin:0" data-ink-act="tog">✎ Ink</button>
-      ${annotCount>=2?`<button class="b sm" style="margin:0" data-a="rgenannot">Generate from Annotations</button>`:''}
+    const moreReaderButtonsHTML=`<div class="reader-more-panel" role="group" aria-label="More reader tools">
+      ${annotCount>=2?`<button class="b sm" style="margin:0" data-a="rgenannot">✦ Generate cards from annotations</button>`:''}
       <button class="b sm" style="margin:0" data-a="rtogscroll">${isCont?esc(tr('singlePage')):esc(tr('contScroll'))}</button>
       <button class="b sm${isSpread?' pri':''}" style="margin:0" data-a="rtogspread">${isSpread?'1-Page':'2-Page Spread'}</button>
-      <button class="b sm${isBookmarked?' pri':''}" style="margin:0" data-a="rbm">${isBookmarked?'★ Bookmarked':'☆ Bookmark'}</button>
-      ${cd.bm.length||rBmOpen?`<button class="b sm${rBmOpen?' pri':''}" style="margin:0" data-a="rbmview">Bookmarks</button>`:''}
-      <button class="b sm${rSpk?' pri':''}" style="margin:0" data-a="rtts">${rSpk?esc(tr('stop')):esc(tr('listen'))}</button>
+      ${cd.bm.length||rBmOpen?`<button class="b sm${rBmOpen?' pri':''}" style="margin:0" data-a="rbmview">◫ Bookmarks${cd.bm.length?' ('+cd.bm.length+')':''}</button>`:''}
       <button class="b sm" style="margin:0" data-a="rhl">${esc(tr('addHighlight'))}</button>
-      ${hls.length||rHlOpen?`<button class="b sm${rHlOpen?' pri':''}" style="margin:0" data-a="rhlview">${esc(tr('highlights'))}</button>`:''}
-      ${readerFs
-        ?`<button class="b sm" style="margin:0" data-a="rchrome">${esc(tr('hideControls'))}</button><button class="b sm" style="margin:0" data-a="rfs">${esc(tr('exitFullscreen'))}</button>`
-        :`<button class="b sm" style="margin:0" data-a="rfs">${esc(tr('fullscreen'))}</button>`}
-      <button class="b sm pri" style="margin:0" data-a="rfinish">Done</button>
+      ${hls.length||rHlOpen?`<button class="b sm${rHlOpen?' pri':''}" style="margin:0" data-a="rhlview">${esc(tr('highlights'))}${hls.length?' ('+hls.length+')':''}</button>`:''}
+      ${readerFs?`<button class="b sm" style="margin:0" data-a="rchrome">${esc(tr('hideControls'))}</button>`:''}
+      <button class="b sm" style="margin:0" data-a="rfinish">Done</button>
     </div>`;
-    const headerButtonsHTML=readerFs?allReaderButtonsHTML:`<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-      <button class="b sm" style="margin:0" data-a="rset">Aa</button>
-      <button class="b sm${rToolsOpen?' pri':''}" style="margin:0" data-a="rtools">${rToolsOpen?'Hide tools':'Reader tools'}</button>
-      ${rToolsOpen?allReaderButtonsHTML:''}
-    </div>`;
+    const headerButtonsHTML=readerFs
+      ?`<div class="reader-primary-bar">
+          <button class="b sm${rsOpen?' pri':''}" style="margin:0" data-a="rset" title="Typography and reading options">Aa</button>
+          <button class="b sm${window.SFInk&&SFInk.isOpen()?' pri':''}" style="margin:0" data-ink-act="tog" title="Stylus and ink tools">✎ Ink</button>
+          <button class="b sm${isBookmarked?' pri':''}" style="margin:0" data-a="rbm" title="Bookmark this page">${isBookmarked?'★':'☆'}</button>
+          <button class="b sm${rSpk?' pri':''}" style="margin:0" data-a="rtts" title="Listen to this page">${rSpk?'■':'▶'}</button>
+          <button class="b sm${rToolsOpen?' pri':''}" style="margin:0" data-a="rtools" aria-expanded="${rToolsOpen}">${rToolsOpen?'Fewer tools ▴':'More tools ▾'}</button>
+          <button class="b sm" style="margin:0" data-a="rfs">${esc(tr('exitFullscreen'))}</button>
+        </div>`
+      :`<div class="reader-primary-bar">
+          <button class="b sm${rsOpen?' pri':''}" style="margin:0" data-a="rset">Aa</button>
+          <button class="b sm${rToolsOpen?' pri':''}" style="margin:0" data-a="rtools" aria-expanded="${rToolsOpen}">${rToolsOpen?'Fewer tools ▴':'Reader tools ▾'}</button>
+          <button class="b sm" style="margin:0" data-a="rfs">${esc(tr('fullscreen'))}</button>
+        </div>`;
 
     const fontStyle=`max-width:${maxW};background:${th[0]};color:${th[1]};font-family:${R.f=='Atkinson'?"'Atkinson Hyperlegible'":R.f},sans-serif;font-size:${R.s}px;line-height:${R.l};letter-spacing:${R.ls}em;word-spacing:${R.ws}em`;
     let bodyContent='';
@@ -182,8 +185,9 @@ function renderReading(v){
               <button class="b sm" style="margin:0" data-a="rback">‹ ${esc(tr('shelf'))}</button>
               <span class="reader-fs-title" title="${esc(cd.title)}">${esc(cd.title)}</span>
             </div>
-            ${headerButtonsHTML}
+          ${headerButtonsHTML}
           </div>
+          ${rToolsOpen?moreReaderButtonsHTML:''}
           ${rsOpen?optsPanelHTML:''}
           ${inkBarHTML}
           ${hlPanelHTML}
@@ -209,6 +213,7 @@ function renderReading(v){
           </div>
           ${headerButtonsHTML}
         </div>
+        ${rToolsOpen?moreReaderButtonsHTML:''}
         ${rsOpen?optsPanelHTML:''}
         ${inkBarHTML}
         ${hlPanelHTML}

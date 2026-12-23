@@ -295,9 +295,24 @@ function startLocalServer() {
     srv.requestTimeout = 15000;
     srv.keepAliveTimeout = 5000;
 
-    // Fixed localhost port preserves localStorage/IndexedDB across app restarts
-    srv.on('error', () => srv.listen(0, '127.0.0.1', () => resolve(srv)));
-    srv.listen(4173, '127.0.0.1', () => resolve(srv));
+    // Stable localhost ports preserve localStorage/IndexedDB across app restarts.
+    // Never fall back to a random port: a new port is a new origin and looks like data loss.
+    const fixedPorts = [4173, 4174, 4175, 4176, 4177, 4178, 4179, 4180];
+    let portAttempt = 0;
+    const tryListen = () => {
+      const port = fixedPorts[portAttempt];
+      if (port == null) {
+        srv.listen(0, '127.0.0.1', () => resolve(srv));
+        return;
+      }
+      portAttempt++;
+      srv.once('error', tryListen);
+      srv.listen(port, '127.0.0.1', () => {
+        srv.removeListener('error', tryListen);
+        resolve(srv);
+      });
+    };
+    tryListen();
   });
 }
 

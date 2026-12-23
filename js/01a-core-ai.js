@@ -50,7 +50,8 @@ $('logoMark').src=LOGO;
 const K='studyforge-v1';
 const SCHEMA_VERSION=9;
 let S={_schemaVersion:SCHEMA_VERSION,cards:[],docs:[],books:[],lib:[],t:0};
-try{const r=localStorage.getItem(K);if(r)S=JSON.parse(r)}catch(e){}
+let _sfHadLocalState=false;
+try{const r=localStorage.getItem(K);if(r){S=JSON.parse(r);_sfHadLocalState=true}}catch(e){}
 
 function computeWordLvl(w){const avg=(w.r+w.w+w.c)/3;return avg<40?1:avg<65?2:avg<85?3:4}
 
@@ -470,8 +471,24 @@ const buildCompactLsPayload=()=>{
 };
 
 async function hydrateHeavyFromIdb(){
-  const hv=await tget('__sf_heavy');
   let changed=false;
+  // Recovery: a new deploy or a browser eviction can empty localStorage without touching IndexedDB.
+  // Restore the latest local snapshot before merging the heavy store.
+  if(!_sfHadLocalState){
+    try{
+      const bk=await tget('__sf_state_backup');
+      const raw=bk&&typeof bk==='object'?(bk.json||''):(typeof bk==='string'?bk:'');
+      if(raw){
+        const parsed=JSON.parse(raw);
+        if(parsed&&Array.isArray(parsed.cards)){
+          S=parsed;normState();changed=true;_sfHadLocalState=true;
+          try{localStorage.setItem(K,buildCompactLsPayload())}catch(_){}
+          if(typeof toast==='function')toast('Restored your StudyForge data from the local recovery snapshot');
+        }
+      }
+    }catch(_){}
+  }
+  const hv=await tget('__sf_heavy');
   if(hv&&typeof hv==='object'){
     if((+hv.cardShards||0)>0){
       const cur=Array.isArray(S.cards)?S.cards:[];
@@ -560,8 +577,10 @@ function flush(){
   if(_idbHydrated||(S.cards&&S.cards.length>900)||(S.books&&S.books.length>80)||(S.lib&&S.lib.length>120)||(S.mind&&S.mind.journal&&S.mind.journal.length>25)||(S.sessions&&S.sessions.length>60)||(S.brain&&S.brain.neuralNet&&(S.brain.neuralNet.modelVer||0)>0)){
     persistHeavyToIdb();
   }
-  const put=()=>localStorage.setItem(K,buildCompactLsPayload());
+  let packed='';
+  const put=()=>{packed=buildCompactLsPayload();localStorage.setItem(K,packed)};
   try{put()}catch(e){prune();try{put()}catch(e2){if(typeof toast==='function')toast('Storage is full: download a backup in Settings')}}
+  if(packed){try{tput('__sf_state_backup',{t:Date.now(),json:packed}).catch(()=>{})}catch(_){}}
 }
 function prune(){
   const H=S.hub||{},trim=(o,n)=>Object.keys(o||{}).sort().slice(0,-n).forEach(k=>delete o[k]);
@@ -569,6 +588,7 @@ function prune(){
 }
 const save=()=>{S.t=Date.now();if(!_sv)_sv=setTimeout(flush,window.SFWorkload?SFWorkload.profile().saveDebounceMs:400)};
 addEventListener('pagehide',()=>{if(_sv)flush()});
+addEventListener('beforeunload',()=>{if(_sv)flush()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&_sv)flush()});
 
 // ==================== AI CONFIG (GEMINI CLOUD + LOCAL OLLAMA) ====================

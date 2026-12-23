@@ -328,6 +328,15 @@ window.SFBrain = (() => {
     }).filter(x => x.gap != null && x.gap > 0).sort((a, b) => b.gap - a.gap);
 
     const goals = (S.plan && S.plan.goals) || [];
+    const transcripts = (S.plan && Array.isArray(S.plan.transcripts)) ? S.plan.transcripts : [];
+    const latestTranscript = transcripts.length ? transcripts[transcripts.length - 1] : null;
+    const transcriptPrograms = [...new Set(transcripts.map(t => t && (t.programName || t.programCode)).filter(Boolean))];
+    const transcriptCourseRows = transcripts.reduce((n, t) => n + ((t && Array.isArray(t.courses)) ? t.courses.length : 0), 0);
+    const transcriptCategories = {};
+    transcripts.forEach(t => (t.courses || []).forEach(c => {
+      const k = c && (c.categoryLabel || c.category);
+      if (k) transcriptCategories[k] = (transcriptCategories[k] || 0) + 1;
+    }));
     goals.forEach(g => {
       if (g.temporality) {
         const tp = parseTemporality(g.temporality, d);
@@ -399,6 +408,10 @@ window.SFBrain = (() => {
       probQaCount: (S.problems && Array.isArray(S.problems.qaDb)) ? S.problems.qaDb.length : 0,
       probQaRecent: (S.problems && Array.isArray(S.problems.qaDb)) ? S.problems.qaDb.slice(0, 8) : [],
       courseGaps,
+      latestTranscript,
+      transcriptPrograms,
+      transcriptCourseRows,
+      transcriptCategories,
       stalledGoals,
       pinnedDue,
       milestoneCounts: milestoneCounts(),
@@ -415,7 +428,8 @@ window.SFBrain = (() => {
     const evCount = Object.keys(mc.evidence || {}).length;
     const nnSteps = (S.brain && S.brain.neuralNet && S.brain.neuralNet.steps) || 0;
     const nnOn = (window.SFNeuralNet && SFNeuralNet.isEnabled && SFNeuralNet.isEnabled()) ? 1 : 0;
-    const rev = `${S.t || 0}|${logicalDay()}|${(S.cards || []).length}|${(S.problems && S.problems.hist || []).length}|${nnOn}|${nnSteps}|${mc.manualOverride ? 1 : 0}|${evCount}|${pw}`;
+    const latestTr = (S.plan && Array.isArray(S.plan.transcripts) && S.plan.transcripts.length) ? S.plan.transcripts[S.plan.transcripts.length - 1] : null;
+    const rev = `${S.t || 0}|${logicalDay()}|${(S.cards || []).length}|${(S.problems && S.problems.hist || []).length}|${nnOn}|${nnSteps}|${mc.manualOverride ? 1 : 0}|${evCount}|${(S.plan && S.plan.transcripts || []).length}|${latestTr ? (latestTr.gpa || '') + ':' + (latestTr.id || '') : ''}|${pw}`;
     if (!pw && window.SFWorkload && SFWorkload.memo) {
       return SFWorkload.memo('brain:matrix', rev, () => getMatrixUncached(opts));
     }
@@ -488,6 +502,19 @@ window.SFBrain = (() => {
         source: 'Grades ↔ Study',
         title: `${top.course.name}: ${top.gap.toFixed(1)}% below target`,
         detail: `Now ${top.st.curAvg.toFixed(1)}% / Goal ${top.course.target}%`,
+        cta: 'Open GPA',
+        action: { type: 'route', g: 'plan', s: 'grades' }
+      });
+    }
+
+    if (sig.latestTranscript) {
+      const tr = sig.latestTranscript;
+      quads.schedule.push({
+        id: 'auto-transcript-gpa-' + (tr.id || 'latest'),
+        auto: true,
+        source: 'Transcript ↔ Program',
+        title: `${tr.programName || tr.programCode || 'Program'} GPA ${tr.gpa == null ? '—' : Number(tr.gpa).toFixed(2)}`,
+        detail: `${sig.transcriptPrograms.length} program${sig.transcriptPrograms.length === 1 ? '' : 's'} · ${sig.transcriptCourseRows} course rows · ${tr.gradedCredits || 0} graded credits · classes stay unapproved until you approve them`,
         cta: 'Open GPA',
         action: { type: 'route', g: 'plan', s: 'grades' }
       });

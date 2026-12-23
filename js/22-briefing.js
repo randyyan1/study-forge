@@ -31,7 +31,7 @@
       v.innerHTML=(typeof hubTabsHTML==='function'?hubTabsHTML():'')+window.briefingHomeHTML();
       return;
     }
-    v.innerHTML=(typeof hubTabsHTML==='function'?hubTabsHTML():'')+`<h2>Job opportunities</h2>
+    v.innerHTML=(typeof hubTabsHTML==='function'?hubTabsHTML():'')+`<div class="pillbar" style="margin-bottom:8px"><button class="b sm" data-a="navgo" data-g="plan" data-s="cal">← Home · Briefing</button><h2 style="margin:0">Job opportunities</h2></div>
       <div class="card"><label class="m">Job<input id="bq" value="${esc(b.query)}"></label><label class="m">Where<input id="bp" value="${esc(b.place)}"></label>
       <button class="b sm" data-a="briefsearch">Save search</button> <button class="b sm pri" data-a="briefdeep"${typeof hasAI==='function'&&!hasAI()?' disabled':''}>Deep search opportunities</button>
       <label class="m"><input type="checkbox" id="buseResume"> Include resume in Gemini search</label>

@@ -131,6 +131,7 @@ function renderLibraryBody(v){
           <div class="deck-row-body">
             <div style="font-weight:600;margin-bottom:4px;white-space:pre-wrap">${esc(c.front)}</div>
             <div class="m" style="white-space:pre-wrap">${esc(c.back)}</div>
+            ${c.genAngle?`<div class="sf-actions-tight" style="margin-top:6px"><span class="badge info">Matrix generated</span>${c.matrixRating?`<span class="badge ${c.matrixRating==='good'?'ok':'warn'}">${c.matrixRating==='good'?'Rated good':'Needs correction'}</span>`:`<button class="b sm" data-a="genrate" data-id="${esc(c.id)}" data-rating="good">Useful</button><button class="b sm" data-a="genrate" data-id="${esc(c.id)}" data-rating="bad">Needs correction</button>`}</div>`:''}
           </div>
           <button class="b sm" style="margin:0;flex-shrink:0" data-a="del" data-id="${c.id}" aria-label="Delete card">✕</button>
         </div>`).join('')}</div>

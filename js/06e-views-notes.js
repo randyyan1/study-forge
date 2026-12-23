@@ -68,24 +68,32 @@ function renderStudyNotes(v){
     const inkBarHTML=window.SFInk?SFInk.toolbarHTML(cd,curPage):'';
 
     const annotCount=hls.filter(h=>!h.p||h.p===curPage).length+((window.SFInk&&SFInk.strokeCount)?SFInk.strokeCount(cd.id,curPage):0)+(cd.pnotes[curPage]?1:0);
-    const toolbarBtns=`<div class="sf-actions-tight">
-      <button class="b sm${rsOpen?' pri':''}" style="margin:0" data-a="rset">Aa</button>
-      <button class="b sm${window.SFInk&&SFInk.isOpen()?' pri':''}" style="margin:0" data-ink-act="tog">✎ Ink</button>
-      ${annotCount>=2?`<button class="b sm" style="margin:0" data-a="rgenannot">Generate from Annotations</button>`:''}
+    const moreNoteToolsHTML=`<div class="reader-more-panel" role="group" aria-label="More note tools">
+      ${annotCount>=2?`<button class="b sm" style="margin:0" data-a="rgenannot">✦ Generate cards from annotations</button>`:''}
       ${(cd.isPdf||cd.hasImgs)?`<button class="b sm" style="margin:0" data-a="rtogpdf">${isOrig?esc(tr('reflow')):esc(tr('origLayout'))}</button>`:''}
       <button class="b sm" style="margin:0" data-a="rtogscroll">${isCont?esc(tr('singlePage')):esc(tr('contScroll'))}</button>
       <button class="b sm${isSpread?' pri':''}" style="margin:0" data-a="rtogspread">${isSpread?'1-Page':'2-Page Spread'}</button>
-      <button class="b sm${isBookmarked?' pri':''}" style="margin:0" data-a="rbm">${isBookmarked?'★ Bookmarked':'☆ Bookmark'}</button>
-      ${cd.bm.length||rBmOpen?`<button class="b sm${rBmOpen?' pri':''}" style="margin:0" data-a="rbmview">Bookmarks</button>`:''}
+      ${cd.bm.length||rBmOpen?`<button class="b sm${rBmOpen?' pri':''}" style="margin:0" data-a="rbmview">◫ Bookmarks${cd.bm.length?' ('+cd.bm.length+')':''}</button>`:''}
       ${cd.isPdf&&isOrig?`<button class="b sm" style="margin:0" data-a="rzoom" data-v="-0.2">−</button><button class="b sm" style="margin:0" data-a="rzoom" data-v="reset">${Math.round((R.pdfZoom||1.5)*100)}%</button><button class="b sm" style="margin:0" data-a="rzoom" data-v="0.2">+</button>`:''}
-      <button class="b sm${rSpk?' pri':''}" style="margin:0" data-a="rtts">${rSpk?esc(tr('stop')):esc(tr('listen'))}</button>
       <button class="b sm" style="margin:0" data-a="rhl">${esc(tr('addHighlight'))}</button>
-      ${hls.length||rHlOpen?`<button class="b sm${rHlOpen?' pri':''}" style="margin:0" data-a="rhlview">${esc(tr('highlights'))}</button>`:''}
-      ${readerFs
-        ?`<button class="b sm" style="margin:0" data-a="rchrome">${esc(tr('hideControls'))}</button><button class="b sm" style="margin:0" data-a="rfs">${esc(tr('exitFullscreen'))}</button>`
-        :`<button class="b sm" style="margin:0" data-a="rfs">${esc(tr('fullscreen'))}</button>`}
+      ${hls.length||rHlOpen?`<button class="b sm${rHlOpen?' pri':''}" style="margin:0" data-a="rhlview">${esc(tr('highlights'))}${hls.length?' ('+hls.length+')':''}</button>`:''}
+      ${readerFs?`<button class="b sm" style="margin:0" data-a="rchrome">${esc(tr('hideControls'))}</button>`:''}
       <button class="b sm pri" style="margin:0" data-a="notefinish">Finish Note</button>
     </div>`;
+    const toolbarBtns=readerFs
+      ?`<div class="reader-primary-bar">
+          <button class="b sm${rsOpen?' pri':''}" style="margin:0" data-a="rset" title="Typography options">Aa</button>
+          <button class="b sm${window.SFInk&&SFInk.isOpen()?' pri':''}" style="margin:0" data-ink-act="tog" title="Stylus and ink tools">✎ Ink</button>
+          <button class="b sm${isBookmarked?' pri':''}" style="margin:0" data-a="rbm" title="Bookmark this page">${isBookmarked?'★':'☆'}</button>
+          <button class="b sm${rSpk?' pri':''}" style="margin:0" data-a="rtts" title="Listen to this note">${rSpk?'■':'▶'}</button>
+          <button class="b sm${rToolsOpen?' pri':''}" style="margin:0" data-a="rtools" aria-expanded="${rToolsOpen}">${rToolsOpen?'Fewer tools ▴':'More tools ▾'}</button>
+          <button class="b sm" style="margin:0" data-a="rfs">${esc(tr('exitFullscreen'))}</button>
+        </div>`
+      :`<div class="reader-primary-bar">
+          <button class="b sm${rsOpen?' pri':''}" style="margin:0" data-a="rset">Aa</button>
+          <button class="b sm${rToolsOpen?' pri':''}" style="margin:0" data-a="rtools" aria-expanded="${rToolsOpen}">${rToolsOpen?'Fewer tools ▴':'Reader tools ▾'}</button>
+          <button class="b sm" style="margin:0" data-a="rfs">${esc(tr('fullscreen'))}</button>
+        </div>`;
 
     const fontCss=`background:${th[0]};color:${th[1]};font-family:${R.f=='Atkinson'?"'Atkinson Hyperlegible'":R.f},sans-serif;font-size:${R.s}px;line-height:${R.l};letter-spacing:${R.ls||0}em;word-spacing:${R.ws||0}em`;
     let bodyContent='';
@@ -145,6 +153,7 @@ function renderStudyNotes(v){
             </div>
             ${toolbarBtns}
           </div>
+          ${rToolsOpen?moreNoteToolsHTML:''}
           ${optsBarHTML}
           ${inkBarHTML}
           ${hlPanelHTML}
@@ -170,6 +179,7 @@ function renderStudyNotes(v){
           </div>
           ${toolbarBtns}
         </div>
+        ${rToolsOpen?moreNoteToolsHTML:''}
         ${optsBarHTML}
         ${inkBarHTML}
         ${hlPanelHTML}

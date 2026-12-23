@@ -144,6 +144,8 @@ window.SFLink = (() => {
     openGoalGate('Study', label, (goal, min) => {
       // A card may enter a merged/interleaved source more than once; count and review each ID once.
       reviewQueue = [...new Set(list.map(c => c.id).filter(Boolean))];
+      reviewSessionTotal = reviewQueue.length;
+      reviewAnsweredCount = 0;
       reviewActive = true;
       reviewFs = true;
       studyPregameDone = true;
@@ -171,6 +173,8 @@ window.SFLink = (() => {
       const pool = (S.cards || []).filter(c => targetDeck === 'All' || c.deck === targetDeck || c.course === targetDeck);
       const duePool = pool.filter(c => (c.due || 0) <= Date.now());
       reviewQueue = (duePool.length ? duePool : pool).map(c => c.id);
+      reviewSessionTotal = reviewQueue.length;
+      reviewAnsweredCount = 0;
       reviewActive = true;
       reviewFs = true;
       studyPregameDone = true;
@@ -186,6 +190,8 @@ window.SFLink = (() => {
     reviewActive = false;
     reviewFs = false;
     reviewQueue = [];
+    reviewSessionTotal = 0;
+    reviewAnsweredCount = 0;
     cardStartedTs = 0;
     focusCardId = null;
     cardOptOpen = false;
