@@ -154,7 +154,7 @@ const ACTIONS={
   setlang:t=>{S.uiLang=t.dataset.v;save();render()},
   closedrawer:()=>{drawerOpen=false;renderDrawer()},
   navgrp:t=>{openNavGrp=openNavGrp==t.dataset.g?'':t.dataset.g;renderDrawer()},
-  navgo:t=>setRoute(t.dataset.g,t.dataset.s),
+  navgo:t=>{if(t.dataset.g==='plan'&&t.dataset.s==='grades')window.gpaView='classic';setRoute(t.dataset.g,t.dataset.s)},
   navback:()=>{
     if(!routeHist.length)return;
     if(history.state&&history.state.sf&&history.state.n){history.back();return}
@@ -1183,6 +1183,7 @@ const ACTIONS={
   gldel:t=>{S.plan.goals=S.plan.goals.filter(x=>x.id!=t.dataset.id);save();if(window.SFBus)SFBus.emit('goal:updated',{});render()},
   cradd:()=>{const n=val('crName').trim();if(n){S.plan.courses.push({id:rid(),name:n,credits:+val('crCred')||3,target:+val('crTgt')||85,items:[]});save();if(window.SFBus)SFBus.emit('grade:updated',{});render()}},
   classgpa:t=>{
+    window.gpaView='transcript';
     window.gpaProgramDraft=t.dataset.prog||'';
     const ref=window.SFProgramReference&&SFProgramReference.programs.find(p=>p.name===window.gpaProgramDraft||p.code===window.gpaProgramDraft);
     if(ref)window.gpaProgramDraft=ref.code;

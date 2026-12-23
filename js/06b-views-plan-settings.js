@@ -6,10 +6,13 @@ function renderPlan(v){
   const programOpts=progRef?progRef.programs:[];
   const courses=(S.plan&&S.plan.courses)||[];
   if(sub==='grades'){
+    const showTranscript=window.gpaView==='transcript';
     let wSum=0,wCred=0;
     courses.forEach(c=>{const st=courseStats(c);if(st.curAvg!=null){const cr=+c.credits||3;wSum+=st.curAvg*cr;wCred+=cr}});
     const oldAvg=wCred>0?wSum/wCred:null;
     const oldApprox=oldAvg==null?'—':(oldAvg>=90?'4.0':oldAvg>=85?'3.9':oldAvg>=80?'3.7':oldAvg>=77?'3.3':oldAvg>=73?'3.0':oldAvg>=70?'2.7':oldAvg>=65?'2.3':oldAvg>=60?'2.0':'<2.0');
+    const homeGpa=(!showTranscript&&latest&&latest.gpa!=null)?Number(latest.gpa).toFixed(2):oldApprox;
+    const homeGpaLabel=(!showTranscript&&latest&&latest.gpa!=null)?'GPA (4.0)':'Est. GPA (4.0)';
     const selectedProgram=window.gpaProgramDraft||(latest&&latest.programCode)||(programOpts[0]&&programOpts[0].code)||'';
     const refProg=(progRef&&progRef.findProgram?progRef.findProgram(selectedProgram):null)||programOpts.find(p=>p.code===selectedProgram)||null;
     const categoryRows=refProg&&refProg.categories?Object.entries(refProg.categories):[];
@@ -46,10 +49,9 @@ function renderPlan(v){
       <div class="mgrid">
         <div class="mbox"><b>${courses.length}</b><span>Courses</span></div>
         <div class="mbox"><b>${oldAvg!=null?oldAvg.toFixed(1)+'%':'—'}</b><span>Weighted Average</span></div>
-        <div class="mbox"><b>${oldApprox}</b><span>Est. GPA (4.0)</span></div>
+        <div class="mbox"><b>${homeGpa}</b><span>${homeGpaLabel}</span></div>
       </div>
-      ${transcriptPanel}
-      ${trCards||'<div class="c m" style="margin-top:12px">No transcript GPA imported yet. Choose a program above, then import a transcript to add a new GPA.</div>'}
+      ${showTranscript?transcriptPanel+(trCards||'<div class="c m" style="margin-top:12px">No transcript GPA imported yet. Choose a program above, then import a transcript to add a new GPA.</div>'):`<div class="m" style="margin:8px 0 0">This is the grade tracker. Import a transcript from a program under Settings → Classes. That adds a GPA for that program and only suggests classes after you approve them.</div>`}
       <div class="grid-asym" style="margin-top:16px">
         <div>
           <h2>Class grade tracker</h2>
