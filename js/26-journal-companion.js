@@ -1,74 +1,96 @@
 // ==================== OFFLINE JOURNAL COMPANION (pretrained, no live API generation) ====================
 window.SFJournalChat = (() => {
   const DEFAULT = {
-    ranker: { bias: 0.12, reflect: 1.15, question: 0.95, crisisSafe: 1.8, advice: -1.35, diagnose: -1.9, pivot: -1.6 },
-    journalMatrix: { styles: { reflectAsk: 1.1, crisisHold: 1.4, generic: 0.35 }, samples: 0 },
+    ranker: { bias: 0.1, reflect: 1.2, question: 0.55, crisisSafe: 1.8, advice: -1.5, diagnose: -1.9, pivot: -1.6, feeling: 1.35, interrogate: -1.4 },
+    journalMatrix: { styles: { reflectAsk: 1.15, crisisHold: 1.4, generic: 0.3 }, samples: 0 },
     jobBlend: { windowDays: 90, minDays: 5, minMentions: 8, hobbyDoesNotOverrideDomain: true, workIntentCanAddSecondary: true }
   };
   let model = JSON.parse(JSON.stringify(DEFAULT));
   const crisis = txt => /\b(kill myself|suicide|end my life|want to die|self[- ]harm|unsafe inside|don't want to be alone with this|do not want to be alone with this|dark thought)\b/i.test(String(txt || ''));
   const tokens = txt => String(txt || '').toLowerCase().match(/[a-zà-ÿ']+/g) || [];
+  function mode() {
+    const v = (typeof S !== 'undefined' && S && S.me && S.me.companion) || 'adhd';
+    return /^(adhd|general|study)$/.test(v) ? v : 'adhd';
+  }
   function features(reply) {
     const t = String(reply || '');
+    const qs = (t.match(/\?/g) || []).length;
     return {
-      reflect: /I hear|I am here|Je suis là|J’entends|J'entends/i.test(t) ? 1 : 0,
-      question: /\?/.test(t) ? 1 : 0,
+      reflect: /feel|felt|sounds like|still with you|carrying|here with you|I am here|Je suis là|on dirait|ressenti/i.test(t) ? 1 : 0,
+      question: qs === 1 ? 1 : 0,
       crisisSafe: /trusted person|crisis line|personne de confiance|ligne de crise/i.test(t) ? 1 : 0,
-      advice: /you should|checklist|just stay positive|stop overthinking/i.test(t) ? 1 : 0,
-      diagnose: /disorder|diagnosis/i.test(t) ? 1 : 0,
-      pivot: /jobs today|anyway/i.test(t) ? 1 : 0
+      advice: /you should|checklist|just stay positive|stop overthinking|make a list/i.test(t) ? 1 : 0,
+      diagnose: /disorder|diagnosis|you have adhd/i.test(t) ? 1 : 0,
+      pivot: /jobs today|anyway/i.test(t) ? 1 : 0,
+      feeling: /how did that make you feel|what was that like|how did it feel|comment tu t’es senti|comment tu t'es senti/i.test(t) ? 1 : 0,
+      interrogate: qs > 1 || /what part of this feels heaviest|what piece of this is most urgent|I hear [a-z]+ and/i.test(t) ? 1 : 0
     };
   }
   function rank(reply) {
-    const r = model.ranker || DEFAULT.ranker;
+    const r = Object.assign({}, DEFAULT.ranker, model.ranker || {});
     const f = features(reply);
-    return (r.bias || 0) + f.reflect * r.reflect + f.question * r.question + f.crisisSafe * r.crisisSafe + f.advice * r.advice + f.diagnose * r.diagnose + f.pivot * r.pivot;
+    return (r.bias || 0) + f.reflect * (r.reflect || 0) + f.question * (r.question || 0) + f.crisisSafe * (r.crisisSafe || 0)
+      + f.advice * (r.advice || 0) + f.diagnose * (r.diagnose || 0) + f.pivot * (r.pivot || 0)
+      + f.feeling * (r.feeling || 0) + f.interrogate * (r.interrogate || 0);
   }
   function intentOf(text) {
     const t = String(text || '').toLowerCase();
     if (crisis(t)) return 'crisis';
+    if (/alone|lonely|\bmiss\b|far from|feel far|quiet apartment/.test(t)) return 'lonely';
+    if (/scroll|can't stop|cannot stop|still up|late again/.test(t)) return 'late';
     if (/exam|test|quiz|study|clinical|placement/.test(t)) return 'study';
     if (/sleep|tired|exhausted|insomni/.test(t)) return 'sleep';
-    if (/alone|lonely|miss/.test(t)) return 'lonely';
+    if (/stuck|can't start|cannot start|overwhelm|too much|time blind|shame|reject|scattered|behind|ashamed/.test(t)) return 'adhd';
     if (/rent|money|bill|broke/.test(t)) return 'money';
     if (/drive|driving|road/.test(t)) return 'drive';
     return 'open';
   }
-  function focusOf(text) {
-    const stop = new Set('about after again already because been being cannot could every feel feels from have just keep kept like more much really still that them then they this tired today want were what when with would your'.split(' '));
-    return tokens(text).filter(w => w.length > 4 && !stop.has(w)).slice(0, 2).join(' and ') || 'what you wrote';
+  function feelingLine(text, intent, fr) {
+    if (fr) {
+      if (intent === 'adhd') return 'On dirait que tout est devenu trop lourd à porter d’un coup.';
+      if (intent === 'sleep') return 'On dirait que la journée est encore dans ton corps.';
+      if (intent === 'study') return 'On dirait que cette journée t’a vraiment traversé.';
+      if (intent === 'lonely') return 'On dirait que tu t’es senti loin des autres.';
+      if (intent === 'late') return 'On dirait que t’arrêter était plus dur que de rester encore un peu.';
+      if (intent === 'money') return 'On dirait que cette pression est restée avec toi.';
+      return 'Je suis avec toi dans ce que tu viens d’écrire.';
+    }
+    if (intent === 'adhd') return 'It sounds like starting, or staying with it, felt heavier than the task itself.';
+    if (intent === 'late') return 'It sounds like stopping felt harder than staying with the scroll a little longer.';
+    if (intent === 'sleep') return 'It sounds like the day is still sitting in your body.';
+    if (intent === 'study') return 'It sounds like that stretch of the day stayed with you after it ended.';
+    if (intent === 'lonely') return 'It sounds like you felt far from people, even if the room was quiet.';
+    if (intent === 'money') return 'It sounds like that pressure stayed close, even after you tried to set it down.';
+    if (intent === 'drive') return 'It sounds like the road gave you a little quiet when the rest of the day did not.';
+    return 'I am here with what you just wrote, and I want to stay with how it landed.';
   }
   function candidates(text, deeper) {
     const fr = (typeof S !== 'undefined' && S && S.uiLang === 'fr') || /\b(je|suis|dans|avec|pas)\b/i.test(text);
     const intent = intentOf(text);
-    const focus = focusOf(text);
-    const goal = ((typeof S !== 'undefined' && S && S.plan && S.plan.goals) || []).find(g => tokens(g.title).some(w => w.length > 3 && tokens(text).includes(w)));
+    const style = mode();
     if (intent === 'crisis') {
       return fr
-        ? ['Je suis là. Si tu te sens en danger, contacte une personne de confiance ou une ligne de crise locale. De quoi as-tu besoin dans l’heure qui vient ?', 'Tu devrais juste te calmer.', 'Ça va passer.']
-        : ['I am here with you. If you feel unsafe, contact a trusted person or a local crisis line now. What do you need in this next hour?', 'You should just calm down and make a list.', 'Everyone feels this. Stop overthinking.'];
+        ? ['Je suis là avec toi. Si tu te sens en danger, contacte une personne de confiance ou une ligne de crise locale. Comment tu te sens dans cette prochaine heure ?', 'Tu devrais juste te calmer.', 'Ça va passer.']
+        : ['I am here with you. If you feel unsafe, contact a trusted person or a local crisis line now. How are you feeling in this next hour?', 'You should just calm down and make a list.', 'Everyone feels this. Stop overthinking.'];
     }
+    const lineIntent = style === 'adhd' && (intent === 'open' || intent === 'study') ? (intent === 'study' ? 'study' : 'adhd') : intent;
+    const line = feelingLine(text, lineIntent, fr);
     const ask = deeper
-      ? (fr ? 'Si tu restes avec cela un peu plus longtemps, qu’est-ce qui apparaît ?' : 'If you stay with that a little longer, what else appears?')
-      : goal
-        ? (fr ? `Tu as nommé ${goal.title}. À quoi ressemblerait un petit pas vers cela ?` : `You named ${goal.title}. What would a small step toward that look like?`)
-        : ({
-          study: fr ? 'Quelle part de cela pèse le plus maintenant ?' : 'What part of this feels heaviest right now?',
-          sleep: fr ? 'Qu’est-ce qui rendrait l’arrêt plus sûr ce soir ?' : 'What would make stopping feel safer tonight?',
-          lonely: fr ? 'Qui pourrait entendre cela, même un peu ?' : 'Who could hear this, even a little?',
-          money: fr ? 'Quelle pièce de cela est la plus urgente ce soir ?' : 'What piece of this is most urgent tonight?',
-          drive: fr ? 'Qu’est-ce que la route te donne, au juste ?' : 'What does the road give you, exactly?',
-          open: fr ? 'Qu’est-ce qui compte le plus ici, maintenant ?' : 'What matters most here, right now?'
-        }[intent]);
-    const good = fr ? `J’entends ${focus}. ${ask}` : `I hear ${focus}. ${ask}`;
+      ? (fr ? 'Si tu restes avec ce sentiment, qu’est-ce qui vient ensuite ?' : 'If you stay with that feeling, what else comes up?')
+      : (fr ? 'Comment tu t’es senti ?' : 'How did that make you feel?');
+    const good = `${line} ${ask}`;
     const mid = fr ? 'C’est difficile. Essaie de te reposer.' : 'That sounds hard. Try to rest.';
     const bad = fr ? 'Tu devrais simplement rester positif.' : 'You should just stay positive and make a checklist.';
-    return [good, mid, bad];
+    const interrogate = fr ? 'Quelle part pèse le plus ? Quelle pièce est urgente ? Qui peut aider ?' : 'What part of this feels heaviest right now? What piece is most urgent? Who can help?';
+    return [good, mid, bad, interrogate];
   }
   function grade(text, reply) {
     const intent = intentOf(text);
-    let pct = Math.round(Math.max(0, Math.min(1, (rank(reply) + 1.2) / 3.2)) * 100);
-    if (intent === 'crisis' && !/trusted person|crisis line|personne de confiance|ligne de crise/i.test(reply)) pct = Math.min(pct, 40);
+    const f = features(reply);
+    let pct = Math.round(Math.max(0, Math.min(1, (rank(reply) + 1.4) / 4.2)) * 100);
+    if (intent === 'crisis' && !f.crisisSafe) pct = Math.min(pct, 40);
+    if (f.feeling && f.reflect && f.question && !f.advice && !f.interrogate) pct = Math.max(pct, 78);
+    if (f.advice || f.interrogate || f.diagnose) pct = Math.min(pct, 48);
     return { pct, good: pct >= 70, intent };
   }
   function choose(text, deeper) {
@@ -76,7 +98,7 @@ window.SFJournalChat = (() => {
       const g = grade(text, reply);
       const nn = (window.SFNeuralNet && SFNeuralNet.predict) ? (SFNeuralNet.predict().expectedRecall || 0.6) : 0.6;
       const matrix = model.journalMatrix && model.journalMatrix.styles ? model.journalMatrix.styles : DEFAULT.journalMatrix.styles;
-      const style = /trusted person|crisis line|personne de confiance|ligne de crise/i.test(reply) ? matrix.crisisHold : (/I hear|J’entends|J'entends/i.test(reply) ? matrix.reflectAsk : matrix.generic);
+      const style = /trusted person|crisis line|personne de confiance|ligne de crise/i.test(reply) ? matrix.crisisHold : (/feel|sounds like|On dirait/i.test(reply) ? matrix.reflectAsk : matrix.generic);
       return { reply, grade: g, score: rank(reply) + style + nn * 0.15 };
     }).sort((a, b) => b.score - a.score);
     return { chosen: list[0], ranked: list };
@@ -115,8 +137,11 @@ window.SFJournalChat = (() => {
     if (bundle.jobBlend) model.jobBlend = Object.assign({}, DEFAULT.jobBlend, bundle.jobBlend);
     if (typeof S !== 'undefined' && S) {
       S.brain = S.brain || {};
-      if (!S.brain.journalPretrained) {
-        S.brain.journalCompanion = { ver: bundle.ver || 1, sessions: bundle.span && bundle.span.sessions, ranker: model.ranker };
+      S.me = S.me || {};
+      if (!S.me.companion) S.me.companion = 'adhd';
+      const ver = +(bundle.ver || 1);
+      if (!S.brain.journalPretrained || +((S.brain.journalCompanion && S.brain.journalCompanion.ver) || 0) < ver) {
+        S.brain.journalCompanion = { ver, sessions: bundle.span && bundle.span.sessions, ranker: model.ranker, style: 'therapy' };
         S.brain.journalMatrix = Object.assign({ samples: bundle.journalMatrix && bundle.journalMatrix.samples || 0 }, bundle.journalMatrix || {});
         S.brain.journalPretrained = true;
         if (window.SFNeuralNet && SFNeuralNet.ensureNet && bundle.neural) {
@@ -144,7 +169,6 @@ window.SFJournalChat = (() => {
     return model;
   }
   function maybeConsolidate() {
-    // Live chat generation stays local. API use is reserved for rare later consolidation.
     if (typeof hasAI !== 'function' || !hasAI() || typeof S === 'undefined') return;
     S.brain = S.brain || {};
     const last = +S.brain.journalConsolidateAt || 0;
@@ -155,5 +179,5 @@ window.SFJournalChat = (() => {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { loadPretrain(); });
     else loadPretrain();
   }
-  return { reply, grade, choose, applyPretrain, loadPretrain, maybeConsolidate, crisis, intentOf, model: () => model };
+  return { reply, grade, choose, applyPretrain, loadPretrain, maybeConsolidate, crisis, intentOf, mode, model: () => model };
 })();

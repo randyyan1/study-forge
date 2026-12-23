@@ -129,7 +129,8 @@ function normState(){
   S.plan.goals.forEach(g=>{g.temporality=g.temporality||'';g.cat=g.cat||'Academic';g.prog=+g.prog||0});
   S.plan.courses=Array.isArray(S.plan.courses)?S.plan.courses:[];
   S.plan.transcripts=Array.isArray(S.plan.transcripts)?S.plan.transcripts:[];
-  S.me=Object.assign({bg:''},S.me||{});
+  S.me=Object.assign({bg:'',companion:'adhd'},S.me||{});
+  if(!/^(adhd|general|study)$/.test(S.me.companion||''))S.me.companion='adhd';
   S.mind.wins=Array.isArray(S.mind.wins)?S.mind.wins:[];
   S.mind.badges=S.mind.badges||{};
   S.finance=Object.assign({cash:0,invested:0,monthlyBudget:1500,spent:0,savingsGoal:5000,savingsSaved:0,tx:[],cats:{},holdings:[],history:[],researchNote:'',recommendations:null,tab:'budget'},S.finance||{});

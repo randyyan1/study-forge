@@ -1,7 +1,6 @@
 // ==================== RENDER: READING (BOOK LOG + READER WITH APPLE PENCIL INK, BOOKMARKS & 2-PAGE SPREAD) ====================
 function renderReading(v){
   if(sub=='books'){
-    const B=bookStats();
     const cur=S.books.filter(b=>b.st!='done'),fin=S.books.filter(b=>b.st=='done').sort((a,b)=>(b.fin||'').localeCompare(a.fin||''));
     const card=b=>{
       const done=b.st=='done',pc=b.pages?Math.min(100,Math.round(b.page/b.pages*100)):0,mins=(b.log||[]).reduce((a,x)=>a+(x.m||0),0);
@@ -18,13 +17,17 @@ function renderReading(v){
             <button class="b sm" data-a="bdel" data-id="${b.id}">Remove</button>
           </div>`}
       </div>`};
-    v.innerHTML=`<div class="mgrid m4">
-        <div class="mbox"><b>${B.n}</b><span>Books finished</span></div>
-        <div class="mbox"><b>${B.pages.toLocaleString()}</b><span>Pages read</span></div>
-        <div class="mbox"><b>${B.min}</b><span>Minutes logged</span></div>
-        <div class="mbox"><b>${B.streak}</b><span>Day streak</span></div>
+    v.innerHTML=`<div class="pillbar" style="margin-bottom:12px">
+        <h2 style="margin:0">Book Log</h2>
+        <button type="button" class="b sm peek-bulb" data-a="bookstatsopen" title="Book stats" aria-label="Book stats">💡</button>
       </div>
-      <div class="trophy-case">
+      <div>
+        <div class="c"><h2>Add Book</h2>
+          <input id="bt" placeholder="Book title"><input id="ba" placeholder="Author"><input id="bp" type="number" inputmode="numeric" placeholder="Total pages">
+          <button class="b pri" data-a="badd">Add book</button></div>
+        ${cur.map(card).join('')||'<div class="c m">No book currently in progress.</div>'}
+      </div>
+      <div class="trophy-case" style="margin-top:14px">
         <div class="pillbar" style="margin-bottom:10px">
           <h2>Trophy Case</h2>
           <span class="badge ok">${fin.length} Finished</span>
@@ -39,19 +42,7 @@ function renderReading(v){
             <button class="b sm" data-a="bdel" data-id="${b.id}">✕</button>
           </div>
         </div>`).join('')}</div>`:'<div class="m">Finished books are displayed here as trophies when completed.</div>'}
-      </div>
-      <div class="grid-asym" style="margin-top:14px"><div>
-        <div class="c"><h2>Add Book</h2>
-          <input id="bt" placeholder="Book title"><input id="ba" placeholder="Author"><input id="bp" type="number" inputmode="numeric" placeholder="Total pages">
-          <button class="b pri" data-a="badd">Add book</button></div>
-        ${cur.map(card).join('')||'<div class="c m">No book currently in progress.</div>'}
-      </div><div>
-        <div class="c">
-          <div class="pillbar"><h2>${esc(tr('wins'))}</h2><span class="m">${S.mind.wins.length} logged</span></div>
-          ${S.mind.wins.slice(-3).reverse().map(w=>`<div class="row"><div class="row-body"><b>${esc(w.txt)}</b></div><span class="m">${esc(w.d)}</span></div>`).join('')||'<div class="sf-meta">No entries logged yet.</div>'}
-          <button class="b sm" style="margin-top:8px" data-a="navgo" data-g="journal" data-s="tracking">${esc(tr('viewWins'))}</button>
-        </div>
-      </div></div>`;
+      </div>`;
     return;
   }
 

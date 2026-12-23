@@ -341,8 +341,8 @@
       if((e.metaKey||e.ctrlKey)&&e.key==='Enter'){e.preventDefault();saveQC();return}
       return;
     }
-    if(previewDeckKey){
-      if(e.key==='Escape'){e.preventDefault();previewDeckKey='';renderModal();return}
+    if(previewDeckKey||cardCheckOpen||bookStatsPeek||echoPeekOpen){
+      if(e.key==='Escape'){e.preventDefault();previewDeckKey='';cardCheckOpen=false;cardCheckResult=null;bookStatsPeek=false;echoPeekOpen=false;renderModal();return}
       return;
     }
     if(interleaveModalOpen){

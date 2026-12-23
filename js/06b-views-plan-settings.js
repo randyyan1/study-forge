@@ -189,6 +189,13 @@ function renderSettings(v){
             <option value="dark"${themeMode=='dark'?' selected':''}>Dark Mode</option>
           </select>
         </label>
+        <label class="m"><b>Journal companion</b>
+          <select id="companionSel">
+            <option value="adhd"${((S.me&&S.me.companion)||'adhd')==='adhd'?' selected':''}>ADHD therapist</option>
+            <option value="general"${(S.me&&S.me.companion)==='general'?' selected':''}>General therapist</option>
+            <option value="study"${(S.me&&S.me.companion)==='study'?' selected':''}>Study companion</option>
+          </select>
+        </label>
         <div class="sf-actions" style="margin-top:6px">
           <button class="b sm${S.uiLang=='en'?' pri':''}" data-a="setlang" data-v="en">English (EN)</button>
           <button class="b sm${S.uiLang=='fr'?' pri':''}" data-a="setlang" data-v="fr">Français (FR)</button>
@@ -465,7 +472,16 @@ function renderSettings(v){
       const kindRows=Object.entries(mc.byKind||{}).sort((a,b)=>b[1]-a[1]);
       const modCount=(window.SFModules?SFModules.tabs.length+SFModules.models.length+SFModules.problems.length:0);
 
-      devBody=nnHtml+dmHtml+`<div class="grid-2">
+      const B=typeof bookStats==='function'?bookStats():{n:0,pages:0,min:0,streak:0};
+      devBody=nnHtml+dmHtml+`<div class="c sq-card" style="margin-bottom:12px">
+        <div class="pillbar" style="margin-bottom:8px"><h2>Book stats</h2></div>
+        <div class="mgrid m4">
+          <div class="mbox"><b>${B.n}</b><span>Books finished</span></div>
+          <div class="mbox"><b>${Number(B.pages||0).toLocaleString()}</b><span>Pages read</span></div>
+          <div class="mbox"><b>${B.min}</b><span>Minutes logged</span></div>
+          <div class="mbox"><b>${B.streak}</b><span>Day streak</span></div>
+        </div>
+      </div><div class="grid-2">
         <div class="c sq-card">
           <div class="pillbar" style="margin-bottom:8px"><h2>Review &amp; Timing</h2></div>
           <div class="mgrid m4">

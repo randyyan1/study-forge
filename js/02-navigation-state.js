@@ -109,6 +109,7 @@ let newUnitOpen=false, noteToCardsOpen=false, newCardOpen=false, revScopeChosen=
 let prefillProg='', prefillYear='', prefillCourse='', prefillUnit='', ntcTextDraft='', ntcNoteId='', revPracticeAll=false;
 let impCardMode='quick', impDestOpen=false, impOtherOpen=false;
 let selectedDeckKeys=[], previewDeckKey='', previewMode='review', interleaveModalOpen=false, interleaveScope='all', interleaveDeckKeys=[], reviewQueue=[], reviewSessionTotal=0, reviewAnsweredCount=0;
+let cardCheckOpen=false, cardCheckResult=null, bookStatsPeek=false, echoPeekOpen=false;
 let qmSelectedDeckKeys=[], qmActive=false, qmPool=[], qmIdx=0, interleaveTarget='review', lastSelPage=1, noteImgsCache={}, rBmOpen=false;
 let libDepositKey='', libViewingNoteId='', libViewingNotePages=[], libViewingNoteImgs=[];
 let qmTab='quiz', qz=null, mt=null, addMsg='', genBusy=false;
@@ -166,6 +167,43 @@ function renderModal(){
     </div></div>`;
     return;
   }
+  if(cardCheckOpen&&cardCheckResult){
+    const r=cardCheckResult;
+    mr.innerHTML=`<div class="overlay" data-a="cardcheckclose"><div class="modal sq-card clarify-modal peek-modal" onclick="event.stopPropagation()">
+      <div class="pillbar"><h2>Check answer</h2><button class="b sm" data-a="cardcheckclose">Close</button></div>
+      <div class="m">${esc(r.verdict||'')}</div>
+      ${r.mine?`<div class="sq-tile" style="margin-top:8px"><div class="m">Your answer</div>${esc(r.mine)}</div>`:`<div class="m" style="margin-top:8px">Type an answer, then check it.</div>`}
+      <div class="sq-tile" style="margin-top:8px"><div class="m">Saved answer</div>${esc(r.saved||'No saved answer on this card.')}</div>
+      ${r.note?`<div class="m" style="margin-top:8px">${esc(r.note)}</div>`:''}
+    </div></div>`;
+    return;
+  }
+  if(bookStatsPeek){
+    const B=typeof bookStats==='function'?bookStats():{n:0,pages:0,min:0,streak:0};
+    mr.innerHTML=`<div class="overlay" data-a="bookstatsclose"><div class="modal sq-card clarify-modal peek-modal" onclick="event.stopPropagation()">
+      <div class="pillbar"><h2>Book stats</h2><button class="b sm" data-a="bookstatsclose">Close</button></div>
+      <div class="mgrid m4">
+        <div class="mbox"><b>${B.n}</b><span>Books finished</span></div>
+        <div class="mbox"><b>${Number(B.pages||0).toLocaleString()}</b><span>Pages read</span></div>
+        <div class="mbox"><b>${B.min}</b><span>Minutes logged</span></div>
+        <div class="mbox"><b>${B.streak}</b><span>Day streak</span></div>
+      </div>
+    </div></div>`;
+    return;
+  }
+  if(echoPeekOpen){
+    const tStr=today();
+    const due=(S.mind&&S.mind.echoes||[]).filter(e=>!e.seen&&e.resurfaceDate<=tStr);
+    mr.innerHTML=`<div class="overlay" data-a="echoclose"><div class="modal sq-card clarify-modal peek-modal" onclick="event.stopPropagation()">
+      <div class="pillbar"><h2>Remember when…</h2><button class="b sm" data-a="echoclose">Close</button></div>
+      ${due.map(e=>`<div class="sq-tile" style="margin-top:8px">
+        <b>${esc(e.title||'Saved Moment')}</b> <span class="m">${esc(e.created||'')}</span>
+        <div class="echo-calligraphy" style="margin:6px 0">“${esc(e.txt)}”</div>
+        <button class="b sm pri" data-a="echoseen" data-id="${e.id}">Keep</button>
+      </div>`).join('')||'<div class="m">No memory is waiting right now.</div>'}
+    </div></div>`;
+    return;
+  }
   if(previewDeckKey){
     const isLib=previewMode==='library', isQm=previewMode==='qm';
     const src=isLib?libraryDecks():isQm?allTestModules():allDeckModules();
@@ -209,17 +247,17 @@ function renderModal(){
       }else{
         bodyHtml=itemList.length?itemList.map(c=>`<div class="sq-tile"><div style="font-weight:600;margin-bottom:4px">${esc(c.front)}</div><div class="m">${esc(c.back)}</div></div>`).join(''):'<div class="m">Empty</div>';
       }
-      mr.innerHTML=`<div class="overlay"><div class="modal modal-wide">
+      mr.innerHTML=`<div class="overlay" data-a="closepreview"><div class="modal sq-card clarify-modal peek-modal" onclick="event.stopPropagation()">
         <div class="pillbar">
           <div>
             <h2>${esc(d.title)}</h2>
             <div class="m">${esc(d.sub)} · ${countLine}</div>
           </div>
+          <button class="b sm" data-a="closepreview">${esc(tr('close'))}</button>
         </div>
         <div class="deck-preview-scroll">${bodyHtml}</div>
         <div class="modal-actions" style="justify-content:${isLib?'flex-end':'space-between'}">
           ${isLib?'':`<button class="b${isSel?' pri':''}" data-a="${isQm?'qmtogdeck':'revtogdeck'}" data-dk="${esc(d.key)}">${isSel?'✓ Selected':'Select'}</button>`}
-          <button class="b" data-a="closepreview">${esc(tr('close'))}</button>
         </div>
       </div></div>`;
       return;

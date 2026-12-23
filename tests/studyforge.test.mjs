@@ -548,8 +548,16 @@ test('job previews parse radius results and set apply urgency from current pay',
 test('check answer generates an answer and the top bar can ask clarifying questions', () => {
   const events = fs.readFileSync(path.join(root, 'js/08a-events.js'), 'utf8');
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(events, /function generateFlashcardAnswer/);
-  assert.match(events, /Generated answer:/);
+  assert.match(events, /cardCheckOpen=true/);
+  assert.doesNotMatch(events, /Generated answer:/);
+  const viewer = fs.readFileSync(path.join(root, 'js/06a-views-study-tracking.js'), 'utf8');
+  assert.doesNotMatch(viewer, /Generated ·/);
+  assert.doesNotMatch(viewer, /★ Important/);
+  assert.match(viewer, /data-a="revpreviewdeck"/);
+  const books = fs.readFileSync(path.join(root, 'js/05c-views-reader.js'), 'utf8');
+  assert.match(books, /bookstatsopen/);
+  assert.doesNotMatch(books, /tr\('wins'\)/);
+  assert.match(books, /Trophy Case/);
   assert.match(html, /data-a="clarifyopen"/);
   assert.match(html, /id="clarifyBtn"[^>]*hidden/);
   const briefing = fs.readFileSync(path.join(root, 'js/22-briefing.js'), 'utf8');
@@ -700,7 +708,7 @@ test('journal weekly and monthly analysis appear only when entries warrant them'
   assert.ok(weekly.help);
   assert.match(weekly.help, /nurse|sleep|Rest|writing|goal/i);
   assert.equal(ctx.journalCrisis('I want to die'), true);
-  assert.match(ctx.journalLocalReply('Clinical was heavy and I could not sleep.', false), /hear|Clinical|sleep/i);
+  assert.match(ctx.journalLocalReply('Clinical was heavy and I could not sleep.', false), /how did that make you feel/i);
 });
 
 test('offline journal companion grades replies and stays local', () => {
@@ -715,8 +723,10 @@ test('offline journal companion grades replies and stays local', () => {
   const graded = ctx.SFJournalChat.grade('Clinical left me tired.', 'You should just stay positive and make a checklist.');
   assert.ok(graded.pct < 70);
   const good = ctx.SFJournalChat.reply('Clinical left me tired and I could not sleep.', false);
-  assert.match(good, /I hear/i);
+  assert.match(good, /how did that make you feel/i);
+  assert.doesNotMatch(good, /I hear |heaviest|most urgent/i);
   assert.ok(ctx.SFJournalChat.grade('Clinical left me tired and I could not sleep.', good).pct >= 70);
+  assert.equal(ctx.SFJournalChat.mode(), 'adhd');
   assert.equal(pre.span.days, 3653);
   assert.ok(pre.journalMatrix.conjunction.betterAndGood > 1000);
   assert.ok(pre.ranker.advice < 0 && pre.ranker.reflect > 1);

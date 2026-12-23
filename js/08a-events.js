@@ -468,7 +468,7 @@ const ACTIONS={
   },
   echodemo:()=>{demoEcho={id:'demo',title:'Tough Clinical Day',created:addDays(today(),-32),txt:'Felt overwhelmed during clinicals today, worried I would never remember all the protocols.'};render()},
   echodemooff:()=>{demoEcho=null;render()},
-  echoseen:t=>{const e=S.mind.echoes.find(x=>x.id==t.dataset.id);if(e){e.seen=true;save();render()}},
+  echoseen:t=>{const e=S.mind.echoes.find(x=>x.id==t.dataset.id);if(e){e.seen=true;save();render();if(echoPeekOpen)renderModal()}},
   savephotodrive:()=>{S.mind.drivePhotoUrl=val('drivePhotoUrl').trim();save();toast('Drive folder link saved');render()},
   photodel:async t=>{const id=t.dataset.id;S.mind.photos=(S.mind.photos||[]).filter(p=>p.id!=id);await tdel('photo_'+id);save();render()},
   litopen:t=>{
@@ -777,12 +777,17 @@ const ACTIONS={
   toginterleave:()=>{interleaveMode=!interleaveMode;curCard=null;qz=null;mt=null;render()},
   revtogdeck:t=>{const k=t.dataset.dk;if(!k)return;if(selectedDeckKeys.includes(k))selectedDeckKeys=selectedDeckKeys.filter(x=>x!==k);else selectedDeckKeys.push(k);renderModal();render()},
   revcleardecks:()=>{selectedDeckKeys=[];render()},
-  revpreviewdeck:t=>{const k=t.dataset.dk;if(!k)return;window.lobbyDeckKey=window.lobbyDeckKey===k?'':k;render()},
+  revpreviewdeck:t=>{const k=t.dataset.dk;if(!k)return;previewMode='review';previewDeckKey=k;renderModal()},
   revpreviewcard:t=>{const c=(S.cards||[]).find(x=>String(x.id)===String(t.dataset.id));if(!c)return;focusCardId=c.id;curCard=c;reviewActive=true;reviewFs=false;cardShown=false;cardEditOpen=false;cardFb='';cardAns='';curConf='';whyNote='';cardStartedTs=Date.now();render()},
   libpreviewdeck:t=>{const k=t.dataset.dk;if(!k)return;previewMode='library';previewDeckKey=k;renderModal()},
   qmtogdeck:t=>{const k=t.dataset.dk;if(!k)return;if(qmSelectedDeckKeys.includes(k))qmSelectedDeckKeys=qmSelectedDeckKeys.filter(x=>x!==k);else qmSelectedDeckKeys.push(k);renderModal();render()},
   qmpreviewdeck:t=>{const k=t.dataset.dk;if(!k)return;previewMode='qm';previewDeckKey=k;renderModal()},
   closepreview:()=>{previewDeckKey='';renderModal()},
+  cardcheckclose:()=>{cardCheckOpen=false;cardCheckResult=null;renderModal()},
+  bookstatsopen:()=>{bookStatsPeek=true;renderModal()},
+  bookstatsclose:()=>{bookStatsPeek=false;renderModal()},
+  echoopen:()=>{echoPeekOpen=true;renderModal()},
+  echoclose:()=>{echoPeekOpen=false;renderModal()},
   openinterleave:()=>{interleaveTarget='review';interleaveModalOpen=true;renderModal()},
   openqminterleave:()=>{interleaveTarget='qm';interleaveModalOpen=true;renderModal()},
   closeinterleave:()=>{interleaveModalOpen=false;renderModal()},
@@ -1646,20 +1651,17 @@ async function runCardAI(kind){
     if(!curCard.aiMnemonic){curCard.aiMnemonic=cardFb;save()}
     render();return;
   }
-  // Check Answer grades the typed response and also generates a full answer from local material.
+  // Check Answer grades the typed response and shows the saved answer in a small overlay.
   const ansTxt=($('ans')?$('ans').value:cardAns||'').trim();
   cardAns=ansTxt;
   const graded=gradeWrittenFlashcardAnswer(curCard,ansTxt);
-  const generated=generateFlashcardAnswer(curCard);
   const clozeRef=graded.clozeBlanks>0;
   const inversions=graded.inversions, missedNums=graded.missedNums, nonNumMissing=graded.missing;
-  // Emit structured diagnostic tags & auto-queue minimal-pair contrast card on inversions or numeric misses
   if(window.SFBus){
     SFBus.emit('card:diagnostic',{cardId:curCard.id,course:curCard.course||curCard.deck||'General',unit:curCard.unit||'Unit 1',inversions,missedNums,missingCount:nonNumMissing.length,isCloze:!!clozeRef});
   }
   if((inversions.length||missedNums.length)&&window.SFNoteEngine&&SFNoteEngine.queueMinimalPairCard){
-    const mp=SFNoteEngine.queueMinimalPairCard(curCard,{inversions,missedNums});
-    if(mp)graded.message+='\nQueued 1 contrast card for this trap.';
+    SFNoteEngine.queueMinimalPairCard(curCard,{inversions,missedNums});
   }
   S.brain=S.brain||{};
   S.brain.answerGrades=S.brain.answerGrades||{n:0,sum:0};
@@ -1668,8 +1670,14 @@ async function runCardAI(kind){
   if(curCard&&curCard.genAngle&&window.SFNoteEngine&&SFNoteEngine.rateGeneratedCard)SFNoteEngine.rateGeneratedCard(curCard,graded.pct>=70?'good':'bad',1);
   if(window.SFNeuralNet&&SFNeuralNet.trainStep)SFNeuralNet.trainStep('study',Math.max(0.15,(graded.pct||0)/100),undefined,{source:'answer-grade',recallY:(graded.pct||0)/100});
   save();
-  cardFb='Generated answer: '+generated+'\n'+graded.message;
+  cardFb='';
+  const noteBits=[];
+  if(nonNumMissing.length)noteBits.push(`Still missing: ${nonNumMissing.slice(0,6).join(', ')}`);
+  if(missedNums.length)noteBits.push(`Numbers to check: ${missedNums.join(', ')}`);
+  cardCheckResult={verdict:graded.verdict,pct:graded.pct,mine:ansTxt,saved:curCard.back||'',note:noteBits.join(' · ')};
+  cardCheckOpen=true;
   render();
+  renderModal();
 }
 function generateFlashcardAnswer(card){
   const front=String(card&&card.front||'').replace(/\{\{c\d+::([^:}]+)(?:::[^}]+)?\}\}/gi,'$1').trim();
@@ -1784,7 +1792,7 @@ async function runSpeakCheck(mode){
 document.addEventListener('click',async e=>{
   if(e.target.classList&&e.target.classList.contains('overlay')){
     if(e.target.closest('#modalRoot')){
-      pendingGoal=null;pendingReflect=null;previewDeckKey='';interleaveModalOpen=false;
+      pendingGoal=null;pendingReflect=null;previewDeckKey='';interleaveModalOpen=false;cardCheckOpen=false;cardCheckResult=null;bookStatsPeek=false;echoPeekOpen=false;
       renderModal();
     }else if(e.target.parentElement===document.body)e.target.remove();
     return;
@@ -1794,7 +1802,7 @@ document.addEventListener('click',async e=>{
   if(t.dataset.closepv)previewDeckKey='';
   const fn=ACTIONS[a];
   if(fn)await fn(t,e);
-  if(previewDeckKey||interleaveModalOpen)renderModal();
+  if(previewDeckKey||interleaveModalOpen||cardCheckOpen||bookStatsPeek||echoPeekOpen)renderModal();
 });
 
 // Word Hunt fluid pointer swipe
@@ -1940,6 +1948,7 @@ document.addEventListener('change',async e=>{
     }
   }
   else if(id=='themeSel'){themeMode=e.target.value;try{localStorage.setItem('sf-theme',themeMode)}catch(x){}applyTheme()}
+  else if(id=='companionSel'){S.me=S.me||{};S.me.companion=/^(adhd|general|study)$/.test(e.target.value)?e.target.value:'adhd';save();toast('Journal companion updated')}
   else if(id=='fontSel'){appFont=e.target.value;try{localStorage.setItem('sf-font',appFont)}catch(x){}applyFont()}
   else if(id=='impFile'&&e.target.files.length){
     const files=Array.from(e.target.files);e.target.value='';

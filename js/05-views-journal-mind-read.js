@@ -172,19 +172,9 @@ function journalSparkPrompt(){
 }
 function journalLocalReply(latest,deeper){
   const fr=journalL('en','fr')==='fr'||/\b(je|tu|nous|vous|avec|dans|pour|pas|oui|suis)\b/i.test(latest);
-  if(journalCrisis(latest))return fr?'Je suis là. Si tu es en danger, contacte une personne de confiance ou une ligne de crise locale.':'I am here. If you are unsafe, contact a trusted person or a local crisis line.';
-  const words=journalTokens(latest).filter(w=>w.length>3&&!JOURNAL_STOP.has(w));
-  const themeWords=new Set(JOURNAL_THEMES.flatMap(th=>th.words));
-  const chosen=(words.filter(w=>themeWords.has(w)).length?words.filter(w=>themeWords.has(w)):words).slice(0,3);
-  const focus=chosen.join(', ')|| (fr?'ce que tu viens d’écrire':'what you just wrote');
-  const goal=journalGoalHit(latest)||((S.plan&&S.plan.goals)||[])[0];
-  const qs=fr
-    ?['Qu’est-ce qui, dans tout ça, compte le plus pour toi maintenant ?','Où le sens-tu dans ton corps, en ce moment ?','Qu’est-ce qui t’aiderait, même un peu, ce soir ?']
-    :['What in this matters most to you right now?','Where do you feel this in yourself right now?','What would help, even a little, tonight?'];
-  let q=qs[(chosen.length+(deeper?1:0))%qs.length];
-  if(goal&&journalGoalHit(latest))q=fr?`Tu as nommé ${goal.title}. À quoi ressemblerait un petit pas vers cela ?`:`You named ${goal.title}. What would a small step toward that look like?`;
-  else if(deeper)q=fr?'Si tu restes avec cela un peu plus longtemps, qu’est-ce qui apparaît ?':'If you stay with that a little longer, what else appears?';
-  return fr?`J’entends ${focus}. ${q}`:`I hear ${focus}. ${q}`;
+  if(journalCrisis(latest))return fr?'Je suis là avec toi. Si tu te sens en danger, contacte une personne de confiance ou une ligne de crise locale. Comment tu te sens dans cette prochaine heure ?':'I am here with you. If you feel unsafe, contact a trusted person or a local crisis line now. How are you feeling in this next hour?';
+  const q=deeper?(fr?'Si tu restes avec ce sentiment, qu’est-ce qui vient ensuite ?':'If you stay with that feeling, what else comes up?'):(fr?'Comment tu t’es senti ?':'How did that make you feel?');
+  return fr?`Je suis avec toi dans ce que tu viens d’écrire. ${q}`:`It sounds like this stayed with you after the moment passed. ${q}`;
 }
 function journalQuietStudy(){
   if(typeof S==='undefined'||!S)return;
@@ -268,18 +258,8 @@ function renderJournal(v){
     const photos=Array.isArray(S.mind.photos)?S.mind.photos:[];
     const driveUrl=(S.mind&&S.mind.drivePhotoUrl)||'';
     v.innerHTML=`
-      ${dueEchoes.length?`<div class="c">
-        <h2>Remember when…</h2>
-        ${dueEchoes.map(e=>`<div class="notice info sf-note-body">
-          <b>${esc(e.title||'Saved Moment')}</b> <span class="m">${esc(e.created)}</span>
-          <div class="echo-calligraphy">“${esc(e.txt)}”</div>
-          <div class="sf-actions">
-            <button class="b sm pri" data-a="echoseen" data-id="${e.id}">Keep</button>
-          </div>
-        </div>`).join('')}
-      </div>`:''}
         <div class="c sq-card">
-          <h2>Weekly &amp; Monthly Recaps</h2>
+          <div class="pillbar"><h2>Weekly &amp; Monthly Recaps</h2>${dueEchoes.length?`<button type="button" class="b sm peek-bulb" data-a="echoopen" title="Remember when" aria-label="Remember when">💡</button>`:''}</div>
           <div class="mgrid">
             <div class="mbox"><b>${rev7}</b><span>7d Reviews</span></div>
             <div class="mbox"><b>${foc7}m</b><span>7d Focus</span></div>
@@ -296,7 +276,6 @@ function renderJournal(v){
           </div>
           ${recapTxt?`<div class="sq-tile sf-pre sf-note-body" style="margin-top:10px">${esc(recapTxt)}</div>`:''}
         </div>
-      </div>
       <div class="c">
         <div class="pillbar">
           <h2>Remember when… · Photos &amp; Drive</h2>
@@ -326,6 +305,7 @@ function renderJournal(v){
     <div class="settings-tabs journal-tabs" role="tablist">
       <button class="b sm pri" data-a="jtab" data-v="paper">${journalL('Journal Entry','Entrée')}</button>
       <button class="b sm" data-a="jtab" data-v="chat">${resume?journalL('Resume live chat','Reprendre le chat'):journalL('Live Chat','Chat en direct')}</button>
+      ${(S.mind.echoes||[]).some(e=>!e.seen&&e.resurfaceDate<=today())?`<button type="button" class="b sm peek-bulb" data-a="echoopen" title="Remember when" aria-label="Remember when">💡</button>`:''}
     </div>
     ${journalAnalysisHTML('week')}
     ${journalAnalysisHTML('month')}
