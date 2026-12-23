@@ -1181,6 +1181,9 @@ const ACTIONS={
   glfilt:t=>{goalFilter=t.dataset.v;render()},
   gldel:t=>{S.plan.goals=S.plan.goals.filter(x=>x.id!=t.dataset.id);save();if(window.SFBus)SFBus.emit('goal:updated',{});render()},
   cradd:()=>{const n=val('crName').trim();if(n){S.plan.courses.push({id:rid(),name:n,credits:+val('crCred')||3,target:+val('crTgt')||85,items:[]});save();if(window.SFBus)SFBus.emit('grade:updated',{});render()}},
+  classgpa:t=>{window.gpaProgramDraft=t.dataset.prog||'';setRoute('plan','grades')},
+  gpaapproveclass:t=>{const tr=(S.plan.transcripts||[]).find(x=>x.id===t.dataset.ti),i=+t.dataset.ci,c=tr&&tr.suggestions&&tr.suggestions[i];if(!c)return;const program=(window.SFProgramReference&&SFProgramReference.findProgram(tr.programCode))||{};const courseName=c.name||c.code;S.studyUnits.push({id:rid(),program:program.name||tr.programName||'Program',year:'Year 1',course:courseName,unit:'Course overview'});tr.suggestions.splice(i,1);save();render()},
+  gpaskipclass:t=>{const tr=(S.plan.transcripts||[]).find(x=>x.id===t.dataset.ti);if(tr&&tr.suggestions){tr.suggestions.splice(+t.dataset.ci,1);save();render()}},
   crdel:t=>{S.plan.courses=S.plan.courses.filter(x=>x.id!=t.dataset.id);save();if(window.SFBus)SFBus.emit('grade:updated',{});render()},
   asadd:t=>{const c=S.plan.courses.find(x=>x.id==t.dataset.id);if(c){const n=val('an'+c.id).trim(),w=+val('aw'+c.id),sc=+val('as'+c.id);if(n&&w>0){c.items.push({name:n,weight:w,score:sc});save();if(window.SFBus)SFBus.emit('grade:updated',{course:c.name});render()}}},
   asdel:t=>{const c=S.plan.courses.find(x=>x.id==t.dataset.cid);if(c&&Array.isArray(c.items)){c.items.splice(+t.dataset.i,1);save();if(window.SFBus)SFBus.emit('grade:updated',{course:c.name});render()}},
@@ -1745,7 +1748,11 @@ document.addEventListener('mousemove',e=>{
 // Change event delegation
 document.addEventListener('change',async e=>{
   const id=e.target.id;
-  if(id=='afBroker'||id=='afMode'){
+  if(id==='gpaTranscriptFile'&&e.target.files&&e.target.files[0]){
+    const file=e.target.files[0];e.target.value='';
+    try{const tr=await SFProgramReference.readPdf(file);const selected=val('gpaProgramSel');if(selected){tr.programCode=selected;const p=SFProgramReference.findProgram(selected);if(p)tr.programName=p.name}tr.id=rid();tr.suggestions=tr.courses.filter(c=>!((S.studyUnits||[]).some(u=>(u.program||'').toLowerCase()===(tr.programName||'').toLowerCase()&&(u.course||'').toLowerCase()===(c.name||'').toLowerCase()))).map(c=>Object.assign({},c));S.plan.transcripts.push(tr);save();toast(`Transcript GPA calculated: ${tr.gpa==null?'no graded courses':tr.gpa.toFixed(2)+' / 4.0'}`);render()}catch(err){toast('Transcript import failed: '+(err.message||err))}
+  }
+  else if(id=='afBroker'||id=='afMode'){
     if(window.SFAutoFund){
       const af=SFAutoFund.ensureFundState();
       if(id=='afBroker')af.broker=e.target.value||'paper';

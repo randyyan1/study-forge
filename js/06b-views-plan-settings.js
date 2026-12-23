@@ -1,6 +1,24 @@
 // ==================== RENDER: PLAN (COURSES & WEIGHTED GPA) ====================
 function renderPlan(v){
+  const gpa=S.plan&&S.plan.transcripts||[];
+  const latest=gpa[gpa.length-1];
+  const progRef=window.SFProgramReference;
+  const programOpts=progRef?progRef.programs:[];
   const courses=(S.plan&&S.plan.courses)||[];
+  if(sub==='grades'){
+    v.innerHTML=`<div class="sf-wide-panel"><h2>Program GPA</h2>
+      <div class="c"><p class="m">Import a transcript to calculate its GPA. This keeps transcript GPA separate from your class and grade tracker.</p>
+        <label class="m">Program<select id="gpaProgramSel">${programOpts.map(p=>`<option value="${esc(p.code)}"${(latest?latest.programCode===p.code:(window.gpaProgramDraft===p.name||window.gpaProgramDraft===p.code))?' selected':''}>${esc(p.code+' · '+p.name)}</option>`).join('')}</select></label>
+        <label class="b pri sm" style="display:inline-flex;align-items:center;gap:8px">Import transcript PDF<input type="file" id="gpaTranscriptFile" accept="application/pdf" style="max-width:220px"></label>
+      </div>
+      ${gpa.slice().reverse().map((tr,idx)=>`<section class="c" style="margin-top:12px"><div class="pillbar"><h3>${esc(tr.programName||'Program GPA')}</h3><span class="badge info">${tr.gpa==null?'No GPA':'Transcript GPA '+tr.gpa.toFixed(2)}</span></div>
+        <div class="m">${esc(tr.sourceName||'Transcript')} · ${tr.gradedCredits||0} graded credits · ${tr.courses.length} course rows · ${esc(tr.gpaSource||'Transcript reported GPA')} · Imported ${new Date(tr.importedAt||Date.now()).toLocaleDateString()}</div>
+        <div class="gpa-course-list">${tr.courses.map(c=>`<div class="row"><div class="row-body"><b>${esc(c.code)} · ${esc(c.name)}</b><div class="m">${esc(c.categoryLabel||c.category||'')} · ${c.credits} credits${c.referenceMatch?' · program catalog':''}</div></div><span class="badge">${esc(c.grade||'In progress')}</span></div>`).join('')}</div>
+        ${(tr.suggestions||[]).length?`<h3 style="margin-top:12px">Class suggestions (${tr.suggestions.length})</h3><p class="m">Approve a suggestion to add it to Programs &amp; Classes.</p>${tr.suggestions.map((c,i)=>`<div class="row"><div class="row-body"><b>${esc(c.code)} · ${esc(c.name)}</b><div class="m">${esc(c.categoryLabel||c.category)} · ${c.credits} credits</div></div><button class="b sm pri" data-a="gpaapproveclass" data-ti="${esc(tr.id)}" data-ci="${i}">Approve class</button><button class="b sm" data-a="gpaskipclass" data-ti="${esc(tr.id)}" data-ci="${i}">Skip</button></div>`).join('')}`:''}
+      </section>`).join('')||'<div class="c m" style="margin-top:12px">No transcript GPA imported yet.</div>'}
+      <h3 style="margin-top:18px">Class grade tracker</h3><div class="m">Track assessments for classes already in Programs &amp; Classes.</div>${courses.map(c=>`<div class="c" style="margin-top:8px"><div class="pillbar"><b>${esc(c.name)}</b><span>${(c.items||[]).length} assessments</span></div><div class="grid-3"><input id="an${c.id}" placeholder="Assessment"><input id="aw${c.id}" type="number" min="1" max="100" placeholder="Weight %"><input id="as${c.id}" type="number" min="0" max="120" placeholder="Score %"></div><button class="b pri sm" data-a="asadd" data-id="${c.id}">+ Add Grade</button></div>`).join('')||'<div class="m" style="margin-top:8px">No tracked classes yet. Add them in Settings → Classes.</div>'}
+    </div>`;return;
+  }
   let weightedSum=0, totalCredits=0;
   courses.forEach(c=>{
     const st=courseStats(c);
@@ -162,6 +180,7 @@ function renderSettings(v){
       return `<div style="margin-bottom:10px"><div class="cls-row">
         <input id="${pid}" value="${esc(P)}">
         <button class="b sm" data-a="hierrename" data-lvl="program" data-p="${esc(P)}" data-in="${pid}">Rename</button>
+        <button class="b sm pri" data-a="classgpa" data-prog="${esc(P)}">GPA / Transcript</button>
       </div>${clsRows}</div>`;
     }).join('');
     body=`<div class="grid-2">

@@ -1058,3 +1058,4 @@ mark.sf-hl{background:rgba(250,204,21,.42);color:inherit;padding:1px 3px;border-
 @keyframes sfViewIn{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}
 #v.sf-view-in{animation:sfViewIn var(--dur) var(--ease)}
 @media(prefers-reduced-motion:reduce){#v.sf-view-in{animation:none}*{transition-duration:.01ms!important}}
+.gpa-course-list{max-height:420px;overflow:auto;margin-top:8px}

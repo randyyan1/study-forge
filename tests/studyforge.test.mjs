@@ -402,6 +402,27 @@ test('SFNoteEngine produces natural flashcard questions without robotic prefixes
   assert.ok(res.cards.every(c => !/^If NOT \(|^Connection:|^\[Visual\]/.test(c.front)), 'Prompts should read naturally without robotic prefixes');
 });
 
+test('program transcript parser preserves transcript GPA and excludes ungraded or pass courses', () => {
+  const ctx = makeBrowserCtx();
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/24-program-reference.js'), 'utf8'), ctx);
+  const parsed = ctx.SFProgramReference.parseTranscriptText([
+    'Automne 2023',
+    'Prog. : 81780 - Baccalaureat en sciences infirmieres',
+    '28418 SAN Alliance therapeutique 42.0 3.0 C+',
+    '28445 SAN Evaluation holistique du client 42.0 3.0 CR',
+    '28904 SAN Laboratoire de soins infirmiers 56.0 3.5',
+    'Moyenne ponderee cumulative : 3.270'
+  ].join('\n'), 'sample.pdf');
+  assert.equal(parsed.programCode, '81780');
+  assert.equal(parsed.gpa, 3.27);
+  assert.equal(parsed.gpaSource, 'transcript cumulative');
+  assert.equal(parsed.courses.length, 3);
+  assert.equal(parsed.gradedCredits, 3);
+  assert.equal(parsed.courses[1].grade, 'CR');
+  assert.equal(parsed.courses[2].grade, '');
+  assert.equal(parsed.courses[0].referenceMatch, true);
+});
+
 test('SFResearch query expansion, contradiction detection, and closed-loop JSONL export', () => {
   const bhSrc = fs.readFileSync(path.join(root, 'js/21-behavior-telemetry.js'), 'utf8');
   const resSrc = fs.readFileSync(path.join(root, 'js/11-research-engine.js'), 'utf8');

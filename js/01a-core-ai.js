@@ -127,6 +127,7 @@ function normState(){
   S.plan.goals=Array.isArray(S.plan.goals)?S.plan.goals:[];
   S.plan.goals.forEach(g=>{g.temporality=g.temporality||'';g.cat=g.cat||'Academic';g.prog=+g.prog||0});
   S.plan.courses=Array.isArray(S.plan.courses)?S.plan.courses:[];
+  S.plan.transcripts=Array.isArray(S.plan.transcripts)?S.plan.transcripts:[];
   S.me=Object.assign({bg:''},S.me||{});
   S.mind.wins=Array.isArray(S.mind.wins)?S.mind.wins:[];
   S.mind.badges=S.mind.badges||{};
