@@ -1211,11 +1211,11 @@ const ACTIONS={
   gldel:t=>{S.plan.goals=S.plan.goals.filter(x=>x.id!=t.dataset.id);save();if(window.SFBus)SFBus.emit('goal:updated',{});render()},
   cradd:()=>{const n=val('crName').trim();if(n){S.plan.courses.push({id:rid(),name:n,credits:+val('crCred')||3,target:+val('crTgt')||85,items:[]});save();if(window.SFBus)SFBus.emit('grade:updated',{});render()}},
   classgpa:t=>{
-    window.gpaView='transcript';
     window.gpaProgramDraft=t.dataset.prog||'';
     const ref=window.SFProgramReference&&SFProgramReference.programs.find(p=>p.name===window.gpaProgramDraft||p.code===window.gpaProgramDraft);
     if(ref)window.gpaProgramDraft=ref.code;
-    setRoute('plan','grades');
+    settingsTab='import';
+    setRoute('settings','');
   },
   gpaapproveclass:t=>{
     const tr=(S.plan.transcripts||[]).find(x=>x.id===t.dataset.ti),i=+t.dataset.ci,c=tr&&tr.suggestions&&tr.suggestions[i];
@@ -1301,10 +1301,12 @@ const ACTIONS={
   clarifyopen:()=>{
     const qs=(window.SFBrain&&SFBrain.clarifyQuestions)?SFBrain.clarifyQuestions():[];
     const root=$('modalRoot');
-    if(!root)return;
+    if(!root||!qs.length)return;
+    S.clarify=S.clarify||{};
+    S.clarify.lastAskedAt=Date.now();
+    save();
     root.innerHTML=`<div class="overlay" data-a="clarifyclose"><div class="modal sq-card clarify-modal" onclick="event.stopPropagation()">
       <div class="pillbar"><h2>Clarify</h2><button class="b sm" data-a="clarifyclose">Close</button></div>
-      <div class="m">The decision matrix asks only what it still needs.</div>
       ${qs.map((q,i)=>`<label class="m"><b>${esc(q.q)}</b><input id="cl_${esc(q.id)}" value="${esc(q.value||'')}" placeholder="${esc(q.hint||'')}"></label>`).join('')||'<div class="m">Nothing else is needed right now.</div>'}
       ${qs.length?`<button class="b pri" data-a="clarifysave">Save answers</button>`:''}
     </div></div>`;
@@ -1325,7 +1327,8 @@ const ACTIONS={
     const root=$('modalRoot');if(root)root.innerHTML='';
     if(window.SFJobs&&SFJobs.seekDailyJobs)SFJobs.seekDailyJobs(true);
     if(window.SFNeuralNet&&SFNeuralNet.trainStep)SFNeuralNet.trainStep('plan',0.8,undefined,{source:'clarify'});
-    toast('Saved. The matrix will use these answers.');
+    S.clarify.lastAskedAt=Date.now();
+    toast('Saved');
     render();
   },
   dljsonl:()=>{

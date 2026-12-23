@@ -57,8 +57,8 @@ function setRoute(g,s,isBack){
   if(g=='tracking'&&s=='finance'){g='finance';s='budget'}
   else if(g=='tracking'){journalTrackTab=s||'goals';g='journal';s='tracking'}
   if(g=='plan'&&s=='matrix'){s='cal'}
-  if(g=='study'&&s=='add'){s='import'}
-  if(g=='settings'&&settingsTab==='import'){settingsTab='app';g='study';s='import'}
+  if(g=='study'&&(s=='add'||s=='import')){g='settings';s='';settingsTab='import'}
+  if(g=='settings'&&settingsTab==='import'){s=''}
   if(g=='study'&&s=='lib'){s='library'}
   if(!isBack&&(prevSnap.sec!==g||prevSnap.sub!==(s||'')||(g==='settings'&&prevSnap.settingsTab!==settingsTab))){
     pushRouteHist(prevSnap);
@@ -358,12 +358,13 @@ function hierarchyBarHTML(kind,rows){
   const years=uniq(list.filter(d=>fProg==='All'||d.program===fProg).map(d=>d.year));
   const courses=uniq(list.filter(d=>(fProg==='All'||d.program===fProg)&&(fYear==='All'||d.year===fYear)).map(d=>d.course));
   const units=uniq(list.filter(d=>(fProg==='All'||d.program===fProg)&&(fYear==='All'||d.year===fYear)&&(fCourse==='All'||d.course===fCourse)).map(d=>d.unit));
-  const sel=(name,label,opts,cur)=>`<select ${attr}="${name}" aria-label="${label}"><option value="All"${cur==='All'?' selected':''}>${label}: All</option>${opts.map(x=>`<option value="${esc(x)}"${cur===x?' selected':''}>${esc(x)}</option>`).join('')}</select>`;
+  const picked=v=>v&&v!=='All';
+  const sel=(name,label,opts,cur)=>`<select ${attr}="${name}" aria-label="${label}"><option value="All"${!picked(cur)?' selected':''}>${label}: All</option>${opts.map(x=>`<option value="${esc(x)}"${cur===x?' selected':''}>${esc(x)}</option>`).join('')}</select>`;
   return `<div class="study-flat-bar" aria-label="Select study hierarchy">
     ${sel('prog','Program',progs,fProg)}
-    ${fProg!=='All'?sel('year','Year',years,fYear):''}
-    ${fProg!=='All'&&fYear!=='All'?sel('course','Class',courses,fCourse):''}
-    ${fProg!=='All'&&fYear!=='All'&&fCourse!=='All'?sel('unit','Unit',units,fUnit):''}
+    ${picked(fProg)?sel('year','Year',years,fYear):''}
+    ${picked(fProg)&&picked(fYear)?sel('course','Class',courses,fCourse):''}
+    ${picked(fProg)&&picked(fYear)&&picked(fCourse)?sel('unit','Unit / Module',units,fUnit):''}
   </div>`;
 }
 function allDeckModules(){

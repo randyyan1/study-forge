@@ -34,7 +34,10 @@
   });
   const fetchText=async url=>{
     const local=/^(localhost|127\.0\.0\.1)$/i.test(location.hostname)?[location.origin+'/job-proxy?url='+encodeURIComponent(url)]:[];
-    const tries=[url,...local,'https://api.allorigins.win/raw?url='+encodeURIComponent(url),'https://api.allorigins.win/get?url='+encodeURIComponent(url),'https://corsproxy.org/?'+encodeURIComponent(url)];
+    const script=(typeof localStorage!=='undefined'&&localStorage.getItem('sf-surl'))||'';
+    const token=(typeof localStorage!=='undefined'&&localStorage.getItem('sf-stok'))||'';
+    const relay=script&&/^https:\/\/script\.google\.com\//.test(script)?[script+(script.includes('?')?'&':'?')+'mode=jobproxy&t='+encodeURIComponent(token)+'&url='+encodeURIComponent(url)]:[];
+    const tries=[url,...local,...relay,'https://api.allorigins.win/raw?url='+encodeURIComponent(url),'https://api.allorigins.win/get?url='+encodeURIComponent(url),'https://corsproxy.org/?'+encodeURIComponent(url)];
     for(const href of tries){
       try{
         const r=await fetch(href,{credentials:'omit'});
@@ -43,6 +46,7 @@
         if(t&&t.trim().startsWith('{')&&/"contents"\s*:/.test(t.slice(0,80))){
           try{const wrapped=JSON.parse(t); if(wrapped&&wrapped.contents)t=String(wrapped.contents)}catch(_){}
         }
+        if(t&&/^\s*\{/.test(t)&&/"err"\s*:/.test(t.slice(0,120)))continue;
         if(t&&t.length>80&&!/error code:|Internal Server Error|Request Timeout|keyless_legacy|Oops/i.test(t.slice(0,180)))return t;
       }catch(_){}
     }
@@ -83,7 +87,7 @@
     const bg=String((S.me&&S.me.bg)||'').trim().split(/\s+/).slice(0,4).join(' ');
     if(bg)return bg;
     const book=String(((S.books||[])[0]||{}).title||((S.lib||[])[0]||{}).course||'').trim().split(/\s+/).slice(0,3).join(' ');
-    return book||'jobs';
+    return book||'';
   };
   const currentPayHour=()=>{
     const p=data().preferences;
@@ -94,7 +98,7 @@
   };
   const jobFitsProfile=job=>{
     const text=profileText().toLowerCase();
-    if(text.replace(/\s+/g,'').length<8)return true;
+    if(text.replace(/\s+/g,'').length<8)return false;
     const hay=String((job&&job.title)||'')+' '+String((job&&job.org)||'');
     const sig=resumeSignals(text);
     if(sig.nursing&&/nurs|infirm|clinical|patient|hospital|care/i.test(hay))return true;
@@ -107,20 +111,28 @@
     const list=(items||[]).filter(j=>j&&j.title);
     const paid=list.filter(j=>{const p=hourlyPay(j);return p!=null&&p>PAY_FLOOR});
     const fit=paid.filter(jobFitsProfile);
-    if(fit.length)return fit;
-    if(paid.length)return paid;
-    const best=list.slice().sort((a,c)=>(hourlyPay(c)||0)-(hourlyPay(a)||0))[0];
-    return best?[best]:[];
+    return fit;
   };
   const urgencyForJob=job=>{
     const pay=hourlyPay(job);
     const cur=currentPayHour();
-    const jobless=!String(data().preferences.currentJob||'').trim();
-    if(jobless||!cur)return {level:'high',label:'Apply now',why:'No current pay is on file, so a fitting opening should be acted on quickly.'};
-    if(pay&&pay>=cur*1.12)return {level:'high',label:'Apply now',why:`Listed pay is above your current about $${cur}/hour.`};
-    if(pay&&pay>=cur*0.95)return {level:'medium',label:'Apply this week',why:`Pay is close to your current about $${cur}/hour.`};
-    if(pay&&pay<cur)return {level:'low',label:'Review soon',why:`Pay is below your current about $${cur}/hour, but the role still fits your area.`};
-    return {level:'medium',label:'Apply this week',why:'Pay is not listed. Fit and distance still make this worth a look.'};
+    const fit=jobFitsProfile(job);
+    const high=fit&&pay&&pay>=Math.max(30,cur?cur*1.12:30);
+    if(high)return {level:'high',label:'Apply now',why:''};
+    return {level:'low',label:'',why:''};
+  };
+  const postingLooksReal=html=>{
+    const t=String(html||'');
+    return t.length>400&&/jobposting|job posting|job-posting/i.test(t)&&!/page not found|no longer available|404/i.test(t.slice(0,600));
+  };
+  const verifyPostings=async items=>{
+    const out=[];
+    for(const job of (items||[]).slice(0,8)){
+      if(!safe(job.url))continue;
+      const html=await fetchText(job.url);
+      if(postingLooksReal(html))out.push(Object.assign({},job,{verified:true}));
+    }
+    return out;
   };
   const safe=u=>/^https:\/\//i.test(u||'')?u:'';
   const link=(u,label)=>`<a class="b sm" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`;
@@ -216,7 +228,7 @@
     const b=data();
     const day=todayKey();
     if(!b.daily||b.daily.d!==day)return [];
-    const items=keepStrongJobs(b.daily.items||[]).slice().sort((a,c)=>scoreOpportunity(c)-scoreOpportunity(a));
+    const items=keepStrongJobs((b.daily.items||[]).filter(j=>j&&j.verified)).slice().sort((a,c)=>scoreOpportunity(c)-scoreOpportunity(a));
     return items;
   };
   const detectArea=async()=>{
@@ -299,12 +311,14 @@
     const stale=(b.daily&&b.daily.items||[]).some(j=>/remotive\.com/i.test(j&&j.url||''));
     const cachedStrong=keepStrongJobs(b.daily&&b.daily.items||[]);
     const unscoped=b.daily&&b.daily.v!==2;
-    if(!force&&!stale&&!unscoped&&b.daily&&b.daily.d===day&&cachedStrong.length>=1&&cachedStrong.length===(b.daily.items||[]).length)return;
+    const verifiedCached=keepStrongJobs((b.daily&&b.daily.items||[]).filter(j=>j&&j.verified));
+    if(!force&&!stale&&!unscoped&&b.daily&&b.daily.d===day&&verifiedCached.length>=1)return;
     seekBusy=true;
     try{
       const area=await detectArea();
       const query=deriveJobQuery();
       let found=[];
+      if(!query){b.daily={d:day,items:[],at:Date.now(),place:area.place,query,v:2,radiusKm:b.radiusKm};save();seekBusy=false;if(typeof renderBg==='function')renderBg();return}
       let searchedKm=b.radiusKm;
       const city=await lookupCity(area.place);
       if(city&&city.city_id){
@@ -333,7 +347,8 @@
         found=a.filter(x=>x&&x.title&&/^https:\/\//i.test(x.url||''));
       }
       let items=rankFound(found);
-      if(!items.length&&b.daily&&b.daily.items&&b.daily.items.length&&!b.daily.items.some(j=>/remotive\.com/i.test(j&&j.url||'')))items=keepStrongJobs(b.daily.items);
+      if(items.length)items=await verifyPostings(items);
+      if(!items.length&&b.daily&&(b.daily.items||[]).some(j=>j&&j.verified))items=keepStrongJobs((b.daily.items||[]).filter(j=>j&&j.verified));
       b.daily={d:day,items,at:Date.now(),place:area.place,query,v:2,radiusKm:searchedKm};
       if(window.SFNeuralNet&&SFNeuralNet.trainStep)SFNeuralNet.trainStep('plan',items.length?0.9:0.35,undefined,{source:'job-seek',recallY:items.length?0.8:0.25});
       save();
@@ -341,28 +356,27 @@
     }catch(_){}
     seekBusy=false;
   };
-  window.SFJobs={resumeSignals,localOpportunities,scoreOpportunity,profileText,collectJobContext,hourlyPay,PAY_FLOOR,parseJobSearchHtml,kmBetween,urgencyForJob,deriveJobQuery,currentPayHour,keepStrongJobs,seekDailyJobs};
+  window.SFJobs={resumeSignals,localOpportunities,scoreOpportunity,profileText,collectJobContext,hourlyPay,PAY_FLOOR,parseJobSearchHtml,kmBetween,urgencyForJob,deriveJobQuery,currentPayHour,keepStrongJobs,postingLooksReal,seekDailyJobs};
   window.briefingHomeHTML=()=>{
     const b=data(),jobs=dailyJobs(),min=!!b.minimized;
-    if((!b.daily||b.daily.d!==todayKey()||!(b.daily.items||[]).length)&&!seekBusy)setTimeout(()=>seekDailyJobs(false),30);
+    if((!b.daily||b.daily.d!==todayKey()||!jobs.length)&&!seekBusy)setTimeout(()=>seekDailyJobs(false),30);
     const area=b.place||'Finding your area…';
     if(min){
       const top=jobs[0];
       return `<section class="c sq-card home-briefing job-min">
-        <div class="pillbar"><h2>Jobs</h2><button class="b sm" data-a="briefmin">Show</button></div>
-        <div class="m">${esc(area)} · ${(b.daily&&b.daily.radiusKm)||b.radiusKm} km${top?` · ${esc(top.title)} · ${esc(top.urgencyLabel||'Apply')}`:seekBusy?' · Looking…':''}</div>
+        <div class="pillbar"><h2>Briefing</h2><button class="b sm" data-a="briefmin">Show</button></div>
+        <div class="m">${top?esc(top.title):seekBusy?'Looking…':''}</div>
       </section>`;
     }
     return `<section class="c sq-card home-briefing">
-      <div class="pillbar"><h2>Jobs near you</h2><div class="sf-actions-tight"><span class="badge info">${esc(area)}</span><button class="b sm" data-a="briefloc">Use my area</button><button class="b sm" data-a="briefmin">Minimize</button></div></div>
-      <div class="m">${(b.daily&&b.daily.radiusKm)||b.radiusKm} km radius. No account needed. Ranked for your background, current job, and pay.</div>
+      <div class="pillbar"><h2>Briefing</h2><button class="b sm" data-a="briefmin">Minimize</button></div>
       <div class="home-briefing-block">
         ${jobs.length?jobs.slice(0,4).map(j=>{
-          const urg=j.urgencyLabel||urgencyForJob(j).label;
-          const pay=j.payHour?`$${Number(j.payHour).toFixed(2).replace(/\.00$/,'')}/hour`:(j.pay||'Pay not listed');
+          const urg=urgencyForJob(j);
+          const pay=j.payHour?`$${Number(j.payHour).toFixed(2).replace(/\.00$/,'')}/hour`:(j.pay||'');
           const dist=j.distanceKm!=null?` · ${j.distanceKm} km`:'';
-          return `<div class="job-card job-${esc(j.urgency||'medium')}"><div class="pillbar"><b>${esc(j.title)}</b><span class="badge ${j.urgency==='high'?'warn':'info'}">${esc(urg)}</span></div><div class="m">${esc(j.org)} · ${esc(j.location)}${dist} · ${esc(pay)}</div><div class="m job-why">${esc(j.reason||'')}</div>${safe(j.url)?link(j.url,'Open posting'):''}</div>`;
-        }).join(''):`<div class="m" style="margin-top:8px">${seekBusy?'Looking for openings in your radius…':'No posting loaded yet. Tap Use my area to search again.'}</div>`}
+          return `<div class="job-card"><div class="pillbar"><b class="${urg.level==='high'?'job-apply':''}">${esc(j.title)}</b>${urg.level==='high'?'<span class="job-apply">Apply now</span>':''}</div><div class="m">${esc(j.org)} · ${esc(j.location)}${dist}${pay?' · '+esc(pay):''}</div>${safe(j.url)?link(j.url,'Open posting'):''}</div>`;
+        }).join(''):`<div class="m" style="margin-top:8px">${seekBusy?'Looking…':''}</div>`}
       </div>
     </section>`;
   };
@@ -373,34 +387,31 @@
       v.innerHTML=(typeof hubTabsHTML==='function'?hubTabsHTML():'')+window.briefingHomeHTML();
       return;
     }
-    v.innerHTML=(typeof hubTabsHTML==='function'?hubTabsHTML():'')+`<div class="pillbar" style="margin-bottom:8px"><button class="b sm" data-a="navgo" data-g="plan" data-s="cal">← Home</button><h2 style="margin:0">Opportunities</h2></div>`+window.briefingHomeHTML();
+    v.innerHTML=(typeof hubTabsHTML==='function'?hubTabsHTML():'')+window.briefingHomeHTML();
   };
 
   const oauthCfg=()=>{try{return JSON.parse(localStorage.getItem('sf-oauth')||'{}')}catch(_){return {}}};
   const redirectUri=()=>new URL('oauth-callback.html',location.href).href;
   window.jobSettingsHTML=()=>{
     const b=data(),p=b.preferences;
-    return `<h2>Jobs</h2>
-    <div class="c job-settings">
-      <div class="pillbar"><b>Your area</b><button class="b sm" data-a="briefloc">Detect area</button></div>
+    return `<div class="c job-settings">
+      <div class="pillbar"><h2>Area</h2><button class="b sm" data-a="briefloc">Detect area</button></div>
       <div class="grid-2 sf-gap-8">
         <label class="m">Area<input id="bp" value="${esc(b.place)}" placeholder="City, province"></label>
         <label class="m">Radius (km)<input id="brad" type="number" min="10" max="120" value="${esc(b.radiusKm)}"></label>
-        <label class="m">Current job<input id="bjob" value="${esc(p.currentJob)}" placeholder="Optional"></label>
-        <label class="m">Current pay ($/hour)<input id="bpay" value="${esc(p.currentPay)}" placeholder="Optional"></label>
+        <label class="m">Current job<input id="bjob" value="${esc(p.currentJob)}"></label>
+        <label class="m">Current pay ($/hour)<input id="bpay" value="${esc(p.currentPay)}"></label>
       </div>
-      <label class="m">Role hint<input id="bq" value="${esc(b.query)}" placeholder="Leave blank to use your resume and courses"></label>
+      <label class="m">Role<input id="bq" value="${esc(b.query)}"></label>
       <button class="b sm pri" data-a="briefsettings">Save</button>
     </div>
-    <div class="c"><b>Resume</b>
-      <label class="m">Upload resume (.txt or .md)<input type="file" id="bresume" accept=".txt,.md,text/plain"></label>
-      <div class="m">${p.resume?`Resume is updated in the background (${p.resume.length.toLocaleString()} characters).`:'No resume uploaded yet.'}</div>
+    <div class="c"><h2>Resume</h2>
+      <label class="m">Upload<input type="file" id="bresume" accept=".txt,.md,text/plain"></label>
     </div>
-    <details class="c job-accounts"><summary>Account sign-in</summary>
-      <div class="m">Job previews do not need an account. Sign in only if you want a profile connected.</div>
+    <div class="c">
       ${['instagram'].map(k=>{const acc=b.accounts[k]||{};return `<div class="row"><div class="row-body"><b>${SITES[k]}</b><div class="m">${acc.connected?('Connected'+(acc.name?' as '+esc(acc.name):'')):'Not connected'}</div></div>
         ${acc.connected?`<button class="b sm" data-a="briefdisconnect" data-site="${k}">Disconnect</button>`:`<button class="b sm pri" data-a="briefconnect" data-site="${k}">Sign in</button>`}</div>`}).join('')}
-    </details>`;
+    </div>`;
   };
 
   const proposeResume=text=>{

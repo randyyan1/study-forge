@@ -251,9 +251,9 @@ function renderTodayHomeView(v) {
       </div>`).join('')}
     </section>` : ''}
 
-    ${S.brain&&S.brain.matrixPair&&!S.brain.matrixPair.choice?`<section class="c sq-card" style="margin-bottom:14px"><div class="pillbar"><h3>Training pair waiting</h3><button class="b sm pri" data-a="matrixpairhome">Review versions</button></div><div class="m">Two card versions are ready. Pick the better one so the local matrix can learn.</div></section>`:''}
+    ${S.brain&&S.brain.matrixPair&&!S.brain.matrixPair.choice?`<section class="c sq-card" style="margin-bottom:14px"><div class="pillbar"><h3>Card versions</h3><button class="b sm pri" data-a="matrixpairhome">Review</button></div></section>`:''}
     <div class="home-top-grid">
-      ${window.briefingHomeHTML ? window.briefingHomeHTML() : '<section class="c sq-card home-briefing"><h2>Briefing</h2><div class="m">Today’s jobs and profiles load with the briefing module.</div></section>'}
+      ${window.briefingHomeHTML ? window.briefingHomeHTML() : '<section class="c sq-card home-briefing"><h2>Briefing</h2></section>'}
       <div class="home-feature-stack">
       <section class="c sq-card">
         <div class="pillbar" style="margin-bottom:8px">

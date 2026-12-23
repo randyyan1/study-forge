@@ -36,7 +36,6 @@ function importPanelHTML(){
     </div>
     <div class="c sq-card">
       <h2>Import</h2>
-      <div class="m" style="margin-bottom:8px">PDF, PowerPoint, Word, text and pictures become notes. CSV, TSV and Anki text exports become cards.</div>
       <input id="impNoteTitle" placeholder="Title (optional)" style="margin-bottom:8px">
       <textarea id="impTxt" style="min-height:92px" placeholder="Paste text here, or choose files"></textarea>
       <div class="sf-actions" style="margin-top:6px">
@@ -59,7 +58,6 @@ function importPanelHTML(){
       <label class="m"><b>Your card guidelines</b>
         <textarea id="cardRules" maxlength="1200" style="min-height:96px" placeholder="Example: One fact per card. Ask in French. Focus on nursing priorities and why. No yes/no questions.">${esc(S.cardRules||'')}</textarea>
       </label>
-      ${hasAI()?'':'<div class="m">No AI is connected, so guidelines are ignored and only “term: definition” and question/answer lines become cards. Connect one in Settings → AI &amp; Voice.</div>'}
       <div class="sf-actions" style="margin-top:6px">
         <button class="b pri" style="margin:0" data-a="ntcgen"${genBusy?' disabled':''}>${genBusy?'Generating…':'Generate cards'}</button>
       </div>
@@ -224,7 +222,9 @@ function renderStudy(v){
     if(window.SFProblems){SFProblems.render(v);return}
   }
   if(sub=='import'){
-    v.innerHTML='<button class="b sm pri" data-a="navgo" data-g="study" data-s="library">← Library</button>'+importPanelHTML();
+    settingsTab='import';
+    if(typeof renderSettings==='function'){renderSettings(v);return}
+    v.innerHTML=importPanelHTML();
     return;
   }
   if(sub=='library'||sub=='lib'){

@@ -521,16 +521,19 @@ test('job previews parse radius results and set apply urgency from current pay',
   assert.ok(ctx.SFJobs.hourlyPay({ pay: 'Salary $63,000.00 annually' }) > 26);
   state.briefing.preferences.currentJob = '';
   state.briefing.preferences.currentPay = '';
-  assert.equal(ctx.SFJobs.urgencyForJob({ payHour: 36 }).level, 'high');
+  assert.equal(ctx.SFJobs.urgencyForJob({ title: 'staff nurse', payHour: 36 }).level, 'high');
   state.briefing.preferences.currentJob = 'Clinic aide';
   state.briefing.preferences.currentPay = '22';
-  assert.equal(ctx.SFJobs.urgencyForJob({ payHour: 36 }).level, 'high');
+  assert.equal(ctx.SFJobs.urgencyForJob({ title: 'staff nurse', payHour: 36 }).level, 'high');
+  assert.equal(ctx.SFJobs.urgencyForJob({ title: 'staff nurse', payHour: 27 }).level, 'low');
+  assert.equal(ctx.SFJobs.postingLooksReal('x'.repeat(500) + ' job posting details'), true);
+  assert.equal(ctx.SFJobs.postingLooksReal('short'), false);
   state.finance = { monthlyBudget: 1500 };
   state.briefing.preferences.currentPay = '';
   assert.equal(ctx.SFJobs.currentPayHour(), 0);
   const kept = ctx.SFJobs.keepStrongJobs([
     { title: 'staff nurse', org: 'Guelph General', pay: '$36.00 hourly', url: 'https://www.jobbank.gc.ca/jobsearch/jobposting/1' },
-    { title: 'customer service agent', org: 'Shop', pay: '$15.00 hourly', url: 'https://www.jobbank.gc.ca/jobsearch/jobposting/2' }
+    { title: 'customer service agent', org: 'Shop', pay: '$32.00 hourly', url: 'https://www.jobbank.gc.ca/jobsearch/jobposting/2' }
   ]);
   assert.equal(kept.length, 1);
   assert.equal(kept[0].title, 'staff nurse');
@@ -548,6 +551,17 @@ test('check answer generates an answer and the top bar can ask clarifying questi
   assert.match(events, /function generateFlashcardAnswer/);
   assert.match(events, /Generated answer:/);
   assert.match(html, /data-a="clarifyopen"/);
+  assert.match(html, /id="clarifyBtn"[^>]*hidden/);
+  const briefing = fs.readFileSync(path.join(root, 'js/22-briefing.js'), 'utf8');
+  assert.match(briefing, /<h2>Briefing<\/h2>/);
+  assert.doesNotMatch(briefing, /Jobs near you/);
+  const hier = fs.readFileSync(path.join(root, 'js/02-navigation-state.js'), 'utf8');
+  assert.match(hier, /picked\(fProg\)&&picked\(fYear\)&&picked\(fCourse\)/);
+  const anat = fs.readFileSync(path.join(root, 'js/04b-3d-labs-pdf.js'), 'utf8');
+  assert.doesNotMatch(anat, /CapsuleGeometry/);
+  const gpa = fs.readFileSync(path.join(root, 'js/06b-views-plan-settings.js'), 'utf8');
+  assert.match(gpa, /\['import','Import'\]/);
+  assert.match(gpa, /Add course/);
 });
 
 test('atlas pathophysiology covers every body system', () => {

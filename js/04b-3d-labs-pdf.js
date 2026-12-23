@@ -22,9 +22,16 @@ function unmount3D(){
 }
 function mount3D(box){
   if(!box)return;
-  if(window.THREE&&THREE.OrbitControls)return mount3Dnow(box);
+  const go=target=>{
+    try{mount3Dnow(target)}
+    catch(err){
+      if(window.sfLogBgError)sfLogBgError('3d-mount',err);
+      renderOffline3DFallback(target);
+    }
+  };
+  if(window.THREE&&THREE.OrbitControls)return go(box);
   box.innerHTML='<div class="m" style="padding:16px;color:#cfd6df">Loading 3D engine…</div>';
-  loadThree().then(()=>{const b=$('v3dBox');if(b&&sec=='study'&&sub=='anat')mount3Dnow(b)})
+  loadThree().then(()=>{const b=$('v3dBox');if(b&&sec=='study'&&sub=='anat')go(b)})
     .catch(()=>{const b=$('v3dBox');if(b&&sec=='study'&&sub=='anat')renderOffline3DFallback(b)});
 }
 
@@ -200,7 +207,7 @@ function buildHumanBody(){
   addP(t3.layers.lymphatic,new THREE.SphereGeometry(0.045,14,12),mkMat(0x7c3aed,{r:0.4}),'Spleen',[0.22,0.40,-0.02],null,null,'standin_spleen');
   [[-0.16,0.92,0.04],[0.16,0.92,0.04],[-0.12,0.18,0.05],[0.12,0.18,0.05]].forEach(pos=>addP(t3.layers.lymphatic,new THREE.SphereGeometry(0.018,10,10),mkMat(0x8b5cf6,{r:0.35}),'Lymph Nodes',pos));
   [-0.33,0.33].forEach(x=>addP(t3.layers.musculo,new THREE.SphereGeometry(0.055,14,12),mkMat(0xb4534a,{r:0.45}),'Deltoid',[x,0.98,0.02],null,[1.1,0.8,0.9]));
-  [-0.17,0.17].forEach(x=>addP(t3.layers.musculo,new THREE.CapsuleGeometry(0.045,0.28,6,10),mkMat(0x9f3d3d,{r:0.46}),'Quadriceps',[x,-0.42,0.04]));
+  [-0.17,0.17].forEach(x=>addP(t3.layers.musculo,new THREE.CylinderGeometry(0.045,0.052,0.36,12),mkMat(0x9f3d3d,{r:0.46}),'Quadriceps',[x,-0.42,0.04]));
   [-0.055,0.055].forEach(x=>addP(t3.layers.sensory,new THREE.SphereGeometry(0.028,14,12),mkMat(0xf8fafc,{r:0.2}),'Eye',[x,1.48,0.12]));
   [-0.16,0.16].forEach(x=>addP(t3.layers.sensory,new THREE.SphereGeometry(0.03,12,10),mkMat(0xe7c6a5,{r:0.4}),'Ear',[x,1.46,0],null,[0.45,1,0.7]));
 

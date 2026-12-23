@@ -1,5 +1,5 @@
 /* StudyForge v8 Offline-First App Shell + CDN Runtime/Pre-Warm Cache Service Worker */
-const SHELL_CACHE = 'studyforge-v8-shell-v58';
+const SHELL_CACHE = 'studyforge-v8-shell-v59';
 const CDN_CACHE = 'studyforge-v8-cdn-v1';
 const APP_SHELL = [
   './',
@@ -34,6 +34,7 @@ const APP_SHELL = [
   './js/07-home-hub.js',
   './js/08a-events.js',
   './js/08b-sync-boot.js',
+  './js/25-notify.js',
   './js/22-briefing.js',
   './js/24-program-reference.js',
   './js/23-ui-tweaks.js',
@@ -72,6 +73,19 @@ self.addEventListener('install', event => {
       ))
       .then(() => self.skipWaiting())
   );
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const data = event.notification.data || {};
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+    const client = list[0];
+    if (client) {
+      client.postMessage({ sfNotifyClick: data });
+      return client.focus();
+    }
+    return self.clients.openWindow('./index.html');
+  }));
 });
 
 self.addEventListener('activate', event => {

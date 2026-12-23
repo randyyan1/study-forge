@@ -359,7 +359,6 @@ function renderFinance(v){
     <div class="grid-2">
       <div class="c">
         <h2>Budget &amp; Savings</h2>
-        <div class="m">Job urgency uses the current job and hourly pay saved here.</div>
         <div class="grid-2 sf-gap-8">
           <label class="m"><b>Cash Balance</b><input id="finCash" type="number" step="0.01" value="${esc(fin.cash||'')}"></label>
           <label class="m"><b>Monthly Budget</b><input id="finBud" type="number" step="1" value="${esc(fin.monthlyBudget||1500)}"></label>

@@ -262,6 +262,29 @@ function startLocalServer() {
         return;
       }
 
+      if (urlPath === '/job-proxy') {
+        let target = '';
+        try { target = new URL(req.url || '/', 'http://127.0.0.1').searchParams.get('url') || ''; } catch (_) {}
+        let okHost = false;
+        try {
+          const parsed = new URL(target);
+          okHost = parsed.protocol === 'https:' && /(^|\.)jobbank\.gc\.ca$/i.test(parsed.hostname);
+        } catch (_) {}
+        if (!okHost) {
+          res.writeHead(400);
+          res.end('Bad job URL');
+          return;
+        }
+        fetch(target).then(r => r.text().then(text => {
+          res.writeHead(r.ok ? 200 : r.status, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+          res.end(text);
+        })).catch(() => {
+          res.writeHead(502);
+          res.end('Job fetch failed');
+        });
+        return;
+      }
+
       const safeRel = urlPath === '/' ? 'index.html' : urlPath.replace(/^\/+/, '');
       const fullPath = path.resolve(appDir, safeRel);
 

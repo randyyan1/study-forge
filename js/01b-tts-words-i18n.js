@@ -499,11 +499,12 @@ function matchHier(c){
   return true;
 }
 function hierBarHTML(){
+  const picked=v=>v&&v!=='All';
   return `<div class="hier-bar">
     <select data-hfilt="prog"><option value="All">${tr('program')}: ${tr('all')}</option>${progList().map(x=>`<option${x==fProg?' selected':''}>${esc(x)}</option>`).join('')}</select>
-    <select data-hfilt="year"><option value="All">${tr('yearLbl')}: ${tr('all')}</option>${yearList().map(x=>`<option${x==fYear?' selected':''}>${esc(x)}</option>`).join('')}</select>
-    <select data-hfilt="course"><option value="All">${tr('classLbl')}: ${tr('all')}</option>${courseList().map(x=>`<option${x==fCourse?' selected':''}>${esc(x)}</option>`).join('')}</select>
-    <select data-hfilt="unit"><option value="All">${tr('unitModLbl')}: ${tr('all')}</option>${unitList().map(x=>`<option${x==fUnit?' selected':''}>${esc(x)}</option>`).join('')}</select>
+    ${picked(fProg)?`<select data-hfilt="year"><option value="All">${tr('yearLbl')}: ${tr('all')}</option>${yearList().map(x=>`<option${x==fYear?' selected':''}>${esc(x)}</option>`).join('')}</select>`:''}
+    ${picked(fProg)&&picked(fYear)?`<select data-hfilt="course"><option value="All">${tr('classLbl')}: ${tr('all')}</option>${courseList().map(x=>`<option${x==fCourse?' selected':''}>${esc(x)}</option>`).join('')}</select>`:''}
+    ${picked(fProg)&&picked(fYear)&&picked(fCourse)?`<select data-hfilt="unit"><option value="All">${tr('unitModLbl')}: ${tr('all')}</option>${unitList().map(x=>`<option${x==fUnit?' selected':''}>${esc(x)}</option>`).join('')}</select>`:''}
   </div>`;
 }
 

@@ -158,6 +158,23 @@ function doGet(e) {
     return jsonOut(buildStatusPayload(p));
   }
 
+  if (mode === 'jobproxy') {
+    var jobTok = p.getProperty('SF_TOKEN') || '';
+    var jobUrl = String(params.url || '');
+    if (!jobTok || !constantTimeSecretEqual(params.t, jobTok)) {
+      return jsonOut({ ok: false, err: 'UNAUTHORIZED' });
+    }
+    if (!/^https:\/\/(www\.)?jobbank\.gc\.ca\//i.test(jobUrl)) {
+      return jsonOut({ ok: false, err: 'HOST' });
+    }
+    try {
+      var jobResp = UrlFetchApp.fetch(jobUrl, { muteHttpExceptions: true, followRedirects: true });
+      return ContentService.createTextOutput(jobResp.getContentText()).setMimeType(ContentService.MimeType.TEXT);
+    } catch (jobErr) {
+      return jsonOut({ ok: false, err: 'FETCH' });
+    }
+  }
+
   // Raw query-string secrets leak into browser history, proxy logs & Referer headers.
   // Require POST JSON body or short-lived HMAC-signed GET tokens (?mode=panic&ts=...&sig=...).
   var allowLegacyGet = p.getProperty('SF_ALLOW_LEGACY_GET') === '1';

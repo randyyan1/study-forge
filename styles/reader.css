@@ -31,10 +31,7 @@ html.reader-lock,html.reader-lock body{overflow:hidden!important;overscroll-beha
   background:var(--r-bg);color:var(--r-fg);border-color:var(--r-bd);
 }
 .reader-fs .m{color:var(--r-mut)}
-.reader-fs .badge{background:var(--r-chip);color:var(--r-fg);border-color:var(--r-bd)}
-.reader-fs .badge.ok{background:var(--ok-bg);border-color:var(--ok-bd);color:var(--ok-fg)}
-.reader-fs .badge.info{background:var(--info-bg);border-color:var(--info-bd);color:var(--info-fg)}
-.reader-fs .badge.warn{background:var(--warn-bg);border-color:var(--warn-bd);color:var(--warn-fg)}
+.reader-fs .badge,.reader-fs .badge.ok,.reader-fs .badge.info,.reader-fs .badge.warn{background:transparent;border:0;color:inherit}
 .reader-fs-top{
   flex-shrink:0;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;
   padding:calc(8px + env(safe-area-inset-top,0px)) calc(16px + env(safe-area-inset-right,0px)) 8px calc(16px + env(safe-area-inset-left,0px));
@@ -135,8 +132,8 @@ html.reader-lock,html.reader-lock body{overflow:hidden!important;overscroll-beha
 .h-tip-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .b.warn{background:var(--warn-bg);color:var(--warn-fg);border-color:transparent}
 .cal-due-badge{
-  display:inline-flex;align-items:center;padding:1px 8px;border-radius:999px;
-  font-size:11px;font-weight:700;background:var(--warn-bg);color:var(--warn-fg);
+  display:inline;padding:0;border-radius:0;
+  font-size:12px;font-weight:600;background:transparent;color:var(--warn-fg);
   border:0;cursor:pointer;margin-left:4px;
 }
 .j-quick-box{

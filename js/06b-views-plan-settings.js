@@ -6,13 +6,12 @@ function renderPlan(v){
   const programOpts=progRef?progRef.programs:[];
   const courses=(S.plan&&S.plan.courses)||[];
   if(sub==='grades'){
-    const showTranscript=window.gpaView==='transcript';
     let wSum=0,wCred=0;
     courses.forEach(c=>{const st=courseStats(c);if(st.curAvg!=null){const cr=+c.credits||3;wSum+=st.curAvg*cr;wCred+=cr}});
     const oldAvg=wCred>0?wSum/wCred:null;
     const oldApprox=oldAvg==null?'—':(oldAvg>=90?'4.0':oldAvg>=85?'3.9':oldAvg>=80?'3.7':oldAvg>=77?'3.3':oldAvg>=73?'3.0':oldAvg>=70?'2.7':oldAvg>=65?'2.3':oldAvg>=60?'2.0':'<2.0');
-    const homeGpa=(showTranscript&&latest&&latest.gpa!=null)?Number(latest.gpa).toFixed(2):oldApprox;
-    const homeGpaLabel=(showTranscript&&latest&&latest.gpa!=null)?'GPA (4.0)':'Est. GPA (4.0)';
+    const homeGpa=(latest&&latest.gpa!=null)?Number(latest.gpa).toFixed(2):oldApprox;
+    const homeGpaLabel=(latest&&latest.gpa!=null)?'GPA (4.0)':'Est. GPA (4.0)';
     const selectedProgram=window.gpaProgramDraft||(latest&&latest.programCode)||(programOpts[0]&&programOpts[0].code)||'';
     const refProg=(progRef&&progRef.findProgram?progRef.findProgram(selectedProgram):null)||programOpts.find(p=>p.code===selectedProgram)||null;
     const categoryRows=refProg&&refProg.categories?Object.entries(refProg.categories):[];
@@ -51,11 +50,9 @@ function renderPlan(v){
         <div class="mbox"><b>${oldAvg!=null?oldAvg.toFixed(1)+'%':'—'}</b><span>Weighted Average</span></div>
         <div class="mbox"><b>${homeGpa}</b><span>${homeGpaLabel}</span></div>
       </div>
-      ${showTranscript?transcriptPanel+(trCards||'<div class="c m" style="margin-top:12px">No transcript GPA imported yet. Choose a program above, then import a transcript to add a new GPA.</div>'):`<div class="m" style="margin:8px 0 0">This is the grade tracker. Import a transcript from a program under Settings → Classes. That adds a GPA for that program and only suggests classes after you approve them.</div>`}
-      <div class="grid-asym" style="margin-top:16px">
+      <div style="margin-top:16px">
         <div>
-          <h2>Class grade tracker</h2>
-          <div class="m" style="margin-bottom:6px">Track assessments for classes already added under Programs &amp; Classes.</div>
+          <h2>GPA</h2>
           ${courses.map(c=>{
             const st=courseStats(c);
             const avgTxt=st.curAvg!=null?`${st.curAvg.toFixed(1)}%`:'No grades yet';
@@ -64,18 +61,17 @@ function renderPlan(v){
             return `<div class="c">
               <div class="pillbar">
                 <div>
-                  <h3>${esc(c.name)} <span class="badge info">${+c.credits||3} cr</span></h3>
+                  <h3>${esc(c.name)}</h3>
                   <div class="m">Target: ${c.target}% · Graded: ${st.wSum}% · ${esc(needTxt)}</div>
                 </div>
                 <div class="sf-actions-tight">
-                  <span class="badge ${gapOk?'ok':'warn'}">${esc(avgTxt)}</span>
-                  <button class="b sm" data-a="crdel" data-id="${c.id}" aria-label="Remove course">✕</button>
+                  <span class="m">${esc(avgTxt)}</span>
                 </div>
               </div>
               ${(c.items||[]).length?`<div style="margin-top:8px">${c.items.map((it,idx)=>`<div class="row" style="padding:6px 0">
                 <div class="row-body"><b>${esc(it.name)}</b> <span class="m">· ${it.weight}% weight</span></div>
                 <div class="sf-actions-tight">
-                  <span class="badge">${it.score}%</span>
+                  <span class="m">${it.score}%</span>
                   <button class="b sm" data-a="asdel" data-cid="${c.id}" data-i="${idx}" aria-label="Remove item">✕</button>
                 </div>
               </div>`).join('')}</div>`:''}
@@ -86,17 +82,7 @@ function renderPlan(v){
               </div>
               <button class="b pri sm" style="margin-top:8px" data-a="asadd" data-id="${c.id}">+ Add Grade</button>
             </div>`;
-          }).join('')||'<div class="c m">No tracked classes yet. Add them in Settings → Classes, or import a transcript above to track its GPA.</div>'}
-        </div>
-        <div class="c">
-          <h2>Add Course</h2>
-          <input id="crName" placeholder="Course name (e.g. Pathophysiology)">
-          <div class="grid-2 sf-gap-8">
-            <input id="crCred" type="number" min="1" max="12" value="3" placeholder="Credits">
-            <input id="crTgt" type="number" min="50" max="100" value="85" placeholder="Target %">
-          </div>
-          <button class="b pri" data-a="cradd">+ Add Course</button>
-          <div class="m" style="margin-top:8px">GPA is linked from Programs &amp; Classes (Settings → Classes → GPA / Transcript). Transcript imports add a new GPA instead of silently creating classes.</div>
+          }).join('')||'<div class="c m">No classes yet.</div>'}
         </div>
       </div>
     </div>`;return;
@@ -123,43 +109,30 @@ function renderPlan(v){
         ${courses.map(c=>{
           const st=courseStats(c);
           const avgTxt=st.curAvg!=null?`${st.curAvg.toFixed(1)}%`:'No grades yet';
-          const needTxt=st.needed==null?'All 100% graded':st.needed<=0?'Target locked ✓':st.needed>100?`Need ${st.needed.toFixed(1)}% (above 100%)`:`Need ${st.needed.toFixed(1)}% on remaining ${st.remW}%`;
-          const gapOk=st.curAvg==null||st.curAvg>=c.target;
+          const needTxt=st.needed==null?'All 100% graded':st.needed<=0?'Target locked':st.needed>100?`Need ${st.needed.toFixed(1)}% (above 100%)`:`Need ${st.needed.toFixed(1)}% on remaining ${st.remW}%`;
           return `<div class="c">
             <div class="pillbar">
               <div>
-                <h3>${esc(c.name)} <span class="badge info">${+c.credits||3} cr</span></h3>
+                <h3>${esc(c.name)}</h3>
                 <div class="m">Target: ${c.target}% · Graded: ${st.wSum}% · ${esc(needTxt)}</div>
               </div>
-              <div class="sf-actions-tight">
-                <span class="badge ${gapOk?'ok':'warn'}">${esc(avgTxt)}</span>
-                <button class="b sm" data-a="crdel" data-id="${c.id}" aria-label="Remove course">✕</button>
-              </div>
+              <span class="m">${esc(avgTxt)}</span>
             </div>
             ${(c.items||[]).length?`<div style="margin-top:8px">${c.items.map((it,idx)=>`<div class="row" style="padding:6px 0">
               <div class="row-body"><b>${esc(it.name)}</b> <span class="m">· ${it.weight}% weight</span></div>
               <div class="sf-actions-tight">
-                <span class="badge">${it.score}%</span>
+                <span class="m">${it.score}%</span>
                 <button class="b sm" data-a="asdel" data-cid="${c.id}" data-i="${idx}" aria-label="Remove item">✕</button>
               </div>
             </div>`).join('')}</div>`:''}
             <div class="grid-3 sf-gap-6" style="margin-top:8px">
-              <input id="an${c.id}" placeholder="Assessment (e.g. Midterm)" style="margin:0">
+              <input id="an${c.id}" placeholder="Assessment" style="margin:0">
               <input id="aw${c.id}" type="number" min="1" max="100" placeholder="Weight %" style="margin:0">
               <input id="as${c.id}" type="number" min="0" max="120" placeholder="Score %" style="margin:0">
             </div>
-            <button class="b pri sm" style="margin-top:8px" data-a="asadd" data-id="${c.id}">+ Add Grade</button>
+            <button class="b pri sm" style="margin-top:8px" data-a="asadd" data-id="${c.id}">Add grade</button>
           </div>`;
-        }).join('')||'<div class="c m">Add a course on the right to track weighted grades and live exam target pacing.</div>'}
-      </div>
-      <div class="c">
-        <h2>Add Course</h2>
-        <input id="crName" placeholder="Course name (e.g. Pathophysiology)">
-        <div class="grid-2 sf-gap-8">
-          <input id="crCred" type="number" min="1" max="12" value="3" placeholder="Credits">
-          <input id="crTgt" type="number" min="50" max="100" value="85" placeholder="Target %">
-        </div>
-        <button class="b pri" data-a="cradd">+ Add Course</button>
+        }).join('')||'<div class="c m">No classes yet.</div>'}
       </div>
     </div>`;
 }
@@ -177,6 +150,7 @@ function renderSettings(v){
   const tabs=[
     ['app','General & App'],
     ['classes','Classes'],
+    ['import','Import'],
     ['ai','AI & Voice'],
     ['jobs','Job Search'],
     ['sync','Sync & Backup'],
@@ -193,23 +167,11 @@ function renderSettings(v){
 
   let body='';
   if(activeTab==='app'){
-    const classProgNames=[...new Set([
-      ...(window.SFProgramReference&&window.SFProgramReference.programs?window.SFProgramReference.programs.map(p=>p.name):[]),
-      ...(Array.isArray(S.studyUnits)?S.studyUnits.map(u=>u.program).filter(Boolean):[])
-    ])].sort((a,b)=>a.localeCompare(b));
-    const transcriptByProgram={};
-    (S.plan&&Array.isArray(S.plan.transcripts)?S.plan.transcripts:[]).forEach(t=>{const k=String(t.programCode||t.programName||'');if(k)transcriptByProgram[k]=t});
-    const gpaShortcutHtml=`<div class="c" style="margin-bottom:12px">
-      <div class="pillbar"><div><h3 style="margin:0">Program GPA &amp; Transcripts</h3><div class="m">GPA belongs to a specific program. Open a program to import a transcript or track its classes.</div></div><button class="b sm pri" data-a="classgpa" data-prog="">Open GPA</button></div>
-      <div class="sf-actions-tight" style="flex-wrap:wrap;margin-top:8px">
-        ${classProgNames.map(name=>{
-          const ref=window.SFProgramReference&&window.SFProgramReference.programs.find(p=>p.name===name||p.code===name);
-          const tr=transcriptByProgram[name]||(ref&&transcriptByProgram[ref.code]);
-          return `<button class="b sm" data-a="classgpa" data-prog="${esc((ref&&ref.name)||name)}">${esc(name)}${tr&&tr.gpa!=null?` · GPA ${tr.gpa.toFixed(2)}`:''}</button>`;
-        }).join('')||'<span class="m">Add or import a program to link its GPA.</span>'}
+    body=`<div class="grid-2">
+      <div class="c">
+        <h2>Notifications</h2>
+        <button class="b sm pri" data-a="notifyallow">${(typeof Notification!=='undefined'&&Notification.permission==='granted')?'Notifications on':'Allow notifications'}</button>
       </div>
-    </div>`;
-    body=gpaShortcutHtml+`<div class="grid-2">
       <div class="c">
         <h2>Appearance &amp; Typography</h2>
         <label class="m"><b>App Font</b>
@@ -241,12 +203,13 @@ function renderSettings(v){
         <h2>Learner Background</h2>
         <textarea id="bgTxt" style="min-height:140px" placeholder="">${esc((S.me&&S.me.bg)||'')}</textarea>
       </div>
-      <div class="c"><h2>Local sample data</h2><div class="m">Add a small practice set of flashcards, a note, and test questions. Items are labeled Sample and stay in your app data.</div><button class="b sm pri" data-a="loadsamplepack">Add sample study set</button></div>
     </div>`;
   }else if(activeTab==='jobs'){
     body=window.jobSettingsHTML?window.jobSettingsHTML():'';
   }else if(activeTab==='import'){
-    body=(typeof importPanelHTML==='function')?importPanelHTML():'';
+    const pending=(S.plan&&Array.isArray(S.plan.transcripts)?S.plan.transcripts:[]).flatMap(tr=>(tr.suggestions||[]).map((c,i)=>({tr,c,i})));
+    const draft=window.gpaProgramDraft||'';
+    body=((typeof importPanelHTML==='function')?importPanelHTML():'')+`<div class="c"><h2>Transcript</h2><label class="m">Program<select id="gpaProgramSel">${(window.SFProgramReference&&SFProgramReference.programs||[]).map(p=>`<option value="${esc(p.code)}"${draft===p.code?' selected':''}>${esc(p.name)}</option>`).join('')}</select></label><label class="b pri sm" style="display:inline-flex;align-items:center;gap:8px;cursor:pointer">Import transcript<input type="file" id="gpaTranscriptFile" accept=".pdf,.txt,text/plain,application/pdf" style="display:none"></label>${pending.length?pending.map(x=>`<div class="row"><div class="row-body"><b>${esc(x.c.code||'')} ${esc(x.c.name)}</b></div><button class="b sm pri" data-a="gpaapproveclass" data-ti="${esc(x.tr.id)}" data-ci="${x.i}">Add class</button><button class="b sm" data-a="gpaskipclass" data-ti="${esc(x.tr.id)}" data-ci="${x.i}">Skip</button></div>`).join(''):''}</div>`;
   }else if(activeTab==='classes'){
     const progOpts=progList();
     const yearOpts=[...new Set(['Year 1','Year 2','Year 3','Year 4',...yearList()])];
@@ -282,10 +245,19 @@ function renderSettings(v){
       return `<div style="margin-bottom:10px"><div class="cls-row">
         <input id="${pid}" value="${esc(P)}">
         <button class="b sm" data-a="hierrename" data-lvl="program" data-p="${esc(P)}" data-in="${pid}">Rename</button>
-        <button class="b sm pri" data-a="classgpa" data-prog="${esc(P)}">GPA / Transcript</button>
+        <button class="b sm" data-a="classgpa" data-prog="${esc(P)}">Import transcript</button>
       </div>${clsRows}</div>`;
     }).join('');
     body=`<div class="grid-2">
+      <div class="c">
+        <h2>Add course</h2>
+        <input id="crName" placeholder="Course name">
+        <div class="grid-2 sf-gap-8">
+          <input id="crCred" type="number" min="1" max="12" value="3" placeholder="Credits">
+          <input id="crTgt" type="number" min="50" max="100" value="85" placeholder="Target %">
+        </div>
+        <button class="b pri sm" data-a="cradd">Add course</button>
+      </div>
       <div class="c">
         <h2>New Unit / Module</h2>
         <input id="nuProg" list="clsProgList" placeholder="Program">
@@ -302,6 +274,7 @@ function renderSettings(v){
       </div>
       <div class="c">
         <h2>Programs &amp; Classes</h2>
+        ${((S.plan&&S.plan.courses)||[]).map(c=>`<div class="row"><div class="row-body"><b>${esc(c.name)}</b></div><button class="b sm" data-a="crdel" data-id="${c.id}" aria-label="Remove course">✕</button></div>`).join('')}
         ${treeHtml||'<div class="m">None yet</div>'}
       </div>
     </div>`;
@@ -436,7 +409,6 @@ function renderSettings(v){
         })()}
         <div class="m" style="margin-top:6px">${esc(H?H.status():'')}</div>
         <div class="m" style="margin-top:6px">This origin: <code>${esc(location.origin)}</code> · Local save key: <code>${esc(K)}</code> · Transcript GPAs: <b>${(S.plan&&Array.isArray(S.plan.transcripts)?S.plan.transcripts.length:0)}</b> · Cards: <b>${(S.cards||[]).length}</b></div>
-        <div class="m" style="margin-top:6px">On a new device or after clearing browser data: enter the same Apps Script <code>/exec</code> link, matching SF_TOKEN code, and passphrase, then choose <b>Save &amp; Sync Now</b>. It pulls the encrypted sync snapshot from the Drive relay and merges it locally. Data that was never synced cannot be recovered from Drive. Keep a JSON backup as a second copy.</div>
         ${SFBrain.getStatus()?`<div class="m" style="margin-top:4px">Nightly Run: ${esc(SFBrain.getStatus())}</div>`:''}
       </div>
     </div>`;

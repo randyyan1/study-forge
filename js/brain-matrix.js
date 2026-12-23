@@ -1605,13 +1605,36 @@ Return ONLY valid JSON:
       const c = (typeof S !== 'undefined' && S.clarify) || {};
       const goals = (typeof S !== 'undefined' && S.plan && S.plan.goals) || [];
       const qs = [];
-      if (!b.place && !c.area) qs.push({ id: 'area', q: 'What city or area should job search use?', hint: 'City, province', value: '' });
-      if (!p.currentJob && !c.job) qs.push({ id: 'job', q: 'What is your current job?', hint: 'Student, PSW, none', value: '' });
-      if (!p.currentPay && !c.pay) qs.push({ id: 'pay', q: 'What is your current hourly pay?', hint: 'e.g. 22', value: '' });
-      if (!b.query && !c.role) qs.push({ id: 'role', q: 'What role should the matrix search for?', hint: 'Leave blank to infer', value: '' });
-      if (!goals.length && !c.goal) qs.push({ id: 'goal', q: 'What is the one goal that matters most this week?', hint: 'Study, apply, budget', value: '' });
-      if (!qs.length) qs.push({ id: 'goal', q: 'Anything the matrix should treat as more urgent today?', hint: 'Optional', value: c.goal || '' });
+      if (!b.place && !c.area) qs.push({ id: 'area', q: 'City or area', hint: 'City, province', value: '' });
+      if (!p.currentJob && !c.job) qs.push({ id: 'job', q: 'Current job', hint: '', value: '' });
+      if (!p.currentPay && !c.pay) qs.push({ id: 'pay', q: 'Hourly pay', hint: '', value: '' });
+      if (!b.query && !c.role) qs.push({ id: 'role', q: 'Role', hint: '', value: '' });
+      if (!goals.length && !c.goal) qs.push({ id: 'goal', q: 'This week’s goal', hint: '', value: '' });
       return qs.slice(0, 4);
+    },
+    clarifyDue: () => {
+      const qs = (window.SFBrain && SFBrain.clarifyQuestions) ? SFBrain.clarifyQuestions() : [];
+      if (!qs.length) return false;
+      S.clarify = S.clarify || {};
+      if (!S.clarify.firstAt) S.clarify.firstAt = Date.now();
+      const age = Date.now() - S.clarify.firstAt;
+      const last = S.clarify.lastAskedAt || 0;
+      const gap = age < 14 * 864e5 ? 8 * 3600e3 : 7 * 864e5;
+      return !last || (Date.now() - last) >= gap;
+    },
+    clarifyUrgent: () => {
+      const qs = (window.SFBrain && SFBrain.clarifyQuestions) ? SFBrain.clarifyQuestions() : [];
+      if (qs.length >= 3) return true;
+      const events = (typeof S !== 'undefined' && S.plan && S.plan.events) || [];
+      const soon = events.some(ev => {
+        const d = ev && (ev.date || ev.d || ev.due);
+        if (!d) return false;
+        const ms = new Date(d).getTime() - Date.now();
+        return ms >= 0 && ms < 3 * 864e5;
+      });
+      const spent = +(S.finance && S.finance.spent) || 0;
+      const bud = +(S.finance && S.finance.monthlyBudget) || 0;
+      return soon || (bud > 0 && spent > bud);
     },
     ensureMatrixCriteria,
     getCriteriaWeights,
