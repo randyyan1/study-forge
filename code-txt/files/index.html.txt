@@ -67,6 +67,7 @@
 <script src="js/12-cross-link-router.js"></script>
 <script src="js/15-image-occlusion.js"></script>
 <script src="js/16-notes-to-cards-engine.js"></script>
+<script src="js/17-picture-to-notes.js"></script>
 <script src="js/14-autonomous-fund-security.js"></script>
 <script src="js/13-worker-sim.js"></script>
 <script src="js/08b-sync-boot.js"></script>

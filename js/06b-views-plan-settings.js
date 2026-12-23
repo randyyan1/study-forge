@@ -337,8 +337,9 @@ function renderSettings(v){
         <div class="mbox"><b>${(simRep.compactBytes/1024).toFixed(1)} KB</b><span>Compact / ${simRep.quotaPct||'—'}%</span></div>
       </div>
       <div class="m" style="line-height:1.55">
-        Propositions: ${(simRep.propositionsParsed||0).toLocaleString()} · Generated: ${(simRep.engineCardsGen||0).toLocaleString()} · Drive Folders: ${simRep.driveFolders||0} (${simRep.driveNotes||0} notes) · Full JSON: ${((simRep.fullJsonBytes||0)/1024).toFixed(1)} KB · Est. Card Ceiling: ${(simRep.estCardCeiling||0).toLocaleString()}<br>
-        Journals: ${simRep.journals} · Reminders: ${simRep.remindersDone}/${simRep.remindersTotal} · Events: ${simRep.calEvents} · Goals: ${simRep.goals} · Books: ${simRep.booksDone} · Labs: ${simRep.labsDone} · NW: $${Math.round(simRep.finalNetWorth).toLocaleString()}<br>
+        Scale Extrapolation: <b>${(simRep.totalCards||0).toLocaleString()}</b> QCards · <b>${(simRep.totalNotePages||0).toLocaleString()}</b> Note Pages (${simRep.notes||0} notes) · <b>${(simRep.totalBooksScaled||simRep.booksDone||0).toLocaleString()}</b> Books &times; 500p = <b>${(simRep.totalBookPages||0).toLocaleString()}</b> Book Pages (${simRep.driveTotalShards||0} IDB/Drive shards, ~${simRep.estDriveMb||0} MB Drive)<br>
+        Propositions: ${(simRep.propositionsParsed||0).toLocaleString()} · Generated: ${(simRep.engineCardsGen||0).toLocaleString()} · Drive Folders: ${simRep.driveFolders||0} (${simRep.driveNotes||0} notes) · Full Index JSON: ${((simRep.fullJsonBytes||0)/1024).toFixed(1)} KB<br>
+        Journals: ${simRep.journals} · Reminders: ${simRep.remindersDone}/${simRep.remindersTotal} · Events: ${simRep.calEvents} · Goals: ${simRep.goals} · Labs: ${simRep.labsDone} · NW: $${Math.round(simRep.finalNetWorth).toLocaleString()}<br>
         State Restored: <b>${simRep.restoredCleanly?'Yes':'No'}</b> · Errors: <b>${simRep.errors.length}</b>
       </div>
       ${Array.isArray(simRep.stageTimings)&&simRep.stageTimings.length?`<div style="margin-top:8px">

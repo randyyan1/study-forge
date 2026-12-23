@@ -20,8 +20,10 @@ function importPanelHTML(){
         <input id="impNoteCrs" list="impCrsList" placeholder="Class" value="${esc(defCrs)}">
         <input id="impNoteUnit" list="impUnitList" placeholder="Unit / Module" value="${esc(defUnit)}">
       </div>
+      <input id="impNoteTitle" placeholder="Note title (optional, for multi-picture notes)" style="margin-bottom:6px">
       <div class="sf-actions">
-        <label class="b pri sm" style="cursor:pointer">+ Import Note / Slide Deck<input type="file" id="noteReaderFile" accept=".pdf,.pptx,.docx,.txt,.md" style="display:none"></label>
+        <label class="b pri sm" style="cursor:pointer">+ Import Note / Slide Deck<input type="file" id="noteReaderFile" accept=".pdf,.pptx,.docx,.txt,.md,image/*" style="display:none"></label>
+        <label class="b sm" style="cursor:pointer">+ Picture(s) to Note (OCR)<input type="file" id="notePicFile" accept="image/*" multiple style="display:none"></label>
       </div>
       ${rMsg?`<div class="m" style="margin-top:8px">${esc(rMsg)}</div>`:''}
       ${(S.lib||[]).length?`<div style="margin-top:10px">${(S.lib||[]).slice(-4).reverse().map(d=>`<div class="row">
@@ -252,15 +254,118 @@ function renderStudy(v){
     return;
   }
   if(sub=='qm'){
-    v.innerHTML=`${hierBarHTML()}<div class="sf-toolbar">${deckSel()}<div class="sf-actions-tight"><button class="b sm${qmTab=='quiz'?' pri':''}" data-a="qmtab" data-v="quiz">Quiz</button><button class="b sm${qmTab=='match'?' pri':''}" data-a="qmtab" data-v="match">Match</button></div></div>`;
+    const allMods=allTestModules();
+    const uniq=a=>[...new Set(a)].sort((x,y)=>x.localeCompare(y));
+    const progs=uniq(allMods.map(d=>d.program));
+    const years=uniq(allMods.filter(d=>fProg==='All'||d.program===fProg).map(d=>d.year));
+    const crs=uniq(allMods.filter(d=>(fProg==='All'||d.program===fProg)&&(fYear==='All'||d.year===fYear)).map(d=>d.course));
+    const units=uniq(allMods.filter(d=>(fProg==='All'||d.program===fProg)&&(fYear==='All'||d.year===fYear)&&(fCourse==='All'||d.course===fCourse)).map(d=>d.unit));
+    qmSelectedDeckKeys=qmSelectedDeckKeys.filter(k=>allMods.some(d=>d.key===k));
+    const selMods=allMods.filter(d=>qmSelectedDeckKeys.includes(d.key));
+    const selItemCount=selMods.reduce((n,d)=>n+(d.items||[]).length,0);
+    const hasFilter=(fProg!=='All'||fYear!=='All'||fCourse!=='All');
+    const filteredMods=hasFilter?allMods.filter(d=>(fProg==='All'||d.program===fProg)&&(fYear==='All'||d.year===fYear)&&(fCourse==='All'||d.course===fCourse)):[];
+    const visibleMods=[...selMods,...filteredMods.filter(d=>!qmSelectedDeckKeys.includes(d.key))];
+
+    if(!qmActive){
+      v.innerHTML=`<div class="study-flat-lobby">
+        <div class="pillbar" style="margin-bottom:14px">
+          <h2 style="margin:0">${esc(tr('qm'))}</h2>
+          <div class="sf-actions-tight">
+            <button class="b sm${qmTab=='quiz'?' pri':''}" style="margin:0" data-a="qmtab" data-v="quiz">Quiz</button>
+            <button class="b sm${qmTab=='match'?' pri':''}" style="margin:0" data-a="qmtab" data-v="match">Match</button>
+            <button class="b pri" style="margin:0" data-a="qmstart"${!selItemCount?' disabled':''}>Start ${esc(tr('qm'))}</button>
+          </div>
+        </div>
+        <div class="study-flat-bar" aria-label="Select test hierarchy">
+          <select data-qmfilt="prog" aria-label="Program">
+            <option value="All"${fProg==='All'?' selected':''}>Program: All</option>
+            ${progs.map(x=>`<option value="${esc(x)}"${x===fProg?' selected':''}>${esc(x)}</option>`).join('')}
+          </select>
+          <select data-qmfilt="year" aria-label="Year">
+            <option value="All"${fYear==='All'?' selected':''}>Year: All</option>
+            ${years.map(x=>`<option value="${esc(x)}"${x===fYear?' selected':''}>${esc(x)}</option>`).join('')}
+          </select>
+          <select data-qmfilt="course" aria-label="Class">
+            <option value="All"${fCourse==='All'?' selected':''}>Class: All</option>
+            ${crs.map(x=>`<option value="${esc(x)}"${x===fCourse?' selected':''}>${esc(x)}</option>`).join('')}
+          </select>
+          <select data-qmfilt="unit" aria-label="Unit or Module">
+            <option value="All" selected>Unit / Module: Select…</option>
+            ${units.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('')}
+          </select>
+          <button class="b sm" style="margin:0" data-a="openqminterleave">${esc(tr('interleave'))}</button>
+        </div>
+        ${visibleMods.length?`<div class="sq-preview-grid">${visibleMods.map(dkObj=>{
+          const isSel=qmSelectedDeckKeys.includes(dkObj.key);
+          const cnt=(dkObj.items||[]).length;
+          return `<div class="study-flat-tile deck-row${isSel?' is-sel':''}" data-a="qmpreviewdeck" data-dk="${esc(dkObj.key)}">
+            <button type="button" class="deck-check${isSel?' on':''}" data-a="qmtogdeck" data-dk="${esc(dkObj.key)}" aria-label="Select module">${isSel?'✓':''}</button>
+            <div class="deck-row-body">
+              <div class="sq-preview-front">${esc(dkObj.course)} · ${esc(dkObj.unit)}</div>
+              <div class="m" style="font-size:12px">${esc(dkObj.program)} › ${esc(dkObj.year)}</div>
+            </div>
+            <div class="sq-preview-meta">${cnt} item${cnt===1?'':'s'}</div>
+          </div>`;
+        }).join('')}</div>`:''}
+      </div>`;
+      return;
+    }
+
+    const qmTitle=(activeSession&&activeSession.title)||tr('qm');
+    let qmStage='', qmBot='', qmStat='', hideTopFinish=false;
     if(qmTab=='quiz'){
-      if(!qz&&!nextQ()){v.innerHTML+='<div class="c">Quiz needs at least 4 cards in this deck.</div>';return}
-      const q=qz;v.innerHTML+=`<div class="c"><div class="m"><b>Score ${q.ok}/${q.n}</b></div><div class="q">${esc(q.c.front)}</div>${q.o.map((x,i)=>`<button class="b opt${q.pick!=null?(x==q.c.back?' ok':i==q.pick?' no':''):''}" data-a="pick" data-i="${i}">${esc(x)}</button>`).join('')}${q.pick!=null?'<button class="b pri" data-a="nq">Next</button>':''}</div>`;
+      if(!qz)nextQ();
+      if(!qz){
+        qmStage=`<div class="rv-card al-center"><h2>No items in selection</h2></div>`;
+        qmBot=`<div class="study-review-fs-bot"><button class="b pri rv-show" data-a="qmfinish">Finish ${esc(tr('qm'))}</button></div>`;
+        hideTopFinish=true;
+      }else{
+        const q=qz;
+        qmStat=`Score ${q.ok}/${q.n}`;
+        qmStage=`<div class="rv-card al-center sf-study-card">
+          <div class="rv-q">${esc(q.c.front)}</div>
+          <div class="qm-opt-list">${q.o.map((x,i)=>`<button class="b opt${q.pick!=null?(x==q.c.back?' ok':i==q.pick?' no':''):''}" data-a="pick" data-i="${i}">${esc(x)}</button>`).join('')}</div>
+          ${q.pick!=null&&q.c.detail?`<div class="sq-tile sf-pre" style="max-width:680px;margin:14px auto 0;text-align:left">${esc(q.c.detail)}</div>`:''}
+        </div>`;
+        if(q.pick!=null){
+          qmBot=`<div class="study-review-fs-bot"><button class="b pri rv-show" data-a="nq">Next</button></div>`;
+        }
+      }
     }else{
       if(!mt)matchStart();
-      if(!mt){v.innerHTML+='<div class="c">Match needs at least 4 cards.</div>';return}
-      v.innerHTML+=`<div class="c"><div class="m"><b>${mt.end?'Done in '+((mt.end-mt.t0)/1e3).toFixed(1)+'s':'Match pairs'}</b></div><div class="match-grid">${mt.t.map((x,i)=>`<button class="b match-tile${mt.sel===i?' pri':''}"${mt.done.has(x.k)?' style="visibility:hidden"':''} data-a="mp" data-i="${i}">${esc(x.x)}</button>`).join('')}</div>${mt.end?'<div class="sf-actions"><button class="b pri" data-a="mn2">Play Again</button></div>':''}</div>`;
+      if(!mt){
+        qmStage=`<div class="rv-card al-center"><h2>No items in selection</h2></div>`;
+        qmBot=`<div class="study-review-fs-bot"><button class="b pri rv-show" data-a="qmfinish">Finish ${esc(tr('qm'))}</button></div>`;
+        hideTopFinish=true;
+      }else if(mt.end){
+        const secs=((mt.end-mt.t0)/1e3).toFixed(1);
+        qmStat=`Done in ${secs}s`;
+        qmStage=`<div class="rv-card al-center sf-study-card"><h2>Matched in ${secs}s</h2></div>`;
+        qmBot=`<div class="study-review-fs-bot"><div class="sf-actions-tight"><button class="b" style="margin:0" data-a="mn2">Play Again</button><button class="b pri" style="margin:0" data-a="qmfinish">Finish ${esc(tr('qm'))}</button></div></div>`;
+        hideTopFinish=true;
+      }else{
+        qmStat=`${mt.done.size}/${mt.t.length/2} pairs`;
+        qmStage=`<div class="qm-match-stage"><div class="match-grid">${mt.t.map((x,i)=>`<button class="b match-tile${mt.sel===i?' pri':''}"${mt.done.has(x.k)?' style="visibility:hidden"':''} data-a="mp" data-i="${i}">${esc(x.x)}</button>`).join('')}</div></div>`;
+      }
     }
+
+    v.innerHTML=`<div class="study-review-fs">
+      <div class="study-review-fs-top">
+        <div class="sf-actions-tight">
+          <b>${esc(qmTitle)}</b>
+          ${qmStat?`<span class="m">${esc(qmStat)}</span>`:''}
+        </div>
+        <div class="sf-actions-tight">
+          <button class="b sm${qmTab=='quiz'?' pri':''}" style="margin:0" data-a="qmtab" data-v="quiz">Quiz</button>
+          <button class="b sm${qmTab=='match'?' pri':''}" style="margin:0" data-a="qmtab" data-v="match">Match</button>
+          <button class="b sm" style="margin:0" data-a="rnatfs">${esc(tr('fullscreen'))}</button>
+          ${hideTopFinish?'':`<button class="b sm pri" style="margin:0" data-a="qmfinish">Finish</button>`}
+        </div>
+      </div>
+      <div class="study-review-fs-stage">${qmStage}</div>
+      ${qmBot}
+    </div>`;
     return;
   }
   if(sub=='problems'){
@@ -391,11 +496,12 @@ function renderStudy(v){
   }else{
     stageHtml=`
       ${isLeech?`<div class="sq-tile" style="max-width:760px;width:100%;margin:0 auto 12px"><div class="pillbar"><span><b>Tricky card (${curCard.lapses||0} lapses)</b></span><button class="b sm" style="margin:0" data-a="leechreset" data-id="${curCard.id}">${esc(tr('resetLeech'))}</button></div></div>`:''}
-      ${!cardShown?`<div class="rv-conf">${[['low','low'],['med','med'],['high','high']].map(([k,lbl])=>`<button class="b sm conf-btn${curConf==k?' sel':''}" data-a="conf" data-v="${k}">${esc(tr(lbl))}</button>`).join('')}</div>`:''}
+      ${!cardShown?`<div class="rv-conf-wrap"><div class="rv-conf-lbl">${esc(tr('confMeter'))}</div><div class="rv-conf">${[['low','low'],['med','med'],['high','high']].map(([k,lbl])=>`<button class="b sm conf-btn${curConf==k?' sel':''}" data-a="conf" data-v="${k}">${esc(tr(lbl))}</button>`).join('')}</div></div>`:''}
       <div class="rv-card ${al}${animCls}">
         ${isIo?`<canvas class="io-canvas io-review" data-io-card="${esc(curCard.id)}" data-io-shown="${cardShown?1:0}"></canvas>`:`<div class="rv-q">${typeof renderClozeHTML==='function'?renderClozeHTML(curCard.front,cardShown):esc(curCard.front)}</div>`}
         ${!cardShown&&!isIo?`<textarea id="ans" class="rv-ans" placeholder="Type answer">${esc(cardAns)}</textarea>`:''}
         ${cardShown?`<div class="${revCls.trim()}">
+          ${cardAns&&cardAns.trim()?`<div class="rv-your-ans"><div class="rv-your-lbl">${esc(tr('yourAns'))}</div><div>${esc(cardAns.trim())}</div></div>`:''}
           ${(isIo||!hasCloze(curCard.front)||(curCard.back&&curCard.back!==extractClozeAnswers(curCard.front)))?`<div class="rv-a">${esc(curCard.back)}</div>`:''}
           ${curCard.whyNote?`<div class="sq-tile sf-note-body" style="max-width:640px;margin:14px auto 0">${esc(curCard.whyNote)}</div>`:''}
           <div class="rv-why">
@@ -409,7 +515,7 @@ function renderStudy(v){
         <button class="b sm" data-a="ex">Explain</button>
         <button class="b sm" data-a="mn">Mnemonic</button>
       </div>
-      ${cardFb?`<div class="sq-tile rv-fb">${esc(cardFb)}</div>`:''}`;
+      ${cardFb?`<div class="sq-tile rv-fb sf-pre">${esc(cardFb)}</div>`:''}`;
   }
 
   let botHtml='';

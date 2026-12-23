@@ -146,28 +146,113 @@ function applyApprovedEvos(){
 }
 normState();
 
-// IndexedDB ('sf' / 't')
+// IndexedDB ('sf' / 't') + High-Capacity Sharded Page/Card/Book Store (10k+ cards, 10k+ note pages, 500x500p books)
 const idb=()=>new Promise((ok,no)=>{const r=indexedDB.open('sf',1);r.onupgradeneeded=()=>r.result.createObjectStore('t');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 const tget=async k=>{try{const d=await idb();return await new Promise(ok=>{const q=d.transaction('t').objectStore('t').get(k);q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(null)})}catch(e){return null}};
 const tput=async(k,v)=>{try{const d=await idb();return await new Promise((ok,no)=>{const q=d.transaction('t','readwrite').objectStore('t').put(v,k);q.onsuccess=ok;q.onerror=()=>no(q.error)})}catch(e){}};
 const tdel=async k=>{try{const d=await idb();return await new Promise(ok=>{const q=d.transaction('t','readwrite').objectStore('t').delete(k);q.onsuccess=ok;q.onerror=ok})}catch(e){}};
 
+const PAGE_CHUNK_SIZE=100;
+const CARD_SHARD_SIZE=2500;
+async function tputPages(docId,pages){
+  const arr=Array.isArray(pages)?pages:[String(pages||'')];
+  if(arr.length<=PAGE_CHUNK_SIZE)return tput(docId,arr);
+  try{
+    const d=await idb();
+    const chunks=Math.ceil(arr.length/PAGE_CHUNK_SIZE);
+    await new Promise((ok,no)=>{
+      const tx=d.transaction('t','readwrite'), st=tx.objectStore('t');
+      st.put({__chunked:1,totalPages:arr.length,chunks,chunkSize:PAGE_CHUNK_SIZE},docId);
+      for(let ci=0;ci<chunks;ci++){
+        st.put(arr.slice(ci*PAGE_CHUNK_SIZE,(ci+1)*PAGE_CHUNK_SIZE),`pgchunk_${docId}_${ci}`);
+      }
+      tx.oncomplete=ok;tx.onerror=()=>no(tx.error);
+    });
+  }catch(e){}
+}
+async function tgetPages(docId){
+  const head=await tget(docId);
+  if(!head)return [];
+  if(Array.isArray(head))return head;
+  if(head&&head.__chunked&&head.chunks>0){
+    try{
+      const d=await idb();
+      return await new Promise(ok=>{
+        const tx=d.transaction('t','readonly'), st=tx.objectStore('t');
+        const parts=new Array(head.chunks);
+        let left=head.chunks;
+        for(let ci=0;ci<head.chunks;ci++){
+          const req=st.get(`pgchunk_${docId}_${ci}`);
+          req.onsuccess=()=>{parts[ci]=Array.isArray(req.result)?req.result:[];if(--left===0)ok([].concat(...parts))};
+          req.onerror=()=>{parts[ci]=[];if(--left===0)ok([].concat(...parts))};
+        }
+      });
+    }catch(e){return []}
+  }
+  return [];
+}
+async function tgetPageChunk(docId,pageIdx){
+  const head=await tget(docId);
+  if(!head)return {pages:[],offset:0,total:0};
+  if(Array.isArray(head))return {pages:head,offset:0,total:head.length};
+  if(head&&head.__chunked){
+    const cs=head.chunkSize||PAGE_CHUNK_SIZE;
+    const ci=Math.max(0,Math.min(head.chunks-1,Math.floor((+pageIdx||0)/cs)));
+    const arr=(await tget(`pgchunk_${docId}_${ci}`))||[];
+    return {pages:arr,offset:ci*cs,total:head.totalPages||arr.length};
+  }
+  return {pages:[],offset:0,total:0};
+}
+async function tdelPages(docId){
+  const head=await tget(docId);
+  if(head&&head.__chunked&&head.chunks>0){
+    try{
+      const d=await idb();
+      await new Promise(ok=>{
+        const tx=d.transaction('t','readwrite'), st=tx.objectStore('t');
+        st.delete(docId);
+        for(let ci=0;ci<head.chunks;ci++)st.delete(`pgchunk_${docId}_${ci}`);
+        tx.oncomplete=ok;tx.onerror=ok;
+      });
+      return;
+    }catch(e){}
+  }
+  await tdel(docId);
+}
+window.SFStorage={PAGE_CHUNK_SIZE,CARD_SHARD_SIZE,tputPages,tgetPages,tgetPageChunk,tdelPages};
+
 // Saves are coalesced (~400 ms, and always on hide/close).
-// Full historical journal, sessions, passages, definitions & old briefs live in IndexedDB ('__sf_heavy')
-// so localStorage['studyforge-v1'] stays lean and never approaches browser ~5 MB quotas.
+// Full 10,000+ cards, 500+ books (250,000+ pages), 10,000+ note pages, journal, sessions & passages live in IndexedDB
+// so localStorage['studyforge-v1'] stays well under ~1.8 MB regardless of library size.
 let _sv=0, _idbHydrated=false;
 
-function persistHeavyToIdb(){
-  return tput('__sf_heavy',{
-    journal:(S.mind&&S.mind.journal)||[],
-    sessions:S.sessions||[],
-    probHist:(S.problems&&S.problems.hist)||[],
-    probQa:(S.problems&&S.problems.qaDb)||[],
-    pass:(S.hub&&S.hub.pass)||{},
-    defs:(S.hub&&S.hub.defs)||{},
-    brief:(S.brain&&S.brain.brief)||null,
-    t:S.t||Date.now()
-  }).catch(()=>{});
+async function persistHeavyToIdb(){
+  try{
+    const d=await idb();
+    const cards=Array.isArray(S.cards)?S.cards:[];
+    const cardShards=Math.ceil(cards.length/CARD_SHARD_SIZE);
+    await new Promise((ok,no)=>{
+      const tx=d.transaction('t','readwrite'), st=tx.objectStore('t');
+      st.put({
+        journal:(S.mind&&S.mind.journal)||[],
+        sessions:S.sessions||[],
+        probHist:(S.problems&&S.problems.hist)||[],
+        probQa:(S.problems&&S.problems.qaDb)||[],
+        pass:(S.hub&&S.hub.pass)||{},
+        defs:(S.hub&&S.hub.defs)||{},
+        brief:(S.brain&&S.brain.brief)||null,
+        books:Array.isArray(S.books)?S.books:[],
+        lib:Array.isArray(S.lib)?S.lib:[],
+        cardShards,
+        cardCount:cards.length,
+        t:S.t||Date.now()
+      },'__sf_heavy');
+      for(let si=0;si<cardShards;si++){
+        st.put(cards.slice(si*CARD_SHARD_SIZE,(si+1)*CARD_SHARD_SIZE),`__sf_cards_s${si}`);
+      }
+      tx.oncomplete=ok;tx.onerror=()=>no(tx.error);
+    });
+  }catch(_){}
 }
 
 const buildCompactLsPayload=()=>{
@@ -186,10 +271,33 @@ const buildCompactLsPayload=()=>{
       H.defs=slimDefs;
     }
   }
+  if(H.driveNoteSigs&&Object.keys(H.driveNoteSigs).length>200){
+    const sk=Object.keys(H.driveNoteSigs), slimSigs={};
+    sk.slice(-200).forEach(k=>{slimSigs[k]=H.driveNoteSigs[k]});
+    H.driveNoteSigs=slimSigs;
+  }
   clone.hub=H;
+  if(Array.isArray(S.cards)&&S.cards.length>900){
+    const now=Date.now();
+    const hot=S.cards.slice().sort((a,b)=>((a.due||0)<=now?0:1)-((b.due||0)<=now?0:1)||(+a.due||0)-(+b.due||0)).slice(0,900).map(c=>{
+      if(!c.aiExplain&&!c.aiMnemonic&&(!c.confHist||c.confHist.length<=4))return c;
+      return Object.assign({},c,{aiExplain:'',aiMnemonic:'',confHist:(c.confHist||[]).slice(-4),timeHist:(c.timeHist||[]).slice(-4)});
+    });
+    clone.cards=hot;
+    clone._cardsTotal=S.cards.length;
+  }
+  if(Array.isArray(S.books)&&S.books.length>80){
+    clone.books=S.books.slice(-80).map(b=>Array.isArray(b.log)&&b.log.length>5?Object.assign({},b,{log:b.log.slice(-5)}):b);
+    clone._booksTotal=S.books.length;
+  }
+  if(Array.isArray(S.lib)&&S.lib.length>120){
+    clone.lib=S.lib.slice(-120).map(doc=>Array.isArray(doc.hl)&&doc.hl.length>8?Object.assign({},doc,{hl:doc.hl.slice(-8)}):doc);
+    clone._libTotal=S.lib.length;
+  }
   if(S.mind){
     const M=Object.assign({},S.mind);
     if(Array.isArray(M.journal)&&M.journal.length>25)M.journal=M.journal.slice(-25);
+    if(Array.isArray(M.milestoneLedger)&&M.milestoneLedger.length>60)M.milestoneLedger=M.milestoneLedger.slice(-60);
     clone.mind=M;
   }
   if(Array.isArray(clone.sessions)&&clone.sessions.length>60){
@@ -223,6 +331,30 @@ async function hydrateHeavyFromIdb(){
   const hv=await tget('__sf_heavy');
   let changed=false;
   if(hv&&typeof hv==='object'){
+    if((+hv.cardShards||0)>0){
+      const cur=Array.isArray(S.cards)?S.cards:[];
+      const byId=new Map();
+      for(let si=0;si<hv.cardShards;si++){
+        const sh=await tget(`__sf_cards_s${si}`);
+        if(Array.isArray(sh))sh.forEach(c=>{if(c&&c.id)byId.set(c.id,c)});
+      }
+      cur.forEach(c=>{if(c&&c.id)byId.set(c.id,Object.assign({},byId.get(c.id)||{},c))});
+      if(byId.size>cur.length){S.cards=[...byId.values()];changed=true}
+    }
+    if(Array.isArray(hv.books)&&hv.books.length){
+      const cur=Array.isArray(S.books)?S.books:[];
+      const byId=new Map();
+      hv.books.forEach(b=>{if(b&&b.id)byId.set(b.id,b)});
+      cur.forEach(b=>{if(b&&b.id)byId.set(b.id,Object.assign({},byId.get(b.id)||{},b))});
+      if(byId.size>cur.length){S.books=[...byId.values()];changed=true}
+    }
+    if(Array.isArray(hv.lib)&&hv.lib.length){
+      const cur=Array.isArray(S.lib)?S.lib:[];
+      const byId=new Map();
+      hv.lib.forEach(doc=>{if(doc&&doc.id)byId.set(doc.id,doc)});
+      cur.forEach(doc=>{if(doc&&doc.id)byId.set(doc.id,Object.assign({},byId.get(doc.id)||{},doc))});
+      if(byId.size>cur.length){S.lib=[...byId.values()];changed=true}
+    }
     if(S.hub){
       const prevP=Object.keys(S.hub.pass||{}).length;
       const prevD=Object.keys(S.hub.defs||{}).length;
@@ -270,7 +402,7 @@ async function hydrateHeavyFromIdb(){
 
 function flush(){
   clearTimeout(_sv);_sv=0;if(typeof checkAch==='function')checkAch(true);
-  if(_idbHydrated||(S.mind&&S.mind.journal&&S.mind.journal.length>25)||(S.sessions&&S.sessions.length>60)){
+  if(_idbHydrated||(S.cards&&S.cards.length>900)||(S.books&&S.books.length>80)||(S.lib&&S.lib.length>120)||(S.mind&&S.mind.journal&&S.mind.journal.length>25)||(S.sessions&&S.sessions.length>60)){
     persistHeavyToIdb();
   }
   const put=()=>localStorage.setItem(K,buildCompactLsPayload());

@@ -42,9 +42,12 @@ function setRoute(g,s,isBack){
   stopEye();stopTTS();stopAllRec();
   if(wti){clearInterval(wti);wti=null}
   const ht=$('hTip');if(ht)ht.remove();
-  if(sec=='read'&&g!='read'){exitNativeFs();rToolsOpen=false}
+  if((sec=='read'||(sec=='study'&&sub=='notes'))&&(g!=sec||s!=sub)){exitNativeFs();readerFs=false;rToolsOpen=false}
   if(sec=='study'&&sub=='anat')unmount3D();
-  if(g!='study'||(s&&s!='review')){focusCardId=null;cardEditOpen=false;reviewActive=false;reviewFs=false;cardStartedTs=0;reviewQueue=[];previewDeckKey='';interleaveModalOpen=false;}
+  if(g!='study'||(s&&s!='review')){focusCardId=null;cardEditOpen=false;reviewActive=false;reviewFs=false;cardStartedTs=0;reviewQueue=[];if(previewMode==='review')previewDeckKey='';if(interleaveTarget==='review')interleaveModalOpen=false;}
+  if(g!='study'||s!='qm'){qmActive=false;qz=null;mt=null;if(previewMode==='qm')previewDeckKey='';if(interleaveTarget==='qm')interleaveModalOpen=false;}
+  if(g=='study'&&s=='problems'&&!(prevSnap.sec==='study'&&prevSnap.sub==='problems')&&!window._sfKeepProbMode){probMode='';}
+  window._sfKeepProbMode=false;
   if(g!='study')studyPregameDone=false;
   if(g=='plan'&&s=='goals'){g='journal';s='tracking';journalTrackTab='goals'}
   if(g=='plan'&&s=='agenda'){g='journal';s='tracking';journalTrackTab='calendar'}
@@ -96,11 +99,12 @@ function renderDrawer(){
 
 
 // ==================== VIEW & SESSION STATE ====================
-let deck='All', curCard=null, cardShown=false, cardAns='', cardFb='', cardOptOpen=false, cardEditOpen=false, focusCardId=null, studyFilterOpen=false, studyPregameDone=false, reviewActive=false, reviewFs=false, reviewQuery='', cardStartedTs=0, selectedClasses=[], journalTrackTab='goals', noteActiveId='', noteReaderActive=false, probMode='practice', calColor='#145343';
+let deck='All', curCard=null, cardShown=false, cardAns='', cardFb='', cardOptOpen=false, cardEditOpen=false, focusCardId=null, studyFilterOpen=false, studyPregameDone=false, reviewActive=false, reviewFs=false, reviewQuery='', cardStartedTs=0, selectedClasses=[], journalTrackTab='goals', noteActiveId='', noteReaderActive=false, probMode='', calColor='#145343';
 let addTagsOpen=false, addAiOpen=false, libTab='cards', libQuery='';
 let newUnitOpen=false, noteToCardsOpen=false, newCardOpen=false, revScopeChosen=false;
 let prefillProg='', prefillYear='', prefillCourse='', prefillUnit='', ntcTextDraft='', ntcNoteId='', revPracticeAll=false;
 let selectedDeckKeys=[], previewDeckKey='', previewMode='review', interleaveModalOpen=false, interleaveScope='all', interleaveDeckKeys=[], reviewQueue=[];
+let qmSelectedDeckKeys=[], qmActive=false, qmPool=[], qmIdx=0, interleaveTarget='review', lastSelPage=1, noteImgsCache={};
 let qmTab='quiz', qz=null, mt=null, addMsg='', genBusy=false;
 let jSparkOpen=false, jSpark='', jEchoOn=false, jPaperBusy=false, jPaperRes='', jQuickId='', jQuickMode='', jQuickTitle='', jQuickDate='', lastJournalId='', demoEcho=null, recapBusy=false, recapTxt='';
 let wFilter='all', wAiBusy=false, wDrill=null;
@@ -157,12 +161,15 @@ function renderModal(){
     return;
   }
   if(previewDeckKey){
-    const isLib=previewMode==='library';
-    const src=isLib?libraryDecks():allDeckModules();
+    const isLib=previewMode==='library', isQm=previewMode==='qm';
+    const src=isLib?libraryDecks():isQm?allTestModules():allDeckModules();
     const d=src.find(x=>x.key===previewDeckKey);
     if(d){
-      const isSel=selectedDeckKeys.includes(d.key);
-      const countLine=`${d.cards.length} card${d.cards.length===1?'':'s'}`+(isLib?` · ${d.notes.length} note${d.notes.length===1?'':'s'}`:'');
+      const isSel=isQm?qmSelectedDeckKeys.includes(d.key):selectedDeckKeys.includes(d.key);
+      const itemList=isQm?(d.items||[]):d.cards;
+      const countLine=isQm
+        ?`${itemList.length} item${itemList.length===1?'':'s'}`
+        :`${d.cards.length} card${d.cards.length===1?'':'s'}`+(isLib?` · ${d.notes.length} note${d.notes.length===1?'':'s'}`:'');
       let bodyHtml='';
       if(isLib){
         const both=d.cards.length&&d.notes.length;
@@ -194,7 +201,7 @@ function renderModal(){
         }).join('')}`:'';
         bodyHtml=(cardsHtml||notesHtml)?(cardsHtml+notesHtml):'<div class="m">Empty</div>';
       }else{
-        bodyHtml=d.cards.length?d.cards.map(c=>`<div class="sq-tile"><div style="font-weight:600;margin-bottom:4px">${esc(c.front)}</div><div class="m">${esc(c.back)}</div></div>`).join(''):'<div class="m">Empty</div>';
+        bodyHtml=itemList.length?itemList.map(c=>`<div class="sq-tile"><div style="font-weight:600;margin-bottom:4px">${esc(c.front)}</div><div class="m">${esc(c.back)}</div></div>`).join(''):'<div class="m">Empty</div>';
       }
       mr.innerHTML=`<div class="overlay"><div class="modal modal-wide">
         <div class="pillbar">
@@ -205,7 +212,7 @@ function renderModal(){
         </div>
         <div class="deck-preview-scroll">${bodyHtml}</div>
         <div class="modal-actions" style="justify-content:${isLib?'flex-end':'space-between'}">
-          ${isLib?'':`<button class="b${isSel?' pri':''}" data-a="revtogdeck" data-dk="${esc(d.key)}">${isSel?'✓ Selected':'Select Deck'}</button>`}
+          ${isLib?'':`<button class="b${isSel?' pri':''}" data-a="${isQm?'qmtogdeck':'revtogdeck'}" data-dk="${esc(d.key)}">${isSel?'✓ Selected':'Select'}</button>`}
           <button class="b" data-a="closepreview">${esc(tr('close'))}</button>
         </div>
       </div></div>`;
@@ -214,26 +221,27 @@ function renderModal(){
     previewDeckKey='';
   }
   if(interleaveModalOpen){
-    const decks=allDeckModules();
-    const allDue=(S.cards||[]).filter(c=>(c.due||0)<=Date.now());
-    const dueDeckCount=decks.filter(d=>d.dueCards.length>0).length;
+    const isQm=interleaveTarget==='qm';
+    const decks=isQm?allTestModules():allDeckModules();
+    const allPool=isQm?decks.flatMap(d=>d.items||[]):(S.cards||[]).filter(c=>(c.due||0)<=Date.now());
+    const activeDeckCount=decks.filter(d=>isQm?(d.items&&d.items.length>0):d.dueCards.length>0).length;
     const pickedDecks=decks.filter(d=>interleaveDeckKeys.includes(d.key));
-    const specDueCount=pickedDecks.reduce((n,d)=>n+d.dueCards.length,0);
-    const canStart=interleaveScope==='all'?allDue.length>0:specDueCount>0;
+    const specCount=pickedDecks.reduce((n,d)=>n+(isQm?(d.items||[]).length:d.dueCards.length),0);
+    const canStart=interleaveScope==='all'?allPool.length>0:specCount>0;
     mr.innerHTML=`<div class="overlay"><div class="modal modal-wide">
       <div class="pillbar" style="margin-bottom:10px">
         <h2>${esc(tr('interleave'))}</h2>
       </div>
       <div class="sf-actions-tight" style="margin-bottom:12px">
-        <button class="b sm${interleaveScope==='all'?' pri':''}" data-a="ilscope" data-v="all">All Due (${allDue.length})</button>
+        <button class="b sm${interleaveScope==='all'?' pri':''}" data-a="ilscope" data-v="all">${isQm?`All (${allPool.length})`:`All Due (${allPool.length})`}</button>
         <button class="b sm${interleaveScope==='specific'?' pri':''}" data-a="ilscope" data-v="specific">Specific Decks</button>
       </div>
       ${interleaveScope==='all'
-        ?`<div class="sq-tile">${allDue.length} due · ${dueDeckCount} deck${dueDeckCount===1?'':'s'}</div>`
-        :`<div class="m" style="margin-bottom:6px">${pickedDecks.length} selected · ${specDueCount} due</div>
-          <div class="deck-preview-scroll">${decks.length?decks.slice().sort((a,b)=>(b.dueCards.length-a.dueCards.length)||a.title.localeCompare(b.title)).map(d=>{const on=interleaveDeckKeys.includes(d.key);return `<button type="button" class="study-flat-tile${on?' is-sel':''}" data-a="iltogdeck" data-dk="${esc(d.key)}"><div class="sq-preview-front">${on?'✓ ':''}${esc(d.title)}<div class="m" style="font-size:12px;font-weight:400">${esc(d.sub)}</div></div><div class="sq-preview-meta">${d.dueCards.length} due</div></button>`}).join(''):'<div class="m">Empty</div>'}</div>`}
+        ?`<div class="sq-tile">${allPool.length} ${isQm?'items':'due'} · ${activeDeckCount} deck${activeDeckCount===1?'':'s'}</div>`
+        :`<div class="m" style="margin-bottom:6px">${pickedDecks.length} selected · ${specCount} ${isQm?'items':'due'}</div>
+          <div class="deck-preview-scroll">${decks.length?decks.slice().sort((a,b)=>((isQm?b.items.length:b.dueCards.length)-(isQm?a.items.length:a.dueCards.length))||a.title.localeCompare(b.title)).map(d=>{const on=interleaveDeckKeys.includes(d.key);const cnt=isQm?(d.items||[]).length:d.dueCards.length;return `<button type="button" class="study-flat-tile${on?' is-sel':''}" data-a="iltogdeck" data-dk="${esc(d.key)}"><div class="sq-preview-front">${on?'✓ ':''}${esc(d.title)}<div class="m" style="font-size:12px;font-weight:400">${esc(d.sub)}</div></div><div class="sq-preview-meta">${cnt} ${isQm?'items':'due'}</div></button>`}).join(''):'<div class="m">Empty</div>'}</div>`}
       <div class="modal-actions">
-        <button class="b pri" data-a="ilstart"${!canStart?' disabled':''}>Start Review</button>
+        <button class="b pri" data-a="ilstart"${!canStart?' disabled':''}>${isQm?'Start Test':'Start Review'}</button>
         <button class="b" data-a="closeinterleave">${esc(tr('close'))}</button>
       </div>
     </div></div>`;
@@ -264,11 +272,39 @@ function stopAllRec(){
 function bumpRev(){const d=today();S.mind.rev[d]=(S.mind.rev[d]||0)+1}
 
 document.addEventListener('selectionchange',()=>{
-  if(sec=='read'&&cd){
-    const s=String(window.getSelection?getSelection():'').trim();
-    if(s)lastSel=s;
+  if((sec=='read'||(sec=='study'&&sub=='notes'))&&cd){
+    const selObj=window.getSelection?getSelection():null;
+    const s=String(selObj||'').trim();
+    if(s){
+      lastSel=s;
+      const node=selObj&&selObj.anchorNode?(selObj.anchorNode.nodeType===1?selObj.anchorNode:selObj.anchorNode.parentElement):null;
+      const pgEl=node&&node.closest?node.closest('[data-page]'):null;
+      lastSelPage=pgEl?(+pgEl.dataset.page||(cd.pos||0)+1):((cd.pos||0)+1);
+    }
   }
 });
+document.addEventListener('mousedown',e=>{
+  if(e.target&&e.target.closest&&e.target.closest('[data-a="rhl"]')){
+    e.preventDefault();
+  }
+});
+function renderHighlightedHTML(rawText,hlList){
+  const src=String(rawText==null?'':rawText);
+  const terms=(Array.isArray(hlList)?hlList:[]).map(h=>String(h&&h.txt||'').trim()).filter(t=>t.length>=2);
+  if(!terms.length)return esc(src);
+  const uniq=[...new Set(terms)].sort((a,b)=>b.length-a.length).slice(0,60);
+  const escRe=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  const re=new RegExp('('+uniq.map(escRe).join('|')+')','gi');
+  let out='',last=0,m;
+  while((m=re.exec(src))!==null){
+    if(m.index>last)out+=esc(src.slice(last,m.index));
+    out+=`<mark class="sf-hl">${esc(m[0])}</mark>`;
+    last=re.lastIndex;
+    if(!m[0].length)re.lastIndex++;
+  }
+  out+=esc(src.slice(last));
+  return out;
+}
 document.addEventListener('visibilitychange',()=>{
   if(!(sec=='read'&&cd))return;
   if(document.hidden){if(typeof pauseReaderClock==='function')pauseReaderClock();else if(pageStartTs){pageActiveMs+=Date.now()-pageStartTs;pageStartTs=0}}
@@ -395,8 +431,77 @@ function upcomingExamAlerts(){
     return {ev,matched,due};
   });
 }
-function nextQ(){const p=poolCards();if(p.length<4){qz=null;return false}const c=p[Math.random()*p.length|0],o=[...new Set(shuf(p.filter(x=>x!==c&&x.back!==c.back)).map(x=>x.back))].slice(0,3);if(o.length<3){qz=null;return false}o.push(c.back);qz={c,o:shuf(o),pick:null,n:qz?qz.n:0,ok:qz?qz.ok:0};return true}
-function matchStart(){const p=poolCards();if(p.length<4){mt=null;return}const s=shuf(p.slice()).slice(0,6);mt={t:shuf([...s.map(c=>({k:c.id,x:c.front,s:0})),...s.map(c=>({k:c.id,x:c.back,s:1}))]),sel:null,done:new Set(),t0:Date.now(),end:0}}
+function allTestModules(){
+  const base=allDeckModules().map(d=>Object.assign({},d,{
+    items:d.cards.map(c=>({
+      id:c.id,
+      front:typeof hasCloze==='function'&&hasCloze(c.front)?c.front.replace(/\{\{c\d+::([^:}]+)(?:::([^}]+))?\}\}/gi,(_,a,h)=>`[${h||'…'}]`):c.front,
+      back:c.back,
+      detail:c.aiExplain||'',
+      kind:'card',
+      course:d.course,
+      unit:d.unit
+    }))
+  }));
+  const byKey={};
+  base.forEach(d=>{byKey[d.key]=d});
+  if(window.SFProblems&&SFProblems.render){/* ensures state seeded when problems loaded */}
+  const scList=(S.problems&&Array.isArray(S.problems.savedConcepts))?S.problems.savedConcepts:[];
+  scList.forEach(sc=>{
+    if(!sc||!sc.prompt)return;
+    const program=String(sc.program||'Problems').trim()||'Problems';
+    const year='Saved Concepts';
+    const course=String(sc.label||'Problems').trim()||'Problems';
+    const unit=String(sc.unit||'General').trim()||'General';
+    const key=makeDeckKey(program,year,course,unit);
+    if(!byKey[key]){
+      byKey[key]={key,program,year,course,unit,title:`${course} · ${unit}`,sub:`${program} › ${year}`,cards:[],dueCards:[],items:[]};
+      base.push(byKey[key]);
+    }
+    byKey[key].items.push({
+      id:sc.id,
+      front:sc.prompt,
+      back:sc.keyAns||String(sc.sol||'').split(/\.\s+/)[0].slice(0,120)||'See worked solution',
+      detail:sc.sol||'',
+      kind:'concept',
+      course,
+      unit
+    });
+  });
+  return base.sort((a,b)=>a.program.localeCompare(b.program)||a.year.localeCompare(b.year)||a.course.localeCompare(b.course)||a.unit.localeCompare(b.unit));
+}
+function nextQ(){
+  const p=Array.isArray(qmPool)&&qmPool.length?qmPool:allTestModules().flatMap(d=>d.items||[]);
+  if(!p.length){qz=null;return false}
+  const c=p[qmIdx%p.length]||p[0];
+  qmIdx=(qmIdx+1)%p.length;
+  const allItems=allTestModules().flatMap(d=>d.items||[]);
+  let wrong=[...new Set(shuf(p.filter(x=>x.id!==c.id&&x.back!==c.back)).map(x=>x.back))];
+  if(wrong.length<3){
+    const extra=shuf(allItems.filter(x=>x.id!==c.id&&x.back!==c.back&&!wrong.includes(x.back))).map(x=>x.back);
+    extra.forEach(b=>{if(wrong.length<3&&!wrong.includes(b))wrong.push(b)});
+  }
+  const fallbacks=['No change / zero net effect','Inverse proportional response','Requires compensatory inhibition'];
+  fallbacks.forEach(fb=>{if(wrong.length<3&&fb!==c.back&&!wrong.includes(fb))wrong.push(fb)});
+  const o=shuf([c.back,...wrong.slice(0,3)]);
+  qz={c,o,pick:null,n:qz?qz.n:0,ok:qz?qz.ok:0};
+  return true;
+}
+function matchStart(){
+  const p=Array.isArray(qmPool)&&qmPool.length?qmPool:allTestModules().flatMap(d=>d.items||[]);
+  if(!p.length){mt=null;return}
+  const s=shuf(p.slice()).slice(0,Math.min(6,p.length));
+  mt={
+    t:shuf([
+      ...s.map(c=>({k:c.id,x:String(c.front||'').slice(0,120)+(String(c.front||'').length>120?'…':''),s:0})),
+      ...s.map(c=>({k:c.id,x:String(c.back||'').slice(0,110)+(String(c.back||'').length>110?'…':''),s:1}))
+    ]),
+    sel:null,
+    done:new Set(),
+    t0:Date.now(),
+    end:0
+  };
+}
 
 
 // ==================== GRADES & GPA HELPERS ====================

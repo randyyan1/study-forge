@@ -12,7 +12,7 @@ function cacheTtsUrl(key,url){
     if(oldestUrl&&oldestUrl!==curAudioUrl){try{URL.revokeObjectURL(oldestUrl)}catch(_){}}
   }
 }
-function chunkSpeechText(text,maxLen=180){
+function chunkSpeechText(text,maxLen=165,firstMaxLen=85){
   const raw=String(text||'').replace(/\s+/g,' ').trim();
   if(!raw)return [];
   const sents=raw.match(/[^.!?]+[.!?]*\s*/g)||[raw];
@@ -20,11 +20,13 @@ function chunkSpeechText(text,maxLen=180){
   sents.forEach(s=>{
     const clean=s.trim();
     if(!clean)return;
-    if(clean.length<=maxLen){out.push(clean);return}
-    // Break overly long sentences at clause boundaries so Safari/macOS WebSpeech never cuts off
+    const cap=out.length===0?firstMaxLen:maxLen;
+    if(clean.length<=cap){out.push(clean);return}
+    // Break first & long sentences at clause boundaries for near-zero first-syllable latency
     let buf='';
-    clean.split(/(?<=[,;:])\s+|\s+(?=(?:and|but|or|avec|mais|pour|dans)\b)/i).forEach(part=>{
-      if((buf+' '+part).trim().length>maxLen&&buf){out.push(buf.trim());buf=part}
+    clean.split(/(?<=[,;:])\s+|\s+(?=(?:and|but|or|which|that|avec|mais|pour|dans)\b)/i).forEach(part=>{
+      const curCap=out.length===0?firstMaxLen:maxLen;
+      if((buf+' '+part).trim().length>curCap&&buf){out.push(buf.trim());buf=part}
       else buf=(buf+' '+part).trim();
     });
     if(buf)out.push(buf);
@@ -56,7 +58,11 @@ function stopTTS(){
   clearInterval(ttsKeepAlive);ttsKeepAlive=null;
   if(curAudio){try{curAudio.pause();curAudio.currentTime=0}catch(e){}curAudio=null}
   curAudioUrl='';
-  try{if(window.speechSynthesis)speechSynthesis.cancel()}catch(e){}
+  try{
+    if(window.speechSynthesis&&(speechSynthesis.speaking||speechSynthesis.pending||speechSynthesis.paused)){
+      speechSynthesis.cancel();
+    }
+  }catch(e){}
 }
 function pickBrowserVoice(lang){
   const vs=window.speechSynthesis?(speechSynthesis.getVoices()||[]):[];
@@ -69,14 +75,15 @@ function pickBrowserVoice(lang){
     const n=String(v.name||'');
     const l=String(v.lang||'').toLowerCase();
     if(noveltyRe.test(n))s-=50;
-    if(/siri/i.test(n))s+=25;
-    if(/premium|natural|neural/i.test(n))s+=22;
-    if(/enhanced/i.test(n))s+=18;
-    if(/google|microsoft.*online|ava|zoe|samantha|daniel|karen|moira|tessa|am[eé]lie|thomas|audrey|aurelie|chantal|nicolas/i.test(n))s+=12;
+    // Prefer local low-latency OS voices (<40ms startup) over buffered cloud WebSpeech voices
+    if(v.localService)s+=20;
+    if(/siri/i.test(n))s+=22;
+    if(/premium|natural|neural/i.test(n))s+=16;
+    if(/enhanced/i.test(n))s+=14;
+    if(/ava|zoe|samantha|daniel|karen|moira|tessa|david|zira|mark|hazel|george|am[eé]lie|thomas|audrey|aurelie|chantal|nicolas|hortense|paul|julie/i.test(n))s+=12;
     if(pref==='fr'&&/fr-ca|fr_ca/.test(l))s+=6;
     if(pref==='en'&&/en-ca|en-us|en-gb/.test(l))s+=4;
-    if(v.default)s+=2;
-    if(!v.localService)s+=4;
+    if(v.default)s+=4;
     return s;
   };
   return vs.filter(v=>v.lang.toLowerCase().startsWith(pref)).sort((a,b)=>rank(b)-rank(a))[0]||null;
@@ -84,9 +91,10 @@ function pickBrowserVoice(lang){
 function speakBrowser(text,lang,onEnd,seq=ttsSeq){
   if(seq!==ttsSeq)return;
   if(!window.speechSynthesis||!text){if(onEnd)onEnd();return}
+  try{if(speechSynthesis.paused)speechSynthesis.resume()}catch(_){}
   const lNorm=String(lang||'en').toLowerCase();
   const voice=pickBrowserVoice(lNorm);
-  const chunks=chunkSpeechText(text,180);
+  const chunks=chunkSpeechText(text,165,85);
   if(!chunks.length){if(onEnd)onEnd();return}
   let idx=0;
   ttsKeepAlive=setInterval(()=>{try{if(speechSynthesis.speaking&&!speechSynthesis.paused){speechSynthesis.pause();speechSynthesis.resume()}}catch(e){}},12000);
@@ -103,6 +111,40 @@ function speakBrowser(text,lang,onEnd,seq=ttsSeq){
   }
   next();
 }
+async function fetchGeminiTtsAudioUrl(chunkText,voiceName){
+  const cKey=`${voiceName}|${chunkText}`;
+  let url=ttsCache.get(cKey);
+  if(url){cacheTtsUrl(cKey,url);return url}
+  const model=(S.tts.ttsModel||'gemini-2.5-flash-preview-tts').trim();
+  const models=[...new Set([model,'gemini-2.5-flash-preview-tts'])];
+  for(const m of models){
+    const ac=typeof AbortController!=='undefined'?new AbortController():null;
+    const tid=ac?setTimeout(()=>ac.abort(),2400):null;
+    try{
+      const endpoint=`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(cfg.key.trim())}`;
+      const res=await fetch(endpoint,{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        signal:ac?ac.signal:undefined,
+        body:JSON.stringify({
+          contents:[{parts:[{text:chunkText}]}],
+          generationConfig:{
+            responseModalities:['AUDIO'],
+            speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName}}}
+          }
+        })
+      });
+      if(!res.ok)continue;
+      const j=await res.json();
+      const b64=j?.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+      if(!b64)continue;
+      url=URL.createObjectURL(pcmToWavBlob(b64,24000));
+      cacheTtsUrl(cKey,url);
+      return url;
+    }catch(_){}
+    finally{if(tid)clearTimeout(tid)}
+  }
+  throw new Error('TTS_FAST_FALLBACK');
+}
 async function speakText(text,langHint,onEnd){
   if(!text){if(onEnd)onEnd();return}
   stopTTS();
@@ -110,49 +152,38 @@ async function speakText(text,langHint,onEnd){
   const lang=langHint||detectLang(text);
   if(S.tts.engine=='gemini'&&hasGeminiKey()){
     const voiceName=lang.startsWith('fr')?(S.tts.gemFr||'Kore'):(S.tts.gemEn||'Aoede');
-    const cKey=`${voiceName}|${text.slice(0,500)}`;
-    try{
-      let url=ttsCache.get(cKey);
-      if(!url){
-        const model=(S.tts.ttsModel||'gemini-3.8-flash-lite-tts').trim();
-        const endpoint=`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cfg.key.trim())}`;
-        const res=await spacedGeminiFetch(endpoint,{
-          method:'POST',headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({
-            contents:[{parts:[{text:text.slice(0,1000)}]}],
-            generationConfig:{
-              responseModalities:['AUDIO'],
-              speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName}}}
-            }
-          })
-        },{retryOn429:false});
+    const chunks=chunkSpeechText(String(text).slice(0,1200),220,95);
+    if(chunks.length){
+      try{
+        let nextPromise=fetchGeminiTtsAudioUrl(chunks[0],voiceName);
+        for(let i=0;i<chunks.length;i++){
+          const url=await nextPromise;
+          if(seq!==ttsSeq)return;
+          if(i+1<chunks.length)nextPromise=fetchGeminiTtsAudioUrl(chunks[i+1],voiceName).catch(()=>null);
+          if(!url)throw new Error('NO_CHUNK');
+          await new Promise((resolve,reject)=>{
+            curAudioUrl=url;
+            curAudio=new Audio(url);
+            curAudio.playbackRate=Math.max(0.7,Math.min(2.0,S.tts.rate||1.05));
+            curAudio.onended=()=>{curAudio=null;curAudioUrl='';resolve()};
+            curAudio.onerror=err=>{curAudio=null;curAudioUrl='';reject(err)};
+            curAudio.play().catch(reject);
+          });
+          if(seq!==ttsSeq)return;
+        }
+        if(onEnd)onEnd();
+        return;
+      }catch(e){
         if(seq!==ttsSeq)return;
-        if(!res.ok)throw new Error('TTS_'+res.status);
-        const j=await res.json();
-        if(seq!==ttsSeq)return;
-        const b64=j?.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
-        if(!b64)throw new Error('NO_AUDIO');
-        url=URL.createObjectURL(pcmToWavBlob(b64,24000));
-        cacheTtsUrl(cKey,url);
-      }else{
-        cacheTtsUrl(cKey,url);
       }
-      if(seq!==ttsSeq)return;
-      curAudioUrl=url;
-      curAudio=new Audio(url);
-      curAudio.playbackRate=Math.max(0.7,Math.min(2.0,S.tts.rate||1.05));
-      curAudio.onended=()=>{if(seq!==ttsSeq)return;curAudio=null;curAudioUrl='';if(onEnd)onEnd()};
-      curAudio.onerror=()=>{if(seq!==ttsSeq)return;curAudio=null;curAudioUrl='';speakBrowser(text,lang,onEnd,seq)};
-      await curAudio.play();
-      return;
-    }catch(e){
-      if(seq!==ttsSeq)return;
-      // Seamless fallback to polished browser voices
     }
   }
   if(seq===ttsSeq)speakBrowser(text,lang,onEnd,seq);
 }
-if(window.speechSynthesis)speechSynthesis.onvoiceschanged=()=>{if(typeof sec!=='undefined'&&sec=='settings'&&typeof renderBg==='function')renderBg()};
+if(window.speechSynthesis){
+  try{speechSynthesis.getVoices()}catch(_){}
+  speechSynthesis.onvoiceschanged=()=>{if(typeof sec!=='undefined'&&sec=='settings'&&typeof renderBg==='function')renderBg()};
+}
 
 // ==================== AI HD EAR (MEDIARECORDER -> GEMINI AUDIO) ====================
 let hdRec=null, hdChunks=[], hdStream=null;
@@ -269,13 +300,13 @@ const I18N={
   en:{
     hub:'Home',today:'Today',matrix:'Decision Matrix',calendar:'Calendar',
     study:'Study',tracking:'Tracking',read:'Reading',journal:'Journal',mind:'Mind',plan:'Plan & Goals',settings:'Settings',
-    review:'Flashcard Review',notes:'Notes',problems:'Problems',qm:'Quiz & Match',add:'Add Card',anat:'Models',labs:'Labs',lib:'Library',cardsOnly:'Library',library:'Library',importSub:'Import',
+    review:'Flashcard Review',notes:'Notes',problems:'Problems',qm:'Test',add:'Add Card',anat:'Models',labs:'Labs',lib:'Library',cardsOnly:'Library',library:'Library',importSub:'Import',
     goals:'Goals',wins:'Deliberate Record',screentime:'Screen Time',finance:'Finance',finBudget:'Budget & Cash',finInvest:'Investments & Market',finResearch:'Research & Recommendations',finAuto:'Autonomous Fund & Security',consistency:'Consistency & Streaks',
     reader:'Reader',books:'Book Log',write:'Journal',daily:'Literature',recaps:'Recaps & Remember When',
     words:'Database',wordhunt:'Word Hunt',coach:'Speak & Read Coach',eye:'Eye Training',focus:'Focus & Memory',
     cal:'Calendar',grades:'Grades & GPA',
     program:'Program',yearLbl:'Year',classLbl:'Class',course:'Class',unitModLbl:'Unit / Module',unit:'Unit / Module',all:'All',
-    confPrompt:'How confident are you before flipping?',low:'Low',med:'Medium',high:'High',
+    confPrompt:'How confident are you before flipping?',confMeter:'Confidence Meter',yourAns:'Your Answer',low:'Low',med:'Medium',high:'High',
     showAns:'Show Answer',interleave:'Interleave',
     whyPrompt:'Elaborative interrogation: Why is this true or how does it apply clinically?',
     leechWarn:'Leech detected (4+ lapses). Rewrite it, add a mnemonic, or split into two smaller cards.',
@@ -299,13 +330,13 @@ const I18N={
   fr:{
     hub:'Accueil',today:'Aujourd’hui',matrix:'Matrice',calendar:'Calendrier',
     study:'Études',tracking:'Suivi',read:'Lecture',journal:'Journal',mind:'Esprit',plan:'Plan et objectifs',settings:'Paramètres',
-    review:'Révision',notes:'Notes',problems:'Problèmes',qm:'Quiz et association',add:'Ajouter',anat:'Modèles',labs:'Labos',lib:'Bibliothèque',cardsOnly:'Bibliothèque',library:'Bibliothèque',importSub:'Importer',
+    review:'Révision',notes:'Notes',problems:'Problèmes',qm:'Test',add:'Ajouter',anat:'Modèles',labs:'Labos',lib:'Bibliothèque',cardsOnly:'Bibliothèque',library:'Bibliothèque',importSub:'Importer',
     goals:'Objectifs',wins:'Carnet de progrès',screentime:'Temps d’écran',finance:'Finances',finBudget:'Budget et liquidités',finInvest:'Investissements et marché',finResearch:'Recherche et recommandations',finAuto:'Fonds autonome & Sécurité',consistency:'Régularité et séries',
     reader:'Lecteur',books:'Carnet de lecture',write:'Journal',daily:'Littérature',recaps:'Bilans et souvenirs',
     words:'Base de mots',wordhunt:'Chasse aux mots',coach:'Coach oral et lecture',eye:'Entraînement visuel',focus:'Focus et mémoire',
     cal:'Calendrier',grades:'Notes et GPA',
     program:'Programme',yearLbl:'Année',classLbl:'Cours',course:'Cours',unitModLbl:'Unité / Module',unit:'Unité / Module',all:'Tous',
-    confPrompt:'Quel est votre niveau de confiance avant de retourner ?',low:'Faible',med:'Moyen',high:'Élevé',
+    confPrompt:'Quel est votre niveau de confiance avant de retourner ?',confMeter:'Indice de confiance',yourAns:'Votre réponse',low:'Faible',med:'Moyen',high:'Élevé',
     showAns:'Afficher la réponse',interleave:'Mélanger',
     whyPrompt:'Interrogation élaborative : pourquoi est-ce vrai ou comment l’appliquer en clinique ?',
     leechWarn:'Carte « sangsue » détectée (4+ oublis). Reformulez-la, ajoutez un moyen mnémotechnique ou divisez-la.',

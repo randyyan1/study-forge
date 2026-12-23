@@ -13,6 +13,7 @@ window.SFHub={
   surl,
   gpw,
   driveSort:()=>h().driveSortNotes!==false,
+  buildDriveScaleManifest:()=>buildDriveScaleManifest(),
   merge:(a,b)=>merge(a,b),
   status:()=>sm||(window.SFBrain?SFBrain.getStatus():'')
 };
@@ -209,11 +210,12 @@ function merge(a,b){
   return m;
 }
 
-async function rl(put,digest,driveNotes){
+async function rl(put,digest,driveNotes,driveShards){
   const payload={k:stk(),dev:(window.SFSecurity&&SFSecurity.getDeviceId)?SFSecurity.getDeviceId():''};
   if(put)payload.put=put;
   if(digest)payload.digest=digest;
   if(Array.isArray(driveNotes)&&driveNotes.length)payload.driveNotes=driveNotes;
+  if(Array.isArray(driveShards)&&driveShards.length)payload.driveShards=driveShards;
   const r=await fetch(surl(),{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(payload)});
   const j=await r.json();
   if(window.SFSecurity&&SFSecurity.applyRemoteSyncSecurityFlags)SFSecurity.applyRemoteSyncSecurityFlags(j);
@@ -221,10 +223,65 @@ async function rl(put,digest,driveNotes){
   return j;
 }
 
+function buildDriveScaleManifest(){
+  const cards=Array.isArray(S.cards)?S.cards:[];
+  const books=Array.isArray(S.books)?S.books:[];
+  const libs=Array.isArray(S.lib)?S.lib:[];
+  const cardShardSize=(window.SFStorage&&SFStorage.CARD_SHARD_SIZE)||2500;
+  const pageChunkSize=(window.SFStorage&&SFStorage.PAGE_CHUNK_SIZE)||100;
+  const cardShards=Math.max(1,Math.ceil(cards.length/cardShardSize));
+  const notePages=libs.reduce((s,d)=>s+Math.max(1,+d.n||1),0);
+  const noteChunks=libs.reduce((s,d)=>s+Math.max(1,Math.ceil(Math.max(1,+d.n||1)/pageChunkSize)),0);
+  const bookPages=books.reduce((s,b)=>s+Math.max(0,+b.pages||0),0);
+  const bookChunks=books.reduce((s,b)=>s+Math.ceil(Math.max(0,+b.pages||0)/pageChunkSize),0);
+  const estDriveMb=(((cards.length*540)+(notePages*1850)+(bookPages*1750))/(1024*1024));
+  return {
+    cards:cards.length,
+    cardShards,
+    notes:libs.length,
+    notePages,
+    noteChunks,
+    books:books.length,
+    bookPages,
+    bookChunks,
+    totalShards:cardShards+noteChunks+bookChunks,
+    estDriveMb:Math.round(estDriveMb*10)/10
+  };
+}
+
+async function buildDriveShardPayload(){
+  const cards=Array.isArray(S.cards)?S.cards:[];
+  const books=Array.isArray(S.books)?S.books:[];
+  const cardShardSize=(window.SFStorage&&SFStorage.CARD_SHARD_SIZE)||2500;
+  const sigs=h().driveShardSigs=h().driveShardSigs||{};
+  const out=[];
+  if(cards.length>cardShardSize&&gpw()){
+    const num=Math.ceil(cards.length/cardShardSize);
+    for(let si=0;si<num&&out.length<4;si++){
+      const slice=cards.slice(si*cardShardSize,(si+1)*cardShardSize);
+      const last=slice[slice.length-1]||{};
+      const sig=`c:${si}:${slice.length}:${last.id||''}:${last.due||0}:${last.reps||0}`;
+      const id=`cardshard_${si}`;
+      if(sigs[id]===sig)continue;
+      const enc=await encryptBackup(JSON.stringify(slice),gpw());
+      out.push({id,title:`cards-shard-${String(si).padStart(3,'0')}.sfenc`,ext:'SFENC',path:['StudyForge','Cards'],moveOnly:false,content:enc,sig});
+    }
+  }
+  if(books.length>80&&gpw()){
+    const sig=`b:${books.length}:${(books[books.length-1]||{}).id||''}`;
+    if(sigs.books_catalog!==sig){
+      const enc=await encryptBackup(JSON.stringify(books),gpw());
+      out.push({id:'books_catalog',title:'books-catalog.sfenc',ext:'SFENC',path:['StudyForge','Books'],moveOnly:false,content:enc,sig});
+    }
+  }
+  return out;
+}
+
 async function buildDriveSyncPayload(){
   if(h().driveSortNotes===false||typeof buildDriveLibraryPlan!=='function')return [];
   const plan=buildDriveLibraryPlan();
   const sigs=h().driveNoteSigs=h().driveNoteSigs||{};
+  const getPgs=(window.SFStorage&&SFStorage.tgetPages)?SFStorage.tgetPages:tget;
   const out=[];
   let contentSent=0;
   for(let i=0;i<plan.items.length;i++){
@@ -237,10 +294,10 @@ async function buildDriveSyncPayload(){
     const curTail=`${it.title}|${it.ext}|${it.n}`;
     const moveOnly=!!(prevSig&&prevTail===curTail);
     if(!moveOnly&&contentSent<8){
-      if(it.kind==='doc')content=String(it.body||'').slice(0,25000);
-      else if(typeof tget==='function'){
-        const pgs=await tget(it.id);
-        if(Array.isArray(pgs))content=pgs.join('\n\n--- Page ---\n\n').slice(0,25000);
+      if(it.kind==='doc')content=String(it.body||'').slice(0,60000);
+      else if(typeof getPgs==='function'){
+        const pgs=await getPgs(it.id);
+        if(Array.isArray(pgs))content=pgs.join('\n\n--- Page ---\n\n').slice(0,60000);
       }
       contentSent++;
     }
@@ -264,11 +321,19 @@ async function sync(manual){
     }
     if(res.brief){SFBrain.applyBrief(res.brief);dirty=1;if(pend&&h().pass[ld()]){pend=false;setTimeout(()=>passage(),300)}}
     const dNotes=await buildDriveSyncPayload();
-    const putRes=await rl(await encryptBackup(JSON.stringify(S),gpw()),SFBrain.buildDigest(),dNotes);
-    if(dNotes.length&&putRes&&!putRes.err){
-      const sigs=h().driveNoteSigs=h().driveNoteSigs||{};
-      dNotes.forEach(n=>{sigs[n.id]=n.sig});
-      save();
+    const dShards=await buildDriveShardPayload();
+    const syncSnap=(S.cards&&S.cards.length>2500)?buildCompactLsPayload():JSON.stringify(S);
+    const putRes=await rl(await encryptBackup(syncSnap,gpw()),SFBrain.buildDigest(),dNotes,dShards);
+    if(putRes&&!putRes.err){
+      if(dNotes.length){
+        const sigs=h().driveNoteSigs=h().driveNoteSigs||{};
+        dNotes.forEach(n=>{sigs[n.id]=n.sig});
+      }
+      if(dShards.length){
+        const ss=h().driveShardSigs=h().driveShardSigs||{};
+        dShards.forEach(sh=>{ss[sh.id]=sh.sig});
+      }
+      if(dNotes.length||dShards.length)save();
     }
     lastSync=S.t;sm='Synced '+new Date().toLocaleTimeString()+(putRes&&putRes.driveSynced?` · Drive: ${putRes.driveSynced}`:'');
   }catch(e){lastSync=S.t;sm='Sync failed ('+(e.message||e)+')'}

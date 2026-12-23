@@ -182,7 +182,10 @@ const ACTIONS={
     noteActiveId=doc.id;
     setRoute('study','notes');
     openGoalGate('Notes',doc.title,async(goal,min)=>{
-      cd=doc;rtx=(await tget(doc.id))||[];pdfDocObj=null;
+      cd=doc;
+      const getPgs=(window.SFStorage&&SFStorage.tgetPages)?SFStorage.tgetPages:tget;
+      rtx=(await getPgs(doc.id))||[];pdfDocObj=null;
+      if(doc.hasImgs&&!noteImgsCache[doc.id]){const im=await tget(doc.id+'_imgs');if(Array.isArray(im))noteImgsCache[doc.id]=im;}
       readerFs=false;readerChrome=true;rsOpen=false;rHlOpen=false;rToolsOpen=false;rQuickMode='';rLastDocKey='';
       if(doc.isPdf){const raw=await tget(doc.id+'_raw');if(raw&&typeof loadPdfJs==='function'){await loadPdfJs();pdfDocObj=await pdfjsLib.getDocument({data:new Uint8Array(raw)}).promise}}
       pageActiveMs=0;if(typeof resumeReaderClock==='function')resumeReaderClock();else pageStartTs=Date.now();
@@ -424,7 +427,10 @@ const ACTIONS={
   ropen:t=>{
     const doc=S.lib.find(x=>x.id==t.dataset.id);if(!doc)return;
     openGoalGate('Reading',doc.title,async(goal,min)=>{
-      cd=doc;rtx=(await tget(doc.id))||[];pdfDocObj=null;
+      cd=doc;
+      const getPgs=(window.SFStorage&&SFStorage.tgetPages)?SFStorage.tgetPages:tget;
+      rtx=(await getPgs(doc.id))||[];pdfDocObj=null;
+      if(doc.hasImgs&&!noteImgsCache[doc.id]){const im=await tget(doc.id+'_imgs');if(Array.isArray(im))noteImgsCache[doc.id]=im;}
       readerFs=true;readerChrome=true;rsOpen=false;rHlOpen=false;rToolsOpen=false;rQuickMode='';rLastDocKey='';
       if(doc.isPdf){const raw=await tget(doc.id+'_raw');if(raw){await loadPdfJs();pdfDocObj=await pdfjsLib.getDocument({data:new Uint8Array(raw)}).promise}}
       pageActiveMs=0;if(typeof resumeReaderClock==='function')resumeReaderClock();else pageStartTs=Date.now();
@@ -437,25 +443,66 @@ const ACTIONS={
   rchrome:()=>{readerChrome=!readerChrome;if(!readerChrome){rsOpen=false;rHlOpen=false;rToolsOpen=false;rQuickMode=''}render()},
   rtools:()=>{rToolsOpen=!rToolsOpen;if(rToolsOpen){rsOpen=false;rHlOpen=false}render()},
   rzoom:t=>{const z=t.dataset.v;S.rd.pdfZoom=z=='reset'?1.5:Math.max(0.8,Math.min(2.8,+(S.rd.pdfZoom||1.5)+(+z)));save();render()},
-  rdel:t=>{const id=t.dataset.id;S.lib=S.lib.filter(x=>x.id!=id);tdel(id);tdel(id+'_raw');save();render()},
-  rback:()=>{recordPagePace(cd,cd.pos);stopTTS();exitNativeFs();rSpk=false;cd=null;rHlOpen=false;rToolsOpen=false;rQuickMode='';rsOpen=false;render()},
-  rfinish:()=>{recordPagePace(cd,cd.pos);stopTTS();exitNativeFs();rSpk=false;if(activeSession)activeSession.wpm=cd.wpm;cd=null;rHlOpen=false;rToolsOpen=false;rQuickMode='';rsOpen=false;openPostReflect();render()},
-  rtogpdf:()=>{S.rd.pdfMode=(S.rd.pdfMode||'orig')=='orig'?'reflow':'orig';save();render()},
+  rdel:t=>{const id=t.dataset.id;S.lib=S.lib.filter(x=>x.id!=id);if(window.SFStorage&&SFStorage.tdelPages)SFStorage.tdelPages(id);else tdel(id);tdel(id+'_raw');tdel(id+'_imgs');delete noteImgsCache[id];if(cd&&cd.id==id){cd=null;noteReaderActive=false;readerFs=false}save();render()},
+  rback:()=>{recordPagePace(cd,cd.pos);stopTTS();exitNativeFs();readerFs=false;rSpk=false;cd=null;rHlOpen=false;rToolsOpen=false;rQuickMode='';rsOpen=false;render()},
+  rfinish:()=>{recordPagePace(cd,cd.pos);stopTTS();exitNativeFs();readerFs=false;rSpk=false;if(activeSession)activeSession.wpm=cd.wpm;cd=null;rHlOpen=false;rToolsOpen=false;rQuickMode='';rsOpen=false;openPostReflect();render()},
+  rtogpdf:()=>{if(cd&&cd.hasImgs&&!cd.isPdf){S.rd.imgMode=S.rd.imgMode==='orig'?'text':'orig'}else{S.rd.pdfMode=(S.rd.pdfMode||'orig')=='orig'?'reflow':'orig'}save();render()},
   rtogscroll:()=>{S.rd.contScroll=!(S.rd.contScroll!==false);save();render()},
   rset:()=>{rsOpen=!rsOpen;if(rsOpen){rHlOpen=false;rToolsOpen=false;rQuickMode=''}render()},
   rhlview:()=>{rHlOpen=!rHlOpen;if(rHlOpen){rsOpen=false;rToolsOpen=false;rQuickMode=''}render()},
-  rhlgo:t=>{if(!cd)return;recordPagePace(cd,cd.pos);stopTTS();rSpk=false;cd.pos=Math.max(0,Math.min(cd.n-1,+t.dataset.p||0));rHlOpen=false;save();render();const sc=$('readerScroll');if(sc)sc.scrollTop=0},
+  rhlgo:t=>{
+    if(!cd)return;
+    recordPagePace(cd,cd.pos);stopTTS();rSpk=false;
+    cd.pos=Math.max(0,Math.min(cd.n-1,+t.dataset.p||0));
+    rHlOpen=false;save();render();
+    setTimeout(()=>{
+      if(S.rd.contScroll!==false){
+        const el=document.querySelector(`[data-page="${cd.pos+1}"]`);
+        if(el&&el.scrollIntoView){el.scrollIntoView({behavior:'smooth',block:'start'});return}
+      }
+      const sc=$('readerScroll')||$('noteReaderScroll');if(sc)sc.scrollTop=0;
+    },15);
+  },
   rhldel:t=>{if(!cd)return;cd.hl.splice(+t.dataset.i,1);save();render()},
   rhlj:t=>{if(!cd)return;const h=cd.hl[+t.dataset.i];if(h){rQuickMode='journal';rQuickText=h.txt;rQuickNote='';rHlOpen=false;rsOpen=false;render()}},
   rhlc:t=>{if(!cd)return;const h=cd.hl[+t.dataset.i];if(h){rQuickMode='card';rQuickText=h.txt;rQuickBack='';rQuickDeck=cd.title||'Reading';rHlOpen=false;rsOpen=false;render()}},
   rprev:()=>{if(!cd)return;recordPagePace(cd,cd.pos);stopTTS();rSpk=false;cd.pos=Math.max(0,cd.pos-1);save();render();const sc=$('readerScroll');if(sc)sc.scrollTop=0},
   rnext:()=>{if(!cd)return;recordPagePace(cd,cd.pos);stopTTS();rSpk=false;cd.pos=Math.min(cd.n-1,cd.pos+1);save();render();const sc=$('readerScroll');if(sc)sc.scrollTop=0},
-  rtts:()=>{if(rSpk){rSpk=false;stopTTS();render()}else{const txt=(rtx[cd.pos]||'').trim();if(!txt){toast('No readable text on this page');return}rSpk=true;render();speakText(txt,null,()=>{rSpk=false;render()})}},
+  rtts:()=>{
+    if(rSpk){rSpk=false;stopTTS();render();return}
+    const selNow=String(window.getSelection?getSelection():'').trim();
+    const isCont=(S.rd&&S.rd.contScroll!==false);
+    const startIdx=Math.max(0,+cd?.pos||0);
+    const rawPage=isCont?rtx.slice(startIdx,startIdx+4).join('\n\n'):(rtx[startIdx]||'');
+    const txt=(selNow||rawPage||'').trim();
+    if(!txt){toast('No readable text on this page');return}
+    rSpk=true;render();
+    speakText(txt,null,()=>{rSpk=false;render()});
+  },
   rhl:()=>{
     if(!cd)return;
-    const sel=(String(window.getSelection?getSelection():'').trim()||lastSel).trim();
-    if(!sel){toast(cd.isPdf&&S.rd.pdfMode=='orig'?'Switch to Dyslexic Reflow to select text':'Select text on the page first');return}
-    cd.hl.push({txt:sel.slice(0,500),p:cd.pos+1});lastSel='';save();toast('Highlight saved (p.'+(cd.pos+1)+')');render();
+    const liveSelObj=window.getSelection?getSelection():null;
+    const liveSel=String(liveSelObj||'').trim();
+    if(liveSel){
+      lastSel=liveSel;
+      const node=liveSelObj&&liveSelObj.anchorNode?(liveSelObj.anchorNode.nodeType===1?liveSelObj.anchorNode:liveSelObj.anchorNode.parentElement):null;
+      const pgEl=node&&node.closest?node.closest('[data-page]'):null;
+      if(pgEl)lastSelPage=+pgEl.dataset.page||(cd.pos+1);
+    }
+    const sel=(liveSel||lastSel).trim();
+    if(!sel){
+      const showingImgOnly=(cd.isPdf&&(S.rd.pdfMode||'orig')=='orig')||(cd.hasImgs&&(S.rd.pdfMode||'orig')=='orig');
+      toast(showingImgOnly?'Switch to Reflow to select and highlight text':'Select text on the page first');
+      return;
+    }
+    const pNum=Math.max(1,Math.min(cd.n||1,lastSelPage||((cd.pos||0)+1)));
+    cd.hl=Array.isArray(cd.hl)?cd.hl:[];
+    if(!cd.hl.some(h=>h.txt===sel.slice(0,500)&&h.p===pNum)){
+      cd.hl.push({txt:sel.slice(0,500),p:pNum});
+    }
+    lastSel='';
+    try{if(liveSelObj&&liveSelObj.removeAllRanges)liveSelObj.removeAllRanges()}catch(_){}
+    save();toast('Highlighted (p.'+pNum+')');render();
   },
   rtw:()=>{
     if(!cd)return;
@@ -516,19 +563,42 @@ const ACTIONS={
   windel:t=>{S.mind.wins=S.mind.wins.filter(x=>x.id!=t.dataset.id);save();render()},
 
   // Study, 3D & Labs
-  show:()=>{cardShown=true;render()},
+  show:()=>{if($('ans'))cardAns=$('ans').value;cardShown=true;render()},
   conf:t=>{curConf=t.dataset.v;render()},
   toginterleave:()=>{interleaveMode=!interleaveMode;curCard=null;qz=null;mt=null;render()},
   revtogdeck:t=>{const k=t.dataset.dk;if(!k)return;if(selectedDeckKeys.includes(k))selectedDeckKeys=selectedDeckKeys.filter(x=>x!==k);else selectedDeckKeys.push(k);renderModal();render()},
   revcleardecks:()=>{selectedDeckKeys=[];render()},
   revpreviewdeck:t=>{const k=t.dataset.dk;if(!k)return;previewMode='review';previewDeckKey=k;renderModal()},
   libpreviewdeck:t=>{const k=t.dataset.dk;if(!k)return;previewMode='library';previewDeckKey=k;renderModal()},
+  qmtogdeck:t=>{const k=t.dataset.dk;if(!k)return;if(qmSelectedDeckKeys.includes(k))qmSelectedDeckKeys=qmSelectedDeckKeys.filter(x=>x!==k);else qmSelectedDeckKeys.push(k);renderModal();render()},
+  qmpreviewdeck:t=>{const k=t.dataset.dk;if(!k)return;previewMode='qm';previewDeckKey=k;renderModal()},
   closepreview:()=>{previewDeckKey='';renderModal()},
-  openinterleave:()=>{interleaveModalOpen=true;renderModal()},
+  openinterleave:()=>{interleaveTarget='review';interleaveModalOpen=true;renderModal()},
+  openqminterleave:()=>{interleaveTarget='qm';interleaveModalOpen=true;renderModal()},
   closeinterleave:()=>{interleaveModalOpen=false;renderModal()},
   ilscope:t=>{interleaveScope=t.dataset.v==='specific'?'specific':'all';renderModal()},
   iltogdeck:t=>{const k=t.dataset.dk;if(!k)return;if(interleaveDeckKeys.includes(k))interleaveDeckKeys=interleaveDeckKeys.filter(x=>x!==k);else interleaveDeckKeys.push(k);renderModal()},
   ilstart:()=>{
+    if(interleaveTarget==='qm'){
+      const mods=allTestModules();
+      let pool=[], label=`${tr('qm')} · ${tr('interleave')}`;
+      if(interleaveScope==='all'){
+        pool=mods.flatMap(d=>d.items||[]);
+      }else{
+        const picked=mods.filter(d=>interleaveDeckKeys.includes(d.key));
+        pool=picked.flatMap(d=>d.items||[]);
+        label=picked.length===1?picked[0].title:`Interleaved (${picked.length} modules)`;
+      }
+      if(!pool.length){toast('No items in selection');return}
+      const queued=shuf(pool.slice());
+      interleaveModalOpen=false;renderModal();
+      openGoalGate(tr('qm'),label,(goal,min)=>{
+        qmPool=queued;qmIdx=0;qz=null;mt=null;qmActive=true;
+        activeSession={kind:tr('qm'),title:label,goal,targetMin:min,t0:Date.now()};
+        render();
+      });
+      return;
+    }
     const now=Date.now();
     let pool=[], label=tr('interleave');
     if(interleaveScope==='all'){
@@ -542,6 +612,24 @@ const ACTIONS={
     const queued=shuf(pool.slice());
     interleaveModalOpen=false;renderModal();
     if(window.SFLink&&SFLink.startQueueReview)SFLink.startQueueReview(queued,label);
+  },
+  qmstart:()=>{
+    const selMods=allTestModules().filter(d=>qmSelectedDeckKeys.includes(d.key));
+    if(!selMods.length){toast('Select at least one module first');return}
+    const queued=shuf(selMods.flatMap(d=>d.items||[]).slice());
+    if(!queued.length){toast('Selected module has no items');return}
+    const label=selMods.length===1?selMods[0].title:`${selMods.length} Selected Modules`;
+    openGoalGate(tr('qm'),label,(goal,min)=>{
+      qmPool=queued;qmIdx=0;qz=null;mt=null;qmActive=true;
+      activeSession={kind:tr('qm'),title:label,goal,targetMin:min,t0:Date.now()};
+      render();
+    });
+  },
+  qmfinish:()=>{
+    exitNativeFs();
+    qmActive=false;qz=null;mt=null;
+    activeSession=activeSession||{kind:tr('qm'),title:tr('qm'),t0:Date.now()-60000};
+    openPostReflect();render();
   },
   revstart:()=>{
     const selDecks=allDeckModules().filter(d=>selectedDeckKeys.includes(d.key));
@@ -612,7 +700,10 @@ const ACTIONS={
     const doc=(S.lib||[]).find(x=>x.id==t.dataset.id);if(!doc)return;
     noteActiveId=doc.id;
     openGoalGate('Notes',doc.title,async(goal,min)=>{
-      cd=doc;rtx=(await tget(doc.id))||[];pdfDocObj=null;
+      cd=doc;
+      const getPgs=(window.SFStorage&&SFStorage.tgetPages)?SFStorage.tgetPages:tget;
+      rtx=(await getPgs(doc.id))||[];pdfDocObj=null;
+      if(doc.hasImgs&&!noteImgsCache[doc.id]){const im=await tget(doc.id+'_imgs');if(Array.isArray(im))noteImgsCache[doc.id]=im;}
       readerFs=false;readerChrome=true;rsOpen=false;rHlOpen=false;rToolsOpen=false;rQuickMode='';rLastDocKey='';
       if(doc.isPdf){const raw=await tget(doc.id+'_raw');if(raw&&typeof loadPdfJs==='function'){await loadPdfJs();pdfDocObj=await pdfjsLib.getDocument({data:new Uint8Array(raw)}).promise}}
       pageActiveMs=0;if(typeof resumeReaderClock==='function')resumeReaderClock();else pageStartTs=Date.now();
@@ -626,7 +717,9 @@ const ACTIONS={
     const pages=[];let curP='';
     String(note.body).split(/\n\s*\n/).forEach(p=>{if((curP+p).length>1800&&curP){pages.push(curP.trim());curP=''}curP+=p+'\n\n'});
     if(curP.trim())pages.push(curP.trim());
-    const fid=rid();await tput(fid,pages);
+    const fid=rid();
+    const putPgs=(window.SFStorage&&SFStorage.tputPages)?SFStorage.tputPages:tput;
+    await putPgs(fid,pages);
     const doc={id:fid,title:note.title,n:pages.length||1,pos:0,hl:[],isPdf:false,ext:'TXT',wpm:(S.rd&&S.rd.baseWpm)||210};
     S.lib.push(doc);save();
     noteActiveId=doc.id;
@@ -638,9 +731,9 @@ const ACTIONS={
   },
   notefinish:()=>{
     if(cd)recordPagePace(cd,cd.pos);
-    stopTTS();rSpk=false;
+    stopTTS();exitNativeFs();readerFs=false;rSpk=false;
     if(activeSession&&cd)activeSession.wpm=cd.wpm;
-    noteReaderActive=false;cd=null;
+    noteReaderActive=false;cd=null;rHlOpen=false;rsOpen=false;
     openPostReflect();render();
   },
   togCardOpt:()=>{cardOptOpen=!cardOptOpen;render()},
@@ -648,7 +741,7 @@ const ACTIONS={
   gr:()=>runCardAI('gr'),
   ex:()=>runCardAI('ex'),
   mn:()=>runCardAI('mn'),
-  qmtab:t=>{qmTab=t.dataset.v;render()},
+  qmtab:t=>{qmTab=t.dataset.v==='match'?'match':'quiz';qz=null;mt=null;render()},
   pick:t=>{if(qz&&qz.pick==null){qz.pick=+t.dataset.i;qz.n++;if(qz.o[qz.pick]==qz.c.back)qz.ok++;render()}},
   nq:()=>{nextQ();render()},
   mp:t=>{if(!mt||mt.end)return;const i=+t.dataset.i,x=mt.t[i];if(mt.sel==null)mt.sel=i;else if(mt.sel==i)mt.sel=null;else{if(mt.t[mt.sel].k==x.k&&mt.t[mt.sel].s!=x.s){mt.done.add(x.k);if(mt.done.size*2==mt.t.length)mt.end=Date.now()}mt.sel=null}render()},
@@ -1094,25 +1187,102 @@ async function runCardAI(kind){
     if(!curCard.aiMnemonic){curCard.aiMnemonic=cardFb;save()}
     render();return;
   }
-  // Check Answer: instant local keyword grading (0ms), plus optional AI polish if configured
+  // Check Answer: comprehensive multi-dimensional recall diagnostic (0ms offline + optional AI refinement)
   const ansTxt=($('ans')?$('ans').value:cardAns||'').trim();
   cardAns=ansTxt;
-  const refTxt=(typeof hasCloze==='function'&&hasCloze(curCard.front)?extractClozeAnswers(curCard.front)+' ':'')+(curCard.back||'');
-  const normToks=s=>[...new Set(String(s||'').toLowerCase().split(/[^a-z0-9à-ÿ]+/).filter(w=>w.length>=3&&!['the','and','for','with','that','from','are','this','into'].includes(w)))];
+  const clozeRef=(typeof hasCloze==='function'&&hasCloze(curCard.front))?extractClozeAnswers(curCard.front):'';
+  const refTxt=((clozeRef?clozeRef+' ':'')+(curCard.back||'')).trim();
+  const stopWords=new Set(['the','and','for','with','that','from','are','this','into','when','then','than','also','have','has','had','will','would','should','could','their','there','which','where','while','about','between','through','due','via','per','near','such','both','each','most','more','less','only','very','upon','onto']);
+  const stem=w=>w.replace(/(?:ing|tion|sion|ment|ness|ally|ed|es|s)$/,'');
+  const extractTerms=s=>{
+    const seen=new Set(), list=[];
+    String(s||'').toLowerCase().split(/[^a-z0-9à-ÿ.%+-]+/).forEach(raw=>{
+      const keepPct=/%$/.test(raw)&&/\d/.test(raw);
+      const w=raw.replace(/^[.%+-]+|[.%+-]+$/g,'')+(keepPct?'%':'');
+      if(w.length<2||stopWords.has(w))return;
+      if(w.length<3&&!/\d/.test(w))return;
+      if(!seen.has(w)){seen.add(w);list.push(w)}
+    });
+    return list;
+  };
+  const editDist1=(a,b)=>{
+    if(Math.abs(a.length-b.length)>1)return false;
+    let i=0,j=0,d=0;
+    while(i<a.length&&j<b.length){
+      if(a[i]===b[j]){i++;j++}
+      else{if(++d>1)return false;if(a.length>b.length)i++;else if(b.length>a.length)j++;else{i++;j++}}
+    }
+    return d+(a.length-i)+(b.length-j)<=1;
+  };
   if(!ansTxt){
-    cardFb=`Type a quick answer above to compare, or review target: ${curCard.back}`;
+    const keyPreview=extractTerms(refTxt).slice(0,6).join(', ');
+    cardFb=`Write an answer above before checking to receive full diagnostic grading.\nKey concepts to recall: ${keyPreview||'see answer'}\nTarget: ${curCard.back}`;
     render();return;
   }
-  const refK=normToks(refTxt), ansSet=new Set(normToks(ansTxt));
-  const matched=refK.filter(w=>ansSet.has(w));
-  const pct=refK.length?Math.round((matched.length/refK.length)*100):0;
-  cardFb=`Instant Check (${pct}% key terms matched): ${matched.length}/${refK.length||1} — Reference: ${curCard.back}`;
+  const refTerms=extractTerms(refTxt);
+  const ansTerms=extractTerms(ansTxt);
+  const ansStems=ansTerms.map(stem);
+  const matched=[], nearMatched=[], missing=[];
+  refTerms.forEach(rt=>{
+    const rStem=stem(rt);
+    if(ansTerms.includes(rt)||(rStem.length>=4&&ansStems.includes(rStem))){
+      matched.push(rt);
+    }else if(rt.length>=5&&ansTerms.some(at=>at.length>=5&&editDist1(rt,at))){
+      nearMatched.push(rt);
+    }else{
+      missing.push(rt);
+    }
+  });
+
+  // Numeric & directional/polarity precision checks
+  const refNums=(refTxt.match(/-?\d+(?:\.\d+)?%?/g)||[]);
+  const ansNums=new Set(ansTxt.match(/-?\d+(?:\.\d+)?%?/g)||[]);
+  const missedNums=refNums.filter(n=>!ansNums.has(n));
+  const polarPairs=[
+    [/\b(increase[sd]?|rising|rises|elevate[sd]?|higher|up|hyper\w*)\b/i,/\b(decrease[sd]?|falling|falls|drop[sd]?|lower|down|hypo\w*)\b/i,'increase vs. decrease'],
+    [/\b(inhibit[sd]?|block[sd]?|suppress(?:es|ed)?|prevent[sd]?)\b/i,/\b(activate[sd]?|stimulate[sd]?|promote[sd]?|trigger[sd]?)\b/i,'activation vs. inhibition'],
+    [/\b(before|prior|pre-?\w+)\b/i,/\b(after|following|post-?\w+)\b/i,'sequence order (before vs. after)'],
+    [/\b(not|never|without|unless|absent)\b/i,/\b(always|with|present)\b/i,'negation / condition']
+  ];
+  const inversions=[];
+  polarPairs.forEach(([reA,reB,lbl])=>{
+    const refA=reA.test(refTxt), refB=reB.test(refTxt);
+    const ansA=reA.test(ansTxt), ansB=reB.test(ansTxt);
+    if((refA&&!refB&&ansB&&!ansA)||(refB&&!refA&&ansA&&!ansB))inversions.push(lbl);
+  });
+
+  const effHits=matched.length+nearMatched.length*0.8;
+  let pct=refTerms.length?Math.round((effHits/refTerms.length)*100):100;
+  if(inversions.length)pct=Math.min(pct,45);
+  const verdict=inversions.length
+    ?`Directional Inversion Detected (${pct}%)`
+    :pct>=82?`Strong Recall (${pct}%)`
+    :pct>=50?`Partial Recall (${pct}%)`
+    :`Needs Tightening (${pct}%)`;
+
+  const lines=[`Verdict: ${verdict} — ${matched.length+nearMatched.length}/${Math.max(1,refTerms.length)} core concepts captured.`];
+  if(matched.length||nearMatched.length){
+    lines.push(`Matched: ${[...matched,...nearMatched.map(w=>w+' (~spelling)')].slice(0,10).join(', ')}`);
+  }
+  if(inversions.length){
+    lines.push(`Precision Alert: Check polarity/direction on ${inversions.join('; ')}.`);
+  }
+  if(missedNums.length){
+    lines.push(`Numeric Detail Missed: ${[...new Set(missedNums)].join(', ')}`);
+  }
+  const missedNumSet=new Set(missedNums.map(n=>n.toLowerCase()));
+  const nonNumMissing=missing.filter(m=>!missedNumSet.has(m));
+  if(nonNumMissing.length){
+    lines.push(`Missing Concepts: ${nonNumMissing.slice(0,8).join(', ')}`);
+  }
+  lines.push(`Target Answer: ${curCard.back}`);
+  cardFb=lines.join('\n');
   render();
   if(hasAI()){
     const targetCard=curCard;
     try{
-      const r=await askGemini(`Grade "${ansTxt}" vs "${curCard.back}" for "${curCard.front}" in <55 words.`);
-      if(curCard===targetCard&&r&&r.text){cardFb=r.text;render()}
+      const r=await askGemini(`Evaluate the learner's written flashcard answer concisely across 4 short lines (Verdict & %, What Was Accurate, Missing/Imprecise Nuance, Memory Anchor).\nQuestion: "${curCard.front}"\nTarget Answer: "${curCard.back}"\nLearner Wrote: "${ansTxt}"\nKeep under 85 words, plain text, no markdown bullets.`,{maxOut:220});
+      if(curCard===targetCard&&r&&r.text){cardFb=r.text.trim();render()}
     }catch(_){}
   }
 }
@@ -1376,17 +1546,43 @@ document.addEventListener('change',async e=>{
   else if(id=='rcSrcSel'){rcSrc=e.target.value;rcReport=null;if(rcSrc.startsWith('builtin:')){const b=BUILTIN_PASS[+rcSrc.split(':')[1]];rcText=b.text;rcLang=b.lang}else if(rcSrc.startsWith('lib:')){const d=S.lib.find(x=>x.id==rcSrc.slice(4));if(!d)return;const pgs=(await tget(d.id))||[];rcText=(pgs[d.pos]||'').slice(0,520)}render()}
   else if(id=='eSpdR'){eyeSpeed=+e.target.value;render()}
   else if(id=='eSzR'){eyeSize=+e.target.value;render()}
+  else if(id=='notePicFile'&&e.target.files&&e.target.files.length){
+    const files=Array.from(e.target.files);
+    rMsg=`Preparing ${files.length} picture${files.length===1?'':'s'} for OCR…`;render();
+    try{
+      const meta={
+        title:$('impNoteTitle')?val('impNoteTitle').trim():'',
+        program:$('impNoteProg')?val('impNoteProg').trim():'',
+        year:$('impNoteYear')?val('impNoteYear').trim():'',
+        course:$('impNoteCrs')?val('impNoteCrs').trim():'',
+        unit:$('impNoteUnit')?val('impNoteUnit').trim():''
+      };
+      if(!window.SFPicNotes)throw new Error('Picture-to-Notes OCR engine not loaded');
+      const res=await SFPicNotes.importPicturesToNote(files,meta,{
+        onStatus:msg=>{rMsg=msg;render(true);}
+      });
+      const doc=res&&res.doc;
+      if(doc){
+        noteActiveId=doc.id;
+        rMsg=`Transcribed "${doc.title}" (${doc.n} page${doc.n===1?'':'s'} · ${doc.ocrConf||0}% OCR clarity).`;
+        toast(`Created note from picture: ${doc.title}`);
+        if($('impNoteTitle'))$('impNoteTitle').value='';
+      }
+    }catch(x){rMsg='Picture OCR error: '+(x.message||x)}
+    render();
+  }
   else if((id=='rf'||id=='noteReaderFile')&&e.target.files[0]){
     const file=e.target.files[0];rMsg='Importing '+file.name+'…';render();
     try{
       const meta={
+        title:$('impNoteTitle')?val('impNoteTitle').trim():'',
         program:$('impNoteProg')?val('impNoteProg').trim():'',
         year:$('impNoteYear')?val('impNoteYear').trim():'',
         course:$('impNoteCrs')?val('impNoteCrs').trim():'',
         unit:$('impNoteUnit')?val('impNoteUnit').trim():''
       };
       const doc=window.SFLink?await SFLink.importFileToReader(file,meta):null;
-      rMsg=doc?`Added ${file.name} (${doc.n} page${doc.n===1?'':'s'})`:'Import unavailable';
+      rMsg=doc?`Added ${doc.title} (${doc.n} page${doc.n===1?'':'s'})`:'Import unavailable';
       if(doc&&id=='noteReaderFile'){toast(`Imported ${doc.title} (${doc.ext})`);noteActiveId=doc.id;}
     }catch(x){rMsg='Import error: '+x.message}
     render();
@@ -1452,6 +1648,21 @@ document.addEventListener('change',async e=>{
     }
     revScopeChosen=selectedDeckKeys.length>0||(fProg!=='All'||fYear!=='All'||fCourse!=='All');
     revPracticeAll=false;interleaveMode=false;deck='All';curCard=null;qz=null;mt=null;render();
+  }
+  else if(e.target.dataset.qmfilt){
+    const qf=e.target.dataset.qmfilt;
+    if(qf=='prog'){fProg=e.target.value;fYear='All';fCourse='All';fUnit='All'}
+    else if(qf=='year'){fYear=e.target.value;fCourse='All';fUnit='All'}
+    else if(qf=='course'){fCourse=e.target.value;fUnit='All'}
+    else{
+      const chosen=e.target.value;
+      if(chosen&&chosen!=='All'){
+        const matches=allTestModules().filter(d=>(fProg==='All'||d.program===fProg)&&(fYear==='All'||d.year===fYear)&&(fCourse==='All'||d.course===fCourse)&&d.unit===chosen);
+        matches.forEach(d=>{if(!qmSelectedDeckKeys.includes(d.key))qmSelectedDeckKeys.push(d.key)});
+      }
+      fUnit='All';
+    }
+    qz=null;mt=null;render();
   }
   else if(e.target.dataset.libfilt){
     const lf=e.target.dataset.libfilt;
@@ -1568,3 +1779,26 @@ document.addEventListener('change',async e=>{
     }catch(x){if($('bkMsg'))$('bkMsg').innerHTML='<div class="notice err">Restore failed: '+esc((x&&x.message)||'Check password if encrypted.')+'</div>'}
   }
 });
+
+document.addEventListener('input',e=>{
+  if(e.target&&e.target.id==='ans')cardAns=e.target.value;
+},{passive:true});
+
+document.addEventListener('scroll',e=>{
+  if(!cd||(S.rd&&S.rd.contScroll===false))return;
+  const t=e.target;
+  if(!t||(t.id!=='noteReaderScroll'&&t.id!=='readerScroll'))return;
+  const segs=t.querySelectorAll('[data-page]');
+  if(!segs.length)return;
+  const topEdge=t.getBoundingClientRect().top+80;
+  let best=1;
+  for(let i=0;i<segs.length;i++){
+    if(segs[i].getBoundingClientRect().top<=topEdge)best=+segs[i].dataset.page||1;
+    else break;
+  }
+  if(cd.pos!==best-1){
+    cd.pos=best-1;
+    const st=$('notePageStat');
+    if(st)st.textContent=` · Page ${best}/${Math.max(1,+cd.n||1)}`;
+  }
+},{passive:true,capture:true});

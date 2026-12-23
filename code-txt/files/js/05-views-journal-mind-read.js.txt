@@ -467,17 +467,23 @@ function renderReading(v){
   }
   if(cd){
     const R=S.rd, isOrig=false;
-    const docKey=`${cd.id}:${cd.pos}`;
+    const isCont=(R.contScroll!==false);
+    const totalPages=Math.max(1,+cd.n||(Array.isArray(rtx)?rtx.length:1));
+    const docKey=`${cd.id}:${isCont?'cont':cd.pos}`;
     const prevEl=$('readerScroll');
     const savedScroll=(prevEl&&rLastDocKey===docKey)?prevEl.scrollTop:0;
     rLastDocKey=docKey;
-    const pg=(rtx[cd.pos]||'').replace(/-\n/g,'');
-    const paras=pg.split(/\n\s*\n/).filter(Boolean);
     const thMap={paper:['#fbfaf7','#111315'],cream:['#f4ecd8','#2a2219'],blue:['#e6eef6','#102136'],dark:['#121417','#f2f0e8']};
     const th=thMap[R.th]||thMap.cream;
     const wMap={narrow:'580px',comfort:'760px',wide:'1020px',full:'100%'};
     const maxW=wMap[R.width||'comfort']||'760px';
-    const pct=cd.n>0?Math.round(((cd.pos+1)/cd.n)*100):0;
+    const hls=Array.isArray(cd.hl)?cd.hl:[];
+    const renderPageParas=(idx)=>{
+      const pg=(rtx[idx]||'').replace(/-\n/g,'');
+      const paras=pg.split(/\n\s*\n/).filter(Boolean);
+      const pageHls=hls.filter(h=>!h.p||h.p===idx+1||isCont);
+      return paras.map(p=>`<p>${typeof renderHighlightedHTML==='function'?renderHighlightedHTML(p,pageHls):esc(p)}</p>`).join('');
+    };
     const optsPanelHTML=`<div class="${readerFs?'reader-fs-opts':'c'}" style="${readerFs?'':'margin-top:8px;background:var(--surf)'}">
       <div class="pillbar" style="margin-bottom:8px"><b>${esc(tr('options'))}</b><button class="b sm" style="margin:0" data-a="rset">✕ ${esc(tr('close'))}</button></div>
       <div class="opt-grid" style="${readerFs?'':'display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px'}">
@@ -492,63 +498,42 @@ function renderReading(v){
       </div>
     </div>`;
     const hlPanelHTML=`<div class="reader-quick-panel">
-      <div class="pillbar"><b>${esc(tr('highlights'))} (${cd.hl.length})</b><button class="b sm" style="margin:0" data-a="rhlview">✕ ${esc(tr('close'))}</button></div>
-      ${cd.hl.slice().reverse().map((h,ri)=>{const idx=cd.hl.length-1-ri;return `<div class="reader-hl-item">
-        <div class="pillbar"><span class="badge info">p.${h.p}</span><div style="display:flex;gap:4px;flex-wrap:wrap">
-          <button class="b sm" style="margin:0" data-a="rhlgo" data-p="${h.p-1}">Go</button>
-          <button class="b sm" style="margin:0" data-a="rhlj" data-i="${idx}">${esc(tr('toJournal'))}</button>
-          <button class="b sm" style="margin:0" data-a="rhlc" data-i="${idx}">${esc(tr('toFlashcard'))}</button>
+      <div class="pillbar"><b>${esc(tr('highlights'))} (${hls.length})</b><button class="b sm" style="margin:0" data-a="rhlview">✕ ${esc(tr('close'))}</button></div>
+      ${hls.slice().reverse().map((h,ri)=>{const idx=hls.length-1-ri;return `<div class="reader-hl-item">
+        <div class="pillbar"><span class="badge info">p.${h.p||1}</span><div style="display:flex;gap:4px;flex-wrap:wrap">
+          <button class="b sm" style="margin:0" data-a="rhlgo" data-p="${(h.p||1)-1}">Go</button>
           <button class="b sm" style="margin:0" data-a="rhldel" data-i="${idx}">✕</button>
         </div></div>
         <div style="margin-top:4px;font-size:15px">${esc(h.txt)}</div>
       </div>`}).join('')||''}
     </div>`;
-    const quickPanelHTML=rQuickMode?`<div class="reader-quick-panel">
-      <div class="pillbar"><b>${rQuickMode=='journal'?'Save Takeaway to Journal':'Create Study Flashcard'}</b><button class="b sm" style="margin:0" data-a="rqclose">✕ ${esc(tr('close'))}</button></div>
-      ${rQuickMode=='journal'?`
-        <textarea id="rqTxt" style="min-height:74px" placeholder="Selected excerpt or takeaway…">${esc(rQuickText)}</textarea>
-        <input id="rqNote" placeholder="Note" value="${esc(rQuickNote)}">
-        <button class="b pri sm" data-a="rqsave">${esc(tr('save'))} → Journal</button>
-      `:`
-        <input id="rqDeck" placeholder="Deck name" value="${esc(rQuickDeck||cd.title)}">
-        <textarea id="rqFront" style="min-height:60px" placeholder="Front (term or question)…">${esc(rQuickText)}</textarea>
-        <textarea id="rqBack" style="min-height:60px" placeholder="Back (definition or explanation)…">${esc(rQuickBack)}</textarea>
-        <button class="b pri sm" data-a="rqsave">${esc(tr('save'))} → Study Card</button>
-      `}
-    </div>`:'';
-    const ts=typeof readerTimeStats==='function'?readerTimeStats(cd):{wpm:cd.wpm||210,pct:cd.n>0?Math.round(((cd.pos+1)/cd.n)*100):0,calibrated:false,pageLabel:'',bookLabel:`~${estMinutesLeft(cd)} min left`};
-    const captureTrayHTML=rToolsOpen?`<div class="reader-capture-tray">
-      <button class="b sm" data-a="rhl">${esc(tr('addHighlight'))}</button>
-      <button class="b sm" data-a="rtw">${esc(tr('addWordDb'))}</button>
-      <button class="b sm${rQuickMode=='journal'?' pri':''}" data-a="rjt">${esc(tr('toJournal'))}</button>
-      <button class="b sm${rQuickMode=='card'?' pri':''}" data-a="rsc">${esc(tr('toFlashcard'))}</button>
-      <button class="b sm" data-a="rdgen"${bookGenBusyId==='c:reader'?' disabled':''}>${bookGenBusyId==='c:reader'?'Generating…':'Page → Cards'}</button>
-      <button class="b sm" data-a="rdlab"${bookGenBusyId==='l:reader'?' disabled':''}>${bookGenBusyId==='l:reader'?'Building…':'Page → Lab'}</button>
-      <button class="b sm${rHlOpen?' pri':''}" data-a="rhlview">${esc(tr('highlights'))} (${cd.hl.length})</button>
-    </div>`:'';
+    const ts=typeof readerTimeStats==='function'?readerTimeStats(cd):{wpm:cd.wpm||210,pct:totalPages>0?Math.round((((cd.pos||0)+1)/totalPages)*100):0,calibrated:false,pageLabel:'',bookLabel:`~${estMinutesLeft(cd)} min left`};
     const headerButtonsHTML=`<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
       <button class="b sm${rsOpen?' pri':''}" style="margin:0" data-a="rset">Aa</button>
-      <button class="b sm${rSpk?' pri':''}" style="margin:0" data-a="rtts">${rSpk?'Stop':esc(tr('listen'))}</button>
-      <button class="b sm${rToolsOpen||rHlOpen||rQuickMode?' pri':''}" style="margin:0" data-a="rtools">Study &amp; Capture ${rToolsOpen?'▴':'▾'}</button>
+      <button class="b sm" style="margin:0" data-a="rtogscroll">${isCont?esc(tr('singlePage')):esc(tr('contScroll'))}</button>
+      <button class="b sm${rSpk?' pri':''}" style="margin:0" data-a="rtts">${rSpk?esc(tr('stop')):esc(tr('listen'))}</button>
+      <button class="b sm" style="margin:0" data-a="rhl">${esc(tr('addHighlight'))}</button>
+      ${hls.length||rHlOpen?`<button class="b sm${rHlOpen?' pri':''}" style="margin:0" data-a="rhlview">${esc(tr('highlights'))} (${hls.length})</button>`:''}
       ${readerFs
-        ?`<button class="b sm" style="margin:0" data-a="rchrome">${esc(tr('hideControls'))}</button>`
+        ?`<button class="b sm" style="margin:0" data-a="rchrome">${esc(tr('hideControls'))}</button><button class="b sm" style="margin:0" data-a="rfs">${esc(tr('exitFullscreen'))}</button>`
         :`<button class="b sm" style="margin:0" data-a="rfs">${esc(tr('fullscreen'))}</button>`}
       <button class="b sm pri" style="margin:0" data-a="rfinish">Done</button>
     </div>`;
-    const bodyContent=isOrig
-      ?`<div class="pdf-wrap${readerFs?' fs-pdf':''}"><canvas id="pdfCanvas" class="pdf-canvas${(R.pdfZoom||1.5)>1.55?' zoomed':''} ${R.th=='cream'?'tint-cream':R.th=='blue'?'tint-blue':R.th=='dark'?'tint-dark':''}"></canvas></div>`
-      :`<div class="reader-fs-page" style="max-width:${maxW};background:${th[0]};color:${th[1]};font-family:${R.f=='Atkinson'?"'Atkinson Hyperlegible'":R.f},sans-serif;font-size:${R.s}px;line-height:${R.l};letter-spacing:${R.ls}em;word-spacing:${R.ws}em;${readerFs?'padding:10px 6px 32px':'padding:24px;border-radius:10px;border:1px solid var(--bd);margin:12px auto'}">${paras.length?paras.map(p=>`<p>${esc(p)}</p>`).join(''):'<i>No selectable text on this page.</i>'}</div>`;
-    const navBarHTML=`<div class="reader-fs-bot">
+    const fontStyle=`max-width:${maxW};background:${th[0]};color:${th[1]};font-family:${R.f=='Atkinson'?"'Atkinson Hyperlegible'":R.f},sans-serif;font-size:${R.s}px;line-height:${R.l};letter-spacing:${R.ls}em;word-spacing:${R.ws}em`;
+    const bodyContent=isCont
+      ?`<div class="${readerFs?'':'note-cont-scroll'}" id="${readerFs?'':'noteReaderScroll'}"><div class="reader-fs-page note-cont-sheet" style="${fontStyle};${readerFs?'padding:10px 6px 32px':'padding:24px 28px;margin:12px auto'}">${Array.from({length:totalPages},(_,i)=>`<div class="note-cont-seg" data-page="${i+1}">${renderPageParas(i)}</div>`).join('')||'<i>No selectable text in this document.</i>'}</div></div>`
+      :`<div class="reader-fs-page" data-page="${(cd.pos||0)+1}" style="${fontStyle};${readerFs?'padding:10px 6px 32px':'padding:24px;border-radius:var(--r-md);margin:12px auto'}">${renderPageParas(cd.pos||0)||'<i>No selectable text on this page.</i>'}</div>`;
+    const navBarHTML=!isCont?`<div class="reader-fs-bot">
       <div style="display:flex;gap:8px;align-items:center">
         <button class="b sm" style="margin:0" data-a="rprev"${cd.pos<=0?' disabled':''}>‹</button>
-        <input id="rj" type="range" min="1" max="${cd.n}" value="${cd.pos+1}" style="flex:1">
-        <button class="b sm" style="margin:0" data-a="rnext"${cd.pos>=cd.n-1?' disabled':''}>›</button>
+        <input id="rj" type="range" min="1" max="${totalPages}" value="${(cd.pos||0)+1}" style="flex:1">
+        <button class="b sm" style="margin:0" data-a="rnext"${cd.pos>=totalPages-1?' disabled':''}>›</button>
       </div>
       <div class="reader-status-bar">
-        <span>Page ${cd.pos+1} of ${cd.n} · ${ts.pct}%</span>
+        <span>Page ${(cd.pos||0)+1} of ${totalPages} · ${ts.pct}%</span>
         <span>${ts.pageLabel?esc(ts.pageLabel)+' · ':''}${esc(ts.bookLabel)} (${ts.wpm} WPM${ts.calibrated?'':' est.'})</span>
       </div>
-    </div>`;
+    </div>`:'';
 
     if(readerFs){
       v.innerHTML=`<div class="reader-fs" data-rtint="${esc(R.th||'cream')}">
@@ -560,15 +545,13 @@ function renderReading(v){
             </div>
             ${headerButtonsHTML}
           </div>
-          ${captureTrayHTML}
           ${rsOpen?optsPanelHTML:''}
           ${rHlOpen?hlPanelHTML:''}
-          ${quickPanelHTML}
         `:`
           <div class="reader-fs-fab">
-            <button class="b sm" data-a="rprev"${cd.pos<=0?' disabled':''}>‹</button>
+            ${!isCont?`<button class="b sm" data-a="rprev"${cd.pos<=0?' disabled':''}>‹</button>`:''}
             <button class="b sm pri" data-a="rchrome">☰ ${esc(tr('showControls'))}</button>
-            <button class="b sm" data-a="rnext"${cd.pos>=cd.n-1?' disabled':''}>›</button>
+            ${!isCont?`<button class="b sm" data-a="rnext"${cd.pos>=totalPages-1?' disabled':''}>›</button>`:''}
             <button class="b sm" data-a="rfs">${esc(tr('exitFullscreen'))}</button>
           </div>
         `}
@@ -585,10 +568,8 @@ function renderReading(v){
           </div>
           ${headerButtonsHTML}
         </div>
-        ${captureTrayHTML}
         ${rsOpen?optsPanelHTML:''}
         ${rHlOpen?hlPanelHTML:''}
-        ${quickPanelHTML}
         ${bodyContent}
         ${navBarHTML}
       </div>`;
@@ -601,13 +582,12 @@ function renderReading(v){
     <div class="pillbar">
       <h2>Reader Shelf</h2>
       <div class="sf-actions-tight">
-        <button class="b sm" data-a="libimport">Import in Settings →</button>
         <button class="b sm" style="margin:0" data-a="rnatfs">Full Screen</button>
       </div>
     </div>
     ${rMsg?`<div class="m" style="margin-top:6px">${esc(rMsg)}</div>`:''}
   </div><div class="grid-3">${S.lib.map(d=>`<div class="c">
-    <div class="pillbar"><b>${esc(d.title)}</b><span class="m">${d.isPdf?'PDF':'TXT'}</span></div>
+    <div class="pillbar"><b>${esc(d.title)}</b><span class="m">${esc(d.ext||(d.isPdf?'PDF':'TXT'))}</span></div>
     <div class="m" style="margin:6px 0">~${estMinutesLeft(d)} min left · Page ${d.pos+1}/${d.n}${d.hl.length?' · '+d.hl.length+' highlights':''}</div>
     <button class="b pri sm" data-a="ropen" data-id="${d.id}">Open</button>
     <button class="b sm" data-a="rdel" data-id="${d.id}">Remove</button>

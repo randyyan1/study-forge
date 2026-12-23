@@ -17,13 +17,15 @@ window.SFLink = (() => {
       });
       if (curP.trim()) pages.push(curP.trim());
       const fid = rid();
-      await tput(fid, pages);
+      const putPgs = (window.SFStorage && SFStorage.tputPages) ? SFStorage.tputPages : tput;
+      await putPgs(fid, pages);
       doc = { id: fid, title: note.title, n: pages.length || 1, pos: 0, hl: [], isPdf: false, ext: 'TXT', wpm: (S.rd && S.rd.baseWpm) || 210 };
       S.lib.push(doc);
       save();
     }
     cd = doc;
-    rtx = (await tget(doc.id)) || [];
+    const getPgs = (window.SFStorage && SFStorage.tgetPages) ? SFStorage.tgetPages : tget;
+    rtx = (await getPgs(doc.id)) || [];
     pdfDocObj = null;
     readerFs = true;
     readerChrome = true;
@@ -49,6 +51,12 @@ window.SFLink = (() => {
 
   async function importFileToReader(file, meta = {}) {
     if (!file) return null;
+    if (window.SFPicNotes && SFPicNotes.isImageFile(file)) {
+      const res = await SFPicNotes.importPicturesToNote([file], meta, {
+        onStatus: msg => { rMsg = msg; if (typeof render === 'function') render(true); }
+      });
+      return res && res.doc ? res.doc : null;
+    }
     const name = file.name || 'Imported Note';
     const extMatch = name.match(/\.([a-z0-9]+)$/i);
     const extLow = extMatch ? extMatch[1].toLowerCase() : 'txt';
@@ -88,7 +96,8 @@ window.SFLink = (() => {
     }
 
     if (!pages.length) pages = [''];
-    await tput(fid, pages);
+    const putPgs = (window.SFStorage && SFStorage.tputPages) ? SFStorage.tputPages : tput;
+    await putPgs(fid, pages);
     const extBadge = isPdf ? 'PDF' : extLow === 'pptx' ? 'PPTX' : extLow === 'docx' ? 'DOCX' : 'TXT';
     const doc = {
       id: fid,

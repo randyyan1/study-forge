@@ -283,7 +283,10 @@ function doPost(e) {
   }
   var driveSynced = 0;
   if (Array.isArray(body.driveNotes) && body.driveNotes.length) {
-    driveSynced = syncDriveNotesTree_(body.driveNotes);
+    driveSynced += syncDriveNotesTree_(body.driveNotes);
+  }
+  if (Array.isArray(body.driveShards) && body.driveShards.length) {
+    driveSynced += syncDriveNotesTree_(body.driveShards);
   }
   var out = {
     ok: true,

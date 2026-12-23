@@ -18,7 +18,83 @@ window.SFProblems = (() => {
   let probStartedTs = Date.now();
   let qaDraft = '';
   let qaBusy = false;
-  let qaSearch = '';
+  let savedTrack = 'all';
+  let savedUnit = 'all';
+
+  const DEFAULT_SAVED_CONCEPTS = Object.freeze([
+    {
+      id: 'sc_seed_math',
+      d: '2026-12-22',
+      program: 'Problems',
+      year: 'Saved Concepts',
+      track: 'math',
+      label: 'Mathematics',
+      unit: 'Differential Calculus',
+      prompt: 'Given cardiac output Q(t) = 5.2 - 0.8e^(-0.5t) L/min during recovery, what is the instantaneous rate of change Q\'(0) at t = 0?',
+      keyAns: '0.40 L/min²',
+      sol: 'Differentiate via the chain rule: Q\'(t) = -0.8(-0.5)e^(-0.5t) = 0.40e^(-0.5t). At t = 0, e^0 = 1, giving Q\'(0) = 0.40 L/min².'
+    },
+    {
+      id: 'sc_seed_chem',
+      d: '2026-12-22',
+      program: 'Problems',
+      year: 'Saved Concepts',
+      track: 'chem',
+      label: 'Chemistry',
+      unit: 'Acids, Bases & Physiological Buffers',
+      prompt: 'Using Henderson-Hasselbalch (pKa = 6.1), what is arterial pH when [HCO3-] = 24 mEq/L and PaCO2 = 40 mmHg (0.03 x 40 = 1.2 mmol/L)?',
+      keyAns: 'pH 7.40',
+      sol: 'pH = 6.1 + log10(24 / (0.03 x 40)) = 6.1 + log10(20) = 6.1 + 1.30 = 7.40.'
+    },
+    {
+      id: 'sc_seed_phys',
+      d: '2026-12-22',
+      program: 'Problems',
+      year: 'Saved Concepts',
+      track: 'phys',
+      label: 'Physics',
+      unit: 'Fluids & Clinical Hemodynamics',
+      prompt: 'By Poiseuille\'s Law (Q proportional to r^4), if vasoconstriction halves arteriolar radius r -> r/2 at constant pressure drop, how does flow Q change?',
+      keyAns: 'Decreases to 1/16 of original flow',
+      sol: 'Laminar volume flow scales with the fourth power of radius: (1/2)^4 = 1/16, corresponding to a 16-fold rise in vascular resistance.'
+    },
+    {
+      id: 'sc_seed_eng',
+      d: '2026-12-22',
+      program: 'Problems',
+      year: 'Saved Concepts',
+      track: 'eng',
+      label: 'Engineering',
+      unit: 'Feedback Control & System Stability',
+      prompt: 'For closed-loop transfer function T(s) = 25 / (s^2 + 6s + 25), what are the natural frequency wn and damping ratio zeta?',
+      keyAns: 'wn = 5 rad/s, zeta = 0.60 (underdamped)',
+      sol: 'Matching s^2 + 2*zeta*wn*s + wn^2 = s^2 + 6s + 25 gives wn = 5 rad/s and 2*zeta*(5) = 6 => zeta = 0.60 (0 < zeta < 1, stable underdamped).'
+    },
+    {
+      id: 'sc_seed_mcat',
+      d: '2026-12-22',
+      program: 'Problems',
+      year: 'Saved Concepts',
+      track: 'mcat',
+      label: 'Medicine & Nursing',
+      unit: 'Renal, Electrolytes & ABG Balance',
+      prompt: 'ABG shows pH 7.28, PaCO2 29 mmHg, HCO3- 14 mEq/L with Na+ 140 and Cl- 102. Identify the primary acid-base disorder.',
+      keyAns: 'High-anion-gap metabolic acidosis with respiratory compensation',
+      sol: 'Low pH + low HCO3- indicates metabolic acidosis. Anion gap = 140 - (102 + 14) = 24 mEq/L (>12). Winter\'s formula predicts PaCO2 = 1.5(14) + 8 +/- 2 = 29 +/- 2 mmHg.'
+    },
+    {
+      id: 'sc_seed_code',
+      d: '2026-12-22',
+      program: 'Problems',
+      year: 'Saved Concepts',
+      track: 'code',
+      label: 'Code Sandbox',
+      unit: 'Arrays, Hash Maps & Two-Pointers',
+      prompt: 'Why does a single-pass hash map solve Two-Sum in O(n) time instead of O(n^2) nested scanning?',
+      keyAns: 'O(1) average complement lookup (target - nums[i]) per element',
+      sol: 'Recording each visited number -> index in a Map allows checking whether (target - x) already appeared in O(1) expected time across n elements.'
+    }
+  ]);
 
   function ensureState() {
     S.problems = Object.assign({
@@ -44,6 +120,21 @@ window.SFProblems = (() => {
     if (!S.problems.daily || typeof S.problems.daily !== 'object') S.problems.daily = {};
     if (!Array.isArray(S.problems.customQueue)) S.problems.customQueue = [];
     if (!Array.isArray(S.problems.savedConcepts)) S.problems.savedConcepts = [];
+    if (!S.problems._seededConceptsV1) {
+      S.problems._seededConceptsV1 = 1;
+      if (!S.problems.savedConcepts.length) {
+        S.problems.savedConcepts = DEFAULT_SAVED_CONCEPTS.map(c => Object.assign({}, c));
+      }
+    }
+    S.problems.savedConcepts.forEach(sc => {
+      if (!sc || typeof sc !== 'object') return;
+      const m = KHAN_TRACKS[sc.track] || { label: sc.label || 'Problems' };
+      sc.label = sc.label || m.label;
+      sc.program = sc.program || 'Problems';
+      sc.year = 'Saved Concepts';
+      sc.unit = sc.unit || 'General';
+      if (!sc.keyAns) sc.keyAns = String(sc.sol || '').split(/\.\s+/)[0].slice(0, 120);
+    });
     if (!S.problems.roadmapProgress || typeof S.problems.roadmapProgress !== 'object') S.problems.roadmapProgress = {};
     if (!Array.isArray(S.problems.qaDb)) S.problems.qaDb = [];
     if (!Array.isArray(S.problems.matrixPointers)) S.problems.matrixPointers = [];
@@ -484,19 +575,28 @@ ${tk === 'code'
     if (!curProb) return;
     const P = ensureState();
     const meta = KHAN_TRACKS[curProb.track] || { label: 'Problems' };
-    const back = curProb.sol || (curProb.type === 'mcq' ? curProb.options[+curProb.ans] : String(curProb.ans));
+    const keyAns = curProb.type === 'mcq'
+      ? String((curProb.options || [])[+curProb.ans] || '')
+      : curProb.type === 'num'
+        ? `${curProb.ans}${curProb.unitLabel ? ' ' + curProb.unitLabel : ''}`
+        : (curProb.fnName ? `${curProb.fnName}()` : String(curProb.sol || '').slice(0, 110));
+    const back = curProb.sol || keyAns;
+    const progVal = ($('probProgSel') ? $('probProgSel').value.trim() : '') || 'Problems';
     if (!P.savedConcepts.some(x => x.prompt === curProb.prompt)) {
       P.savedConcepts.unshift({
         id: 'sc_' + rid(),
         d: today(),
+        program: progVal,
+        year: 'Saved Concepts',
         track: curProb.track,
         label: meta.label,
         unit: curProb.unit || 'General',
         prompt: curProb.prompt,
+        keyAns: keyAns || String(back).slice(0, 120),
         sol: back,
         source: curProb.source || 'Multi-source'
       });
-      if (P.savedConcepts.length > 200) P.savedConcepts = P.savedConcepts.slice(0, 200);
+      if (P.savedConcepts.length > 300) P.savedConcepts = P.savedConcepts.slice(0, 300);
       save();
       toast('Saved to Concepts');
     } else {
@@ -505,40 +605,12 @@ ${tk === 'code'
     render();
   }
 
-  function conceptToCard(id) {
-    const P = ensureState();
-    const sc = P.savedConcepts.find(x => x.id === id);
-    if (!sc) return;
-    const dk = `Problems · ${sc.label}`;
-    addCard(sc.prompt, sc.sol || 'See worked notes.', dk);
-    const c = S.cards[S.cards.length - 1];
-    c.program = 'STEM / Practice';
-    c.course = sc.label;
-    c.unit = sc.unit || 'General';
-    save();
-    if (window.SFBus) SFBus.emit('cards:changed', { source: 'problems', count: 1, deck: dk });
-    toast(`Transmitted to Cards (${dk})`);
-  }
-
-  function saveToCards() {
-    if (!curProb) return;
-    const meta = KHAN_TRACKS[curProb.track] || { label: 'Problems' };
-    const back = curProb.sol || (curProb.type === 'mcq' ? curProb.options[+curProb.ans] : String(curProb.ans));
-    const dk = `Problems · ${meta.label}`;
-    addCard(curProb.prompt, back, dk);
-    const c = S.cards[S.cards.length - 1];
-    c.program = 'STEM / Practice';
-    c.course = meta.label;
-    c.unit = curProb.unit || 'General';
-    save();
-    if (window.SFBus) SFBus.emit('cards:changed', { source: 'problems', count: 1, deck: dk });
-    toast(`Transmitted to Cards (${dk})`);
-  }
-
   function selectTrack(trackId, unit = 'all') {
     const P = ensureState();
     if (KHAN_TRACKS[trackId]) P.activeTrack = trackId;
     P.activeUnit = unit || 'all';
+    window._sfKeepProbMode = true;
+    if (typeof probMode !== 'undefined') probMode = 'practice';
     save();
     pickNextProblem(true);
   }
@@ -548,8 +620,7 @@ ${tk === 'code'
     const P = ensureState();
     const tk = P.activeTrack;
     const meta = KHAN_TRACKS[tk];
-    const mode = (typeof probMode !== 'undefined' && (probMode === 'saved' || probMode === 'qa')) ? probMode : 'practice';
-    const prob = pickNextProblem(false);
+    const mode = (typeof probMode !== 'undefined' && (probMode === 'practice' || probMode === 'saved')) ? probMode : '';
 
     const subjectButtons = TRACK_ORDER.map(id => {
       const m = KHAN_TRACKS[id];
@@ -561,84 +632,67 @@ ${tk === 'code'
       .join('');
 
     const sidebar = `<aside class="prob-sidebar sq-card">
-      <div class="m"><b>Mode</b></div>
       <div class="prob-subj-list">
         <button class="b sm models-nav-btn sq-btn${mode === 'practice' ? ' pri' : ''}" data-prob="mode" data-v="practice">Practice</button>
-        <button class="b sm models-nav-btn sq-btn${mode === 'saved' ? ' pri' : ''}" data-prob="mode" data-v="saved">Saved Concepts (${P.savedConcepts.length})</button>
-        <button class="b sm models-nav-btn sq-btn${mode === 'qa' ? ' pri' : ''}" data-prob="mode" data-v="qa">Q&amp;A Database (${P.qaDb.length})</button>
+        <button class="b sm models-nav-btn sq-btn${mode === 'saved' ? ' pri' : ''}" data-prob="mode" data-v="saved">Saved Concepts</button>
       </div>
-      <div class="m" style="margin-top:8px"><b>Subjects</b></div>
-      <div class="prob-subj-list">${subjectButtons}</div>
-      <button class="b sm models-nav-btn sq-btn${P.intertwine ? ' pri' : ''}" style="margin-top:6px" data-prob="intertwine">Intertwine: ${P.intertwine ? 'On' : 'Off'}</button>
-      <div class="m" style="margin-top:8px"><b>Topics</b></div>
-      <div class="prob-topic-scroll">${topicButtons}</div>
-      <div style="border-top:1px solid var(--bd);margin-top:8px;padding-top:8px" class="m" title="Left options never redirect away">
-        <b>Data Pathways</b>
-        <div style="font-size:11.5px;margin-top:3px;line-height:1.45">Matrix pointers (7d half-life) · Saved Concepts ↔ Cards</div>
-      </div>
+      ${mode === 'practice' ? `
+        <div class="m" style="margin-top:8px"><b>Subjects</b></div>
+        <div class="prob-subj-list">${subjectButtons}</div>
+        <button class="b sm models-nav-btn sq-btn${P.intertwine ? ' pri' : ''}" style="margin-top:6px" data-prob="intertwine">Intertwine: ${P.intertwine ? 'On' : 'Off'}</button>
+        <div class="m" style="margin-top:8px"><b>Topics</b></div>
+        <div class="prob-topic-scroll">${topicButtons}</div>
+      ` : ''}
     </aside>`;
 
-    if (mode === 'qa') {
-      const qLow = String(qaSearch || '').trim().toLowerCase();
-      const filtered = P.qaDb.filter(x => {
-        if (!qLow) return true;
-        return `${x.label || ''} ${x.unit || ''} ${x.q || ''} ${x.a || ''} ${x.prompt || ''}`.toLowerCase().includes(qLow);
-      });
-      v.innerHTML = `<div class="prob-shell">
-        ${sidebar}
-        <div class="c sq-card">
-          <div class="pillbar" style="border-bottom:1px solid var(--bd);padding-bottom:8px;margin-bottom:10px">
-            <h2>Problem Q&amp;A Database (${P.qaDb.length})</h2>
-            <button class="b sm sq-btn" data-prob="mode" data-v="practice">← Back to Practice</button>
-          </div>
-          <div class="m" style="margin-bottom:8px">Every question and answer asked in Practice AI Chat is stored here and feeds the Decision Matrix &amp; Nightly Brief.</div>
-          <input id="probQaSearch" placeholder="Search questions, answers, or topics…" value="${esc(qaSearch)}" style="margin-bottom:10px;border-radius:3px">
-          ${filtered.length ? `<div class="prob-sq-grid">${filtered.map(item => `<div class="sq-tile">
-            <div class="pillbar" style="margin-bottom:4px">
-              <b>${esc(item.label || item.track)} · ${esc(item.unit)}</b>
-              <span class="m">${esc(item.d || '')}</span>
-            </div>
-            <div class="m" style="font-size:12px;margin-bottom:6px">${esc(String(item.prompt || '').slice(0, 140))}${String(item.prompt || '').length > 140 ? '…' : ''}</div>
-            <div style="margin-bottom:4px"><b>Q:</b> ${esc(item.q)}</div>
-            <div class="m sf-pre" style="margin-bottom:8px"><b>A:</b> ${esc(item.a)}</div>
-            <div class="sf-actions-tight">
-              <button class="b sm pri sq-btn" data-prob="scpractice" data-track="${esc(item.track)}" data-u="${esc(item.unit)}">Practice Topic</button>
-              <button class="b sm sq-btn" data-prob="qatocard" data-id="${esc(item.id)}">Transmit → Cards</button>
-              <button class="b sm sq-btn" data-prob="qadel" data-id="${esc(item.id)}">Delete</button>
-            </div>
-          </div>`).join('')}</div>` : '<div class="m">No saved Q&amp;A entries yet. Ask any question above Check Answer during Practice.</div>'}
-        </div>
-      </div>`;
+    if (!mode) {
+      v.innerHTML = `<div class="prob-shell">${sidebar}<div></div></div>`;
       return;
     }
 
     if (mode === 'saved') {
-      const filtered = P.savedConcepts.filter(x => (!tk || x.track === tk || P.activeUnit === 'all') && (P.activeUnit === 'all' || x.unit === P.activeUnit));
-      const list = filtered.length ? filtered : P.savedConcepts;
+      const activeSavedMeta = savedTrack !== 'all' ? KHAN_TRACKS[savedTrack] : null;
+      const list = P.savedConcepts.filter(sc =>
+        (savedTrack === 'all' || sc.track === savedTrack) &&
+        (savedUnit === 'all' || sc.unit === savedUnit)
+      );
+      const subjPills = [`<button class="b sm sq-btn${savedTrack === 'all' ? ' pri' : ''}" style="margin:0" data-prob="sctrack" data-v="all">All Subjects</button>`]
+        .concat(TRACK_ORDER.map(id => `<button class="b sm sq-btn${savedTrack === id ? ' pri' : ''}" style="margin:0" data-prob="sctrack" data-v="${id}">${esc(KHAN_TRACKS[id].label)}</button>`))
+        .join('');
+      const topicPills = activeSavedMeta
+        ? `<div class="sf-actions-tight" style="flex-wrap:wrap;margin-top:8px">
+            <button class="b sm sq-btn${savedUnit === 'all' ? ' pri' : ''}" style="margin:0" data-prob="scunit" data-u="all">All Topics</button>
+            ${activeSavedMeta.units.map(u => `<button class="b sm sq-btn${savedUnit === u ? ' pri' : ''}" style="margin:0" data-prob="scunit" data-u="${esc(u)}">${esc(u)}</button>`).join('')}
+          </div>`
+        : '';
+
       v.innerHTML = `<div class="prob-shell">
         ${sidebar}
-        <div class="c sq-card">
-          <div class="pillbar" style="border-bottom:1px solid var(--bd);padding-bottom:8px;margin-bottom:12px">
-            <h2>Saved Concepts (${P.savedConcepts.length})</h2>
-            <button class="b sm sq-btn" data-prob="mode" data-v="practice">← Back to Practice</button>
+        <div style="min-width:0">
+          <div class="c sq-card" style="margin-bottom:12px">
+            <div class="m" style="margin-bottom:6px"><b>Subjects</b></div>
+            <div class="sf-actions-tight" style="flex-wrap:wrap">${subjPills}</div>
+            ${topicPills}
           </div>
-          ${list.length ? `<div class="prob-sq-grid">${list.map(sc => `<div class="sq-tile">
-            <div class="pillbar" style="margin-bottom:6px">
+          ${list.length ? list.map(sc => `<div class="c sq-card sf-study-card" style="margin-bottom:12px">
+            <div class="pillbar" style="border-bottom:1px solid var(--bd);padding-bottom:8px;margin-bottom:10px">
               <b>${esc(sc.label)} · ${esc(sc.unit)}</b>
-              <span class="m">${esc(sc.d || '')}</span>
+              <span class="m">${esc(sc.program || 'Problems')} › Saved Concepts</span>
             </div>
-            <div style="font-size:15px;line-height:1.45;margin-bottom:6px">${esc(sc.prompt)}</div>
-            <div class="m sf-pre" style="margin-bottom:8px">${esc(sc.sol)}</div>
-            <div class="sf-actions-tight">
-              <button class="b sm pri sq-btn" data-prob="scpractice" data-track="${esc(sc.track)}" data-u="${esc(sc.unit)}">Practice Variant</button>
-              <button class="b sm sq-btn" data-prob="concepttocard" data-id="${esc(sc.id)}">Transmit → Cards</button>
-              <button class="b sm sq-btn" data-prob="scdel" data-id="${esc(sc.id)}">Delete</button>
+            <div class="q" style="font-size:17px;line-height:1.5;margin-bottom:10px">${esc(sc.prompt)}</div>
+            ${sc.keyAns ? `<div class="sq-tile" style="margin-bottom:8px"><b>Answer:</b> ${esc(sc.keyAns)}</div>` : ''}
+            <div class="sq-tile sf-pre" style="margin-bottom:10px"><b>Worked Solution:</b>\n${esc(sc.sol || '')}</div>
+            <div class="pillbar">
+              <button class="b sm pri sq-btn" style="margin:0" data-prob="scpractice" data-track="${esc(sc.track)}" data-u="${esc(sc.unit)}">Practice Topic</button>
+              <button class="b sm sq-btn" style="margin:0" data-prob="scdel" data-id="${esc(sc.id)}">Delete</button>
             </div>
-          </div>`).join('')}</div>` : '<div class="m">No saved concepts yet. Save any problem during Practice to build your concept bank here.</div>'}
+          </div>`).join('') : ''}
         </div>
       </div>`;
       return;
     }
+
+    const prob = pickNextProblem(false);
 
     let answerHtml = '';
     if (prob.type === 'mcq') {
@@ -710,14 +764,13 @@ ${tk === 'code'
           return `<div class="sq-tile" style="margin-top:12px">
             <div class="pillbar" style="margin-bottom:6px">
               <b>Problem AI Chat</b>
-              <span class="m">${curQaList.length} on this problem · ${P.qaDb.length} saved to Matrix DB</span>
             </div>
             ${curQaList.length ? `<div class="sf-scroll-q" style="max-height:170px;margin-bottom:8px">${curQaList.map(item => `<div style="padding:5px 0;border-bottom:1px solid var(--bd)">
               <div style="font-size:13.5px"><b>Q:</b> ${esc(item.q)}</div>
               <div class="m sf-pre" style="font-size:13px;margin-top:2px"><b>A:</b> ${esc(item.a)}</div>
             </div>`).join('')}</div>` : ''}
             <div class="sf-inline-pair">
-              <input id="probQaIn" placeholder="Ask a question about this problem, formula, or step…" value="${esc(qaDraft)}" style="margin:0;border-radius:3px"${qaBusy ? ' disabled' : ''}>
+              <input id="probQaIn" placeholder="Ask a question about this problem…" value="${esc(qaDraft)}" style="margin:0"${qaBusy ? ' disabled' : ''}>
               <button class="b sm pri sq-btn" style="margin:0;flex-shrink:0" data-prob="askai"${qaBusy ? ' disabled' : ''}>${qaBusy ? 'Thinking…' : 'Ask AI'}</button>
             </div>
           </div>`;
@@ -731,8 +784,8 @@ ${tk === 'code'
             ${prob.sol ? `<button class="b sm sq-btn" data-prob="sol">${showSol ? 'Hide Solution' : 'Worked Solution'}</button>` : ''}
           </div>
           <div class="sf-actions-tight">
+            <select id="probProgSel" class="compact-sel" style="margin:0" aria-label="Program">${['Problems', ...(typeof progList === 'function' ? progList().filter(p => p !== 'Problems') : [])].map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('')}</select>
             <button class="b sm sq-btn" style="margin:0" data-prob="saveconcept">Save Concept</button>
-            <button class="b sm sq-btn" style="margin:0" data-prob="savecard">→ Cards</button>
           </div>
         </div>
         ${resultHtml}
@@ -826,23 +879,21 @@ ${tk === 'code'
       }
     } else if (act === 'submit') {
       submitCurrent();
-    } else if (act === 'savecard') {
-      saveToCards();
     } else if (act === 'saveconcept') {
       saveConcept();
     } else if (act === 'mode') {
-      if (typeof probMode !== 'undefined') probMode = (btn.dataset.v === 'saved' || btn.dataset.v === 'qa') ? btn.dataset.v : 'practice';
+      const clicked = (btn.dataset.v === 'practice' || btn.dataset.v === 'saved') ? btn.dataset.v : '';
+      if (typeof probMode !== 'undefined') probMode = (probMode === clicked) ? '' : clicked;
+      render();
+    } else if (act === 'sctrack') {
+      savedTrack = btn.dataset.v || 'all';
+      savedUnit = 'all';
+      render();
+    } else if (act === 'scunit') {
+      savedUnit = btn.dataset.u || 'all';
       render();
     } else if (act === 'askai') {
       askProblemQuestion();
-    } else if (act === 'qatocard') {
-      qaToCard(btn.dataset.id);
-    } else if (act === 'qadel') {
-      P.qaDb = P.qaDb.filter(x => x.id !== btn.dataset.id);
-      save();
-      render();
-    } else if (act === 'concepttocard') {
-      conceptToCard(btn.dataset.id);
     } else if (act === 'scdel') {
       P.savedConcepts = P.savedConcepts.filter(x => x.id !== btn.dataset.id);
       save();
@@ -866,7 +917,6 @@ ${tk === 'code'
     if (e.target.id === 'probNumIn') numVal = e.target.value;
     else if (e.target.id === 'probCodeEd') codeDraft = e.target.value;
     else if (e.target.id === 'probQaIn') qaDraft = e.target.value;
-    else if (e.target.id === 'probQaSearch') { qaSearch = e.target.value; render(true); }
   });
 
   document.addEventListener('keydown', e => {
@@ -894,9 +944,12 @@ ${tk === 'code'
     }
   });
 
+  ensureState();
+
   return {
     KHAN_TRACKS,
     TRACK_ORDER,
+    ensureState,
     render: renderView,
     selectTrack,
     getSummary,
