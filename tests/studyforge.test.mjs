@@ -471,6 +471,29 @@ test('card generation returns a list and a two-version training pair', () => {
   assert.notEqual(pair.a.front, pair.b.front);
 });
 
+test('startup pretrain does not count as real samples for setting suggestions', () => {
+  const state = { cards: [], books: [], lib: [], docs: [], words: [], plan: { courses: [], events: [], goals: [] }, mind: { journal: [], rev: {}, focus: {} }, problems: { tracks: {}, hist: [], daily: {} }, brain: { policy: { spacingMod: 1 }, proposals: [] }, sessions: [], finance: {} };
+  const ctx = makeBrowserCtx({ S: state, document: { addEventListener() {} }, localStorage: { getItem: () => null, setItem() {} }, save: () => {} });
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/20-personal-neural-net.js'), 'utf8'), ctx);
+  const up = ctx.SFNeuralNet.runBoundedSelfUpgrade();
+  assert.equal(up.reason, 'insufficient_data');
+  assert.equal((state.brain.proposals || []).length, 0);
+  const net = ctx.SFNeuralNet.ensureNet();
+  net.grownNodes = [];
+  ctx.SFNeuralNet.ensureNet();
+  assert.ok(ctx.SFNeuralNet.ensureNet().grownNodes.length >= 4);
+});
+
+test('startup network grows specialist nodes before real study data arrives', () => {
+  const state = { cards: [], books: [], lib: [], docs: [], words: [], plan: { courses: [], events: [], goals: [] }, mind: { journal: [], rev: {}, focus: {} }, problems: { tracks: {}, hist: [], daily: {} }, brain: { policy: {} }, sessions: [], finance: {} };
+  const ctx = makeBrowserCtx({ S: state, document: { addEventListener() {} }, localStorage: { getItem: () => null, setItem() {} } });
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/20-personal-neural-net.js'), 'utf8'), ctx);
+  const summary = ctx.SFNeuralNet.getSummary();
+  assert.equal(summary.startupPretrained, true);
+  assert.ok(summary.grownNodes >= 4);
+  assert.ok(summary.totalNeurons > summary.layerSizes.reduce((a, n) => a + n, 0));
+});
+
 test('program transcript parser preserves transcript GPA and excludes ungraded or pass courses', () => {
   const ctx = makeBrowserCtx();
   vm.runInContext(fs.readFileSync(path.join(root, 'js/24-program-reference.js'), 'utf8'), ctx);

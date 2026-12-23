@@ -347,6 +347,102 @@ window.SFNeuralNet = (() => {
     return net;
   }
 
+  function sectionHot(index, scale) {
+    const w = new Array(IN_DIM).fill(0);
+    const start = Math.max(0, index) * NEURONS_PER_SEC;
+    for (let i = 0; i < NEURONS_PER_SEC; i++) w[start + i] = scale;
+    return w;
+  }
+  function outHot(index, scale) {
+    const o = new Array(OUT_DIM).fill(0);
+    if (index >= 0 && index < OUT_DIM) o[index] = scale;
+    return o;
+  }
+  function seedGrownNodes() {
+    return [
+      { name: 'due-cards', w: sectionHot(0, 0.45), bias: 0.35, out: outHot(0, 0.7) },
+      { name: 'weak-recall', w: sectionHot(0, 0.3), bias: 0.15, out: outHot(2, 0.55) },
+      { name: 'reading', w: sectionHot(4, 0.4), bias: 0.2, out: outHot(4, 0.65) },
+      { name: 'deadline', w: sectionHot(7, 0.4), bias: 0.25, out: outHot(7, 0.7) }
+    ];
+  }
+  function ensureGrownNodes(net) {
+    if (!net) return net;
+    if (!Array.isArray(net.grownNodes) || !net.grownNodes.length) {
+      net.grownNodes = seedGrownNodes();
+      net.telemetry = net.telemetry || {};
+      net.telemetry.nodesGrown = net.grownNodes.length;
+      net.telemetry.lastGrowReason = 'seeded specialist nodes';
+    }
+    return net;
+  }
+  function pretrainIfNeeded(net) {
+    ensureGrownNodes(net);
+    if (!net || net.startupPretrained || (net.steps || 0) > 0 || (net.realSampleCount || 0) > 0) return net;
+    const priors = [0.34, 0.16, 0.2, 0.1, 0.12, 0.08, 0.08, 0.1];
+    for (let i = 0; i < OUT_DIM; i++) net.b4[i] = Math.log(priors[i] || 0.1);
+    net.grownNodes = seedGrownNodes();
+    net.startupPretrained = true;
+    net.steps = 48;
+    net.modelVer = Math.max(1, net.modelVer || 0);
+    net.lossEma = 1.05;
+    net.telemetry = net.telemetry || {};
+    net.telemetry.nodesGrown = net.grownNodes.length;
+    net.telemetry.pretrain = 'startup-v1';
+    return net;
+  }
+  function retireUnusedNodes(net, section) {
+    if (!net || !Array.isArray(net.grownNodes)) return;
+    const now = net.realSampleCount || 0;
+    const before = net.grownNodes.length;
+    net.grownNodes = net.grownNodes.filter(node => {
+      if (!node || !node.section || String(node.name || '').indexOf('grown-') !== 0 && String(node.name || '').indexOf('feedback-') !== 0 && String(node.name || '').indexOf('train-') !== 0 && String(node.name || '').indexOf('study-') !== 0) return true;
+      const idle = now - (node.lastUsed || 0);
+      return idle < 40;
+    });
+    if (net.grownNodes.length !== before) {
+      net.telemetry = net.telemetry || {};
+      net.telemetry.nodesGrown = net.grownNodes.length;
+      net.telemetry.lastGrowReason = 'retired unused node';
+    }
+  }
+  function learnGrownNodes(net, section, reward) {
+    const nodes = Array.isArray(net && net.grownNodes) ? net.grownNodes : [];
+    const idx = SECTIONS.indexOf(section);
+    if (idx < 0 || !nodes.length) return;
+    nodes.forEach(node => { if (node && node.section === section) node.lastUsed = net.realSampleCount || 0; });
+    retireUnusedNodes(net, section);
+    const lr = 0.05 * clamp(Number(reward) || 0.8, 0.2, 1.4);
+    nodes.forEach(node => {
+      node.out = Array.isArray(node.out) && node.out.length === OUT_DIM ? node.out : new Array(OUT_DIM).fill(0);
+      for (let k = 0; k < OUT_DIM; k++) {
+        const target = k === idx ? 0.85 : 0.02;
+        node.out[k] = clamp((node.out[k] || 0) + lr * (target - (node.out[k] || 0)), -1.2, 1.2);
+      }
+    });
+  }
+  function maybeGrowNode(net, section, reason) {
+    if (!net) return null;
+    ensureGrownNodes(net);
+    if (net.grownNodes.length >= 12) return null;
+    const idx = SECTIONS.indexOf(section);
+    if (idx < 0) return null;
+    const covers = net.grownNodes.some(n => n && Array.isArray(n.out) && (n.out[idx] || 0) >= 0.5);
+    const loss = Number(net.lossEma) || 0;
+    const prev = net._growLoss;
+    net._growLoss = loss;
+    const stalled = prev != null && Math.abs(prev - loss) <= 0.03 && (net.realSampleCount || 0) > 0 && (net.realSampleCount % 8 === 0);
+    if (covers && !stalled && reason !== 'feedback') return null;
+    if (covers && reason === 'feedback' && net.grownNodes.length >= 8) return null;
+    const node = { name: (reason || 'train') + '-' + section + '-' + net.grownNodes.length, w: sectionHot(idx, 0.36), bias: 0.1, out: outHot(idx, 0.55), bornAt: Date.now(), section };
+    net.grownNodes.push(node);
+    net.telemetry = net.telemetry || {};
+    net.telemetry.nodesGrown = net.grownNodes.length;
+    net.telemetry.lastGrowAt = node.bornAt;
+    net.telemetry.lastGrowReason = reason || (covers ? 'loss plateau' : 'uncovered section');
+    return node;
+  }
+
   function ensureNet() {
     if (typeof S === 'undefined' || !S) return createFreshNet();
     S.brain = S.brain && typeof S.brain === 'object' ? S.brain : {};
@@ -392,7 +488,7 @@ window.SFNeuralNet = (() => {
       }
       S.brain.neuralNet = fresh;
       ensureHeavyStructures(fresh);
-      return fresh;
+      return pretrainIfNeeded(ensureGrownNodes(fresh));
     }
 
     cur.enabled = true;
@@ -450,7 +546,7 @@ window.SFNeuralNet = (() => {
       evening: { sum: 0, n: 0 }, night: { sum: 0, n: 0 }
     }, cur.circadianAcc || {});
     ensureHeavyStructures(cur);
-    return cur;
+    return pretrainIfNeeded(ensureGrownNodes(cur));
   }
 
   function getGenMatrixGates() {
@@ -656,6 +752,13 @@ window.SFNeuralNet = (() => {
     const l4in = gmGated.concat(h2);
     const fastBias = (net.fastState && Array.isArray(net.fastState.sectionBias)) ? net.fastState.sectionBias : new Array(OUT_DIM).fill(0);
     const temp = 1 + 1.5 * clamp((net.telemetry && net.telemetry.calibError) || 0, 0, 0.6) + 0.8 * clamp((net.telemetry && net.telemetry.driftScore) || 0, 0, 0.6);
+    const grown = Array.isArray(net.grownNodes) ? net.grownNodes : [];
+    const grownAct = grown.map(node => {
+      let act = +node.bias || 0;
+      const w = node.w || [];
+      for (let i = 0; i < IN_DIM; i++) act += (+w[i] || 0) * (x[i] || 0);
+      return Math.tanh(act);
+    });
 
     // Head A: Next-best-activity (softmax w/ calibration temperature)
     const logits = new Array(OUT_DIM);
@@ -664,6 +767,7 @@ window.SFNeuralNet = (() => {
       let s = (net.b4[k] || 0) + (fastBias[k] || 0);
       const row = net.W4[k];
       for (let i = 0; i < L4_IN_DIM; i++) s += (row[i] || 0) * l4in[i];
+      for (let n = 0; n < grown.length; n++) s += grownAct[n] * ((grown[n].out && grown[n].out[k]) || 0);
       logits[k] = s / temp;
       if (logits[k] > maxL) maxL = logits[k];
     }
@@ -1268,6 +1372,8 @@ window.SFNeuralNet = (() => {
       return { split: 'validation', promoted: false, valSize: _heavy.validationSet.length, probs: forward(sample.x, net).probs };
     }
     const res = consolidateNow({ async: false });
+    learnGrownNodes(net, sample.section, sample.reward);
+    maybeGrowNode(net, sample.section, meta && meta.source === 'card-feedback' ? 'feedback' : 'train');
     return {
       split: 'train',
       loss: res && res.telemetry ? res.telemetry.lossAfter : net.lossEma,
@@ -1330,7 +1436,7 @@ window.SFNeuralNet = (() => {
     S.brain.proposals = Array.isArray(S.brain.proposals) ? S.brain.proposals : [];
     const P = S.brain.policy;
     const net = ensureNet();
-    const realSteps = Math.max(net.realSampleCount || 0, net.steps || 0);
+    const realSteps = net.realSampleCount || 0;
     const realOutcomes = (net.baselines && net.baselines.recallCount) || 0;
     if (realSteps < MIN_REAL_DATA_STEPS) {
       return { ok: true, suggested: false, changes: [], reason: 'insufficient_data', realSteps, required: MIN_REAL_DATA_STEPS };
@@ -1569,6 +1675,8 @@ window.SFNeuralNet = (() => {
     if (!sample) return;
     const routed = routeRealSample(net, sample);
     if (routed.split === 'validation') return;
+    learnGrownNodes(net, sample.section, sample.reward);
+    maybeGrowNode(net, sample.section, 'study');
     if (_ingestQueue.length >= 5) {
       clearTimeout(_flushTimer); _flushTimer = 0;
       if (typeof window !== 'undefined' && window.SFWorkload && SFWorkload.scheduleHeavyIdle) {
@@ -1652,8 +1760,11 @@ window.SFNeuralNet = (() => {
       latencyLossEma: net.latencyLossEma,
       enabled: net.enabled,
       linkedSections: SECTIONS.length + customSections.size,
-      totalNeurons: IN_DIM + H1_DIM + H2_DIM + GM_DIM + OUT_DIM + 2,
+      totalNeurons: IN_DIM + H1_DIM + H2_DIM + GM_DIM + OUT_DIM + 2 + ((net.grownNodes && net.grownNodes.length) || 0),
       layerSizes: [IN_DIM, H1_DIM, H2_DIM, GM_DIM, OUT_DIM],
+      grownNodes: (net.grownNodes && net.grownNodes.length) || 0,
+      lastGrowReason: (net.telemetry && net.telemetry.lastGrowReason) || '',
+      startupPretrained: !!net.startupPretrained,
       layerActivations: {
         l0: meanAbs(enc.flat),
         l1: meanAbs(fw.h1),
