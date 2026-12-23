@@ -1434,7 +1434,7 @@ async function runCardAI(kind){
     if(!curCard.aiMnemonic){curCard.aiMnemonic=cardFb;save()}
     render();return;
   }
-  // Check Answer: comprehensive multi-dimensional recall diagnostic (0ms offline + optional AI refinement)
+  // Check Answer stays deterministic and grounded in the saved answer key.
   const ansTxt=($('ans')?$('ans').value:cardAns||'').trim();
   cardAns=ansTxt;
   const clozeRef=(typeof hasCloze==='function'&&hasCloze(curCard.front))?extractClozeAnswers(curCard.front):'';
@@ -1533,13 +1533,6 @@ async function runCardAI(kind){
   }
   cardFb=lines.join('\n');
   render();
-  if(hasAI()){
-    const targetCard=curCard;
-    try{
-      const r=await askGemini(`Evaluate the learner's written flashcard answer concisely across 4 short lines (Verdict & %, What Was Accurate, Missing/Imprecise Nuance, Memory Anchor).\nQuestion: "${curCard.front}"\nTarget Answer: "${curCard.back}"\nLearner Wrote: "${ansTxt}"\nKeep under 85 words, plain text, no markdown bullets.`,{maxOut:220});
-      if(curCard===targetCard&&r&&r.text){cardFb=r.text.trim();render()}
-    }catch(_){}
-  }
 }
 
 function startSpeechRecognizer({lang,continuous=false,interimResults=false,maxAlternatives=1,onAssign,onResult,onError,onEnd}){
