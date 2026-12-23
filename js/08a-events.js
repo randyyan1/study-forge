@@ -1976,14 +1976,7 @@ document.addEventListener('change',async e=>{
     if(lf=='prog'){fProg=e.target.value;fYear='All';fCourse='All';fUnit='All'}
     else if(lf=='year'){fYear=e.target.value;fCourse='All';fUnit='All'}
     else if(lf=='course'){fCourse=e.target.value;fUnit='All'}
-    else{
-      const chosen=e.target.value;
-      if(chosen&&chosen!=='All'){
-        const d=libraryDecks().find(x=>x.unit===chosen&&(fProg==='All'||x.program===fProg)&&(fYear==='All'||x.year===fYear)&&(fCourse==='All'||x.course===fCourse));
-        if(d){libDepositKey=d.key;libViewingNoteId='';libViewingNotePages=[];libViewingNoteImgs=[];}
-      }
-      fUnit='All';
-    }
+    else fUnit=e.target.value||'All';
     render();
   }
   else if(e.target.dataset.a=='deck'){deck=e.target.value;curCard=null;qz=null;mt=null;render()}

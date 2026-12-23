@@ -183,6 +183,7 @@ function renderLibraryBody(v){
   if(fProg!=='All')rows=rows.filter(d=>d.program===fProg);
   if(fYear!=='All')rows=rows.filter(d=>d.year===fYear);
   if(fCourse!=='All')rows=rows.filter(d=>d.course===fCourse);
+  if(fUnit!=='All')rows=rows.filter(d=>d.unit===fUnit);
   if(q){
     rows=rows.filter(d=>
       `${d.title} ${d.sub}`.toLowerCase().includes(q)||
@@ -193,13 +194,8 @@ function renderLibraryBody(v){
 
   v.innerHTML=`<div class="study-flat-lobby">
     <div class="pillbar" style="margin-bottom:14px"><h2 style="margin:0">Library</h2></div>
-    <div class="study-flat-bar lib-bar">
-      <select data-libfilt="prog" aria-label="Program"><option value="All">Program: All</option>${progs.map(x=>`<option value="${esc(x)}"${x===fProg?' selected':''}>${esc(x)}</option>`).join('')}</select>
-      <select data-libfilt="year" aria-label="Year"><option value="All">Year: All</option>${years.map(x=>`<option value="${esc(x)}"${x===fYear?' selected':''}>${esc(x)}</option>`).join('')}</select>
-      <select data-libfilt="course" aria-label="Class"><option value="All">Class: All</option>${crs.map(x=>`<option value="${esc(x)}"${x===fCourse?' selected':''}>${esc(x)}</option>`).join('')}</select>
-      <select data-libfilt="unit" aria-label="Unit or Module"><option value="All" selected>Unit: All</option>${units.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('')}</select>
-      <input id="libSearch" placeholder="Search" value="${esc(libQuery)}" style="margin:0">
-    </div>
+    ${hierarchyBarHTML('lib',all)}
+    <div class="study-flat-bar lib-bar"><input id="libSearch" placeholder="Search" value="${esc(libQuery)}" style="margin:0"></div>
     ${rows.length?`<div class="sq-preview-grid">${rows.map(d=>`<div class="study-flat-tile" data-a="libopendeposit" data-dk="${esc(d.key)}">
       <div class="deck-row-body"><div class="sq-preview-front">${esc(d.title)}</div><div class="m" style="font-size:12px">${esc(d.sub)}</div></div>
       <div class="sq-preview-meta">${d.cards.length} card${d.cards.length===1?'':'s'} · ${d.notes.length} note${d.notes.length===1?'':'s'}</div>
