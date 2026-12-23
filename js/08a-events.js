@@ -87,6 +87,10 @@ const ACTIONS={
     settingsTab=nv;
     renderDrawer();render();
   },
+  setdevtab:t=>{
+    devSubTab=t.dataset.v||'stats';
+    render();
+  },
   copydrivescript:async()=>{
     try{
       const r=await fetch('./desktop/apps-script-killswitch.gs');

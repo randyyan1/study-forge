@@ -14,16 +14,9 @@ function hubTabsHTML() {
   const dateLabel = new Date().toLocaleDateString((S.uiLang === 'fr' ? 'fr-CA' : 'en-US'), {
     weekday: 'long', month: 'long', day: 'numeric'
   });
-  const isMatrix = (typeof sec !== 'undefined' && sec === 'plan' && typeof sub !== 'undefined' && sub === 'matrix');
-  return `<div class="hub-tabs-bar" style="flex-wrap:wrap;gap:8px">
-    <div style="display:flex;align-items:baseline;gap:10px;min-width:0">
-      <h2 class="hub-date-title">${esc(dateLabel)}</h2>
-      <span class="m">${esc(logicalDay())}</span>
-    </div>
-    <div class="sf-actions-tight">
-      <button class="b sm${!isMatrix ? ' pri' : ''}" style="margin:0" data-a="navgo" data-g="plan" data-s="cal">${esc(tr('today'))}</button>
-      <button class="b sm${isMatrix ? ' pri' : ''}" style="margin:0" data-a="navgo" data-g="plan" data-s="matrix">${esc(tr('matrix'))}</button>
-    </div>
+  return `<div class="hub-tabs-bar">
+    <h2 class="hub-date-title">${esc(dateLabel)}</h2>
+    <span class="m">${esc(logicalDay())}</span>
   </div>`;
 }
 
@@ -139,7 +132,7 @@ function renderMatrixSearchPanel() {
   </div>`;
 }
 
-function renderDecisionMatrixView(v) {
+function decisionMatrixOverviewHTML() {
   const { signals, quads, criteria, stateContext, rankFlips } = SFBrain.getMatrix({ previewWeights: matrixPreviewWeights });
   const mc = SFBrain.ensureMatrixCriteria();
   const activeW = matrixPreviewWeights || mc.manual;
@@ -160,64 +153,48 @@ function renderDecisionMatrixView(v) {
     const div = criteria && criteria.divergence ? criteria.divergence[k] : 0;
     return `<span class="dm-pill">${lbl} <b>${pct(criteria.blended[k])}%</b> <span class="m">(M ${pct(criteria.manual[k])} · E ${pct(criteria.empirical[k])}${Math.abs(div) >= 4 ? ` · ${div > 0 ? '+' : ''}${div}` : ''})</span></span>`;
   };
-  v.innerHTML = hubTabsHTML() + `
-    <div class="c dm-hero">
-      <div class="pillbar" style="flex-wrap:wrap;gap:8px">
-        <div>
-          <h2 style="margin:0">Decision Matrix</h2>
-          <div class="m">${signals.dueCardsCount} due · ${signals.weakWords.length} weak words · Fatigue ${Math.round(((stateContext && stateContext.fatigueIndex) || 0) * 100)}%</div>
-        </div>
-        <div class="sf-actions-tight" style="flex-wrap:wrap">
-          <button class="b sm${mc.manualOverride ? ' pri' : ''}" style="margin:0" data-dm="override">${mc.manualOverride ? 'Manual Override ✓' : 'Manual Override'}</button>
-          <button class="b sm${matrixWhatIfOpen ? ' pri' : ''}" style="margin:0" data-dm="whatif">What-If</button>
-          <button class="b sm${matrixSearchOpen ? ' pri' : ''}" style="margin:0" data-dm="opensearch">Search</button>
-          <button class="b sm pri" style="margin:0" data-dm="toggleadd">${matrixAddOpen ? 'Close' : '+ Add Task'}</button>
-          <button class="b sm" style="margin:0" data-a="runsynth"${SFBrain.isBusy() ? ' disabled' : ''}>${SFBrain.isBusy() ? 'Syncing…' : 'Refresh'}</button>
-        </div>
+  return `<div class="c dm-hero" style="margin-top:12px">
+    <div class="pillbar" style="flex-wrap:wrap;gap:8px">
+      <div>
+        <h2 style="margin:0">Decision Matrix Overview</h2>
+        <div class="m">${signals.dueCardsCount} due · ${signals.weakWords.length} weak words · Fatigue ${Math.round(((stateContext && stateContext.fatigueIndex) || 0) * 100)}%</div>
       </div>
-      ${criteria ? `<div class="dm-pill-row" style="margin-top:10px">${cRow('impact','Impact')}${cRow('urgency','Urgency')}${cRow('effort','Effort')}${cRow('risk','Risk')}</div>` : ''}
-      ${matrixWhatIfOpen ? `<div class="sq-tile" style="margin-top:10px">
-        <div class="grid-2 sf-gap-8">
-          ${[['impact','Impact'],['urgency','Urgency'],['effort','Effort'],['risk','Risk']].map(([k, lbl]) => `
-            <label class="m"><b>${lbl}: ${Math.round((activeW[k] || 0.25) * 100)}%</b>
-              <input type="range" min="5" max="70" step="1" data-dm-slider="${k}" value="${Math.round((activeW[k] || 0.25) * 100)}">
-            </label>`).join('')}
-        </div>
-        <div class="sf-actions-tight" style="margin-top:8px">
-          <span class="m">${rankFlips ? `${rankFlips} rank flip${rankFlips === 1 ? '' : 's'} previewed` : 'Drag sliders to preview rank flips'}</span>
-          <button class="b pri sm" style="margin:0" data-dm="commitw">Commit Weights</button>
-          <button class="b sm" style="margin:0" data-dm="resetw">Reset</button>
-        </div>
-      </div>` : ''}
-      ${matrixAddOpen ? `<div class="dm-add-form">
-        <input id="dmTitle" placeholder="Task or focus item…">
-        <select id="dmQuad">
-          <option value="do">Do Now</option>
-          <option value="schedule">Schedule</option>
-          <option value="quick">Quick Win</option>
-          <option value="reflect">Reflect / Later</option>
-        </select>
-        <select id="dmLane">
-          <option value="academic">Academic</option>
-          <option value="personal">Personal</option>
-        </select>
-        <button class="b pri sm" data-dm="add">Add</button>
-      </div>` : ''}
+      <div class="sf-actions-tight" style="flex-wrap:wrap">
+        <button class="b sm${mc.manualOverride ? ' pri' : ''}" style="margin:0" data-dm="override">${mc.manualOverride ? 'Manual Override ✓' : 'Manual Override'}</button>
+        <button class="b sm${matrixWhatIfOpen ? ' pri' : ''}" style="margin:0" data-dm="whatif">What-If</button>
+        <button class="b sm${matrixSearchOpen ? ' pri' : ''}" style="margin:0" data-dm="opensearch">Search</button>
+      </div>
     </div>
-    ${renderMatrixSearchPanel()}
-    <div class="matrix-board">
-      ${defs.map(([key, title, subLbl]) => {
-        const items = quads[key].filter(filterItem);
-        return `<section class="matrix-quad">
-          <div class="pillbar" style="margin-bottom:8px">
-            <div><h3>${title}</h3><div class="m" style="font-size:12px">${subLbl}</div></div>
-            <span class="m"><b>${items.length}</b></span>
-          </div>
-          <div class="dm-list">${items.map(it => renderMatrixCardItem(it, key)).join('') || '<div class="m">Clear for now.</div>'}</div>
-        </section>`;
-      }).join('')}
-    </div>`;
+    ${criteria ? `<div class="dm-pill-row" style="margin-top:10px">${cRow('impact','Impact')}${cRow('urgency','Urgency')}${cRow('effort','Effort')}${cRow('risk','Risk')}</div>` : ''}
+    ${matrixWhatIfOpen ? `<div class="sq-tile" style="margin-top:10px">
+      <div class="grid-2 sf-gap-8">
+        ${[['impact','Impact'],['urgency','Urgency'],['effort','Effort'],['risk','Risk']].map(([k, lbl]) => `
+          <label class="m"><b>${lbl}: ${Math.round((activeW[k] || 0.25) * 100)}%</b>
+            <input type="range" min="5" max="70" step="1" data-dm-slider="${k}" value="${Math.round((activeW[k] || 0.25) * 100)}">
+          </label>`).join('')}
+      </div>
+      <div class="sf-actions-tight" style="margin-top:8px">
+        <span class="m">${rankFlips ? `${rankFlips} rank flip${rankFlips === 1 ? '' : 's'} previewed` : 'Drag sliders to preview rank flips'}</span>
+        <button class="b pri sm" style="margin:0" data-dm="commitw">Commit Weights</button>
+        <button class="b sm" style="margin:0" data-dm="resetw">Reset</button>
+      </div>
+    </div>` : ''}
+  </div>
+  ${renderMatrixSearchPanel()}
+  <div class="matrix-board" style="margin-bottom:12px">
+    ${defs.map(([key, title, subLbl]) => {
+      const items = quads[key].filter(filterItem);
+      return `<section class="matrix-quad">
+        <div class="pillbar" style="margin-bottom:8px">
+          <div><h3>${title}</h3><div class="m" style="font-size:12px">${subLbl}</div></div>
+          <span class="m"><b>${items.length}</b></span>
+        </div>
+        <div class="dm-list">${items.map(it => renderMatrixCardItem(it, key)).join('') || '<div class="m">Clear for now.</div>'}</div>
+      </section>`;
+    }).join('')}
+  </div>`;
 }
+window.sfDecisionMatrixOverviewHTML = decisionMatrixOverviewHTML;
 
 function renderTodayHomeView(v) {
   const dKey = logicalDay();
@@ -326,7 +303,6 @@ function renderAgendaCalendarView(v) {
 
 window.sfRenderHub = function (v) {
   if (sub === 'grades') return renderPlan(v);
-  if (sub === 'matrix') return renderDecisionMatrixView(v);
   if (sub === 'agenda') return renderAgendaCalendarView(v);
   return renderTodayHomeView(v);
 };

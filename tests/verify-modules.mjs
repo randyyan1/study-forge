@@ -99,7 +99,14 @@ for (const forbidden of ['data-a="nnreset"', 'data-a="nnepoch"', 'data-a="nncons
   }
 }
 if (!settingsView.includes('data-a="dljsonl"')) {
-  throw new Error('Settings -> Training must expose Export JSONL button (data-a="dljsonl")');
+  throw new Error('Settings -> Developer -> Stats must expose Export JSONL button (data-a="dljsonl")');
+}
+if (!settingsView.includes("['developer','Developer']") || !settingsView.includes('sfDecisionMatrixOverviewHTML')) {
+  throw new Error('Settings must expose Developer section containing Decision Matrix Overview under Stats');
+}
+const navSrc = fs.readFileSync(path.join(root, 'js/02-navigation-state.js'), 'utf8');
+if (navSrc.includes("['matrix','matrix']")) {
+  throw new Error('Standalone Decision Matrix page must not be exposed in NAV');
 }
 
 // 7. Verify Decision Matrix / Search closed-loop contract, JSONL exporter, and t3.ren guard

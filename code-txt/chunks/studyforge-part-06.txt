@@ -1,7 +1,7 @@
 # Study Forge Code Bundle — Chunk 6/7 (COMPLETE FILES ONLY)
 # Files in chunk: 12 | Total manifest files: 70
 #   - js/21-behavior-telemetry.js (30907B)
-#   - js/brain-matrix.js (79441B)
+#   - js/brain-matrix.js (79408B)
 #   - manifest.webmanifest (1242B)
 #   - README.md (3564B)
 #   - reports/nightly-2026-12-21.md (1703B)
@@ -11,7 +11,7 @@
 #   - styles/theme.css (52000B)
 #   - sw.js (4160B)
 #   - tests/studyforge.test.mjs (18666B)
-#   - tests/verify-modules.mjs (7049B)
+#   - tests/verify-modules.mjs (7502B)
 
 ===== BEGIN js/21-behavior-telemetry.js (30907B, sha256:da971ee7da06) =====
 // ==================== PRIVACY-FIRST BEHAVIOR TELEMETRY COLLECTOR ====================
@@ -746,7 +746,7 @@ window.SFBehavior = (() => {
 })();
 ===== END js/21-behavior-telemetry.js =====
 
-===== BEGIN js/brain-matrix.js (79441B, sha256:0e1b458c8567) =====
+===== BEGIN js/brain-matrix.js (79408B, sha256:662a2dd1a075) =====
 // ==================== CENTRAL EVENT BUS (CROSS-SECTION COMMUNICATION) ====================
 window.SFBus = (() => {
   const listeners = new Map();
@@ -1760,8 +1760,8 @@ window.SFBrain = (() => {
       : (pick(quads.do) || pick(quads.schedule) || pick(quads.quick) || pick(quads.reflect));
     if (chosen) {
       return Object.assign({}, chosen, {
-        cta: chosen.cta || (chosen.action ? 'Start Now' : 'Open Matrix'),
-        action: chosen.action || { type: 'route', g: 'plan', s: 'matrix' }
+        cta: chosen.cta || 'Start Now',
+        action: chosen.action || { type: 'route', g: 'study', s: 'review' }
       });
     }
     return {
@@ -3847,9 +3847,9 @@ mark.sf-hl{background:rgba(250,204,21,.42);color:inherit;padding:1px 3px;border-
 @media(prefers-reduced-motion:reduce){#v.sf-view-in{animation:none}*{transition-duration:.01ms!important}}
 ===== END styles/theme.css =====
 
-===== BEGIN sw.js (4160B, sha256:9241e27ee9b5) =====
+===== BEGIN sw.js (4160B, sha256:76bd72850d1f) =====
 /* StudyForge v8 Offline-First App Shell + CDN Runtime/Pre-Warm Cache Service Worker */
-const SHELL_CACHE = 'studyforge-v8-shell-v40';
+const SHELL_CACHE = 'studyforge-v8-shell-v41';
 const CDN_CACHE = 'studyforge-v8-cdn-v1';
 const APP_SHELL = [
   './',
@@ -4375,7 +4375,7 @@ test('SFResearch query expansion, contradiction detection, and closed-loop JSONL
 });
 ===== END tests/studyforge.test.mjs =====
 
-===== BEGIN tests/verify-modules.mjs (7049B, sha256:031d697e0fdd) =====
+===== BEGIN tests/verify-modules.mjs (7502B, sha256:c74d10a6bca0) =====
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -4477,7 +4477,14 @@ for (const forbidden of ['data-a="nnreset"', 'data-a="nnepoch"', 'data-a="nncons
   }
 }
 if (!settingsView.includes('data-a="dljsonl"')) {
-  throw new Error('Settings -> Training must expose Export JSONL button (data-a="dljsonl")');
+  throw new Error('Settings -> Developer -> Stats must expose Export JSONL button (data-a="dljsonl")');
+}
+if (!settingsView.includes("['developer','Developer']") || !settingsView.includes('sfDecisionMatrixOverviewHTML')) {
+  throw new Error('Settings must expose Developer section containing Decision Matrix Overview under Stats');
+}
+const navSrc = fs.readFileSync(path.join(root, 'js/02-navigation-state.js'), 'utf8');
+if (navSrc.includes("['matrix','matrix']")) {
+  throw new Error('Standalone Decision Matrix page must not be exposed in NAV');
 }
 
 // 7. Verify Decision Matrix / Search closed-loop contract, JSONL exporter, and t3.ren guard

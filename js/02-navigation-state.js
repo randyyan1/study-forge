@@ -1,6 +1,6 @@
 // ==================== NAVIGATION STRUCTURE ====================
 const NAV=[
-  {id:'plan',labelKey:'hub',subs:[['cal','today'],['matrix','matrix'],['grades','grades']]},
+  {id:'plan',labelKey:'hub',subs:[['cal','today'],['grades','grades']]},
   {id:'study',labelKey:'study',noteKey:'study',subs:[
     ['review','review'],['notes','notes'],
     ['problems','problems'],['qm','qm'],['anat','anat'],['labs','labs'],['library','library']
@@ -56,6 +56,7 @@ function setRoute(g,s,isBack){
   if(g=='plan'&&s=='agenda'){g='journal';s='tracking';journalTrackTab='calendar'}
   if(g=='tracking'&&s=='finance'){g='finance';s='budget'}
   else if(g=='tracking'){journalTrackTab=s||'goals';g='journal';s='tracking'}
+  if(g=='plan'&&s=='matrix'){s='cal'}
   if(g=='study'&&s=='add'){settingsTab='import';g='settings';s=''}
   if(g=='study'&&s=='lib'){s='library'}
   if(g=='study'&&s=='import'){settingsTab='import';g='settings';s=''}
@@ -119,7 +120,7 @@ let eyeMode='pursuit', eyeRunning=false, eyeRaf=null, eyeDur=30, eyeSpeed=+(S.br
 let eyeElapsed=0, eyeLast=0, eyeFlashes=0, eyeHits=0, eyeFlashUntil=0, eyeFlashHit=false, eyeNextFlash=0, eyeNextJump=0, eyeSweepIdx=0, eyeSweepWord='FOCUS', eyeTgt={x:.5,y:.5,z:.5}, eyeTrail=[], eyeCombo=0, eyeUnityOpen=false;
 let ft=null, fti=null, dr=null;
 let cd=null, rtx=[], pdfDocObj=null, readerFs=false, readerChrome=true, rsOpen=false, rHlOpen=false, rToolsOpen=false, rQuickMode='', rQuickText='', rQuickBack='', rQuickNote='', rQuickDeck='', rLastDocKey='', rSpk=false, lastSel='', pageActiveMs=0, pageStartTs=0, pageLastActTs=0, rMsg='', bookGenBusyId='';
-let settingsTab='app';
+let settingsTab='app', devSubTab='stats';
 let anatModel='body', anatSubject='anat', anatPathSys='cardio', anatPathId='none', anatMol='H2O', anatAtom='Na', anatChemMode='mol', anatPhysSim='pendulum', engSubModel='rocket', anatSelected=null, anatPlaying=true, anatSpeed=1.0, anatArr='nsr', anatLayerVis={skeletal:true,cardio:true,resp:true,endo:true,nervous:true,visceral:true}, anatUnityOpen=false, anatFs=false, anatMorph=0, anatScale=1.0, anatWire=false, anatTint='', anatSpecOpen=false, anatAddSubOpen=false;
 let labIdx=0, labVerifyOpen=false, labSubmitted=false, labFrames=[], labSpoken='', labPaperB64='', labTyped='', labGradeRes='', labAudit={}, labDebrief=[], labBusy=false, labListening=false, labVRec=null, labCamOn=false, labCamInt=null, labStream=null, labCreateOpen=false, labDebriefBusy=false, labStartedTs=0;
 let labKinetic={sterile:true,cadence:true,overlay:true,lastZone:'sterile',steers:0,pauses:0,breaches:0,samples:0,steadyPct:100,lastMoveTs:0,prevGray:null};

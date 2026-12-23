@@ -1,7 +1,7 @@
 // ==================== COMMAND PALETTE (CMD+K), QUICK CAPTURE (CMD+SHIFT+F) & STUDY SHORTCUTS ====================
 (()=>{
   let palOpen=false, palQuery='', palIdx=0;
-  let qcOpen=false, qcMode='matrix';
+  let qcOpen=false, qcMode='card';
 
   function rootEl(){return $('cmdRoot')}
 
@@ -9,7 +9,6 @@
     const items=[];
     // Quick Capture actions
     items.push(
-      {group:'Quick Capture',label:'+ Quick Capture: Matrix Task',hint:'⌘⇧F',run:()=>openQC('matrix')},
       {group:'Quick Capture',label:'+ Quick Capture: Flashcard',hint:'⌘⇧F',run:()=>openQC('card')},
       {group:'Quick Capture',label:'+ Quick Capture: Journal Note',hint:'⌘⇧F',run:()=>openQC('journal')},
       {group:'Settings',label:'Settings → Import: Add Card',hint:'Add Card',run:()=>{settingsTab='import';setRoute('settings','');setTimeout(()=>{const el=$('f');if(el)el.focus()},20)}},
@@ -58,8 +57,7 @@
       ['classes','Classes'],
       ['ai','AI & Voice (Ollama / Gemini)'],
       ['sync','Sync & Backup'],
-      ['brain','Adaptive Brain Policy'],
-      ['stats','Stats & 10-Year Sim']
+      ['developer','Developer (Stats, Matrix, Tweaks & Tools)']
     ].forEach(([tk,lbl])=>{
       items.push({
         group:'Settings',
@@ -211,7 +209,7 @@
   function renderQC(){
     const root=rootEl();if(!root)return;
     if(!qcOpen){if(!palOpen)root.innerHTML='';return}
-    const modeTabs=[['matrix','Matrix Task'],['card','Flashcard'],['journal','Journal Note']];
+    const modeTabs=[['card','Flashcard'],['journal','Journal Note']];
     const body=qcMode==='matrix'
       ?`<input id="qcTitle" placeholder="Task or focus item…">
         <div class="grid-2 sf-gap-8">

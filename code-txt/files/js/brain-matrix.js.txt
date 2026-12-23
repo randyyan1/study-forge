@@ -1011,8 +1011,8 @@ window.SFBrain = (() => {
       : (pick(quads.do) || pick(quads.schedule) || pick(quads.quick) || pick(quads.reflect));
     if (chosen) {
       return Object.assign({}, chosen, {
-        cta: chosen.cta || (chosen.action ? 'Start Now' : 'Open Matrix'),
-        action: chosen.action || { type: 'route', g: 'plan', s: 'matrix' }
+        cta: chosen.cta || 'Start Now',
+        action: chosen.action || { type: 'route', g: 'study', s: 'review' }
       });
     }
     return {

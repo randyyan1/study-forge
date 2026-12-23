@@ -1,5 +1,5 @@
 # Study Forge Full Code Bundle (.txt)
-# Exported: 2026-12-23 09:34:31 -05:00
+# Exported: 2026-12-23 09:39:28 -05:00
 # File count: 70
 # [1] .github/workflows/ci.yml (3698 bytes, sha256:4f7b498260ee)
 # [2] .github/workflows/pages.yml (886 bytes, sha256:3208d4db292a)
@@ -29,7 +29,7 @@
 # [26] index.html (4128 bytes, sha256:1fe5df354901)
 # [27] js/01a-core-ai.js (38814 bytes, sha256:cbda9eb97c15)
 # [28] js/01b-tts-words-i18n.js (27276 bytes, sha256:bab713e76a58)
-# [29] js/02-navigation-state.js (35457 bytes, sha256:1b280750ef5d)
+# [29] js/02-navigation-state.js (35494 bytes, sha256:d06c91e6797e)
 # [30] js/03-wordhunt-eye-coach.js (19515 bytes, sha256:ade93ba60869)
 # [31] js/04a-anatomy-data.js (23816 bytes, sha256:66ca530ad9c2)
 # [32] js/04b-3d-labs-pdf.js (54662 bytes, sha256:7076c5e918e5)
@@ -37,15 +37,15 @@
 # [34] js/05c-views-reader.js (17646 bytes, sha256:23654d04a14f)
 # [35] js/05-views-journal-mind-read.js (25187 bytes, sha256:465b848dc587)
 # [36] js/06a-views-study-tracking.js (34157 bytes, sha256:e4fd4b3f37de)
-# [37] js/06b-views-plan-settings.js (30811 bytes, sha256:643c1270ddd4)
+# [37] js/06b-views-plan-settings.js (33570 bytes, sha256:3fe4e2fda305)
 # [38] js/06c-views-finance.js (25768 bytes, sha256:836ac4eb2a69)
 # [39] js/06d-views-models.js (13814 bytes, sha256:eb7ca1d3c508)
 # [40] js/06e-views-notes.js (15788 bytes, sha256:d6c4e77555e6)
 # [41] js/06f-views-test-library.js (13702 bytes, sha256:0bc8c5565fa4)
-# [42] js/07-home-hub.js (24513 bytes, sha256:99f5b0f12e81)
-# [43] js/08a-events.js (123206 bytes, sha256:02a32242abcd)
+# [42] js/07-home-hub.js (23020 bytes, sha256:63eaa33f461e)
+# [43] js/08a-events.js (123278 bytes, sha256:d8e092496854)
 # [44] js/08b-sync-boot.js (27780 bytes, sha256:f4de20821af8)
-# [45] js/09-palette-shortcuts.js (17865 bytes, sha256:7785b91efe6c)
+# [45] js/09-palette-shortcuts.js (17715 bytes, sha256:3d560307086a)
 # [46] js/10a-problems-catalog.js (53454 bytes, sha256:07023a31dd11)
 # [47] js/10b-problems-engine.js (46451 bytes, sha256:b106ab9b010a)
 # [48] js/11-research-engine.js (24069 bytes, sha256:690744cc55b3)
@@ -59,7 +59,7 @@
 # [56] js/19-workload-optimizer.js (26803 bytes, sha256:78a257b3bde6)
 # [57] js/20-personal-neural-net.js (75562 bytes, sha256:d99da3816cd3)
 # [58] js/21-behavior-telemetry.js (30907 bytes, sha256:da971ee7da06)
-# [59] js/brain-matrix.js (79441 bytes, sha256:0e1b458c8567)
+# [59] js/brain-matrix.js (79408 bytes, sha256:662a2dd1a075)
 # [60] manifest.webmanifest (1242 bytes, sha256:76213684c302)
 # [61] README.md (3564 bytes, sha256:8d48d7e38bfd)
 # [62] reports/nightly-2026-12-21.md (1703 bytes, sha256:98e972d67320)
@@ -67,9 +67,9 @@
 # [64] Start-StudyForge-Windows.bat (113 bytes, sha256:140242a8bdc7)
 # [65] styles/reader.css (11592 bytes, sha256:0a8a71afe8db)
 # [66] styles/theme.css (52000 bytes, sha256:ac7635178467)
-# [67] sw.js (4160 bytes, sha256:9241e27ee9b5)
+# [67] sw.js (4160 bytes, sha256:76bd72850d1f)
 # [68] tests/studyforge.test.mjs (18666 bytes, sha256:6c489a5b65c1)
-# [69] tests/verify-modules.mjs (7049 bytes, sha256:031d697e0fdd)
+# [69] tests/verify-modules.mjs (7502 bytes, sha256:c74d10a6bca0)
 # [70] types/studyforge.d.ts (8931 bytes, sha256:89bb1f0d198c)
 
 ===== BEGIN .github/workflows/ci.yml (3698B, sha256:4f7b498260ee) =====
@@ -3626,10 +3626,10 @@ function checkAch(inFlush){ // Silent milestones: quietly logged without gamifie
 function toast(m){let o=$('toast');if(!o){o=document.createElement('div');o.id='toast';o.className='notice ok';document.body.appendChild(o)}o.textContent=m;clearTimeout(o._t);o._t=setTimeout(()=>o.remove(),3500)}
 ===== END js/01b-tts-words-i18n.js =====
 
-===== BEGIN js/02-navigation-state.js (35457B, sha256:1b280750ef5d) =====
+===== BEGIN js/02-navigation-state.js (35494B, sha256:d06c91e6797e) =====
 // ==================== NAVIGATION STRUCTURE ====================
 const NAV=[
-  {id:'plan',labelKey:'hub',subs:[['cal','today'],['matrix','matrix'],['grades','grades']]},
+  {id:'plan',labelKey:'hub',subs:[['cal','today'],['grades','grades']]},
   {id:'study',labelKey:'study',noteKey:'study',subs:[
     ['review','review'],['notes','notes'],
     ['problems','problems'],['qm','qm'],['anat','anat'],['labs','labs'],['library','library']
@@ -3685,6 +3685,7 @@ function setRoute(g,s,isBack){
   if(g=='plan'&&s=='agenda'){g='journal';s='tracking';journalTrackTab='calendar'}
   if(g=='tracking'&&s=='finance'){g='finance';s='budget'}
   else if(g=='tracking'){journalTrackTab=s||'goals';g='journal';s='tracking'}
+  if(g=='plan'&&s=='matrix'){s='cal'}
   if(g=='study'&&s=='add'){settingsTab='import';g='settings';s=''}
   if(g=='study'&&s=='lib'){s='library'}
   if(g=='study'&&s=='import'){settingsTab='import';g='settings';s=''}
@@ -3748,7 +3749,7 @@ let eyeMode='pursuit', eyeRunning=false, eyeRaf=null, eyeDur=30, eyeSpeed=+(S.br
 let eyeElapsed=0, eyeLast=0, eyeFlashes=0, eyeHits=0, eyeFlashUntil=0, eyeFlashHit=false, eyeNextFlash=0, eyeNextJump=0, eyeSweepIdx=0, eyeSweepWord='FOCUS', eyeTgt={x:.5,y:.5,z:.5}, eyeTrail=[], eyeCombo=0, eyeUnityOpen=false;
 let ft=null, fti=null, dr=null;
 let cd=null, rtx=[], pdfDocObj=null, readerFs=false, readerChrome=true, rsOpen=false, rHlOpen=false, rToolsOpen=false, rQuickMode='', rQuickText='', rQuickBack='', rQuickNote='', rQuickDeck='', rLastDocKey='', rSpk=false, lastSel='', pageActiveMs=0, pageStartTs=0, pageLastActTs=0, rMsg='', bookGenBusyId='';
-let settingsTab='app';
+let settingsTab='app', devSubTab='stats';
 let anatModel='body', anatSubject='anat', anatPathSys='cardio', anatPathId='none', anatMol='H2O', anatAtom='Na', anatChemMode='mol', anatPhysSim='pendulum', engSubModel='rocket', anatSelected=null, anatPlaying=true, anatSpeed=1.0, anatArr='nsr', anatLayerVis={skeletal:true,cardio:true,resp:true,endo:true,nervous:true,visceral:true}, anatUnityOpen=false, anatFs=false, anatMorph=0, anatScale=1.0, anatWire=false, anatTint='', anatSpecOpen=false, anatAddSubOpen=false;
 let labIdx=0, labVerifyOpen=false, labSubmitted=false, labFrames=[], labSpoken='', labPaperB64='', labTyped='', labGradeRes='', labAudit={}, labDebrief=[], labBusy=false, labListening=false, labVRec=null, labCamOn=false, labCamInt=null, labStream=null, labCreateOpen=false, labDebriefBusy=false, labStartedTs=0;
 let labKinetic={sterile:true,cadence:true,overlay:true,lastZone:'sterile',steers:0,pauses:0,breaches:0,samples:0,steadyPct:100,lastMoveTs:0,prevGray:null};
@@ -7240,7 +7241,7 @@ function renderTracking(v){
 }
 ===== END js/06a-views-study-tracking.js =====
 
-===== BEGIN js/06b-views-plan-settings.js (30811B, sha256:643c1270ddd4) =====
+===== BEGIN js/06b-views-plan-settings.js (33570B, sha256:3fe4e2fda305) =====
 // ==================== RENDER: PLAN (COURSES & WEIGHTED GPA) ====================
 function renderPlan(v){
   const courses=(S.plan&&S.plan.courses)||[];
@@ -7323,11 +7324,13 @@ function renderSettings(v){
     ['classes','Classes'],
     ['ai','AI & Voice'],
     ['sync','Sync & Backup'],
-    ['brain','Brain'],
-    ['training','Training'],
-    ['stats','Stats']
+    ['developer','Developer']
   ];
-  const activeTab=tabs.some(t=>t[0]===settingsTab)?settingsTab:'app';
+  let activeTab=settingsTab;
+  if(activeTab==='stats'||activeTab==='training'){activeTab='developer';if(typeof devSubTab!=='undefined')devSubTab='stats'}
+  else if(activeTab==='brain'){activeTab='developer';if(typeof devSubTab!=='undefined')devSubTab='tweaks'}
+  if(!tabs.some(t=>t[0]===activeTab))activeTab='app';
+  const curDevTab=(typeof devSubTab!=='undefined'&&(devSubTab==='tweaks'||devSubTab==='tools'))?devSubTab:'stats';
   const tabsBar=`<div class="settings-tabs" role="tablist">
     ${tabs.map(([k,lbl])=>`<button class="b sm${activeTab===k?' pri':''}" role="tab" aria-selected="${activeTab===k}" data-a="settab" data-v="${k}">${lbl}</button>`).join('')}
   </div>`;
@@ -7558,87 +7561,25 @@ function renderSettings(v){
         ${SFBrain.getStatus()?`<div class="m" style="margin-top:4px">Nightly Run: ${esc(SFBrain.getStatus())}</div>`:''}
       </div>
     </div>`;
-  }else if(activeTab==='stats'){
-    const cards=S.cards||[];
-    const timed=cards.filter(c=>+c.avgSec>0);
-    const avgCardSec=timed.length?(timed.reduce((a,c)=>a+(+c.avgSec||0),0)/timed.length).toFixed(1)+'s':'—';
-    const slowCards=timed.filter(c=>+c.avgSec>=12).length;
-    const totalReviews=Object.values((S.mind&&S.mind.rev)||{}).reduce((a,n)=>a+(+n||0),0);
-    const pTracks=(S.problems&&S.problems.tracks)||{};
-    const ptrs=(S.problems&&S.problems.matrixPointers)||[];
-    const mc=window.SFBrain&&SFBrain.milestoneCounts?SFBrain.milestoneCounts():{total:0,byKind:{}};
-    const kindRows=Object.entries(mc.byKind||{}).sort((a,b)=>b[1]-a[1]);
-    const modCount=(window.SFModules?SFModules.tabs.length+SFModules.models.length+SFModules.problems.length:0);
-    const testOpen=!!(window._sfTestToolsOpen||/[?&]test=1/.test(location.search||''));
-    const simRep=window._lastSim10yReport||null;
-    const simHtml=simRep?`<div class="sq-tile" style="margin-top:10px">
-      <div class="pillbar" style="margin-bottom:6px"><b>${simRep.allPassed?'PASS':'FAIL'} — ${simRep.days.toLocaleString()}-Day Stress Test (${esc(simRep.runtimeMs)} ms)</b><span class="m">${simRep.checksPassed}/${simRep.checksTotal} invariants</span></div>
-      <div class="mgrid m4" style="margin:6px 0">
-        <div class="mbox"><b>${simRep.cardReviews.toLocaleString()}</b><span>Card Reviews</span></div>
-        <div class="mbox"><b>${(simRep.totalCards||0).toLocaleString()}</b><span>Total Cards</span></div>
-        <div class="mbox"><b>${(simRep.notesParsed||0).toLocaleString()}</b><span>Notes Parsed</span></div>
-        <div class="mbox"><b>${(simRep.compactBytes/1024).toFixed(1)} KB</b><span>Compact / ${simRep.quotaPct||'—'}%</span></div>
-      </div>
-      <div class="m" style="line-height:1.55">
-        Scale Extrapolation: <b>${(simRep.totalCards||0).toLocaleString()}</b> QCards · <b>${(simRep.totalNotePages||0).toLocaleString()}</b> Note Pages (${simRep.notes||0} notes) · <b>${(simRep.totalBooksScaled||simRep.booksDone||0).toLocaleString()}</b> Books &times; 500p = <b>${(simRep.totalBookPages||0).toLocaleString()}</b> Book Pages (${simRep.driveTotalShards||0} IDB/Drive shards, ~${simRep.estDriveMb||0} MB Drive)<br>
-        Propositions: ${(simRep.propositionsParsed||0).toLocaleString()} · Generated: ${(simRep.engineCardsGen||0).toLocaleString()} · Drive Folders: ${simRep.driveFolders||0} (${simRep.driveNotes||0} notes) · Full Index JSON: ${((simRep.fullJsonBytes||0)/1024).toFixed(1)} KB<br>
-        Journals: ${simRep.journals} · Reminders: ${simRep.remindersDone}/${simRep.remindersTotal} · Events: ${simRep.calEvents} · Goals: ${simRep.goals} · Labs: ${simRep.labsDone} · NW: $${Math.round(simRep.finalNetWorth).toLocaleString()}<br>
-        State Restored: <b>${simRep.restoredCleanly?'Yes':'No'}</b> · Errors: <b>${simRep.errors.length}</b>
-      </div>
-      ${Array.isArray(simRep.stageTimings)&&simRep.stageTimings.length?`<div style="margin-top:8px">
-        <div class="m"><b>Stage Timings</b></div>
-        ${simRep.stageTimings.map(st=>`<div class="row" style="padding:3px 0"><div class="row-body" style="font-size:12px"><b>${esc(st.name)}</b></div><span class="m" style="font-size:12px">${st.ms.toFixed(1)} ms (${st.pct}%) · ${esc(st.rate||'')}</span></div>`).join('')}
-      </div>`:''}
-      ${Array.isArray(simRep.bottlenecks)&&simRep.bottlenecks.length?`<div style="margin-top:8px">
-        <div class="m"><b>Potential Bottlenecks</b></div>
-        ${simRep.bottlenecks.map(bn=>`<div class="m" style="font-size:12px;margin-top:2px">[${esc(bn.sev)}] <b>${esc(bn.area)}</b> — ${esc(bn.detail)}</div>`).join('')}
-      </div>`:''}
-      ${simRep.checks.map(ck=>`<div class="m" style="font-size:12px;margin-top:3px">${ck.pass?'[PASS]':'[FAIL]'} ${esc(ck.name)} — ${esc(ck.detail)}</div>`).join('')}
-    </div>`:'';
-
-    body=`<div class="grid-2">
-      <div class="c sq-card">
-        <div class="pillbar" style="margin-bottom:8px">
-          <h2>Review &amp; Timing</h2>
-        </div>
-        <div class="mgrid m4">
-          <div class="mbox"><b>${avgCardSec}</b><span>Avg Card Time</span></div>
-          <div class="mbox"><b>${slowCards}</b><span>Slow (&ge;12s)</span></div>
-          <div class="mbox"><b>${timed.length}/${cards.length}</b><span>Timed Cards</span></div>
-          <div class="mbox"><b>${totalReviews}</b><span>Total Reviews</span></div>
-        </div>
-        <h3 style="margin-top:12px">Problem Ratings &amp; Pointers</h3>
-        <div class="m" style="margin-bottom:6px">Pointers: <b>${ptrs.length}</b> · Q&amp;A: <b>${((S.problems&&S.problems.qaDb)||[]).length}</b> · Hooks: <b>${modCount}</b> · Schema: <b>v${+S._schemaVersion||9}</b></div>
-        ${Object.entries(pTracks).map(([tk,t])=>`<div class="row" style="padding:5px 0"><div class="row-body"><b>${esc(tk.toUpperCase())}</b></div><span class="m">Tier ${t.lvl||1} · Rating ${t.rating||1050} · ${t.solved||0}/${t.attempted||0} · ${t.avgSec||0}s avg</span></div>`).join('')}
-      </div>
-      <div class="c sq-card">
-        <h2>Milestone Ledger (${mc.total})</h2>
-        ${kindRows.length?kindRows.map(([k,n])=>`<div class="row" style="padding:5px 0"><div class="row-body"><b>${esc(k)}</b></div><span class="m">${n}</span></div>`).join(''):'<div class="m">None yet</div>'}
-        <div style="border-top:1px solid var(--bd);margin-top:14px;padding-top:10px">
-          <button class="b sm sq-btn" data-a="togtesttools">${testOpen?'Hide Diagnostics ▴':'TESTING ONLY · Stress Test &amp; Bottlenecks ▾'}</button>
-          ${testOpen?`<div class="sq-tile" style="margin-top:8px">
-            <div class="sf-actions">
-              <button class="b pri sm sq-btn" data-a="runsim10y">Run 10-Year Stress &amp; Bottleneck Test</button>
-            </div>
-            <div id="sim10yOut">${simHtml}</div>
-          </div>`:''}
-        </div>
-      </div>
+  }else if(activeTab==='developer'){
+    const devTabsBar=`<div class="sf-actions-tight" style="margin-bottom:12px" role="tablist" aria-label="Developer sections">
+      <button class="b sm${curDevTab==='stats'?' pri':''}" style="margin:0" role="tab" aria-selected="${curDevTab==='stats'}" data-a="setdevtab" data-v="stats">Stats</button>
+      <button class="b sm${curDevTab==='tweaks'?' pri':''}" style="margin:0" role="tab" aria-selected="${curDevTab==='tweaks'}" data-a="setdevtab" data-v="tweaks">Tweaks &amp; Policy</button>
+      <button class="b sm${curDevTab==='tools'?' pri':''}" style="margin:0" role="tab" aria-selected="${curDevTab==='tools'}" data-a="setdevtab" data-v="tools">Tools &amp; Diagnostics</button>
     </div>`;
-  }else if(activeTab==='training'){
-    const nn=window.SFNeuralNet&&SFNeuralNet.getSummary?SFNeuralNet.getSummary():null;
-    const rt=window.SFNeuralNet&&SFNeuralNet.getRuntimeStatus?SFNeuralNet.getRuntimeStatus():{active:true,label:'Active'};
-    const gm=window.SFNoteEngine&&SFNoteEngine.ensureMatrix?SFNoteEngine.ensureMatrix():null;
-    const wl=window.SFWorkload&&SFWorkload.stats?SFWorkload.stats():null;
-    const tm=(nn&&nn.telemetry)||{lossDelta:0,replayRatio:0,replaySize:0,forgettingGap:0,gradNorm:0,calibError:0,driftScore:0,rollbacks:0,staleDrops:0,upgradesApplied:0,queueSize:0};
-    const P=(S.brain&&S.brain.policy)||{};
-    const ledgerCount=Array.isArray(S.brain&&S.brain.decisionLedger)?S.brain.decisionLedger.length:0;
 
-    body=nn?`<div class="sf-narrow" style="max-width:780px">
-      <div class="c sq-card">
-        <div class="pillbar" style="margin-bottom:12px;flex-wrap:wrap;gap:8px">
+    let devBody='';
+    if(curDevTab==='stats'){
+      const nn=window.SFNeuralNet&&SFNeuralNet.getSummary?SFNeuralNet.getSummary():null;
+      const rt=window.SFNeuralNet&&SFNeuralNet.getRuntimeStatus?SFNeuralNet.getRuntimeStatus():{active:true,label:'Active'};
+      const gm=window.SFNoteEngine&&SFNoteEngine.ensureMatrix?SFNoteEngine.ensureMatrix():null;
+      const wl=window.SFWorkload&&SFWorkload.stats?SFWorkload.stats():null;
+      const tm=(nn&&nn.telemetry)||{lossDelta:0,replayRatio:0,replaySize:0,forgettingGap:0,gradNorm:0,calibError:0,driftScore:0,rollbacks:0,staleDrops:0,upgradesApplied:0,queueSize:0};
+      const ledgerCount=Array.isArray(S.brain&&S.brain.decisionLedger)?S.brain.decisionLedger.length:0;
+      const nnHtml=nn?`<div class="c sq-card">
+        <div class="pillbar" style="margin-bottom:10px;flex-wrap:wrap;gap:8px">
           <div style="display:flex;align-items:center;gap:8px">
-            <h2 style="margin:0">Training</h2>
+            <h2 style="margin:0">Autonomous Training Stats</h2>
             <span class="badge ${rt.active?'ok':'warn'}">${esc(rt.label)}</span>
           </div>
           <button class="b sm" style="margin:0" data-a="dljsonl">Export JSONL</button>
@@ -7649,51 +7590,139 @@ function renderSettings(v){
           <div class="mbox"><b style="font-size:15px">${Number(nn.lossEma||0).toFixed(2)} · Δ${Number(tm.forgettingGap||0).toFixed(3)}</b><span>Loss · Drift</span></div>
           <div class="mbox"><b style="font-size:15px">${tm.replaySize||0}/96</b><span>Replay · ${esc(wl?wl.label:'Auto')}</span></div>
         </div>
-        <div style="margin-top:12px">
-          <div class="row" style="padding:7px 0"><div class="row-body"><b>Focus &amp; Rhythm</b><div class="m">Top: ${esc(nn.topLabel)} · Peak: ${esc(nn.peakWindow)} · Focus: ${nn.recommendedFocusMin}m · Spacing: ${Number(P.spacingMod??1.0).toFixed(2)}x</div></div></div>
-          <div class="row" style="padding:7px 0"><div class="row-body"><b>Background Card Synthesis</b><div class="m">${gm?gm.samples||0:0} cards observed · Cloze ${Math.round(((gm&&gm.clozeRatio)||0.25)*100)}% · Avg ${Math.round((gm&&gm.avgFrontWords)||11)}w / ${Math.round((gm&&gm.avgBackWords)||14)}w</div></div></div>
-          <div class="row" style="padding:7px 0"><div class="row-body"><b>Decision &amp; Search Ledger</b><div class="m">${ledgerCount} logged runs · Calib Err ${Number(tm.calibError||0).toFixed(3)} · Rollbacks ${tm.rollbacks||0}</div></div></div>
+        <div style="margin-top:10px">
+          <div class="row" style="padding:6px 0"><div class="row-body"><b>Focus &amp; Rhythm</b><div class="m">Top: ${esc(nn.topLabel)} · Peak: ${esc(nn.peakWindow)} · Focus: ${nn.recommendedFocusMin}m · Spacing: ${Number(P.spacingMod??1.0).toFixed(2)}x</div></div></div>
+          <div class="row" style="padding:6px 0"><div class="row-body"><b>Background Card Synthesis</b><div class="m">${gm?gm.samples||0:0} cards observed · Cloze ${Math.round(((gm&&gm.clozeRatio)||0.25)*100)}% · Avg ${Math.round((gm&&gm.avgFrontWords)||11)}w / ${Math.round((gm&&gm.avgBackWords)||14)}w</div></div></div>
+          <div class="row" style="padding:6px 0"><div class="row-body"><b>Decision &amp; Search Ledger</b><div class="m">${ledgerCount} logged runs · Calib Err ${Number(tm.calibError||0).toFixed(3)} · Rollbacks ${tm.rollbacks||0}</div></div></div>
         </div>
-      </div>
-    </div>`:'<div class="c m">Training engine unavailable.</div>';
-  }else{
-    body=`<div class="grid-2">
-      <div class="c">
-        <div class="pillbar">
-          <h2>Adaptive Brain Policy</h2>
-          <button class="b sm" data-a="runsynth"${SFBrain.isBusy()?' disabled':''}>${SFBrain.isBusy()?'Synthesizing…':'Run Brief Now'}</button>
-        </div>
-        <div class="grid-2 sf-gap-8">
-          <label class="m"><b>Spacing Modifier (0.7–1.4)</b><input id="bpSpace" type="number" step="0.05" min="0.7" max="1.4" value="${P.spacingMod??1.0}"></label>
-          <label class="m"><b>Word Hunt Planted Words (1–4)</b><input id="bpPlant" type="number" min="1" max="4" value="${P.wordHuntPlant??2}"></label>
-          <label class="m"><b>Default Focus Sprint (min)</b><input id="bpFocus" type="number" min="5" max="90" value="${P.defaultFocusMin??25}"></label>
-          <label class="m"><b>Eye Training Speed (0.5–2.4)</b><input id="bpEye" type="number" step="0.1" min="0.5" max="2.4" value="${P.eyeSpeed??1.0}"></label>
-          <label class="m"><b>Daily Problem Target (1–15)</b><input id="bpProb" type="number" min="1" max="15" value="${P.dailyProblemGoal??3}"></label>
-        </div>
-        <label class="m"><b>Adaptive Prompt Guidance</b><textarea id="bpRules" style="min-height:80px" placeholder="">${esc(P.promptRules||'')}</textarea></label>
-        <button class="b pri sm" data-a="bpsave">Save Policy</button>
-        <div class="m" style="margin-top:6px">${esc(SFBrain.getStatus()||'Ready.')}</div>
-      </div>
+      </div>`:'';
 
-      <div class="c">
-        <h2>Proposals (${proposals.length}) &amp; Applied (${applied.length})</h2>
-        ${proposals.map(p=>`<div class="row">
-          <div class="row-body">
-            <b>${esc(p.title)}</b> <span class="badge info">${esc(p.kind)}</span>
-            <div class="m">${esc(p.rationale||'')}</div>
-            ${p.code?`<pre class="evo-code">${esc(p.code)}</pre>`:''}
+      const dmHtml=typeof window.sfDecisionMatrixOverviewHTML==='function'?window.sfDecisionMatrixOverviewHTML():'';
+
+      const cards=S.cards||[];
+      const timed=cards.filter(c=>+c.avgSec>0);
+      const avgCardSec=timed.length?(timed.reduce((a,c)=>a+(+c.avgSec||0),0)/timed.length).toFixed(1)+'s':'—';
+      const slowCards=timed.filter(c=>+c.avgSec>=12).length;
+      const totalReviews=Object.values((S.mind&&S.mind.rev)||{}).reduce((a,n)=>a+(+n||0),0);
+      const pTracks=(S.problems&&S.problems.tracks)||{};
+      const ptrs=(S.problems&&S.problems.matrixPointers)||[];
+      const mc=window.SFBrain&&SFBrain.milestoneCounts?SFBrain.milestoneCounts():{total:0,byKind:{}};
+      const kindRows=Object.entries(mc.byKind||{}).sort((a,b)=>b[1]-a[1]);
+      const modCount=(window.SFModules?SFModules.tabs.length+SFModules.models.length+SFModules.problems.length:0);
+
+      devBody=nnHtml+dmHtml+`<div class="grid-2">
+        <div class="c sq-card">
+          <div class="pillbar" style="margin-bottom:8px"><h2>Review &amp; Timing</h2></div>
+          <div class="mgrid m4">
+            <div class="mbox"><b>${avgCardSec}</b><span>Avg Card Time</span></div>
+            <div class="mbox"><b>${slowCards}</b><span>Slow (&ge;12s)</span></div>
+            <div class="mbox"><b>${timed.length}/${cards.length}</b><span>Timed Cards</span></div>
+            <div class="mbox"><b>${totalReviews}</b><span>Total Reviews</span></div>
           </div>
-          <div class="sf-actions-tight">
-            <button class="b pri sm" data-a="evoapprove" data-id="${p.id}">Approve</button>
-            <button class="b sm" data-a="evodismiss" data-id="${p.id}">Dismiss</button>
+          <h3 style="margin-top:12px">Problem Ratings &amp; Pointers</h3>
+          <div class="m" style="margin-bottom:6px">Pointers: <b>${ptrs.length}</b> · Q&amp;A: <b>${((S.problems&&S.problems.qaDb)||[]).length}</b> · Hooks: <b>${modCount}</b> · Schema: <b>v${+S._schemaVersion||9}</b></div>
+          ${Object.entries(pTracks).map(([tk,t])=>`<div class="row" style="padding:5px 0"><div class="row-body"><b>${esc(tk.toUpperCase())}</b></div><span class="m">Tier ${t.lvl||1} · Rating ${t.rating||1050} · ${t.solved||0}/${t.attempted||0} · ${t.avgSec||0}s avg</span></div>`).join('')}
+        </div>
+        <div class="c sq-card">
+          <h2>Milestone Ledger (${mc.total})</h2>
+          ${kindRows.length?kindRows.map(([k,n])=>`<div class="row" style="padding:5px 0"><div class="row-body"><b>${esc(k)}</b></div><span class="m">${n}</span></div>`).join(''):'<div class="m">None yet</div>'}
+        </div>
+      </div>`;
+    }else if(curDevTab==='tweaks'){
+      devBody=`<div class="grid-2">
+        <div class="c">
+          <div class="pillbar">
+            <h2>Adaptive Brain Policy</h2>
+            <button class="b sm" data-a="runsynth"${SFBrain.isBusy()?' disabled':''}>${SFBrain.isBusy()?'Synthesizing…':'Run Brief Now'}</button>
           </div>
-        </div>`).join('')||'<div class="m">No pending proposals right now.</div>'}
-        ${applied.length?`<h3 style="margin-top:12px">Applied Evolutions</h3>${applied.map(a=>`<div class="row">
-          <div class="row-body"><b>${esc(a.title)}</b> <span class="badge ok">${esc(a.appliedAt||'Applied')}</span></div>
-          <button class="b sm" data-a="evorollback" data-id="${a.id}">Rollback</button>
-        </div>`).join('')}`:''}
-      </div>
-    </div>`;
+          <div class="grid-2 sf-gap-8">
+            <label class="m"><b>Spacing Modifier (0.7–1.4)</b><input id="bpSpace" type="number" step="0.05" min="0.7" max="1.4" value="${P.spacingMod??1.0}"></label>
+            <label class="m"><b>Word Hunt Planted Words (1–4)</b><input id="bpPlant" type="number" min="1" max="4" value="${P.wordHuntPlant??2}"></label>
+            <label class="m"><b>Default Focus Sprint (min)</b><input id="bpFocus" type="number" min="5" max="90" value="${P.defaultFocusMin??25}"></label>
+            <label class="m"><b>Eye Training Speed (0.5–2.4)</b><input id="bpEye" type="number" step="0.1" min="0.5" max="2.4" value="${P.eyeSpeed??1.0}"></label>
+            <label class="m"><b>Daily Problem Target (1–15)</b><input id="bpProb" type="number" min="1" max="15" value="${P.dailyProblemGoal??3}"></label>
+          </div>
+          <label class="m"><b>Adaptive Prompt Guidance</b><textarea id="bpRules" style="min-height:80px" placeholder="">${esc(P.promptRules||'')}</textarea></label>
+          <button class="b pri sm" data-a="bpsave">Save Policy</button>
+          <div class="m" style="margin-top:6px">${esc(SFBrain.getStatus()||'Ready.')}</div>
+        </div>
+        <div class="c">
+          <h2>Proposals (${proposals.length}) &amp; Applied (${applied.length})</h2>
+          ${proposals.map(p=>`<div class="row">
+            <div class="row-body">
+              <b>${esc(p.title)}</b> <span class="badge info">${esc(p.kind)}</span>
+              <div class="m">${esc(p.rationale||'')}</div>
+              ${p.code?`<pre class="evo-code">${esc(p.code)}</pre>`:''}
+            </div>
+            <div class="sf-actions-tight">
+              <button class="b pri sm" data-a="evoapprove" data-id="${p.id}">Approve</button>
+              <button class="b sm" data-a="evodismiss" data-id="${p.id}">Dismiss</button>
+            </div>
+          </div>`).join('')||'<div class="m">No pending proposals right now.</div>'}
+          ${applied.length?`<h3 style="margin-top:12px">Applied Evolutions</h3>${applied.map(a=>`<div class="row">
+            <div class="row-body"><b>${esc(a.title)}</b> <span class="badge ok">${esc(a.appliedAt||'Applied')}</span></div>
+            <button class="b sm" data-a="evorollback" data-id="${a.id}">Rollback</button>
+          </div>`).join('')}`:''}
+        </div>
+      </div>`;
+    }else{
+      const wl=window.SFWorkload&&SFWorkload.stats?SFWorkload.stats():null;
+      const diagErrs=Array.isArray(S.brain&&S.brain.diagErrors)?S.brain.diagErrors.slice(-10).reverse():[];
+      let lsKb='—';
+      try{lsKb=(buildCompactLsPayload().length/1024).toFixed(1)+' KB'}catch(_){}
+      const simRep=window._lastSim10yReport||null;
+      const simHtml=simRep?`<div class="sq-tile" style="margin-top:10px">
+        <div class="pillbar" style="margin-bottom:6px"><b>${simRep.allPassed?'PASS':'FAIL'} — ${simRep.days.toLocaleString()}-Day Stress Test (${esc(simRep.runtimeMs)} ms)</b><span class="m">${simRep.checksPassed}/${simRep.checksTotal} invariants</span></div>
+        <div class="mgrid m4" style="margin:6px 0">
+          <div class="mbox"><b>${simRep.cardReviews.toLocaleString()}</b><span>Card Reviews</span></div>
+          <div class="mbox"><b>${(simRep.totalCards||0).toLocaleString()}</b><span>Total Cards</span></div>
+          <div class="mbox"><b>${(simRep.notesParsed||0).toLocaleString()}</b><span>Notes Parsed</span></div>
+          <div class="mbox"><b>${(simRep.compactBytes/1024).toFixed(1)} KB</b><span>Compact / ${simRep.quotaPct||'—'}%</span></div>
+        </div>
+        <div class="m" style="line-height:1.55">
+          Scale Extrapolation: <b>${(simRep.totalCards||0).toLocaleString()}</b> QCards · <b>${(simRep.totalNotePages||0).toLocaleString()}</b> Note Pages (${simRep.notes||0} notes) · <b>${(simRep.totalBooksScaled||simRep.booksDone||0).toLocaleString()}</b> Books &times; 500p = <b>${(simRep.totalBookPages||0).toLocaleString()}</b> Book Pages (${simRep.driveTotalShards||0} IDB/Drive shards, ~${simRep.estDriveMb||0} MB Drive)<br>
+          Propositions: ${(simRep.propositionsParsed||0).toLocaleString()} · Generated: ${(simRep.engineCardsGen||0).toLocaleString()} · Drive Folders: ${simRep.driveFolders||0} (${simRep.driveNotes||0} notes) · Full Index JSON: ${((simRep.fullJsonBytes||0)/1024).toFixed(1)} KB<br>
+          Journals: ${simRep.journals} · Reminders: ${simRep.remindersDone}/${simRep.remindersTotal} · Events: ${simRep.calEvents} · Goals: ${simRep.goals} · Labs: ${simRep.labsDone} · NW: $${Math.round(simRep.finalNetWorth).toLocaleString()}<br>
+          State Restored: <b>${simRep.restoredCleanly?'Yes':'No'}</b> · Errors: <b>${simRep.errors.length}</b>
+        </div>
+        ${Array.isArray(simRep.stageTimings)&&simRep.stageTimings.length?`<div style="margin-top:8px">
+          <div class="m"><b>Stage Timings</b></div>
+          ${simRep.stageTimings.map(st=>`<div class="row" style="padding:3px 0"><div class="row-body" style="font-size:12px"><b>${esc(st.name)}</b></div><span class="m" style="font-size:12px">${st.ms.toFixed(1)} ms (${st.pct}%) · ${esc(st.rate||'')}</span></div>`).join('')}
+        </div>`:''}
+        ${Array.isArray(simRep.bottlenecks)&&simRep.bottlenecks.length?`<div style="margin-top:8px">
+          <div class="m"><b>Potential Bottlenecks</b></div>
+          ${simRep.bottlenecks.map(bn=>`<div class="m" style="font-size:12px;margin-top:2px">[${esc(bn.sev)}] <b>${esc(bn.area)}</b> — ${esc(bn.detail)}</div>`).join('')}
+        </div>`:''}
+        ${simRep.checks.map(ck=>`<div class="m" style="font-size:12px;margin-top:3px">${ck.pass?'[PASS]':'[FAIL]'} ${esc(ck.name)} — ${esc(ck.detail)}</div>`).join('')}
+      </div>`:'';
+
+      devBody=`<div class="grid-2">
+        <div class="c sq-card">
+          <div class="pillbar" style="margin-bottom:8px">
+            <h2 style="margin:0">Runtime Telemetry</h2>
+            <button class="b sm" style="margin:0" data-a="dljsonl">Export JSONL</button>
+          </div>
+          <div class="mgrid m4">
+            <div class="mbox"><b style="font-size:15px">${esc(wl?wl.cores:'—')}</b><span>CPU Cores</span></div>
+            <div class="mbox"><b style="font-size:15px">${esc(wl?wl.frameBudgetMs+'ms':'—')}</b><span>Frame Budget</span></div>
+            <div class="mbox"><b style="font-size:15px">${esc(wl?(wl.cacheHitPct||0)+'%':'—')}</b><span>Cache Hits</span></div>
+            <div class="mbox"><b style="font-size:15px">${esc(lsKb)}</b><span>Compact LS</span></div>
+          </div>
+          ${wl?`<div class="m" style="margin-top:8px">Tier: <b>${esc(wl.label)}</b> · Bus Flush: <b>${wl.busFlushMs}ms</b> · Worker Runs: <b>${wl.heavyWorkerRuns||0}</b></div>`:''}
+          <h3 style="margin-top:12px">Background Diagnostics (${diagErrs.length})</h3>
+          ${diagErrs.length?diagErrs.map(de=>`<div class="row" style="padding:4px 0"><div class="row-body" style="font-size:12px"><b>${esc(de.area)}</b> · ${esc(de.msg)}</div></div>`).join(''):'<div class="m">No recent background errors logged.</div>'}
+        </div>
+        <div class="c sq-card">
+          <div class="pillbar" style="margin-bottom:8px">
+            <h2 style="margin:0">10-Year Stress Simulator</h2>
+            <button class="b pri sm sq-btn" style="margin:0" data-a="runsim10y">Run 10-Year Stress &amp; Bottleneck Test</button>
+          </div>
+          <div id="sim10yOut">${simHtml||'<div class="m">Run to verify 10k+ cards, 260k book pages, sync merges, and Decision/Search/JSONL loop.</div>'}</div>
+        </div>
+      </div>`;
+    }
+
+    body=devTabsBar+devBody;
   }
 
   v.innerHTML=`<div class="sf-wide-panel">
@@ -8720,7 +8749,7 @@ function renderLibraryView(v){
 }
 ===== END js/06f-views-test-library.js =====
 
-===== BEGIN js/07-home-hub.js (24513B, sha256:99f5b0f12e81) =====
+===== BEGIN js/07-home-hub.js (23020B, sha256:63eaa33f461e) =====
 // ==================== HOME HUB: WORD OF THE DAY, LITERATURE & CALIBRATED DECISION MATRIX ====================
 // Clean editorial launch view — zero Study/Flashcard/Exam widgets on launch.
 let matrixLaneFilter = 'all';
@@ -8737,16 +8766,9 @@ function hubTabsHTML() {
   const dateLabel = new Date().toLocaleDateString((S.uiLang === 'fr' ? 'fr-CA' : 'en-US'), {
     weekday: 'long', month: 'long', day: 'numeric'
   });
-  const isMatrix = (typeof sec !== 'undefined' && sec === 'plan' && typeof sub !== 'undefined' && sub === 'matrix');
-  return `<div class="hub-tabs-bar" style="flex-wrap:wrap;gap:8px">
-    <div style="display:flex;align-items:baseline;gap:10px;min-width:0">
-      <h2 class="hub-date-title">${esc(dateLabel)}</h2>
-      <span class="m">${esc(logicalDay())}</span>
-    </div>
-    <div class="sf-actions-tight">
-      <button class="b sm${!isMatrix ? ' pri' : ''}" style="margin:0" data-a="navgo" data-g="plan" data-s="cal">${esc(tr('today'))}</button>
-      <button class="b sm${isMatrix ? ' pri' : ''}" style="margin:0" data-a="navgo" data-g="plan" data-s="matrix">${esc(tr('matrix'))}</button>
-    </div>
+  return `<div class="hub-tabs-bar">
+    <h2 class="hub-date-title">${esc(dateLabel)}</h2>
+    <span class="m">${esc(logicalDay())}</span>
   </div>`;
 }
 
@@ -8862,7 +8884,7 @@ function renderMatrixSearchPanel() {
   </div>`;
 }
 
-function renderDecisionMatrixView(v) {
+function decisionMatrixOverviewHTML() {
   const { signals, quads, criteria, stateContext, rankFlips } = SFBrain.getMatrix({ previewWeights: matrixPreviewWeights });
   const mc = SFBrain.ensureMatrixCriteria();
   const activeW = matrixPreviewWeights || mc.manual;
@@ -8883,64 +8905,48 @@ function renderDecisionMatrixView(v) {
     const div = criteria && criteria.divergence ? criteria.divergence[k] : 0;
     return `<span class="dm-pill">${lbl} <b>${pct(criteria.blended[k])}%</b> <span class="m">(M ${pct(criteria.manual[k])} · E ${pct(criteria.empirical[k])}${Math.abs(div) >= 4 ? ` · ${div > 0 ? '+' : ''}${div}` : ''})</span></span>`;
   };
-  v.innerHTML = hubTabsHTML() + `
-    <div class="c dm-hero">
-      <div class="pillbar" style="flex-wrap:wrap;gap:8px">
-        <div>
-          <h2 style="margin:0">Decision Matrix</h2>
-          <div class="m">${signals.dueCardsCount} due · ${signals.weakWords.length} weak words · Fatigue ${Math.round(((stateContext && stateContext.fatigueIndex) || 0) * 100)}%</div>
-        </div>
-        <div class="sf-actions-tight" style="flex-wrap:wrap">
-          <button class="b sm${mc.manualOverride ? ' pri' : ''}" style="margin:0" data-dm="override">${mc.manualOverride ? 'Manual Override ✓' : 'Manual Override'}</button>
-          <button class="b sm${matrixWhatIfOpen ? ' pri' : ''}" style="margin:0" data-dm="whatif">What-If</button>
-          <button class="b sm${matrixSearchOpen ? ' pri' : ''}" style="margin:0" data-dm="opensearch">Search</button>
-          <button class="b sm pri" style="margin:0" data-dm="toggleadd">${matrixAddOpen ? 'Close' : '+ Add Task'}</button>
-          <button class="b sm" style="margin:0" data-a="runsynth"${SFBrain.isBusy() ? ' disabled' : ''}>${SFBrain.isBusy() ? 'Syncing…' : 'Refresh'}</button>
-        </div>
+  return `<div class="c dm-hero" style="margin-top:12px">
+    <div class="pillbar" style="flex-wrap:wrap;gap:8px">
+      <div>
+        <h2 style="margin:0">Decision Matrix Overview</h2>
+        <div class="m">${signals.dueCardsCount} due · ${signals.weakWords.length} weak words · Fatigue ${Math.round(((stateContext && stateContext.fatigueIndex) || 0) * 100)}%</div>
       </div>
-      ${criteria ? `<div class="dm-pill-row" style="margin-top:10px">${cRow('impact','Impact')}${cRow('urgency','Urgency')}${cRow('effort','Effort')}${cRow('risk','Risk')}</div>` : ''}
-      ${matrixWhatIfOpen ? `<div class="sq-tile" style="margin-top:10px">
-        <div class="grid-2 sf-gap-8">
-          ${[['impact','Impact'],['urgency','Urgency'],['effort','Effort'],['risk','Risk']].map(([k, lbl]) => `
-            <label class="m"><b>${lbl}: ${Math.round((activeW[k] || 0.25) * 100)}%</b>
-              <input type="range" min="5" max="70" step="1" data-dm-slider="${k}" value="${Math.round((activeW[k] || 0.25) * 100)}">
-            </label>`).join('')}
-        </div>
-        <div class="sf-actions-tight" style="margin-top:8px">
-          <span class="m">${rankFlips ? `${rankFlips} rank flip${rankFlips === 1 ? '' : 's'} previewed` : 'Drag sliders to preview rank flips'}</span>
-          <button class="b pri sm" style="margin:0" data-dm="commitw">Commit Weights</button>
-          <button class="b sm" style="margin:0" data-dm="resetw">Reset</button>
-        </div>
-      </div>` : ''}
-      ${matrixAddOpen ? `<div class="dm-add-form">
-        <input id="dmTitle" placeholder="Task or focus item…">
-        <select id="dmQuad">
-          <option value="do">Do Now</option>
-          <option value="schedule">Schedule</option>
-          <option value="quick">Quick Win</option>
-          <option value="reflect">Reflect / Later</option>
-        </select>
-        <select id="dmLane">
-          <option value="academic">Academic</option>
-          <option value="personal">Personal</option>
-        </select>
-        <button class="b pri sm" data-dm="add">Add</button>
-      </div>` : ''}
+      <div class="sf-actions-tight" style="flex-wrap:wrap">
+        <button class="b sm${mc.manualOverride ? ' pri' : ''}" style="margin:0" data-dm="override">${mc.manualOverride ? 'Manual Override ✓' : 'Manual Override'}</button>
+        <button class="b sm${matrixWhatIfOpen ? ' pri' : ''}" style="margin:0" data-dm="whatif">What-If</button>
+        <button class="b sm${matrixSearchOpen ? ' pri' : ''}" style="margin:0" data-dm="opensearch">Search</button>
+      </div>
     </div>
-    ${renderMatrixSearchPanel()}
-    <div class="matrix-board">
-      ${defs.map(([key, title, subLbl]) => {
-        const items = quads[key].filter(filterItem);
-        return `<section class="matrix-quad">
-          <div class="pillbar" style="margin-bottom:8px">
-            <div><h3>${title}</h3><div class="m" style="font-size:12px">${subLbl}</div></div>
-            <span class="m"><b>${items.length}</b></span>
-          </div>
-          <div class="dm-list">${items.map(it => renderMatrixCardItem(it, key)).join('') || '<div class="m">Clear for now.</div>'}</div>
-        </section>`;
-      }).join('')}
-    </div>`;
+    ${criteria ? `<div class="dm-pill-row" style="margin-top:10px">${cRow('impact','Impact')}${cRow('urgency','Urgency')}${cRow('effort','Effort')}${cRow('risk','Risk')}</div>` : ''}
+    ${matrixWhatIfOpen ? `<div class="sq-tile" style="margin-top:10px">
+      <div class="grid-2 sf-gap-8">
+        ${[['impact','Impact'],['urgency','Urgency'],['effort','Effort'],['risk','Risk']].map(([k, lbl]) => `
+          <label class="m"><b>${lbl}: ${Math.round((activeW[k] || 0.25) * 100)}%</b>
+            <input type="range" min="5" max="70" step="1" data-dm-slider="${k}" value="${Math.round((activeW[k] || 0.25) * 100)}">
+          </label>`).join('')}
+      </div>
+      <div class="sf-actions-tight" style="margin-top:8px">
+        <span class="m">${rankFlips ? `${rankFlips} rank flip${rankFlips === 1 ? '' : 's'} previewed` : 'Drag sliders to preview rank flips'}</span>
+        <button class="b pri sm" style="margin:0" data-dm="commitw">Commit Weights</button>
+        <button class="b sm" style="margin:0" data-dm="resetw">Reset</button>
+      </div>
+    </div>` : ''}
+  </div>
+  ${renderMatrixSearchPanel()}
+  <div class="matrix-board" style="margin-bottom:12px">
+    ${defs.map(([key, title, subLbl]) => {
+      const items = quads[key].filter(filterItem);
+      return `<section class="matrix-quad">
+        <div class="pillbar" style="margin-bottom:8px">
+          <div><h3>${title}</h3><div class="m" style="font-size:12px">${subLbl}</div></div>
+          <span class="m"><b>${items.length}</b></span>
+        </div>
+        <div class="dm-list">${items.map(it => renderMatrixCardItem(it, key)).join('') || '<div class="m">Clear for now.</div>'}</div>
+      </section>`;
+    }).join('')}
+  </div>`;
 }
+window.sfDecisionMatrixOverviewHTML = decisionMatrixOverviewHTML;
 
 function renderTodayHomeView(v) {
   const dKey = logicalDay();
@@ -9049,7 +9055,6 @@ function renderAgendaCalendarView(v) {
 
 window.sfRenderHub = function (v) {
   if (sub === 'grades') return renderPlan(v);
-  if (sub === 'matrix') return renderDecisionMatrixView(v);
   if (sub === 'agenda') return renderAgendaCalendarView(v);
   return renderTodayHomeView(v);
 };
@@ -9167,7 +9172,7 @@ document.addEventListener('change', e => {
 });
 ===== END js/07-home-hub.js =====
 
-===== BEGIN js/08a-events.js (123206B, sha256:02a32242abcd) =====
+===== BEGIN js/08a-events.js (123278B, sha256:d8e092496854) =====
 // ==================== GLOBAL EVENT DELEGATION (ACTION MAP) ====================
 $('menuToggle').addEventListener('click',()=>{drawerOpen=!drawerOpen;renderDrawer()});
 $('drawerBg').addEventListener('click',()=>{drawerOpen=false;renderDrawer()});
@@ -9256,6 +9261,10 @@ const ACTIONS={
     if(nv&&nv!==settingsTab)pushRouteHist();
     settingsTab=nv;
     renderDrawer();render();
+  },
+  setdevtab:t=>{
+    devSubTab=t.dataset.v||'stats';
+    render();
   },
   copydrivescript:async()=>{
     try{
@@ -11633,11 +11642,11 @@ if(surl()&&gpw())setTimeout(sync,2500);
 })();
 ===== END js/08b-sync-boot.js =====
 
-===== BEGIN js/09-palette-shortcuts.js (17865B, sha256:7785b91efe6c) =====
+===== BEGIN js/09-palette-shortcuts.js (17715B, sha256:3d560307086a) =====
 // ==================== COMMAND PALETTE (CMD+K), QUICK CAPTURE (CMD+SHIFT+F) & STUDY SHORTCUTS ====================
 (()=>{
   let palOpen=false, palQuery='', palIdx=0;
-  let qcOpen=false, qcMode='matrix';
+  let qcOpen=false, qcMode='card';
 
   function rootEl(){return $('cmdRoot')}
 
@@ -11645,7 +11654,6 @@ if(surl()&&gpw())setTimeout(sync,2500);
     const items=[];
     // Quick Capture actions
     items.push(
-      {group:'Quick Capture',label:'+ Quick Capture: Matrix Task',hint:'⌘⇧F',run:()=>openQC('matrix')},
       {group:'Quick Capture',label:'+ Quick Capture: Flashcard',hint:'⌘⇧F',run:()=>openQC('card')},
       {group:'Quick Capture',label:'+ Quick Capture: Journal Note',hint:'⌘⇧F',run:()=>openQC('journal')},
       {group:'Settings',label:'Settings → Import: Add Card',hint:'Add Card',run:()=>{settingsTab='import';setRoute('settings','');setTimeout(()=>{const el=$('f');if(el)el.focus()},20)}},
@@ -11694,8 +11702,7 @@ if(surl()&&gpw())setTimeout(sync,2500);
       ['classes','Classes'],
       ['ai','AI & Voice (Ollama / Gemini)'],
       ['sync','Sync & Backup'],
-      ['brain','Adaptive Brain Policy'],
-      ['stats','Stats & 10-Year Sim']
+      ['developer','Developer (Stats, Matrix, Tweaks & Tools)']
     ].forEach(([tk,lbl])=>{
       items.push({
         group:'Settings',
@@ -11847,7 +11854,7 @@ if(surl()&&gpw())setTimeout(sync,2500);
   function renderQC(){
     const root=rootEl();if(!root)return;
     if(!qcOpen){if(!palOpen)root.innerHTML='';return}
-    const modeTabs=[['matrix','Matrix Task'],['card','Flashcard'],['journal','Journal Note']];
+    const modeTabs=[['card','Flashcard'],['journal','Journal Note']];
     const body=qcMode==='matrix'
       ?`<input id="qcTitle" placeholder="Task or focus item…">
         <div class="grid-2 sf-gap-8">
@@ -20718,7 +20725,7 @@ window.SFBehavior = (() => {
 })();
 ===== END js/21-behavior-telemetry.js =====
 
-===== BEGIN js/brain-matrix.js (79441B, sha256:0e1b458c8567) =====
+===== BEGIN js/brain-matrix.js (79408B, sha256:662a2dd1a075) =====
 // ==================== CENTRAL EVENT BUS (CROSS-SECTION COMMUNICATION) ====================
 window.SFBus = (() => {
   const listeners = new Map();
@@ -21732,8 +21739,8 @@ window.SFBrain = (() => {
       : (pick(quads.do) || pick(quads.schedule) || pick(quads.quick) || pick(quads.reflect));
     if (chosen) {
       return Object.assign({}, chosen, {
-        cta: chosen.cta || (chosen.action ? 'Start Now' : 'Open Matrix'),
-        action: chosen.action || { type: 'route', g: 'plan', s: 'matrix' }
+        cta: chosen.cta || 'Start Now',
+        action: chosen.action || { type: 'route', g: 'study', s: 'review' }
       });
     }
     return {
@@ -23819,9 +23826,9 @@ mark.sf-hl{background:rgba(250,204,21,.42);color:inherit;padding:1px 3px;border-
 @media(prefers-reduced-motion:reduce){#v.sf-view-in{animation:none}*{transition-duration:.01ms!important}}
 ===== END styles/theme.css =====
 
-===== BEGIN sw.js (4160B, sha256:9241e27ee9b5) =====
+===== BEGIN sw.js (4160B, sha256:76bd72850d1f) =====
 /* StudyForge v8 Offline-First App Shell + CDN Runtime/Pre-Warm Cache Service Worker */
-const SHELL_CACHE = 'studyforge-v8-shell-v40';
+const SHELL_CACHE = 'studyforge-v8-shell-v41';
 const CDN_CACHE = 'studyforge-v8-cdn-v1';
 const APP_SHELL = [
   './',
@@ -24347,7 +24354,7 @@ test('SFResearch query expansion, contradiction detection, and closed-loop JSONL
 });
 ===== END tests/studyforge.test.mjs =====
 
-===== BEGIN tests/verify-modules.mjs (7049B, sha256:031d697e0fdd) =====
+===== BEGIN tests/verify-modules.mjs (7502B, sha256:c74d10a6bca0) =====
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -24449,7 +24456,14 @@ for (const forbidden of ['data-a="nnreset"', 'data-a="nnepoch"', 'data-a="nncons
   }
 }
 if (!settingsView.includes('data-a="dljsonl"')) {
-  throw new Error('Settings -> Training must expose Export JSONL button (data-a="dljsonl")');
+  throw new Error('Settings -> Developer -> Stats must expose Export JSONL button (data-a="dljsonl")');
+}
+if (!settingsView.includes("['developer','Developer']") || !settingsView.includes('sfDecisionMatrixOverviewHTML')) {
+  throw new Error('Settings must expose Developer section containing Decision Matrix Overview under Stats');
+}
+const navSrc = fs.readFileSync(path.join(root, 'js/02-navigation-state.js'), 'utf8');
+if (navSrc.includes("['matrix','matrix']")) {
+  throw new Error('Standalone Decision Matrix page must not be exposed in NAV');
 }
 
 // 7. Verify Decision Matrix / Search closed-loop contract, JSONL exporter, and t3.ren guard
