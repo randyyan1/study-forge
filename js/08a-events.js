@@ -1244,7 +1244,7 @@ const ACTIONS={
   },
   gpaskipclass:t=>{const tr=(S.plan.transcripts||[]).find(x=>x.id===t.dataset.ti);if(tr&&tr.suggestions){tr.skipped=Array.isArray(tr.skipped)?tr.skipped:[];tr.skipped.push(tr.suggestions[+t.dataset.ci]);tr.suggestions.splice(+t.dataset.ci,1);save();render()}},
   gpadel:t=>{const id=t.dataset.ti;S.plan.transcripts=(S.plan.transcripts||[]).filter(x=>x.id!==id);save();toast('Transcript GPA removed');render()},
-  matrixtest:()=>{const raw=val('matrixTestSentence').trim();if(!raw)return toast('Enter a sentence first.');const started=Date.now();const made=SFNoteEngine.generateFromText(raw,{maxCards:8,existingCards:S.cards||[]});const cards=(SFNoteEngine.cardList?SFNoteEngine.cardList(made):(made&&made.cards)||[]).slice(0,8);if(!cards.length)return toast('No cards came out of that sentence.');S.brain=S.brain||{};S.brain.matrixTest={at:Date.now(),ms:Date.now()-started,input:raw,cards:cards.map(c=>({front:c.front,back:c.back,angle:c.angle,genAngle:c.angle||c.genAngle}))};const pair=SFNoteEngine.generatePair?SFNoteEngine.generatePair(raw,{existingCards:S.cards||[]}):null;S.brain.matrixPair=pair?{at:Date.now(),sentence:raw,a:pair.a,b:pair.b,choice:''}:null;save();render()},
+  matrixtest:()=>{const raw=val('matrixTestSentence').trim();if(!raw)return toast('Enter a sentence first.');const started=Date.now();const made=SFNoteEngine.generateFromText(raw,{maxCards:8,existingCards:S.cards||[]});const cards=(SFNoteEngine.cardList?SFNoteEngine.cardList(made):(made&&made.cards)||[]).slice(0,8);if(!cards.length)return toast('No cards came out of that sentence.');S.brain=S.brain||{};S.brain.matrixTest={at:Date.now(),ms:Date.now()-started,input:raw,cards:cards.map(c=>({front:c.front,back:c.back,angle:c.angle,genAngle:c.angle||c.genAngle}))};S.brain.matrixPair=null;save();render()},
   matrixpairhome:()=>{settingsTab='developer';devSubTab='tweaks';setRoute('settings','')},
   matrixpair:()=>{const raw=(val('matrixTestSentence')||'').trim()||((S.brain&&S.brain.matrixTest&&S.brain.matrixTest.input)||'')||((S.cards||[])[0]?`${S.cards[0].front} ${S.cards[0].back}`:'');if(!raw)return toast('Add a sentence or a card first.');const pair=SFNoteEngine.generatePair(raw,{existingCards:S.cards||[]});S.brain=S.brain||{};S.brain.matrixPair={at:Date.now(),sentence:raw,a:pair.a,b:pair.b,choice:''};save();render()},
   matrixrate:t=>{const test=S.brain&&S.brain.matrixTest,c=test&&test.cards&&test.cards[+t.dataset.i];if(!c)return;const reps=Math.max(1,Math.min(3,+val('matrixRepeat')||1));SFNoteEngine.rateGeneratedCard(c,t.dataset.rating,reps);test.rated=(test.rated||0)+1;test.good=(test.good||0)+(t.dataset.rating==='good'?1:0);test.bad=(test.bad||0)+(t.dataset.rating==='bad'?1:0);save();render()},
@@ -1661,6 +1661,13 @@ async function runCardAI(kind){
     const mp=SFNoteEngine.queueMinimalPairCard(curCard,{inversions,missedNums});
     if(mp)graded.message+='\nQueued 1 contrast card for this trap.';
   }
+  S.brain=S.brain||{};
+  S.brain.answerGrades=S.brain.answerGrades||{n:0,sum:0};
+  S.brain.answerGrades.n+=1;
+  S.brain.answerGrades.sum+=graded.pct||0;
+  if(curCard&&curCard.genAngle&&window.SFNoteEngine&&SFNoteEngine.rateGeneratedCard)SFNoteEngine.rateGeneratedCard(curCard,graded.pct>=70?'good':'bad',1);
+  if(window.SFNeuralNet&&SFNeuralNet.trainStep)SFNeuralNet.trainStep('study',Math.max(0.15,(graded.pct||0)/100),undefined,{source:'answer-grade',recallY:(graded.pct||0)/100});
+  save();
   cardFb='Generated answer: '+generated+'\n'+graded.message;
   render();
 }

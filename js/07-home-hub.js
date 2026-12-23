@@ -251,7 +251,6 @@ function renderTodayHomeView(v) {
       </div>`).join('')}
     </section>` : ''}
 
-    ${S.brain&&S.brain.matrixPair&&!S.brain.matrixPair.choice?`<section class="c sq-card" style="margin-bottom:14px"><div class="pillbar"><h3>Card versions</h3><button class="b sm pri" data-a="matrixpairhome">Review</button></div></section>`:''}
     <div class="home-top-grid">
       ${window.briefingHomeHTML ? window.briefingHomeHTML() : '<section class="c sq-card home-briefing"><h2>Briefing</h2></section>'}
       <div class="home-feature-stack">

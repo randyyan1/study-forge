@@ -366,7 +366,10 @@ window.SFNeuralNet = (() => {
       { name: 'reading', w: sectionHot(4, 0.4), bias: 0.2, out: outHot(4, 0.65) },
       { name: 'deadline', w: sectionHot(7, 0.4), bias: 0.25, out: outHot(7, 0.7) },
       { name: 'journal-depth', w: sectionHot(5, 0.48), bias: 0.28, out: outHot(5, 0.72) },
-      { name: 'journal-echo', w: sectionHot(5, 0.34), bias: 0.18, out: outHot(6, 0.5) }
+      { name: 'journal-echo', w: sectionHot(5, 0.34), bias: 0.18, out: outHot(6, 0.5) },
+      { name: 'journal-crisis-hold', w: sectionHot(5, 0.52), bias: 0.3, out: outHot(5, 0.78) },
+      { name: 'journal-reply-rank', w: sectionHot(5, 0.44), bias: 0.22, out: outHot(5, 0.7) },
+      { name: 'job-signal-blend', w: sectionHot(7, 0.4), bias: 0.2, out: outHot(7, 0.66) }
     ];
   }
   function ensureGrownNodes(net) {

@@ -158,6 +158,7 @@ window.SFNoteEngine = (() => {
   }
 
   function rateGeneratedCard(card, rating, repeats = 1) {
+    // Graded answers train the local generation matrix.
     if (!card || !card.genAngle || !['good','bad'].includes(rating)) return false;
     const m = ensureMatrix(), ang = card.genAngle;
     const hasAngle=Number.isFinite(m.angleWeights[ang]);

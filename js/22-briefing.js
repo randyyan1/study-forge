@@ -75,6 +75,42 @@
     }
     return out;
   };
+  const dayKey=()=>typeof today==='function'?today():new Date().toISOString().slice(0,10);
+  const lifeSignals=()=>{
+    const blend=(window.SFJournalChat&&SFJournalChat.model&&SFJournalChat.model().jobBlend)||{windowDays:90,minDays:5,minMentions:8};
+    const start=typeof addDays==='function'?addDays(dayKey(), -((blend.windowDays||90)-1)):dayKey();
+    const entries=((S.mind&&S.mind.journal)||[]).filter(j=>j&&j.d&&j.d>=start);
+    const themes=[
+      {id:'driving',query:'driver',hobby:/\b(driv(?:e|ing)|behind the wheel|the road)\b/i,work:/\b((driving|driver|delivery) (job|work|shift)|paid to drive|looking for driving)\b/i,job:/\bdriver|driving|delivery|courier|chauffeur\b/i},
+      {id:'kitchen',query:'cook',hobby:/\b(cook|cooking|kitchen)\b/i,work:/\b((cook|chef|kitchen) (job|work|shift))\b/i,job:/\bcook|chef|kitchen\b/i}
+    ];
+    const out={themes:[],work:null,hobby:null};
+    themes.forEach(th=>{
+      let mentions=0, workMentions=0; const days=new Set(), workDays=new Set();
+      entries.forEach(j=>{
+        const txt=String(j.txt||'');
+        if(th.hobby.test(txt)||th.work.test(txt)){mentions++; days.add(j.d)}
+        if(th.work.test(txt)){workMentions++; workDays.add(j.d)}
+      });
+      const row={id:th.id,query:th.query,job:th.job,mentions,days:days.size,workMentions,workDays:workDays.size,ready:days.size>=(blend.minDays||5)&&mentions>=(blend.minMentions||8),workReady:workDays.size>=(blend.minDays||5)&&workMentions>=(blend.minMentions||8)};
+      out.themes.push(row);
+      if(row.workReady&&!out.work)out.work=row;
+      if(row.ready&&!out.hobby)out.hobby=row;
+    });
+    const nn=window.SFNeuralNet&&SFNeuralNet.getSummary?SFNeuralNet.getSummary():null;
+    const matrix=window.SFBrain&&SFBrain.getMatrix?SFBrain.getMatrix():null;
+    out.blendScore=((nn&&nn.expectedRecall)||0.55)+((matrix&&matrix.quads&&matrix.quads.do&&matrix.quads.do.length)?0.08:0);
+    return out;
+  };
+  const jobDomain=()=>{
+    const text=profileText().toLowerCase();
+    const job=String((data().preferences&&data().preferences.currentJob)||'').toLowerCase();
+    const sig=resumeSignals(text+' '+job);
+    if(sig.nursing||sig.psw||sig.care||sig.hospital)return 'care';
+    if(/student|year\s*\d|program|course/.test(text) || /student/.test(job))return 'student';
+    if(job && !/student/.test(job))return job.split(/\s+/)[0];
+    return '';
+  };
   const deriveJobQuery=()=>{
     const b=data(),sig=resumeSignals(profileText());
     if(b.query)return b.query;
@@ -84,8 +120,12 @@
     const ctx=collectJobContext();
     const course=((ctx.courses||[])[0]||ctx.program||'').split(/\s+/).slice(0,3).join(' ');
     if(course)return course;
+    const current=String((b.preferences&&b.preferences.currentJob)||'').trim();
+    if(current&&!/^student$/i.test(current))return current.split(/\s+/).slice(0,3).join(' ');
     const bg=String((S.me&&S.me.bg)||'').trim().split(/\s+/).slice(0,4).join(' ');
     if(bg)return bg;
+    const life=lifeSignals();
+    if(life.work&&life.work.workReady&&life.blendScore>=0.5)return life.work.query;
     const book=String(((S.books||[])[0]||{}).title||((S.lib||[])[0]||{}).course||'').trim().split(/\s+/).slice(0,3).join(' ');
     return book||'';
   };
@@ -98,12 +138,18 @@
   };
   const jobFitsProfile=job=>{
     const text=profileText().toLowerCase();
-    if(text.replace(/\s+/g,'').length<8)return false;
     const hay=String((job&&job.title)||'')+' '+String((job&&job.org)||'');
     const sig=resumeSignals(text);
     if(sig.nursing&&/nurs|infirm|clinical|patient|hospital|care/i.test(hay))return true;
     if(sig.psw&&/support|psw|aide|care|resident/i.test(hay))return true;
     if((sig.care||sig.hospital)&&/care|aide|hospital|clinic|health|patient/i.test(hay))return true;
+    const domain=jobDomain();
+    const life=lifeSignals();
+    if(life.work&&life.work.workReady&&life.work.job.test(hay)){
+      if(!domain)return true;
+      if(domain!=='care'&&domain!=='student')return life.work.job.test(domain)||life.work.query===domain;
+    }
+    if(text.replace(/\s+/g,'').length<8)return !!(life.work&&life.work.workReady&&life.work.job.test(hay));
     const tokens=text.replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(w=>w.length>4).slice(0,24);
     return tokens.some(w=>hay.toLowerCase().includes(w));
   };
@@ -356,7 +402,7 @@
     }catch(_){}
     seekBusy=false;
   };
-  window.SFJobs={resumeSignals,localOpportunities,scoreOpportunity,profileText,collectJobContext,hourlyPay,PAY_FLOOR,parseJobSearchHtml,kmBetween,urgencyForJob,deriveJobQuery,currentPayHour,keepStrongJobs,postingLooksReal,seekDailyJobs};
+  window.SFJobs={resumeSignals,localOpportunities,scoreOpportunity,profileText,collectJobContext,hourlyPay,PAY_FLOOR,parseJobSearchHtml,kmBetween,urgencyForJob,deriveJobQuery,currentPayHour,keepStrongJobs,postingLooksReal,seekDailyJobs,lifeSignals,jobDomain,jobFitsProfile};
   window.briefingHomeHTML=()=>{
     const b=data(),jobs=dailyJobs(),min=!!b.minimized;
     if((!b.daily||b.daily.d!==todayKey()||!jobs.length)&&!seekBusy)setTimeout(()=>seekDailyJobs(false),30);
