@@ -17,6 +17,7 @@ function hubTabsHTML() {
   return `<div class="hub-tabs-bar">
     <h2 class="hub-date-title">${esc(dateLabel)}</h2>
     <span class="m">${esc(logicalDay())}</span>
+    <button class="b sm" data-a="navgo" data-g="brief" data-s="">Job briefing</button>
   </div>`;
 }
 
@@ -241,7 +242,6 @@ function renderTodayHomeView(v) {
     </section>` : ''}
 
     <div class="home-top-grid">
-      ${window.briefingHomeHTML?briefingHomeHTML():''}
       <div class="home-feature-stack">
       <section class="c sq-card">
         <div class="pillbar" style="margin-bottom:8px">

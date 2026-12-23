@@ -96,6 +96,7 @@ function renderSettings(v){
     ['app','General & App'],
     ['classes','Classes'],
     ['ai','AI & Voice'],
+    ['jobs','Job Search'],
     ['sync','Sync & Backup'],
     ['developer','Developer']
   ];
@@ -143,6 +144,8 @@ function renderSettings(v){
         <textarea id="bgTxt" style="min-height:140px" placeholder="">${esc((S.me&&S.me.bg)||'')}</textarea>
       </div>
     </div>`;
+  }else if(activeTab==='jobs'){
+    body=window.jobSettingsHTML?window.jobSettingsHTML():'';
   }else if(activeTab==='import'){
     body=(typeof importPanelHTML==='function')?importPanelHTML():'';
   }else if(activeTab==='classes'){
