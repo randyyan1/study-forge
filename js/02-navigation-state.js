@@ -350,6 +350,22 @@ function makeDeckKey(pr,yr,cr,un){
   return `${P}|||${Y}|||${C}|||${U}`;
 }
 function cardDeckKey(c){return makeDeckKey(c.program,c.year,c.course||c.deck,c.unit)}
+function hierarchyBarHTML(kind,rows){
+  const attr=kind==='lib'?'data-libfilt':kind==='qm'?'data-qmfilt':'data-revfilt';
+  const uniq=a=>[...new Set(a.filter(Boolean))].sort((x,y)=>String(x).localeCompare(String(y)));
+  const list=Array.isArray(rows)?rows:[];
+  const progs=uniq(list.map(d=>d.program));
+  const years=uniq(list.filter(d=>fProg==='All'||d.program===fProg).map(d=>d.year));
+  const courses=uniq(list.filter(d=>(fProg==='All'||d.program===fProg)&&(fYear==='All'||d.year===fYear)).map(d=>d.course));
+  const units=uniq(list.filter(d=>(fProg==='All'||d.program===fProg)&&(fYear==='All'||d.year===fYear)&&(fCourse==='All'||d.course===fCourse)).map(d=>d.unit));
+  const sel=(name,label,opts,cur)=>`<select ${attr}="${name}" aria-label="${label}"><option value="All"${cur==='All'?' selected':''}>${label}: All</option>${opts.map(x=>`<option value="${esc(x)}"${cur===x?' selected':''}>${esc(x)}</option>`).join('')}</select>`;
+  return `<div class="study-flat-bar" aria-label="Select study hierarchy">
+    ${sel('prog','Program',progs,fProg)}
+    ${fProg!=='All'?sel('year','Year',years,fYear):''}
+    ${fProg!=='All'&&fYear!=='All'?sel('course','Class',courses,fCourse):''}
+    ${fProg!=='All'&&fYear!=='All'&&fCourse!=='All'?sel('unit','Unit',units,fUnit):''}
+  </div>`;
+}
 function allDeckModules(){
   const now=Date.now(),map={};
   const ensure=(pr,yr,cr,un)=>{
