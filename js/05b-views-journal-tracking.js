@@ -211,7 +211,7 @@ function renderJournalTracking(v) {
     </div>`;
   }
 
-  v.innerHTML = `<div class="models-shell">
+  v.innerHTML = `${typeof hubTabsHTML==='function'?hubTabsHTML():''}<div class="models-shell">
     <aside class="models-sidebar">
       <b>Tracking</b>
       ${sideItems.map(([k, lbl]) => `<button class="b sm models-nav-btn${jt === k ? ' pri' : ''}" data-a="jtrack" data-v="${k}">${esc(lbl)}</button>`).join('')}

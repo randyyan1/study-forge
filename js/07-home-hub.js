@@ -12,10 +12,10 @@ let matrixSearchResult = null;
 
 function hubTabsHTML() {
   const isToday=sec==='plan'&&(!sub||sub==='cal'||sub==='matrix');
-  const isAgenda=sec==='plan'&&sub==='agenda';
-  const isGoals=sec==='tracking'&&sub==='goals';
+  const isAgenda=(sec==='plan'&&sub==='agenda')||(sec==='journal'&&sub==='tracking'&&journalTrackTab==='calendar');
+  const isGoals=(sec==='journal'&&sub==='tracking'&&journalTrackTab==='goals')||(sec==='tracking'&&sub==='goals');
   const isGPA=sec==='plan'&&sub==='grades';
-  const isST=sec==='tracking'&&sub==='screentime';
+  const isST=(sec==='journal'&&sub==='tracking'&&journalTrackTab==='screentime')||(sec==='tracking'&&sub==='screentime');
   const dateLabel = new Date().toLocaleDateString((S.uiLang === 'fr' ? 'fr-CA' : 'en-US'), {
     weekday: 'long', month: 'short', day: 'numeric'
   });
