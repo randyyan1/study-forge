@@ -407,7 +407,16 @@ function renderSettings(v){
         </div>
       </div>`;
     }else if(curDevTab==='tweaks'){
-      devBody=`<div class="grid-2">
+      const mt=S.brain&&S.brain.matrixTest||{},ms=SFNoteEngine&&SFNoteEngine.ensureMatrix?SFNoteEngine.ensureMatrix():{},san=S.brain&&S.brain.matrixSanity;
+      const matrixHtml=`<section class="c sq-card" style="margin-bottom:12px"><div class="pillbar"><h2>Decision Matrix Card Test</h2><span class="badge info">Local model feedback</span></div>
+        <p class="m">Test sentence-to-card generation using the local Decision Matrix and personal neural network settings. Ratings update StudyForge’s local matrix; they are not sent to Google.</p>
+        <textarea id="matrixTestSentence" placeholder="Paste a sentence to test card generation" style="min-height:90px">${esc(mt.input||'')}</textarea>
+        <div class="sf-actions"><label class="m">Feedback repetitions <select id="matrixRepeat"><option value="1">1×</option><option value="2">2×</option><option value="3">3×</option></select></label><button class="b pri sm" data-a="matrixtest">Generate test cards</button><button class="b sm" data-a="matrixsanity">Run sanity check</button></div>
+        <div class="m">Last run: ${mt.at?new Date(mt.at).toLocaleString():'Never'}${mt.at?` · ${mt.cards.length} cards · ${mt.ms} ms · rated ${mt.rated||0} (${mt.good||0} good, ${mt.bad||0} needs work)`:''} · Matrix samples: ${ms.samples||0}</div>
+        ${san?`<div class="m">Last sanity check: ${new Date(san.at).toLocaleString()} · ${san.passed}/${san.total} passed</div>${san.checks.map(x=>`<div class="m">${x[1]?'✓':'✗'} ${esc(x[0])}: ${esc(x[2])}</div>`).join('')}`:''}
+        ${(mt.cards||[]).map((c,i)=>`<div class="sq-tile" style="margin-top:8px"><b>${esc(c.front)}</b><div class="m" style="margin:5px 0">${esc(c.back)}</div><div class="sf-actions-tight"><button class="b sm pri" data-a="matrixrate" data-i="${i}" data-rating="good">Good</button><button class="b sm" data-a="matrixrate" data-i="${i}" data-rating="bad">Needs work</button><span class="badge">${esc(c.angle||'')}</span></div></div>`).join('')}
+      </section>`;
+      devBody=matrixHtml+`<div class="grid-2">
         <div class="c">
           <div class="pillbar">
             <h2>Adaptive Brain Policy</h2>

@@ -157,6 +157,21 @@ window.SFNoteEngine = (() => {
     }
   }
 
+  function rateGeneratedCard(card, rating, repeats = 1) {
+    if (!card || !card.genAngle || !['good','bad'].includes(rating)) return false;
+    const m = ensureMatrix(), ang = card.genAngle;
+    const hasAngle=Number.isFinite(m.angleWeights[ang]);
+    const n = Math.max(1, Math.min(3, Math.round(+repeats || 1)));
+    if (hasAngle) {
+      const delta = (rating === 'good' ? 0.04 : -0.06) * n;
+      m.angleWeights[ang] = Math.round(clamp(m.angleWeights[ang] + delta, 0.4, 2) * 100) / 100;
+    }
+    if (rating === 'good') for (let i=0;i<n;i++) observeUserCard(card, 'matrix-feedback', true);
+    else m.negativeFeedback = (m.negativeFeedback || 0) + n;
+    if (window.SFBus && SFBus.emitLight) SFBus.emitLight('genmatrix:updated', { angle: ang, rating, feedbackCount:n, samples: m.samples });
+    return true;
+  }
+
   function shorten(s, maxWords) {
     const clean = String(s || '').replace(/\s+/g, ' ').trim();
     const words = clean.split(' ');
@@ -735,6 +750,7 @@ window.SFNoteEngine = (() => {
     synthesizeConceptGapCards,
     observeUserCard,
     observeReviewOutcome,
+    rateGeneratedCard,
     parsePropositions,
     generateFromText,
     generateCardsFromNote,

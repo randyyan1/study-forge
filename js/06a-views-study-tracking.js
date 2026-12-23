@@ -331,6 +331,7 @@ function renderStudy(v){
           ${cardAns&&cardAns.trim()?`<div class="rv-your-ans"><div class="rv-your-lbl">${esc(tr('yourAns'))}</div><div>${esc(cardAns.trim())}</div></div>`:''}
           ${(isIo||!hasCloze(curCard.front)||(curCard.back&&curCard.back!==extractClozeAnswers(curCard.front)))?`<div class="rv-a">${esc(curCard.back)}</div>`:''}
           ${curCard.whyNote?`<div class="sq-tile sf-note-body" style="max-width:640px;margin:14px auto 0">${esc(curCard.whyNote)}</div>`:''}
+          ${curCard.genAngle&&!curCard.matrixRating?`<div class="sf-actions-tight" style="justify-content:center;margin-top:10px"><span class="m">Was this generated card useful?</span><button class="b sm" data-a="genrate" data-id="${esc(curCard.id)}" data-rating="good">Yes</button><button class="b sm" data-a="genrate" data-id="${esc(curCard.id)}" data-rating="bad">Needs correction</button></div>`:''}
           <div class="rv-why">
             <div class="rv-why-q">${esc(whyQ)}</div>
             <input id="whyIn" value="${esc(whyNote||curCard.whyNote||'')}">
