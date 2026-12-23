@@ -391,6 +391,7 @@ const buildCompactLsPayload=()=>{
     if(B.neuralNet&&typeof B.neuralNet==='object'){
       const nn=Object.assign({},B.neuralNet);
       delete nn.replayBuffer;
+      delete nn.validationSet;
       delete nn.anchorWeights;
       delete nn.fisherDiag;
       delete nn.moments;

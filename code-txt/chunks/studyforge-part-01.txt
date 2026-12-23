@@ -26,7 +26,7 @@
 #   - desktop/vps/studyforge-sync.timer (166B)
 #   - desktop/vps/update-from-git.sh (844B)
 #   - index.html (4128B)
-#   - js/01a-core-ai.js (38814B)
+#   - js/01a-core-ai.js (38845B)
 #   - js/01b-tts-words-i18n.js (27276B)
 #   - js/02-navigation-state.js (35494B)
 #   - js/03-wordhunt-eye-coach.js (19515B)
@@ -2360,7 +2360,7 @@ echo "Updated Study Forge to $REMOTE_HEAD"
 </html>
 ===== END index.html =====
 
-===== BEGIN js/01a-core-ai.js (38814B, sha256:cbda9eb97c15) =====
+===== BEGIN js/01a-core-ai.js (38845B, sha256:d7b4a1c90ace) =====
 // ==================== CORE UTILITIES ====================
 const $=id=>document.getElementById(id);
 const val=id=>{const e=$(id);return e?e.value:''};
@@ -2754,6 +2754,7 @@ const buildCompactLsPayload=()=>{
     if(B.neuralNet&&typeof B.neuralNet==='object'){
       const nn=Object.assign({},B.neuralNet);
       delete nn.replayBuffer;
+      delete nn.validationSet;
       delete nn.anchorWeights;
       delete nn.fisherDiag;
       delete nn.moments;

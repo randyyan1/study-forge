@@ -89,8 +89,16 @@ if (!fs.existsSync(path.join(root, 'desktop/entitlements.mac.inherit.plist'))) {
 
 // 6. Verify neural heavy buffers stay in IndexedDB (__sf_heavy), never localStorage, and NN reset button is removed
 const coreAi = fs.readFileSync(path.join(root, 'js/01a-core-ai.js'), 'utf8');
-if (!coreAi.includes('neuralHeavy') || !coreAi.includes('delete nn.replayBuffer') || !coreAi.includes('delete nn.anchorWeights')) {
-  throw new Error('js/01a-core-ai.js must store neuralHeavy in __sf_heavy and strip replay/anchor fields from compact localStorage');
+if (!coreAi.includes('neuralHeavy') || !coreAi.includes('delete nn.replayBuffer') || !coreAi.includes('delete nn.validationSet') || !coreAi.includes('delete nn.anchorWeights')) {
+  throw new Error('js/01a-core-ai.js must store neuralHeavy in __sf_heavy and strip replay/validation/anchor fields from compact localStorage');
+}
+const nnMod = fs.readFileSync(path.join(root, 'js/20-personal-neural-net.js'), 'utf8');
+const wlMod = fs.readFileSync(path.join(root, 'js/19-workload-optimizer.js'), 'utf8');
+for (const reqToken of ['_prevX', 'validationSet', 'evaluateAgainstBaselines', 'acceptSuggestion']) {
+  if (!nnMod.includes(reqToken)) throw new Error(`js/20-personal-neural-net.js missing required symbol: ${reqToken}`);
+}
+if (nnMod.includes('round4') || wlMod.includes('round4')) {
+  throw new Error('Training state must not be rounded with round4 in js/20-personal-neural-net.js or js/19-workload-optimizer.js');
 }
 const settingsView = fs.readFileSync(path.join(root, 'js/06b-views-plan-settings.js'), 'utf8');
 for (const forbidden of ['data-a="nnreset"', 'data-a="nnepoch"', 'data-a="nnconsolidate"', 'data-a="nntog"', 'data-a="nnsavecfg"', 'data-a="gmsave"']) {

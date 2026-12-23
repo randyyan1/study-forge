@@ -1,5 +1,5 @@
 # Study Forge Full Code Bundle (.txt)
-# Exported: 2026-12-23 09:39:28 -05:00
+# Exported: 2026-12-23 09:51:03 -05:00
 # File count: 70
 # [1] .github/workflows/ci.yml (3698 bytes, sha256:4f7b498260ee)
 # [2] .github/workflows/pages.yml (886 bytes, sha256:3208d4db292a)
@@ -27,7 +27,7 @@
 # [24] desktop/vps/studyforge-sync.timer (166 bytes, sha256:c27dbd23f506)
 # [25] desktop/vps/update-from-git.sh (844 bytes, sha256:d7dc9cf85afd)
 # [26] index.html (4128 bytes, sha256:1fe5df354901)
-# [27] js/01a-core-ai.js (38814 bytes, sha256:cbda9eb97c15)
+# [27] js/01a-core-ai.js (38845 bytes, sha256:d7b4a1c90ace)
 # [28] js/01b-tts-words-i18n.js (27276 bytes, sha256:bab713e76a58)
 # [29] js/02-navigation-state.js (35494 bytes, sha256:d06c91e6797e)
 # [30] js/03-wordhunt-eye-coach.js (19515 bytes, sha256:ade93ba60869)
@@ -37,27 +37,27 @@
 # [34] js/05c-views-reader.js (17646 bytes, sha256:23654d04a14f)
 # [35] js/05-views-journal-mind-read.js (25187 bytes, sha256:465b848dc587)
 # [36] js/06a-views-study-tracking.js (34157 bytes, sha256:e4fd4b3f37de)
-# [37] js/06b-views-plan-settings.js (33570 bytes, sha256:3fe4e2fda305)
+# [37] js/06b-views-plan-settings.js (34308 bytes, sha256:e93e6a775eeb)
 # [38] js/06c-views-finance.js (25768 bytes, sha256:836ac4eb2a69)
 # [39] js/06d-views-models.js (13814 bytes, sha256:eb7ca1d3c508)
 # [40] js/06e-views-notes.js (15788 bytes, sha256:d6c4e77555e6)
 # [41] js/06f-views-test-library.js (13702 bytes, sha256:0bc8c5565fa4)
 # [42] js/07-home-hub.js (23020 bytes, sha256:63eaa33f461e)
-# [43] js/08a-events.js (123278 bytes, sha256:d8e092496854)
+# [43] js/08a-events.js (123502 bytes, sha256:1bfeb1ec8509)
 # [44] js/08b-sync-boot.js (27780 bytes, sha256:f4de20821af8)
 # [45] js/09-palette-shortcuts.js (17715 bytes, sha256:3d560307086a)
 # [46] js/10a-problems-catalog.js (53454 bytes, sha256:07023a31dd11)
 # [47] js/10b-problems-engine.js (46451 bytes, sha256:b106ab9b010a)
 # [48] js/11-research-engine.js (24069 bytes, sha256:690744cc55b3)
 # [49] js/12-cross-link-router.js (7944 bytes, sha256:95404b156839)
-# [50] js/13-worker-sim.js (37068 bytes, sha256:62f0d903d6e4)
+# [50] js/13-worker-sim.js (37455 bytes, sha256:689f24fbd8d7)
 # [51] js/14-autonomous-fund-security.js (37938 bytes, sha256:5e3935f87c42)
 # [52] js/15-image-occlusion.js (8565 bytes, sha256:6a7dabc506e0)
 # [53] js/16-notes-to-cards-engine.js (31899 bytes, sha256:21eb2bce7831)
 # [54] js/17-picture-to-notes.js (11895 bytes, sha256:00ebc4256a6b)
 # [55] js/18-apple-pencil-reader.js (12980 bytes, sha256:4dd74e3b7b9b)
-# [56] js/19-workload-optimizer.js (26803 bytes, sha256:78a257b3bde6)
-# [57] js/20-personal-neural-net.js (75562 bytes, sha256:d99da3816cd3)
+# [56] js/19-workload-optimizer.js (26549 bytes, sha256:427e41de920f)
+# [57] js/20-personal-neural-net.js (89160 bytes, sha256:cfaead629f09)
 # [58] js/21-behavior-telemetry.js (30907 bytes, sha256:da971ee7da06)
 # [59] js/brain-matrix.js (79408 bytes, sha256:662a2dd1a075)
 # [60] manifest.webmanifest (1242 bytes, sha256:76213684c302)
@@ -67,9 +67,9 @@
 # [64] Start-StudyForge-Windows.bat (113 bytes, sha256:140242a8bdc7)
 # [65] styles/reader.css (11592 bytes, sha256:0a8a71afe8db)
 # [66] styles/theme.css (52000 bytes, sha256:ac7635178467)
-# [67] sw.js (4160 bytes, sha256:76bd72850d1f)
-# [68] tests/studyforge.test.mjs (18666 bytes, sha256:6c489a5b65c1)
-# [69] tests/verify-modules.mjs (7502 bytes, sha256:c74d10a6bca0)
+# [67] sw.js (4160 bytes, sha256:46a7bafcda81)
+# [68] tests/studyforge.test.mjs (20301 bytes, sha256:f22cf8875595)
+# [69] tests/verify-modules.mjs (8152 bytes, sha256:965dfcae70a8)
 # [70] types/studyforge.d.ts (8931 bytes, sha256:89bb1f0d198c)
 
 ===== BEGIN .github/workflows/ci.yml (3698B, sha256:4f7b498260ee) =====
@@ -2401,7 +2401,7 @@ echo "Updated Study Forge to $REMOTE_HEAD"
 </html>
 ===== END index.html =====
 
-===== BEGIN js/01a-core-ai.js (38814B, sha256:cbda9eb97c15) =====
+===== BEGIN js/01a-core-ai.js (38845B, sha256:d7b4a1c90ace) =====
 // ==================== CORE UTILITIES ====================
 const $=id=>document.getElementById(id);
 const val=id=>{const e=$(id);return e?e.value:''};
@@ -2795,6 +2795,7 @@ const buildCompactLsPayload=()=>{
     if(B.neuralNet&&typeof B.neuralNet==='object'){
       const nn=Object.assign({},B.neuralNet);
       delete nn.replayBuffer;
+      delete nn.validationSet;
       delete nn.anchorWeights;
       delete nn.fisherDiag;
       delete nn.moments;
@@ -7241,7 +7242,7 @@ function renderTracking(v){
 }
 ===== END js/06a-views-study-tracking.js =====
 
-===== BEGIN js/06b-views-plan-settings.js (33570B, sha256:3fe4e2fda305) =====
+===== BEGIN js/06b-views-plan-settings.js (34308B, sha256:e93e6a775eeb) =====
 // ==================== RENDER: PLAN (COURSES & WEIGHTED GPA) ====================
 function renderPlan(v){
   const courses=(S.plan&&S.plan.courses)||[];
@@ -7574,7 +7575,9 @@ function renderSettings(v){
       const rt=window.SFNeuralNet&&SFNeuralNet.getRuntimeStatus?SFNeuralNet.getRuntimeStatus():{active:true,label:'Active'};
       const gm=window.SFNoteEngine&&SFNoteEngine.ensureMatrix?SFNoteEngine.ensureMatrix():null;
       const wl=window.SFWorkload&&SFWorkload.stats?SFWorkload.stats():null;
-      const tm=(nn&&nn.telemetry)||{lossDelta:0,replayRatio:0,replaySize:0,forgettingGap:0,gradNorm:0,calibError:0,driftScore:0,rollbacks:0,staleDrops:0,upgradesApplied:0,queueSize:0};
+      const tm=(nn&&nn.telemetry)||{lossDelta:0,replayRatio:0,replaySize:0,validationSize:0,forgettingGap:0,gradNorm:0,calibError:0,driftScore:0,rollbacks:0,staleDrops:0,upgradesApplied:0,queueSize:0};
+      const src=(nn&&nn.activeSource)||{activity:'hourly-baseline',recall:'avg-baseline',latency:'avg-baseline'};
+      const sugCount=(S.brain&&Array.isArray(S.brain.proposals)?S.brain.proposals:[]).filter(x=>x&&x.source==='neural-suggestion').length;
       const ledgerCount=Array.isArray(S.brain&&S.brain.decisionLedger)?S.brain.decisionLedger.length:0;
       const nnHtml=nn?`<div class="c sq-card">
         <div class="pillbar" style="margin-bottom:10px;flex-wrap:wrap;gap:8px">
@@ -7585,12 +7588,14 @@ function renderSettings(v){
           <button class="b sm" style="margin:0" data-a="dljsonl">Export JSONL</button>
         </div>
         <div class="mgrid m4">
-          <div class="mbox"><b style="font-size:15px">v${nn.modelVer||0}</b><span>Model · ${nn.steps} events</span></div>
+          <div class="mbox"><b style="font-size:15px">v${nn.modelVer||0}</b><span>Model · ${nn.realSampleCount||0} real · ${tm.validationSize||0} val</span></div>
           <div class="mbox"><b style="font-size:15px">${Math.round((nn.expectedRecall||0)*100)}% · ${Number(nn.expectedLatencySec||6).toFixed(1)}s</b><span>Recall · Pace</span></div>
           <div class="mbox"><b style="font-size:15px">${Number(nn.lossEma||0).toFixed(2)} · Δ${Number(tm.forgettingGap||0).toFixed(3)}</b><span>Loss · Drift</span></div>
           <div class="mbox"><b style="font-size:15px">${tm.replaySize||0}/96</b><span>Replay · ${esc(wl?wl.label:'Auto')}</span></div>
         </div>
         <div style="margin-top:10px">
+          <div class="row" style="padding:6px 0"><div class="row-body"><b>Active Predictor</b><div class="m">Activity (${esc(src.activity)}) · Recall (${esc(src.recall)}) · Pace (${esc(src.latency)})</div></div></div>
+          <div class="row" style="padding:6px 0"><div class="row-body"><b>Setting Suggestions</b><div class="m">${sugCount} pending suggestion${sugCount===1?'':'s'} in Tweaks &amp; Policy</div></div></div>
           <div class="row" style="padding:6px 0"><div class="row-body"><b>Focus &amp; Rhythm</b><div class="m">Top: ${esc(nn.topLabel)} · Peak: ${esc(nn.peakWindow)} · Focus: ${nn.recommendedFocusMin}m · Spacing: ${Number(P.spacingMod??1.0).toFixed(2)}x</div></div></div>
           <div class="row" style="padding:6px 0"><div class="row-body"><b>Background Card Synthesis</b><div class="m">${gm?gm.samples||0:0} cards observed · Cloze ${Math.round(((gm&&gm.clozeRatio)||0.25)*100)}% · Avg ${Math.round((gm&&gm.avgFrontWords)||11)}w / ${Math.round((gm&&gm.avgBackWords)||14)}w</div></div></div>
           <div class="row" style="padding:6px 0"><div class="row-body"><b>Decision &amp; Search Ledger</b><div class="m">${ledgerCount} logged runs · Calib Err ${Number(tm.calibError||0).toFixed(3)} · Rollbacks ${tm.rollbacks||0}</div></div></div>
@@ -9172,7 +9177,7 @@ document.addEventListener('change', e => {
 });
 ===== END js/07-home-hub.js =====
 
-===== BEGIN js/08a-events.js (123278B, sha256:d8e092496854) =====
+===== BEGIN js/08a-events.js (123502B, sha256:1bfeb1ec8509) =====
 // ==================== GLOBAL EVENT DELEGATION (ACTION MAP) ====================
 $('menuToggle').addEventListener('click',()=>{drawerOpen=!drawerOpen;renderDrawer()});
 $('drawerBg').addEventListener('click',()=>{drawerOpen=false;renderDrawer()});
@@ -10301,7 +10306,12 @@ const ACTIONS={
   evoapprove:t=>{
     const id=t.dataset.id,idx=(S.brain.proposals||[]).findIndex(x=>x.id==id);
     if(idx>=0){
-      const p=S.brain.proposals.splice(idx,1)[0];
+      const p=S.brain.proposals[idx];
+      if(p.source==='neural-suggestion'&&window.SFNeuralNet&&SFNeuralNet.acceptSuggestion){
+        SFNeuralNet.acceptSuggestion(p.id);
+        toast('Suggestion applied');render();return;
+      }
+      S.brain.proposals.splice(idx,1);
       if(p.kind=='policy'&&p.patch){Object.assign(S.brain.policy,p.patch);eyeSpeed=S.brain.policy.eyeSpeed||eyeSpeed}
       else S.brain.appliedEvo.push({id:p.id,title:p.title||'UI Tweak',kind:p.kind||'css',code:p.code||'',appliedAt:today()});
       applyApprovedEvos();save();toast('Proposal applied');render();
@@ -14803,7 +14813,7 @@ window.SFLink = (() => {
 })();
 ===== END js/12-cross-link-router.js =====
 
-===== BEGIN js/13-worker-sim.js (37068B, sha256:62f0d903d6e4) =====
+===== BEGIN js/13-worker-sim.js (37455B, sha256:689f24fbd8d7) =====
 // ==================== CONSOLIDATED WORKER FACADE + 10-YEAR (3,650-DAY) LONGITUDINAL SIMULATOR ====================
 // Delegates heavy background text/latency stats to the single shared SFWorkload Blob Worker.
 window.SFWorker = (() => {
@@ -15276,26 +15286,31 @@ window.SFSimulator = (() => {
       recInvest = (rec.invest || []).length;
       recPapers = (rec.papers || []).length;
 
-      // Exercise Multi-Layer Neural Network (32->24->16->6 GM->3 Heads) with Replay, EWC, Shadow Gate & Self-Upgrade
+      // Exercise Multi-Layer Neural Network (32->24->16->6 GM->3 Heads) via isolated demo sandbox + causal _prevX + baseline gating
       let nnOk = false, nnDetail = 'Unavailable', wlOk = false, wlHitsGain = 0;
-      if (window.SFNeuralNet && SFNeuralNet.trainStep && SFNeuralNet.predict) {
-        const secs = SFNeuralNet.SECTIONS || ['study', 'notes', 'problems', 'test', 'read', 'journal', 'mind', 'plan'];
+      if (window.SFNeuralNet && SFNeuralNet.trainEpoch && SFNeuralNet.predict) {
+        const netBefore = SFNeuralNet.ensureNet();
+        const realVerBefore = netBefore.modelVer;
+        const realStepsBefore = netBefore.steps;
+        const realValBefore = (SFNeuralNet.exportHeavyState ? SFNeuralNet.exportHeavyState().validationSet.length : 0);
         const enc = SFNeuralNet.encodeContext(S, 14);
-        for (let ni = 0; ni < 16; ni++) {
-          SFNeuralNet.trainStep(secs[ni % secs.length], 0.9, enc, { hour: 9 + (ni % 12), course: ni % 2 === 0 ? 'Physio' : 'Pharm', recallY: ni % 3 === 0 ? 0.55 : 0.9, sec: 5 + (ni % 8), angle: ni % 2 === 0 ? 'if_cond' : 'if_not' }, { allowSynthetic: true });
-        }
-        const np = SFNeuralNet.predict(S, 14);
+        const prevX = SFNeuralNet.primePrevState ? SFNeuralNet.primePrevState(S, 14) : enc.flat;
+        const gotPrevX = SFNeuralNet.getPrevX ? SFNeuralNet.getPrevX() : prevX;
+        const demoRes = SFNeuralNet.trainEpoch(16);
+        const demoIsolated = !!(demoRes && demoRes.demo === true && demoRes.isolated === true);
         const net = SFNeuralNet.ensureNet();
+        const realValAfter = (SFNeuralNet.exportHeavyState ? SFNeuralNet.exportHeavyState().validationSet.length : 0);
+        const realUnchanged = net.modelVer === realVerBefore && net.steps === realStepsBefore && realValAfter === realValBefore;
+        const np = SFNeuralNet.predict(S, 14);
+        const valComp = SFNeuralNet.evaluateAgainstBaselines ? SFNeuralNet.evaluateAgainstBaselines() : np.valComparison;
         const mod = SFNeuralNet.getGenMatrixModulation ? SFNeuralNet.getGenMatrixModulation() : null;
         const pSum = (np.probs || []).reduce((a, b) => a + b, 0);
         const finiteW = net.W1.flat().every(Number.isFinite) && net.W2.flat().every(Number.isFinite) && net.W3.flat().every(Number.isFinite) && net.W4.flat().every(Number.isFinite) && net.wRecall.every(Number.isFinite) && net.wLatency.every(Number.isFinite);
         const headsOk = Number.isFinite(np.expectedRecall) && np.expectedRecall > 0 && np.expectedRecall < 1 && np.expectedLatencySec >= 1 && np.expectedLatencySec <= 45;
-        const upRes = SFNeuralNet.runBoundedSelfUpgrade ? SFNeuralNet.runBoundedSelfUpgrade() : { ok: true };
-        const limOk = S.brain.policy.spacingMod >= 0.78 && S.brain.policy.spacingMod <= 1.32;
-        if (SFNeuralNet.rollbackUpgrade && upRes && upRes.changes && upRes.changes.length) SFNeuralNet.rollbackUpgrade();
-        const lsSlim = !/replayBuffer|anchorWeights|fisherDiag/.test(buildCompactLsPayload());
-        nnOk = finiteW && headsOk && limOk && lsSlim && Math.abs(pSum - 1) < 1e-3 && net.modelVer >= 1 && (enc.flat || []).length === 32 && !!(mod && mod.angleMultipliers && mod.angleMultipliers.if_cond > 0);
-        nnDetail = `${(np.layerSizes || []).join('→')}, v${net.modelVer}, R=${Math.round(np.expectedRecall * 100)}%, T=${np.expectedLatencySec}s, gap=${np.telemetry.forgettingGap}, slimLS=${lsSlim ? 'OK' : 'BLOAT'}`;
+        const lsSlim = !/replayBuffer|validationSet|anchorWeights|fisherDiag/.test(buildCompactLsPayload());
+        const srcOk = !!(np.activeSource && np.activeSource.activity && np.activeSource.recall && valComp);
+        nnOk = demoIsolated && realUnchanged && finiteW && headsOk && lsSlim && srcOk && Math.abs(pSum - 1) < 1e-3 && (gotPrevX || []).length === 32 && (enc.flat || []).length === 32 && !!(mod && mod.angleMultipliers && mod.angleMultipliers.if_cond > 0);
+        nnDetail = `${(np.layerSizes || []).join('→')}, demoIsolated=${demoIsolated}, realUnchanged=${realUnchanged}, src=${np.activeSource ? np.activeSource.activity : '—'}, slimLS=${lsSlim ? 'OK' : 'BLOAT'}`;
       }
       // Exercise SFBehavior telemetry, permanent non-resettable NN & contrast-card dedup
       let bhOk = false, bhDetail = 'Unavailable';
@@ -17934,7 +17949,7 @@ window.SFInk = (() => {
 })();
 ===== END js/18-apple-pencil-reader.js =====
 
-===== BEGIN js/19-workload-optimizer.js (26803B, sha256:78a257b3bde6) =====
+===== BEGIN js/19-workload-optimizer.js (26549B, sha256:427e41de920f) =====
 // ==================== HARDWARE-ADAPTIVE WORKLOAD & CPU OPTIMIZER ====================
 // Separates heavy CPU tasks (matrix scoring, research synthesis, neural training, 10k-card indexing)
 // onto a reusable idle-terminated Blob Web Worker / adaptive frame-sliced queue, while coalescing
@@ -17959,7 +17974,6 @@ window.SFWorkload = (() => {
           const { net, x, gmGates, gmTarget, targetIdx, lr, l2, coupling, gradScale } = msg;
           const I = x.length, H1 = net.b1.length, H2 = net.b2.length, G = net.b3.length, O = net.b4.length;
           const clamp = v => Math.max(-1, Math.min(1, Number.isFinite(v) ? v : 0));
-          const round4 = v => Math.round((Number.isFinite(v) ? v : 0) * 10000) / 10000;
           const sig = v => 1 / (1 + Math.exp(-Math.max(-20, Math.min(20, v))));
           const lrelu = v => (v >= 0 ? v : 0.1 * v);
           const h1 = new Array(H1);
@@ -17976,8 +17990,8 @@ window.SFWorkload = (() => {
           for (let k = 0; k < O; k++) probs[k] /= (sumE || 1);
           const dLog = probs.map((p, k) => clamp((p - (k === targetIdx ? 1 : 0)) * (gradScale || 1)));
           const dL4In = new Array(l4in.length).fill(0);
-          const W4 = net.W4.map((row, k) => row.map((w, i) => { dL4In[i] += w * dLog[k]; return round4(w - lr * (dLog[k] * l4in[i] + l2 * w)); }));
-          const b4 = net.b4.map((b, k) => round4(b - lr * dLog[k]));
+          const W4 = net.W4.map((row, k) => row.map((w, i) => { dL4In[i] += w * dLog[k]; return w - lr * (dLog[k] * l4in[i] + l2 * w); }));
+          const b4 = net.b4.map((b, k) => b - lr * dLog[k]);
           let genLoss = 0;
           const dGm = new Array(G);
           for (let m = 0; m < G; m++) {
@@ -17989,19 +18003,18 @@ window.SFWorkload = (() => {
           }
           genLoss /= G;
           const dH2 = new Array(H2); for (let j = 0; j < H2; j++) dH2[j] = dL4In[G + j];
-          const W3 = net.W3.map((row, m) => row.map((w, j) => { dH2[j] += w * dGm[m]; return round4(w - lr * (dGm[m] * h2[j] + l2 * w)); }));
-          const b3 = net.b3.map((b, m) => round4(b - lr * dGm[m]));
+          const W3 = net.W3.map((row, m) => row.map((w, j) => { dH2[j] += w * dGm[m]; return w - lr * (dGm[m] * h2[j] + l2 * w); }));
+          const b3 = net.b3.map((b, m) => b - lr * dGm[m]);
           const dH1 = new Array(H1).fill(0);
-          const W2 = net.W2.map((row, j) => { const dz = clamp(dH2[j] * (z2[j] >= 0 ? 1 : 0.1)); return row.map((w, i) => { dH1[i] += w * dz; return round4(w - lr * (dz * h1[i] + l2 * w)); }); });
-          const b2 = net.b2.map((b, j) => round4(b - lr * clamp(dH2[j] * (z2[j] >= 0 ? 1 : 0.1))));
-          const W1 = net.W1.map((row, j) => { const dz = clamp(dH1[j] * (1 - h1[j] * h1[j])); return row.map((w, i) => round4(w - lr * (dz * x[i] + l2 * w))); });
-          const b1 = net.b1.map((b, j) => round4(b - lr * clamp(dH1[j] * (1 - h1[j] * h1[j]))));
+          const W2 = net.W2.map((row, j) => { const dz = clamp(dH2[j] * (z2[j] >= 0 ? 1 : 0.1)); return row.map((w, i) => { dH1[i] += w * dz; return w - lr * (dz * h1[i] + l2 * w); }); });
+          const b2 = net.b2.map((b, j) => b - lr * clamp(dH2[j] * (z2[j] >= 0 ? 1 : 0.1)));
+          const W1 = net.W1.map((row, j) => { const dz = clamp(dH1[j] * (1 - h1[j] * h1[j])); return row.map((w, i) => w - lr * (dz * x[i] + l2 * w)); });
+          const b1 = net.b1.map((b, j) => b - lr * clamp(dH1[j] * (1 - h1[j] * h1[j])));
           const loss = -Math.log(Math.max(1e-6, probs[targetIdx] || 1e-6));
           result = { W1, b1, W2, b2, W3, b3, W4, b4, loss, genLoss, probs, gmGated };
         } else if (msg.kind === 'neuralConsolidate') {
           const { baseModelVer, net, anchor, fisher, moments, batch, valSlice, hyper, gmGates } = msg;
           const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Number.isFinite(v) ? v : 0));
-          const round4 = v => Math.round((Number.isFinite(v) ? v : 0) * 10000) / 10000;
           const sig = v => 1 / (1 + Math.exp(-clamp(v, -20, 20)));
           const lrelu = v => (v >= 0 ? v : 0.1 * v);
           const cloneMat = m => m.map(r => r.slice());
@@ -18055,19 +18068,20 @@ window.SFWorkload = (() => {
           const lr = clamp((Number(hyper.lr) || 0.028) * (0.35 + 0.65 * warmup) / Math.sqrt(1 + 0.018 * (baseModelVer || 0)) * dDamp, 0.001, 0.12);
           const b1 = clamp(Number(hyper.momentum) || 0.9, 0, 0.95), b2 = clamp(Number(hyper.beta2) || 0.99, 0.5, 0.999), l2 = Math.max(0, Number(hyper.l2) || 0.0004);
           const bc1 = 1 - Math.pow(b1, mo.t), bc2 = 1 - Math.pow(b2, mo.t);
-          const adam = (wa, ga, ma, va, fa) => { for (let i = 0; i < wa.length; i++) { const g = ga[i] * clip; ma[i] = b1 * ma[i] + (1 - b1) * g; va[i] = b2 * va[i] + (1 - b2) * g * g; wa[i] = round4(clamp(wa[i] - lr * ((ma[i] / (bc1 || 1)) / (Math.sqrt(va[i] / (bc2 || 1)) + 1e-6) + l2 * wa[i]), -4, 4)); fa[i] = round4(clamp(fa[i] * 0.92 + g * g * 0.08, 0, 5)); } };
+          const adam = (wa, ga, ma, va, fa) => { for (let i = 0; i < wa.length; i++) { const g = ga[i] * clip; ma[i] = b1 * ma[i] + (1 - b1) * g; va[i] = b2 * va[i] + (1 - b2) * g * g; wa[i] = clamp(wa[i] - lr * ((ma[i] / (bc1 || 1)) / (Math.sqrt(va[i] / (bc2 || 1)) + 1e-6) + l2 * wa[i]), -4, 4); fa[i] = clamp(fa[i] * 0.92 + g * g * 0.08, 0, 5); } };
           w.W1.forEach((r, j) => adam(r, gW1[j], mo.m.W1[j], mo.v.W1[j], f.W1[j])); w.W2.forEach((r, j) => adam(r, gW2[j], mo.m.W2[j], mo.v.W2[j], f.W2[j])); w.W3.forEach((r, j) => adam(r, gW3[j], mo.m.W3[j], mo.v.W3[j], f.W3[j])); w.W4.forEach((r, j) => adam(r, gW4[j], mo.m.W4[j], mo.v.W4[j], f.W4[j]));
           adam(w.wRecall, gwR, mo.m.wRecall, mo.v.wRecall, f.wRecall); adam(w.wLatency, gwL, mo.m.wLatency, mo.v.wLatency, f.wLatency);
-          for (let j = 0; j < H1; j++) w.b1[j] = round4(clamp(w.b1[j] - lr * gb1[j] * invN * clip, -3, 3));
-          for (let j = 0; j < H2; j++) w.b2[j] = round4(clamp(w.b2[j] - lr * gb2[j] * invN * clip, -3, 3));
-          for (let m = 0; m < G; m++) w.b3[m] = round4(clamp(w.b3[m] - lr * gb3[m] * invN * clip, -3, 3));
-          for (let k = 0; k < O; k++) w.b4[k] = round4(clamp(w.b4[k] - lr * gb4[k] * invN * clip, -3, 3));
-          w.bRecall = round4(clamp(w.bRecall - lr * gbR * invN * clip, -3, 3)); w.bLatency = round4(clamp(w.bLatency - lr * gbL * invN * clip, -3, 3));
+          for (let j = 0; j < H1; j++) w.b1[j] = clamp(w.b1[j] - lr * gb1[j] * invN * clip, -3, 3);
+          for (let j = 0; j < H2; j++) w.b2[j] = clamp(w.b2[j] - lr * gb2[j] * invN * clip, -3, 3);
+          for (let m = 0; m < G; m++) w.b3[m] = clamp(w.b3[m] - lr * gb3[m] * invN * clip, -3, 3);
+          for (let k = 0; k < O; k++) w.b4[k] = clamp(w.b4[k] - lr * gb4[k] * invN * clip, -3, 3);
+          w.bRecall = clamp(w.bRecall - lr * gbR * invN * clip, -3, 3); w.bLatency = clamp(w.bLatency - lr * gbL * invN * clip, -3, 3);
           const fin = w.W1.flat().every(Number.isFinite) && w.W2.flat().every(Number.isFinite) && w.W3.flat().every(Number.isFinite) && w.W4.flat().every(Number.isFinite);
           const candBL = evalS(w, batch), oldAL = evalS(w, valSlice);
-          const forgettingGap = round4(Math.max(0, oldAL - oldBL)), lossDelta = round4(candBL - prevBL);
+          const forgettingGap = valSlice && valSlice.length ? Math.max(0, oldAL - oldBL) : 0;
+          const lossDelta = candBL - prevBL;
           const promoted = fin && forgettingGap <= (Number(hyper.maxForgettingGap) || 0.08);
-          result = { ok: true, promoted, baseModelVer, nextModelVer: baseModelVer + (promoted ? 1 : 0), weights: w, fisher: f, moments: mo, telemetry: { lossAfter: round4(candBL), lossDelta, forgettingGap, gradNorm: round4(gradNorm), recallLoss: rN ? round4(rLS / rN) : null, latencyLoss: lN ? round4(lLS / lN) : null }, updatedAt: Date.now() };
+          result = { ok: true, promoted, baseModelVer, nextModelVer: baseModelVer + (promoted ? 1 : 0), weights: w, fisher: f, moments: mo, telemetry: { lossAfter: candBL, lossDelta, forgettingGap, gradNorm, valLossAfter: valSlice && valSlice.length ? oldAL : null, recallLoss: rN ? rLS / rN : null, latencyLoss: lN ? lLS / lN : null }, updatedAt: Date.now() };
         } else if (msg.kind === 'indexCards') {
           const cards = Array.isArray(msg.cards) ? msg.cards : [];
           const now = Number(msg.now) || Date.now();
@@ -18427,7 +18441,7 @@ window.SFWorkload = (() => {
 })();
 ===== END js/19-workload-optimizer.js =====
 
-===== BEGIN js/20-personal-neural-net.js (75562B, sha256:d99da3816cd3) =====
+===== BEGIN js/20-personal-neural-net.js (89160B, sha256:cfaead629f09) =====
 // ==================== ANTI-FORGETTING MULTI-HEAD NEURAL NETWORK & BOUNDED SELF-UPGRADER ====================
 // Architecture (ver: 3):
 //   L0: 32 normalized, staleness/drift-aware section neurons (8 sections x 4 neurons each)
@@ -18497,19 +18511,29 @@ window.SFNeuralNet = (() => {
   const OUT_DIM = SECTIONS.length; // 8
   const LRELU_A = 0.1;
   const REPLAY_MAX = 96;
+  const VAL_MAX = 48;
   const UPGRADE_LOG_MAX = 20;
   const HUBER_DELTA = 0.15;
+  const MIN_REAL_DATA_STEPS = 30;
+  const MIN_REAL_OUTCOMES = 12;
+  const MIN_VAL_ACTIVITY = 8;
+  const MIN_VAL_HEAD = 5;
 
   const customSections = new Map();
   let _busWired = false;
   let _workerBusy = false;
   let _flushTimer = 0;
+  let _sampleSeq = 0;
+  let _prevX = null;
+  let _prevHour = null;
+  let _demoSandbox = null;
   const _ingestQueue = [];
 
   // Heavy memory state (persisted in IndexedDB __sf_heavy, NOT localStorage)
   let _heavy = {
     modelVer: 0,
     replayBuffer: [],
+    validationSet: [],
     anchorWeights: null,
     fisherDiag: null,
     moments: null,
@@ -18518,11 +18542,10 @@ window.SFNeuralNet = (() => {
   };
 
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Number.isFinite(v) ? v : 0));
-  const round4 = v => Math.round((Number.isFinite(v) ? v : 0) * 10000) / 10000;
   const sigmoid = x => 1 / (1 + Math.exp(-clamp(x, -20, 20)));
   const leakyRelu = x => (x >= 0 ? x : LRELU_A * x);
   const normLogLatency = sec => clamp(Math.log1p(clamp(Number(sec) || 0, 0.4, 180)) / Math.log1p(60), 0.02, 1);
-  const denormLatencySec = norm => round4(clamp(Math.expm1(clamp(norm, 0, 1) * Math.log1p(60)), 1, 45));
+  const denormLatencySec = norm => clamp(Math.expm1(clamp(norm, 0, 1) * Math.log1p(60)), 1, 45);
 
   function seededRand(seed) {
     let a = seed >>> 0;
@@ -18536,7 +18559,7 @@ window.SFNeuralNet = (() => {
 
   function makeMat(rows, cols, scale, rng) {
     return Array.from({ length: rows }, () =>
-      Array.from({ length: cols }, () => round4((rng() * 2 - 1) * scale))
+      Array.from({ length: cols }, () => (rng() * 2 - 1) * scale)
     );
   }
   function zerosMat(rows, cols) {
@@ -18579,8 +18602,86 @@ window.SFNeuralNet = (() => {
       _heavy.moments = makeEmptyMoments();
     }
     if (!Array.isArray(_heavy.replayBuffer)) _heavy.replayBuffer = [];
+    if (!Array.isArray(_heavy.validationSet)) _heavy.validationSet = [];
     if (!Array.isArray(_heavy.upgradeLog)) _heavy.upgradeLog = [];
     _heavy.modelVer = Math.max(_heavy.modelVer || 0, net.modelVer || 0);
+  }
+
+  function makeDefaultBaselines() {
+    return {
+      hourSectionCounts: Array.from({ length: 24 }, () => new Array(OUT_DIM).fill(0)),
+      sectionTotals: new Array(OUT_DIM).fill(0),
+      totalCount: 0,
+      recallSum: 0,
+      recallCount: 0,
+      latNormSum: 0,
+      latNormCount: 0
+    };
+  }
+
+  function ensureBaselines(net) {
+    const b = net.baselines;
+    if (!b || typeof b !== 'object' || !Array.isArray(b.hourSectionCounts) || b.hourSectionCounts.length !== 24) {
+      net.baselines = makeDefaultBaselines();
+      return net.baselines;
+    }
+    if (!Array.isArray(b.sectionTotals) || b.sectionTotals.length !== OUT_DIM) b.sectionTotals = new Array(OUT_DIM).fill(0);
+    for (let h = 0; h < 24; h++) {
+      if (!Array.isArray(b.hourSectionCounts[h]) || b.hourSectionCounts[h].length !== OUT_DIM) {
+        b.hourSectionCounts[h] = new Array(OUT_DIM).fill(0);
+      }
+    }
+    b.totalCount = Math.max(0, Number(b.totalCount) || 0);
+    b.recallSum = Number.isFinite(Number(b.recallSum)) ? Number(b.recallSum) : 0;
+    b.recallCount = Math.max(0, Number(b.recallCount) || 0);
+    b.latNormSum = Number.isFinite(Number(b.latNormSum)) ? Number(b.latNormSum) : 0;
+    b.latNormCount = Math.max(0, Number(b.latNormCount) || 0);
+    return b;
+  }
+
+  function updateBaselines(net, sample) {
+    const b = ensureBaselines(net);
+    const hr = ((Math.floor(Number.isFinite(sample.hour) ? sample.hour : new Date(sample.ts || Date.now()).getHours()) % 24) + 24) % 24;
+    b.hourSectionCounts[hr][sample.targetIdx] += 1;
+    b.sectionTotals[sample.targetIdx] += 1;
+    b.totalCount += 1;
+    if (sample.recallY != null && Number.isFinite(sample.recallY)) {
+      b.recallSum += sample.recallY;
+      b.recallCount += 1;
+    }
+    if (sample.latY != null && Number.isFinite(sample.latY)) {
+      b.latNormSum += sample.latY;
+      b.latNormCount += 1;
+    }
+  }
+
+  function baselineSectionProbs(net, hrRaw) {
+    const b = ensureBaselines(net);
+    const hr = ((Math.floor(Number.isFinite(hrRaw) ? hrRaw : new Date().getHours()) % 24) + 24) % 24;
+    const prevHr = (hr + 23) % 24;
+    const nextHr = (hr + 1) % 24;
+    const scores = new Array(OUT_DIM);
+    let sum = 0;
+    for (let k = 0; k < OUT_DIM; k++) {
+      const hrSmooth = b.hourSectionCounts[hr][k] + 0.35 * (b.hourSectionCounts[prevHr][k] + b.hourSectionCounts[nextHr][k]);
+      const globalShare = b.totalCount > 0 ? b.sectionTotals[k] / b.totalCount : 1 / OUT_DIM;
+      // Laplace-smoothed empirical probability for "most frequent section at this hour"
+      const val = hrSmooth + 0.5 * globalShare + 1e-4;
+      scores[k] = val;
+      sum += val;
+    }
+    for (let k = 0; k < OUT_DIM; k++) scores[k] /= (sum || 1);
+    return scores;
+  }
+
+  function baselineAvgRecall(net) {
+    const b = ensureBaselines(net);
+    return b.recallCount > 0 ? clamp(b.recallSum / b.recallCount, 0.01, 0.99) : 0.78;
+  }
+
+  function baselineAvgLatNorm(net) {
+    const b = ensureBaselines(net);
+    return b.latNormCount > 0 ? clamp(b.latNormSum / b.latNormCount, 0.02, 0.98) : normLogLatency(8);
   }
 
   function isValidMat(m, r, c) {
@@ -18597,8 +18698,8 @@ window.SFNeuralNet = (() => {
     const b3 = new Array(GM_DIM).fill(0.15);
     const W4 = makeMat(OUT_DIM, L4_IN_DIM, Math.sqrt(2 / (L4_IN_DIM + OUT_DIM)), rng);
     const b4 = new Array(OUT_DIM).fill(0);
-    const wRecall = Array.from({ length: L4_IN_DIM }, () => round4((rng() * 2 - 1) * 0.12));
-    const wLatency = Array.from({ length: L4_IN_DIM }, () => round4((rng() * 2 - 1) * 0.1));
+    const wRecall = Array.from({ length: L4_IN_DIM }, () => (rng() * 2 - 1) * 0.12);
+    const wLatency = Array.from({ length: L4_IN_DIM }, () => (rng() * 2 - 1) * 0.1);
 
     const sectionCounts = {};
     const sectionGains = {};
@@ -18610,8 +18711,9 @@ window.SFNeuralNet = (() => {
       modelVer: 0,
       updatedAt: 0,
       steps: 0,
+      realSampleCount: 0,
       lastTrained: 0,
-      lossEma: round4(Math.log(OUT_DIM)),
+      lossEma: Math.log(OUT_DIM),
       genLossEma: 0.25,
       recallLossEma: 0.69,
       latencyLossEma: 0.1,
@@ -18629,6 +18731,7 @@ window.SFNeuralNet = (() => {
         latencyOffset: 0,
         pendingCount: 0
       },
+      baselines: makeDefaultBaselines(),
       hyper: {
         lr: 0.028,
         l2: 0.0004,
@@ -18646,6 +18749,7 @@ window.SFNeuralNet = (() => {
         lossDelta: 0,
         replayRatio: 0,
         replaySize: 0,
+        validationSize: 0,
         forgettingGap: 0,
         gradNorm: 0,
         calibError: 0.18,
@@ -18653,6 +18757,7 @@ window.SFNeuralNet = (() => {
         rollbacks: 0,
         staleDrops: 0,
         upgradesApplied: 0,
+        suggestionsQueued: 0,
         lastPromoteTs: 0,
         autoConsolidations: 0,
         autoEpochs: 0,
@@ -18676,6 +18781,7 @@ window.SFNeuralNet = (() => {
     _heavy = {
       modelVer: 0,
       replayBuffer: [],
+      validationSet: [],
       anchorWeights: extractWeights(net),
       fisherDiag: makeZeroStats(),
       moments: makeEmptyMoments(),
@@ -18736,7 +18842,9 @@ window.SFNeuralNet = (() => {
     cur.enabled = true;
     cur.modelVer = Math.max(0, Number(cur.modelVer) || 0);
     cur.steps = Math.max(0, Number(cur.steps) || 0);
-    cur.lossEma = Number.isFinite(+cur.lossEma) ? +cur.lossEma : round4(Math.log(OUT_DIM));
+    cur.realSampleCount = Math.max(0, Number(cur.realSampleCount) || 0);
+    cur.lossEma = Number.isFinite(+cur.lossEma) ? +cur.lossEma : Math.log(OUT_DIM);
+    ensureBaselines(cur);
     cur.genLossEma = Number.isFinite(+cur.genLossEma) ? +cur.genLossEma : 0.25;
     cur.recallLossEma = Number.isFinite(+cur.recallLossEma) ? +cur.recallLossEma : 0.69;
     cur.latencyLossEma = Number.isFinite(+cur.latencyLossEma) ? +cur.latencyLossEma : 0.1;
@@ -18811,7 +18919,7 @@ window.SFNeuralNet = (() => {
     const ts = +(net.sectionLastTs && net.sectionLastTs[sec]) || 0;
     if (!ts) return 0.5;
     const days = Math.max(0, (now - ts) / 864e5);
-    return round4(Math.exp(-days / 7));
+    return Math.exp(-days / 7);
   }
 
   function encodeContext(stateOverride, hourOverride) {
@@ -18902,27 +19010,27 @@ window.SFNeuralNet = (() => {
     const fin = st.finance || {};
     const bud = Math.max(100, +fin.monthlyBudget || 1500);
     const budgetDisc = clamp(1 - ((+fin.spent || 0) / bud), 0, 1);
-    const circadianPhase = round4((Math.sin((2 * Math.PI * (hr % 24)) / 24) + 1) * 0.5);
+    const circadianPhase = (Math.sin((2 * Math.PI * (hr % 24)) / 24) + 1) * 0.5;
 
     const bySection = {
-      study: [duePressure, recallSpeed, stabilityIdx, clozeIo].map(round4),
-      notes: [docVol, hlDensity, bmInkEngage, pageVel].map(round4),
-      problems: [probAcc, probQuota, ratingTier, trackBreadth].map(round4),
-      test: [testAcc, testCadence, conceptCov, testSpeed].map(round4),
-      read: [activeBookProg, trophies, wpmCal, readConsist].map(round4),
-      journal: [journalToday, cadence7d, jDepth, echoLink].map(round4),
-      mind: [focusNorm, wordMastery, coachAcc, eyeNorm].map(round4),
-      plan: [goalUrg, courseHealth, budgetDisc, circadianPhase].map(round4)
+      study: [duePressure, recallSpeed, stabilityIdx, clozeIo],
+      notes: [docVol, hlDensity, bmInkEngage, pageVel],
+      problems: [probAcc, probQuota, ratingTier, trackBreadth],
+      test: [testAcc, testCadence, conceptCov, testSpeed],
+      read: [activeBookProg, trophies, wpmCal, readConsist],
+      journal: [journalToday, cadence7d, jDepth, echoLink],
+      mind: [focusNorm, wordMastery, coachAcc, eyeNorm],
+      plan: [goalUrg, courseHealth, budgetDisc, circadianPhase]
     };
     // Gently blend normalized SFBehavior telemetry into section sensory neurons
     if (typeof window !== 'undefined' && window.SFBehavior && SFBehavior.getFeatureVector) {
       const bv = SFBehavior.getFeatureVector();
-      bySection.study[1] = round4(clamp(bySection.study[1] * 0.78 + bv[10] * 0.22, 0, 1)); // calibrated vs fragile
-      bySection.study[2] = round4(clamp(bySection.study[2] * 0.8 + (1 - bv[3]) * 0.2, 0, 1)); // inversion resistance
-      bySection.notes[3] = round4(clamp(bySection.notes[3] * 0.75 + bv[11] * 0.25, 0, 1)); // revisit ratio
-      bySection.test[1] = round4(clamp(bySection.test[1] * 0.7 + bv[8] * 0.3, 0, 1)); // error queue pressure
-      bySection.problems[3] = round4(clamp(bySection.problems[3] * 0.75 + bv[9] * 0.25, 0, 1)); // bridge urgency
-      bySection.mind[0] = round4(clamp(bySection.mind[0] * 0.8 + (1 - bv[6]) * 0.2, 0, 1)); // freshness (1 - fatigue)
+      bySection.study[1] = clamp(bySection.study[1] * 0.78 + bv[10] * 0.22, 0, 1); // calibrated vs fragile
+      bySection.study[2] = clamp(bySection.study[2] * 0.8 + (1 - bv[3]) * 0.2, 0, 1); // inversion resistance
+      bySection.notes[3] = clamp(bySection.notes[3] * 0.75 + bv[11] * 0.25, 0, 1); // revisit ratio
+      bySection.test[1] = clamp(bySection.test[1] * 0.7 + bv[8] * 0.3, 0, 1); // error queue pressure
+      bySection.problems[3] = clamp(bySection.problems[3] * 0.75 + bv[9] * 0.25, 0, 1); // bridge urgency
+      bySection.mind[0] = clamp(bySection.mind[0] * 0.8 + (1 - bv[6]) * 0.2, 0, 1); // freshness (1 - fatigue)
     }
 
     const flat = [];
@@ -18930,7 +19038,7 @@ window.SFNeuralNet = (() => {
       const gain = clamp(Number(net.sectionGains[sec]) || 1.0, 0.2, 2.5);
       const vals = bySection[sec] || [0, 0, 0, 0];
       for (let i = 0; i < NEURONS_PER_SEC; i++) {
-        flat.push(round4(clamp((vals[i] || 0) * gain, 0, 2.5)));
+        flat.push(clamp((vals[i] || 0) * gain, 0, 2.5));
       }
     });
     return { flat, bySection };
@@ -18940,11 +19048,11 @@ window.SFNeuralNet = (() => {
     let diffSum = 0;
     for (let i = 0; i < IN_DIM; i++) {
       const v = clamp(Number(flat[i]) || 0, 0, 2.5);
-      net.featFast[i] = round4(net.featFast[i] * 0.8 + v * 0.2);
-      net.featBase[i] = round4(net.featBase[i] * 0.97 + v * 0.03);
+      net.featFast[i] = net.featFast[i] * 0.8 + v * 0.2;
+      net.featBase[i] = net.featBase[i] * 0.97 + v * 0.03;
       diffSum += Math.abs(net.featFast[i] - net.featBase[i]);
     }
-    net.telemetry.driftScore = round4(clamp(diffSum / IN_DIM, 0, 1));
+    net.telemetry.driftScore = clamp(diffSum / IN_DIM, 0, 1);
     return net.telemetry.driftScore;
   }
 
@@ -19025,8 +19133,8 @@ window.SFNeuralNet = (() => {
     const latNorm = sigmoid(lSum);
 
     const genProfile = {};
-    GEN_CHANNELS.forEach((ch, idx) => { genProfile[ch] = round4(gmGated[idx]); });
-    return { x, h1, z2, h2, gmRaw, gmGated, gmGates, l4in, logits, probs, recallProb, latNorm, expectedLatencySec: denormLatencySec(latNorm), temp: round4(temp), genProfile };
+    GEN_CHANNELS.forEach((ch, idx) => { genProfile[ch] = gmGated[idx]; });
+    return { x, h1, z2, h2, gmRaw, gmGated, gmGates, l4in, logits, probs, recallProb, latNorm, expectedLatencySec: denormLatencySec(latNorm), temp, genProfile };
   }
 
   function inferGenTarget(section, gmRaw, meta) {
@@ -19046,7 +19154,7 @@ window.SFNeuralNet = (() => {
   }
 
   function sanitizeSample(section, reward, xOverride, meta, opts = {}) {
-    if (!opts.allowSynthetic && ((typeof window !== 'undefined' && window._sfSimActive) || (meta && meta.synthetic))) return null;
+    if (!opts.allowSynthetic && ((typeof window !== 'undefined' && window._sfSimActive) || (meta && (meta.synthetic || meta.demo || meta.source === 'epoch')))) return null;
     const targetIdx = SECTIONS.indexOf(section);
     if (targetIdx < 0) return null;
     const x = normalizeX(xOverride);
@@ -19060,13 +19168,27 @@ window.SFNeuralNet = (() => {
     const latY = hasLat ? normLogLatency(meta.sec) : null;
     const stratum = `${section}:${String((meta && (meta.course || meta.track || meta.source)) || 'general').slice(0, 24)}`;
     const isHard = !!(meta && (meta.leech || meta.ok === false || (meta.q != null && meta.q === 0)));
-    return { section, targetIdx, x: x.slice(), reward: safeReward, recallY, latY, stratum, isHard, ts: Date.now(), meta: meta || {} };
+    const nowTs = Date.now();
+    const hr = Number.isFinite(meta && meta.hour) ? ((Math.floor(meta.hour) % 24) + 24) % 24 : new Date(nowTs).getHours();
+    return {
+      id: `ns_${++_sampleSeq}_${nowTs}`,
+      section,
+      targetIdx,
+      x: x.slice(),
+      hour: hr,
+      reward: safeReward,
+      recallY,
+      latY,
+      stratum,
+      isHard,
+      ts: nowTs,
+      synthetic: !!(meta && (meta.synthetic || meta.demo || meta.source === 'epoch')),
+      meta: meta || {}
+    };
   }
 
-  function pushReplay(sample) {
-    ensureHeavyStructures(ensureNet());
-    const buf = _heavy.replayBuffer;
-    if (buf.length >= REPLAY_MAX) {
+  function pushToBoundedBuffer(buf, maxLen, sample) {
+    if (buf.length >= maxLen) {
       const counts = {};
       buf.forEach(item => { counts[item.stratum] = (counts[item.stratum] || 0) + 1; });
       let evictIdx = -1, maxC = -1;
@@ -19080,24 +19202,91 @@ window.SFNeuralNet = (() => {
     buf.push(sample);
   }
 
-  function pickReplayAndValSlices(freshCount, replayRatio) {
-    const buf = _heavy.replayBuffer || [];
-    if (!buf.length) return { replay: [], valSlice: [] };
-    const sorted = buf.slice().sort((a, b) => (a.ts || 0) - (b.ts || 0));
-    const valSize = Math.min(10, Math.max(2, Math.floor(sorted.length * 0.25)));
-    const valSlice = [];
-    const seenStrata = new Set();
-    for (let i = 0; i < sorted.length && valSlice.length < valSize; i++) {
-      if (!seenStrata.has(sorted[i].stratum) || i >= sorted.length - valSize) {
-        valSlice.push(sorted[i]);
-        seenStrata.add(sorted[i].stratum);
-      }
-    }
+  function pushReplay(sample, heavyTarget) {
+    const hv = heavyTarget || _heavy;
+    if (!heavyTarget) ensureHeavyStructures(ensureNet());
+    // Enforce strict disjointness: validation samples must never enter replay/training buffer
+    if (sample.id && hv.validationSet && hv.validationSet.some(v => v && v.id === sample.id)) return;
+    pushToBoundedBuffer(hv.replayBuffer, REPLAY_MAX, sample);
+  }
+
+  function pushValidation(sample, heavyTarget) {
+    const hv = heavyTarget || _heavy;
+    if (!heavyTarget) ensureHeavyStructures(ensureNet());
+    if (sample.id && hv.replayBuffer && hv.replayBuffer.some(r => r && r.id === sample.id)) return;
+    pushToBoundedBuffer(hv.validationSet, VAL_MAX, sample);
+  }
+
+  function pickReplaySlice(freshCount, replayRatio, heavyTarget) {
+    const hv = heavyTarget || _heavy;
+    const buf = hv.replayBuffer || [];
+    if (!buf.length) return [];
     const desired = Math.min(buf.length, Math.max(2, Math.round(freshCount * (replayRatio / Math.max(0.1, 1 - replayRatio)))));
     const replay = [];
     const step = Math.max(1, Math.floor(buf.length / desired));
     for (let i = 0; i < buf.length && replay.length < desired; i += step) replay.push(buf[i]);
-    return { replay, valSlice };
+    return replay;
+  }
+
+  function evaluateAgainstBaselines(netOverride, heavyOverride, gmGatesOverride) {
+    const net = netOverride || ensureNet();
+    const hv = heavyOverride || _heavy;
+    const val = (hv && Array.isArray(hv.validationSet)) ? hv.validationSet : [];
+    const gmGates = Array.isArray(gmGatesOverride) && gmGatesOverride.length === GM_DIM ? gmGatesOverride : getGenMatrixGates();
+    const avgRec = baselineAvgRecall(net);
+    const avgLat = baselineAvgLatNorm(net);
+
+    let actN = 0, nnActLoss = 0, baseActLoss = 0, nnActHits = 0, baseActHits = 0;
+    let recN = 0, nnRecLoss = 0, baseRecLoss = 0;
+    let latN = 0, nnLatLoss = 0, baseLatLoss = 0;
+    const huber = err => { const a = Math.abs(err); return a <= HUBER_DELTA ? 0.5 * err * err : HUBER_DELTA * (a - 0.5 * HUBER_DELTA); };
+    const bce = (p, y) => -(y * Math.log(Math.max(1e-6, p)) + (1 - y) * Math.log(Math.max(1e-6, 1 - p)));
+
+    for (let i = 0; i < val.length; i++) {
+      const s = val[i];
+      if (!s) continue;
+      const fw = forward(s.x, net, gmGates);
+      const bProbs = baselineSectionProbs(net, s.hour);
+      nnActLoss += -Math.log(Math.max(1e-6, fw.probs[s.targetIdx] || 1e-6));
+      baseActLoss += -Math.log(Math.max(1e-6, bProbs[s.targetIdx] || 1e-6));
+      let nnBest = 0, bBest = 0;
+      for (let k = 1; k < OUT_DIM; k++) {
+        if (fw.probs[k] > fw.probs[nnBest]) nnBest = k;
+        if (bProbs[k] > bProbs[bBest]) bBest = k;
+      }
+      if (nnBest === s.targetIdx) nnActHits++;
+      if (bBest === s.targetIdx) baseActHits++;
+      actN++;
+
+      if (s.recallY != null && Number.isFinite(s.recallY)) {
+        nnRecLoss += bce(fw.recallProb, s.recallY);
+        baseRecLoss += bce(avgRec, s.recallY);
+        recN++;
+      }
+      if (s.latY != null && Number.isFinite(s.latY)) {
+        nnLatLoss += huber(fw.latNorm - s.latY);
+        baseLatLoss += huber(avgLat - s.latY);
+        latN++;
+      }
+    }
+
+    const res = {
+      valCount: actN,
+      recallValCount: recN,
+      latencyValCount: latN,
+      nnActLoss: actN ? nnActLoss / actN : null,
+      baseActLoss: actN ? baseActLoss / actN : null,
+      nnActAcc: actN ? nnActHits / actN : null,
+      baseActAcc: actN ? baseActHits / actN : null,
+      nnRecallLoss: recN ? nnRecLoss / recN : null,
+      baseRecallLoss: recN ? baseRecLoss / recN : null,
+      nnLatLoss: latN ? nnLatLoss / latN : null,
+      baseLatLoss: latN ? baseLatLoss / latN : null,
+      nnBeatsActivity: actN >= MIN_VAL_ACTIVITY && (nnActLoss / actN) < (baseActLoss / actN) - 1e-4,
+      nnBeatsRecall: recN >= MIN_VAL_HEAD && (nnRecLoss / recN) < (baseRecLoss / recN) - 1e-4,
+      nnBeatsLatency: latN >= MIN_VAL_HEAD && (nnLatLoss / latN) < (baseLatLoss / latN) - 1e-4
+    };
+    return res;
   }
 
   function evalSlice(weights, netMeta, slice, gmGates) {
@@ -19249,8 +19438,8 @@ window.SFNeuralNet = (() => {
         const mHat = mArr[i] / (bc1 || 1);
         const vHat = vArr[i] / (bc2 || 1);
         const upd = lr * (mHat / (Math.sqrt(vHat) + 1e-6) + l2 * wArr[i]);
-        wArr[i] = round4(clamp(wArr[i] - upd, -4, 4));
-        fArr[i] = round4(clamp(fArr[i] * 0.92 + (g * g) * 0.08, 0, 5));
+        wArr[i] = clamp(wArr[i] - upd, -4, 4);
+        fArr[i] = clamp(fArr[i] * 0.92 + (g * g) * 0.08, 0, 5);
       }
     };
 
@@ -19260,18 +19449,18 @@ window.SFNeuralNet = (() => {
     w.W4.forEach((r, j) => applyAdamW(r, gW4[j], m.m.W4[j], m.v.W4[j], f.W4[j]));
     applyAdamW(w.wRecall, gwR, m.m.wRecall, m.v.wRecall, f.wRecall);
     applyAdamW(w.wLatency, gwL, m.m.wLatency, m.v.wLatency, f.wLatency);
-    for (let j = 0; j < H1_DIM; j++) w.b1[j] = round4(clamp(w.b1[j] - lr * gb1[j] * invN * clip, -3, 3));
-    for (let j = 0; j < H2_DIM; j++) w.b2[j] = round4(clamp(w.b2[j] - lr * gb2[j] * invN * clip, -3, 3));
-    for (let j = 0; j < GM_DIM; j++) w.b3[j] = round4(clamp(w.b3[j] - lr * gb3[j] * invN * clip, -3, 3));
-    for (let k = 0; k < OUT_DIM; k++) w.b4[k] = round4(clamp(w.b4[k] - lr * gb4[k] * invN * clip, -3, 3));
-    w.bRecall = round4(clamp(w.bRecall - lr * gbR * invN * clip, -3, 3));
-    w.bLatency = round4(clamp(w.bLatency - lr * gbL * invN * clip, -3, 3));
+    for (let j = 0; j < H1_DIM; j++) w.b1[j] = clamp(w.b1[j] - lr * gb1[j] * invN * clip, -3, 3);
+    for (let j = 0; j < H2_DIM; j++) w.b2[j] = clamp(w.b2[j] - lr * gb2[j] * invN * clip, -3, 3);
+    for (let j = 0; j < GM_DIM; j++) w.b3[j] = clamp(w.b3[j] - lr * gb3[j] * invN * clip, -3, 3);
+    for (let k = 0; k < OUT_DIM; k++) w.b4[k] = clamp(w.b4[k] - lr * gb4[k] * invN * clip, -3, 3);
+    w.bRecall = clamp(w.bRecall - lr * gbR * invN * clip, -3, 3);
+    w.bLatency = clamp(w.bLatency - lr * gbL * invN * clip, -3, 3);
 
     const finite = w.W1.flat().every(Number.isFinite) && w.W2.flat().every(Number.isFinite) && w.W3.flat().every(Number.isFinite) && w.W4.flat().every(Number.isFinite) && w.wRecall.every(Number.isFinite) && w.wLatency.every(Number.isFinite);
     const candBatchLoss = evalSlice(w, netMeta, batch, gmGates).loss;
     const oldAfter = evalSlice(w, netMeta, valSlice, gmGates);
-    const forgettingGap = round4(Math.max(0, oldAfter.loss - oldBefore.loss));
-    const lossDelta = round4(candBatchLoss - prevBatchLoss);
+    const forgettingGap = valSlice && valSlice.length ? Math.max(0, oldAfter.loss - oldBefore.loss) : 0;
+    const lossDelta = candBatchLoss - prevBatchLoss;
     const maxGap = Number(hyper.maxForgettingGap) || 0.08;
     const promoted = finite && forgettingGap <= maxGap;
 
@@ -19284,12 +19473,13 @@ window.SFNeuralNet = (() => {
       fisher: f,
       moments: m,
       telemetry: {
-        lossAfter: round4(candBatchLoss),
+        lossAfter: candBatchLoss,
         lossDelta,
         forgettingGap,
-        gradNorm: round4(gradNorm),
-        recallLoss: recallN ? round4(recallLossSum / recallN) : null,
-        latencyLoss: latN ? round4(latLossSum / latN) : null
+        gradNorm,
+        valLossAfter: valSlice && valSlice.length ? oldAfter.loss : null,
+        recallLoss: recallN ? recallLossSum / recallN : null,
+        latencyLoss: latN ? latLossSum / latN : null
       },
       updatedAt: Date.now()
     };
@@ -19301,15 +19491,17 @@ window.SFNeuralNet = (() => {
       net.telemetry.staleDrops = (net.telemetry.staleDrops || 0) + 1;
       return false;
     }
+    const hv = (metaHint && metaHint.heavyTarget) || _heavy;
     net.telemetry.gradNorm = res.telemetry.gradNorm;
     net.telemetry.lossDelta = res.telemetry.lossDelta;
     net.telemetry.forgettingGap = res.telemetry.forgettingGap;
-    net.telemetry.replayRatio = round4(replayRatioUsed);
-    net.telemetry.replaySize = _heavy.replayBuffer.length;
+    net.telemetry.replayRatio = replayRatioUsed;
+    net.telemetry.replaySize = hv.replayBuffer.length;
+    net.telemetry.validationSize = hv.validationSet.length;
 
     if (!res.promoted) {
       net.telemetry.rollbacks = (net.telemetry.rollbacks || 0) + 1;
-      if (typeof save === 'function') save();
+      if (!(metaHint && metaHint.isDemo) && typeof save === 'function') save();
       return false;
     }
 
@@ -19318,40 +19510,42 @@ window.SFNeuralNet = (() => {
     net.updatedAt = res.updatedAt || Date.now();
     net.steps += freshCount;
     net.lastTrained = net.updatedAt;
-    net.lossEma = round4(net.lossEma * 0.85 + (res.telemetry.lossAfter || net.lossEma) * 0.15);
-    if (res.telemetry.recallLoss != null) net.recallLossEma = round4(net.recallLossEma * 0.85 + res.telemetry.recallLoss * 0.15);
-    if (res.telemetry.latencyLoss != null) net.latencyLossEma = round4(net.latencyLossEma * 0.85 + res.telemetry.latencyLoss * 0.15);
+    net.lossEma = net.lossEma * 0.85 + (res.telemetry.lossAfter || net.lossEma) * 0.15;
+    if (res.telemetry.recallLoss != null) net.recallLossEma = net.recallLossEma * 0.85 + res.telemetry.recallLoss * 0.15;
+    if (res.telemetry.latencyLoss != null) net.latencyLossEma = net.latencyLossEma * 0.85 + res.telemetry.latencyLoss * 0.15;
     net.telemetry.lastPromoteTs = net.updatedAt;
 
-    // Fold fast online state gently into core biases
+    // Fold fast online state gently into core biases (full IEEE-754 precision)
     for (let k = 0; k < OUT_DIM; k++) {
-      net.b4[k] = round4(clamp(net.b4[k] + net.fastState.sectionBias[k] * 0.35, -3, 3));
-      net.fastState.sectionBias[k] = round4(net.fastState.sectionBias[k] * 0.65);
+      net.b4[k] = clamp(net.b4[k] + net.fastState.sectionBias[k] * 0.35, -3, 3);
+      net.fastState.sectionBias[k] = net.fastState.sectionBias[k] * 0.65;
     }
-    net.bRecall = round4(clamp(net.bRecall + net.fastState.recallOffset * 0.35, -3, 3));
-    net.fastState.recallOffset = round4(net.fastState.recallOffset * 0.65);
-    net.bLatency = round4(clamp(net.bLatency + net.fastState.latencyOffset * 0.35, -3, 3));
-    net.fastState.latencyOffset = round4(net.fastState.latencyOffset * 0.65);
+    net.bRecall = clamp(net.bRecall + net.fastState.recallOffset * 0.35, -3, 3);
+    net.fastState.recallOffset = net.fastState.recallOffset * 0.65;
+    net.bLatency = clamp(net.bLatency + net.fastState.latencyOffset * 0.35, -3, 3);
+    net.fastState.latencyOffset = net.fastState.latencyOffset * 0.65;
     net.fastState.pendingCount = 0;
 
-    _heavy.modelVer = net.modelVer;
-    _heavy.fisherDiag = res.fisher;
-    _heavy.moments = res.moments;
-    // Slowly blend consolidated anchor theta* toward promoted weights
-    const blend = (a, b) => a.map((row, i) => Array.isArray(row) ? row.map((v, j) => round4(v * 0.82 + b[i][j] * 0.18)) : round4(row * 0.82 + b[i] * 0.18));
-    _heavy.anchorWeights = {
-      W1: blend(_heavy.anchorWeights.W1, net.W1), b1: blend(_heavy.anchorWeights.b1, net.b1),
-      W2: blend(_heavy.anchorWeights.W2, net.W2), b2: blend(_heavy.anchorWeights.b2, net.b2),
-      W3: blend(_heavy.anchorWeights.W3, net.W3), b3: blend(_heavy.anchorWeights.b3, net.b3),
-      W4: blend(_heavy.anchorWeights.W4, net.W4), b4: blend(_heavy.anchorWeights.b4, net.b4),
-      wRecall: blend(_heavy.anchorWeights.wRecall, net.wRecall), bRecall: round4(_heavy.anchorWeights.bRecall * 0.82 + net.bRecall * 0.18),
-      wLatency: blend(_heavy.anchorWeights.wLatency, net.wLatency), bLatency: round4(_heavy.anchorWeights.bLatency * 0.82 + net.bLatency * 0.18)
+    hv.modelVer = net.modelVer;
+    hv.fisherDiag = res.fisher;
+    hv.moments = res.moments;
+    const blend = (a, b) => a.map((row, i) => Array.isArray(row) ? row.map((v, j) => v * 0.82 + b[i][j] * 0.18) : (row * 0.82 + b[i] * 0.18));
+    hv.anchorWeights = {
+      W1: blend(hv.anchorWeights.W1, net.W1), b1: blend(hv.anchorWeights.b1, net.b1),
+      W2: blend(hv.anchorWeights.W2, net.W2), b2: blend(hv.anchorWeights.b2, net.b2),
+      W3: blend(hv.anchorWeights.W3, net.W3), b3: blend(hv.anchorWeights.b3, net.b3),
+      W4: blend(hv.anchorWeights.W4, net.W4), b4: blend(hv.anchorWeights.b4, net.b4),
+      wRecall: blend(hv.anchorWeights.wRecall, net.wRecall), bRecall: hv.anchorWeights.bRecall * 0.82 + net.bRecall * 0.18,
+      wLatency: blend(hv.anchorWeights.wLatency, net.wLatency), bLatency: hv.anchorWeights.bLatency * 0.82 + net.bLatency * 0.18
     };
 
-    if (net.hyper.autoUpgrade && net.modelVer % 3 === 0) {
-      runBoundedSelfUpgrade(metaHint || {});
+    if (!(metaHint && metaHint.isDemo)) {
+      if (net.hyper.autoUpgrade && net.modelVer % 3 === 0) {
+        // Suggestion-only: queues a proposal when minimum real data threshold is met
+        runBoundedSelfUpgrade(metaHint || {});
+      }
+      if (typeof save === 'function') save();
     }
-    if (typeof save === 'function') save();
     return true;
   }
 
@@ -19360,19 +19554,17 @@ window.SFNeuralNet = (() => {
     if (!net.enabled) return { ok: false, promoted: false, reason: 'disabled' };
     ensureHeavyStructures(net);
 
-    let fresh = _ingestQueue.splice(0, _ingestQueue.length);
-    if (!fresh.length && opts.seedIfEmpty) {
-      const enc = encodeContext();
-      const target = SECTIONS[net.steps % SECTIONS.length];
-      fresh = [sanitizeSample(target, 0.85, enc, { source: 'manual' }, { allowSynthetic: true })].filter(Boolean);
-    }
+    // Strictly real samples only — never seed synthetic data on automatic or manual real consolidation
+    const fresh = _ingestQueue.splice(0, _ingestQueue.length).filter(s => s && !s.synthetic);
     if (!fresh.length && !_heavy.replayBuffer.length) {
       return { ok: false, promoted: false, reason: 'empty_queue' };
     }
-    fresh.forEach(pushReplay);
+    fresh.forEach(s => pushReplay(s, _heavy));
 
-    const { replay, valSlice } = pickReplayAndValSlices(Math.max(1, fresh.length), net.hyper.replayRatio);
+    const replay = pickReplaySlice(Math.max(1, fresh.length), net.hyper.replayRatio, _heavy);
+    const valSlice = _heavy.validationSet.slice();
     const batch = fresh.concat(replay);
+    if (!batch.length) return { ok: false, promoted: false, reason: 'empty_batch' };
     const replayRatioUsed = batch.length ? replay.length / batch.length : 0;
     const gmGates = getGenMatrixGates();
     const baseMeta = { modelVer: net.modelVer, fastState: net.fastState, telemetry: net.telemetry, hyper: net.hyper };
@@ -19397,20 +19589,14 @@ window.SFNeuralNet = (() => {
       ).then(res => {
         _workerBusy = false;
         const promoted = applyConsolidationResult(net, res, replayRatioUsed, fresh.length);
-        if (promoted) {
-          net.telemetry.autoConsolidations = (net.telemetry.autoConsolidations || 0) + 1;
-          maybeRunAutonomousEpoch(net);
-        }
+        if (promoted) net.telemetry.autoConsolidations = (net.telemetry.autoConsolidations || 0) + 1;
         return Object.assign({}, res, { promoted });
       }).catch(err => { _workerBusy = false; if (typeof window !== 'undefined' && window.sfLogBgError) window.sfLogBgError('nn-consolidate', err); return { ok: false, promoted: false }; });
     }
 
     const res = consolidateLocal(net, baseMeta, _heavy.anchorWeights, _heavy.fisherDiag, _heavy.moments, batch, valSlice, net.hyper, gmGates);
     const promoted = applyConsolidationResult(net, res, replayRatioUsed, fresh.length);
-    if (promoted) {
-      net.telemetry.autoConsolidations = (net.telemetry.autoConsolidations || 0) + 1;
-      if (!opts.skipAutoEpoch) maybeRunAutonomousEpoch(net);
-    }
+    if (promoted) net.telemetry.autoConsolidations = (net.telemetry.autoConsolidations || 0) + 1;
     return Object.assign({}, res, { promoted });
   }
 
@@ -19441,24 +19627,23 @@ window.SFNeuralNet = (() => {
     const hr = Number.isFinite(meta && meta.hour) ? meta.hour : new Date().getHours();
     const bkt = hourBucket(hr);
     if (!net.circadianAcc[bkt]) net.circadianAcc[bkt] = { sum: 0, n: 0 };
-    net.circadianAcc[bkt].sum = round4(net.circadianAcc[bkt].sum + Math.max(0.1, r));
+    net.circadianAcc[bkt].sum = net.circadianAcc[bkt].sum + Math.max(0.1, r);
     net.circadianAcc[bkt].n += 1;
     const shift = (hr >= 5 && hr < 13) ? -alpha * 0.5 : (hr >= 19 || hr < 5) ? alpha * 0.5 : 0;
     p.morningVsNight = clamp(p.morningVsNight + shift, -1, 1);
     p.consistencyRhythm = clamp(p.consistencyRhythm * 0.95 + (r >= 0.5 ? 0.05 : 0.01), 0, 1);
-    Object.keys(p).forEach(k => { p[k] = round4(p[k]); });
   }
 
   function applyFastUpdate(net, sample) {
     const fw = forward(sample.x, net);
-    net.fastState.sectionBias[sample.targetIdx] = round4(clamp(net.fastState.sectionBias[sample.targetIdx] + 0.008 * (1 - fw.probs[sample.targetIdx]), -0.35, 0.35));
+    net.fastState.sectionBias[sample.targetIdx] = clamp(net.fastState.sectionBias[sample.targetIdx] + 0.008 * (1 - fw.probs[sample.targetIdx]), -0.35, 0.35);
     if (sample.recallY != null) {
       const err = Math.abs(fw.recallProb - sample.recallY);
-      net.telemetry.calibError = round4(net.telemetry.calibError * 0.9 + err * 0.1);
-      net.fastState.recallOffset = round4(clamp(net.fastState.recallOffset + 0.015 * (sample.recallY - fw.recallProb), -0.2, 0.2));
+      net.telemetry.calibError = net.telemetry.calibError * 0.9 + err * 0.1;
+      net.fastState.recallOffset = clamp(net.fastState.recallOffset + 0.015 * (sample.recallY - fw.recallProb), -0.2, 0.2);
     }
     if (sample.latY != null) {
-      net.fastState.latencyOffset = round4(clamp(net.fastState.latencyOffset + 0.012 * (sample.latY - fw.latNorm), -0.2, 0.2));
+      net.fastState.latencyOffset = clamp(net.fastState.latencyOffset + 0.012 * (sample.latY - fw.latNorm), -0.2, 0.2);
     }
     net.fastState.pendingCount = _ingestQueue.length;
     net.sectionCounts[sample.section] = (net.sectionCounts[sample.section] || 0) + 1;
@@ -19467,15 +19652,68 @@ window.SFNeuralNet = (() => {
     updatePersona(net, sample.section, sample.reward, sample.meta);
   }
 
-  function trainStep(targetSection, reward = 1, xOverride, meta, opts = {}) {
-    const net = ensureNet();
-    if (!net.enabled) return null;
-    const sample = sanitizeSample(targetSection, reward, xOverride, meta, { allowSynthetic: opts.allowSynthetic !== false });
-    if (!sample) return null;
+  function routeRealSample(net, sample) {
+    net.realSampleCount = (net.realSampleCount || 0) + 1;
+    const trainTotal = _heavy.replayBuffer.length + _ingestQueue.length;
+    // Hold out every 5th real sample (after initial 4 training samples) into disjoint validationSet
+    const sendToVal = trainTotal >= 4 && (net.realSampleCount % 5 === 0);
+    if (sendToVal) {
+      pushValidation(sample, _heavy);
+      net.telemetry.validationSize = _heavy.validationSet.length;
+      if (typeof save === 'function') save();
+      return { split: 'validation', sample };
+    }
+    updateBaselines(net, sample);
     applyFastUpdate(net, sample);
     _ingestQueue.push(sample);
+    net.fastState.pendingCount = _ingestQueue.length;
+    return { split: 'train', sample };
+  }
+
+  function ensureDemoSandbox() {
+    if (_demoSandbox) return _demoSandbox;
+    const prevHeavy = _heavy;
+    const net = createFreshNet(909090);
+    const hv = {
+      modelVer: 0,
+      replayBuffer: [],
+      validationSet: [],
+      anchorWeights: extractWeights(net),
+      fisherDiag: makeZeroStats(),
+      moments: makeEmptyMoments(),
+      upgradeLog: [],
+      lastWiringSnap: null
+    };
+    _heavy = prevHeavy; // restore live heavy immediately
+    _demoSandbox = { net, heavy: hv };
+    return _demoSandbox;
+  }
+
+  function trainStep(targetSection, reward = 1, xOverride, meta, opts = {}) {
+    if (opts.demo || opts.allowSynthetic || (meta && (meta.synthetic || meta.demo || meta.source === 'epoch'))) {
+      // Isolate synthetic/demo steps strictly inside _demoSandbox (never mutates real S.brain.neuralNet)
+      const sb = ensureDemoSandbox();
+      const s = sanitizeSample(targetSection, reward, xOverride, meta, { allowSynthetic: true });
+      if (!s) return null;
+      updateBaselines(sb.net, s);
+      applyFastUpdate(sb.net, s);
+      pushReplay(s, sb.heavy);
+      const gmGates = getGenMatrixGates();
+      const res = consolidateLocal(sb.net, sb.net, sb.heavy.anchorWeights, sb.heavy.fisherDiag, sb.heavy.moments, [s].concat(pickReplaySlice(1, 0.5, sb.heavy)), sb.heavy.validationSet, sb.net.hyper, gmGates);
+      const promoted = applyConsolidationResult(sb.net, res, 0.5, 1, { isDemo: true, heavyTarget: sb.heavy });
+      return { demo: true, loss: res.telemetry.lossAfter, forgettingGap: res.telemetry.forgettingGap, promoted, probs: forward(s.x, sb.net).probs };
+    }
+    const net = ensureNet();
+    if (!net.enabled) return null;
+    const sample = sanitizeSample(targetSection, reward, xOverride, meta, { allowSynthetic: false });
+    if (!sample) return null;
+    const routed = routeRealSample(net, sample);
+    if (routed.split === 'validation') {
+      return { split: 'validation', promoted: false, valSize: _heavy.validationSet.length, probs: forward(sample.x, net).probs };
+    }
     const res = consolidateNow({ async: false });
     return {
+      split: 'train',
       loss: res && res.telemetry ? res.telemetry.lossAfter : net.lossEma,
       genLoss: net.genLossEma,
       forgettingGap: res && res.telemetry ? res.telemetry.forgettingGap : 0,
@@ -19485,25 +19723,33 @@ window.SFNeuralNet = (() => {
   }
 
   function trainEpoch(cycles = 25) {
-    const net = ensureNet();
-    if (!net.enabled) return { steps: 0, lossEma: net.lossEma };
+    // Demo/benchmark training is ALWAYS isolated in _demoSandbox away from the real user model
+    const sb = ensureDemoSandbox();
     const n = Math.max(1, Math.min(200, Math.round(+cycles || 25)));
     const enc = encodeContext();
+    const gmGates = getGenMatrixGates();
     let promotedCount = 0;
+    const q = [];
     for (let i = 0; i < n; i++) {
-      const sec = SECTIONS[(net.steps + i) % SECTIONS.length];
+      const sec = SECTIONS[(sb.net.steps + i) % SECTIONS.length];
       const rBoost = 0.65 + (enc.bySection[sec] ? enc.bySection[sec][0] * 0.4 : 0);
-      const s = sanitizeSample(sec, clamp(rBoost, 0.4, 1.2), enc.flat, { source: 'epoch', recallY: sec === 'study' ? 0.85 : 0.75, sec: 6 + (i % 7) }, { allowSynthetic: true });
-      if (s) {
-        applyFastUpdate(net, s);
-        _ingestQueue.push(s);
+      const s = sanitizeSample(sec, clamp(rBoost, 0.4, 1.2), enc.flat, { source: 'epoch', demo: true, recallY: sec === 'study' ? 0.85 : 0.75, sec: 6 + (i % 7) }, { allowSynthetic: true });
+      if (!s) continue;
+      if (i >= 4 && i % 5 === 0) {
+        pushValidation(s, sb.heavy);
+        continue;
       }
-      if (_ingestQueue.length >= 5 || i === n - 1) {
-        const res = consolidateNow({ async: false });
-        if (res && res.promoted) promotedCount++;
+      updateBaselines(sb.net, s);
+      applyFastUpdate(sb.net, s);
+      pushReplay(s, sb.heavy);
+      q.push(s);
+      if (q.length >= 5 || i === n - 1) {
+        const batch = q.splice(0, q.length).concat(pickReplaySlice(4, 0.5, sb.heavy));
+        const res = consolidateLocal(sb.net, sb.net, sb.heavy.anchorWeights, sb.heavy.fisherDiag, sb.heavy.moments, batch, sb.heavy.validationSet, sb.net.hyper, gmGates);
+        if (applyConsolidationResult(sb.net, res, 0.5, batch.length, { isDemo: true, heavyTarget: sb.heavy })) promotedCount++;
       }
     }
-    return { steps: n, promoted: promotedCount, totalSteps: net.steps, modelVer: net.modelVer, lossEma: net.lossEma, forgettingGap: net.telemetry.forgettingGap };
+    return { demo: true, isolated: true, steps: n, promoted: promotedCount, totalSteps: sb.net.steps, modelVer: sb.net.modelVer, lossEma: sb.net.lossEma, forgettingGap: sb.net.telemetry.forgettingGap, valSize: sb.heavy.validationSet.length };
   }
 
   // ---- Bounded CSP-Safe Self-Upgrade of App Function & Wiring ----
@@ -19522,71 +19768,110 @@ window.SFNeuralNet = (() => {
   }
 
   function runBoundedSelfUpgrade() {
-    if (typeof S === 'undefined' || !S) return { ok: false, changes: [] };
+    if (typeof S === 'undefined' || !S) return { ok: false, suggested: false, changes: [], reason: 'no_state' };
     S.brain = S.brain || {};
     S.brain.policy = S.brain.policy || {};
+    S.brain.proposals = Array.isArray(S.brain.proposals) ? S.brain.proposals : [];
     const P = S.brain.policy;
     const net = ensureNet();
+    const realSteps = Math.max(net.realSampleCount || 0, net.steps || 0);
+    const realOutcomes = (net.baselines && net.baselines.recallCount) || 0;
+    if (realSteps < MIN_REAL_DATA_STEPS) {
+      return { ok: true, suggested: false, changes: [], reason: 'insufficient_data', realSteps, required: MIN_REAL_DATA_STEPS };
+    }
     const pred = predict();
-    const snap = snapshotWiring();
     const changes = [];
+    const policyPatch = {};
+    let matrixPatch = null;
+    const nudge = (cur, target, step, bounds) => clamp(cur + clamp(target - cur, -step, step), bounds[0], bounds[1]);
 
-    const nudge = (cur, target, step, bounds) => round4(clamp(cur + clamp(target - cur, -step, step), bounds[0], bounds[1]));
+    // Outcome-dependent tweaks require minimum real recall outcomes
+    if (realOutcomes >= MIN_REAL_OUTCOMES) {
+      const targetSpace = pred.expectedRecall < 0.72 ? 0.85 : (pred.expectedRecall > 0.88 && pred.expectedLatencySec < 7) ? 1.18 : 1.0;
+      const nextSpace = Math.round(nudge(+P.spacingMod || 1.0, targetSpace, 0.03, WIRING_LIMITS.spacingMod) * 100) / 100;
+      if (Math.abs(nextSpace - (+P.spacingMod || 1.0)) >= 0.01) { policyPatch.spacingMod = nextSpace; changes.push(`spacing ${nextSpace}x`); }
 
-    // 1. Spacing modifier tailored by calibrated recall probability & latency
-    const targetSpace = pred.expectedRecall < 0.72 ? 0.85 : (pred.expectedRecall > 0.88 && pred.expectedLatencySec < 7) ? 1.18 : 1.0;
-    const nextSpace = nudge(+P.spacingMod || 1.0, targetSpace, 0.03, WIRING_LIMITS.spacingMod);
-    if (Math.abs(nextSpace - (+P.spacingMod || 1.0)) >= 0.005) { P.spacingMod = nextSpace; changes.push(`spacing ${nextSpace}`); }
+      const targetProb = Math.round(4 + (net.persona.challengeAppetite || 0) * 3);
+      const nextProb = Math.round(nudge(+P.dailyProblemGoal || 3, targetProb, 1, WIRING_LIMITS.dailyProblemGoal));
+      if (nextProb !== (+P.dailyProblemGoal || 3)) { policyPatch.dailyProblemGoal = nextProb; changes.push(`problems ${nextProb}/d`); }
+    }
 
-    // 2. Focus sprint length tailored by Sprint <-> Deep persona
     const targetFocus = Math.round(25 + (net.persona.deepVsSprint || 0) * 16);
     const nextFocus = Math.round(nudge(+P.defaultFocusMin || 25, targetFocus, 2, WIRING_LIMITS.defaultFocusMin));
-    if (nextFocus !== (+P.defaultFocusMin || 25)) { P.defaultFocusMin = nextFocus; changes.push(`focus ${nextFocus}m`); }
+    if (nextFocus !== (+P.defaultFocusMin || 25)) { policyPatch.defaultFocusMin = nextFocus; changes.push(`focus ${nextFocus}m`); }
 
-    // 3. Daily problem target tailored by challenge appetite
-    const targetProb = Math.round(4 + (net.persona.challengeAppetite || 0) * 3);
-    const nextProb = Math.round(nudge(+P.dailyProblemGoal || 3, targetProb, 1, WIRING_LIMITS.dailyProblemGoal));
-    if (nextProb !== (+P.dailyProblemGoal || 3)) { P.dailyProblemGoal = nextProb; changes.push(`problems ${nextProb}/d`); }
-
-    // 4. Eye speed calibrated gently by visual affinity
     const targetEye = 1.0 + (net.persona.visualVsVerbal || 0) * 0.25;
-    const nextEye = nudge(+P.eyeSpeed || 1.0, targetEye, 0.05, WIRING_LIMITS.eyeSpeed);
-    if (Math.abs(nextEye - (+P.eyeSpeed || 1.0)) >= 0.01) { P.eyeSpeed = nextEye; if (typeof eyeSpeed !== 'undefined') eyeSpeed = nextEye; changes.push(`eye ${nextEye}x`); }
+    const nextEye = Math.round(nudge(+P.eyeSpeed || 1.0, targetEye, 0.05, WIRING_LIMITS.eyeSpeed) * 100) / 100;
+    if (Math.abs(nextEye - (+P.eyeSpeed || 1.0)) >= 0.01) { policyPatch.eyeSpeed = nextEye; changes.push(`eye ${nextEye}x`); }
 
-    // 5. Generation Matrix L3 bounded nudge
-    if (typeof window !== 'undefined' && window.SFNoteEngine && SFNoteEngine.ensureMatrix && SFNoteEngine.updateMatrixConfig) {
+    if (typeof window !== 'undefined' && window.SFNoteEngine && SFNoteEngine.ensureMatrix) {
       const gm = SFNoteEngine.ensureMatrix();
       const nextAw = {};
       let gmChanged = false;
       GEN_CHANNELS.forEach(ch => {
         const mult = (pred.genBottleneck[ch] && pred.genBottleneck[ch].multiplier) || 1.0;
         const curW = +gm.angleWeights[ch] || 1.0;
-        const nw = nudge(curW, curW * mult, 0.04, WIRING_LIMITS.angleWeight);
+        const nw = Math.round(nudge(curW, curW * mult, 0.04, WIRING_LIMITS.angleWeight) * 100) / 100;
         nextAw[ch] = nw;
         if (Math.abs(nw - curW) >= 0.01) gmChanged = true;
       });
-      const nextCloze = nudge(+gm.clozeRatio || 0.25, 0.28 + (net.persona.visualVsVerbal || 0) * 0.14, 0.03, WIRING_LIMITS.clozeRatio);
-      if (gmChanged || Math.abs(nextCloze - (+gm.clozeRatio || 0.25)) >= 0.005) {
-        SFNoteEngine.updateMatrixConfig({ angleWeights: nextAw, clozeRatio: nextCloze });
-        changes.push(`matrix cloze ${Math.round(nextCloze * 100)}%`);
+      const nextCloze = Math.round(nudge(+gm.clozeRatio || 0.25, 0.28 + (net.persona.visualVsVerbal || 0) * 0.14, 0.03, WIRING_LIMITS.clozeRatio) * 100) / 100;
+      if (gmChanged || Math.abs(nextCloze - (+gm.clozeRatio || 0.25)) >= 0.01) {
+        matrixPatch = { angleWeights: nextAw, clozeRatio: nextCloze };
+        changes.push(`cloze ${Math.round(nextCloze * 100)}%`);
       }
     }
 
-    // 6. Workload runtime tuning for snappier responsiveness
-    if (typeof window !== 'undefined' && window.SFWorkload && SFWorkload.tuneRuntime) {
-      const busScale = clamp(net.telemetry.driftScore > 0.3 ? 1.2 : 0.9, WIRING_LIMITS.busCoalesceScale[0], WIRING_LIMITS.busCoalesceScale[1]);
-      SFWorkload.tuneRuntime({ hotSection: pred.topSection, busCoalesceScale: busScale });
-      changes.push(`runtime ${busScale}x`);
-    }
+    if (!changes.length) return { ok: true, suggested: false, changes: [], reason: 'no_change', limits: WIRING_LIMITS };
 
-    if (changes.length) {
-      _heavy.lastWiringSnap = snap;
-      _heavy.upgradeLog.unshift({ ver: net.modelVer, ts: Date.now(), changes });
-      if (_heavy.upgradeLog.length > UPGRADE_LOG_MAX) _heavy.upgradeLog = _heavy.upgradeLog.slice(0, UPGRADE_LOG_MAX);
-      net.telemetry.upgradesApplied = (net.telemetry.upgradesApplied || 0) + 1;
+    // Queue a user-accepted suggestion in S.brain.proposals — NEVER mutate settings silently
+    const key = changes.join('|');
+    const exists = S.brain.proposals.some(p => p && p.source === 'neural-suggestion' && p.sig === key);
+    if (!exists) {
+      S.brain.proposals.push({
+        id: 'nns_' + Math.random().toString(36).slice(2, 10),
+        kind: 'policy',
+        source: 'neural-suggestion',
+        sig: key,
+        title: 'Suggested Setting Adjustment',
+        rationale: `Based on ${realSteps} real events (${realOutcomes} outcomes): ${changes.join(', ')}.`,
+        patch: policyPatch,
+        matrixPatch
+      });
+      net.telemetry.suggestionsQueued = (net.telemetry.suggestionsQueued || 0) + 1;
       if (typeof save === 'function') save();
     }
-    return { ok: true, changes, limits: WIRING_LIMITS };
+    return { ok: true, suggested: true, changes, limits: WIRING_LIMITS };
+  }
+
+  function acceptSuggestion(proposalId) {
+    if (typeof S === 'undefined' || !S || !S.brain || !Array.isArray(S.brain.proposals)) return false;
+    const idx = S.brain.proposals.findIndex(p => p && p.id === proposalId);
+    if (idx < 0) return false;
+    const prop = S.brain.proposals.splice(idx, 1)[0];
+    const snap = snapshotWiring();
+    S.brain.policy = S.brain.policy || {};
+    if (prop.patch && typeof prop.patch === 'object') {
+      if (prop.patch.spacingMod != null) S.brain.policy.spacingMod = clamp(+prop.patch.spacingMod, WIRING_LIMITS.spacingMod[0], WIRING_LIMITS.spacingMod[1]);
+      if (prop.patch.defaultFocusMin != null) S.brain.policy.defaultFocusMin = Math.round(clamp(+prop.patch.defaultFocusMin, WIRING_LIMITS.defaultFocusMin[0], WIRING_LIMITS.defaultFocusMin[1]));
+      if (prop.patch.dailyProblemGoal != null) S.brain.policy.dailyProblemGoal = Math.round(clamp(+prop.patch.dailyProblemGoal, WIRING_LIMITS.dailyProblemGoal[0], WIRING_LIMITS.dailyProblemGoal[1]));
+      if (prop.patch.eyeSpeed != null) {
+        S.brain.policy.eyeSpeed = clamp(+prop.patch.eyeSpeed, WIRING_LIMITS.eyeSpeed[0], WIRING_LIMITS.eyeSpeed[1]);
+        if (typeof eyeSpeed !== 'undefined') eyeSpeed = S.brain.policy.eyeSpeed;
+      }
+    }
+    if (prop.matrixPatch && typeof window !== 'undefined' && window.SFNoteEngine && SFNoteEngine.updateMatrixConfig) {
+      SFNoteEngine.updateMatrixConfig(prop.matrixPatch);
+    }
+    _heavy.lastWiringSnap = snap;
+    const net = ensureNet();
+    _heavy.upgradeLog.unshift({ ver: net.modelVer, ts: Date.now(), changes: [prop.sig || prop.title] });
+    if (_heavy.upgradeLog.length > UPGRADE_LOG_MAX) _heavy.upgradeLog = _heavy.upgradeLog.slice(0, UPGRADE_LOG_MAX);
+    net.telemetry.upgradesApplied = (net.telemetry.upgradesApplied || 0) + 1;
+    S.brain.appliedEvo = Array.isArray(S.brain.appliedEvo) ? S.brain.appliedEvo : [];
+    S.brain.appliedEvo.push({ id: prop.id, title: prop.title || 'Setting Adjustment', kind: 'policy', appliedAt: new Date().toLocaleDateString('en-CA') });
+    if (typeof save === 'function') save();
+    return true;
   }
 
   function rollbackUpgrade() {
@@ -19610,26 +19895,6 @@ window.SFNeuralNet = (() => {
     return true;
   }
 
-  let _autoEpochActive = false;
-  function maybeRunAutonomousEpoch(net) {
-    if (_autoEpochActive || !net) return;
-    if (typeof S !== 'undefined' && S && S.sec && (S.sec.lockdown || S.sec.fullFreeze)) return;
-    if (typeof window !== 'undefined' && window._sfSimActive) return;
-    const sinceLast = (net.steps || 0) - (net.telemetry.lastAutoEpochStep || 0);
-    if (sinceLast < 12 || _heavy.replayBuffer.length < 8 || (net.telemetry.driftScore || 0) >= 0.45) return;
-    _autoEpochActive = true;
-    try {
-      net.telemetry.lastAutoEpochStep = net.steps || 0;
-      net.telemetry.autoEpochs = (net.telemetry.autoEpochs || 0) + 1;
-      trainEpoch(6);
-      runBoundedSelfUpgrade();
-    } catch (err) {
-      if (typeof window !== 'undefined' && window.sfLogBgError) window.sfLogBgError('nn-auto-epoch', err);
-    } finally {
-      _autoEpochActive = false;
-    }
-  }
-
   function getRuntimeStatus() {
     const net = ensureNet();
     const locked = typeof S !== 'undefined' && S && S.sec && (S.sec.lockdown || S.sec.fullFreeze);
@@ -19637,7 +19902,7 @@ window.SFNeuralNet = (() => {
       active: !locked,
       label: locked ? 'Paused (Lockdown)' : 'Active',
       autoConsolidations: (net.telemetry && net.telemetry.autoConsolidations) || 0,
-      autoEpochs: (net.telemetry && net.telemetry.autoEpochs) || 0
+      autoEpochs: 0
     };
   }
 
@@ -19653,7 +19918,7 @@ window.SFNeuralNet = (() => {
       const pred = predict().expectedRecall;
       const err = Math.abs(target - pred);
       if (err <= 0.45) {
-        net.fastState.recallOffset = round4(clamp(net.fastState.recallOffset + (target - pred) * 0.25, -0.2, 0.2));
+        net.fastState.recallOffset = clamp(net.fastState.recallOffset + (target - pred) * 0.25, -0.2, 0.2);
         applied.push('recallOffset');
       }
     }
@@ -19662,7 +19927,7 @@ window.SFNeuralNet = (() => {
       if (valid) {
         for (let i = 0; i < OUT_DIM; i++) {
           const d = clamp((Number(payload.sectionProbs[i]) - 1 / OUT_DIM) * 0.15, -0.1, 0.1);
-          net.fastState.sectionBias[i] = round4(clamp(net.fastState.sectionBias[i] + d, -0.35, 0.35));
+          net.fastState.sectionBias[i] = clamp(net.fastState.sectionBias[i] + d, -0.35, 0.35);
         }
         applied.push('sectionBias');
       }
@@ -19707,16 +19972,39 @@ window.SFNeuralNet = (() => {
     }, delay);
   }
 
+  function primePrevState(stateOverride, hourOverride) {
+    const enc = encodeContext(stateOverride, hourOverride);
+    _prevX = enc.flat.slice();
+    _prevHour = Number.isFinite(hourOverride) ? hourOverride : new Date().getHours();
+    return _prevX.slice();
+  }
+
   function observe(event, payload) {
     if (typeof S !== 'undefined' && S && S.sec && (S.sec.lockdown || S.sec.fullFreeze)) return;
+    if (typeof window !== 'undefined' && window._sfSimActive) return;
     const net = ensureNet();
     if (!net.enabled || net.hyper.autoTrain === false) return;
+
+    const postEnc = encodeContext();
+    const nowHr = (payload && Number.isFinite(payload.hour)) ? payload.hour : new Date().getHours();
+    // Causal transition: require an earlier state _prevX before pairing with the action that just occurred
+    if (!_prevX || _prevX.length !== IN_DIM) {
+      _prevX = postEnc.flat.slice();
+      _prevHour = nowHr;
+      return;
+    }
+    const xEarlier = _prevX.slice();
+    const hrEarlier = Number.isFinite(_prevHour) ? _prevHour : nowHr;
+    _prevX = postEnc.flat.slice();
+    _prevHour = nowHr;
+
     const mapped = mapEventToTarget(event, payload);
     if (!mapped) return;
-    const sample = sanitizeSample(mapped.section, mapped.reward, undefined, mapped.meta);
+    const metaWithHour = Object.assign({ hour: hrEarlier }, mapped.meta || {});
+    const sample = sanitizeSample(mapped.section, mapped.reward, xEarlier, metaWithHour, { allowSynthetic: false });
     if (!sample) return;
-    applyFastUpdate(net, sample);
-    _ingestQueue.push(sample);
+    const routed = routeRealSample(net, sample);
+    if (routed.split === 'validation') return;
     if (_ingestQueue.length >= 5) {
       clearTimeout(_flushTimer); _flushTimer = 0;
       if (typeof window !== 'undefined' && window.SFWorkload && SFWorkload.scheduleHeavyIdle) {
@@ -19731,17 +20019,31 @@ window.SFNeuralNet = (() => {
 
   function meanAbs(arr) {
     if (!Array.isArray(arr) || !arr.length) return 0;
-    return round4(arr.reduce((s, v) => s + Math.abs(v || 0), 0) / arr.length);
+    return arr.reduce((s, v) => s + Math.abs(v || 0), 0) / arr.length;
   }
 
   function predict(stateOverride, hourOverride) {
     const net = ensureNet();
-    const enc = encodeContext(stateOverride, hourOverride);
+    const hr = Number.isFinite(hourOverride) ? hourOverride : new Date().getHours();
+    const enc = encodeContext(stateOverride, hr);
     const fw = forward(enc.flat, net);
+    const valComp = evaluateAgainstBaselines(net, _heavy, fw.gmGates);
+    const baseProbs = baselineSectionProbs(net, hr);
+    const baseRec = baselineAvgRecall(net);
+    const baseLatNorm = baselineAvgLatNorm(net);
+
+    // Use simple empirical baselines unless neural head strictly beats them on held-out validationSet
+    const useNnAct = !!valComp.nnBeatsActivity;
+    const useNnRec = !!valComp.nnBeatsRecall;
+    const useNnLat = !!valComp.nnBeatsLatency;
+    const activeProbs = useNnAct ? fw.probs : baseProbs;
+    const activeRecall = useNnRec ? fw.recallProb : baseRec;
+    const activeLatSec = useNnLat ? fw.expectedLatencySec : denormLatencySec(baseLatNorm);
+
     const ranked = SECTIONS.map((s, i) => ({
       section: s,
       label: SECTION_LABELS[s] || s,
-      score: round4(fw.probs[i])
+      score: activeProbs[i]
     })).sort((a, b) => b.score - a.score);
     const baseFocus = (typeof S !== 'undefined' && S && S.brain && S.brain.policy && +S.brain.policy.defaultFocusMin) || 25;
     const recommendedFocusMin = Math.round(clamp(baseFocus + (net.persona.deepVsSprint || 0) * 15, 10, 60));
@@ -19749,24 +20051,36 @@ window.SFNeuralNet = (() => {
     GEN_CHANNELS.forEach((ch, idx) => {
       genBottleneck[ch] = {
         label: GEN_LABELS[ch],
-        raw: round4(fw.gmRaw[idx]),
-        gate: round4(fw.gmGates[idx]),
-        gated: round4(fw.gmGated[idx]),
-        multiplier: round4(clamp(0.75 + fw.gmGated[idx] * 0.75, 0.55, 1.55))
+        raw: fw.gmRaw[idx],
+        gate: fw.gmGates[idx],
+        gated: fw.gmGated[idx],
+        multiplier: clamp(0.75 + fw.gmGated[idx] * 0.75, 0.55, 1.55)
       };
     });
     return {
-      probs: fw.probs,
+      probs: activeProbs,
+      nnProbs: fw.probs,
+      baselineProbs: baseProbs,
       ranked,
       topSection: ranked[0] ? ranked[0].section : 'study',
       topLabel: ranked[0] ? ranked[0].label : 'Flashcards',
-      expectedRecall: round4(fw.recallProb),
-      expectedLatencySec: fw.expectedLatencySec,
+      expectedRecall: activeRecall,
+      nnRecall: fw.recallProb,
+      baselineRecall: baseRec,
+      expectedLatencySec: activeLatSec,
+      baselineLatencySec: denormLatencySec(baseLatNorm),
+      activeSource: {
+        activity: useNnAct ? 'neural' : 'hourly-baseline',
+        recall: useNnRec ? 'neural' : 'avg-baseline',
+        latency: useNnLat ? 'neural' : 'avg-baseline'
+      },
+      valComparison: valComp,
       calibrationTemp: fw.temp,
       recommendedFocusMin,
-      challengeBias: round4(net.persona.challengeAppetite || 0),
+      challengeBias: net.persona.challengeAppetite || 0,
       persona: Object.assign({}, net.persona),
       steps: net.steps,
+      realSampleCount: net.realSampleCount || 0,
       modelVer: net.modelVer,
       lossEma: net.lossEma,
       genLossEma: net.genLossEma,
@@ -19781,7 +20095,7 @@ window.SFNeuralNet = (() => {
         l1: meanAbs(fw.h1),
         l2: meanAbs(fw.h2),
         l3: meanAbs(fw.gmGated),
-        l4: meanAbs(fw.probs)
+        l4: meanAbs(activeProbs)
       },
       sectionActivations: enc.bySection,
       sectionGains: Object.assign({}, net.sectionGains),
@@ -19789,6 +20103,7 @@ window.SFNeuralNet = (() => {
       hyper: Object.assign({}, net.hyper),
       telemetry: Object.assign({}, net.telemetry, {
         replaySize: _heavy.replayBuffer.length,
+        validationSize: _heavy.validationSet.length,
         queueSize: _ingestQueue.length
       })
     };
@@ -19803,8 +20118,8 @@ window.SFNeuralNet = (() => {
     });
     return {
       angleMultipliers,
-      targetClozeShift: round4((net.persona.visualVsVerbal || 0) * 0.12),
-      targetBackScale: round4(clamp(1 - (net.persona.deepVsSprint || 0) * 0.12, 0.8, 1.25)),
+      targetClozeShift: (net.persona.visualVsVerbal || 0) * 0.12,
+      targetBackScale: clamp(1 - (net.persona.deepVsSprint || 0) * 0.12, 0.8, 1.25),
       coupling: net.hyper.genCoupling
     };
   }
@@ -19823,12 +20138,12 @@ window.SFNeuralNet = (() => {
     if (typeof patch.autoUpgrade === 'boolean') net.hyper.autoUpgrade = patch.autoUpgrade;
     if (patch.sectionGains && typeof patch.sectionGains === 'object') {
       SECTIONS.forEach(s => {
-        if (patch.sectionGains[s] != null) net.sectionGains[s] = round4(clamp(Number(patch.sectionGains[s]) || 1, 0.2, 2.5));
+        if (patch.sectionGains[s] != null) net.sectionGains[s] = clamp(Number(patch.sectionGains[s]) || 1, 0.2, 2.5);
       });
     }
     if (patch.persona && typeof patch.persona === 'object') {
       ['visualVsVerbal', 'deepVsSprint', 'activeVsReflective', 'challengeAppetite'].forEach(k => {
-        if (patch.persona[k] != null) net.persona[k] = round4(clamp(Number(patch.persona[k]) || 0, -1, 1));
+        if (patch.persona[k] != null) net.persona[k] = clamp(Number(patch.persona[k]) || 0, -1, 1);
       });
     }
     if (typeof save === 'function') save();
@@ -19840,6 +20155,7 @@ window.SFNeuralNet = (() => {
     return {
       modelVer: net.modelVer,
       replayBuffer: _heavy.replayBuffer.slice(-REPLAY_MAX),
+      validationSet: _heavy.validationSet.slice(-VAL_MAX),
       anchorWeights: _heavy.anchorWeights,
       fisherDiag: _heavy.fisherDiag,
       moments: _heavy.moments,
@@ -19854,12 +20170,14 @@ window.SFNeuralNet = (() => {
     if (!force && (+hv.modelVer || 0) < (net.modelVer || 0)) return false;
     _heavy.modelVer = +hv.modelVer || 0;
     if (Array.isArray(hv.replayBuffer)) _heavy.replayBuffer = hv.replayBuffer.slice(-REPLAY_MAX);
+    if (Array.isArray(hv.validationSet)) _heavy.validationSet = hv.validationSet.slice(-VAL_MAX);
     if (hv.anchorWeights && isValidMat(hv.anchorWeights.W1, H1_DIM, IN_DIM)) _heavy.anchorWeights = hv.anchorWeights;
     if (hv.fisherDiag && isValidMat(hv.fisherDiag.W1, H1_DIM, IN_DIM)) _heavy.fisherDiag = hv.fisherDiag;
     if (hv.moments && hv.moments.m && isValidMat(hv.moments.m.W1, H1_DIM, IN_DIM)) _heavy.moments = hv.moments;
     if (Array.isArray(hv.upgradeLog)) _heavy.upgradeLog = hv.upgradeLog.slice(0, UPGRADE_LOG_MAX);
     _heavy.lastWiringSnap = hv.lastWiringSnap || null;
     net.telemetry.replaySize = _heavy.replayBuffer.length;
+    net.telemetry.validationSize = _heavy.validationSet.length;
     return true;
   }
 
@@ -19922,18 +20240,18 @@ window.SFNeuralNet = (() => {
     const wA = clamp((+a.steps || 0) + 1, 1, 5000);
     const wB = clamp((+b.steps || 0) + 1, 1, 5000);
     const t = wB / (wA + wB);
-    const blendArr = (x, y) => x.map((v, i) => Array.isArray(v) ? blendArr(v, y[i]) : round4(clamp(v * (1 - t) + (Number.isFinite(+y[i]) ? +y[i] : v) * t, -4, 4)));
+    const blendArr = (x, y) => x.map((v, i) => Array.isArray(v) ? blendArr(v, y[i]) : clamp(v * (1 - t) + (Number.isFinite(+y[i]) ? +y[i] : v) * t, -4, 4));
     out.W1 = blendArr(a.W1, b.W1); out.b1 = blendArr(a.b1, b.b1);
     out.W2 = blendArr(a.W2, b.W2); out.b2 = blendArr(a.b2, b.b2);
     out.W3 = blendArr(a.W3, b.W3); out.b3 = blendArr(a.b3, b.b3);
     out.W4 = blendArr(a.W4, b.W4); out.b4 = blendArr(a.b4, b.b4);
     if (Array.isArray(a.wRecall) && Array.isArray(b.wRecall)) {
       out.wRecall = blendArr(a.wRecall, b.wRecall);
-      out.bRecall = round4((+a.bRecall || 0) * (1 - t) + (+b.bRecall || 0) * t);
+      out.bRecall = (+a.bRecall || 0) * (1 - t) + (+b.bRecall || 0) * t;
     }
     if (Array.isArray(a.wLatency) && Array.isArray(b.wLatency)) {
       out.wLatency = blendArr(a.wLatency, b.wLatency);
-      out.bLatency = round4((+a.bLatency || 0) * (1 - t) + (+b.bLatency || 0) * t);
+      out.bLatency = (+a.bLatency || 0) * (1 - t) + (+b.bLatency || 0) * t;
     }
     out.modelVer = Math.max(+a.modelVer || 0, +b.modelVer || 0) + 1;
     out.steps = Math.max(+a.steps || 0, +b.steps || 0);
@@ -19944,12 +20262,12 @@ window.SFNeuralNet = (() => {
     });
     if (a.persona && b.persona) {
       Object.keys(out.persona || {}).forEach(k => {
-        if (Number.isFinite(+b.persona[k])) out.persona[k] = round4((+a.persona[k] || 0) * (1 - t) + (+b.persona[k] || 0) * t);
+        if (Number.isFinite(+b.persona[k])) out.persona[k] = (+a.persona[k] || 0) * (1 - t) + (+b.persona[k] || 0) * t;
       });
     }
     if (a.sectionGains && b.sectionGains) {
       SECTIONS.forEach(s => {
-        out.sectionGains[s] = round4(clamp((+a.sectionGains[s] || 1) * (1 - t) + (+b.sectionGains[s] || 1) * t, 0.2, 2.5));
+        out.sectionGains[s] = clamp((+a.sectionGains[s] || 1) * (1 - t) + (+b.sectionGains[s] || 1) * t, 0.2, 2.5);
       });
     }
     return out;
@@ -19962,20 +20280,26 @@ window.SFNeuralNet = (() => {
     GEN_CHANNELS,
     GEN_LABELS,
     WIRING_LIMITS,
+    MIN_REAL_DATA_STEPS,
+    MIN_REAL_OUTCOMES,
     ensureNet,
     encodeContext,
+    primePrevState,
+    getPrevX: () => (_prevX ? _prevX.slice() : null),
     forward,
     predict,
+    evaluateAgainstBaselines,
     trainStep,
     trainEpoch,
     consolidateNow,
     consolidateLocal,
     applyConsolidationResult,
     runBoundedSelfUpgrade,
+    acceptSuggestion,
     rollbackUpgrade,
     observe,
     updateHyper,
-    setSectionGain: (sec, val) => { const n = ensureNet(); if (!SECTIONS.includes(sec)) return null; n.sectionGains[sec] = round4(clamp(Number(val) || 1, 0.2, 2.5)); if (typeof save === 'function') save(); return n.sectionGains[sec]; },
+    setSectionGain: (sec, val) => { const n = ensureNet(); if (!SECTIONS.includes(sec)) return null; n.sectionGains[sec] = clamp(Number(val) || 1, 0.2, 2.5); if (typeof save === 'function') save(); return n.sectionGains[sec]; },
     getGenMatrixModulation,
     exportHeavyState,
     hydrateHeavyState,
@@ -23826,9 +24150,9 @@ mark.sf-hl{background:rgba(250,204,21,.42);color:inherit;padding:1px 3px;border-
 @media(prefers-reduced-motion:reduce){#v.sf-view-in{animation:none}*{transition-duration:.01ms!important}}
 ===== END styles/theme.css =====
 
-===== BEGIN sw.js (4160B, sha256:76bd72850d1f) =====
+===== BEGIN sw.js (4160B, sha256:46a7bafcda81) =====
 /* StudyForge v8 Offline-First App Shell + CDN Runtime/Pre-Warm Cache Service Worker */
-const SHELL_CACHE = 'studyforge-v8-shell-v41';
+const SHELL_CACHE = 'studyforge-v8-shell-v42';
 const CDN_CACHE = 'studyforge-v8-cdn-v1';
 const APP_SHELL = [
   './',
@@ -23948,7 +24272,7 @@ self.addEventListener('fetch', event => {
 });
 ===== END sw.js =====
 
-===== BEGIN tests/studyforge.test.mjs (18666B, sha256:6c489a5b65c1) =====
+===== BEGIN tests/studyforge.test.mjs (20301B, sha256:f22cf8875595) =====
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -24170,7 +24494,7 @@ test('SFWorkload detects desktop vs mobile CPU tiers and memoizes hot calls', ()
   assert.equal(runs, 2);
 });
 
-test('SFNeuralNet v3 anti-forgetting replay, EWC, multi-head outputs, shadow rollback & bounded self-upgrade', () => {
+test('SFNeuralNet v3 anti-forgetting replay, unrounded Float64, held-out validation, baseline fallback, causal _prevX, demo isolation & user-accepted suggestions', () => {
   const nnSrc = fs.readFileSync(path.join(root, 'js/20-personal-neural-net.js'), 'utf8');
   const state = {
     cards: [], lib: [], books: [], words: [],
@@ -24178,7 +24502,7 @@ test('SFNeuralNet v3 anti-forgetting replay, EWC, multi-head outputs, shadow rol
     mind: { journal: [], focus: {}, readScores: [], echoes: [] },
     plan: { goals: [], courses: [] },
     finance: { monthlyBudget: 1500, spent: 400 },
-    brain: { policy: { spacingMod: 1.0, defaultFocusMin: 25, dailyProblemGoal: 3, eyeSpeed: 1.0 }, cardGenMatrix: { angleWeights: { if_cond: 1.2, if_not: 1.1, before_if: 0.9, after_if: 1.0, visual_cloze: 1.3, connection: 0.95 }, clozeRatio: 0.25 } }
+    brain: { policy: { spacingMod: 1.0, defaultFocusMin: 25, dailyProblemGoal: 3, eyeSpeed: 1.0 }, proposals: [], appliedEvo: [], cardGenMatrix: { angleWeights: { if_cond: 1.2, if_not: 1.1, before_if: 0.9, after_if: 1.0, visual_cloze: 1.3, connection: 0.95 }, clozeRatio: 0.25 } }
   };
   const ctx = vm.createContext({
     window: { _sfSimActive: false },
@@ -24196,25 +24520,44 @@ test('SFNeuralNet v3 anti-forgetting replay, EWC, multi-head outputs, shadow rol
   assert.equal(Object.keys(before.genBottleneck).length, 6);
   assert.ok(before.expectedRecall > 0 && before.expectedRecall < 1);
   assert.ok(before.expectedLatencySec >= 1 && before.expectedLatencySec <= 45);
+  assert.equal(before.activeSource.activity, 'hourly-baseline');
+  assert.equal(before.activeSource.recall, 'avg-baseline');
   const sumBefore = before.probs.reduce((a, b) => a + b, 0);
   assert.ok(Math.abs(sumBefore - 1) < 1e-4, `Softmax sum drift: ${sumBefore}`);
 
-  // Synthetic guard skips when _sfSimActive is true unless allowSynthetic is passed
-  ctx.window._sfSimActive = true;
-  assert.equal(nn.trainStep('problems', 1.0, enc, { hour: 10 }, { allowSynthetic: false }), null);
-  ctx.window._sfSimActive = false;
+  // Synthetic/demo trainEpoch MUST run strictly inside isolated sandbox without touching real model
+  const realVerInit = nn.ensureNet().modelVer;
+  const realStepsInit = nn.ensureNet().steps;
+  const demoRes = nn.trainEpoch(18);
+  assert.equal(demoRes.demo, true);
+  assert.equal(demoRes.isolated, true);
+  assert.equal(nn.ensureNet().modelVer, realVerInit);
+  assert.equal(nn.ensureNet().steps, realStepsInit);
+  assert.equal(nn.exportHeavyState().validationSet.length, 0);
 
-  // Train across multiple strata and confirm replay buffer populates & weights stay finite
-  for (let i = 0; i < 16; i++) {
+  // Train real model across multiple strata and confirm replay & validation sets are strictly disjoint and weights keep full Float64 precision
+  for (let i = 0; i < 32; i++) {
     const sec = i % 2 === 0 ? 'problems' : 'study';
     nn.trainStep(sec, 1.0, enc, { hour: 10, course: sec === 'study' ? 'Physio' : 'Math', recallY: i % 3 === 0 ? 0.55 : 0.9, sec: 5 + (i % 8), angle: 'if_not' });
   }
   const net = nn.ensureNet();
   const heavy = nn.exportHeavyState();
   assert.ok(heavy.replayBuffer.length >= 12);
+  assert.ok(heavy.validationSet.length >= 4);
+  const valIds = new Set(heavy.validationSet.map(x => x.id));
+  assert.ok(heavy.replayBuffer.every(x => !valIds.has(x.id)), 'Validation samples must never leak into replayBuffer');
   assert.ok(net.modelVer >= 1);
   assert.ok(net.W1.flat().every(Number.isFinite) && net.W4.flat().every(Number.isFinite));
   assert.ok(net.wRecall.every(Number.isFinite) && net.wLatency.every(Number.isFinite));
+  // Unrounded Float64 check: at least one weight should have more than 4 decimal places
+  const hasFullPrecision = net.W1.flat().some(w => Math.abs(w - Math.round(w * 1e4) / 1e4) > 1e-8);
+  assert.equal(hasFullPrecision, true, 'Training weights must retain unrounded Float64 precision');
+
+  // Causal _prevX check: first observe() primes _prevX without recording; second pairs earlier state
+  const realCountBeforeObs = net.realSampleCount;
+  nn.observe('card:reviewed', { q: 4, sec: 6, course: 'Physio', hour: 11 });
+  assert.equal(nn.getPrevX().length, 32);
+  assert.ok(net.realSampleCount === realCountBeforeObs || net.realSampleCount === realCountBeforeObs + 1);
 
   // Shadow rollback gate rejects impossible forgetting gap / NaN candidate without clobbering modelVer
   const prevVer = net.modelVer;
@@ -24228,12 +24571,15 @@ test('SFNeuralNet v3 anti-forgetting replay, EWC, multi-head outputs, shadow rol
   assert.equal(net.modelVer, prevVer);
   assert.equal(net.telemetry.rollbacks, prevRollbacks + 1);
 
-  // Bounded self-upgrade stays within hard WIRING_LIMITS and rolls back cleanly
+  // Suggestion-only self-upgrade: does NOT mutate settings until acceptSuggestion(id) is called
   const origSpace = state.brain.policy.spacingMod;
   const up = nn.runBoundedSelfUpgrade();
   assert.equal(up.ok, true);
-  assert.ok(state.brain.policy.spacingMod >= 0.78 && state.brain.policy.spacingMod <= 1.32);
-  if (up.changes.length) {
+  assert.equal(state.brain.policy.spacingMod, origSpace, 'Settings must not mutate silently without user approval');
+  const sug = state.brain.proposals.find(p => p.source === 'neural-suggestion');
+  if (sug) {
+    assert.equal(nn.acceptSuggestion(sug.id), true);
+    assert.ok(state.brain.policy.spacingMod >= 0.78 && state.brain.policy.spacingMod <= 1.32);
     assert.equal(nn.rollbackUpgrade(), true);
     assert.equal(state.brain.policy.spacingMod, origSpace);
   }
@@ -24354,7 +24700,7 @@ test('SFResearch query expansion, contradiction detection, and closed-loop JSONL
 });
 ===== END tests/studyforge.test.mjs =====
 
-===== BEGIN tests/verify-modules.mjs (7502B, sha256:c74d10a6bca0) =====
+===== BEGIN tests/verify-modules.mjs (8152B, sha256:965dfcae70a8) =====
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -24446,8 +24792,16 @@ if (!fs.existsSync(path.join(root, 'desktop/entitlements.mac.inherit.plist'))) {
 
 // 6. Verify neural heavy buffers stay in IndexedDB (__sf_heavy), never localStorage, and NN reset button is removed
 const coreAi = fs.readFileSync(path.join(root, 'js/01a-core-ai.js'), 'utf8');
-if (!coreAi.includes('neuralHeavy') || !coreAi.includes('delete nn.replayBuffer') || !coreAi.includes('delete nn.anchorWeights')) {
-  throw new Error('js/01a-core-ai.js must store neuralHeavy in __sf_heavy and strip replay/anchor fields from compact localStorage');
+if (!coreAi.includes('neuralHeavy') || !coreAi.includes('delete nn.replayBuffer') || !coreAi.includes('delete nn.validationSet') || !coreAi.includes('delete nn.anchorWeights')) {
+  throw new Error('js/01a-core-ai.js must store neuralHeavy in __sf_heavy and strip replay/validation/anchor fields from compact localStorage');
+}
+const nnMod = fs.readFileSync(path.join(root, 'js/20-personal-neural-net.js'), 'utf8');
+const wlMod = fs.readFileSync(path.join(root, 'js/19-workload-optimizer.js'), 'utf8');
+for (const reqToken of ['_prevX', 'validationSet', 'evaluateAgainstBaselines', 'acceptSuggestion']) {
+  if (!nnMod.includes(reqToken)) throw new Error(`js/20-personal-neural-net.js missing required symbol: ${reqToken}`);
+}
+if (nnMod.includes('round4') || wlMod.includes('round4')) {
+  throw new Error('Training state must not be rounded with round4 in js/20-personal-neural-net.js or js/19-workload-optimizer.js');
 }
 const settingsView = fs.readFileSync(path.join(root, 'js/06b-views-plan-settings.js'), 'utf8');
 for (const forbidden of ['data-a="nnreset"', 'data-a="nnepoch"', 'data-a="nnconsolidate"', 'data-a="nntog"', 'data-a="nnsavecfg"', 'data-a="gmsave"']) {

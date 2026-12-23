@@ -330,7 +330,9 @@ function renderSettings(v){
       const rt=window.SFNeuralNet&&SFNeuralNet.getRuntimeStatus?SFNeuralNet.getRuntimeStatus():{active:true,label:'Active'};
       const gm=window.SFNoteEngine&&SFNoteEngine.ensureMatrix?SFNoteEngine.ensureMatrix():null;
       const wl=window.SFWorkload&&SFWorkload.stats?SFWorkload.stats():null;
-      const tm=(nn&&nn.telemetry)||{lossDelta:0,replayRatio:0,replaySize:0,forgettingGap:0,gradNorm:0,calibError:0,driftScore:0,rollbacks:0,staleDrops:0,upgradesApplied:0,queueSize:0};
+      const tm=(nn&&nn.telemetry)||{lossDelta:0,replayRatio:0,replaySize:0,validationSize:0,forgettingGap:0,gradNorm:0,calibError:0,driftScore:0,rollbacks:0,staleDrops:0,upgradesApplied:0,queueSize:0};
+      const src=(nn&&nn.activeSource)||{activity:'hourly-baseline',recall:'avg-baseline',latency:'avg-baseline'};
+      const sugCount=(S.brain&&Array.isArray(S.brain.proposals)?S.brain.proposals:[]).filter(x=>x&&x.source==='neural-suggestion').length;
       const ledgerCount=Array.isArray(S.brain&&S.brain.decisionLedger)?S.brain.decisionLedger.length:0;
       const nnHtml=nn?`<div class="c sq-card">
         <div class="pillbar" style="margin-bottom:10px;flex-wrap:wrap;gap:8px">
@@ -341,12 +343,14 @@ function renderSettings(v){
           <button class="b sm" style="margin:0" data-a="dljsonl">Export JSONL</button>
         </div>
         <div class="mgrid m4">
-          <div class="mbox"><b style="font-size:15px">v${nn.modelVer||0}</b><span>Model · ${nn.steps} events</span></div>
+          <div class="mbox"><b style="font-size:15px">v${nn.modelVer||0}</b><span>Model · ${nn.realSampleCount||0} real · ${tm.validationSize||0} val</span></div>
           <div class="mbox"><b style="font-size:15px">${Math.round((nn.expectedRecall||0)*100)}% · ${Number(nn.expectedLatencySec||6).toFixed(1)}s</b><span>Recall · Pace</span></div>
           <div class="mbox"><b style="font-size:15px">${Number(nn.lossEma||0).toFixed(2)} · Δ${Number(tm.forgettingGap||0).toFixed(3)}</b><span>Loss · Drift</span></div>
           <div class="mbox"><b style="font-size:15px">${tm.replaySize||0}/96</b><span>Replay · ${esc(wl?wl.label:'Auto')}</span></div>
         </div>
         <div style="margin-top:10px">
+          <div class="row" style="padding:6px 0"><div class="row-body"><b>Active Predictor</b><div class="m">Activity (${esc(src.activity)}) · Recall (${esc(src.recall)}) · Pace (${esc(src.latency)})</div></div></div>
+          <div class="row" style="padding:6px 0"><div class="row-body"><b>Setting Suggestions</b><div class="m">${sugCount} pending suggestion${sugCount===1?'':'s'} in Tweaks &amp; Policy</div></div></div>
           <div class="row" style="padding:6px 0"><div class="row-body"><b>Focus &amp; Rhythm</b><div class="m">Top: ${esc(nn.topLabel)} · Peak: ${esc(nn.peakWindow)} · Focus: ${nn.recommendedFocusMin}m · Spacing: ${Number(P.spacingMod??1.0).toFixed(2)}x</div></div></div>
           <div class="row" style="padding:6px 0"><div class="row-body"><b>Background Card Synthesis</b><div class="m">${gm?gm.samples||0:0} cards observed · Cloze ${Math.round(((gm&&gm.clozeRatio)||0.25)*100)}% · Avg ${Math.round((gm&&gm.avgFrontWords)||11)}w / ${Math.round((gm&&gm.avgBackWords)||14)}w</div></div></div>
           <div class="row" style="padding:6px 0"><div class="row-body"><b>Decision &amp; Search Ledger</b><div class="m">${ledgerCount} logged runs · Calib Err ${Number(tm.calibError||0).toFixed(3)} · Rollbacks ${tm.rollbacks||0}</div></div></div>

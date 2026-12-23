@@ -5,7 +5,7 @@
 #   - js/06e-views-notes.js (15788B)
 #   - js/06f-views-test-library.js (13702B)
 #   - js/07-home-hub.js (23020B)
-#   - js/08a-events.js (123278B)
+#   - js/08a-events.js (123502B)
 
 ===== BEGIN js/06c-views-finance.js (25768B, sha256:836ac4eb2a69) =====
 // ==================== TOP-LEVEL FINANCE VIEW (BUDGET SVG GRAPH, INVESTMENTS & RESEARCH/RECOMMENDATIONS) ====================
@@ -1444,7 +1444,7 @@ document.addEventListener('change', e => {
 });
 ===== END js/07-home-hub.js =====
 
-===== BEGIN js/08a-events.js (123278B, sha256:d8e092496854) =====
+===== BEGIN js/08a-events.js (123502B, sha256:1bfeb1ec8509) =====
 // ==================== GLOBAL EVENT DELEGATION (ACTION MAP) ====================
 $('menuToggle').addEventListener('click',()=>{drawerOpen=!drawerOpen;renderDrawer()});
 $('drawerBg').addEventListener('click',()=>{drawerOpen=false;renderDrawer()});
@@ -2573,7 +2573,12 @@ const ACTIONS={
   evoapprove:t=>{
     const id=t.dataset.id,idx=(S.brain.proposals||[]).findIndex(x=>x.id==id);
     if(idx>=0){
-      const p=S.brain.proposals.splice(idx,1)[0];
+      const p=S.brain.proposals[idx];
+      if(p.source==='neural-suggestion'&&window.SFNeuralNet&&SFNeuralNet.acceptSuggestion){
+        SFNeuralNet.acceptSuggestion(p.id);
+        toast('Suggestion applied');render();return;
+      }
+      S.brain.proposals.splice(idx,1);
       if(p.kind=='policy'&&p.patch){Object.assign(S.brain.policy,p.patch);eyeSpeed=S.brain.policy.eyeSpeed||eyeSpeed}
       else S.brain.appliedEvo.push({id:p.id,title:p.title||'UI Tweak',kind:p.kind||'css',code:p.code||'',appliedAt:today()});
       applyApprovedEvos();save();toast('Proposal applied');render();

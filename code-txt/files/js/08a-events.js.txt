@@ -1126,7 +1126,12 @@ const ACTIONS={
   evoapprove:t=>{
     const id=t.dataset.id,idx=(S.brain.proposals||[]).findIndex(x=>x.id==id);
     if(idx>=0){
-      const p=S.brain.proposals.splice(idx,1)[0];
+      const p=S.brain.proposals[idx];
+      if(p.source==='neural-suggestion'&&window.SFNeuralNet&&SFNeuralNet.acceptSuggestion){
+        SFNeuralNet.acceptSuggestion(p.id);
+        toast('Suggestion applied');render();return;
+      }
+      S.brain.proposals.splice(idx,1);
       if(p.kind=='policy'&&p.patch){Object.assign(S.brain.policy,p.patch);eyeSpeed=S.brain.policy.eyeSpeed||eyeSpeed}
       else S.brain.appliedEvo.push({id:p.id,title:p.title||'UI Tweak',kind:p.kind||'css',code:p.code||'',appliedAt:today()});
       applyApprovedEvos();save();toast('Proposal applied');render();

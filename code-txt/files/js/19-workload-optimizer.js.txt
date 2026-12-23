@@ -22,7 +22,6 @@ window.SFWorkload = (() => {
           const { net, x, gmGates, gmTarget, targetIdx, lr, l2, coupling, gradScale } = msg;
           const I = x.length, H1 = net.b1.length, H2 = net.b2.length, G = net.b3.length, O = net.b4.length;
           const clamp = v => Math.max(-1, Math.min(1, Number.isFinite(v) ? v : 0));
-          const round4 = v => Math.round((Number.isFinite(v) ? v : 0) * 10000) / 10000;
           const sig = v => 1 / (1 + Math.exp(-Math.max(-20, Math.min(20, v))));
           const lrelu = v => (v >= 0 ? v : 0.1 * v);
           const h1 = new Array(H1);
@@ -39,8 +38,8 @@ window.SFWorkload = (() => {
           for (let k = 0; k < O; k++) probs[k] /= (sumE || 1);
           const dLog = probs.map((p, k) => clamp((p - (k === targetIdx ? 1 : 0)) * (gradScale || 1)));
           const dL4In = new Array(l4in.length).fill(0);
-          const W4 = net.W4.map((row, k) => row.map((w, i) => { dL4In[i] += w * dLog[k]; return round4(w - lr * (dLog[k] * l4in[i] + l2 * w)); }));
-          const b4 = net.b4.map((b, k) => round4(b - lr * dLog[k]));
+          const W4 = net.W4.map((row, k) => row.map((w, i) => { dL4In[i] += w * dLog[k]; return w - lr * (dLog[k] * l4in[i] + l2 * w); }));
+          const b4 = net.b4.map((b, k) => b - lr * dLog[k]);
           let genLoss = 0;
           const dGm = new Array(G);
           for (let m = 0; m < G; m++) {
@@ -52,19 +51,18 @@ window.SFWorkload = (() => {
           }
           genLoss /= G;
           const dH2 = new Array(H2); for (let j = 0; j < H2; j++) dH2[j] = dL4In[G + j];
-          const W3 = net.W3.map((row, m) => row.map((w, j) => { dH2[j] += w * dGm[m]; return round4(w - lr * (dGm[m] * h2[j] + l2 * w)); }));
-          const b3 = net.b3.map((b, m) => round4(b - lr * dGm[m]));
+          const W3 = net.W3.map((row, m) => row.map((w, j) => { dH2[j] += w * dGm[m]; return w - lr * (dGm[m] * h2[j] + l2 * w); }));
+          const b3 = net.b3.map((b, m) => b - lr * dGm[m]);
           const dH1 = new Array(H1).fill(0);
-          const W2 = net.W2.map((row, j) => { const dz = clamp(dH2[j] * (z2[j] >= 0 ? 1 : 0.1)); return row.map((w, i) => { dH1[i] += w * dz; return round4(w - lr * (dz * h1[i] + l2 * w)); }); });
-          const b2 = net.b2.map((b, j) => round4(b - lr * clamp(dH2[j] * (z2[j] >= 0 ? 1 : 0.1))));
-          const W1 = net.W1.map((row, j) => { const dz = clamp(dH1[j] * (1 - h1[j] * h1[j])); return row.map((w, i) => round4(w - lr * (dz * x[i] + l2 * w))); });
-          const b1 = net.b1.map((b, j) => round4(b - lr * clamp(dH1[j] * (1 - h1[j] * h1[j]))));
+          const W2 = net.W2.map((row, j) => { const dz = clamp(dH2[j] * (z2[j] >= 0 ? 1 : 0.1)); return row.map((w, i) => { dH1[i] += w * dz; return w - lr * (dz * h1[i] + l2 * w); }); });
+          const b2 = net.b2.map((b, j) => b - lr * clamp(dH2[j] * (z2[j] >= 0 ? 1 : 0.1)));
+          const W1 = net.W1.map((row, j) => { const dz = clamp(dH1[j] * (1 - h1[j] * h1[j])); return row.map((w, i) => w - lr * (dz * x[i] + l2 * w)); });
+          const b1 = net.b1.map((b, j) => b - lr * clamp(dH1[j] * (1 - h1[j] * h1[j])));
           const loss = -Math.log(Math.max(1e-6, probs[targetIdx] || 1e-6));
           result = { W1, b1, W2, b2, W3, b3, W4, b4, loss, genLoss, probs, gmGated };
         } else if (msg.kind === 'neuralConsolidate') {
           const { baseModelVer, net, anchor, fisher, moments, batch, valSlice, hyper, gmGates } = msg;
           const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Number.isFinite(v) ? v : 0));
-          const round4 = v => Math.round((Number.isFinite(v) ? v : 0) * 10000) / 10000;
           const sig = v => 1 / (1 + Math.exp(-clamp(v, -20, 20)));
           const lrelu = v => (v >= 0 ? v : 0.1 * v);
           const cloneMat = m => m.map(r => r.slice());
@@ -118,19 +116,20 @@ window.SFWorkload = (() => {
           const lr = clamp((Number(hyper.lr) || 0.028) * (0.35 + 0.65 * warmup) / Math.sqrt(1 + 0.018 * (baseModelVer || 0)) * dDamp, 0.001, 0.12);
           const b1 = clamp(Number(hyper.momentum) || 0.9, 0, 0.95), b2 = clamp(Number(hyper.beta2) || 0.99, 0.5, 0.999), l2 = Math.max(0, Number(hyper.l2) || 0.0004);
           const bc1 = 1 - Math.pow(b1, mo.t), bc2 = 1 - Math.pow(b2, mo.t);
-          const adam = (wa, ga, ma, va, fa) => { for (let i = 0; i < wa.length; i++) { const g = ga[i] * clip; ma[i] = b1 * ma[i] + (1 - b1) * g; va[i] = b2 * va[i] + (1 - b2) * g * g; wa[i] = round4(clamp(wa[i] - lr * ((ma[i] / (bc1 || 1)) / (Math.sqrt(va[i] / (bc2 || 1)) + 1e-6) + l2 * wa[i]), -4, 4)); fa[i] = round4(clamp(fa[i] * 0.92 + g * g * 0.08, 0, 5)); } };
+          const adam = (wa, ga, ma, va, fa) => { for (let i = 0; i < wa.length; i++) { const g = ga[i] * clip; ma[i] = b1 * ma[i] + (1 - b1) * g; va[i] = b2 * va[i] + (1 - b2) * g * g; wa[i] = clamp(wa[i] - lr * ((ma[i] / (bc1 || 1)) / (Math.sqrt(va[i] / (bc2 || 1)) + 1e-6) + l2 * wa[i]), -4, 4); fa[i] = clamp(fa[i] * 0.92 + g * g * 0.08, 0, 5); } };
           w.W1.forEach((r, j) => adam(r, gW1[j], mo.m.W1[j], mo.v.W1[j], f.W1[j])); w.W2.forEach((r, j) => adam(r, gW2[j], mo.m.W2[j], mo.v.W2[j], f.W2[j])); w.W3.forEach((r, j) => adam(r, gW3[j], mo.m.W3[j], mo.v.W3[j], f.W3[j])); w.W4.forEach((r, j) => adam(r, gW4[j], mo.m.W4[j], mo.v.W4[j], f.W4[j]));
           adam(w.wRecall, gwR, mo.m.wRecall, mo.v.wRecall, f.wRecall); adam(w.wLatency, gwL, mo.m.wLatency, mo.v.wLatency, f.wLatency);
-          for (let j = 0; j < H1; j++) w.b1[j] = round4(clamp(w.b1[j] - lr * gb1[j] * invN * clip, -3, 3));
-          for (let j = 0; j < H2; j++) w.b2[j] = round4(clamp(w.b2[j] - lr * gb2[j] * invN * clip, -3, 3));
-          for (let m = 0; m < G; m++) w.b3[m] = round4(clamp(w.b3[m] - lr * gb3[m] * invN * clip, -3, 3));
-          for (let k = 0; k < O; k++) w.b4[k] = round4(clamp(w.b4[k] - lr * gb4[k] * invN * clip, -3, 3));
-          w.bRecall = round4(clamp(w.bRecall - lr * gbR * invN * clip, -3, 3)); w.bLatency = round4(clamp(w.bLatency - lr * gbL * invN * clip, -3, 3));
+          for (let j = 0; j < H1; j++) w.b1[j] = clamp(w.b1[j] - lr * gb1[j] * invN * clip, -3, 3);
+          for (let j = 0; j < H2; j++) w.b2[j] = clamp(w.b2[j] - lr * gb2[j] * invN * clip, -3, 3);
+          for (let m = 0; m < G; m++) w.b3[m] = clamp(w.b3[m] - lr * gb3[m] * invN * clip, -3, 3);
+          for (let k = 0; k < O; k++) w.b4[k] = clamp(w.b4[k] - lr * gb4[k] * invN * clip, -3, 3);
+          w.bRecall = clamp(w.bRecall - lr * gbR * invN * clip, -3, 3); w.bLatency = clamp(w.bLatency - lr * gbL * invN * clip, -3, 3);
           const fin = w.W1.flat().every(Number.isFinite) && w.W2.flat().every(Number.isFinite) && w.W3.flat().every(Number.isFinite) && w.W4.flat().every(Number.isFinite);
           const candBL = evalS(w, batch), oldAL = evalS(w, valSlice);
-          const forgettingGap = round4(Math.max(0, oldAL - oldBL)), lossDelta = round4(candBL - prevBL);
+          const forgettingGap = valSlice && valSlice.length ? Math.max(0, oldAL - oldBL) : 0;
+          const lossDelta = candBL - prevBL;
           const promoted = fin && forgettingGap <= (Number(hyper.maxForgettingGap) || 0.08);
-          result = { ok: true, promoted, baseModelVer, nextModelVer: baseModelVer + (promoted ? 1 : 0), weights: w, fisher: f, moments: mo, telemetry: { lossAfter: round4(candBL), lossDelta, forgettingGap, gradNorm: round4(gradNorm), recallLoss: rN ? round4(rLS / rN) : null, latencyLoss: lN ? round4(lLS / lN) : null }, updatedAt: Date.now() };
+          result = { ok: true, promoted, baseModelVer, nextModelVer: baseModelVer + (promoted ? 1 : 0), weights: w, fisher: f, moments: mo, telemetry: { lossAfter: candBL, lossDelta, forgettingGap, gradNorm, valLossAfter: valSlice && valSlice.length ? oldAL : null, recallLoss: rN ? rLS / rN : null, latencyLoss: lN ? lLS / lN : null }, updatedAt: Date.now() };
         } else if (msg.kind === 'indexCards') {
           const cards = Array.isArray(msg.cards) ? msg.cards : [];
           const now = Number(msg.now) || Date.now();

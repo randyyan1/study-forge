@@ -219,7 +219,7 @@ test('SFWorkload detects desktop vs mobile CPU tiers and memoizes hot calls', ()
   assert.equal(runs, 2);
 });
 
-test('SFNeuralNet v3 anti-forgetting replay, EWC, multi-head outputs, shadow rollback & bounded self-upgrade', () => {
+test('SFNeuralNet v3 anti-forgetting replay, unrounded Float64, held-out validation, baseline fallback, causal _prevX, demo isolation & user-accepted suggestions', () => {
   const nnSrc = fs.readFileSync(path.join(root, 'js/20-personal-neural-net.js'), 'utf8');
   const state = {
     cards: [], lib: [], books: [], words: [],
@@ -227,7 +227,7 @@ test('SFNeuralNet v3 anti-forgetting replay, EWC, multi-head outputs, shadow rol
     mind: { journal: [], focus: {}, readScores: [], echoes: [] },
     plan: { goals: [], courses: [] },
     finance: { monthlyBudget: 1500, spent: 400 },
-    brain: { policy: { spacingMod: 1.0, defaultFocusMin: 25, dailyProblemGoal: 3, eyeSpeed: 1.0 }, cardGenMatrix: { angleWeights: { if_cond: 1.2, if_not: 1.1, before_if: 0.9, after_if: 1.0, visual_cloze: 1.3, connection: 0.95 }, clozeRatio: 0.25 } }
+    brain: { policy: { spacingMod: 1.0, defaultFocusMin: 25, dailyProblemGoal: 3, eyeSpeed: 1.0 }, proposals: [], appliedEvo: [], cardGenMatrix: { angleWeights: { if_cond: 1.2, if_not: 1.1, before_if: 0.9, after_if: 1.0, visual_cloze: 1.3, connection: 0.95 }, clozeRatio: 0.25 } }
   };
   const ctx = vm.createContext({
     window: { _sfSimActive: false },
@@ -245,25 +245,44 @@ test('SFNeuralNet v3 anti-forgetting replay, EWC, multi-head outputs, shadow rol
   assert.equal(Object.keys(before.genBottleneck).length, 6);
   assert.ok(before.expectedRecall > 0 && before.expectedRecall < 1);
   assert.ok(before.expectedLatencySec >= 1 && before.expectedLatencySec <= 45);
+  assert.equal(before.activeSource.activity, 'hourly-baseline');
+  assert.equal(before.activeSource.recall, 'avg-baseline');
   const sumBefore = before.probs.reduce((a, b) => a + b, 0);
   assert.ok(Math.abs(sumBefore - 1) < 1e-4, `Softmax sum drift: ${sumBefore}`);
 
-  // Synthetic guard skips when _sfSimActive is true unless allowSynthetic is passed
-  ctx.window._sfSimActive = true;
-  assert.equal(nn.trainStep('problems', 1.0, enc, { hour: 10 }, { allowSynthetic: false }), null);
-  ctx.window._sfSimActive = false;
+  // Synthetic/demo trainEpoch MUST run strictly inside isolated sandbox without touching real model
+  const realVerInit = nn.ensureNet().modelVer;
+  const realStepsInit = nn.ensureNet().steps;
+  const demoRes = nn.trainEpoch(18);
+  assert.equal(demoRes.demo, true);
+  assert.equal(demoRes.isolated, true);
+  assert.equal(nn.ensureNet().modelVer, realVerInit);
+  assert.equal(nn.ensureNet().steps, realStepsInit);
+  assert.equal(nn.exportHeavyState().validationSet.length, 0);
 
-  // Train across multiple strata and confirm replay buffer populates & weights stay finite
-  for (let i = 0; i < 16; i++) {
+  // Train real model across multiple strata and confirm replay & validation sets are strictly disjoint and weights keep full Float64 precision
+  for (let i = 0; i < 32; i++) {
     const sec = i % 2 === 0 ? 'problems' : 'study';
     nn.trainStep(sec, 1.0, enc, { hour: 10, course: sec === 'study' ? 'Physio' : 'Math', recallY: i % 3 === 0 ? 0.55 : 0.9, sec: 5 + (i % 8), angle: 'if_not' });
   }
   const net = nn.ensureNet();
   const heavy = nn.exportHeavyState();
   assert.ok(heavy.replayBuffer.length >= 12);
+  assert.ok(heavy.validationSet.length >= 4);
+  const valIds = new Set(heavy.validationSet.map(x => x.id));
+  assert.ok(heavy.replayBuffer.every(x => !valIds.has(x.id)), 'Validation samples must never leak into replayBuffer');
   assert.ok(net.modelVer >= 1);
   assert.ok(net.W1.flat().every(Number.isFinite) && net.W4.flat().every(Number.isFinite));
   assert.ok(net.wRecall.every(Number.isFinite) && net.wLatency.every(Number.isFinite));
+  // Unrounded Float64 check: at least one weight should have more than 4 decimal places
+  const hasFullPrecision = net.W1.flat().some(w => Math.abs(w - Math.round(w * 1e4) / 1e4) > 1e-8);
+  assert.equal(hasFullPrecision, true, 'Training weights must retain unrounded Float64 precision');
+
+  // Causal _prevX check: first observe() primes _prevX without recording; second pairs earlier state
+  const realCountBeforeObs = net.realSampleCount;
+  nn.observe('card:reviewed', { q: 4, sec: 6, course: 'Physio', hour: 11 });
+  assert.equal(nn.getPrevX().length, 32);
+  assert.ok(net.realSampleCount === realCountBeforeObs || net.realSampleCount === realCountBeforeObs + 1);
 
   // Shadow rollback gate rejects impossible forgetting gap / NaN candidate without clobbering modelVer
   const prevVer = net.modelVer;
@@ -277,12 +296,15 @@ test('SFNeuralNet v3 anti-forgetting replay, EWC, multi-head outputs, shadow rol
   assert.equal(net.modelVer, prevVer);
   assert.equal(net.telemetry.rollbacks, prevRollbacks + 1);
 
-  // Bounded self-upgrade stays within hard WIRING_LIMITS and rolls back cleanly
+  // Suggestion-only self-upgrade: does NOT mutate settings until acceptSuggestion(id) is called
   const origSpace = state.brain.policy.spacingMod;
   const up = nn.runBoundedSelfUpgrade();
   assert.equal(up.ok, true);
-  assert.ok(state.brain.policy.spacingMod >= 0.78 && state.brain.policy.spacingMod <= 1.32);
-  if (up.changes.length) {
+  assert.equal(state.brain.policy.spacingMod, origSpace, 'Settings must not mutate silently without user approval');
+  const sug = state.brain.proposals.find(p => p.source === 'neural-suggestion');
+  if (sug) {
+    assert.equal(nn.acceptSuggestion(sug.id), true);
+    assert.ok(state.brain.policy.spacingMod >= 0.78 && state.brain.policy.spacingMod <= 1.32);
     assert.equal(nn.rollbackUpgrade(), true);
     assert.equal(state.brain.policy.spacingMod, origSpace);
   }
