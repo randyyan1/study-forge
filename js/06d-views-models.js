@@ -41,17 +41,17 @@ function renderModelsView(v){
       </label>`:''}
       ${activePath?`<div class="path-card">
         <div class="pillbar"><b>${esc(activePath.name)}</b></div>
-        <div class="m" style="margin-top:4px"><b>Organs:</b> ${esc(activePath.organs.join(', '))}</div>
+        <div class="m" style="margin-top:4px"><b>Shown on the atlas:</b> ${esc(activePath.organs.join(', '))}</div>
         <div style="font-size:14px;margin-top:6px"><b>Mechanism:</b> ${esc(activePath.mech)}</div>
         <div style="font-size:14px;margin-top:4px"><b>Key Signs:</b> ${esc(activePath.signs)}</div>
         <div style="font-size:14px;margin-top:4px"><b>Nursing Priority:</b> ${esc(activePath.nursing)}</div>
-      </div>`:'<div class="m">Select a system and pathology to highlight affected organs in 3D.</div>'}
+      </div>`:'<div class="m">Full screen applies the selected pathophysiology to the atlas: involved structures glow and the rest of the model fades.</div>'}
     </div>
     <div class="c">
       <div class="pillbar"><h3>Anatomical Layers</h3><span class="m">Speed ${anatSpeed.toFixed(1)}×</span></div>
       <input type="range" id="v3Spd" min="0.2" max="3" step="0.2" value="${anatSpeed}">
       <div class="sf-actions-tight" style="margin-top:6px">
-        ${[['skeletal','Skeletal'],['cardio','Cardiovascular'],['resp','Respiratory'],['endo','Endocrine'],['nervous','Nervous'],['visceral','Visceral']].map(([k,l])=>`<label class="badge" style="cursor:pointer"><input type="checkbox" data-layer="${k}"${anatLayerVis[k]!==false?' checked':''}> ${l}</label>`).join('')}
+        ${[['skeletal','Skeletal'],['musculo','Musculoskeletal'],['cardio','Cardiovascular'],['resp','Respiratory'],['nervous','Nervous'],['digestive','Digestive'],['urogenital','Urogenital'],['endo','Endocrine'],['lymphatic','Lymphatic'],['sensory','Sense Organs']].map(([k,l])=>`<label class="badge" style="cursor:pointer"><input type="checkbox" data-layer="${k}"${anatLayerVis[k]!==false?' checked':''}> ${l}</label>`).join('')}
       </div>
       <h3 style="margin-top:12px">Clipping Planes</h3>
       <label class="m">Sagittal (X)<input type="range" data-clip="0" min="-0.8" max="2" step="0.05" value="2"></label>
@@ -116,7 +116,7 @@ function renderModelsView(v){
 
   const extraModels=(window.SFModules&&Array.isArray(SFModules.models))?SFModules.models:[];
   const stagePanel=`<div class="pillbar">
-    <h2>${esc(tr('anat'))} · ${isBody?'Anatomy':isChem?'Chemistry':isPhys?'Physics':isEng?'Engineering':esc(custMeta?custMeta.name:'Custom .glb')}</h2>
+    <h2>${esc(tr('anat'))} · ${isBody?'Anatomy Atlas':isChem?'Chemistry':isPhys?'Physics':isEng?'Engineering':esc(custMeta?custMeta.name:'Custom .glb')}</h2>
     <div class="sf-actions-tight">
       ${isBody?`<span id="nihStatusBadge" class="m" style="font-size:11.5px">NIH 3D HRA loading…</span>`:''}
       <button class="b sm" data-a="v3play">${anatPlaying?'⏸':'▶'}</button>

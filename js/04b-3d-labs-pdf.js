@@ -56,6 +56,7 @@ function loadNihOrgans(){
             if(m.roughness!==undefined)m.roughness=0.38;
             if(m.metalness!==undefined)m.metalness=0.04;
             if(m.emissive)n.userData.baseEmissive=m.emissive.getHex();
+            n.userData.baseOpacity=m.opacity;
           });
         }
         n.userData.anatName=spec.name;
@@ -84,7 +85,7 @@ function buildHumanBody(){
     transparent:!!o.tr,opacity:o.op??1,clippingPlanes:t3.clips,side:o.ds?THREE.DoubleSide:THREE.FrontSide
   });
   t3.root=new THREE.Group(); t3.click=[]; t3.bodyMeshes=[]; t3.nihHeart=null;
-  t3.layers={skeletal:new THREE.Group(),cardio:new THREE.Group(),resp:new THREE.Group(),endo:new THREE.Group(),nervous:new THREE.Group(),visceral:new THREE.Group()};
+  t3.layers={skeletal:new THREE.Group(),musculo:new THREE.Group(),cardio:new THREE.Group(),resp:new THREE.Group(),endo:new THREE.Group(),nervous:new THREE.Group(),visceral:new THREE.Group(),digestive:new THREE.Group(),urogenital:new THREE.Group(),lymphatic:new THREE.Group(),sensory:new THREE.Group()};
   Object.entries(t3.layers).forEach(([k,g])=>{g.visible=(anatLayerVis[k]!==false);t3.root.add(g)});
 
   // Smooth organic translucent human torso contour via LatheGeometry (no boxy cylinders)
@@ -103,7 +104,7 @@ function buildHumanBody(){
     const m=new THREE.Mesh(geo,mat);
     if(pos)m.position.set(...pos);if(rot)m.rotation.set(...rot);if(sc)m.scale.set(...sc);
     if(tag)m.name=tag;
-    m.userData.anatName=name;m.userData.baseEmissive=mat.emissive?mat.emissive.getHex():0;
+    m.userData.anatName=name;m.userData.baseEmissive=mat.emissive?mat.emissive.getHex():0;m.userData.baseOpacity=mat.opacity;
     g.add(m);t3.click.push(m);t3.bodyMeshes.push(m);return m;
   };
 
@@ -188,11 +189,20 @@ function buildHumanBody(){
   // Visceral (smooth liver, curved stomach, stand-in kidneys replaced by NIH GLBs)
   const livGeo=new THREE.SphereGeometry(0.135,28,24);
   livGeo.scale(1.28,0.65,0.76);
-  addP(t3.layers.visceral,livGeo,mkMat(0x7c3824,{r:0.36}),'Liver',[-0.10,0.43,0.07],[0,0,0.20]);
+  addP(t3.layers.digestive,livGeo,mkMat(0x7c3824,{r:0.36}),'Liver',[-0.10,0.43,0.07],[0,0,0.20]);
   const stomCurve=new THREE.CatmullRomCurve3([new THREE.Vector3(0.04,0.52,0.06),new THREE.Vector3(0.13,0.44,0.08),new THREE.Vector3(0.11,0.33,0.07),new THREE.Vector3(0.01,0.31,0.06)]);
-  addP(t3.layers.visceral,new THREE.TubeGeometry(stomCurve,20,0.048,14,false),mkMat(0xc46b57,{r:0.38}),'Stomach');
-  addP(t3.layers.visceral,new THREE.SphereGeometry(0.05,16,16),mkMat(0x8a2c2c,{r:0.35}),'Kidneys',[0.13,0.22,-0.04],null,[0.74,1.25,0.62],'standin_kidney-l');
-  addP(t3.layers.visceral,new THREE.SphereGeometry(0.05,16,16),mkMat(0x8a2c2c,{r:0.35}),'Kidneys',[-0.13,0.20,-0.04],null,[0.74,1.25,0.62],'standin_kidney-r');
+  addP(t3.layers.digestive,new THREE.TubeGeometry(stomCurve,20,0.048,14,false),mkMat(0xc46b57,{r:0.38}),'Stomach');
+  const gutCurve=new THREE.CatmullRomCurve3([new THREE.Vector3(-0.08,0.22,0.06),new THREE.Vector3(0.08,0.16,0.08),new THREE.Vector3(-0.06,0.08,0.05),new THREE.Vector3(0.04,0.02,0.04)]);
+  addP(t3.layers.digestive,new THREE.TubeGeometry(gutCurve,22,0.028,10,false),mkMat(0xc9846a,{r:0.4}),'Intestine');
+  addP(t3.layers.urogenital,new THREE.SphereGeometry(0.05,16,16),mkMat(0x8a2c2c,{r:0.35}),'Kidneys',[0.13,0.22,-0.04],null,[0.74,1.25,0.62],'standin_kidney-l');
+  addP(t3.layers.urogenital,new THREE.SphereGeometry(0.05,16,16),mkMat(0x8a2c2c,{r:0.35}),'Kidneys',[-0.13,0.20,-0.04],null,[0.74,1.25,0.62],'standin_kidney-r');
+  addP(t3.layers.urogenital,new THREE.SphereGeometry(0.055,16,14),mkMat(0xd4a017,{r:0.4,tr:true,op:0.75}),'Bladder',[0,0.02,0.05],null,[1,0.8,0.9]);
+  addP(t3.layers.lymphatic,new THREE.SphereGeometry(0.045,14,12),mkMat(0x7c3aed,{r:0.4}),'Spleen',[0.22,0.40,-0.02],null,null,'standin_spleen');
+  [[-0.16,0.92,0.04],[0.16,0.92,0.04],[-0.12,0.18,0.05],[0.12,0.18,0.05]].forEach(pos=>addP(t3.layers.lymphatic,new THREE.SphereGeometry(0.018,10,10),mkMat(0x8b5cf6,{r:0.35}),'Lymph Nodes',pos));
+  [-0.33,0.33].forEach(x=>addP(t3.layers.musculo,new THREE.SphereGeometry(0.055,14,12),mkMat(0xb4534a,{r:0.45}),'Deltoid',[x,0.98,0.02],null,[1.1,0.8,0.9]));
+  [-0.17,0.17].forEach(x=>addP(t3.layers.musculo,new THREE.CapsuleGeometry(0.045,0.28,6,10),mkMat(0x9f3d3d,{r:0.46}),'Quadriceps',[x,-0.42,0.04]));
+  [-0.055,0.055].forEach(x=>addP(t3.layers.sensory,new THREE.SphereGeometry(0.028,14,12),mkMat(0xf8fafc,{r:0.2}),'Eye',[x,1.48,0.12]));
+  [-0.16,0.16].forEach(x=>addP(t3.layers.sensory,new THREE.SphereGeometry(0.03,12,10),mkMat(0xe7c6a5,{r:0.4}),'Ear',[x,1.46,0],null,[0.45,1,0.7]));
 
   // Nervous (bilobed sculpted cerebral hemispheres with cortical folds)
   [-0.062,0.062].forEach(hx=>{
@@ -558,12 +568,20 @@ function mount3Dnow(box){
       const pulse=0.35+0.45*Math.abs(Math.sin(t3.t*2.6));
       t3.bodyMeshes.forEach(m=>{
         if(m===t3.sel)return;
-        if(hiOrgans.includes(m.userData.anatName)){
+        const hit=hiOrgans.includes(m.userData.anatName);
+        if(hit){
           m.material.emissive.setHex(0xf59e0b);
           m.material.emissiveIntensity=pulse;
+          if(m.material.transparent)m.material.opacity=Math.max(m.material.opacity||1,0.92);
         }else{
           m.material.emissive.setHex(m.userData.baseEmissive||0);
           m.material.emissiveIntensity=1;
+          if(anatFs&&pObj&&m.material){
+            m.material.transparent=true;
+            m.material.opacity=0.18;
+          }else if(m.material&&m.userData.baseOpacity!=null){
+            m.material.opacity=m.userData.baseOpacity;
+          }
         }
       });
 

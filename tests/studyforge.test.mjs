@@ -513,6 +513,17 @@ test('resume signals rank Montfort and The Ottawa Hospital for a bilingual Ottaw
   assert.ok(fits[0].score >= fits[fits.length - 1].score);
 });
 
+test('atlas pathophysiology covers every body system', () => {
+  const src = fs.readFileSync(path.join(root, 'js/04a-anatomy-data.js'), 'utf8');
+  const ctx = vm.createContext({});
+  vm.runInContext(src + '\nthis.PATH_SYSTEMS = PATH_SYSTEMS; this.PATHOLOGIES = PATHOLOGIES;', ctx);
+  assert.ok(ctx.PATH_SYSTEMS.length >= 10);
+  ctx.PATH_SYSTEMS.forEach(sys => {
+    assert.ok(ctx.PATHOLOGIES.some(p => p.sys === sys.id), 'missing pathology for ' + sys.id);
+  });
+  assert.ok(ctx.PATHOLOGIES.length >= 30);
+});
+
 test('program transcript parser preserves transcript GPA and excludes ungraded or pass courses', () => {
   const ctx = makeBrowserCtx();
   vm.runInContext(fs.readFileSync(path.join(root, 'js/24-program-reference.js'), 'utf8'), ctx);
