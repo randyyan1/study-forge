@@ -668,23 +668,10 @@ window.SFNoteEngine = (() => {
   }
 
   async function draftCards(text, maxCards) {
-    if (!(typeof hasAI === 'function' && hasAI())) {
-      return { cards: literalPairs(text).slice(0, maxCards), usedAI: false, truncated: false };
-    }
-    const rules = String(S.cardRules || '').trim().slice(0, 1200);
-    const all = chunkText(text, 4000);
-    const chunks = all.slice(0, 8);
-    const perChunk = Math.max(3, Math.ceil(maxCards / Math.max(1, chunks.length)));
-    const cards = [];
-    for (const chunk of chunks) {
-      const prompt = `Write up to ${perChunk} flashcards from the NOTES below. Use only facts stated in the notes. Write in the language of the notes. Fewer good cards are better than filler.\n`
-        + `GUIDELINES (follow these exactly; they override your defaults):\n${rules || 'One fact per card. Clear, specific questions that make sense on their own. Short answers.'}\n`
-        + `Return ONLY a JSON array: [{"front":"","back":""}]\nNOTES:\n${chunk}`;
-      const r = await askGemini(prompt, { json: true, bg: false, maxOut: 2000 });
-      if (!Array.isArray(r.data)) throw new Error('The AI reply was not a card list. Try again.');
-      r.data.forEach(c => { if (c && c.front && c.back) cards.push({ front: String(c.front).trim(), back: String(c.back).trim() }); });
-    }
-    return { cards: cards.slice(0, maxCards), usedAI: true, truncated: all.length > chunks.length };
+    const made = generateFromText(String(text || ''), { maxCards });
+    let cards = (made && Array.isArray(made.cards) ? made.cards : []).map(c => ({ front: String(c.front || '').trim(), back: String(c.back || '').trim(), angle: c.angle || 'note' })).filter(c => c.front && c.back);
+    if (!cards.length) cards = literalPairs(text).slice(0, maxCards);
+    return { cards: cards.slice(0, maxCards), usedAI: false, truncated: false };
   }
 
   async function generateCardsFromNote(opts = {}) {
