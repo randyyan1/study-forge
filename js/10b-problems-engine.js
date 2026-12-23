@@ -711,14 +711,15 @@ ${tk === 'code'
 
     if (!probSessionActive) {
       const topicLbl = P.activeUnit === 'all' ? 'All Topics' : P.activeUnit;
-      const preview = curProb && curProb.track === tk && (P.activeUnit === 'all' || curProb.unit === P.activeUnit) ? curProb : null;
+      if (!curProb) pickNextProblem(false);
+      const preview = curProb;
       v.innerHTML = `<div class="prob-shell">
         ${sidebar}
         <div class="c sq-card" style="padding:22px 24px;min-width:0">
           <div class="m" style="margin-bottom:6px">Subject preview · ${todaySolved()}/${dailyGoal()} solved today</div>
           <h2 style="margin:0 0 12px">${esc(meta.label)} · ${esc(topicLbl)}</h2>
-          ${preview ? `<div class="sq-tile" style="margin-bottom:14px">
-            <div class="m" style="margin-bottom:6px">Sample problem · Level ${esc(preview.lvl || 2)}</div>
+          ${preview ? `<div class="sq-tile rv-card" style="margin-bottom:14px">
+            <div class="m" style="margin-bottom:6px">Card preview · Level ${esc(preview.lvl || 2)} · ${esc(preview.unit || topicLbl)}</div>
             <div class="q" style="font-size:18px;line-height:1.5">${esc(preview.prompt)}</div>
             ${preview.type === 'mcq' ? `<div style="display:grid;gap:6px;margin-top:10px">${(preview.options || []).map((opt,i)=>`<div class="prob-preview-option">${String.fromCharCode(65+i)}. ${esc(opt)}</div>`).join('')}</div>` : ''}
             ${showSol && preview.sol ? `<div class="sq-tile sf-study-reveal" style="margin-top:10px"><b>Answer preview</b><div class="sf-pre" style="margin-top:5px">${esc(preview.sol)}</div></div>` : ''}
@@ -792,7 +793,7 @@ ${tk === 'code'
       <div class="study-review-fs-top">
         <div class="sf-actions-tight">
           <b>${esc(meta.label)} · ${esc(prob.unit)}</b>
-          <span class="m" title="Daily problem goal progress">${todaySolved()}/${dailyGoal()} today${P.activeUnit==='all'?'':' · '+esc(P.activeUnit)}</span>
+          <span class="m" title="This session counts down as you move to the next problem">${Math.max(0,(P.sessionBudget||dailyGoal())-(P.sessionSeen||0))} left · ${todaySolved()}/${dailyGoal()} solved</span>
         </div>
         <div class="sf-actions-tight">
           <button class="b sm" style="margin:0" data-prob="next">Next Problem →</button>
@@ -906,6 +907,8 @@ ${tk === 'code'
       pickNextProblem(true);
       render();
     } else if (act === 'next') {
+      P.sessionSeen = (+P.sessionSeen || 0) + 1;
+      if (!P.sessionBudget) P.sessionBudget = dailyGoal();
       pickNextProblem(true);
       render();
     } else if (act === 'mcq') {
@@ -952,6 +955,8 @@ ${tk === 'code'
       const title = `${m.label} · ${topicLbl}`;
       openGoalGate('Problems', title, (goal, min) => {
         probSessionActive = true;
+        P.sessionSeen = 0;
+        P.sessionBudget = Math.max(3, +goal || dailyGoal());
         activeSession = { kind: 'Problems', title, goal, targetMin: min, t0: Date.now() };
         pickNextProblem(false);
         render();
@@ -969,6 +974,8 @@ ${tk === 'code'
       const title = `${m.label} · ${topicLbl}`;
       openGoalGate('Problems', title, (goal, min) => {
         probSessionActive = true;
+        P.sessionSeen = 0;
+        P.sessionBudget = Math.max(3, +goal || dailyGoal());
         activeSession = { kind: 'Problems', title, goal, targetMin: min, t0: Date.now() };
         render();
       });
