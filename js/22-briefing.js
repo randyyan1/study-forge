@@ -13,17 +13,24 @@
   const link=(u,label)=>`<a class="b sm" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`;
   const ranked=()=>data().jobs.slice().sort((a,b)=>score(b)-score(a));
 
+  window.briefingHomeHTML=()=>{
+    const b=data(),open=ranked().filter(j=>!j.applied),mine=Object.keys(SITES).filter(k=>safe(b.links[k]));
+    return `<section class="c sq-card home-briefing">
+      <div class="pillbar"><h2>Briefing</h2><span class="badge info">Today</span></div>
+      <div class="home-briefing-block"><b>Study</b><div class="sf-actions-tight" style="margin-top:6px">
+        <button class="b sm pri" data-a="navgo" data-g="study" data-s="review">Review flashcards</button>
+        <button class="b sm" data-a="navgo" data-g="plan" data-s="grades">GPA</button>
+      </div></div>
+      <div class="home-briefing-block"><b>Jobs</b><div class="m">${open.length?`${open.length} saved to review · Top: ${esc(open[0].title)} (${score(open[0])}/100)`:'No saved jobs waiting.'}</div>
+        <button class="b sm" style="margin-top:7px" data-a="navgo" data-g="brief" data-s="jobs">Job briefing</button></div>
+      ${mine.length?`<div class="home-briefing-links"><span class="m">Profiles</span> ${mine.map(k=>link(b.links[k],SITES[k])).join(' ')}</div>`:''}
+    </section>`;
+  };
+
   window.renderBriefing=v=>{
     const b=data(),q=encodeURIComponent(b.query),l=encodeURIComponent(b.place);
     if(sub!=='jobs'){
-      const open=ranked().filter(j=>!j.applied),mine=Object.keys(SITES).filter(k=>safe(b.links[k]));
-      v.innerHTML=`<h2>Briefing</h2>
-        <div class="card"><b>Study</b><div><button class="b sm" data-a="navgo" data-g="study" data-s="review">Review flashcards</button>
-        <button class="b sm" data-a="navgo" data-g="plan" data-s="cal">Today's plan</button></div></div>
-        <div class="card"><b>Jobs</b><div class="m">${open.length?`${open.length} to apply to. Top: ${esc(open[0].title)} (${score(open[0])}/100)`:'No saved jobs waiting.'}</div>
-        <button class="b sm" data-a="navgo" data-g="brief" data-s="jobs">Open job list</button></div>
-        ${mine.length?`<div class="card"><b>My profiles</b><div>${mine.map(k=>link(b.links[k],SITES[k])).join(' ')}</div></div>`:''}
-        <details class="card"><summary>Edit profile links</summary>
+      v.innerHTML=window.briefingHomeHTML()+`<details class="card"><summary>Edit profile links</summary>
         ${Object.keys(SITES).map(k=>`<label class="m">${SITES[k]}<input id="bl_${k}" placeholder="https://..." value="${esc(b.links[k]||'')}"></label>`).join('')}
         <button class="b sm pri" data-a="brieflinks">Save links</button></details>`;
       return;

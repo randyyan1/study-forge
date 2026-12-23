@@ -1,7 +1,6 @@
 // ==================== NAVIGATION STRUCTURE ====================
 const NAV=[
-  {id:'brief',labelKey:'briefing',subs:[['today','briefToday'],['jobs','briefJobs']]},
-  {id:'plan',labelKey:'hub',subs:[['cal','today'],['grades','grades']]},
+  {id:'plan',labelKey:'hub',subs:[]},
   {id:'study',labelKey:'study',noteKey:'study',subs:[
     ['review','review'],['notes','notes'],
     ['problems','problems'],['qm','qm'],['anat','anat'],['labs','labs'],['library','library']

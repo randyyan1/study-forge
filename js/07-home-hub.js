@@ -240,7 +240,9 @@ function renderTodayHomeView(v) {
       </div>`).join('')}
     </section>` : ''}
 
-    <div style="display:flex;flex-direction:column;gap:14px">
+    <div class="home-top-grid">
+      ${window.briefingHomeHTML?briefingHomeHTML():''}
+      <div class="home-feature-stack">
       <section class="c sq-card">
         <div class="pillbar" style="margin-bottom:8px">
           <span class="m"><b>TODAY’S READ</b></span>
@@ -266,9 +268,10 @@ function renderTodayHomeView(v) {
           <div class="m" style="margin-top:4px">— ${esc(qDisplay.a)}</div>
         </div>
       </section>
+      </div>
     </div>
 
-    <section class="c sq-card" style="margin-top:14px">
+    <section class="c sq-card home-literature">
       <div class="pillbar" style="margin-bottom:10px">
         <h2>Literature &amp; Research Recommendations</h2>
         ${hasAI() ? `<button class="b sm" data-a="litsearch"${rBusy ? ' disabled' : ''}>${rBusy ? 'Searching…' : 'Curate Papers'}</button>` : ''}

@@ -50,8 +50,7 @@ function render(preserveAll=false){
   else if(sec=='study')renderStudy(v);
   else if(sec=='finance'){if(typeof renderFinance==='function')renderFinance(v)}
   else if(sec=='tracking'){if(typeof renderJournalTracking==='function')renderJournalTracking(v);else renderTracking(v)}
-  else if(sec=='plan'){if(window.sfRenderHub)sfRenderHub(v);else renderPlan(v);
-    v.insertAdjacentHTML('afterbegin',`<div style="display:flex;justify-content:flex-end;gap:6px;margin-bottom:8px">${[['cal','today'],['grades','grades']].map(([k,l])=>`<button class="b sm${(sub==='grades')===(k==='grades')?' pri':''}" data-a="navgo" data-g="plan" data-s="${k}">${tr(l)}</button>`).join('')}</div>`)}
+  else if(sec=='plan'){if(window.sfRenderHub)sfRenderHub(v);else renderPlan(v)}
   else renderSettings(v);
   const routeKey=`${sec}/${sub}/${typeof settingsTab!=='undefined'?settingsTab:''}`;
   if(window._sfLastRouteKey!==routeKey){window._sfLastRouteKey=routeKey;v.classList.remove('sf-view-in');void v.offsetWidth;v.classList.add('sf-view-in');}
