@@ -567,16 +567,9 @@ function chatHTML(){
 function chatPaint(){const b=$('chatBox');if(!b)return;b.innerHTML=chatHTML();const l=$('chatLog');if(l)l.scrollTop=l.scrollHeight;const i=$('chatIn');if(i&&chat&&!chat.busy)i.focus()}
 async function chatReply(c,hist,deeper){
   const last=(c.m.filter(m=>m.r=='u').slice(-1)[0]||{}).t||'';
-  const local=()=> (window.SFJournal&&SFJournal.journalLocalReply)?SFJournal.journalLocalReply(last,!!deeper):(S.uiLang==='fr'?'Je suis là. Dis-m’en plus.':'I am here. Tell me more?');
-  if(!hasAI())return local();
-  const chatEcho=(window.SFBrain&&SFBrain.pickPertinentEcho)?SFBrain.pickPertinentEcho({kind:'chat',query:hist}):null;
-  const echoCtx=chatEcho?`\n[Saved "Remember when" moment from ${chatEcho.created} — gently weave in only if genuinely supportive: "${chatEcho.txt}"]\n`:'';
-  const goals=((S.plan&&S.plan.goals)||[]).map(g=>g.title).filter(Boolean).slice(0,4).join('; ');
-  const goalCtx=goals?`\nQuietly keep their goals in mind without lecturing: ${goals}\n`:'';
-  try{
-    const r=await askGemini(`You are a warm, concise journaling companion. Reply in the language they write in. First reflect back what you heard in one short sentence, then ask ONE gentle question that helps them notice what matters. Under 60 words, no lists, no diagnosing, no medical advice. If they sound unsafe or in crisis, encourage them to contact a trusted person or a local crisis line.${deeper?' Go one layer deeper on what they just said.':''}\n${echoCtx}${goalCtx}\nConversation so far:\n${hist}\nCompanion:`);
-    return (r&&r.text)||local();
-  }catch(e){return local()}
+  if(window.SFJournalChat&&SFJournalChat.reply)return SFJournalChat.reply(last,!!deeper);
+  if(window.SFJournal&&SFJournal.journalLocalReply)return SFJournal.journalLocalReply(last,!!deeper);
+  return S.uiLang==='fr'?'Je suis là. Dis-m’en plus.':'I am here. Tell me more?';
 }
 async function chatSend(){
   const c=chat,i=$('chatIn'),x=(i?i.value:c&&c.draft||'').trim();if(!c||!x||c.busy)return;

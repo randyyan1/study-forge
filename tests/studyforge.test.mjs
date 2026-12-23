@@ -702,3 +702,67 @@ test('journal weekly and monthly analysis appear only when entries warrant them'
   assert.equal(ctx.journalCrisis('I want to die'), true);
   assert.match(ctx.journalLocalReply('Clinical was heavy and I could not sleep.', false), /hear|Clinical|sleep/i);
 });
+
+test('offline journal companion grades replies and stays local', () => {
+  const src = fs.readFileSync(path.join(root, 'js/26-journal-companion.js'), 'utf8');
+  const pre = JSON.parse(fs.readFileSync(path.join(root, 'data/journal-companion-pretrain.json'), 'utf8'));
+  const state = { uiLang: 'en', brain: {}, plan: { goals: [] }, mind: { journal: [] } };
+  const ctx = makeBrowserCtx({ S: state, save: () => {}, document: { readyState: 'complete', addEventListener() {} }, fetch: async () => ({ ok: false }) });
+  vm.runInContext(src, ctx);
+  ctx.SFJournalChat.applyPretrain(pre);
+  const crisis = ctx.SFJournalChat.reply('I feel unsafe inside my own head tonight.', false);
+  assert.match(crisis, /trusted person|crisis line/i);
+  const graded = ctx.SFJournalChat.grade('Clinical left me tired.', 'You should just stay positive and make a checklist.');
+  assert.ok(graded.pct < 70);
+  const good = ctx.SFJournalChat.reply('Clinical left me tired and I could not sleep.', false);
+  assert.match(good, /I hear/i);
+  assert.ok(ctx.SFJournalChat.grade('Clinical left me tired and I could not sleep.', good).pct >= 70);
+  assert.equal(pre.span.days, 3653);
+  assert.ok(pre.journalMatrix.conjunction.betterAndGood > 1000);
+  assert.ok(pre.ranker.advice < 0 && pre.ranker.reflect > 1);
+  const chat = fs.readFileSync(path.join(root, 'js/02-navigation-state.js'), 'utf8');
+  assert.match(chat, /SFJournalChat\.reply/);
+  assert.doesNotMatch(chat, /askGemini\(`You are a warm, concise journaling companion/);
+});
+
+test('job query stays with domain unless driving work is recurrent and no domain holds', () => {
+  const briefing = fs.readFileSync(path.join(root, 'js/22-briefing.js'), 'utf8');
+  const state = {
+    briefing: { preferences: { resume: 'Nursing student in Ottawa. Hospital clinical placement and patient care.' }, accounts: {}, jobs: [], results: [] },
+    me: { bg: '' },
+    cards: [],
+    studyUnits: [{ program: 'Nursing', course: 'Pathophysiology', year: 'Year 2', unit: 'Cardiac' }],
+    plan: { courses: [], events: [], transcripts: [{ programName: 'Nursing', gpa: 3.4, courses: [{ name: 'Clinical placement' }] }] },
+    problems: { matrixPointers: [] },
+    mind: { journal: [{ d: '2026-12-23', txt: 'I like driving home after clinical.' }] }
+  };
+  const ctx = makeBrowserCtx({
+    S: state, esc: s => String(s || ''), save: () => {}, render: () => {}, toast: () => {}, ACTIONS: {}, val: () => '',
+    document: { addEventListener() {} }, today: () => '2026-12-23',
+    addDays: (d, n) => { const dt = new Date(d + 'T12:00:00'); dt.setDate(dt.getDate() + n); return dt.toISOString().slice(0, 10); }
+  });
+  vm.runInContext(briefing, ctx);
+  assert.equal(ctx.SFJobs.deriveJobQuery(), 'nurse');
+  assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'delivery driver' }), false);
+
+  state.mind.journal = [];
+  for (let i = 0; i < 8; i++) state.mind.journal.push({ d: ctx.addDays('2026-12-23', -i), txt: 'I like driving. The road is quiet.' });
+  assert.equal(ctx.SFJobs.deriveJobQuery(), 'nurse');
+  assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'delivery driver' }), false);
+
+  state.briefing.preferences.resume = '';
+  state.studyUnits = [];
+  state.plan.transcripts = [];
+  state.mind.journal = [];
+  for (let i = 0; i < 8; i++) state.mind.journal.push({ d: ctx.addDays('2026-12-23', -i), txt: 'I want a driving job and evening delivery routes.' });
+  assert.equal(ctx.SFJobs.deriveJobQuery(), 'driver');
+  assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'delivery driver' }), true);
+});
+
+test('selection menus size to their labels and card versions are gone', () => {
+  const css = fs.readFileSync(path.join(root, 'styles/theme.css'), 'utf8');
+  const home = fs.readFileSync(path.join(root, 'js/07-home-hub.js'), 'utf8');
+  assert.match(css, /select\{width:auto;max-width:100%;field-sizing:content\}/);
+  assert.match(css, /\.study-flat-bar\{\s*display:flex/);
+  assert.doesNotMatch(home, /Card versions/);
+});
