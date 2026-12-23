@@ -112,7 +112,7 @@ function renderJournal(v){
         <div class="c">
           <div class="pillbar">
             <h2>Literature &amp; Research</h2>
-            <button class="b sm" style="margin:0" data-a="litsearch"${!hasAI()||rBusy?' disabled':''}>${rBusy?'Searching…':'Curate Papers'}</button>
+            ${hasAI()?`<button class="b sm" style="margin:0" data-a="litsearch"${!hasAI()||rBusy?' disabled':''}>${rBusy?'Searching…':'Curate Papers'}</button>`:''}
           </div>
           ${picks.map((it,i)=>{
             const kind=it.type||'Book';

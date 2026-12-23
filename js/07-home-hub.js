@@ -240,7 +240,15 @@ function renderTodayHomeView(v) {
       </div>`).join('')}
     </section>` : ''}
 
-    <div class="grid-asym">
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <section class="c sq-card">
+        <div class="pillbar" style="margin-bottom:8px">
+          <span class="m"><b>TODAY’S READ</b></span>
+          <span class="m">${esc(dKey)}</span>
+        </div>
+        <h2 style="margin:0 0 8px">${esc(passTitle)}</h2>
+        <div class="sf-pre" style="font-size:15px;line-height:1.65">${esc(passBody)}</div>
+      </section>
       <section class="c sq-card">
         <div class="pillbar" style="margin-bottom:8px">
           <span class="m"><b>WORD OF THE DAY</b></span>
@@ -258,24 +266,15 @@ function renderTodayHomeView(v) {
           <div class="m" style="margin-top:4px">— ${esc(qDisplay.a)}</div>
         </div>
       </section>
-
-      <section class="c sq-card">
-        <div class="pillbar" style="margin-bottom:8px">
-          <span class="m"><b>TODAY’S READ</b></span>
-          <span class="m">${esc(dKey)}</span>
-        </div>
-        <h2 style="margin:0 0 8px">${esc(passTitle)}</h2>
-        <div class="sf-pre" style="font-size:15px;line-height:1.65">${esc(passBody)}</div>
-      </section>
     </div>
 
     <section class="c sq-card" style="margin-top:14px">
       <div class="pillbar" style="margin-bottom:10px">
         <h2>Literature &amp; Research Recommendations</h2>
-        <button class="b sm" data-a="litsearch"${!hasAI() || rBusy ? ' disabled' : ''}>${rBusy ? 'Searching…' : 'Curate Papers'}</button>
+        ${hasAI() ? `<button class="b sm" data-a="litsearch"${rBusy ? ' disabled' : ''}>${rBusy ? 'Searching…' : 'Curate Papers'}</button>` : ''}
       </div>
       <div class="grid-2">
-        ${picks.map((it, i) => {
+        ${picks.slice(0, 2).map((it, i) => {
           const isBook = /^book$/i.test(it.type || '');
           const safeUrl = it.url && /^https?:\/\//.test(it.url) ? it.url : '';
           return `<div class="sq-tile">
@@ -285,7 +284,7 @@ function renderTodayHomeView(v) {
             <p class="m" style="margin:6px 0 10px;line-height:1.5">${esc(it.why || '')}</p>
             <div class="sf-actions-tight">
               ${safeUrl ? `<a class="b sm" href="${esc(safeUrl)}" target="_blank" rel="noopener noreferrer">Open ↗</a>` : ''}
-              <button class="b sm pri" data-a="bradd" data-i="${i}">${isBook ? '+ Book Log' : '+ Notes'}</button>
+              <button class="b sm pri" data-a="bradd" data-i="${i}" data-title="${esc(it.title)}" data-author="${esc(it.author||'')}" data-type="${esc(it.type||'')}" data-url="${esc(it.url||'')}" data-why="${esc(it.why||'')}">${isBook ? '+ Book Log' : '+ Notes'}</button>
             </div>
           </div>`;
         }).join('')}

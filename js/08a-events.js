@@ -448,7 +448,7 @@ const ACTIONS={
   qj:()=>setRoute('journal','write'),
   bradd:t=>{
     const list=(S.mind.brec&&S.mind.brec.items)||[];
-    const it=list[+t.dataset.i];if(!it)return;
+    const it=t.dataset.title?{...t.dataset}:list[+t.dataset.i];if(!it)return;
     const kind=it.type||'Book';
     if(/^book$/i.test(kind)){
       S.books.push({id:rid(),title:it.title,author:it.author||'',pages:0,page:0,log:[],st:'read',add:today()});
