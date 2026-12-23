@@ -252,7 +252,7 @@ function renderTodayHomeView(v) {
     </section>` : ''}
 
     <div class="home-top-grid">
-      ${window.briefingHomeHTML ? window.briefingHomeHTML() : ''}
+      ${window.briefingHomeHTML ? window.briefingHomeHTML() : '<section class="c sq-card home-briefing"><h2>Briefing</h2><div class="m">Today’s jobs and profiles load with the briefing module.</div></section>'}
       <div class="home-feature-stack">
       <section class="c sq-card">
         <div class="pillbar" style="margin-bottom:8px">

@@ -416,6 +416,18 @@ test('offline flashcard mnemonics build a meaning-linked visual cue, not random 
   assert.ok(src.includes('never use random initials, acronyms, or acrostics'));
 });
 
+test('home keeps briefing beside today and literature underneath', () => {
+  const home = fs.readFileSync(path.join(root, 'js/07-home-hub.js'), 'utf8');
+  const css = fs.readFileSync(path.join(root, 'styles/theme.css'), 'utf8');
+  const nav = fs.readFileSync(path.join(root, 'js/02-navigation-state.js'), 'utf8');
+  const briefAt = home.indexOf('briefingHomeHTML');
+  const readAt = home.indexOf('TODAY’S READ');
+  const litAt = home.indexOf('home-literature');
+  assert.ok(briefAt > 0 && briefAt < readAt && readAt < litAt);
+  assert.match(css, /\.home-top-grid\{display:grid/);
+  assert.doesNotMatch(nav, /id:'brief'/);
+});
+
 test('program transcript parser preserves transcript GPA and excludes ungraded or pass courses', () => {
   const ctx = makeBrowserCtx();
   vm.runInContext(fs.readFileSync(path.join(root, 'js/24-program-reference.js'), 'utf8'), ctx);
