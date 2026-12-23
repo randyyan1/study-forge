@@ -769,7 +769,8 @@ const ACTIONS={
   toginterleave:()=>{interleaveMode=!interleaveMode;curCard=null;qz=null;mt=null;render()},
   revtogdeck:t=>{const k=t.dataset.dk;if(!k)return;if(selectedDeckKeys.includes(k))selectedDeckKeys=selectedDeckKeys.filter(x=>x!==k);else selectedDeckKeys.push(k);renderModal();render()},
   revcleardecks:()=>{selectedDeckKeys=[];render()},
-  revpreviewdeck:t=>{const k=t.dataset.dk;if(!k)return;previewMode='review';previewDeckKey=k;renderModal()},
+  revpreviewdeck:t=>{const k=t.dataset.dk;if(!k)return;window.lobbyDeckKey=window.lobbyDeckKey===k?'':k;render()},
+  revpreviewcard:t=>{const c=(S.cards||[]).find(x=>String(x.id)===String(t.dataset.id));if(!c)return;focusCardId=c.id;curCard=c;reviewActive=true;reviewFs=false;cardShown=false;cardEditOpen=false;cardFb='';cardAns='';curConf='';whyNote='';cardStartedTs=Date.now();render()},
   libpreviewdeck:t=>{const k=t.dataset.dk;if(!k)return;previewMode='library';previewDeckKey=k;renderModal()},
   qmtogdeck:t=>{const k=t.dataset.dk;if(!k)return;if(qmSelectedDeckKeys.includes(k))qmSelectedDeckKeys=qmSelectedDeckKeys.filter(x=>x!==k);else qmSelectedDeckKeys.push(k);renderModal();render()},
   qmpreviewdeck:t=>{const k=t.dataset.dk;if(!k)return;previewMode='qm';previewDeckKey=k;renderModal()},
@@ -833,8 +834,9 @@ const ACTIONS={
     openPostReflect();render();
   },
   revstart:()=>{
-    const selDecks=allDeckModules().filter(d=>selectedDeckKeys.includes(d.key));
-    if(!selDecks.length){toast('Select at least one deck first');return}
+    let selDecks=allDeckModules().filter(d=>selectedDeckKeys.includes(d.key));
+    if(!selDecks.length)selDecks=allDeckModules().filter(d=>(fProg==='All'||d.program===fProg)&&(fYear==='All'||d.year===fYear)&&(fCourse==='All'||d.course===fCourse)&&(fUnit==='All'||d.unit===fUnit)&&d.cards.length);
+    if(!selDecks.length){toast('No decks in this selection');return}
     const now=Date.now();
     let queued=[];
     if(selDecks.length===1){
@@ -1957,14 +1959,7 @@ document.addEventListener('change',async e=>{
     if(rf=='prog'){fProg=e.target.value;fYear='All';fCourse='All';fUnit='All'}
     else if(rf=='year'){fYear=e.target.value;fCourse='All';fUnit='All'}
     else if(rf=='course'){fCourse=e.target.value;fUnit='All'}
-    else{
-      const chosen=e.target.value;
-      if(chosen&&chosen!=='All'){
-        const matches=allDeckModules().filter(d=>(fProg==='All'||d.program===fProg)&&(fYear==='All'||d.year===fYear)&&(fCourse==='All'||d.course===fCourse)&&d.unit===chosen);
-        matches.forEach(d=>{if(!selectedDeckKeys.includes(d.key))selectedDeckKeys.push(d.key)});
-      }
-      fUnit='All';
-    }
+    else fUnit=e.target.value||'All';
     revScopeChosen=selectedDeckKeys.length>0||(fProg!=='All'||fYear!=='All'||fCourse!=='All');
     revPracticeAll=false;interleaveMode=false;deck='All';curCard=null;qz=null;mt=null;render();
   }

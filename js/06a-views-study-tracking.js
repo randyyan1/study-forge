@@ -239,49 +239,33 @@ function renderStudy(v){
   selectedDeckKeys=selectedDeckKeys.filter(k=>allDecks.some(d=>d.key===k));
   const selDecks=allDecks.filter(d=>selectedDeckKeys.includes(d.key));
   const selectedCardCount=selDecks.reduce((n,d)=>n+d.cards.length,0);
-  const hasFilter=(fProg!=='All'||fYear!=='All'||fCourse!=='All');
-  const filteredDecks=hasFilter?allDecks.filter(d=>(fProg==='All'||d.program===fProg)&&(fYear==='All'||d.year===fYear)&&(fCourse==='All'||d.course===fCourse)):[];
-  const visibleDecks=[...selDecks,...filteredDecks.filter(d=>!selectedDeckKeys.includes(d.key))];
+  const filteredDecks=allDecks.filter(d=>(fProg==='All'||d.program===fProg)&&(fYear==='All'||d.year===fYear)&&(fCourse==='All'||d.course===fCourse)&&(fUnit==='All'||d.unit===fUnit));
+  const visibleDecks=filteredDecks;
   const focused=focusCardId?S.cards.find(c=>c.id==focusCardId):null;
 
   if(!reviewActive&&!focused){
     v.innerHTML=`<div class="study-flat-lobby">
       <div class="pillbar" style="margin-bottom:14px">
         <h2 style="margin:0">Flashcard Review</h2>
-        <button class="b pri" style="margin:0" data-a="revstart"${!selectedCardCount?' disabled':''}>Start Review</button>
+        <button class="b pri" style="margin:0" data-a="revstart"${!visibleDecks.some(d=>d.cards.length)?' disabled':''}>Start Review</button>
       </div>
 
-      <div class="study-flat-bar" aria-label="Select study hierarchy">
-        <select data-revfilt="prog" aria-label="Program">
-          <option value="All"${fProg==='All'?' selected':''}>Program: All</option>
-          ${selProgOpts.map(x=>`<option value="${esc(x)}"${x===fProg?' selected':''}>${esc(x)}</option>`).join('')}
-        </select>
-        <select data-revfilt="year" aria-label="Year">
-          <option value="All"${fYear==='All'?' selected':''}>Year: All</option>
-          ${selYearOpts.map(x=>`<option value="${esc(x)}"${x===fYear?' selected':''}>${esc(x)}</option>`).join('')}
-        </select>
-        <select data-revfilt="course" aria-label="Class">
-          <option value="All"${fCourse==='All'?' selected':''}>Class: All</option>
-          ${selCrsOpts.map(x=>`<option value="${esc(x)}"${x===fCourse?' selected':''}>${esc(x)}</option>`).join('')}
-        </select>
-        <select data-revfilt="unit" aria-label="Unit or Module">
-          <option value="All" selected>Unit / Module: Select…</option>
-          ${selUnitOpts.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('')}
-        </select>
-        <button class="b sm" style="margin:0" data-a="openinterleave">${esc(tr('interleave'))}</button>
-      </div>
+      ${hierarchyBarHTML('rev',allDecks)}
+      <div class="sf-actions-tight" style="margin:-4px 0 10px"><button class="b sm" style="margin:0" data-a="openinterleave">${esc(tr('interleave'))}</button></div>
 
       ${visibleDecks.length?`<div class="sq-preview-grid">${visibleDecks.map(dkObj=>{
         const isSel=selectedDeckKeys.includes(dkObj.key);
+        const open=window.lobbyDeckKey===dkObj.key;
         return `<div class="study-flat-tile deck-row${isSel?' is-sel':''}" data-a="revpreviewdeck" data-dk="${esc(dkObj.key)}">
           <button type="button" class="deck-check${isSel?' on':''}" data-a="revtogdeck" data-dk="${esc(dkObj.key)}" aria-label="Select deck">${isSel?'✓':''}</button>
           <div class="deck-row-body">
             <div class="sq-preview-front">${esc(dkObj.course)} · ${esc(dkObj.unit)}</div>
             <div class="m" style="font-size:12px">${esc(dkObj.program)} › ${esc(dkObj.year)}</div>
+            ${open?`<div class="sq-preview-cards">${dkObj.cards.slice(0,12).map(c=>`<button type="button" class="b sm" data-a="revpreviewcard" data-id="${esc(c.id)}">${esc(String(c.front||'').slice(0,80))}</button>`).join('')}</div>`:''}
           </div>
           <div class="sq-preview-meta">${dkObj.cards.length} card${dkObj.cards.length===1?'':'s'}</div>
         </div>`;
-      }).join('')}</div>`:''}
+      }).join('')}</div>`:'<div class="m">No decks in this selection.</div>'}
     </div>`;
     return;
   }
