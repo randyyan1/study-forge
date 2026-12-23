@@ -123,7 +123,7 @@ function renderReading(v){
     const inkBarHTML=window.SFInk?SFInk.toolbarHTML(cd,curPage):'';
     const ts=typeof readerTimeStats==='function'?readerTimeStats(cd):{wpm:cd.wpm||210,pct:totalPages>0?Math.round((curPage/totalPages)*100):0,calibrated:false,pageLabel:'',bookLabel:`~${estMinutesLeft(cd)} min left`};
     const annotCount=hls.filter(h=>!h.p||h.p===curPage).length+((window.SFInk&&SFInk.strokeCount)?SFInk.strokeCount(cd.id,curPage):0)+(cd.pnotes&&cd.pnotes[curPage]?1:0);
-    const headerButtonsHTML=`<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+    const allReaderButtonsHTML=`<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
       <button class="b sm${rsOpen?' pri':''}" style="margin:0" data-a="rset">Aa</button>
       <button class="b sm${window.SFInk&&SFInk.isOpen()?' pri':''}" style="margin:0" data-ink-act="tog">✎ Ink</button>
       ${annotCount>=2?`<button class="b sm" style="margin:0" data-a="rgenannot">Generate from Annotations</button>`:''}
@@ -138,6 +138,11 @@ function renderReading(v){
         ?`<button class="b sm" style="margin:0" data-a="rchrome">${esc(tr('hideControls'))}</button><button class="b sm" style="margin:0" data-a="rfs">${esc(tr('exitFullscreen'))}</button>`
         :`<button class="b sm" style="margin:0" data-a="rfs">${esc(tr('fullscreen'))}</button>`}
       <button class="b sm pri" style="margin:0" data-a="rfinish">Done</button>
+    </div>`;
+    const headerButtonsHTML=readerFs?allReaderButtonsHTML:`<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+      <button class="b sm" style="margin:0" data-a="rset">Aa</button>
+      <button class="b sm${rToolsOpen?' pri':''}" style="margin:0" data-a="rtools">${rToolsOpen?'Hide tools':'Reader tools'}</button>
+      ${rToolsOpen?allReaderButtonsHTML:''}
     </div>`;
 
     const fontStyle=`max-width:${maxW};background:${th[0]};color:${th[1]};font-family:${R.f=='Atkinson'?"'Atkinson Hyperlegible'":R.f},sans-serif;font-size:${R.s}px;line-height:${R.l};letter-spacing:${R.ls}em;word-spacing:${R.ws}em`;

@@ -54,7 +54,7 @@ window.SFInk = (() => {
     tput('ink_' + docId, data).catch(() => {});
   }
 
-  function toolbarHTML(doc, curPage) {
+  function toolbarHTML(doc, curPage, opts) {
     if (!inkOpen || !doc) return '';
     const pNum = Math.max(1, +curPage || 1);
     const pNote = (doc.pnotes && typeof doc.pnotes === 'object' && doc.pnotes[pNum]) ? String(doc.pnotes[pNum]) : '';
@@ -75,7 +75,7 @@ window.SFInk = (() => {
           <button type="button" class="b sm" style="margin:0" data-ink-act="clear" data-doc="${esc(doc.id)}" data-page="${pNum}">Clear Page</button>
         </div>
       </div>
-      <textarea class="sf-ink-pnote" data-ink-pnote="${pNum}" placeholder="In-reader margin note (p.${pNum}) — Apple Pencil Scribble or keyboard">${esc(pNote)}</textarea>
+      ${opts&&opts.card?'':`<textarea class="sf-ink-pnote" data-ink-pnote="${pNum}" placeholder="In-reader margin note (p.${pNum}) — Apple Pencil Scribble or keyboard">${esc(pNote)}</textarea>`}
     </div>`;
   }
 
@@ -248,7 +248,7 @@ window.SFInk = (() => {
 
   function afterRender(root) {
     const scope = root && root.querySelectorAll ? root : document;
-    const surfaces = scope.querySelectorAll('.sf-page-surface');
+    const surfaces = scope.querySelectorAll('.sf-page-surface,.sf-card-ink-surface');
     if (!surfaces.length) return;
     const activeCapture = inkOpen && tool !== 'select';
     const docIds = new Set();
