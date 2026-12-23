@@ -142,7 +142,8 @@ window.SFLink = (() => {
     cardEditOpen = false;
     if (window.SFBrain && SFBrain.preloadDeckOptions) SFBrain.preloadDeckOptions(label);
     openGoalGate('Study', label, (goal, min) => {
-      reviewQueue = list.map(c => c.id);
+      // A card may enter a merged/interleaved source more than once; count and review each ID once.
+      reviewQueue = [...new Set(list.map(c => c.id).filter(Boolean))];
       reviewActive = true;
       reviewFs = true;
       studyPregameDone = true;
