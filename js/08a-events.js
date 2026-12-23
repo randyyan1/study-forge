@@ -140,6 +140,14 @@ async function generateReadingPractice({sourceTitle,course,unit,excerpt,mode,bus
 const emitCardChange=(meta)=>{if(window.SFBus)SFBus.emit('cards:changed',meta||{})};
 const emitJournal=(meta)=>{if(window.SFBus)SFBus.emit('journal:saved',meta||{d:today()})};
 
+// Phone and browser Back follow the in-app history
+if(window.addEventListener)window.addEventListener('popstate',ev=>{
+  const st=ev.state;if(!st||!st.sf)return;
+  routeHist.length=Math.min(routeHist.length,st.n);
+  settingsTab=st.settingsTab||'app';
+  setRoute(st.sec,st.sub,true);
+});
+
 const ACTIONS={
   // Navigation, language & tabs
   setlang:t=>{S.uiLang=t.dataset.v;save();render()},
@@ -148,6 +156,7 @@ const ACTIONS={
   navgo:t=>setRoute(t.dataset.g,t.dataset.s),
   navback:()=>{
     if(!routeHist.length)return;
+    if(history.state&&history.state.sf&&history.state.n){history.back();return}
     const prev=routeHist.pop();
     if(prev.sec==='settings'&&prev.settingsTab)settingsTab=prev.settingsTab;
     setRoute(prev.sec,prev.sub,true);
@@ -155,7 +164,9 @@ const ACTIONS={
   settab:t=>{
     const nv=t.dataset.v;
     if(nv&&nv!==settingsTab)pushRouteHist();
+    const changed=nv!==settingsTab;
     settingsTab=nv;
+    if(changed&&history.pushState)history.pushState({sf:1,sec,sub,settingsTab,n:routeHist.length},'');
     renderDrawer();render();
   },
   setdevtab:t=>{

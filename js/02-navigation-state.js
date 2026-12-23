@@ -63,10 +63,11 @@ function setRoute(g,s,isBack){
   if(g=='study'&&s=='lib'){s='library'}
   if(!isBack&&(prevSnap.sec!==g||prevSnap.sub!==(s||'')||(g==='settings'&&prevSnap.settingsTab!==settingsTab))){
     pushRouteHist(prevSnap);
+    var pushNav=true;
   }
   if(sec!=g)openNavGrp=g;
   sec=g; sub=s||''; drawerOpen=false;
-  try{if(history&&history.replaceState)history.replaceState(null,'',`#${sec}${sub?'/'+sub:''}`)}catch(e){}
+  try{if(history&&history.replaceState)history[pushNav?'pushState':'replaceState']({sf:1,sec,sub,settingsTab,n:routeHist.length},'',`#${sec}${sub?'/'+sub:''}`)}catch(e){}
   if(window.SFBus)SFBus.emit('route:changed',{sec,sub});
   renderDrawer(); render(); scrollTo(0,0);
 }
@@ -77,7 +78,7 @@ function activeTitle(){
 }
 function renderDrawer(){
   if($('activeSecLabel'))$('activeSecLabel').textContent=activeTitle();
-  const bb=$('navBackBtn');if(bb)bb.disabled=!routeHist.length;
+  const bb=$('navBackBtn');if(bb){bb.disabled=!routeHist.length;bb.hidden=!routeHist.length}
   $('drawerBg').classList.toggle('open',drawerOpen);
   $('drawer').classList.toggle('open',drawerOpen);
   $('drawer').innerHTML=`
@@ -86,8 +87,8 @@ function renderDrawer(){
       <button class="b sm drawer-close" data-a="closedrawer" aria-label="Close menu">✕</button>
     </div>
     ${NAV.map(g=>{
-      if(!g.subs.length){
-        return `<div class="nav-grp"><button class="nav-grp-btn${sec==g.id?' active':''}" data-a="navgo" data-g="${g.id}" data-s=""><span>${tr(g.labelKey)}</span></button></div>`;
+      if(!g.subs.length||g.id==='plan'){
+        return `<div class="nav-grp"><button class="nav-grp-btn${sec==g.id?' active':''}" data-a="navgo" data-g="${g.id}" data-s="${g.id==='plan'?'cal':''}"><span>${tr(g.labelKey)}</span></button></div>`;
       }
       const isOpen=openNavGrp==g.id;
       return `<div class="nav-grp">
