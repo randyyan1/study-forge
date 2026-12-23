@@ -19,50 +19,48 @@ window.SFWorkload = (() => {
             return Object.assign({}, it, { score: +(base + urgency * 0.65 + affinity * 0.8).toFixed(4) });
           }).sort((a, b) => b.score - a.score);
         } else if (msg.kind === 'neuralStep') {
-          const { net, x, targetIdx, lr, l2, gradScale } = msg;
-          const H = net.b1.length, I = x.length, O = net.b2.length;
-          const h = new Array(H);
-          for (let j = 0; j < H; j++) {
-            let s = net.b1[j];
-            const row = net.W1[j];
-            for (let i = 0; i < I; i++) s += row[i] * x[i];
-            h[j] = Math.tanh(s);
-          }
-          const logits = new Array(O);
-          let maxL = -Infinity;
-          for (let k = 0; k < O; k++) {
-            let s = net.b2[k];
-            const row = net.W2[k];
-            for (let j = 0; j < H; j++) s += row[j] * h[j];
-            logits[k] = s;
-            if (s > maxL) maxL = s;
-          }
-          let sumE = 0;
-          const probs = new Array(O);
-          for (let k = 0; k < O; k++) { probs[k] = Math.exp(logits[k] - maxL); sumE += probs[k]; }
-          for (let k = 0; k < O; k++) probs[k] /= (sumE || 1);
+          const { net, x, gmGates, gmTarget, targetIdx, lr, l2, coupling, gradScale } = msg;
+          const I = x.length, H1 = net.b1.length, H2 = net.b2.length, G = net.b3.length, O = net.b4.length;
           const clamp = v => Math.max(-1, Math.min(1, Number.isFinite(v) ? v : 0));
           const round4 = v => Math.round((Number.isFinite(v) ? v : 0) * 10000) / 10000;
-          const dLog = new Array(O);
-          const scale = Number.isFinite(gradScale) ? gradScale : 1;
-          for (let k = 0; k < O; k++) dLog[k] = clamp((probs[k] - (k === targetIdx ? 1 : 0)) * scale);
-          const dH = new Array(H).fill(0);
-          const W2 = net.W2.map((row, k) => row.map((w, j) => {
-            dH[j] += w * dLog[k];
-            const nw = w - lr * (dLog[k] * h[j] + l2 * w);
-            return round4(nw);
-          }));
-          const b2 = net.b2.map((b, k) => round4(b - lr * dLog[k]));
-          const W1 = net.W1.map((row, j) => {
-            const dh = clamp(dH[j] * (1 - h[j] * h[j]));
-            return row.map((w, i) => round4(w - lr * (dh * x[i] + l2 * w)));
-          });
-          const b1 = net.b1.map((b, j) => {
-            const dh = clamp(dH[j] * (1 - h[j] * h[j]));
-            return round4(b - lr * dh);
-          });
+          const sig = v => 1 / (1 + Math.exp(-Math.max(-20, Math.min(20, v))));
+          const lrelu = v => (v >= 0 ? v : 0.1 * v);
+          const h1 = new Array(H1);
+          for (let j = 0; j < H1; j++) { let s = net.b1[j]; const r = net.W1[j]; for (let i = 0; i < I; i++) s += r[i] * x[i]; h1[j] = Math.tanh(s); }
+          const z2 = new Array(H2), h2 = new Array(H2);
+          for (let j = 0; j < H2; j++) { let s = net.b2[j]; const r = net.W2[j]; for (let i = 0; i < H1; i++) s += r[i] * h1[i]; z2[j] = s; h2[j] = lrelu(s); }
+          const gmRaw = new Array(G), gmGated = new Array(G);
+          for (let m = 0; m < G; m++) { let s = net.b3[m]; const r = net.W3[m]; for (let j = 0; j < H2; j++) s += r[j] * h2[j]; gmRaw[m] = sig(s); const gate = 1 + ((gmGates[m] || 1) - 1) * (coupling || 0.65); gmGated[m] = Math.tanh(gmRaw[m] * gate); }
+          const l4in = gmGated.concat(h2);
+          const logits = new Array(O); let maxL = -Infinity;
+          for (let k = 0; k < O; k++) { let s = net.b4[k]; const r = net.W4[k]; for (let i = 0; i < l4in.length; i++) s += r[i] * l4in[i]; logits[k] = s; if (s > maxL) maxL = s; }
+          let sumE = 0; const probs = new Array(O);
+          for (let k = 0; k < O; k++) { probs[k] = Math.exp(Math.max(-30, Math.min(30, logits[k] - maxL))); sumE += probs[k]; }
+          for (let k = 0; k < O; k++) probs[k] /= (sumE || 1);
+          const dLog = probs.map((p, k) => clamp((p - (k === targetIdx ? 1 : 0)) * (gradScale || 1)));
+          const dL4In = new Array(l4in.length).fill(0);
+          const W4 = net.W4.map((row, k) => row.map((w, i) => { dL4In[i] += w * dLog[k]; return round4(w - lr * (dLog[k] * l4in[i] + l2 * w)); }));
+          const b4 = net.b4.map((b, k) => round4(b - lr * dLog[k]));
+          let genLoss = 0;
+          const dGm = new Array(G);
+          for (let m = 0; m < G; m++) {
+            const gate = 1 + ((gmGates[m] || 1) - 1) * (coupling || 0.65);
+            const aux = gmTarget ? (gmRaw[m] - gmTarget[m]) : 0;
+            genLoss += aux * aux;
+            const dSig = gmRaw[m] * (1 - gmRaw[m]);
+            dGm[m] = clamp(dL4In[m] * (1 - gmGated[m] * gmGated[m]) * gate * dSig + 0.35 * aux * dSig);
+          }
+          genLoss /= G;
+          const dH2 = new Array(H2); for (let j = 0; j < H2; j++) dH2[j] = dL4In[G + j];
+          const W3 = net.W3.map((row, m) => row.map((w, j) => { dH2[j] += w * dGm[m]; return round4(w - lr * (dGm[m] * h2[j] + l2 * w)); }));
+          const b3 = net.b3.map((b, m) => round4(b - lr * dGm[m]));
+          const dH1 = new Array(H1).fill(0);
+          const W2 = net.W2.map((row, j) => { const dz = clamp(dH2[j] * (z2[j] >= 0 ? 1 : 0.1)); return row.map((w, i) => { dH1[i] += w * dz; return round4(w - lr * (dz * h1[i] + l2 * w)); }); });
+          const b2 = net.b2.map((b, j) => round4(b - lr * clamp(dH2[j] * (z2[j] >= 0 ? 1 : 0.1))));
+          const W1 = net.W1.map((row, j) => { const dz = clamp(dH1[j] * (1 - h1[j] * h1[j])); return row.map((w, i) => round4(w - lr * (dz * x[i] + l2 * w))); });
+          const b1 = net.b1.map((b, j) => round4(b - lr * clamp(dH1[j] * (1 - h1[j] * h1[j]))));
           const loss = -Math.log(Math.max(1e-6, probs[targetIdx] || 1e-6));
-          result = { W1, b1, W2, b2, loss, probs };
+          result = { W1, b1, W2, b2, W3, b3, W4, b4, loss, genLoss, probs, gmGated };
         } else if (msg.kind === 'indexCards') {
           const cards = Array.isArray(msg.cards) ? msg.cards : [];
           const now = Number(msg.now) || Date.now();

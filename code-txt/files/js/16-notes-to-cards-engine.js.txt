@@ -137,6 +137,9 @@ window.SFNoteEngine = (() => {
     } else if (/\bconnect|\blink|\brelate|\bcompare|\bdiffer/i.test(front)) {
       m.angleWeights.connection = clamp(m.angleWeights.connection + 0.05, 0.4, 2.0);
     }
+    if (!silent && window.SFBus && SFBus.emitLight) {
+      SFBus.emitLight('genmatrix:updated', { source, clozeRatio: m.clozeRatio, samples: m.samples });
+    }
     return m;
   }
 
@@ -149,6 +152,9 @@ window.SFNoteEngine = (() => {
     const fast = Number(secSpent) > 0 && Number(secSpent) <= 8;
     const delta = q === 0 ? 0.04 : q === 1 ? 0.02 : (q === 2 && fast ? 0.01 : q === 3 ? -0.02 : 0);
     m.angleWeights[ang] = Math.round(clamp(m.angleWeights[ang] + delta, 0.45, 2.0) * 100) / 100;
+    if (window.SFBus && SFBus.emitLight) {
+      SFBus.emitLight('genmatrix:updated', { angle: ang, q, samples: m.samples });
+    }
   }
 
   function shorten(s, maxWords) {
@@ -304,6 +310,12 @@ window.SFNoteEngine = (() => {
 
   function generateFromText(rawText, opts = {}) {
     const m = ensureMatrix();
+    const nnMod = (typeof window !== 'undefined' && window.SFNeuralNet && SFNeuralNet.isEnabled && SFNeuralNet.isEnabled() && SFNeuralNet.getGenMatrixModulation)
+      ? SFNeuralNet.getGenMatrixModulation()
+      : null;
+    const effClozeRatio = clamp(m.clozeRatio + (nnMod ? nnMod.targetClozeShift : 0), 0.05, 0.85);
+    const effBackWords = clamp(m.avgBackWords * (nnMod ? nnMod.targetBackScale : 1), 6, 40);
+    const effAngleW = ang => (m.angleWeights && m.angleWeights[ang] ? m.angleWeights[ang] : 1.0) * (nnMod && nnMod.angleMultipliers && nnMod.angleMultipliers[ang] ? nnMod.angleMultipliers[ang] : 1.0);
     const course = String(opts.course || 'General').trim() || 'General';
     const unit = String(opts.unit || 'Unit 1').trim() || 'Unit 1';
     const maxCards = clamp(+opts.maxCards || 24, 4, 80);
@@ -318,10 +330,10 @@ window.SFNoteEngine = (() => {
       const key = f.toLowerCase().replace(/\s+/g, ' ');
       if (seen.has(key)) return;
       seen.add(key);
-      const w = (m.angleWeights && m.angleWeights[angle]) || 1.0;
+      const w = effAngleW(angle);
       candidates.push(Object.assign({
         front: f,
-        back: shorten(b, Math.max(10, Math.round(m.avgBackWords * 2.2))),
+        back: shorten(b, Math.max(10, Math.round(effBackWords * 2.2))),
         angle,
         score: w,
         align: m.preferredAlign
@@ -346,7 +358,7 @@ window.SFNoteEngine = (() => {
     props.forEach((p, idx) => {
       const label = p.condClause || p.anchor;
       // 1. IF (direct condition/supposition)
-      if (m.clozeRatio >= 0.45 && p.entities.length >= 2) {
+      if (effClozeRatio >= 0.45 && p.entities.length >= 2) {
         const cz = buildClozeText(p.raw, p.entities[p.entities.length - 1]);
         if (cz) pushCand(cz, p.entities[p.entities.length - 1], 'if_cond');
         else pushCand(`If ${label} — what happens?`, p.mechanism, 'if_cond');
@@ -409,7 +421,7 @@ window.SFNoteEngine = (() => {
     // Prioritize highest-weight angles while ensuring broad angle coverage across the note
     const byAngle = {};
     candidates.forEach(c => { (byAngle[c.angle] = byAngle[c.angle] || []).push(c); });
-    const angleOrder = Object.keys(byAngle).sort((a, b) => (m.angleWeights[b] || 1) - (m.angleWeights[a] || 1));
+    const angleOrder = Object.keys(byAngle).sort((a, b) => effAngleW(b) - effAngleW(a));
     const selected = [];
     let round = 0;
     while (selected.length < maxCards && angleOrder.some(a => byAngle[a][round])) {
@@ -480,8 +492,32 @@ window.SFNoteEngine = (() => {
     return Object.assign({}, res, { created: made });
   }
 
+  function updateMatrixConfig(patch = {}) {
+    const m = ensureMatrix();
+    if (patch.angleWeights && typeof patch.angleWeights === 'object') {
+      Object.keys(DEFAULT_ANGLES).forEach(k => {
+        if (patch.angleWeights[k] != null) m.angleWeights[k] = Math.round(clamp(Number(patch.angleWeights[k]) || 1, 0.4, 2.0) * 100) / 100;
+      });
+    }
+    if (patch.clozeRatio != null) m.clozeRatio = Math.round(clamp(Number(patch.clozeRatio), 0.05, 0.85) * 100) / 100;
+    if (patch.avgFrontWords != null) m.avgFrontWords = Math.round(clamp(Number(patch.avgFrontWords) || 11, 3, 40) * 10) / 10;
+    if (patch.avgBackWords != null) m.avgBackWords = Math.round(clamp(Number(patch.avgBackWords) || 14, 3, 50) * 10) / 10;
+    if (patch.preferredAlign === 'left' || patch.preferredAlign === 'center') m.preferredAlign = patch.preferredAlign;
+    if (typeof save === 'function') save();
+    return m;
+  }
+
+  function resetMatrix() {
+    if (!S.brain || typeof S.brain !== 'object') S.brain = { policy: {}, brief: null, proposals: [], appliedEvo: [] };
+    S.brain.cardGenMatrix = defaultMatrix();
+    if (typeof save === 'function') save();
+    return S.brain.cardGenMatrix;
+  }
+
   return {
     ensureMatrix,
+    updateMatrixConfig,
+    resetMatrix,
     observeUserCard,
     observeReviewOutcome,
     parsePropositions,

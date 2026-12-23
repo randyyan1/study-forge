@@ -100,7 +100,46 @@ const ACTIONS={
   togimpdest:()=>{impDestOpen=!impDestOpen;render()},
   togimpother:()=>{impOtherOpen=!impOtherOpen;render()},
   nntog:()=>{if(window.SFNeuralNet){SFNeuralNet.setEnabled(!SFNeuralNet.isEnabled());toast(SFNeuralNet.isEnabled()?'Neural Network active':'Neural Network paused');render()}},
-  nntrain:()=>{if(window.SFNeuralNet){const s=SFNeuralNet.getSummary();const order=['study','notes','problems','test','read','journal','mind','plan'];const target=order[s.steps%order.length];SFNeuralNet.trainStep(target,0.85,undefined,{source:'manual'});toast('Neural cycle updated');render()}},
+  nntrain:()=>{if(window.SFNeuralNet){const s=SFNeuralNet.getSummary();const order=['study','notes','problems','test','read','journal','mind','plan'];const target=order[s.steps%order.length];SFNeuralNet.trainStep(target,0.85,undefined,{source:'manual'});toast('Neural step updated');render()}},
+  nnepoch:()=>{if(window.SFNeuralNet&&SFNeuralNet.trainEpoch){const r=SFNeuralNet.trainEpoch(25);toast(`Trained ${r.steps}-step epoch (loss ${r.lossEma})`);render()}},
+  nntrainsec:t=>{if(window.SFNeuralNet&&t.dataset.sec){SFNeuralNet.trainStep(t.dataset.sec,1.0,undefined,{source:'studio'});toast(`Reinforced ${SFNeuralNet.SECTION_LABELS[t.dataset.sec]||t.dataset.sec}`);render()}},
+  nnsavecfg:()=>{
+    if(!window.SFNeuralNet||!SFNeuralNet.updateHyper)return;
+    const sectionGains={};
+    document.querySelectorAll('[data-nngain]').forEach(el=>{sectionGains[el.dataset.nngain]=+el.value||1});
+    SFNeuralNet.updateHyper({
+      lr:+val('nnLr')||0.03,
+      l2:+val('nnL2')||0.0004,
+      momentum:+val('nnMom')||0.5,
+      genCoupling:+$('nnCouple').value,
+      autoTrain:$('nnAuto')?!!$('nnAuto').checked:true,
+      sectionGains,
+      persona:{
+        visualVsVerbal:$('nnPVis')?+$('nnPVis').value:0,
+        deepVsSprint:$('nnPDeep')?+$('nnPDeep').value:0,
+        activeVsReflective:$('nnPAct')?+$('nnPAct').value:0,
+        challengeAppetite:$('nnPChal')?+$('nnPChal').value:0
+      }
+    });
+    toast('Training config saved');render();
+  },
+  gmsave:()=>{
+    if(!window.SFNoteEngine||!SFNoteEngine.updateMatrixConfig)return;
+    const angleWeights={};
+    ['if_cond','if_not','before_if','after_if','visual_cloze','connection'].forEach(ch=>{
+      const el=$('gm_'+ch);if(el)angleWeights[ch]=+el.value||1.0;
+    });
+    SFNoteEngine.updateMatrixConfig({
+      angleWeights,
+      clozeRatio:(+val('gmCloze')||25)/100,
+      avgFrontWords:+val('gmFrontW')||11,
+      avgBackWords:+val('gmBackW')||14,
+      preferredAlign:val('gmAlign')==='left'?'left':'center'
+    });
+    if(window.SFBus&&SFBus.emitLight)SFBus.emitLight('genmatrix:updated',{source:'training'});
+    toast('Generation Matrix updated');render();
+  },
+  gmreset:()=>{if(window.SFNoteEngine&&SFNoteEngine.resetMatrix){SFNoteEngine.resetMatrix();toast('Generation Matrix reset');render()}},
   nnreset:()=>{if(window.SFNeuralNet){SFNeuralNet.reset();toast('Neural weights reset');render()}},
   togaddtags:()=>{addTagsOpen=!addTagsOpen;render()},
   togaddai:()=>{addAiOpen=!addAiOpen;render()},

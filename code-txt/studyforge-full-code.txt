@@ -1,5 +1,5 @@
 # Study Forge Full Code Bundle (.txt)
-# Exported: 2026-12-22 23:57:50 -05:00
+# Exported: 2026-12-23 00:02:55 -05:00
 # File count: 69
 # [1] .github/workflows/ci.yml (3698 bytes, sha256:4f7b498260ee)
 # [2] .github/workflows/pages.yml (886 bytes, sha256:3208d4db292a)
@@ -37,27 +37,27 @@
 # [34] js/05c-views-reader.js (17355 bytes, sha256:fd69d92afd78)
 # [35] js/05-views-journal-mind-read.js (25185 bytes, sha256:fe4a82649780)
 # [36] js/06a-views-study-tracking.js (34157 bytes, sha256:e4fd4b3f37de)
-# [37] js/06b-views-plan-settings.js (31301 bytes, sha256:793e81c70940)
+# [37] js/06b-views-plan-settings.js (37642 bytes, sha256:6390a62599f2)
 # [38] js/06c-views-finance.js (25768 bytes, sha256:836ac4eb2a69)
 # [39] js/06d-views-models.js (13814 bytes, sha256:eb7ca1d3c508)
 # [40] js/06e-views-notes.js (15508 bytes, sha256:357dbacac1ce)
 # [41] js/06f-views-test-library.js (13474 bytes, sha256:349b1f95e571)
 # [42] js/07-home-hub.js (11517 bytes, sha256:5d83d6748494)
-# [43] js/08a-events.js (115443 bytes, sha256:2a609a34ea98)
+# [43] js/08a-events.js (117414 bytes, sha256:7365372b3150)
 # [44] js/08b-sync-boot.js (25952 bytes, sha256:e455013084bb)
 # [45] js/09-palette-shortcuts.js (17645 bytes, sha256:a094ea03a5fe)
 # [46] js/10a-problems-catalog.js (53454 bytes, sha256:07023a31dd11)
 # [47] js/10b-problems-engine.js (45544 bytes, sha256:388086cad51d)
 # [48] js/11-research-engine.js (10463 bytes, sha256:b0b71decc1d6)
 # [49] js/12-cross-link-router.js (7944 bytes, sha256:95404b156839)
-# [50] js/13-worker-sim.js (33916 bytes, sha256:828c7c5478f5)
+# [50] js/13-worker-sim.js (34262 bytes, sha256:7c7c1451d89a)
 # [51] js/14-autonomous-fund-security.js (37605 bytes, sha256:72c98df15512)
 # [52] js/15-image-occlusion.js (8565 bytes, sha256:6a7dabc506e0)
-# [53] js/16-notes-to-cards-engine.js (20876 bytes, sha256:e09c1801e920)
+# [53] js/16-notes-to-cards-engine.js (22941 bytes, sha256:74cc122a2065)
 # [54] js/17-picture-to-notes.js (11895 bytes, sha256:00ebc4256a6b)
 # [55] js/18-apple-pencil-reader.js (12766 bytes, sha256:308f6bfcfb0d)
-# [56] js/19-workload-optimizer.js (13935 bytes, sha256:7a0422a89b8e)
-# [57] js/20-personal-neural-net.js (19711 bytes, sha256:c17f995fd494)
+# [56] js/19-workload-optimizer.js (15509 bytes, sha256:54f0c915b3dc)
+# [57] js/20-personal-neural-net.js (36546 bytes, sha256:2497a2566ee7)
 # [58] js/brain-matrix.js (63940 bytes, sha256:1539ea818241)
 # [59] manifest.webmanifest (1242 bytes, sha256:76213684c302)
 # [60] README.md (3564 bytes, sha256:8d48d7e38bfd)
@@ -66,10 +66,10 @@
 # [63] Start-StudyForge-Windows.bat (113 bytes, sha256:140242a8bdc7)
 # [64] styles/reader.css (11592 bytes, sha256:0a8a71afe8db)
 # [65] styles/theme.css (50926 bytes, sha256:055ddd8e112e)
-# [66] sw.js (4125 bytes, sha256:56c4a7bbd01c)
-# [67] tests/studyforge.test.mjs (10589 bytes, sha256:5ffe63ef6fe5)
+# [66] sw.js (4125 bytes, sha256:f00e9978d77b)
+# [67] tests/studyforge.test.mjs (11239 bytes, sha256:0b800eb5fe6e)
 # [68] tests/verify-modules.mjs (5014 bytes, sha256:8b9519a4a849)
-# [69] types/studyforge.d.ts (5119 bytes, sha256:4d07a093a939)
+# [69] types/studyforge.d.ts (5885 bytes, sha256:4b8648472ec7)
 
 ===== BEGIN .github/workflows/ci.yml (3698B, sha256:4f7b498260ee) =====
 name: StudyForge CI Quality Gate
@@ -7007,7 +7007,7 @@ function renderTracking(v){
 }
 ===== END js/06a-views-study-tracking.js =====
 
-===== BEGIN js/06b-views-plan-settings.js (31301B, sha256:793e81c70940) =====
+===== BEGIN js/06b-views-plan-settings.js (37642B, sha256:6390a62599f2) =====
 // ==================== RENDER: PLAN (COURSES & WEIGHTED GPA) ====================
 function renderPlan(v){
   const courses=(S.plan&&S.plan.courses)||[];
@@ -7091,6 +7091,7 @@ function renderSettings(v){
     ['ai','AI & Voice'],
     ['sync','Sync & Backup'],
     ['brain','Brain'],
+    ['training','Training'],
     ['stats','Stats']
   ];
   const activeTab=tabs.some(t=>t[0]===settingsTab)?settingsTab:'app';
@@ -7337,7 +7338,6 @@ function renderSettings(v){
     const modCount=(window.SFModules?SFModules.tabs.length+SFModules.models.length+SFModules.problems.length:0);
     const testOpen=!!(window._sfTestToolsOpen||/[?&]test=1/.test(location.search||''));
     const simRep=window._lastSim10yReport||null;
-    const gm=(S.brain&&S.brain.cardGenMatrix)||null;
     const simHtml=simRep?`<div class="sq-tile" style="margin-top:10px">
       <div class="pillbar" style="margin-bottom:6px"><b>${simRep.allPassed?'PASS':'FAIL'} — ${simRep.days.toLocaleString()}-Day Stress Test (${esc(simRep.runtimeMs)} ms)</b><span class="m">${simRep.checksPassed}/${simRep.checksTotal} invariants</span></div>
       <div class="mgrid m4" style="margin:6px 0">
@@ -7366,7 +7366,7 @@ function renderSettings(v){
     body=`<div class="grid-2">
       <div class="c sq-card">
         <div class="pillbar" style="margin-bottom:8px">
-          <h2>Review &amp; Generation Matrix</h2>
+          <h2>Review &amp; Timing</h2>
         </div>
         <div class="mgrid m4">
           <div class="mbox"><b>${avgCardSec}</b><span>Avg Card Time</span></div>
@@ -7374,7 +7374,6 @@ function renderSettings(v){
           <div class="mbox"><b>${timed.length}/${cards.length}</b><span>Timed Cards</span></div>
           <div class="mbox"><b>${totalReviews}</b><span>Total Reviews</span></div>
         </div>
-        ${gm?`<div class="m" style="margin-top:6px">Matrix: <b>${gm.samples||0}</b> samples · Cloze ${Math.round((gm.clozeRatio||0)*100)}% · Align ${esc(gm.preferredAlign||'center')} · F/B ${gm.avgFrontWords||0}/${gm.avgBackWords||0} words</div>`:''}
         <h3 style="margin-top:12px">Problem Ratings &amp; Pointers</h3>
         <div class="m" style="margin-bottom:6px">Pointers: <b>${ptrs.length}</b> · Q&amp;A: <b>${((S.problems&&S.problems.qaDb)||[]).length}</b> · Hooks: <b>${modCount}</b> · Schema: <b>v${+S._schemaVersion||9}</b></div>
         ${Object.entries(pTracks).map(([tk,t])=>`<div class="row" style="padding:5px 0"><div class="row-body"><b>${esc(tk.toUpperCase())}</b></div><span class="m">Tier ${t.lvl||1} · Rating ${t.rating||1050} · ${t.solved||0}/${t.attempted||0} · ${t.avgSec||0}s avg</span></div>`).join('')}
@@ -7393,46 +7392,135 @@ function renderSettings(v){
         </div>
       </div>
     </div>`;
-  }else{
+  }else if(activeTab==='training'){
     const nn=window.SFNeuralNet&&SFNeuralNet.getSummary?SFNeuralNet.getSummary():null;
+    const gm=window.SFNoteEngine&&SFNoteEngine.ensureMatrix?SFNoteEngine.ensureMatrix():null;
     const wl=window.SFWorkload&&SFWorkload.stats?SFWorkload.stats():null;
     const pPct=v=>Math.round(Math.max(0,Math.min(100,((Number(v)||0)+1)*50)));
-    const nnCard=nn?`<div class="c sq-card" style="grid-column:1 / -1">
-      <div class="pillbar" style="margin-bottom:8px">
-        <h2 style="margin:0">Personal Neural Network</h2>
-        <div class="sf-actions-tight">
-          <button class="b sm${nn.enabled?' pri':''}" style="margin:0" data-a="nntog">${nn.enabled?'Active ✓':'Paused'}</button>
-          <button class="b sm" style="margin:0" data-a="nntrain">Train Cycle</button>
-          <button class="b sm" style="margin:0" data-a="nnreset">Reset</button>
+    const aPct=v=>Math.round(Math.max(0,Math.min(100,(Number(v)||0)*100)));
+    const secs=(window.SFNeuralNet&&SFNeuralNet.SECTIONS)||[];
+    const secLabels=(window.SFNeuralNet&&SFNeuralNet.SECTION_LABELS)||{};
+    const secNeurons=(window.SFNeuralNet&&SFNeuralNet.SECTION_NEURONS)||{};
+    const gmCh=(window.SFNeuralNet&&SFNeuralNet.GEN_CHANNELS)||[];
+    const gmLabels=(window.SFNeuralNet&&SFNeuralNet.GEN_LABELS)||{};
+    const topo=nn&&nn.layerSizes?nn.layerSizes.join('→'):'32→24→16→6→8';
+    const la=(nn&&nn.layerActivations)||{l0:0,l1:0,l2:0,l3:0,l4:0};
+    const hy=(nn&&nn.hyper)||{lr:0.03,l2:0.0004,momentum:0.5,genCoupling:0.65,autoTrain:true};
+    const affMap={};
+    ((nn&&nn.ranked)||[]).forEach(r=>{affMap[r.section]=Math.round((r.score||0)*100)});
+
+    body=nn?`<div class="sf-narrow" style="max-width:1040px">
+      <div class="c sq-card">
+        <div class="pillbar" style="margin-bottom:8px;flex-wrap:wrap;gap:8px">
+          <h2 style="margin:0">Neural &amp; Generation Matrix Training</h2>
+          <div class="sf-actions-tight">
+            <button class="b sm${nn.enabled?' pri':''}" style="margin:0" data-a="nntog">${nn.enabled?'Active ✓':'Paused'}</button>
+            <button class="b sm" style="margin:0" data-a="nntrain">Train Step</button>
+            <button class="b sm pri" style="margin:0" data-a="nnepoch">Run 25-Step Epoch</button>
+            <button class="b sm" style="margin:0" data-a="nnreset">Reset Network</button>
+          </div>
+        </div>
+        <div class="mgrid m4">
+          <div class="mbox"><b style="font-size:15px">${esc(topo)}</b><span>Topology (${nn.totalNeurons||86}n)</span></div>
+          <div class="mbox"><b>${nn.steps}</b><span>Samples Trained</span></div>
+          <div class="mbox"><b>${nn.lossEma}</b><span>Loss EMA</span></div>
+          <div class="mbox"><b style="font-size:15px">${esc(wl?wl.label:'Standard')}</b><span>CPU Profile</span></div>
+        </div>
+        <div style="margin-top:12px">
+          <div class="m" style="font-size:12px"><b>L0 · Section Neurons</b> (8×4 = 32) · ${(la.l0||0).toFixed(2)}</div>
+          <div class="bar" style="margin:3px 0 7px"><i style="width:${Math.min(100,aPct(la.l0))}%"></i></div>
+          <div class="m" style="font-size:12px"><b>L1 · Feature Cortex</b> (24 tanh) · ${(la.l1||0).toFixed(2)}</div>
+          <div class="bar" style="margin:3px 0 7px"><i style="width:${Math.min(100,aPct(la.l1))}%"></i></div>
+          <div class="m" style="font-size:12px"><b>L2 · Cross-Section Synthesis</b> (16 LeakyReLU) · ${(la.l2||0).toFixed(2)}</div>
+          <div class="bar" style="margin:3px 0 7px"><i style="width:${Math.min(100,aPct(la.l2))}%"></i></div>
+          <div class="m" style="font-size:12px"><b>L3 · Generation Matrix Gate</b> (6 channels) · ${(la.l3||0).toFixed(2)}</div>
+          <div class="bar" style="margin:3px 0 7px"><i style="width:${Math.min(100,aPct(la.l3))}%"></i></div>
+          <div class="m" style="font-size:12px"><b>L4 · Output Heads</b> (8 softmax · Top: ${esc(nn.topLabel)}) · ${(la.l4||0).toFixed(2)}</div>
+          <div class="bar" style="margin:3px 0 0"><i style="width:${Math.min(100,aPct((nn.ranked&&nn.ranked[0]&&nn.ranked[0].score)||0))}%"></i></div>
         </div>
       </div>
-      <div class="mgrid m4">
-        <div class="mbox"><b>${nn.linkedSections}/8</b><span>Sections Linked</span></div>
-        <div class="mbox"><b>${nn.steps}</b><span>Samples Learned</span></div>
-        <div class="mbox"><b style="font-size:15px">${esc(nn.topLabel)}</b><span>Top Affinity</span></div>
-        <div class="mbox"><b style="font-size:15px">${esc(wl?wl.label:'Standard')}</b><span>CPU Profile</span></div>
-      </div>
-      <div class="grid-2 sf-gap-8" style="margin-top:12px">
-        <div class="sq-tile">
-          <div class="m" style="margin-bottom:6px"><b>Learned Persona</b> · Peak: ${esc(nn.peakWindow)} · Focus: ${nn.recommendedFocusMin}m</div>
-          <div class="m" style="font-size:12px">Verbal ↔ Visual (${pPct(nn.persona.visualVsVerbal)}%)</div>
-          <div class="bar" style="margin:3px 0 7px"><i style="width:${pPct(nn.persona.visualVsVerbal)}%"></i></div>
-          <div class="m" style="font-size:12px">Sprint ↔ Deep (${pPct(nn.persona.deepVsSprint)}%)</div>
-          <div class="bar" style="margin:3px 0 7px"><i style="width:${pPct(nn.persona.deepVsSprint)}%"></i></div>
-          <div class="m" style="font-size:12px">Reflective ↔ Active (${pPct(nn.persona.activeVsReflective)}%)</div>
-          <div class="bar" style="margin:3px 0 7px"><i style="width:${pPct(nn.persona.activeVsReflective)}%"></i></div>
-          <div class="m" style="font-size:12px">Challenge Appetite (${pPct(nn.persona.challengeAppetite)}%)</div>
-          <div class="bar" style="margin:3px 0 0"><i style="width:${pPct(nn.persona.challengeAppetite)}%"></i></div>
+
+      <div class="c sq-card">
+        <div class="pillbar" style="margin-bottom:8px">
+          <h2 style="margin:0">Section Neurons (8 × 4 = 32)</h2>
+          <span class="m">Peak: ${esc(nn.peakWindow)} · Focus: ${nn.recommendedFocusMin}m</span>
         </div>
-        <div class="sq-tile">
-          <div class="m" style="margin-bottom:6px"><b>Section Affinities</b> · Loss ${nn.lossEma}</div>
-          ${(nn.ranked||[]).slice(0,4).map(r=>`<div class="row" style="padding:4px 0"><div class="row-body"><b>${esc(r.label)}</b></div><span class="m">${Math.round(r.score*100)}%</span></div>`).join('')}
-          ${wl?`<div class="m" style="font-size:12px;margin-top:8px">Workload: ${wl.cores} cores · Budget ${wl.frameBudgetMs}ms · Save ${wl.saveDebounceMs}ms · Worker ${wl.heavyWorkerRuns} · Cache ${wl.cacheHitPct}% (${wl.cacheHits}/${wl.cacheHits+wl.cacheMisses})</div>`:''}
+        <div class="grid-2 sf-gap-8">
+          ${secs.map(sec=>{
+            const vals=(nn.sectionActivations&&nn.sectionActivations[sec])||[0,0,0,0];
+            const names=secNeurons[sec]||['N1','N2','N3','N4'];
+            const gain=(nn.sectionGains&&nn.sectionGains[sec])||1.0;
+            return `<div class="sq-tile">
+              <div class="pillbar" style="margin-bottom:6px">
+                <div><b>${esc(secLabels[sec]||sec)}</b> <span class="m">· ${affMap[sec]||0}%</span></div>
+                <div class="sf-actions-tight">
+                  <input type="number" step="0.1" min="0.2" max="2.5" data-nngain="${esc(sec)}" value="${gain}" aria-label="${esc(sec)} gain" style="width:66px;min-height:28px;padding:3px 6px;margin:0;font-size:12px">
+                  <button class="b sm" style="margin:0;min-height:28px;padding:2px 8px;font-size:12px" data-a="nntrainsec" data-sec="${esc(sec)}">+ Reinforce</button>
+                </div>
+              </div>
+              ${vals.map((v,i)=>`<div style="margin-bottom:4px">
+                <div class="m" style="font-size:11px;display:flex;justify-content:space-between"><span>${esc(names[i])}</span><span>${Math.round(v*100)}%</span></div>
+                <div class="bar" style="margin:2px 0 0;height:5px"><i style="width:${Math.min(100,Math.max(0,Math.round(v*100)))}%"></i></div>
+              </div>`).join('')}
+            </div>`;
+          }).join('')}
         </div>
       </div>
-    </div>`:'';
+
+      <div class="grid-2 sf-gap-8">
+        <div class="c sq-card">
+          <div class="pillbar" style="margin-bottom:8px">
+            <h2 style="margin:0">Generation Matrix (L3 Gate)</h2>
+            <span class="m">${gm?gm.samples||0:0} samples</span>
+          </div>
+          ${gmCh.map(ch=>{
+            const base=gm&&gm.angleWeights&&gm.angleWeights[ch]!=null?gm.angleWeights[ch]:1.0;
+            const bn=nn.genBottleneck&&nn.genBottleneck[ch];
+            const eff=bn?(base*bn.multiplier).toFixed(2):base.toFixed(2);
+            return `<div style="margin-bottom:8px">
+              <div class="m" style="font-size:12px;display:flex;justify-content:space-between"><b>${esc(gmLabels[ch]||ch)}</b><span>Base ${Number(base).toFixed(2)} → Eff ${eff}</span></div>
+              <input type="number" step="0.05" min="0.4" max="2.0" id="gm_${esc(ch)}" value="${Number(base).toFixed(2)}" style="margin:3px 0 0;min-height:32px">
+            </div>`;
+          }).join('')}
+          <div class="grid-2 sf-gap-6" style="margin-top:8px">
+            <label class="m"><b>Cloze Ratio (%)</b><input id="gmCloze" type="number" min="5" max="85" value="${Math.round(((gm&&gm.clozeRatio)||0.25)*100)}"></label>
+            <label class="m"><b>Alignment</b><select id="gmAlign"><option value="center"${(!gm||gm.preferredAlign!=='left')?' selected':''}>Center</option><option value="left"${(gm&&gm.preferredAlign==='left')?' selected':''}>Left</option></select></label>
+            <label class="m"><b>Target Front Words</b><input id="gmFrontW" type="number" min="3" max="40" value="${(gm&&gm.avgFrontWords)||11}"></label>
+            <label class="m"><b>Target Back Words</b><input id="gmBackW" type="number" min="3" max="50" value="${(gm&&gm.avgBackWords)||14}"></label>
+          </div>
+          <div class="sf-actions" style="margin-top:8px">
+            <button class="b pri sm" data-a="gmsave">Save Matrix</button>
+            <button class="b sm" data-a="gmreset">Reset Matrix</button>
+          </div>
+        </div>
+
+        <div class="c sq-card">
+          <h2>Hyperparameters &amp; Persona</h2>
+          <div class="grid-2 sf-gap-6">
+            <label class="m"><b>Learning Rate</b><input id="nnLr" type="number" step="0.005" min="0.005" max="0.15" value="${hy.lr}"></label>
+            <label class="m"><b>L2 Decay</b><input id="nnL2" type="number" step="0.0001" min="0" max="0.01" value="${hy.l2}"></label>
+            <label class="m"><b>Momentum</b><input id="nnMom" type="number" step="0.05" min="0" max="0.95" value="${hy.momentum}"></label>
+            <label class="m"><b>Matrix Coupling</b><input id="nnCouple" type="number" step="0.05" min="0" max="1" value="${hy.genCoupling}"></label>
+          </div>
+          <label class="m" style="display:flex;align-items:center;gap:8px;margin:8px 0;cursor:pointer">
+            <input type="checkbox" id="nnAuto"${hy.autoTrain!==false?' checked':''}>
+            <span>Auto-train in background</span>
+          </label>
+          <div style="margin-top:10px">
+            <label class="m"><b>Verbal ↔ Visual (${pPct(nn.persona.visualVsVerbal)}%)</b><input id="nnPVis" type="range" min="-1" max="1" step="0.05" value="${nn.persona.visualVsVerbal}"></label>
+            <label class="m"><b>Sprint ↔ Deep (${pPct(nn.persona.deepVsSprint)}%)</b><input id="nnPDeep" type="range" min="-1" max="1" step="0.05" value="${nn.persona.deepVsSprint}"></label>
+            <label class="m"><b>Reflective ↔ Active (${pPct(nn.persona.activeVsReflective)}%)</b><input id="nnPAct" type="range" min="-1" max="1" step="0.05" value="${nn.persona.activeVsReflective}"></label>
+            <label class="m"><b>Challenge Appetite (${pPct(nn.persona.challengeAppetite)}%)</b><input id="nnPChal" type="range" min="-1" max="1" step="0.05" value="${nn.persona.challengeAppetite}"></label>
+          </div>
+          <div class="sf-actions" style="margin-top:10px">
+            <button class="b pri sm" data-a="nnsavecfg">Save Training Config</button>
+          </div>
+          ${wl?`<div class="m" style="font-size:12px;margin-top:10px">Workload: ${wl.cores} cores · Budget ${wl.frameBudgetMs}ms · Save ${wl.saveDebounceMs}ms · Worker ${wl.heavyWorkerRuns} · Cache ${wl.cacheHitPct}%</div>`:''}
+        </div>
+      </div>
+    </div>`:'<div class="c m">Neural training engine unavailable.</div>';
+  }else{
     body=`<div class="grid-2">
-      ${nnCard}
       <div class="c">
         <div class="pillbar">
           <h2>Adaptive Brain Policy</h2>
@@ -8725,7 +8813,7 @@ document.addEventListener('change', e => {
 });
 ===== END js/07-home-hub.js =====
 
-===== BEGIN js/08a-events.js (115443B, sha256:2a609a34ea98) =====
+===== BEGIN js/08a-events.js (117414B, sha256:7365372b3150) =====
 // ==================== GLOBAL EVENT DELEGATION (ACTION MAP) ====================
 $('menuToggle').addEventListener('click',()=>{drawerOpen=!drawerOpen;renderDrawer()});
 $('drawerBg').addEventListener('click',()=>{drawerOpen=false;renderDrawer()});
@@ -8828,7 +8916,46 @@ const ACTIONS={
   togimpdest:()=>{impDestOpen=!impDestOpen;render()},
   togimpother:()=>{impOtherOpen=!impOtherOpen;render()},
   nntog:()=>{if(window.SFNeuralNet){SFNeuralNet.setEnabled(!SFNeuralNet.isEnabled());toast(SFNeuralNet.isEnabled()?'Neural Network active':'Neural Network paused');render()}},
-  nntrain:()=>{if(window.SFNeuralNet){const s=SFNeuralNet.getSummary();const order=['study','notes','problems','test','read','journal','mind','plan'];const target=order[s.steps%order.length];SFNeuralNet.trainStep(target,0.85,undefined,{source:'manual'});toast('Neural cycle updated');render()}},
+  nntrain:()=>{if(window.SFNeuralNet){const s=SFNeuralNet.getSummary();const order=['study','notes','problems','test','read','journal','mind','plan'];const target=order[s.steps%order.length];SFNeuralNet.trainStep(target,0.85,undefined,{source:'manual'});toast('Neural step updated');render()}},
+  nnepoch:()=>{if(window.SFNeuralNet&&SFNeuralNet.trainEpoch){const r=SFNeuralNet.trainEpoch(25);toast(`Trained ${r.steps}-step epoch (loss ${r.lossEma})`);render()}},
+  nntrainsec:t=>{if(window.SFNeuralNet&&t.dataset.sec){SFNeuralNet.trainStep(t.dataset.sec,1.0,undefined,{source:'studio'});toast(`Reinforced ${SFNeuralNet.SECTION_LABELS[t.dataset.sec]||t.dataset.sec}`);render()}},
+  nnsavecfg:()=>{
+    if(!window.SFNeuralNet||!SFNeuralNet.updateHyper)return;
+    const sectionGains={};
+    document.querySelectorAll('[data-nngain]').forEach(el=>{sectionGains[el.dataset.nngain]=+el.value||1});
+    SFNeuralNet.updateHyper({
+      lr:+val('nnLr')||0.03,
+      l2:+val('nnL2')||0.0004,
+      momentum:+val('nnMom')||0.5,
+      genCoupling:+$('nnCouple').value,
+      autoTrain:$('nnAuto')?!!$('nnAuto').checked:true,
+      sectionGains,
+      persona:{
+        visualVsVerbal:$('nnPVis')?+$('nnPVis').value:0,
+        deepVsSprint:$('nnPDeep')?+$('nnPDeep').value:0,
+        activeVsReflective:$('nnPAct')?+$('nnPAct').value:0,
+        challengeAppetite:$('nnPChal')?+$('nnPChal').value:0
+      }
+    });
+    toast('Training config saved');render();
+  },
+  gmsave:()=>{
+    if(!window.SFNoteEngine||!SFNoteEngine.updateMatrixConfig)return;
+    const angleWeights={};
+    ['if_cond','if_not','before_if','after_if','visual_cloze','connection'].forEach(ch=>{
+      const el=$('gm_'+ch);if(el)angleWeights[ch]=+el.value||1.0;
+    });
+    SFNoteEngine.updateMatrixConfig({
+      angleWeights,
+      clozeRatio:(+val('gmCloze')||25)/100,
+      avgFrontWords:+val('gmFrontW')||11,
+      avgBackWords:+val('gmBackW')||14,
+      preferredAlign:val('gmAlign')==='left'?'left':'center'
+    });
+    if(window.SFBus&&SFBus.emitLight)SFBus.emitLight('genmatrix:updated',{source:'training'});
+    toast('Generation Matrix updated');render();
+  },
+  gmreset:()=>{if(window.SFNoteEngine&&SFNoteEngine.resetMatrix){SFNoteEngine.resetMatrix();toast('Generation Matrix reset');render()}},
   nnreset:()=>{if(window.SFNeuralNet){SFNeuralNet.reset();toast('Neural weights reset');render()}},
   togaddtags:()=>{addTagsOpen=!addTagsOpen;render()},
   togaddai:()=>{addAiOpen=!addAiOpen;render()},
@@ -13932,7 +14059,7 @@ window.SFLink = (() => {
 })();
 ===== END js/12-cross-link-router.js =====
 
-===== BEGIN js/13-worker-sim.js (33916B, sha256:828c7c5478f5) =====
+===== BEGIN js/13-worker-sim.js (34262B, sha256:7c7c1451d89a) =====
 // ==================== INLINE WEB WORKER + 10-YEAR (3,650-DAY) LONGITUDINAL SIMULATOR ====================
 // Offloads background text/CSV stats off the main thread when available, with clean synchronous fallback.
 window.SFWorker = (() => {
@@ -14442,20 +14569,21 @@ window.SFSimulator = (() => {
       recInvest = (rec.invest || []).length;
       recPapers = (rec.papers || []).length;
 
-      // Exercise Personal Neural Network (8 sections) & Workload Optimizer memoization cache
+      // Exercise Multi-Layer Neural Network (32->24->16->6 GM->8) & Workload Optimizer memoization cache
       let nnOk = false, nnDetail = 'Unavailable', wlOk = false, wlHitsGain = 0;
       if (window.SFNeuralNet && SFNeuralNet.trainStep && SFNeuralNet.predict) {
         const secs = SFNeuralNet.SECTIONS || ['study', 'notes', 'problems', 'test', 'read', 'journal', 'mind', 'plan'];
-        const xCtx = SFNeuralNet.encodeContext(S, 14);
+        const enc = SFNeuralNet.encodeContext(S, 14);
         for (let ni = 0; ni < 16; ni++) {
-          SFNeuralNet.trainStep(secs[ni % secs.length], 0.9, xCtx, { hour: 9 + (ni % 12), source: ni % 3 === 0 ? 'ink' : 'sim' });
+          SFNeuralNet.trainStep(secs[ni % secs.length], 0.9, enc, { hour: 9 + (ni % 12), source: ni % 3 === 0 ? 'ink' : 'sim', angle: ni % 2 === 0 ? 'if_cond' : 'if_not' });
         }
         const np = SFNeuralNet.predict(S, 14);
         const net = SFNeuralNet.ensureNet();
+        const mod = SFNeuralNet.getGenMatrixModulation ? SFNeuralNet.getGenMatrixModulation() : null;
         const pSum = (np.probs || []).reduce((a, b) => a + b, 0);
-        const finiteW = net.W1.flat().every(Number.isFinite) && net.W2.flat().every(Number.isFinite);
-        nnOk = finiteW && Math.abs(pSum - 1) < 1e-3 && net.steps >= 16 && (np.linkedSections || 0) >= 8;
-        nnDetail = `${net.steps} steps, sum=${pSum.toFixed(3)}, top=${np.topLabel || np.topSection}`;
+        const finiteW = net.W1.flat().every(Number.isFinite) && net.W2.flat().every(Number.isFinite) && net.W3.flat().every(Number.isFinite) && net.W4.flat().every(Number.isFinite);
+        nnOk = finiteW && Math.abs(pSum - 1) < 1e-3 && net.steps >= 16 && (enc.flat || []).length === 32 && !!(mod && mod.angleMultipliers && mod.angleMultipliers.if_cond > 0);
+        nnDetail = `${(np.layerSizes || []).join('→')}, ${net.steps} steps, sum=${pSum.toFixed(3)}, top=${np.topLabel || np.topSection}`;
       }
       if (window.SFWorkload && SFWorkload.stats && window.SFBrain && SFBrain.computeSignals) {
         const beforeHits = SFWorkload.stats().cacheHits || 0;
@@ -15670,7 +15798,7 @@ window.SFOcclusion = (() => {
 })();
 ===== END js/15-image-occlusion.js =====
 
-===== BEGIN js/16-notes-to-cards-engine.js (20876B, sha256:e09c1801e920) =====
+===== BEGIN js/16-notes-to-cards-engine.js (22941B, sha256:74cc122a2065) =====
 // ==================== NATIVE MULTI-ANGLE NOTES-TO-CARDS ENGINE & ADAPTIVE USER MATRIX ====================
 // Zero-API local algorithm combining:
 // 1. Wozniak / SuperMemo 20 Minimum-Information & Atomic Recall rules
@@ -15810,6 +15938,9 @@ window.SFNoteEngine = (() => {
     } else if (/\bconnect|\blink|\brelate|\bcompare|\bdiffer/i.test(front)) {
       m.angleWeights.connection = clamp(m.angleWeights.connection + 0.05, 0.4, 2.0);
     }
+    if (!silent && window.SFBus && SFBus.emitLight) {
+      SFBus.emitLight('genmatrix:updated', { source, clozeRatio: m.clozeRatio, samples: m.samples });
+    }
     return m;
   }
 
@@ -15822,6 +15953,9 @@ window.SFNoteEngine = (() => {
     const fast = Number(secSpent) > 0 && Number(secSpent) <= 8;
     const delta = q === 0 ? 0.04 : q === 1 ? 0.02 : (q === 2 && fast ? 0.01 : q === 3 ? -0.02 : 0);
     m.angleWeights[ang] = Math.round(clamp(m.angleWeights[ang] + delta, 0.45, 2.0) * 100) / 100;
+    if (window.SFBus && SFBus.emitLight) {
+      SFBus.emitLight('genmatrix:updated', { angle: ang, q, samples: m.samples });
+    }
   }
 
   function shorten(s, maxWords) {
@@ -15977,6 +16111,12 @@ window.SFNoteEngine = (() => {
 
   function generateFromText(rawText, opts = {}) {
     const m = ensureMatrix();
+    const nnMod = (typeof window !== 'undefined' && window.SFNeuralNet && SFNeuralNet.isEnabled && SFNeuralNet.isEnabled() && SFNeuralNet.getGenMatrixModulation)
+      ? SFNeuralNet.getGenMatrixModulation()
+      : null;
+    const effClozeRatio = clamp(m.clozeRatio + (nnMod ? nnMod.targetClozeShift : 0), 0.05, 0.85);
+    const effBackWords = clamp(m.avgBackWords * (nnMod ? nnMod.targetBackScale : 1), 6, 40);
+    const effAngleW = ang => (m.angleWeights && m.angleWeights[ang] ? m.angleWeights[ang] : 1.0) * (nnMod && nnMod.angleMultipliers && nnMod.angleMultipliers[ang] ? nnMod.angleMultipliers[ang] : 1.0);
     const course = String(opts.course || 'General').trim() || 'General';
     const unit = String(opts.unit || 'Unit 1').trim() || 'Unit 1';
     const maxCards = clamp(+opts.maxCards || 24, 4, 80);
@@ -15991,10 +16131,10 @@ window.SFNoteEngine = (() => {
       const key = f.toLowerCase().replace(/\s+/g, ' ');
       if (seen.has(key)) return;
       seen.add(key);
-      const w = (m.angleWeights && m.angleWeights[angle]) || 1.0;
+      const w = effAngleW(angle);
       candidates.push(Object.assign({
         front: f,
-        back: shorten(b, Math.max(10, Math.round(m.avgBackWords * 2.2))),
+        back: shorten(b, Math.max(10, Math.round(effBackWords * 2.2))),
         angle,
         score: w,
         align: m.preferredAlign
@@ -16019,7 +16159,7 @@ window.SFNoteEngine = (() => {
     props.forEach((p, idx) => {
       const label = p.condClause || p.anchor;
       // 1. IF (direct condition/supposition)
-      if (m.clozeRatio >= 0.45 && p.entities.length >= 2) {
+      if (effClozeRatio >= 0.45 && p.entities.length >= 2) {
         const cz = buildClozeText(p.raw, p.entities[p.entities.length - 1]);
         if (cz) pushCand(cz, p.entities[p.entities.length - 1], 'if_cond');
         else pushCand(`If ${label} — what happens?`, p.mechanism, 'if_cond');
@@ -16082,7 +16222,7 @@ window.SFNoteEngine = (() => {
     // Prioritize highest-weight angles while ensuring broad angle coverage across the note
     const byAngle = {};
     candidates.forEach(c => { (byAngle[c.angle] = byAngle[c.angle] || []).push(c); });
-    const angleOrder = Object.keys(byAngle).sort((a, b) => (m.angleWeights[b] || 1) - (m.angleWeights[a] || 1));
+    const angleOrder = Object.keys(byAngle).sort((a, b) => effAngleW(b) - effAngleW(a));
     const selected = [];
     let round = 0;
     while (selected.length < maxCards && angleOrder.some(a => byAngle[a][round])) {
@@ -16153,8 +16293,32 @@ window.SFNoteEngine = (() => {
     return Object.assign({}, res, { created: made });
   }
 
+  function updateMatrixConfig(patch = {}) {
+    const m = ensureMatrix();
+    if (patch.angleWeights && typeof patch.angleWeights === 'object') {
+      Object.keys(DEFAULT_ANGLES).forEach(k => {
+        if (patch.angleWeights[k] != null) m.angleWeights[k] = Math.round(clamp(Number(patch.angleWeights[k]) || 1, 0.4, 2.0) * 100) / 100;
+      });
+    }
+    if (patch.clozeRatio != null) m.clozeRatio = Math.round(clamp(Number(patch.clozeRatio), 0.05, 0.85) * 100) / 100;
+    if (patch.avgFrontWords != null) m.avgFrontWords = Math.round(clamp(Number(patch.avgFrontWords) || 11, 3, 40) * 10) / 10;
+    if (patch.avgBackWords != null) m.avgBackWords = Math.round(clamp(Number(patch.avgBackWords) || 14, 3, 50) * 10) / 10;
+    if (patch.preferredAlign === 'left' || patch.preferredAlign === 'center') m.preferredAlign = patch.preferredAlign;
+    if (typeof save === 'function') save();
+    return m;
+  }
+
+  function resetMatrix() {
+    if (!S.brain || typeof S.brain !== 'object') S.brain = { policy: {}, brief: null, proposals: [], appliedEvo: [] };
+    S.brain.cardGenMatrix = defaultMatrix();
+    if (typeof save === 'function') save();
+    return S.brain.cardGenMatrix;
+  }
+
   return {
     ensureMatrix,
+    updateMatrixConfig,
+    resetMatrix,
     observeUserCard,
     observeReviewOutcome,
     parsePropositions,
@@ -16812,7 +16976,7 @@ window.SFInk = (() => {
 })();
 ===== END js/18-apple-pencil-reader.js =====
 
-===== BEGIN js/19-workload-optimizer.js (13935B, sha256:7a0422a89b8e) =====
+===== BEGIN js/19-workload-optimizer.js (15509B, sha256:54f0c915b3dc) =====
 // ==================== HARDWARE-ADAPTIVE WORKLOAD & CPU OPTIMIZER ====================
 // Separates heavy CPU tasks (matrix scoring, research synthesis, neural training, 10k-card indexing)
 // onto a reusable idle-terminated Blob Web Worker / adaptive frame-sliced queue, while coalescing
@@ -16834,50 +16998,48 @@ window.SFWorkload = (() => {
             return Object.assign({}, it, { score: +(base + urgency * 0.65 + affinity * 0.8).toFixed(4) });
           }).sort((a, b) => b.score - a.score);
         } else if (msg.kind === 'neuralStep') {
-          const { net, x, targetIdx, lr, l2, gradScale } = msg;
-          const H = net.b1.length, I = x.length, O = net.b2.length;
-          const h = new Array(H);
-          for (let j = 0; j < H; j++) {
-            let s = net.b1[j];
-            const row = net.W1[j];
-            for (let i = 0; i < I; i++) s += row[i] * x[i];
-            h[j] = Math.tanh(s);
-          }
-          const logits = new Array(O);
-          let maxL = -Infinity;
-          for (let k = 0; k < O; k++) {
-            let s = net.b2[k];
-            const row = net.W2[k];
-            for (let j = 0; j < H; j++) s += row[j] * h[j];
-            logits[k] = s;
-            if (s > maxL) maxL = s;
-          }
-          let sumE = 0;
-          const probs = new Array(O);
-          for (let k = 0; k < O; k++) { probs[k] = Math.exp(logits[k] - maxL); sumE += probs[k]; }
-          for (let k = 0; k < O; k++) probs[k] /= (sumE || 1);
+          const { net, x, gmGates, gmTarget, targetIdx, lr, l2, coupling, gradScale } = msg;
+          const I = x.length, H1 = net.b1.length, H2 = net.b2.length, G = net.b3.length, O = net.b4.length;
           const clamp = v => Math.max(-1, Math.min(1, Number.isFinite(v) ? v : 0));
           const round4 = v => Math.round((Number.isFinite(v) ? v : 0) * 10000) / 10000;
-          const dLog = new Array(O);
-          const scale = Number.isFinite(gradScale) ? gradScale : 1;
-          for (let k = 0; k < O; k++) dLog[k] = clamp((probs[k] - (k === targetIdx ? 1 : 0)) * scale);
-          const dH = new Array(H).fill(0);
-          const W2 = net.W2.map((row, k) => row.map((w, j) => {
-            dH[j] += w * dLog[k];
-            const nw = w - lr * (dLog[k] * h[j] + l2 * w);
-            return round4(nw);
-          }));
-          const b2 = net.b2.map((b, k) => round4(b - lr * dLog[k]));
-          const W1 = net.W1.map((row, j) => {
-            const dh = clamp(dH[j] * (1 - h[j] * h[j]));
-            return row.map((w, i) => round4(w - lr * (dh * x[i] + l2 * w)));
-          });
-          const b1 = net.b1.map((b, j) => {
-            const dh = clamp(dH[j] * (1 - h[j] * h[j]));
-            return round4(b - lr * dh);
-          });
+          const sig = v => 1 / (1 + Math.exp(-Math.max(-20, Math.min(20, v))));
+          const lrelu = v => (v >= 0 ? v : 0.1 * v);
+          const h1 = new Array(H1);
+          for (let j = 0; j < H1; j++) { let s = net.b1[j]; const r = net.W1[j]; for (let i = 0; i < I; i++) s += r[i] * x[i]; h1[j] = Math.tanh(s); }
+          const z2 = new Array(H2), h2 = new Array(H2);
+          for (let j = 0; j < H2; j++) { let s = net.b2[j]; const r = net.W2[j]; for (let i = 0; i < H1; i++) s += r[i] * h1[i]; z2[j] = s; h2[j] = lrelu(s); }
+          const gmRaw = new Array(G), gmGated = new Array(G);
+          for (let m = 0; m < G; m++) { let s = net.b3[m]; const r = net.W3[m]; for (let j = 0; j < H2; j++) s += r[j] * h2[j]; gmRaw[m] = sig(s); const gate = 1 + ((gmGates[m] || 1) - 1) * (coupling || 0.65); gmGated[m] = Math.tanh(gmRaw[m] * gate); }
+          const l4in = gmGated.concat(h2);
+          const logits = new Array(O); let maxL = -Infinity;
+          for (let k = 0; k < O; k++) { let s = net.b4[k]; const r = net.W4[k]; for (let i = 0; i < l4in.length; i++) s += r[i] * l4in[i]; logits[k] = s; if (s > maxL) maxL = s; }
+          let sumE = 0; const probs = new Array(O);
+          for (let k = 0; k < O; k++) { probs[k] = Math.exp(Math.max(-30, Math.min(30, logits[k] - maxL))); sumE += probs[k]; }
+          for (let k = 0; k < O; k++) probs[k] /= (sumE || 1);
+          const dLog = probs.map((p, k) => clamp((p - (k === targetIdx ? 1 : 0)) * (gradScale || 1)));
+          const dL4In = new Array(l4in.length).fill(0);
+          const W4 = net.W4.map((row, k) => row.map((w, i) => { dL4In[i] += w * dLog[k]; return round4(w - lr * (dLog[k] * l4in[i] + l2 * w)); }));
+          const b4 = net.b4.map((b, k) => round4(b - lr * dLog[k]));
+          let genLoss = 0;
+          const dGm = new Array(G);
+          for (let m = 0; m < G; m++) {
+            const gate = 1 + ((gmGates[m] || 1) - 1) * (coupling || 0.65);
+            const aux = gmTarget ? (gmRaw[m] - gmTarget[m]) : 0;
+            genLoss += aux * aux;
+            const dSig = gmRaw[m] * (1 - gmRaw[m]);
+            dGm[m] = clamp(dL4In[m] * (1 - gmGated[m] * gmGated[m]) * gate * dSig + 0.35 * aux * dSig);
+          }
+          genLoss /= G;
+          const dH2 = new Array(H2); for (let j = 0; j < H2; j++) dH2[j] = dL4In[G + j];
+          const W3 = net.W3.map((row, m) => row.map((w, j) => { dH2[j] += w * dGm[m]; return round4(w - lr * (dGm[m] * h2[j] + l2 * w)); }));
+          const b3 = net.b3.map((b, m) => round4(b - lr * dGm[m]));
+          const dH1 = new Array(H1).fill(0);
+          const W2 = net.W2.map((row, j) => { const dz = clamp(dH2[j] * (z2[j] >= 0 ? 1 : 0.1)); return row.map((w, i) => { dH1[i] += w * dz; return round4(w - lr * (dz * h1[i] + l2 * w)); }); });
+          const b2 = net.b2.map((b, j) => round4(b - lr * clamp(dH2[j] * (z2[j] >= 0 ? 1 : 0.1))));
+          const W1 = net.W1.map((row, j) => { const dz = clamp(dH1[j] * (1 - h1[j] * h1[j])); return row.map((w, i) => round4(w - lr * (dz * x[i] + l2 * w))); });
+          const b1 = net.b1.map((b, j) => round4(b - lr * clamp(dH1[j] * (1 - h1[j] * h1[j]))));
           const loss = -Math.log(Math.max(1e-6, probs[targetIdx] || 1e-6));
-          result = { W1, b1, W2, b2, loss, probs };
+          result = { W1, b1, W2, b2, W3, b3, W4, b4, loss, genLoss, probs, gmGated };
         } else if (msg.kind === 'indexCards') {
           const cards = Array.isArray(msg.cards) ? msg.cards : [];
           const now = Number(msg.now) || Date.now();
@@ -17208,11 +17370,16 @@ window.SFWorkload = (() => {
 })();
 ===== END js/19-workload-optimizer.js =====
 
-===== BEGIN js/20-personal-neural-net.js (19711B, sha256:c17f995fd494) =====
-// ==================== PERSONAL BACKGROUND NEURAL NETWORK ====================
-// Lightweight 2-layer on-device MLP (16 -> 12 tanh -> 8 softmax) linking all StudyForge sections.
-// Learns continuously in idle/worker slices from real user interactions via online SGD + L2 decay,
-// persisting compact quantized weights (~2.4 KB) inside S.brain.neuralNet.
+===== BEGIN js/20-personal-neural-net.js (36546B, sha256:2497a2566ee7) =====
+// ==================== DEEP SECTION-CLUSTERED NEURAL NETWORK -> GENERATION MATRIX ====================
+// On-device 4-layer architecture:
+//   L0: 32 section sensory neurons (8 sections x 4 dedicated neurons each)
+//   L1: 24 tanh feature extraction neurons (section-gain weighted)
+//   L2: 16 LeakyReLU cross-section synthesis neurons
+//   L3:  6 sigmoid Generation Matrix bottleneck neurons (if_cond, if_not, before_if, after_if, visual_cloze, connection)
+//        gated directly by live S.brain.cardGenMatrix weights
+//   L4:  8 softmax section output heads (consuming BOTH L3 GM bottleneck + L2 synthesis skip = 22 inputs)
+// Persists compact quantized weights inside S.brain.neuralNet (ver: 2).
 window.SFNeuralNet = (() => {
   const SECTIONS = ['study', 'notes', 'problems', 'test', 'read', 'journal', 'mind', 'plan'];
   const SECTION_LABELS = {
@@ -17225,18 +17392,44 @@ window.SFNeuralNet = (() => {
     mind: 'Mind & Focus',
     plan: 'Plan & Finance'
   };
-  const IN_DIM = 16;
-  const HID_DIM = 12;
-  const OUT_DIM = SECTIONS.length;
-  const L2 = 0.0004;
-  const BASE_LR = 0.035;
+  const SECTION_NEURONS = {
+    study: ['Due Pressure', 'Recall Speed', 'Stability Index', 'Cloze / Visual'],
+    notes: ['Doc Volume', 'Highlights', 'Bookmark / Ink', 'Page Velocity'],
+    problems: ['Accuracy', 'Daily Quota', 'Rating Tier', 'Track Breadth'],
+    test: ['Quiz / Match', 'Cadence', 'Concept Cover', 'Speed / Prec.'],
+    read: ['Book Progress', 'Trophies', 'WPM Calib.', 'Consistency'],
+    journal: ['Recency', '7d Cadence', 'Depth', 'Echo Link'],
+    mind: ['Focus Sprint', 'Word Mastery', 'Coach Acc.', 'Eye Training'],
+    plan: ['Goal Urgency', 'Course Health', 'Budget Disc.', 'Circadian']
+  };
+  const GEN_CHANNELS = ['if_cond', 'if_not', 'before_if', 'after_if', 'visual_cloze', 'connection'];
+  const GEN_LABELS = {
+    if_cond: 'IF Condition',
+    if_not: 'IF NOT Counter.',
+    before_if: 'BEFORE Prereq.',
+    after_if: 'AFTER Conseq.',
+    visual_cloze: 'Visual / Cloze',
+    connection: 'Connection'
+  };
+
+  const NEURONS_PER_SEC = 4;
+  const IN_DIM = SECTIONS.length * NEURONS_PER_SEC; // 32
+  const H1_DIM = 24;
+  const H2_DIM = 16;
+  const GM_DIM = GEN_CHANNELS.length; // 6
+  const L4_IN_DIM = GM_DIM + H2_DIM; // 22
+  const OUT_DIM = SECTIONS.length; // 8
+  const LRELU_A = 0.1;
 
   const customSections = new Map();
   let _busWired = false;
   let _workerBusy = false;
+  let _vel = null; // transient momentum buffer (not persisted)
 
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Number.isFinite(v) ? v : 0));
   const round4 = v => Math.round((Number.isFinite(v) ? v : 0) * 10000) / 10000;
+  const sigmoid = x => 1 / (1 + Math.exp(-clamp(x, -20, 20)));
+  const leakyRelu = x => (x >= 0 ? x : LRELU_A * x);
 
   function seededRand(seed) {
     let a = seed >>> 0;
@@ -17248,31 +17441,43 @@ window.SFNeuralNet = (() => {
     };
   }
 
-  function createFreshNet(seed = 20261223) {
+  function makeMat(rows, cols, scale, rng) {
+    return Array.from({ length: rows }, () =>
+      Array.from({ length: cols }, () => round4((rng() * 2 - 1) * scale))
+    );
+  }
+
+  function createFreshNet(seed = 20261224) {
     const rng = seededRand(seed);
-    const scale1 = Math.sqrt(2 / (IN_DIM + HID_DIM));
-    const scale2 = Math.sqrt(2 / (HID_DIM + OUT_DIM));
-    const W1 = Array.from({ length: HID_DIM }, () =>
-      Array.from({ length: IN_DIM }, () => round4((rng() * 2 - 1) * scale1))
-    );
-    const b1 = new Array(HID_DIM).fill(0);
-    const W2 = Array.from({ length: OUT_DIM }, () =>
-      Array.from({ length: HID_DIM }, () => round4((rng() * 2 - 1) * scale2))
-    );
-    const b2 = new Array(OUT_DIM).fill(0);
+    const W1 = makeMat(H1_DIM, IN_DIM, Math.sqrt(2 / (IN_DIM + H1_DIM)), rng);
+    const b1 = new Array(H1_DIM).fill(0);
+    const W2 = makeMat(H2_DIM, H1_DIM, Math.sqrt(2 / (H1_DIM + H2_DIM)), rng);
+    const b2 = new Array(H2_DIM).fill(0);
+    const W3 = makeMat(GM_DIM, H2_DIM, Math.sqrt(2 / (H2_DIM + GM_DIM)), rng);
+    const b3 = new Array(GM_DIM).fill(0.15);
+    const W4 = makeMat(OUT_DIM, L4_IN_DIM, Math.sqrt(2 / (L4_IN_DIM + OUT_DIM)), rng);
+    const b4 = new Array(OUT_DIM).fill(0);
+
     const sectionCounts = {};
-    SECTIONS.forEach(s => { sectionCounts[s] = 0; });
+    const sectionGains = {};
+    SECTIONS.forEach(s => { sectionCounts[s] = 0; sectionGains[s] = 1.0; });
     return {
       enabled: true,
-      ver: 1,
+      ver: 2,
       steps: 0,
       lastTrained: 0,
       lossEma: round4(Math.log(OUT_DIM)),
-      W1,
-      b1,
-      W2,
-      b2,
+      genLossEma: 0.25,
+      W1, b1, W2, b2, W3, b3, W4, b4,
       sectionCounts,
+      sectionGains,
+      hyper: {
+        lr: 0.03,
+        l2: 0.0004,
+        momentum: 0.5,
+        genCoupling: 0.65,
+        autoTrain: true
+      },
       persona: {
         visualVsVerbal: 0,
         deepVsSprint: 0,
@@ -17290,24 +17495,58 @@ window.SFNeuralNet = (() => {
     };
   }
 
+  function isValidMat(m, r, c) {
+    return Array.isArray(m) && m.length === r && Array.isArray(m[0]) && m[0].length === c;
+  }
+
   function ensureNet() {
     if (typeof S === 'undefined' || !S) return createFreshNet();
     S.brain = S.brain && typeof S.brain === 'object' ? S.brain : {};
     const cur = S.brain.neuralNet;
     const valid = cur &&
-      Array.isArray(cur.W1) && cur.W1.length === HID_DIM &&
-      Array.isArray(cur.b1) && cur.b1.length === HID_DIM &&
-      Array.isArray(cur.W2) && cur.W2.length === OUT_DIM &&
-      Array.isArray(cur.b2) && cur.b2.length === OUT_DIM;
+      cur.ver === 2 &&
+      isValidMat(cur.W1, H1_DIM, IN_DIM) &&
+      isValidMat(cur.W2, H2_DIM, H1_DIM) &&
+      isValidMat(cur.W3, GM_DIM, H2_DIM) &&
+      isValidMat(cur.W4, OUT_DIM, L4_IN_DIM) &&
+      Array.isArray(cur.b1) && cur.b1.length === H1_DIM &&
+      Array.isArray(cur.b2) && cur.b2.length === H2_DIM &&
+      Array.isArray(cur.b3) && cur.b3.length === GM_DIM &&
+      Array.isArray(cur.b4) && cur.b4.length === OUT_DIM;
+
     if (!valid) {
-      S.brain.neuralNet = createFreshNet();
-      return S.brain.neuralNet;
+      const fresh = createFreshNet();
+      // Preserve prior persona / counts / enabled flag when migrating from ver 1
+      if (cur && typeof cur === 'object') {
+        fresh.enabled = cur.enabled !== false;
+        if (cur.persona && typeof cur.persona === 'object') fresh.persona = Object.assign(fresh.persona, cur.persona);
+        if (cur.circadianAcc && typeof cur.circadianAcc === 'object') fresh.circadianAcc = Object.assign(fresh.circadianAcc, cur.circadianAcc);
+        if (cur.sectionCounts && typeof cur.sectionCounts === 'object') {
+          SECTIONS.forEach(s => { fresh.sectionCounts[s] = Math.max(0, Number(cur.sectionCounts[s]) || 0); });
+        }
+      }
+      S.brain.neuralNet = fresh;
+      _vel = null;
+      return fresh;
     }
+
     cur.enabled = cur.enabled !== false;
     cur.steps = Math.max(0, Number(cur.steps) || 0);
     cur.lossEma = Number.isFinite(+cur.lossEma) ? +cur.lossEma : round4(Math.log(OUT_DIM));
+    cur.genLossEma = Number.isFinite(+cur.genLossEma) ? +cur.genLossEma : 0.25;
     cur.sectionCounts = cur.sectionCounts && typeof cur.sectionCounts === 'object' ? cur.sectionCounts : {};
-    SECTIONS.forEach(s => { cur.sectionCounts[s] = Math.max(0, Number(cur.sectionCounts[s]) || 0); });
+    cur.sectionGains = cur.sectionGains && typeof cur.sectionGains === 'object' ? cur.sectionGains : {};
+    SECTIONS.forEach(s => {
+      cur.sectionCounts[s] = Math.max(0, Number(cur.sectionCounts[s]) || 0);
+      const g = Number(cur.sectionGains[s]);
+      cur.sectionGains[s] = Number.isFinite(g) ? clamp(g, 0.2, 2.5) : 1.0;
+    });
+    cur.hyper = Object.assign({ lr: 0.03, l2: 0.0004, momentum: 0.5, genCoupling: 0.65, autoTrain: true }, cur.hyper || {});
+    cur.hyper.lr = clamp(Number(cur.hyper.lr) || 0.03, 0.005, 0.15);
+    cur.hyper.l2 = clamp(Number(cur.hyper.l2) || 0, 0, 0.01);
+    cur.hyper.momentum = clamp(Number(cur.hyper.momentum) || 0, 0, 0.95);
+    cur.hyper.genCoupling = clamp(Number.isFinite(+cur.hyper.genCoupling) ? +cur.hyper.genCoupling : 0.65, 0, 1.0);
+    cur.hyper.autoTrain = cur.hyper.autoTrain !== false;
     cur.persona = Object.assign({
       visualVsVerbal: 0, deepVsSprint: 0, activeVsReflective: 0,
       morningVsNight: 0, challengeAppetite: 0, consistencyRhythm: 0.5
@@ -17317,6 +17556,17 @@ window.SFNeuralNet = (() => {
       evening: { sum: 0, n: 0 }, night: { sum: 0, n: 0 }
     }, cur.circadianAcc || {});
     return cur;
+  }
+
+  function getGenMatrixGates() {
+    let gm = null;
+    if (typeof window !== 'undefined' && window.SFNoteEngine && SFNoteEngine.ensureMatrix) {
+      try { gm = SFNoteEngine.ensureMatrix(); } catch (_) {}
+    } else if (typeof S !== 'undefined' && S && S.brain && S.brain.cardGenMatrix) {
+      gm = S.brain.cardGenMatrix;
+    }
+    const aw = (gm && gm.angleWeights && typeof gm.angleWeights === 'object') ? gm.angleWeights : {};
+    return GEN_CHANNELS.map(ch => clamp(Number(aw[ch]) || 1.0, 0.4, 2.0));
   }
 
   function hourBucket(hr) {
@@ -17331,44 +17581,74 @@ window.SFNeuralNet = (() => {
     const now = Date.now();
     const hr = Number.isFinite(hourOverride) ? hourOverride : new Date().getHours();
     const dToday = typeof today === 'function' ? today() : new Date().toLocaleDateString('en-CA');
+    const net = ensureNet();
 
-    // Study / QCards
+    // 1. study (4 neurons)
     const cards = Array.isArray(st.cards) ? st.cards : [];
     const dueCards = cards.filter(c => (+c.due || 0) <= now).length;
     const duePressure = cards.length ? clamp(dueCards / Math.max(10, cards.length), 0, 1) : 0;
     const timed = cards.filter(c => +c.avgSec > 0);
     const avgSec = timed.length ? timed.reduce((a, c) => a + (+c.avgSec || 0), 0) / timed.length : 6;
-    const latencyNorm = clamp(avgSec / 25, 0, 1);
+    const recallSpeed = clamp(1 - (avgSec / 25), 0, 1);
     const lapses = cards.filter(c => c.leech || (+c.lapses || 0) >= 3).length;
-    const lapseRatio = cards.length ? clamp(lapses / Math.max(5, cards.length), 0, 1) : 0;
+    const stabilityIdx = cards.length ? clamp(1 - (lapses / Math.max(5, cards.length)), 0, 1) : 0.7;
+    const clozeIo = cards.length ? clamp(cards.filter(c => (c.io && c.io.img) || /\{\{c\d+::/i.test(c.front || '')).length / cards.length, 0, 1) : 0.25;
 
-    // Notes & Reading engagement
+    // 2. notes (4 neurons)
     const lib = Array.isArray(st.lib) ? st.lib : [];
-    const hlTotal = lib.reduce((a, d) => a + (Array.isArray(d.hl) ? d.hl.length : 0) + (Array.isArray(d.bm) ? d.bm.length : 0), 0);
-    const notesEngage = clamp(hlTotal / 40 + lib.length / 20, 0, 1);
+    const docVol = clamp(lib.length / 25, 0, 1);
+    const hlTotal = lib.reduce((a, d) => a + (Array.isArray(d.hl) ? d.hl.length : 0), 0);
+    const hlDensity = clamp(hlTotal / Math.max(10, lib.length * 4), 0, 1);
+    const bmInkTotal = lib.reduce((a, d) => a + (Array.isArray(d.bm) ? d.bm.length : 0) + (d.pnotes ? Object.keys(d.pnotes).length : 0), 0);
+    const bmInkEngage = clamp(bmInkTotal / 20, 0, 1);
+    const pageVel = lib.length ? clamp(lib.reduce((a, d) => a + ((+d.pos || 0) + 1) / Math.max(1, +d.n || 1), 0) / lib.length, 0, 1) : 0;
 
-    // Problems
+    // 3. problems (4 neurons)
     const pHist = (st.problems && Array.isArray(st.problems.hist)) ? st.problems.hist.slice(-30) : [];
     const probAcc = pHist.length ? pHist.filter(x => x && x.ok).length / pHist.length : 0.5;
     const pToday = (st.problems && st.problems.daily && +st.problems.daily[dToday]) || 0;
     const pGoal = Math.max(1, +(st.brain && st.brain.policy && st.brain.policy.dailyProblemGoal) || 3);
-    const probProg = clamp(pToday / pGoal, 0, 1);
+    const probQuota = clamp(pToday / pGoal, 0, 1);
+    const tracks = (st.problems && st.problems.tracks && typeof st.problems.tracks === 'object') ? Object.values(st.problems.tracks) : [];
+    const avgRating = tracks.length ? tracks.reduce((a, t) => a + (+t.rating || 1050), 0) / tracks.length : 1050;
+    const ratingTier = clamp((avgRating - 800) / 800, 0, 1);
+    const trackBreadth = tracks.length ? clamp(tracks.filter(t => (+t.attempted || 0) > 0).length / tracks.length, 0, 1) : 0;
 
-    // Test mastery (quiz / match / reading coach proxy)
+    // 4. test (4 neurons)
     const rs = (st.mind && Array.isArray(st.mind.readScores)) ? st.mind.readScores.slice(-10) : [];
-    const testMastery = rs.length ? clamp((rs.reduce((a, r) => a + (+r.acc || 0), 0) / rs.length) / 100, 0, 1) : 0.5;
+    const testAcc = rs.length ? clamp((rs.reduce((a, r) => a + (+r.acc || 0), 0) / rs.length) / 100, 0, 1) : 0.5;
+    const testCadence = clamp((net.sectionCounts.test || 0) / 20, 0, 1);
+    const savedConc = (st.problems && Array.isArray(st.problems.savedConcepts)) ? st.problems.savedConcepts.length : 0;
+    const conceptCov = clamp(savedConc / 20, 0, 1);
+    const testSpeed = rs.length ? clamp((rs.reduce((a, r) => a + (+r.wpm || 120), 0) / rs.length) / 260, 0, 1) : 0.5;
 
-    // Journal recency
+    // 5. read (4 neurons)
+    const books = Array.isArray(st.books) ? st.books : [];
+    const activeBooks = books.filter(b => b && b.st !== 'done');
+    const activeBookProg = activeBooks.length ? clamp(activeBooks.reduce((a, b) => a + ((+b.page || 0) / Math.max(1, +b.pages || 200)), 0) / activeBooks.length, 0, 1) : 0;
+    const trophies = clamp(books.filter(b => b && b.st === 'done').length / 20, 0, 1);
+    const wpmCal = clamp(((st.rd && +st.rd.baseWpm) || 210) / 400, 0, 1);
+    const readConsist = clamp((net.sectionCounts.read || 0) / 20, 0, 1);
+
+    // 6. journal (4 neurons)
     const journals = (st.mind && Array.isArray(st.mind.journal)) ? st.mind.journal : [];
     const journalToday = journals.some(j => j && j.d === dToday) ? 1 : 0;
+    const cadence7d = clamp(journals.slice(-7).length / 7, 0, 1);
+    const lastJ = journals.length ? journals[journals.length - 1] : null;
+    const jDepth = lastJ ? clamp(String(lastJ.txt || '').length / 400, 0, 1) : 0;
+    const echoes = (st.mind && Array.isArray(st.mind.echoes)) ? st.mind.echoes.length : 0;
+    const echoLink = clamp(echoes / 12, 0, 1);
 
-    // Mind & Focus
+    // 7. mind (4 neurons)
     const focusMin = ((st.mind && st.mind.focus && +st.mind.focus[dToday]) || 0);
     const focusNorm = clamp(focusMin / 60, 0, 1);
     const words = Array.isArray(st.words) ? st.words : [];
     const wordMastery = words.length ? clamp(words.reduce((a, w) => a + (+w.lvl || 1), 0) / (words.length * 4), 0, 1) : 0.5;
+    const sp = (st.mind && st.mind.spellStats) || { ok: 0, tot: 0 };
+    const coachAcc = (+sp.tot || 0) > 0 ? clamp((+sp.ok || 0) / (+sp.tot || 1), 0, 1) : 0.5;
+    const eyeNorm = clamp((((st.mind && st.mind.eyeBest && +st.mind.eyeBest.sessions) || 0) / 15), 0, 1);
 
-    // Plan, Goals & Grades
+    // 8. plan (4 neurons)
     const goals = (st.plan && Array.isArray(st.plan.goals)) ? st.plan.goals : [];
     const goalUrg = goals.length ? clamp(goals.filter(g => (+g.prog || 0) < 100).length / 6, 0, 1) : 0;
     const courses = (st.plan && Array.isArray(st.plan.courses)) ? st.plan.courses : [];
@@ -17376,64 +17656,91 @@ window.SFNeuralNet = (() => {
     courses.forEach(c => {
       if (typeof courseStats === 'function') {
         const cs = courseStats(c);
-        if (cs && cs.curAvg != null) { gapSum += clamp((+c.target - cs.curAvg) / 30, 0, 1); gapN++; }
+        if (cs && cs.curAvg != null) { gapSum += clamp(1 - ((+c.target - cs.curAvg) / 30), 0, 1); gapN++; }
       }
     });
-    const gpaGap = gapN ? gapSum / gapN : 0;
-
-    // Finance discipline
+    const courseHealth = gapN ? gapSum / gapN : 0.65;
     const fin = st.finance || {};
     const bud = Math.max(100, +fin.monthlyBudget || 1500);
-    const finAdhere = clamp(1 - ((+fin.spent || 0) / bud), 0, 1);
+    const budgetDisc = clamp(1 - ((+fin.spent || 0) / bud), 0, 1);
+    const circadianPhase = round4((Math.sin((2 * Math.PI * (hr % 24)) / 24) + 1) * 0.5);
 
-    // Book reading momentum
-    const books = Array.isArray(st.books) ? st.books : [];
-    const activeBooks = books.filter(b => b && b.st !== 'done');
-    const readMomentum = books.length ? clamp((activeBooks.length / 3) + (books.filter(b => b.st === 'done').length / 20), 0, 1) : 0;
+    const bySection = {
+      study: [duePressure, recallSpeed, stabilityIdx, clozeIo].map(round4),
+      notes: [docVol, hlDensity, bmInkEngage, pageVel].map(round4),
+      problems: [probAcc, probQuota, ratingTier, trackBreadth].map(round4),
+      test: [testAcc, testCadence, conceptCov, testSpeed].map(round4),
+      read: [activeBookProg, trophies, wpmCal, readConsist].map(round4),
+      journal: [journalToday, cadence7d, jDepth, echoLink].map(round4),
+      mind: [focusNorm, wordMastery, coachAcc, eyeNorm].map(round4),
+      plan: [goalUrg, courseHealth, budgetDisc, circadianPhase].map(round4)
+    };
 
-    // Circadian cyclical encoding
-    const rad = (2 * Math.PI * (hr % 24)) / 24;
-    return [
-      round4(duePressure),
-      round4(latencyNorm),
-      round4(lapseRatio),
-      round4(notesEngage),
-      round4(probAcc),
-      round4(probProg),
-      round4(testMastery),
-      round4(journalToday),
-      round4(focusNorm),
-      round4(wordMastery),
-      round4(goalUrg),
-      round4(gpaGap),
-      round4(finAdhere),
-      round4(readMomentum),
-      round4(Math.sin(rad)),
-      round4(Math.cos(rad))
-    ];
+    const flat = [];
+    SECTIONS.forEach(sec => {
+      const gain = clamp(Number(net.sectionGains[sec]) || 1.0, 0.2, 2.5);
+      const vals = bySection[sec] || [0, 0, 0, 0];
+      for (let i = 0; i < NEURONS_PER_SEC; i++) {
+        flat.push(round4(clamp((vals[i] || 0) * gain, 0, 2.5)));
+      }
+    });
+    return { flat, bySection };
   }
 
-  function forward(x, netOverride) {
+  function normalizeX(x) {
+    if (Array.isArray(x) && x.length === IN_DIM) return x;
+    if (x && Array.isArray(x.flat) && x.flat.length === IN_DIM) return x.flat;
+    return encodeContext().flat;
+  }
+
+  function forward(xIn, netOverride, gmGatesOverride) {
     const net = netOverride || ensureNet();
-    const h = new Array(HID_DIM);
-    for (let j = 0; j < HID_DIM; j++) {
-      let sum = net.b1[j] || 0;
+    const x = normalizeX(xIn);
+    const gmGates = Array.isArray(gmGatesOverride) && gmGatesOverride.length === GM_DIM ? gmGatesOverride : getGenMatrixGates();
+    const coupling = clamp(Number(net.hyper && net.hyper.genCoupling != null ? net.hyper.genCoupling : 0.65), 0, 1);
+
+    // L1: feature extraction (24 tanh)
+    const h1 = new Array(H1_DIM);
+    for (let j = 0; j < H1_DIM; j++) {
+      let s = net.b1[j] || 0;
       const row = net.W1[j];
-      for (let i = 0; i < IN_DIM; i++) {
-        sum += (row[i] || 0) * (x[i] || 0);
-      }
-      h[j] = Math.tanh(sum);
+      for (let i = 0; i < IN_DIM; i++) s += (row[i] || 0) * (x[i] || 0);
+      h1[j] = Math.tanh(s);
     }
+
+    // L2: cross-section synthesis (16 LeakyReLU)
+    const z2 = new Array(H2_DIM);
+    const h2 = new Array(H2_DIM);
+    for (let j = 0; j < H2_DIM; j++) {
+      let s = net.b2[j] || 0;
+      const row = net.W2[j];
+      for (let i = 0; i < H1_DIM; i++) s += (row[i] || 0) * h1[i];
+      z2[j] = s;
+      h2[j] = leakyRelu(s);
+    }
+
+    // L3: Generation Matrix bottleneck (6 sigmoid channels, gated by live cardGenMatrix weights)
+    const gmRaw = new Array(GM_DIM);
+    const gmGated = new Array(GM_DIM);
+    for (let m = 0; m < GM_DIM; m++) {
+      let s = net.b3[m] || 0;
+      const row = net.W3[m];
+      for (let j = 0; j < H2_DIM; j++) s += (row[j] || 0) * h2[j];
+      gmRaw[m] = sigmoid(s);
+      const gate = 1 + (gmGates[m] - 1) * coupling;
+      gmGated[m] = Math.tanh(gmRaw[m] * gate);
+    }
+
+    // L4: output heads (8 softmax) combining L3 GM bottleneck (6) + L2 skip (16)
+    const l4in = gmGated.concat(h2);
     const logits = new Array(OUT_DIM);
     let maxL = -Infinity;
     for (let k = 0; k < OUT_DIM; k++) {
-      let sum = net.b2[k] || 0;
-      const row = net.W2[k];
-      for (let j = 0; j < HID_DIM; j++) {
-        sum += (row[j] || 0) * h[j];
-      }
-      logits[k] = sum;
-      if (sum > maxL) maxL = sum;
+      let s = net.b4[k] || 0;
+      const row = net.W4[k];
+      for (let i = 0; i < L4_IN_DIM; i++) s += (row[i] || 0) * l4in[i];
+      logits[k] = s;
+      if (s > maxL) maxL = s;
     }
     const probs = new Array(OUT_DIM);
     let sumExp = 0;
@@ -17443,7 +17750,115 @@ window.SFNeuralNet = (() => {
       sumExp += e;
     }
     for (let k = 0; k < OUT_DIM; k++) probs[k] /= (sumExp || 1);
-    return { h, logits, probs };
+
+    const genProfile = {};
+    GEN_CHANNELS.forEach((ch, idx) => { genProfile[ch] = round4(gmGated[idx]); });
+    return { x, h1, z2, h2, gmRaw, gmGated, gmGates, l4in, logits, probs, genProfile };
+  }
+
+  function inferGenTarget(section, gmRaw, meta) {
+    // Derive soft target distribution across the 6 Generation Matrix channels from the live event
+    const tgt = gmRaw.slice();
+    if (meta && meta.angle) {
+      const ai = GEN_CHANNELS.indexOf(meta.angle);
+      if (ai >= 0) {
+        tgt.forEach((_, i) => { tgt[i] = i === ai ? 0.92 : Math.max(0.18, tgt[i] * 0.85); });
+        return tgt;
+      }
+    }
+    if (section === 'notes' || section === 'read') { tgt[2] = 0.72; tgt[3] = 0.76; tgt[5] = 0.78; if (meta && meta.source === 'ink') tgt[4] = 0.9; }
+    else if (section === 'study') { tgt[0] = 0.82; tgt[1] = 0.78; if (meta && (meta.source === 'io' || meta.source === '3d')) tgt[4] = 0.92; }
+    else if (section === 'problems' || section === 'test') { tgt[0] = 0.85; tgt[1] = 0.86; tgt[3] = 0.75; }
+    else if (section === 'journal') { tgt[5] = 0.84; tgt[2] = 0.65; }
+    return tgt;
+  }
+
+  function trainStepLocal(net, xIn, targetIdx, gmGates, lr, l2, momentum, gradScale, gmTarget) {
+    const fw = forward(xIn, net, gmGates);
+    const { x, h1, z2, h2, gmRaw, l4in, probs } = fw;
+    const coupling = clamp(Number(net.hyper && net.hyper.genCoupling != null ? net.hyper.genCoupling : 0.65), 0, 1);
+
+    if (!_vel || !isValidMat(_vel.W1, H1_DIM, IN_DIM)) {
+      _vel = {
+        W1: Array.from({ length: H1_DIM }, () => new Array(IN_DIM).fill(0)),
+        W2: Array.from({ length: H2_DIM }, () => new Array(H1_DIM).fill(0)),
+        W3: Array.from({ length: GM_DIM }, () => new Array(H2_DIM).fill(0)),
+        W4: Array.from({ length: OUT_DIM }, () => new Array(L4_IN_DIM).fill(0))
+      };
+    }
+
+    // L4 gradients
+    const dLog = new Array(OUT_DIM);
+    for (let k = 0; k < OUT_DIM; k++) {
+      dLog[k] = clamp((probs[k] - (k === targetIdx ? 1 : 0)) * gradScale, -1, 1);
+    }
+    const dL4In = new Array(L4_IN_DIM).fill(0);
+    for (let k = 0; k < OUT_DIM; k++) {
+      const row = net.W4[k], vrow = _vel.W4[k];
+      for (let i = 0; i < L4_IN_DIM; i++) {
+        dL4In[i] += row[i] * dLog[k];
+        const g = dLog[k] * l4in[i] + l2 * row[i];
+        vrow[i] = momentum * vrow[i] + g;
+        row[i] = round4(row[i] - lr * vrow[i]);
+      }
+      net.b4[k] = round4(net.b4[k] - lr * dLog[k]);
+    }
+
+    // L3 Generation Matrix bottleneck gradients (joint section gradient + auxiliary GM alignment loss)
+    const dGm = new Array(GM_DIM);
+    let genLoss = 0;
+    for (let m = 0; m < GM_DIM; m++) {
+      const gate = 1 + (gmGates[m] - 1) * coupling;
+      const gOut = fw.gmGated[m];
+      const auxErr = gmTarget ? (gmRaw[m] - gmTarget[m]) : 0;
+      genLoss += auxErr * auxErr;
+      const dSig = gmRaw[m] * (1 - gmRaw[m]);
+      const dPath = dL4In[m] * (1 - gOut * gOut) * gate * dSig;
+      dGm[m] = clamp(dPath + 0.35 * auxErr * dSig, -1, 1);
+    }
+    genLoss /= GM_DIM;
+
+    const dH2 = new Array(H2_DIM);
+    for (let j = 0; j < H2_DIM; j++) dH2[j] = dL4In[GM_DIM + j]; // residual skip from L4
+    for (let m = 0; m < GM_DIM; m++) {
+      const row = net.W3[m], vrow = _vel.W3[m];
+      for (let j = 0; j < H2_DIM; j++) {
+        dH2[j] += row[j] * dGm[m];
+        const g = dGm[m] * h2[j] + l2 * row[j];
+        vrow[j] = momentum * vrow[j] + g;
+        row[j] = round4(row[j] - lr * vrow[j]);
+      }
+      net.b3[m] = round4(net.b3[m] - lr * dGm[m]);
+    }
+
+    // L2 LeakyReLU gradients
+    const dH1 = new Array(H1_DIM).fill(0);
+    for (let j = 0; j < H2_DIM; j++) {
+      const dZ2 = clamp(dH2[j] * (z2[j] >= 0 ? 1 : LRELU_A), -1, 1);
+      const row = net.W2[j], vrow = _vel.W2[j];
+      for (let i = 0; i < H1_DIM; i++) {
+        dH1[i] += row[i] * dZ2;
+        const g = dZ2 * h1[i] + l2 * row[i];
+        vrow[i] = momentum * vrow[i] + g;
+        row[i] = round4(row[i] - lr * vrow[i]);
+      }
+      net.b2[j] = round4(net.b2[j] - lr * dZ2);
+    }
+
+    // L1 tanh gradients
+    for (let j = 0; j < H1_DIM; j++) {
+      const dZ1 = clamp(dH1[j] * (1 - h1[j] * h1[j]), -1, 1);
+      const row = net.W1[j], vrow = _vel.W1[j];
+      for (let i = 0; i < IN_DIM; i++) {
+        const g = dZ1 * x[i] + l2 * row[i];
+        vrow[i] = momentum * vrow[i] + g;
+        row[i] = round4(row[i] - lr * vrow[i]);
+      }
+      net.b1[j] = round4(net.b1[j] - lr * dZ1);
+    }
+
+    const loss = -Math.log(Math.max(1e-6, probs[targetIdx] || 1e-6));
+    return { loss, genLoss, probs, gmGated: fw.gmGated };
   }
 
   function updatePersona(net, section, reward, meta) {
@@ -17483,37 +17898,11 @@ window.SFNeuralNet = (() => {
     Object.keys(p).forEach(k => { p[k] = round4(p[k]); });
   }
 
-  function trainStepLocal(net, x, targetIdx, lr, gradScale) {
-    const { h, probs } = forward(x, net);
-    const dLog = new Array(OUT_DIM);
-    for (let k = 0; k < OUT_DIM; k++) {
-      dLog[k] = clamp((probs[k] - (k === targetIdx ? 1 : 0)) * gradScale, -1, 1);
-    }
-    const dH = new Array(HID_DIM).fill(0);
-    for (let k = 0; k < OUT_DIM; k++) {
-      const row = net.W2[k];
-      for (let j = 0; j < HID_DIM; j++) {
-        dH[j] += row[j] * dLog[k];
-        row[j] = round4(row[j] - lr * (dLog[k] * h[j] + L2 * row[j]));
-      }
-      net.b2[k] = round4(net.b2[k] - lr * dLog[k]);
-    }
-    for (let j = 0; j < HID_DIM; j++) {
-      const dh = clamp(dH[j] * (1 - h[j] * h[j]), -1, 1);
-      const row = net.W1[j];
-      for (let i = 0; i < IN_DIM; i++) {
-        row[i] = round4(row[i] - lr * (dh * x[i] + L2 * row[i]));
-      }
-      net.b1[j] = round4(net.b1[j] - lr * dh);
-    }
-    const loss = -Math.log(Math.max(1e-6, probs[targetIdx] || 1e-6));
-    return { loss, probs };
-  }
-
   function applyTrainedResult(net, targetSection, reward, res, meta) {
     net.steps += 1;
     net.lastTrained = Date.now();
     net.lossEma = round4(net.lossEma * 0.92 + (Number.isFinite(res.loss) ? res.loss : 2.08) * 0.08);
+    if (Number.isFinite(res.genLoss)) net.genLossEma = round4(net.genLossEma * 0.92 + res.genLoss * 0.08);
     net.sectionCounts[targetSection] = (net.sectionCounts[targetSection] || 0) + 1;
     updatePersona(net, targetSection, reward, meta);
     if (typeof save === 'function') save();
@@ -17524,35 +17913,60 @@ window.SFNeuralNet = (() => {
     if (targetIdx < 0) return null;
     const net = ensureNet();
     if (!net.enabled) return null;
-    const x = Array.isArray(xOverride) && xOverride.length === IN_DIM ? xOverride : encodeContext();
-    const lr = BASE_LR / (1 + 0.002 * net.steps);
+    const x = normalizeX(xOverride);
+    const gmGates = getGenMatrixGates();
+    const fw0 = forward(x, net, gmGates);
+    const gmTarget = inferGenTarget(targetSection, fw0.gmRaw, meta);
+    const lr = clamp((Number(net.hyper.lr) || 0.03) / (1 + 0.0012 * net.steps), 0.002, 0.15);
+    const l2 = Number(net.hyper.l2) || 0.0004;
+    const mom = Number(net.hyper.momentum) || 0.5;
     const gradScale = clamp(reward, 0.15, 1.5);
-    const res = trainStepLocal(net, x, targetIdx, lr, gradScale);
+    const res = trainStepLocal(net, x, targetIdx, gmGates, lr, l2, mom, gradScale, gmTarget);
     applyTrainedResult(net, targetSection, reward, res, meta || {});
     return res;
+  }
+
+  function trainEpoch(cycles = 25) {
+    const net = ensureNet();
+    if (!net.enabled) return { steps: 0, lossEma: net.lossEma };
+    const n = Math.max(1, Math.min(200, Math.round(+cycles || 25)));
+    const enc = encodeContext();
+    let done = 0;
+    for (let i = 0; i < n; i++) {
+      const sec = SECTIONS[(net.steps + i) % SECTIONS.length];
+      const weightBoost = 0.65 + (enc.bySection[sec] ? enc.bySection[sec][0] * 0.4 : 0);
+      if (trainStep(sec, clamp(weightBoost, 0.4, 1.2), enc.flat, { source: 'epoch' })) done++;
+    }
+    return { steps: done, totalSteps: net.steps, lossEma: net.lossEma, genLossEma: net.genLossEma };
   }
 
   function trainStepAsync(targetSection, reward = 1, meta) {
     const targetIdx = SECTIONS.indexOf(targetSection);
     if (targetIdx < 0) return;
     const net = ensureNet();
-    if (!net.enabled) return;
-    const x = encodeContext();
-    const lr = BASE_LR / (1 + 0.002 * net.steps);
+    if (!net.enabled || net.hyper.autoTrain === false) return;
+    const x = encodeContext().flat;
+    const gmGates = getGenMatrixGates();
+    const fw0 = forward(x, net, gmGates);
+    const gmTarget = inferGenTarget(targetSection, fw0.gmRaw, meta);
+    const lr = clamp((Number(net.hyper.lr) || 0.03) / (1 + 0.0012 * net.steps), 0.002, 0.15);
+    const l2 = Number(net.hyper.l2) || 0.0004;
+    const mom = Number(net.hyper.momentum) || 0.5;
+    const coupling = Number(net.hyper.genCoupling) || 0.65;
     const gradScale = clamp(reward, 0.15, 1.5);
     if (window.SFWorkload && SFWorkload.runHeavy && !_workerBusy) {
       _workerBusy = true;
       SFWorkload.runHeavy(
         'neuralStep',
-        { net: { W1: net.W1, b1: net.b1, W2: net.W2, b2: net.b2 }, x, targetIdx, lr, l2: L2, gradScale },
-        () => {
-          const out = trainStepLocal(net, x, targetIdx, lr, gradScale);
-          return Object.assign({ local: true }, out);
-        }
+        { net: { W1: net.W1, b1: net.b1, W2: net.W2, b2: net.b2, W3: net.W3, b3: net.b3, W4: net.W4, b4: net.b4 }, x, gmGates, gmTarget, targetIdx, lr, l2, coupling, gradScale },
+        () => Object.assign({ local: true }, trainStepLocal(net, x, targetIdx, gmGates, lr, l2, mom, gradScale, gmTarget))
       ).then(res => {
         _workerBusy = false;
-        if (res && !res.local && Array.isArray(res.W1) && Array.isArray(res.W2)) {
-          net.W1 = res.W1; net.b1 = res.b1; net.W2 = res.W2; net.b2 = res.b2;
+        if (res && !res.local && isValidMat(res.W1, H1_DIM, IN_DIM) && isValidMat(res.W4, OUT_DIM, L4_IN_DIM)) {
+          net.W1 = res.W1; net.b1 = res.b1;
+          net.W2 = res.W2; net.b2 = res.b2;
+          net.W3 = res.W3; net.b3 = res.b3;
+          net.W4 = res.W4; net.b4 = res.b4;
         }
         if (res) applyTrainedResult(net, targetSection, reward, res, meta || {});
       }).catch(() => { _workerBusy = false; });
@@ -17563,6 +17977,7 @@ window.SFNeuralNet = (() => {
 
   function mapEventToTarget(event, payload) {
     const ev = String(event || '');
+    if (ev === 'genmatrix:updated') return { section: 'study', reward: 0.8, meta: payload };
     if (ev === 'card:reviewed') return { section: 'study', reward: (payload && payload.q >= 2) ? 1.0 : 0.55, meta: payload };
     if (ev === 'cards:changed') return { section: 'study', reward: 0.75, meta: payload };
     if (ev === 'notes:imported' || ev === 'ink:stroke') return { section: 'notes', reward: 0.9, meta: Object.assign({ source: ev === 'ink:stroke' ? 'ink' : 'note' }, payload) };
@@ -17593,20 +18008,35 @@ window.SFNeuralNet = (() => {
     }
   }
 
+  function meanAbs(arr) {
+    if (!Array.isArray(arr) || !arr.length) return 0;
+    return round4(arr.reduce((s, v) => s + Math.abs(v || 0), 0) / arr.length);
+  }
+
   function predict(stateOverride, hourOverride) {
     const net = ensureNet();
-    const x = encodeContext(stateOverride, hourOverride);
-    const { probs } = forward(x, net);
+    const enc = encodeContext(stateOverride, hourOverride);
+    const fw = forward(enc.flat, net);
     const ranked = SECTIONS.map((s, i) => ({
       section: s,
       label: SECTION_LABELS[s] || s,
-      score: round4(probs[i])
+      score: round4(fw.probs[i])
     })).sort((a, b) => b.score - a.score);
     const baseFocus = (typeof S !== 'undefined' && S && S.brain && S.brain.policy && +S.brain.policy.defaultFocusMin) || 25;
     const recommendedFocusMin = Math.round(clamp(baseFocus + (net.persona.deepVsSprint || 0) * 15, 10, 60));
     const challengeBias = round4(net.persona.challengeAppetite || 0);
+    const genBottleneck = {};
+    GEN_CHANNELS.forEach((ch, idx) => {
+      genBottleneck[ch] = {
+        label: GEN_LABELS[ch],
+        raw: round4(fw.gmRaw[idx]),
+        gate: round4(fw.gmGates[idx]),
+        gated: round4(fw.gmGated[idx]),
+        multiplier: round4(clamp(0.75 + fw.gmGated[idx] * 0.75, 0.55, 1.55))
+      };
+    });
     return {
-      probs,
+      probs: fw.probs,
       ranked,
       topSection: ranked[0] ? ranked[0].section : 'study',
       topLabel: ranked[0] ? ranked[0].label : 'Flashcards',
@@ -17615,9 +18045,67 @@ window.SFNeuralNet = (() => {
       persona: Object.assign({}, net.persona),
       steps: net.steps,
       lossEma: net.lossEma,
+      genLossEma: net.genLossEma,
       enabled: net.enabled,
-      linkedSections: SECTIONS.length + customSections.size
+      linkedSections: SECTIONS.length + customSections.size,
+      totalNeurons: IN_DIM + H1_DIM + H2_DIM + GM_DIM + OUT_DIM,
+      layerSizes: [IN_DIM, H1_DIM, H2_DIM, GM_DIM, OUT_DIM],
+      layerActivations: {
+        l0: meanAbs(enc.flat),
+        l1: meanAbs(fw.h1),
+        l2: meanAbs(fw.h2),
+        l3: meanAbs(fw.gmGated),
+        l4: meanAbs(fw.probs)
+      },
+      sectionActivations: enc.bySection,
+      sectionGains: Object.assign({}, net.sectionGains),
+      genBottleneck,
+      hyper: Object.assign({}, net.hyper)
     };
+  }
+
+  function getGenMatrixModulation() {
+    const net = ensureNet();
+    const pred = predict();
+    const angleMultipliers = {};
+    GEN_CHANNELS.forEach(ch => {
+      angleMultipliers[ch] = pred.genBottleneck[ch] ? pred.genBottleneck[ch].multiplier : 1.0;
+    });
+    return {
+      angleMultipliers,
+      targetClozeShift: round4((net.persona.visualVsVerbal || 0) * 0.12),
+      targetBackScale: round4(clamp(1 - (net.persona.deepVsSprint || 0) * 0.12, 0.8, 1.25)),
+      coupling: net.hyper.genCoupling
+    };
+  }
+
+  function updateHyper(patch = {}) {
+    const net = ensureNet();
+    if (patch.lr != null) net.hyper.lr = clamp(Number(patch.lr) || 0.03, 0.005, 0.15);
+    if (patch.l2 != null) net.hyper.l2 = clamp(Number(patch.l2) || 0, 0, 0.01);
+    if (patch.momentum != null) net.hyper.momentum = clamp(Number(patch.momentum) || 0, 0, 0.95);
+    if (patch.genCoupling != null) net.hyper.genCoupling = clamp(Number(patch.genCoupling), 0, 1.0);
+    if (typeof patch.autoTrain === 'boolean') net.hyper.autoTrain = patch.autoTrain;
+    if (patch.sectionGains && typeof patch.sectionGains === 'object') {
+      SECTIONS.forEach(s => {
+        if (patch.sectionGains[s] != null) net.sectionGains[s] = round4(clamp(Number(patch.sectionGains[s]) || 1, 0.2, 2.5));
+      });
+    }
+    if (patch.persona && typeof patch.persona === 'object') {
+      ['visualVsVerbal', 'deepVsSprint', 'activeVsReflective', 'challengeAppetite'].forEach(k => {
+        if (patch.persona[k] != null) net.persona[k] = round4(clamp(Number(patch.persona[k]) || 0, -1, 1));
+      });
+    }
+    if (typeof save === 'function') save();
+    return net.hyper;
+  }
+
+  function setSectionGain(section, val) {
+    const net = ensureNet();
+    if (!SECTIONS.includes(section)) return null;
+    net.sectionGains[section] = round4(clamp(Number(val) || 1, 0.2, 2.5));
+    if (typeof save === 'function') save();
+    return net.sectionGains[section];
   }
 
   function peakWindow(net) {
@@ -17668,16 +18156,24 @@ window.SFNeuralNet = (() => {
   return {
     SECTIONS,
     SECTION_LABELS,
+    SECTION_NEURONS,
+    GEN_CHANNELS,
+    GEN_LABELS,
     ensureNet,
     encodeContext,
     forward,
     predict,
     trainStep,
+    trainEpoch,
     observe,
+    updateHyper,
+    setSectionGain,
+    getGenMatrixModulation,
     registerSection,
     isEnabled: () => ensureNet().enabled !== false,
     setEnabled: on => { const n = ensureNet(); n.enabled = !!on; if (typeof save === 'function') save(); },
     reset: () => {
+      _vel = null;
       if (typeof S !== 'undefined' && S) {
         S.brain = S.brain || {};
         S.brain.neuralNet = createFreshNet();
@@ -20459,9 +20955,9 @@ mark.sf-hl{background:rgba(250,204,21,.42);color:inherit;padding:1px 3px;border-
 @media(prefers-reduced-motion:reduce){#v.sf-view-in{animation:none}*{transition-duration:.01ms!important}}
 ===== END styles/theme.css =====
 
-===== BEGIN sw.js (4125B, sha256:56c4a7bbd01c) =====
+===== BEGIN sw.js (4125B, sha256:f00e9978d77b) =====
 /* StudyForge v8 Offline-First App Shell + CDN Runtime/Pre-Warm Cache Service Worker */
-const SHELL_CACHE = 'studyforge-v8-shell-v36';
+const SHELL_CACHE = 'studyforge-v8-shell-v37';
 const CDN_CACHE = 'studyforge-v8-cdn-v1';
 const APP_SHELL = [
   './',
@@ -20580,7 +21076,7 @@ self.addEventListener('fetch', event => {
 });
 ===== END sw.js =====
 
-===== BEGIN tests/studyforge.test.mjs (10589B, sha256:5ffe63ef6fe5) =====
+===== BEGIN tests/studyforge.test.mjs (11239B, sha256:0b800eb5fe6e) =====
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -20802,9 +21298,9 @@ test('SFWorkload detects desktop vs mobile CPU tiers and memoizes hot calls', ()
   assert.equal(runs, 2);
 });
 
-test('SFNeuralNet produces valid softmax probabilities and learns online with finite weights', () => {
+test('SFNeuralNet uses 32 section neurons -> 24 -> 16 -> 6 GM bottleneck -> 8 softmax and learns online', () => {
   const nnSrc = fs.readFileSync(path.join(root, 'js/20-personal-neural-net.js'), 'utf8');
-  const state = { cards: [], lib: [], books: [], words: [], problems: { hist: [], daily: {} }, mind: { journal: [], focus: {}, readScores: [] }, plan: { goals: [], courses: [] }, finance: { monthlyBudget: 1500, spent: 400 }, brain: { policy: { defaultFocusMin: 25 } } };
+  const state = { cards: [], lib: [], books: [], words: [], problems: { hist: [], daily: {}, tracks: {} }, mind: { journal: [], focus: {}, readScores: [], echoes: [] }, plan: { goals: [], courses: [] }, finance: { monthlyBudget: 1500, spent: 400 }, brain: { policy: { defaultFocusMin: 25 }, cardGenMatrix: { angleWeights: { if_cond: 1.2, if_not: 1.1, before_if: 0.9, after_if: 1.0, visual_cloze: 1.3, connection: 0.95 } } } };
   const ctx = vm.createContext({
     window: {},
     S: state,
@@ -20814,23 +21310,31 @@ test('SFNeuralNet produces valid softmax probabilities and learns online with fi
   });
   vm.runInContext(nnSrc, ctx);
   const nn = ctx.window.SFNeuralNet;
+  const enc = nn.encodeContext(state, 10);
+  assert.equal(enc.flat.length, 32, 'Expected 8 sections x 4 sensory neurons = 32 inputs');
   const before = nn.predict(state, 10);
+  assert.deepEqual([...before.layerSizes], [32, 24, 16, 6, 8]);
+  assert.equal(Object.keys(before.genBottleneck).length, 6);
   const sumBefore = before.probs.reduce((a, b) => a + b, 0);
   assert.ok(Math.abs(sumBefore - 1) < 1e-4, `Softmax sum drift: ${sumBefore}`);
   const idxProblems = nn.SECTIONS.indexOf('problems');
   const p0 = before.probs[idxProblems];
   let firstLoss = 0, lastLoss = 0;
   for (let i = 0; i < 18; i++) {
-    const r = nn.trainStep('problems', 1.0, nn.encodeContext(state, 10), { hour: 10 });
+    const r = nn.trainStep('problems', 1.0, enc, { hour: 10, angle: 'if_not' });
     if (i === 0) firstLoss = r.loss;
     lastLoss = r.loss;
   }
   const after = nn.predict(state, 10);
   assert.ok(after.probs[idxProblems] > p0, 'Target probability should rise after online SGD');
   assert.ok(lastLoss < firstLoss, 'Cross-entropy loss should decrease after online SGD');
+  const mod = nn.getGenMatrixModulation();
+  assert.ok(mod.angleMultipliers.if_not > 0.5 && mod.angleMultipliers.if_not < 2.0);
   const net = nn.ensureNet();
   assert.ok(net.W1.flat().every(Number.isFinite));
   assert.ok(net.W2.flat().every(Number.isFinite));
+  assert.ok(net.W3.flat().every(Number.isFinite));
+  assert.ok(net.W4.flat().every(Number.isFinite));
   assert.equal(net.steps, 18);
 });
 ===== END tests/studyforge.test.mjs =====
@@ -20927,7 +21431,7 @@ if (!fs.existsSync(path.join(root, 'desktop/entitlements.mac.inherit.plist'))) {
 console.log(`Module & Security Verification Passed: ${jsFiles.length} JS modules, ${requiredSymbols.length} contracts, CSP synced.`);
 ===== END tests/verify-modules.mjs =====
 
-===== BEGIN types/studyforge.d.ts (5119B, sha256:4d07a093a939) =====
+===== BEGIN types/studyforge.d.ts (5885B, sha256:4b8648472ec7) =====
 // StudyForge Core Global & Module Type Contracts (TypeScript/JSDoc Reference)
 export interface StudyCard {
   id: string;
@@ -21068,11 +21572,27 @@ export interface SFWorkloadAPI {
 export interface SFNeuralNetAPI {
   SECTIONS: string[];
   SECTION_LABELS: Record<string, string>;
+  SECTION_NEURONS: Record<string, string[]>;
+  GEN_CHANNELS: string[];
+  GEN_LABELS: Record<string, string>;
   ensureNet(): Record<string, unknown>;
-  encodeContext(stateOverride?: unknown, hourOverride?: number): number[];
-  forward(x: number[], netOverride?: unknown): { h: number[]; logits: number[]; probs: number[] };
+  encodeContext(stateOverride?: unknown, hourOverride?: number): { flat: number[]; bySection: Record<string, number[]> };
+  forward(x: number[] | { flat: number[] }, netOverride?: unknown, gmGatesOverride?: number[]): {
+    x: number[];
+    h1: number[];
+    h2: number[];
+    gmRaw: number[];
+    gmGated: number[];
+    logits: number[];
+    probs: number[];
+    genProfile: Record<string, number>;
+  };
   predict(stateOverride?: unknown, hourOverride?: number): Record<string, unknown>;
-  trainStep(targetSection: string, reward?: number, xOverride?: number[], meta?: unknown): { loss: number; probs: number[] } | null;
+  trainStep(targetSection: string, reward?: number, xOverride?: number[] | { flat: number[] }, meta?: unknown): { loss: number; genLoss: number; probs: number[] } | null;
+  trainEpoch(cycles?: number): { steps: number; totalSteps?: number; lossEma: number; genLossEma?: number };
+  updateHyper(patch?: Record<string, unknown>): Record<string, unknown>;
+  setSectionGain(section: string, val: number): number | null;
+  getGenMatrixModulation(): { angleMultipliers: Record<string, number>; targetClozeShift: number; targetBackScale: number; coupling: number };
   observe(event: string, payload?: unknown): void;
   registerSection(id: string, extractor?: () => number): boolean;
   isEnabled(): boolean;

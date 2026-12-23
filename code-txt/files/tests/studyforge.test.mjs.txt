@@ -219,9 +219,9 @@ test('SFWorkload detects desktop vs mobile CPU tiers and memoizes hot calls', ()
   assert.equal(runs, 2);
 });
 
-test('SFNeuralNet produces valid softmax probabilities and learns online with finite weights', () => {
+test('SFNeuralNet uses 32 section neurons -> 24 -> 16 -> 6 GM bottleneck -> 8 softmax and learns online', () => {
   const nnSrc = fs.readFileSync(path.join(root, 'js/20-personal-neural-net.js'), 'utf8');
-  const state = { cards: [], lib: [], books: [], words: [], problems: { hist: [], daily: {} }, mind: { journal: [], focus: {}, readScores: [] }, plan: { goals: [], courses: [] }, finance: { monthlyBudget: 1500, spent: 400 }, brain: { policy: { defaultFocusMin: 25 } } };
+  const state = { cards: [], lib: [], books: [], words: [], problems: { hist: [], daily: {}, tracks: {} }, mind: { journal: [], focus: {}, readScores: [], echoes: [] }, plan: { goals: [], courses: [] }, finance: { monthlyBudget: 1500, spent: 400 }, brain: { policy: { defaultFocusMin: 25 }, cardGenMatrix: { angleWeights: { if_cond: 1.2, if_not: 1.1, before_if: 0.9, after_if: 1.0, visual_cloze: 1.3, connection: 0.95 } } } };
   const ctx = vm.createContext({
     window: {},
     S: state,
@@ -231,22 +231,30 @@ test('SFNeuralNet produces valid softmax probabilities and learns online with fi
   });
   vm.runInContext(nnSrc, ctx);
   const nn = ctx.window.SFNeuralNet;
+  const enc = nn.encodeContext(state, 10);
+  assert.equal(enc.flat.length, 32, 'Expected 8 sections x 4 sensory neurons = 32 inputs');
   const before = nn.predict(state, 10);
+  assert.deepEqual([...before.layerSizes], [32, 24, 16, 6, 8]);
+  assert.equal(Object.keys(before.genBottleneck).length, 6);
   const sumBefore = before.probs.reduce((a, b) => a + b, 0);
   assert.ok(Math.abs(sumBefore - 1) < 1e-4, `Softmax sum drift: ${sumBefore}`);
   const idxProblems = nn.SECTIONS.indexOf('problems');
   const p0 = before.probs[idxProblems];
   let firstLoss = 0, lastLoss = 0;
   for (let i = 0; i < 18; i++) {
-    const r = nn.trainStep('problems', 1.0, nn.encodeContext(state, 10), { hour: 10 });
+    const r = nn.trainStep('problems', 1.0, enc, { hour: 10, angle: 'if_not' });
     if (i === 0) firstLoss = r.loss;
     lastLoss = r.loss;
   }
   const after = nn.predict(state, 10);
   assert.ok(after.probs[idxProblems] > p0, 'Target probability should rise after online SGD');
   assert.ok(lastLoss < firstLoss, 'Cross-entropy loss should decrease after online SGD');
+  const mod = nn.getGenMatrixModulation();
+  assert.ok(mod.angleMultipliers.if_not > 0.5 && mod.angleMultipliers.if_not < 2.0);
   const net = nn.ensureNet();
   assert.ok(net.W1.flat().every(Number.isFinite));
   assert.ok(net.W2.flat().every(Number.isFinite));
+  assert.ok(net.W3.flat().every(Number.isFinite));
+  assert.ok(net.W4.flat().every(Number.isFinite));
   assert.equal(net.steps, 18);
 });

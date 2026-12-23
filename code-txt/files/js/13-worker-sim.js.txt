@@ -507,20 +507,21 @@ window.SFSimulator = (() => {
       recInvest = (rec.invest || []).length;
       recPapers = (rec.papers || []).length;
 
-      // Exercise Personal Neural Network (8 sections) & Workload Optimizer memoization cache
+      // Exercise Multi-Layer Neural Network (32->24->16->6 GM->8) & Workload Optimizer memoization cache
       let nnOk = false, nnDetail = 'Unavailable', wlOk = false, wlHitsGain = 0;
       if (window.SFNeuralNet && SFNeuralNet.trainStep && SFNeuralNet.predict) {
         const secs = SFNeuralNet.SECTIONS || ['study', 'notes', 'problems', 'test', 'read', 'journal', 'mind', 'plan'];
-        const xCtx = SFNeuralNet.encodeContext(S, 14);
+        const enc = SFNeuralNet.encodeContext(S, 14);
         for (let ni = 0; ni < 16; ni++) {
-          SFNeuralNet.trainStep(secs[ni % secs.length], 0.9, xCtx, { hour: 9 + (ni % 12), source: ni % 3 === 0 ? 'ink' : 'sim' });
+          SFNeuralNet.trainStep(secs[ni % secs.length], 0.9, enc, { hour: 9 + (ni % 12), source: ni % 3 === 0 ? 'ink' : 'sim', angle: ni % 2 === 0 ? 'if_cond' : 'if_not' });
         }
         const np = SFNeuralNet.predict(S, 14);
         const net = SFNeuralNet.ensureNet();
+        const mod = SFNeuralNet.getGenMatrixModulation ? SFNeuralNet.getGenMatrixModulation() : null;
         const pSum = (np.probs || []).reduce((a, b) => a + b, 0);
-        const finiteW = net.W1.flat().every(Number.isFinite) && net.W2.flat().every(Number.isFinite);
-        nnOk = finiteW && Math.abs(pSum - 1) < 1e-3 && net.steps >= 16 && (np.linkedSections || 0) >= 8;
-        nnDetail = `${net.steps} steps, sum=${pSum.toFixed(3)}, top=${np.topLabel || np.topSection}`;
+        const finiteW = net.W1.flat().every(Number.isFinite) && net.W2.flat().every(Number.isFinite) && net.W3.flat().every(Number.isFinite) && net.W4.flat().every(Number.isFinite);
+        nnOk = finiteW && Math.abs(pSum - 1) < 1e-3 && net.steps >= 16 && (enc.flat || []).length === 32 && !!(mod && mod.angleMultipliers && mod.angleMultipliers.if_cond > 0);
+        nnDetail = `${(np.layerSizes || []).join('→')}, ${net.steps} steps, sum=${pSum.toFixed(3)}, top=${np.topLabel || np.topSection}`;
       }
       if (window.SFWorkload && SFWorkload.stats && window.SFBrain && SFBrain.computeSignals) {
         const beforeHits = SFWorkload.stats().cacheHits || 0;

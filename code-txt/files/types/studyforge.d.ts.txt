@@ -138,11 +138,27 @@ export interface SFWorkloadAPI {
 export interface SFNeuralNetAPI {
   SECTIONS: string[];
   SECTION_LABELS: Record<string, string>;
+  SECTION_NEURONS: Record<string, string[]>;
+  GEN_CHANNELS: string[];
+  GEN_LABELS: Record<string, string>;
   ensureNet(): Record<string, unknown>;
-  encodeContext(stateOverride?: unknown, hourOverride?: number): number[];
-  forward(x: number[], netOverride?: unknown): { h: number[]; logits: number[]; probs: number[] };
+  encodeContext(stateOverride?: unknown, hourOverride?: number): { flat: number[]; bySection: Record<string, number[]> };
+  forward(x: number[] | { flat: number[] }, netOverride?: unknown, gmGatesOverride?: number[]): {
+    x: number[];
+    h1: number[];
+    h2: number[];
+    gmRaw: number[];
+    gmGated: number[];
+    logits: number[];
+    probs: number[];
+    genProfile: Record<string, number>;
+  };
   predict(stateOverride?: unknown, hourOverride?: number): Record<string, unknown>;
-  trainStep(targetSection: string, reward?: number, xOverride?: number[], meta?: unknown): { loss: number; probs: number[] } | null;
+  trainStep(targetSection: string, reward?: number, xOverride?: number[] | { flat: number[] }, meta?: unknown): { loss: number; genLoss: number; probs: number[] } | null;
+  trainEpoch(cycles?: number): { steps: number; totalSteps?: number; lossEma: number; genLossEma?: number };
+  updateHyper(patch?: Record<string, unknown>): Record<string, unknown>;
+  setSectionGain(section: string, val: number): number | null;
+  getGenMatrixModulation(): { angleMultipliers: Record<string, number>; targetClozeShift: number; targetBackScale: number; coupling: number };
   observe(event: string, payload?: unknown): void;
   registerSection(id: string, extractor?: () => number): boolean;
   isEnabled(): boolean;

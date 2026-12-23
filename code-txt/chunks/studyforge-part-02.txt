@@ -6,7 +6,7 @@
 #   - js/05c-views-reader.js (17355B)
 #   - js/05-views-journal-mind-read.js (25185B)
 #   - js/06a-views-study-tracking.js (34157B)
-#   - js/06b-views-plan-settings.js (31301B)
+#   - js/06b-views-plan-settings.js (37642B)
 
 ===== BEGIN js/04a-anatomy-data.js (23816B, sha256:66ca530ad9c2) =====
 const ANAT_INFO={
@@ -2660,7 +2660,7 @@ function renderTracking(v){
 }
 ===== END js/06a-views-study-tracking.js =====
 
-===== BEGIN js/06b-views-plan-settings.js (31301B, sha256:793e81c70940) =====
+===== BEGIN js/06b-views-plan-settings.js (37642B, sha256:6390a62599f2) =====
 // ==================== RENDER: PLAN (COURSES & WEIGHTED GPA) ====================
 function renderPlan(v){
   const courses=(S.plan&&S.plan.courses)||[];
@@ -2744,6 +2744,7 @@ function renderSettings(v){
     ['ai','AI & Voice'],
     ['sync','Sync & Backup'],
     ['brain','Brain'],
+    ['training','Training'],
     ['stats','Stats']
   ];
   const activeTab=tabs.some(t=>t[0]===settingsTab)?settingsTab:'app';
@@ -2990,7 +2991,6 @@ function renderSettings(v){
     const modCount=(window.SFModules?SFModules.tabs.length+SFModules.models.length+SFModules.problems.length:0);
     const testOpen=!!(window._sfTestToolsOpen||/[?&]test=1/.test(location.search||''));
     const simRep=window._lastSim10yReport||null;
-    const gm=(S.brain&&S.brain.cardGenMatrix)||null;
     const simHtml=simRep?`<div class="sq-tile" style="margin-top:10px">
       <div class="pillbar" style="margin-bottom:6px"><b>${simRep.allPassed?'PASS':'FAIL'} — ${simRep.days.toLocaleString()}-Day Stress Test (${esc(simRep.runtimeMs)} ms)</b><span class="m">${simRep.checksPassed}/${simRep.checksTotal} invariants</span></div>
       <div class="mgrid m4" style="margin:6px 0">
@@ -3019,7 +3019,7 @@ function renderSettings(v){
     body=`<div class="grid-2">
       <div class="c sq-card">
         <div class="pillbar" style="margin-bottom:8px">
-          <h2>Review &amp; Generation Matrix</h2>
+          <h2>Review &amp; Timing</h2>
         </div>
         <div class="mgrid m4">
           <div class="mbox"><b>${avgCardSec}</b><span>Avg Card Time</span></div>
@@ -3027,7 +3027,6 @@ function renderSettings(v){
           <div class="mbox"><b>${timed.length}/${cards.length}</b><span>Timed Cards</span></div>
           <div class="mbox"><b>${totalReviews}</b><span>Total Reviews</span></div>
         </div>
-        ${gm?`<div class="m" style="margin-top:6px">Matrix: <b>${gm.samples||0}</b> samples · Cloze ${Math.round((gm.clozeRatio||0)*100)}% · Align ${esc(gm.preferredAlign||'center')} · F/B ${gm.avgFrontWords||0}/${gm.avgBackWords||0} words</div>`:''}
         <h3 style="margin-top:12px">Problem Ratings &amp; Pointers</h3>
         <div class="m" style="margin-bottom:6px">Pointers: <b>${ptrs.length}</b> · Q&amp;A: <b>${((S.problems&&S.problems.qaDb)||[]).length}</b> · Hooks: <b>${modCount}</b> · Schema: <b>v${+S._schemaVersion||9}</b></div>
         ${Object.entries(pTracks).map(([tk,t])=>`<div class="row" style="padding:5px 0"><div class="row-body"><b>${esc(tk.toUpperCase())}</b></div><span class="m">Tier ${t.lvl||1} · Rating ${t.rating||1050} · ${t.solved||0}/${t.attempted||0} · ${t.avgSec||0}s avg</span></div>`).join('')}
@@ -3046,46 +3045,135 @@ function renderSettings(v){
         </div>
       </div>
     </div>`;
-  }else{
+  }else if(activeTab==='training'){
     const nn=window.SFNeuralNet&&SFNeuralNet.getSummary?SFNeuralNet.getSummary():null;
+    const gm=window.SFNoteEngine&&SFNoteEngine.ensureMatrix?SFNoteEngine.ensureMatrix():null;
     const wl=window.SFWorkload&&SFWorkload.stats?SFWorkload.stats():null;
     const pPct=v=>Math.round(Math.max(0,Math.min(100,((Number(v)||0)+1)*50)));
-    const nnCard=nn?`<div class="c sq-card" style="grid-column:1 / -1">
-      <div class="pillbar" style="margin-bottom:8px">
-        <h2 style="margin:0">Personal Neural Network</h2>
-        <div class="sf-actions-tight">
-          <button class="b sm${nn.enabled?' pri':''}" style="margin:0" data-a="nntog">${nn.enabled?'Active ✓':'Paused'}</button>
-          <button class="b sm" style="margin:0" data-a="nntrain">Train Cycle</button>
-          <button class="b sm" style="margin:0" data-a="nnreset">Reset</button>
+    const aPct=v=>Math.round(Math.max(0,Math.min(100,(Number(v)||0)*100)));
+    const secs=(window.SFNeuralNet&&SFNeuralNet.SECTIONS)||[];
+    const secLabels=(window.SFNeuralNet&&SFNeuralNet.SECTION_LABELS)||{};
+    const secNeurons=(window.SFNeuralNet&&SFNeuralNet.SECTION_NEURONS)||{};
+    const gmCh=(window.SFNeuralNet&&SFNeuralNet.GEN_CHANNELS)||[];
+    const gmLabels=(window.SFNeuralNet&&SFNeuralNet.GEN_LABELS)||{};
+    const topo=nn&&nn.layerSizes?nn.layerSizes.join('→'):'32→24→16→6→8';
+    const la=(nn&&nn.layerActivations)||{l0:0,l1:0,l2:0,l3:0,l4:0};
+    const hy=(nn&&nn.hyper)||{lr:0.03,l2:0.0004,momentum:0.5,genCoupling:0.65,autoTrain:true};
+    const affMap={};
+    ((nn&&nn.ranked)||[]).forEach(r=>{affMap[r.section]=Math.round((r.score||0)*100)});
+
+    body=nn?`<div class="sf-narrow" style="max-width:1040px">
+      <div class="c sq-card">
+        <div class="pillbar" style="margin-bottom:8px;flex-wrap:wrap;gap:8px">
+          <h2 style="margin:0">Neural &amp; Generation Matrix Training</h2>
+          <div class="sf-actions-tight">
+            <button class="b sm${nn.enabled?' pri':''}" style="margin:0" data-a="nntog">${nn.enabled?'Active ✓':'Paused'}</button>
+            <button class="b sm" style="margin:0" data-a="nntrain">Train Step</button>
+            <button class="b sm pri" style="margin:0" data-a="nnepoch">Run 25-Step Epoch</button>
+            <button class="b sm" style="margin:0" data-a="nnreset">Reset Network</button>
+          </div>
+        </div>
+        <div class="mgrid m4">
+          <div class="mbox"><b style="font-size:15px">${esc(topo)}</b><span>Topology (${nn.totalNeurons||86}n)</span></div>
+          <div class="mbox"><b>${nn.steps}</b><span>Samples Trained</span></div>
+          <div class="mbox"><b>${nn.lossEma}</b><span>Loss EMA</span></div>
+          <div class="mbox"><b style="font-size:15px">${esc(wl?wl.label:'Standard')}</b><span>CPU Profile</span></div>
+        </div>
+        <div style="margin-top:12px">
+          <div class="m" style="font-size:12px"><b>L0 · Section Neurons</b> (8×4 = 32) · ${(la.l0||0).toFixed(2)}</div>
+          <div class="bar" style="margin:3px 0 7px"><i style="width:${Math.min(100,aPct(la.l0))}%"></i></div>
+          <div class="m" style="font-size:12px"><b>L1 · Feature Cortex</b> (24 tanh) · ${(la.l1||0).toFixed(2)}</div>
+          <div class="bar" style="margin:3px 0 7px"><i style="width:${Math.min(100,aPct(la.l1))}%"></i></div>
+          <div class="m" style="font-size:12px"><b>L2 · Cross-Section Synthesis</b> (16 LeakyReLU) · ${(la.l2||0).toFixed(2)}</div>
+          <div class="bar" style="margin:3px 0 7px"><i style="width:${Math.min(100,aPct(la.l2))}%"></i></div>
+          <div class="m" style="font-size:12px"><b>L3 · Generation Matrix Gate</b> (6 channels) · ${(la.l3||0).toFixed(2)}</div>
+          <div class="bar" style="margin:3px 0 7px"><i style="width:${Math.min(100,aPct(la.l3))}%"></i></div>
+          <div class="m" style="font-size:12px"><b>L4 · Output Heads</b> (8 softmax · Top: ${esc(nn.topLabel)}) · ${(la.l4||0).toFixed(2)}</div>
+          <div class="bar" style="margin:3px 0 0"><i style="width:${Math.min(100,aPct((nn.ranked&&nn.ranked[0]&&nn.ranked[0].score)||0))}%"></i></div>
         </div>
       </div>
-      <div class="mgrid m4">
-        <div class="mbox"><b>${nn.linkedSections}/8</b><span>Sections Linked</span></div>
-        <div class="mbox"><b>${nn.steps}</b><span>Samples Learned</span></div>
-        <div class="mbox"><b style="font-size:15px">${esc(nn.topLabel)}</b><span>Top Affinity</span></div>
-        <div class="mbox"><b style="font-size:15px">${esc(wl?wl.label:'Standard')}</b><span>CPU Profile</span></div>
-      </div>
-      <div class="grid-2 sf-gap-8" style="margin-top:12px">
-        <div class="sq-tile">
-          <div class="m" style="margin-bottom:6px"><b>Learned Persona</b> · Peak: ${esc(nn.peakWindow)} · Focus: ${nn.recommendedFocusMin}m</div>
-          <div class="m" style="font-size:12px">Verbal ↔ Visual (${pPct(nn.persona.visualVsVerbal)}%)</div>
-          <div class="bar" style="margin:3px 0 7px"><i style="width:${pPct(nn.persona.visualVsVerbal)}%"></i></div>
-          <div class="m" style="font-size:12px">Sprint ↔ Deep (${pPct(nn.persona.deepVsSprint)}%)</div>
-          <div class="bar" style="margin:3px 0 7px"><i style="width:${pPct(nn.persona.deepVsSprint)}%"></i></div>
-          <div class="m" style="font-size:12px">Reflective ↔ Active (${pPct(nn.persona.activeVsReflective)}%)</div>
-          <div class="bar" style="margin:3px 0 7px"><i style="width:${pPct(nn.persona.activeVsReflective)}%"></i></div>
-          <div class="m" style="font-size:12px">Challenge Appetite (${pPct(nn.persona.challengeAppetite)}%)</div>
-          <div class="bar" style="margin:3px 0 0"><i style="width:${pPct(nn.persona.challengeAppetite)}%"></i></div>
+
+      <div class="c sq-card">
+        <div class="pillbar" style="margin-bottom:8px">
+          <h2 style="margin:0">Section Neurons (8 × 4 = 32)</h2>
+          <span class="m">Peak: ${esc(nn.peakWindow)} · Focus: ${nn.recommendedFocusMin}m</span>
         </div>
-        <div class="sq-tile">
-          <div class="m" style="margin-bottom:6px"><b>Section Affinities</b> · Loss ${nn.lossEma}</div>
-          ${(nn.ranked||[]).slice(0,4).map(r=>`<div class="row" style="padding:4px 0"><div class="row-body"><b>${esc(r.label)}</b></div><span class="m">${Math.round(r.score*100)}%</span></div>`).join('')}
-          ${wl?`<div class="m" style="font-size:12px;margin-top:8px">Workload: ${wl.cores} cores · Budget ${wl.frameBudgetMs}ms · Save ${wl.saveDebounceMs}ms · Worker ${wl.heavyWorkerRuns} · Cache ${wl.cacheHitPct}% (${wl.cacheHits}/${wl.cacheHits+wl.cacheMisses})</div>`:''}
+        <div class="grid-2 sf-gap-8">
+          ${secs.map(sec=>{
+            const vals=(nn.sectionActivations&&nn.sectionActivations[sec])||[0,0,0,0];
+            const names=secNeurons[sec]||['N1','N2','N3','N4'];
+            const gain=(nn.sectionGains&&nn.sectionGains[sec])||1.0;
+            return `<div class="sq-tile">
+              <div class="pillbar" style="margin-bottom:6px">
+                <div><b>${esc(secLabels[sec]||sec)}</b> <span class="m">· ${affMap[sec]||0}%</span></div>
+                <div class="sf-actions-tight">
+                  <input type="number" step="0.1" min="0.2" max="2.5" data-nngain="${esc(sec)}" value="${gain}" aria-label="${esc(sec)} gain" style="width:66px;min-height:28px;padding:3px 6px;margin:0;font-size:12px">
+                  <button class="b sm" style="margin:0;min-height:28px;padding:2px 8px;font-size:12px" data-a="nntrainsec" data-sec="${esc(sec)}">+ Reinforce</button>
+                </div>
+              </div>
+              ${vals.map((v,i)=>`<div style="margin-bottom:4px">
+                <div class="m" style="font-size:11px;display:flex;justify-content:space-between"><span>${esc(names[i])}</span><span>${Math.round(v*100)}%</span></div>
+                <div class="bar" style="margin:2px 0 0;height:5px"><i style="width:${Math.min(100,Math.max(0,Math.round(v*100)))}%"></i></div>
+              </div>`).join('')}
+            </div>`;
+          }).join('')}
         </div>
       </div>
-    </div>`:'';
+
+      <div class="grid-2 sf-gap-8">
+        <div class="c sq-card">
+          <div class="pillbar" style="margin-bottom:8px">
+            <h2 style="margin:0">Generation Matrix (L3 Gate)</h2>
+            <span class="m">${gm?gm.samples||0:0} samples</span>
+          </div>
+          ${gmCh.map(ch=>{
+            const base=gm&&gm.angleWeights&&gm.angleWeights[ch]!=null?gm.angleWeights[ch]:1.0;
+            const bn=nn.genBottleneck&&nn.genBottleneck[ch];
+            const eff=bn?(base*bn.multiplier).toFixed(2):base.toFixed(2);
+            return `<div style="margin-bottom:8px">
+              <div class="m" style="font-size:12px;display:flex;justify-content:space-between"><b>${esc(gmLabels[ch]||ch)}</b><span>Base ${Number(base).toFixed(2)} → Eff ${eff}</span></div>
+              <input type="number" step="0.05" min="0.4" max="2.0" id="gm_${esc(ch)}" value="${Number(base).toFixed(2)}" style="margin:3px 0 0;min-height:32px">
+            </div>`;
+          }).join('')}
+          <div class="grid-2 sf-gap-6" style="margin-top:8px">
+            <label class="m"><b>Cloze Ratio (%)</b><input id="gmCloze" type="number" min="5" max="85" value="${Math.round(((gm&&gm.clozeRatio)||0.25)*100)}"></label>
+            <label class="m"><b>Alignment</b><select id="gmAlign"><option value="center"${(!gm||gm.preferredAlign!=='left')?' selected':''}>Center</option><option value="left"${(gm&&gm.preferredAlign==='left')?' selected':''}>Left</option></select></label>
+            <label class="m"><b>Target Front Words</b><input id="gmFrontW" type="number" min="3" max="40" value="${(gm&&gm.avgFrontWords)||11}"></label>
+            <label class="m"><b>Target Back Words</b><input id="gmBackW" type="number" min="3" max="50" value="${(gm&&gm.avgBackWords)||14}"></label>
+          </div>
+          <div class="sf-actions" style="margin-top:8px">
+            <button class="b pri sm" data-a="gmsave">Save Matrix</button>
+            <button class="b sm" data-a="gmreset">Reset Matrix</button>
+          </div>
+        </div>
+
+        <div class="c sq-card">
+          <h2>Hyperparameters &amp; Persona</h2>
+          <div class="grid-2 sf-gap-6">
+            <label class="m"><b>Learning Rate</b><input id="nnLr" type="number" step="0.005" min="0.005" max="0.15" value="${hy.lr}"></label>
+            <label class="m"><b>L2 Decay</b><input id="nnL2" type="number" step="0.0001" min="0" max="0.01" value="${hy.l2}"></label>
+            <label class="m"><b>Momentum</b><input id="nnMom" type="number" step="0.05" min="0" max="0.95" value="${hy.momentum}"></label>
+            <label class="m"><b>Matrix Coupling</b><input id="nnCouple" type="number" step="0.05" min="0" max="1" value="${hy.genCoupling}"></label>
+          </div>
+          <label class="m" style="display:flex;align-items:center;gap:8px;margin:8px 0;cursor:pointer">
+            <input type="checkbox" id="nnAuto"${hy.autoTrain!==false?' checked':''}>
+            <span>Auto-train in background</span>
+          </label>
+          <div style="margin-top:10px">
+            <label class="m"><b>Verbal ↔ Visual (${pPct(nn.persona.visualVsVerbal)}%)</b><input id="nnPVis" type="range" min="-1" max="1" step="0.05" value="${nn.persona.visualVsVerbal}"></label>
+            <label class="m"><b>Sprint ↔ Deep (${pPct(nn.persona.deepVsSprint)}%)</b><input id="nnPDeep" type="range" min="-1" max="1" step="0.05" value="${nn.persona.deepVsSprint}"></label>
+            <label class="m"><b>Reflective ↔ Active (${pPct(nn.persona.activeVsReflective)}%)</b><input id="nnPAct" type="range" min="-1" max="1" step="0.05" value="${nn.persona.activeVsReflective}"></label>
+            <label class="m"><b>Challenge Appetite (${pPct(nn.persona.challengeAppetite)}%)</b><input id="nnPChal" type="range" min="-1" max="1" step="0.05" value="${nn.persona.challengeAppetite}"></label>
+          </div>
+          <div class="sf-actions" style="margin-top:10px">
+            <button class="b pri sm" data-a="nnsavecfg">Save Training Config</button>
+          </div>
+          ${wl?`<div class="m" style="font-size:12px;margin-top:10px">Workload: ${wl.cores} cores · Budget ${wl.frameBudgetMs}ms · Save ${wl.saveDebounceMs}ms · Worker ${wl.heavyWorkerRuns} · Cache ${wl.cacheHitPct}%</div>`:''}
+        </div>
+      </div>
+    </div>`:'<div class="c m">Neural training engine unavailable.</div>';
+  }else{
     body=`<div class="grid-2">
-      ${nnCard}
       <div class="c">
         <div class="pillbar">
           <h2>Adaptive Brain Policy</h2>
