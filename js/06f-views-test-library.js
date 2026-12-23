@@ -20,6 +20,7 @@ function renderTestView(v){
         <div class="sf-actions-tight">
           <button class="b sm${qmTab=='quiz'?' pri':''}" style="margin:0" data-a="qmtab" data-v="quiz">Quiz</button>
           <button class="b sm${qmTab=='match'?' pri':''}" style="margin:0" data-a="qmtab" data-v="match">Match</button>
+          ${(()=>{const ec=(window.SFBehavior&&SFBehavior.getErrorQueueItems)?SFBehavior.getErrorQueueItems().length:0;return ec?`<button class="b sm" style="margin:0" data-a="qmerrorstart">Error Queue (${ec})</button>`:''})()}
           <button class="b pri" style="margin:0" data-a="qmstart"${!selItemCount?' disabled':''}>Start ${esc(tr('qm'))}</button>
         </div>
       </div>

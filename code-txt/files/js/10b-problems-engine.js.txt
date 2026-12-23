@@ -241,6 +241,13 @@ ${guide} Reply in under 110 words.`;
     if (P.qaDb.length > 300) P.qaDb = P.qaDb.slice(0, 300);
     updateMatrixPointer(targetProb.track, targetProb.unit, true);
     if (window.SFBus) SFBus.emit('problem:question', { track: targetProb.track, unit: targetProb.unit, q });
+    // Feed repeated Q&A clusters on the same unit into SFNoteEngine as deduplicated Concept Gap cards
+    const cluster = P.qaDb.filter(x => x.track === targetProb.track && x.unit === (targetProb.unit || 'General'));
+    if (cluster.length >= 2 && window.SFNoteEngine && SFNoteEngine.synthesizeConceptGapCards) {
+      const synth = () => SFNoteEngine.synthesizeConceptGapCards(cluster.slice(0, 3), meta);
+      if (window.SFWorkload && SFWorkload.scheduleHeavyIdle) SFWorkload.scheduleHeavyIdle('qa:gap:' + targetProb.track, synth);
+      else synth();
+    }
     qaDraft = '';
     qaBusy = false;
     save();
@@ -293,10 +300,15 @@ ${guide} Reply in under 110 words.`;
       return next;
     }
 
-    // 2. Query untouched immutable parametric generator using silent background tier
-    const targetUnit = unit === 'all' && trk.weakUnits.length && Math.random() < 0.4 ? trk.weakUnits[0] : unit;
+    // 2. Query untouched immutable parametric generator using silent background tier + co-error Intertwine partner
+    let pickTk = tk;
+    let targetUnit = unit === 'all' && trk.weakUnits.length && Math.random() < 0.4 ? trk.weakUnits[0] : unit;
+    if (P.intertwine && window.SFBehavior && SFBehavior.getCorrelatedWeakTrack && Math.random() < 0.35) {
+      const partner = SFBehavior.getCorrelatedWeakTrack(tk);
+      if (partner && KHAN_TRACKS[partner]) { pickTk = partner; targetUnit = 'all'; }
+    }
     const chosen = CAT
-      ? CAT.generateFor(tk, targetUnit, !!P.intertwine, trk.lvl || 2)
+      ? CAT.generateFor(pickTk, targetUnit, !!P.intertwine, (P.tracks[pickTk] && P.tracks[pickTk].lvl) || 2)
       : null;
     resetProblemUi(chosen);
     // Quietly keep queue warm in background via AI/Matrix when online

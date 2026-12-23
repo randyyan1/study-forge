@@ -67,9 +67,11 @@ function renderStudyNotes(v){
 
     const inkBarHTML=window.SFInk?SFInk.toolbarHTML(cd,curPage):'';
 
+    const annotCount=hls.filter(h=>!h.p||h.p===curPage).length+((window.SFInk&&SFInk.strokeCount)?SFInk.strokeCount(cd.id,curPage):0)+(cd.pnotes[curPage]?1:0);
     const toolbarBtns=`<div class="sf-actions-tight">
       <button class="b sm${rsOpen?' pri':''}" style="margin:0" data-a="rset">Aa</button>
       <button class="b sm${window.SFInk&&SFInk.isOpen()?' pri':''}" style="margin:0" data-ink-act="tog">✎ Ink</button>
+      ${annotCount>=2?`<button class="b sm" style="margin:0" data-a="rgenannot">Generate from Annotations</button>`:''}
       ${(cd.isPdf||cd.hasImgs)?`<button class="b sm" style="margin:0" data-a="rtogpdf">${isOrig?esc(tr('reflow')):esc(tr('origLayout'))}</button>`:''}
       <button class="b sm" style="margin:0" data-a="rtogscroll">${isCont?esc(tr('singlePage')):esc(tr('contScroll'))}</button>
       <button class="b sm${isSpread?' pri':''}" style="margin:0" data-a="rtogspread">${isSpread?'1-Page':'2-Page Spread'}</button>

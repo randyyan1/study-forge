@@ -655,6 +655,19 @@ window.SFBrain = (() => {
       });
     });
 
+    // === PRIORITIZE DO NOW & QUICK WINS BY PREDICTED LAPSE RISK x DEADLINE PROXIMITY ===
+    if (window.SFBehavior && SFBehavior.computePriorityScore) {
+      const rankRisk = list => {
+        if (list.length <= 1) return list;
+        const pinned = list[0] && (list[0].id === 'auto-fatigue' || (list[0].id && list[0].id.startsWith('auto-exam-'))) ? [list[0]] : [];
+        const rest = pinned.length ? list.slice(1) : list.slice();
+        rest.sort((a, b) => SFBehavior.computePriorityScore(b, sig) - SFBehavior.computePriorityScore(a, sig));
+        return pinned.concat(rest);
+      };
+      quads.do = rankRisk(quads.do);
+      quads.quick = rankRisk(quads.quick);
+    }
+
     // === GENTLE PERSONAL NEURAL NETWORK AFFINITY RANKING ===
     if (window.SFNeuralNet && SFNeuralNet.isEnabled && SFNeuralNet.isEnabled()) {
       try {

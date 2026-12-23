@@ -107,13 +107,17 @@ function renderTodayHomeView(v) {
     { w: 'Tenacity', def: 'Steady persistence through complexity or slow progress.', ex: 'Small, spaced repetitions reward tenacity over frantic cramming.' }
   ];
   const dayHash = Math.abs(String(dKey).split('').reduce((a, c) => a + c.charCodeAt(0), 0));
-  const wObj = H.wotd[dKey] || fallbackWords[dayHash % fallbackWords.length];
+  const weakWord = (Array.isArray(S.words) ? S.words : []).filter(w => (+w.lvl || 1) <= 2).sort((a, b) => (+a.lvl || 1) - (+b.lvl || 1))[0];
+  const wObj = H.wotd[dKey] || (weakWord ? { w: weakWord.word, def: weakWord.note || 'Weak vocabulary item from your Word Database.', ex: '' } : fallbackWords[dayHash % fallbackWords.length]);
   const passTxt = (H.pass && H.pass[dKey]) || '';
   const passTitle = passTxt ? passTxt.split('\n')[0].slice(0, 72) : (bank ? bank.passage.title : 'Today’s Read');
   const passBody = passTxt ? passTxt.split('\n').slice(1).join('\n').trim() || passTxt : (bank ? bank.passage.body : '');
-  const picks = (S.mind && S.mind.brec && Array.isArray(S.mind.brec.items) && S.mind.brec.items.length)
+  const basePicks = (S.mind && S.mind.brec && Array.isArray(S.mind.brec.items) && S.mind.brec.items.length)
     ? S.mind.brec.items
     : (bank ? bank.literature : []);
+  const probWeak = (window.SFProblems && SFProblems.getSummary && SFProblems.getSummary().weak) || [];
+  const weakMatchRe = probWeak.length ? new RegExp(probWeak.map(w => String(w.label || w.track || '').replace(/[^a-z]/gi, '')).filter(Boolean).join('|'), 'i') : null;
+  const picks = weakMatchRe ? basePicks.slice().sort((a, b) => (weakMatchRe.test(`${b.field || ''} ${b.title || ''} ${b.why || ''}`) ? 1 : 0) - (weakMatchRe.test(`${a.field || ''} ${a.title || ''} ${a.why || ''}`) ? 1 : 0)) : basePicks;
   const qDisplay = (S.mind && S.mind.qai && S.mind.qai.q) ? S.mind.qai : (bank ? bank.aphorism : { q: 'Small, steady steps outlast frantic sprints.', a: 'Study Forge' });
   const dueRems = (window.SFBrain && SFBrain.dueReminders) ? SFBrain.dueReminders(dKey) : [];
   const rBusy = window.SFResearch && SFResearch.isBusy();

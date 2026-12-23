@@ -308,17 +308,156 @@ window.SFNoteEngine = (() => {
     return text.slice(0, idx) + `{{c1::${exact}}}` + text.slice(idx + cleanTarget.length);
   }
 
+  function fingerprint(front, back, angle) {
+    const clean = s => String(s || '')
+      .replace(/\{\{c\d+::([^:}]+)(?:::[^}]+)?\}\}/gi, '$1')
+      .toLowerCase()
+      .replace(/[^a-z0-9à-ÿ\s]+/g, ' ')
+      .split(/\s+/)
+      .filter(w => w.length >= 3 && !STOP.has(w))
+      .slice(0, 10)
+      .join('_');
+    return `${String(angle || 'gen')}:${clean(front)}:${clean(back).slice(0, 32)}`;
+  }
+
+  function hasDuplicateFingerprint(fp, course) {
+    if (!fp || typeof S === 'undefined' || !Array.isArray(S.cards)) return false;
+    const ck = String(course || '').toLowerCase();
+    return S.cards.some(c => {
+      if (!c) return false;
+      if (ck && String(c.course || c.deck || '').toLowerCase() !== ck) return false;
+      const cfp = c.promptFp || fingerprint(c.front, c.back, c.genAngle || 'gen');
+      return cfp === fp;
+    });
+  }
+
+  function validateCandidateMatrixOnRecentOutcomes(candWeights) {
+    const cards = (typeof S !== 'undefined' && Array.isArray(S.cards)) ? S.cards : [];
+    const cur = ensureMatrix().angleWeights;
+    const sample = cards.filter(c => c && c.genAngle && ((Array.isArray(c.confHist) && c.confHist.length) || +c.avgSec > 0)).slice(-80);
+    if (sample.length < 4) return 0; // neutral pass on cold start
+    let curScore = 0, candScore = 0;
+    sample.forEach(c => {
+      const lastQ = (c.confHist && c.confHist.length) ? (+c.confHist[c.confHist.length - 1].q || 0) : 2;
+      const need = (lastQ === 0 ? 1.0 : lastQ === 1 ? 0.55 : +c.avgSec >= 12 ? 0.35 : -0.2);
+      curScore += need * (cur[c.genAngle] || 1.0);
+      candScore += need * (candWeights[c.genAngle] || 1.0);
+    });
+    return (candScore - curScore) / sample.length;
+  }
+
+  function reweightFromDiagnostics(tags, source = 'diagnostic') {
+    const list = Array.isArray(tags) ? tags : [];
+    if (!list.length) return { promoted: false, weights: ensureMatrix().angleWeights };
+    const m = ensureMatrix();
+    const cand = Object.assign({}, m.angleWeights);
+    const alpha = source === 'manual' ? 0.16 : 0.08;
+    list.forEach(tag => {
+      if (tag === 'inversion') {
+        cand.if_not = clamp((cand.if_not || 1) + alpha * 1.4, 0.4, 2.5);
+        cand.before_if = clamp((cand.before_if || 1) + alpha * 0.6, 0.4, 2.5);
+        cand.after_if = clamp((cand.after_if || 1) + alpha * 0.6, 0.4, 2.5);
+      } else if (tag === 'numeric_miss') {
+        cand.if_cond = clamp((cand.if_cond || 1) + alpha * 1.2, 0.4, 2.5);
+      } else if (tag === 'cloze_gap') {
+        cand.visual_cloze = clamp((cand.visual_cloze || 1) + alpha * 1.0, 0.4, 2.5);
+      } else if (tag === 'omission') {
+        cand.connection = clamp((cand.connection || 1) + alpha * 0.8, 0.4, 2.5);
+      }
+    });
+    Object.keys(cand).forEach(k => { cand[k] = Math.round(clamp(cand[k], 0.4, 2.5) * 100) / 100; });
+    // Shadow validation gate: never promote a regression against recent review outcomes
+    const delta = validateCandidateMatrixOnRecentOutcomes(cand);
+    if (delta < -0.01) {
+      return { promoted: false, delta, weights: m.angleWeights };
+    }
+    m.angleWeights = cand;
+    if (typeof save === 'function') save();
+    return { promoted: true, delta, weights: m.angleWeights };
+  }
+
+  function queueMinimalPairCard(card, diag = {}) {
+    if (!card || !card.back) return null;
+    const inv = Array.isArray(diag.inversions) ? diag.inversions : [];
+    const nums = Array.isArray(diag.missedNums) ? diag.missedNums : [];
+    if (!inv.length && !nums.length) return null;
+    const trap = inv.length ? inv[0] : `exact value (${nums.slice(0, 2).join(', ')})`;
+    const cleanF = String(card.front || '').replace(/\{\{c\d+::([^:}]+)(?:::[^}]+)?\}\}/gi, '$1').trim().slice(0, 120);
+    const front = inv.length
+      ? `[Contrast · ${trap}] In “${cleanF}”, which direction is TRUE vs. the trap?`
+      : `[Numeric Precision] What exact value(s) govern “${cleanF}”?`;
+    const back = inv.length
+      ? `TRUE rule: ${card.back}\n(Watch out for ${trap} inversion.)`
+      : `Exact value(s): ${nums.join(', ')}\nFull rule: ${card.back}`;
+    const fp = fingerprint(front, back, inv.length ? 'if_not' : 'if_cond');
+    const cr = card.course || card.deck || 'General';
+    if (hasDuplicateFingerprint(fp, cr)) return null;
+    if (typeof addCard !== 'function') return null;
+    addCard(front, back, cr);
+    const nc = S.cards[S.cards.length - 1];
+    nc.program = card.program || 'General';
+    nc.year = card.year || 'Year 1';
+    nc.course = cr;
+    nc.unit = card.unit || 'Unit 1';
+    nc.align = card.align || 'center';
+    nc.genAngle = inv.length ? 'if_not' : 'if_cond';
+    nc.sourceDocId = 'contrast:' + (card.id || '');
+    nc.promptFp = fp;
+    if (typeof save === 'function') save();
+    if (window.SFBus && SFBus.emitLight) SFBus.emitLight('cards:changed', { source: 'contrast', deck: cr, count: 1 });
+    return nc;
+  }
+
+  function synthesizeConceptGapCards(cluster, meta = {}) {
+    if (!Array.isArray(cluster) || cluster.length < 2 || typeof addCard !== 'function') return [];
+    const made = [];
+    const trackLabel = (meta && meta.label) || cluster[0].label || cluster[0].track || 'Problems';
+    const unit = cluster[0].unit || 'General';
+    cluster.slice(0, 2).forEach(qa => {
+      if (!qa || !qa.q || !qa.a) return;
+      const front = `[Concept Gap · ${trackLabel}] ${String(qa.q).trim().slice(0, 160)}`;
+      const back = String(qa.a).trim().slice(0, 320);
+      const fp = fingerprint(front, back, 'connection');
+      if (hasDuplicateFingerprint(fp, trackLabel)) return;
+      addCard(front, back, trackLabel);
+      const nc = S.cards[S.cards.length - 1];
+      nc.program = 'Problems';
+      nc.year = 'Concept Gaps';
+      nc.course = trackLabel;
+      nc.unit = unit;
+      nc.genAngle = 'connection';
+      nc.sourceDocId = `qa:${qa.track || trackLabel}:${unit}`;
+      nc.promptFp = fp;
+      made.push(nc);
+    });
+    if (made.length) {
+      if (typeof save === 'function') save();
+      if (window.SFBus && SFBus.emitLight) SFBus.emitLight('cards:changed', { source: 'qa-cluster', deck: trackLabel, count: made.length });
+    }
+    return made;
+  }
+
   function generateFromText(rawText, opts = {}) {
     const m = ensureMatrix();
     const nnMod = (typeof window !== 'undefined' && window.SFNeuralNet && SFNeuralNet.isEnabled && SFNeuralNet.isEnabled() && SFNeuralNet.getGenMatrixModulation)
       ? SFNeuralNet.getGenMatrixModulation()
       : null;
-    const effClozeRatio = clamp(m.clozeRatio + (nnMod ? nnMod.targetClozeShift : 0), 0.05, 0.85);
-    const effBackWords = clamp(m.avgBackWords * (nnMod ? nnMod.targetBackScale : 1), 6, 40);
+    const fat = (typeof window !== 'undefined' && window.SFBehavior && SFBehavior.getSessionFatigue)
+      ? SFBehavior.getSessionFatigue().fatigueIndex
+      : 0;
+    const personaDeep = (typeof window !== 'undefined' && window.SFNeuralNet && SFNeuralNet.ensureNet)
+      ? (+SFNeuralNet.ensureNet().persona.deepVsSprint || 0)
+      : 0;
+    const isSprint = personaDeep < -0.15 || fat > 0.45;
+    const isDeep = personaDeep > 0.2 && fat < 0.3;
+    const granBackScale = isSprint ? 0.78 : isDeep ? 1.22 : 1.0;
+    const clozeBoost = isSprint ? 0.1 : 0;
+    const effClozeRatio = clamp(m.clozeRatio + (nnMod ? nnMod.targetClozeShift : 0) + clozeBoost, 0.05, 0.85);
+    const effBackWords = clamp(m.avgBackWords * (nnMod ? nnMod.targetBackScale : 1) * granBackScale, 6, 42);
     const effAngleW = ang => (m.angleWeights && m.angleWeights[ang] ? m.angleWeights[ang] : 1.0) * (nnMod && nnMod.angleMultipliers && nnMod.angleMultipliers[ang] ? nnMod.angleMultipliers[ang] : 1.0);
     const course = String(opts.course || 'General').trim() || 'General';
     const unit = String(opts.unit || 'Unit 1').trim() || 'Unit 1';
-    const maxCards = clamp(+opts.maxCards || 24, 4, 80);
+    const maxCards = clamp(Math.round((+opts.maxCards || 24) * (isSprint ? 0.8 : isDeep ? 1.2 : 1.0)), 4, 80);
     const props = parsePropositions(rawText);
     const candidates = [];
     const seen = new Set();
@@ -455,8 +594,14 @@ window.SFNoteEngine = (() => {
 
     // Persist inline data-URI images as real Image Occlusion (c.io) cards with automatic grid masks
     const ioKeyMap = {};
+    let skippedDupes = 0;
     for (let i = 0; i < res.cards.length; i++) {
       const it = res.cards[i];
+      const fp = fingerprint(it.front, it.back, it.angle);
+      if (!opts.allowDupes && hasDuplicateFingerprint(fp, cr)) {
+        skippedDupes++;
+        continue;
+      }
       addCard(it.front, it.back, cr);
       const nc = S.cards[S.cards.length - 1];
       nc.program = pr;
@@ -465,6 +610,9 @@ window.SFNoteEngine = (() => {
       nc.unit = un;
       nc.align = it.align || 'center';
       nc.genAngle = it.angle;
+      nc.promptFp = fp;
+      if (opts.sourceDocId) nc.sourceDocId = String(opts.sourceDocId);
+      if (opts.sourcePage != null) nc.sourcePage = +opts.sourcePage || 1;
       nc.aiWhyQ = (window.SFBrain && SFBrain.buildOfflineCardWhyQ) ? SFBrain.buildOfflineCardWhyQ(nc) : '';
       if (it.imgSrc && /^data:image\//i.test(it.imgSrc) && typeof tput === 'function') {
         if (!ioKeyMap[it.imgSrc]) {
@@ -489,7 +637,7 @@ window.SFNoteEngine = (() => {
       S.studyUnits.push({ id: rid(), program: pr, year: yr, course: cr, unit: un });
     }
 
-    return Object.assign({}, res, { created: made });
+    return Object.assign({}, res, { created: made, skippedDupes });
   }
 
   function updateMatrixConfig(patch = {}) {
@@ -518,6 +666,11 @@ window.SFNoteEngine = (() => {
     ensureMatrix,
     updateMatrixConfig,
     resetMatrix,
+    fingerprint,
+    hasDuplicateFingerprint,
+    reweightFromDiagnostics,
+    queueMinimalPairCard,
+    synthesizeConceptGapCards,
     observeUserCard,
     observeReviewOutcome,
     parsePropositions,

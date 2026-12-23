@@ -178,6 +178,27 @@ export interface SFNeuralNetAPI {
   getSummary(): Record<string, unknown>;
 }
 
+export interface SFBehaviorAPI {
+  ensureState(): Record<string, unknown>;
+  noteAnswerInput(len: number): void;
+  consumeCardEffort(): { revisions: number; edited: boolean };
+  computeLatencyZ(key: string, secSpent: number): { median: number; zScore: number; fragile: boolean };
+  recordReview(meta?: Record<string, unknown>): Record<string, unknown> | null;
+  recordDiagnostic(diag?: Record<string, unknown>): string[] | null;
+  recordReaderDwell(meta?: Record<string, unknown>): void;
+  recordTestMiss(meta?: Record<string, unknown>): void;
+  recordTestHit(cardId: string): void;
+  recordProblemSignal(meta?: Record<string, unknown>): void;
+  getSessionFatigue(): { elapsedMin: number; accRatio: number; fatigueIndex: number };
+  getTopicDifficulty(course: string, unit: string): number;
+  getFeatureVector(): number[];
+  getErrorQueueItems(): unknown[];
+  getSmartDistractors(card: Record<string, unknown>, pool: unknown[], allItems: unknown[]): string[];
+  getCorrelatedWeakTrack(currentTrack: string): string;
+  computePriorityScore(item: Record<string, unknown>, signals: Record<string, unknown>): number;
+  mergeRemote(localBeh: Record<string, unknown>, remoteBeh: Record<string, unknown>): Record<string, unknown>;
+}
+
 export interface StudyForgeState {
   _schemaVersion: number;
   cards: StudyCard[];

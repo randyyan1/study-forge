@@ -1,6 +1,6 @@
 # Study Forge Full Code Bundle (.txt)
-# Exported: 2026-12-23 00:13:31 -05:00
-# File count: 69
+# Exported: 2026-12-23 00:26:13 -05:00
+# File count: 70
 # [1] .github/workflows/ci.yml (3698 bytes, sha256:4f7b498260ee)
 # [2] .github/workflows/pages.yml (886 bytes, sha256:3208d4db292a)
 # [3] .github/workflows/release.yml (1691 bytes, sha256:c3ac6295b5de)
@@ -26,50 +26,51 @@
 # [23] desktop/vps/studyforge-sync.service (623 bytes, sha256:90c5993033a9)
 # [24] desktop/vps/studyforge-sync.timer (166 bytes, sha256:c27dbd23f506)
 # [25] desktop/vps/update-from-git.sh (844 bytes, sha256:d7dc9cf85afd)
-# [26] index.html (4076 bytes, sha256:455b64dd8eae)
-# [27] js/01a-core-ai.js (35299 bytes, sha256:7add224f40b1)
+# [26] index.html (4128 bytes, sha256:1fe5df354901)
+# [27] js/01a-core-ai.js (35975 bytes, sha256:f655fc11d5bc)
 # [28] js/01b-tts-words-i18n.js (23763 bytes, sha256:fe5a9ece86c7)
-# [29] js/02-navigation-state.js (34554 bytes, sha256:1ad88ef6b010)
+# [29] js/02-navigation-state.js (35138 bytes, sha256:ccd13960c80b)
 # [30] js/03-wordhunt-eye-coach.js (18239 bytes, sha256:4bf26277cff4)
 # [31] js/04a-anatomy-data.js (23816 bytes, sha256:66ca530ad9c2)
 # [32] js/04b-3d-labs-pdf.js (53237 bytes, sha256:3faf5572f513)
 # [33] js/05b-views-journal-tracking.js (14154 bytes, sha256:a5c63debe9bd)
-# [34] js/05c-views-reader.js (17355 bytes, sha256:fd69d92afd78)
+# [34] js/05c-views-reader.js (17646 bytes, sha256:23654d04a14f)
 # [35] js/05-views-journal-mind-read.js (25185 bytes, sha256:fe4a82649780)
 # [36] js/06a-views-study-tracking.js (34157 bytes, sha256:e4fd4b3f37de)
-# [37] js/06b-views-plan-settings.js (41003 bytes, sha256:61dc84a021fa)
+# [37] js/06b-views-plan-settings.js (40904 bytes, sha256:a41501ea1e81)
 # [38] js/06c-views-finance.js (25768 bytes, sha256:836ac4eb2a69)
 # [39] js/06d-views-models.js (13814 bytes, sha256:eb7ca1d3c508)
-# [40] js/06e-views-notes.js (15508 bytes, sha256:357dbacac1ce)
-# [41] js/06f-views-test-library.js (13474 bytes, sha256:349b1f95e571)
-# [42] js/07-home-hub.js (11517 bytes, sha256:5d83d6748494)
-# [43] js/08a-events.js (118720 bytes, sha256:918a209d512f)
-# [44] js/08b-sync-boot.js (26070 bytes, sha256:a5b917e793be)
-# [45] js/09-palette-shortcuts.js (17742 bytes, sha256:2f22a6b33e64)
+# [40] js/06e-views-notes.js (15788 bytes, sha256:d6c4e77555e6)
+# [41] js/06f-views-test-library.js (13702 bytes, sha256:0bc8c5565fa4)
+# [42] js/07-home-hub.js (12284 bytes, sha256:5e27078fed8b)
+# [43] js/08a-events.js (122510 bytes, sha256:e96e0c3db9fe)
+# [44] js/08b-sync-boot.js (26884 bytes, sha256:74d006aa19d4)
+# [45] js/09-palette-shortcuts.js (17865 bytes, sha256:7785b91efe6c)
 # [46] js/10a-problems-catalog.js (53454 bytes, sha256:07023a31dd11)
-# [47] js/10b-problems-engine.js (45544 bytes, sha256:388086cad51d)
-# [48] js/11-research-engine.js (10463 bytes, sha256:b0b71decc1d6)
+# [47] js/10b-problems-engine.js (46451 bytes, sha256:b106ab9b010a)
+# [48] js/11-research-engine.js (11580 bytes, sha256:73eca252eaa4)
 # [49] js/12-cross-link-router.js (7944 bytes, sha256:95404b156839)
-# [50] js/13-worker-sim.js (35642 bytes, sha256:7717f74751c8)
+# [50] js/13-worker-sim.js (36810 bytes, sha256:a574695f024f)
 # [51] js/14-autonomous-fund-security.js (37605 bytes, sha256:72c98df15512)
 # [52] js/15-image-occlusion.js (8565 bytes, sha256:6a7dabc506e0)
-# [53] js/16-notes-to-cards-engine.js (22941 bytes, sha256:74cc122a2065)
+# [53] js/16-notes-to-cards-engine.js (30189 bytes, sha256:cac74832dc38)
 # [54] js/17-picture-to-notes.js (11895 bytes, sha256:00ebc4256a6b)
-# [55] js/18-apple-pencil-reader.js (12766 bytes, sha256:308f6bfcfb0d)
+# [55] js/18-apple-pencil-reader.js (12980 bytes, sha256:4dd74e3b7b9b)
 # [56] js/19-workload-optimizer.js (26370 bytes, sha256:df5756efe0f4)
-# [57] js/20-personal-neural-net.js (68446 bytes, sha256:4a0a2d8ca44a)
-# [58] js/brain-matrix.js (63940 bytes, sha256:1539ea818241)
-# [59] manifest.webmanifest (1242 bytes, sha256:76213684c302)
-# [60] README.md (3564 bytes, sha256:8d48d7e38bfd)
-# [61] reports/nightly-2026-12-21.md (1703 bytes, sha256:98e972d67320)
-# [62] reports/nightly-2026-12-22.md (2012 bytes, sha256:7869c3c16b27)
-# [63] Start-StudyForge-Windows.bat (113 bytes, sha256:140242a8bdc7)
-# [64] styles/reader.css (11592 bytes, sha256:0a8a71afe8db)
-# [65] styles/theme.css (51229 bytes, sha256:5c5c922b69c4)
-# [66] sw.js (4125 bytes, sha256:396bbe075281)
-# [67] tests/studyforge.test.mjs (12583 bytes, sha256:f29361a81c32)
-# [68] tests/verify-modules.mjs (5446 bytes, sha256:b856c3defe88)
-# [69] types/studyforge.d.ts (6635 bytes, sha256:df056d8c1c6b)
+# [57] js/20-personal-neural-net.js (71866 bytes, sha256:fa15b359cf80)
+# [58] js/21-behavior-telemetry.js (22519 bytes, sha256:58add8170461)
+# [59] js/brain-matrix.js (64621 bytes, sha256:7d415b77a872)
+# [60] manifest.webmanifest (1242 bytes, sha256:76213684c302)
+# [61] README.md (3564 bytes, sha256:8d48d7e38bfd)
+# [62] reports/nightly-2026-12-21.md (1703 bytes, sha256:98e972d67320)
+# [63] reports/nightly-2026-12-22.md (2012 bytes, sha256:7869c3c16b27)
+# [64] Start-StudyForge-Windows.bat (113 bytes, sha256:140242a8bdc7)
+# [65] styles/reader.css (11592 bytes, sha256:0a8a71afe8db)
+# [66] styles/theme.css (51229 bytes, sha256:5c5c922b69c4)
+# [67] sw.js (4160 bytes, sha256:17b8f1c1e3f7)
+# [68] tests/studyforge.test.mjs (14814 bytes, sha256:dc7d27ed3f23)
+# [69] tests/verify-modules.mjs (5771 bytes, sha256:2d93049ce24a)
+# [70] types/studyforge.d.ts (7862 bytes, sha256:7ff4704b7f79)
 
 ===== BEGIN .github/workflows/ci.yml (3698B, sha256:4f7b498260ee) =====
 name: StudyForge CI Quality Gate
@@ -2315,7 +2316,7 @@ done
 echo "Updated Study Forge to $REMOTE_HEAD"
 ===== END desktop/vps/update-from-git.sh =====
 
-===== BEGIN index.html (4076B, sha256:455b64dd8eae) =====
+===== BEGIN index.html (4128B, sha256:1fe5df354901) =====
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -2368,6 +2369,7 @@ echo "Updated Study Forge to $REMOTE_HEAD"
 <script src="js/01b-tts-words-i18n.js"></script>
 <script src="js/02-navigation-state.js"></script>
 <script src="js/brain-matrix.js"></script>
+<script src="js/21-behavior-telemetry.js"></script>
 <script src="js/20-personal-neural-net.js"></script>
 <script src="js/11-research-engine.js"></script>
 <script src="js/03-wordhunt-eye-coach.js"></script>
@@ -2399,7 +2401,7 @@ echo "Updated Study Forge to $REMOTE_HEAD"
 </html>
 ===== END index.html =====
 
-===== BEGIN js/01a-core-ai.js (35299B, sha256:7add224f40b1) =====
+===== BEGIN js/01a-core-ai.js (35975B, sha256:f655fc11d5bc) =====
 // ==================== CORE UTILITIES ====================
 const $=id=>document.getElementById(id);
 const val=id=>{const e=$(id);return e?e.value:''};
@@ -2536,9 +2538,10 @@ function normState(){
   S.finance.tx=Array.isArray(S.finance.tx)?S.finance.tx:[];
   S.finance.history=Array.isArray(S.finance.history)?S.finance.history:[];
   S.finance.cats=S.finance.cats&&typeof S.finance.cats==='object'?S.finance.cats:{};
-  S.brain=Object.assign({policy:{},brief:null,proposals:[],appliedEvo:[],cardGenMatrix:null,neuralNet:null},S.brain||{});
+  S.brain=Object.assign({policy:{},brief:null,proposals:[],appliedEvo:[],cardGenMatrix:null,neuralNet:null,behavior:null},S.brain||{});
   S.brain.cardGenMatrix=S.brain.cardGenMatrix&&typeof S.brain.cardGenMatrix==='object'?S.brain.cardGenMatrix:null;
   S.brain.neuralNet=S.brain.neuralNet&&typeof S.brain.neuralNet==='object'?S.brain.neuralNet:null;
+  S.brain.behavior=S.brain.behavior&&typeof S.brain.behavior==='object'?S.brain.behavior:null;
   S.brain.policy=Object.assign({spacingMod:1.0,wordHuntPlant:2,defaultFocusMin:25,eyeSpeed:1.0,dailyProblemGoal:3,promptRules:''},S.brain.policy||{});
   S.brain.policy.dailyProblemGoal=Math.max(1,Math.min(15,+S.brain.policy.dailyProblemGoal||3));
   S.brain.proposals=Array.isArray(S.brain.proposals)?S.brain.proposals:[];
@@ -2672,6 +2675,7 @@ async function persistHeavyToIdb(){
         defs:(S.hub&&S.hub.defs)||{},
         brief:(S.brain&&S.brain.brief)||null,
         neuralHeavy:(window.SFNeuralNet&&SFNeuralNet.exportHeavyState)?SFNeuralNet.exportHeavyState():null,
+        behaviorFull:(S.brain&&S.brain.behavior)||null,
         books:Array.isArray(S.books)?S.books:[],
         lib:Array.isArray(S.lib)?S.lib:[],
         cardShards,
@@ -2763,6 +2767,12 @@ const buildCompactLsPayload=()=>{
       delete nn.lastWiringSnap;
       B.neuralNet=nn;
     }
+    if(B.behavior&&typeof B.behavior==='object'){
+      const bh=Object.assign({},B.behavior);
+      bh.missedTestIds=Array.isArray(bh.missedTestIds)?bh.missedTestIds.slice(0,40):[];
+      if(bh.dwell&&typeof bh.dwell==='object')bh.dwell={totalSec:bh.dwell.totalSec||0,revisits:bh.dwell.revisits||0,densePages:{},pageVisits:{}};
+      B.behavior=bh;
+    }
     clone.brain=B;
   }
   return JSON.stringify(clone);
@@ -2837,6 +2847,9 @@ async function hydrateHeavyFromIdb(){
     }
     if(hv.neuralHeavy&&window.SFNeuralNet&&SFNeuralNet.hydrateHeavyState){
       SFNeuralNet.hydrateHeavyState(hv.neuralHeavy);
+    }
+    if(hv.behaviorFull&&window.SFBehavior&&SFBehavior.mergeRemote){
+      S.brain.behavior=SFBehavior.mergeRemote(S.brain.behavior,hv.behaviorFull);
     }
   }
   _idbHydrated=true;
@@ -3473,7 +3486,7 @@ function checkAch(inFlush){ // Silent milestones: quietly logged without gamifie
 function toast(m){let o=$('toast');if(!o){o=document.createElement('div');o.id='toast';o.className='notice ok';document.body.appendChild(o)}o.textContent=m;clearTimeout(o._t);o._t=setTimeout(()=>o.remove(),3500)}
 ===== END js/01b-tts-words-i18n.js =====
 
-===== BEGIN js/02-navigation-state.js (34554B, sha256:1ad88ef6b010) =====
+===== BEGIN js/02-navigation-state.js (35138B, sha256:ccd13960c80b) =====
 // ==================== NAVIGATION STRUCTURE ====================
 const NAV=[
   {id:'plan',labelKey:'hub',subs:[['cal','today'],['grades','grades']]},
@@ -3888,7 +3901,7 @@ function stepReviewQueue(cardId,q){
   if(q==0)reviewQueue.push(cardId);
 }
 const decks=()=>[...new Set(S.cards.map(c=>c.deck))];
-const dueCards=()=>{const list=S.cards.filter(c=>c.due<=Date.now()&&matchHier(c)&&(interleaveMode||deck=='All'||c.deck==deck));if(!interleaveMode)return list;const byU={};list.forEach(c=>{const k=c.unit||'Unit 1';(byU[k]=byU[k]||[]).push(c)});const keys=shuf(Object.keys(byU)),out=[];while(keys.some(k=>byU[k].length)){keys.forEach(k=>{if(byU[k].length)out.push(byU[k].shift())})}return out};
+const dueCards=()=>{const list=S.cards.filter(c=>c.due<=Date.now()&&matchHier(c)&&(interleaveMode||deck=='All'||c.deck==deck));if(!interleaveMode){if(window.SFBehavior&&SFBehavior.getSessionFatigue){const fat=SFBehavior.getSessionFatigue().fatigueIndex;return list.slice().sort((a,b)=>{const da=SFBehavior.getTopicDifficulty(a.course||a.deck,a.unit)+(a.leech?2:0),db=SFBehavior.getTopicDifficulty(b.course||b.deck,b.unit)+(b.leech?2:0);const ca=(a.genAngle==='if_cond'||a.genAngle==='if_not')?1:0,cb=(b.genAngle==='if_cond'||b.genAngle==='if_not')?1:0;const sa=da+(fat<0.35?ca:-ca),sb=db+(fat<0.35?cb:-cb);return sb-sa})}return list}const byU={};list.forEach(c=>{const k=c.unit||'Unit 1';(byU[k]=byU[k]||[]).push(c)});const keys=shuf(Object.keys(byU)),out=[];while(keys.some(k=>byU[k].length)){keys.forEach(k=>{if(byU[k].length)out.push(byU[k].shift())})}return out};
 const addCard=(f,b,d)=>S.cards.push({id:rid(),front:f,back:b,deck:d||'General',ease:2.5,int:0,reps:0,due:0});
 function rateCard(c,q,conf,secSpent){const now=Date.now(),D=864e5;c.confHist=c.confHist||[];if(conf)c.confHist.push({d:today(),conf,q});const latency=Number(secSpent)>0?Math.min(180,Math.round(Number(secSpent)*10)/10):0;if(latency>0){c.timeHist=Array.isArray(c.timeHist)?c.timeHist:[];c.timeHist.push({d:today(),sec:latency,q});if(c.timeHist.length>12)c.timeHist=c.timeHist.slice(-12);c.avgSec=Math.round((c.timeHist.reduce((a,x)=>a+(+x.sec||0),0)/c.timeHist.length)*10)/10}if(window.SFNoteEngine&&SFNoteEngine.observeReviewOutcome)SFNoteEngine.observeReviewOutcome(c,q,latency);if(q==0){c.lapses=(c.lapses||0)+1;if(c.lapses>=4)c.leech=true;c.reps=0;c.int=0;c.ease=Math.max(1.3,c.ease-.2);c.due=now+6e5;stepReviewQueue(c.id,0);return}const smod=Math.max(0.7,Math.min(1.4,+(S.brain&&S.brain.policy&&S.brain.policy.spacingMod)||1));const latMod=latency<=0?1:latency<=6&&q>=2?1.1:latency>=20?0.85:1.0;c.reps++;c.int=c.reps==1?(q==3?4:1):c.reps==2?(q==1?3:q==3?8:6):Math.max(1,Math.round(c.int*c.ease*smod*latMod*(q==1?.8:q==3?1.3:1)));c.ease=Math.max(1.3,c.ease+(q==3?.15:q==1?-.15:0));c.due=now+c.int*D;stepReviewQueue(c.id,q)}
 const deckSel=()=>`<select class="deck-sel" data-a="deck">${['All',...decks()].map(x=>`<option${x==deck?' selected':''}>${esc(x)}</option>`).join('')}</select>`;
@@ -3956,7 +3969,9 @@ function nextQ(){
   const c=p[qmIdx%p.length]||p[0];
   qmIdx=(qmIdx+1)%p.length;
   const allItems=allTestModules().flatMap(d=>d.items||[]);
-  let wrong=[...new Set(shuf(p.filter(x=>x.id!==c.id&&x.back!==c.back)).map(x=>x.back))];
+  let wrong=(window.SFBehavior&&SFBehavior.getSmartDistractors)
+    ? SFBehavior.getSmartDistractors(c,p,allItems)
+    : [...new Set(shuf(p.filter(x=>x.id!==c.id&&x.back!==c.back)).map(x=>x.back))];
   if(wrong.length<3){
     const extra=shuf(allItems.filter(x=>x.id!==c.id&&x.back!==c.back&&!wrong.includes(x.back))).map(x=>x.back);
     extra.forEach(b=>{if(wrong.length<3&&!wrong.includes(b))wrong.push(b)});
@@ -5886,7 +5901,7 @@ function renderJournalTracking(v) {
 }
 ===== END js/05b-views-journal-tracking.js =====
 
-===== BEGIN js/05c-views-reader.js (17355B, sha256:fd69d92afd78) =====
+===== BEGIN js/05c-views-reader.js (17646B, sha256:23654d04a14f) =====
 // ==================== RENDER: READING (BOOK LOG + READER WITH APPLE PENCIL INK, BOOKMARKS & 2-PAGE SPREAD) ====================
 function renderReading(v){
   if(sub=='books'){
@@ -6011,9 +6026,11 @@ function renderReading(v){
 
     const inkBarHTML=window.SFInk?SFInk.toolbarHTML(cd,curPage):'';
     const ts=typeof readerTimeStats==='function'?readerTimeStats(cd):{wpm:cd.wpm||210,pct:totalPages>0?Math.round((curPage/totalPages)*100):0,calibrated:false,pageLabel:'',bookLabel:`~${estMinutesLeft(cd)} min left`};
+    const annotCount=hls.filter(h=>!h.p||h.p===curPage).length+((window.SFInk&&SFInk.strokeCount)?SFInk.strokeCount(cd.id,curPage):0)+(cd.pnotes&&cd.pnotes[curPage]?1:0);
     const headerButtonsHTML=`<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
       <button class="b sm${rsOpen?' pri':''}" style="margin:0" data-a="rset">Aa</button>
       <button class="b sm${window.SFInk&&SFInk.isOpen()?' pri':''}" style="margin:0" data-ink-act="tog">✎ Ink</button>
+      ${annotCount>=2?`<button class="b sm" style="margin:0" data-a="rgenannot">Generate from Annotations</button>`:''}
       <button class="b sm" style="margin:0" data-a="rtogscroll">${isCont?esc(tr('singlePage')):esc(tr('contScroll'))}</button>
       <button class="b sm${isSpread?' pri':''}" style="margin:0" data-a="rtogspread">${isSpread?'1-Page':'2-Page Spread'}</button>
       <button class="b sm${isBookmarked?' pri':''}" style="margin:0" data-a="rbm">${isBookmarked?'★ Bookmarked':'☆ Bookmark'}</button>
@@ -7021,7 +7038,7 @@ function renderTracking(v){
 }
 ===== END js/06a-views-study-tracking.js =====
 
-===== BEGIN js/06b-views-plan-settings.js (41003B, sha256:61dc84a021fa) =====
+===== BEGIN js/06b-views-plan-settings.js (40904B, sha256:a41501ea1e81) =====
 // ==================== RENDER: PLAN (COURSES & WEIGHTED GPA) ====================
 function renderPlan(v){
   const courses=(S.plan&&S.plan.courses)||[];
@@ -7433,11 +7450,10 @@ function renderSettings(v){
             <button class="b sm${nn.enabled?' pri':''}" style="margin:0" data-a="nntog">${nn.enabled?'Active ✓':'Paused'}</button>
             <button class="b sm" style="margin:0" data-a="nnconsolidate">Consolidate Now</button>
             <button class="b sm pri" style="margin:0" data-a="nnepoch">Run 25-Step Epoch</button>
-            <button class="b sm" style="margin:0" data-a="nnreset">Reset Network</button>
           </div>
         </div>
         <div class="mgrid m4">
-          <div class="mbox"><b style="font-size:15px">v${nn.modelVer||0} · ${esc(topo)}</b><span>Model (${nn.totalNeurons||88}n)</span></div>
+          <div class="mbox"><b style="font-size:15px">v${nn.modelVer||0} (${nn.totalNeurons||88}n)</b><span>${esc(topo)}</span></div>
           <div class="mbox"><b style="font-size:15px">${Math.round((nn.expectedRecall||0)*100)}% · ${nn.expectedLatencySec||6}s</b><span>Recall / Latency</span></div>
           <div class="mbox"><b style="font-size:15px">${nn.lossEma} · Δ${tm.forgettingGap||0}</b><span>Loss / Forgetting</span></div>
           <div class="mbox"><b style="font-size:15px">${tm.replaySize||0}/96</b><span>Replay · ${esc(wl?wl.label:'Std')}</span></div>
@@ -8196,7 +8212,7 @@ function renderModelsView(v){
 }
 ===== END js/06d-views-models.js =====
 
-===== BEGIN js/06e-views-notes.js (15508B, sha256:357dbacac1ce) =====
+===== BEGIN js/06e-views-notes.js (15788B, sha256:d6c4e77555e6) =====
 // ==================== DEDICATED STUDY -> NOTES (MUTUALLY EXCLUSIVE SELECTION LIST VS FULL NOTE READER) ====================
 function renderStudyNotes(v){
   const libDocs=S.lib||[];
@@ -8266,9 +8282,11 @@ function renderStudyNotes(v){
 
     const inkBarHTML=window.SFInk?SFInk.toolbarHTML(cd,curPage):'';
 
+    const annotCount=hls.filter(h=>!h.p||h.p===curPage).length+((window.SFInk&&SFInk.strokeCount)?SFInk.strokeCount(cd.id,curPage):0)+(cd.pnotes[curPage]?1:0);
     const toolbarBtns=`<div class="sf-actions-tight">
       <button class="b sm${rsOpen?' pri':''}" style="margin:0" data-a="rset">Aa</button>
       <button class="b sm${window.SFInk&&SFInk.isOpen()?' pri':''}" style="margin:0" data-ink-act="tog">✎ Ink</button>
+      ${annotCount>=2?`<button class="b sm" style="margin:0" data-a="rgenannot">Generate from Annotations</button>`:''}
       ${(cd.isPdf||cd.hasImgs)?`<button class="b sm" style="margin:0" data-a="rtogpdf">${isOrig?esc(tr('reflow')):esc(tr('origLayout'))}</button>`:''}
       <button class="b sm" style="margin:0" data-a="rtogscroll">${isCont?esc(tr('singlePage')):esc(tr('contScroll'))}</button>
       <button class="b sm${isSpread?' pri':''}" style="margin:0" data-a="rtogspread">${isSpread?'1-Page':'2-Page Spread'}</button>
@@ -8406,7 +8424,7 @@ function renderStudyNotes(v){
 }
 ===== END js/06e-views-notes.js =====
 
-===== BEGIN js/06f-views-test-library.js (13474B, sha256:349b1f95e571) =====
+===== BEGIN js/06f-views-test-library.js (13702B, sha256:0bc8c5565fa4) =====
 // ==================== DEDICATED STUDY -> TEST (QUIZ & MATCH) & SELF-CONTAINED LIBRARY DEPOSIT ====================
 function renderTestView(v){
   const allMods=allTestModules();
@@ -8429,6 +8447,7 @@ function renderTestView(v){
         <div class="sf-actions-tight">
           <button class="b sm${qmTab=='quiz'?' pri':''}" style="margin:0" data-a="qmtab" data-v="quiz">Quiz</button>
           <button class="b sm${qmTab=='match'?' pri':''}" style="margin:0" data-a="qmtab" data-v="match">Match</button>
+          ${(()=>{const ec=(window.SFBehavior&&SFBehavior.getErrorQueueItems)?SFBehavior.getErrorQueueItems().length:0;return ec?`<button class="b sm" style="margin:0" data-a="qmerrorstart">Error Queue (${ec})</button>`:''})()}
           <button class="b pri" style="margin:0" data-a="qmstart"${!selItemCount?' disabled':''}>Start ${esc(tr('qm'))}</button>
         </div>
       </div>
@@ -8629,7 +8648,7 @@ function renderLibraryView(v){
 }
 ===== END js/06f-views-test-library.js =====
 
-===== BEGIN js/07-home-hub.js (11517B, sha256:5d83d6748494) =====
+===== BEGIN js/07-home-hub.js (12284B, sha256:5e27078fed8b) =====
 // ==================== HOME HUB: WORD OF THE DAY & LITERATURE RECOMMENDATIONS ====================
 // Clean editorial launch view — zero Study/Flashcard/Exam widgets on launch.
 let matrixLaneFilter = 'all';
@@ -8739,13 +8758,17 @@ function renderTodayHomeView(v) {
     { w: 'Tenacity', def: 'Steady persistence through complexity or slow progress.', ex: 'Small, spaced repetitions reward tenacity over frantic cramming.' }
   ];
   const dayHash = Math.abs(String(dKey).split('').reduce((a, c) => a + c.charCodeAt(0), 0));
-  const wObj = H.wotd[dKey] || fallbackWords[dayHash % fallbackWords.length];
+  const weakWord = (Array.isArray(S.words) ? S.words : []).filter(w => (+w.lvl || 1) <= 2).sort((a, b) => (+a.lvl || 1) - (+b.lvl || 1))[0];
+  const wObj = H.wotd[dKey] || (weakWord ? { w: weakWord.word, def: weakWord.note || 'Weak vocabulary item from your Word Database.', ex: '' } : fallbackWords[dayHash % fallbackWords.length]);
   const passTxt = (H.pass && H.pass[dKey]) || '';
   const passTitle = passTxt ? passTxt.split('\n')[0].slice(0, 72) : (bank ? bank.passage.title : 'Today’s Read');
   const passBody = passTxt ? passTxt.split('\n').slice(1).join('\n').trim() || passTxt : (bank ? bank.passage.body : '');
-  const picks = (S.mind && S.mind.brec && Array.isArray(S.mind.brec.items) && S.mind.brec.items.length)
+  const basePicks = (S.mind && S.mind.brec && Array.isArray(S.mind.brec.items) && S.mind.brec.items.length)
     ? S.mind.brec.items
     : (bank ? bank.literature : []);
+  const probWeak = (window.SFProblems && SFProblems.getSummary && SFProblems.getSummary().weak) || [];
+  const weakMatchRe = probWeak.length ? new RegExp(probWeak.map(w => String(w.label || w.track || '').replace(/[^a-z]/gi, '')).filter(Boolean).join('|'), 'i') : null;
+  const picks = weakMatchRe ? basePicks.slice().sort((a, b) => (weakMatchRe.test(`${b.field || ''} ${b.title || ''} ${b.why || ''}`) ? 1 : 0) - (weakMatchRe.test(`${a.field || ''} ${a.title || ''} ${a.why || ''}`) ? 1 : 0)) : basePicks;
   const qDisplay = (S.mind && S.mind.qai && S.mind.qai.q) ? S.mind.qai : (bank ? bank.aphorism : { q: 'Small, steady steps outlast frantic sprints.', a: 'Study Forge' });
   const dueRems = (window.SFBrain && SFBrain.dueReminders) ? SFBrain.dueReminders(dKey) : [];
   const rBusy = window.SFResearch && SFResearch.isBusy();
@@ -8862,7 +8885,7 @@ document.addEventListener('change', e => {
 });
 ===== END js/07-home-hub.js =====
 
-===== BEGIN js/08a-events.js (118720B, sha256:918a209d512f) =====
+===== BEGIN js/08a-events.js (122510B, sha256:e96e0c3db9fe) =====
 // ==================== GLOBAL EVENT DELEGATION (ACTION MAP) ====================
 $('menuToggle').addEventListener('click',()=>{drawerOpen=!drawerOpen;renderDrawer()});
 $('drawerBg').addEventListener('click',()=>{drawerOpen=false;renderDrawer()});
@@ -9018,7 +9041,7 @@ const ACTIONS={
     toast('Generation Matrix updated');render();
   },
   gmreset:()=>{if(window.SFNoteEngine&&SFNoteEngine.resetMatrix){SFNoteEngine.resetMatrix();toast('Generation Matrix reset');render()}},
-  nnreset:()=>{if(window.SFNeuralNet){SFNeuralNet.reset();toast('Neural weights reset');render()}},
+  nnreset:()=>{toast('Neural network is permanent and never resets')},
   togaddtags:()=>{addTagsOpen=!addTagsOpen;render()},
   togaddai:()=>{addAiOpen=!addAiOpen;render()},
   libtab:t=>{libTab=t.dataset.v||'cards';addMsg='';render()},
@@ -9405,8 +9428,25 @@ const ACTIONS={
   rhldel:t=>{if(!cd)return;cd.hl.splice(+t.dataset.i,1);save();render()},
   rhlj:t=>{if(!cd)return;const h=cd.hl[+t.dataset.i];if(h){rQuickMode='journal';rQuickText=h.txt;rQuickNote='';rHlOpen=false;rsOpen=false;render()}},
   rhlc:t=>{if(!cd)return;const h=cd.hl[+t.dataset.i];if(h){rQuickMode='card';rQuickText=h.txt;rQuickBack='';rQuickDeck=cd.title||'Reading';rHlOpen=false;rsOpen=false;render()}},
-  rprev:()=>{if(!cd)return;const step=(S.rd.spread&&!S.rd.contScroll)?2:1;recordPagePace(cd,cd.pos);stopTTS();rSpk=false;cd.pos=Math.max(0,(cd.pos||0)-step);save();render();const sc=$('readerScroll');if(sc)sc.scrollTop=0},
-  rnext:()=>{if(!cd)return;const step=(S.rd.spread&&!S.rd.contScroll)?2:1;recordPagePace(cd,cd.pos);stopTTS();rSpk=false;cd.pos=Math.min(Math.max(0,(+cd.n||1)-1),(cd.pos||0)+step);save();render();const sc=$('readerScroll');if(sc)sc.scrollTop=0},
+  rprev:()=>{if(!cd)return;const step=(S.rd.spread&&!S.rd.contScroll)?2:1;const dw=pageStartTs?(Date.now()-pageStartTs)/1000:0;if(window.SFBus&&SFBus.emitLight)SFBus.emitLight('reader:dwell',{docId:cd.id,page:(cd.pos||0)+1,dwellSec:dw,density:((cd.hl||[]).filter(h=>h.p===(cd.pos||0)+1).length+(cd.pnotes&&cd.pnotes[(cd.pos||0)+1]?1:0))});recordPagePace(cd,cd.pos);stopTTS();rSpk=false;cd.pos=Math.max(0,(cd.pos||0)-step);if(window.SFStorage&&SFStorage.tgetPageChunk)SFStorage.tgetPageChunk(cd.id,Math.max(0,cd.pos-1)).catch(()=>{});if(window.SFInk&&SFInk.ensureLoaded)SFInk.ensureLoaded(cd.id);save();render();const sc=$('readerScroll');if(sc)sc.scrollTop=0},
+  rnext:()=>{if(!cd)return;const step=(S.rd.spread&&!S.rd.contScroll)?2:1;const dw=pageStartTs?(Date.now()-pageStartTs)/1000:0;if(window.SFBus&&SFBus.emitLight)SFBus.emitLight('reader:dwell',{docId:cd.id,page:(cd.pos||0)+1,dwellSec:dw,density:((cd.hl||[]).filter(h=>h.p===(cd.pos||0)+1).length+(cd.pnotes&&cd.pnotes[(cd.pos||0)+1]?1:0))});recordPagePace(cd,cd.pos);stopTTS();rSpk=false;cd.pos=Math.min(Math.max(0,(+cd.n||1)-1),(cd.pos||0)+step);if(window.SFStorage&&SFStorage.tgetPageChunk)SFStorage.tgetPageChunk(cd.id,cd.pos+1).catch(()=>{});if(window.SFInk&&SFInk.ensureLoaded)SFInk.ensureLoaded(cd.id);save();render();const sc=$('readerScroll');if(sc)sc.scrollTop=0},
+  rgenannot:async()=>{
+    if(!cd||!window.SFNoteEngine||!SFNoteEngine.generateCardsFromNote)return;
+    const pNum=(cd.pos||0)+1;
+    const hlTxt=(cd.hl||[]).filter(h=>!h.p||h.p===pNum).map(h=>h.txt).join('\n');
+    const mnTxt=(cd.pnotes&&cd.pnotes[pNum])?String(cd.pnotes[pNum]):'';
+    const pgTxt=String((Array.isArray(rtx)?rtx[pNum-1]:'')||'').slice(0,1800);
+    const sample=[mnTxt,hlTxt,pgTxt].filter(Boolean).join('\n\n').trim();
+    if(!sample){toast('No annotations on this page yet');return}
+    const res=await SFNoteEngine.generateCardsFromNote({
+      text:sample,program:cd.program||'General',year:cd.year||'Year 1',
+      course:cd.course||cd.title||'Notes',unit:cd.unit||('p.'+pNum),
+      sourceDocId:cd.id,sourcePage:pNum,maxCards:10
+    });
+    save();emitCardChange({source:'annotations',count:res.created.length,deck:cd.course||cd.title});
+    toast(`Generated ${res.created.length} card${res.created.length===1?'':'s'}${res.skippedDupes?` (${res.skippedDupes} duplicate skipped)`:''}`);
+    render();
+  },
   rtts:()=>{
     if(rSpk){rSpk=false;stopTTS();render();return}
     const selNow=String(window.getSelection?getSelection():'').trim();
@@ -9595,10 +9635,10 @@ const ACTIONS={
   leechreset:t=>{const c=S.cards.find(x=>x.id==t.dataset.id);if(c){c.lapses=0;c.leech=false;save();emitCardChange({id:c.id});toast('Leech status reset');render()}},
   exitfocus:()=>{focusCardId=null;reviewActive=false;reviewFs=false;cardStartedTs=0;curCard=null;cardShown=false;cardEditOpen=false;render()},
   cedit:()=>{cardEditOpen=!cardEditOpen;render()},
-  csave:()=>{if(!curCard)return;curCard.program=val('ceProg').trim()||'General';curCard.year=($('ceYear')?val('ceYear').trim():curCard.year||'Year 1')||'Year 1';curCard.course=val('ceCrs').trim()||curCard.deck||'General';curCard.unit=val('ceUnit').trim()||'Unit 1';curCard.deck=val('ceDeck').trim()||'General';const nf=val('ceFront').trim(),nb=val('ceBack').trim();if(nf)curCard.front=nf;if(nb)curCard.back=nb;curCard.align=(val('ceAlign')||'center')==='left'?'left':'center';curCard.aiExplain='';curCard.aiMnemonic='';curCard.aiWhyQ='';curCard._aiPreloaded=0;if(window.SFNoteEngine&&SFNoteEngine.observeUserCard)SFNoteEngine.observeUserCard(curCard,'edit');if(window.SFBrain&&SFBrain.observeWriting)SFBrain.observeWriting(nf+' '+nb,'Card Edit');cardEditOpen=false;save();emitCardChange({id:curCard.id,deck:curCard.deck});toast('Card updated');render()},
+  csave:()=>{if(!curCard)return;curCard.program=val('ceProg').trim()||'General';curCard.year=($('ceYear')?val('ceYear').trim():curCard.year||'Year 1')||'Year 1';curCard.course=val('ceCrs').trim()||curCard.deck||'General';curCard.unit=val('ceUnit').trim()||'Unit 1';curCard.deck=val('ceDeck').trim()||'General';const nf=val('ceFront').trim(),nb=val('ceBack').trim();if(nf)curCard.front=nf;if(nb)curCard.back=nb;curCard.align=(val('ceAlign')||'center')==='left'?'left':'center';curCard.aiExplain='';curCard.aiMnemonic='';curCard.aiWhyQ='';curCard._aiPreloaded=0;if(window.SFNoteEngine&&SFNoteEngine.observeUserCard)SFNoteEngine.observeUserCard(curCard,'edit');if(window.SFBrain&&SFBrain.observeWriting)SFBrain.observeWriting(nf+' '+nb,'Card Edit');if(window.SFBus&&SFBus.emitLight)SFBus.emitLight('card:edited',{course:curCard.course});cardEditOpen=false;save();emitCardChange({id:curCard.id,deck:curCard.deck});toast('Card updated');render()},
   examprep:t=>{const ev=S.plan.events.find(x=>x.id==t.dataset.id);if(ev){const mc=matchCardsForEvent(ev);if(mc.length){const c0=mc[0];fProg='All';fCourse=c0.course||c0.deck||'All';fUnit='All';selectedDeckKeys=[...new Set(mc.map(c=>cardDeckKey(c)))];deck='All';interleaveMode=false;reviewActive=false;reviewFs=false;focusCardId=null;curCard=null;cardShown=false;sec='study';sub='review';openNavGrp='study';render();toast('Filtered to '+fCourse)}}},
   libedit:t=>{const c=S.cards.find(x=>x.id==t.dataset.id);if(c){focusCardId=c.id;reviewActive=true;reviewFs=false;cardEditOpen=true;sec='study';sub='review';openNavGrp='study';curCard=c;cardShown=false;render()}},
-  rate:t=>{if(!curCard)return;const rc=curCard;bumpRev();const q=+t.dataset.q;const secSpent=cardStartedTs?(Date.now()-cardStartedTs)/1000:0;if($('whyIn'))whyNote=$('whyIn').value.trim();if(whyNote){rc.whyNote=whyNote;if(window.SFBrain&&SFBrain.observeWriting)SFBrain.observeWriting(whyNote,'Why Recall')}rateCard(rc,q,curConf,secSpent);const totR=Object.values(S.mind.rev||{}).reduce((a,n)=>a+(+n||0),0);if(totR>0&&totR%25===0&&window.SFBrain&&SFBrain.recordMilestone)SFBrain.recordMilestone('cards',`${totR} flashcard reviews reached`,{total:totR});save();if(window.SFBus)SFBus.emit('card:reviewed',{q,sec:secSpent,course:rc.course||rc.deck||'General',leech:!!rc.leech,angle:rc.genAngle||''});focusCardId=null;curCard=null;cardShown=false;cardFb='';cardAns='';curConf='';whyNote='';cardOptOpen=false;cardEditOpen=false;cardStartedTs=Date.now();render()},
+  rate:t=>{if(!curCard)return;const rc=curCard;bumpRev();const q=+t.dataset.q;const secSpent=cardStartedTs?(Date.now()-cardStartedTs)/1000:0;if($('whyIn'))whyNote=$('whyIn').value.trim();if(whyNote){rc.whyNote=whyNote;if(window.SFBrain&&SFBrain.observeWriting)SFBrain.observeWriting(whyNote,'Why Recall')}const whyWords=whyNote?whyNote.split(/\s+/).filter(Boolean).length:0;rateCard(rc,q,curConf,secSpent);const totR=Object.values(S.mind.rev||{}).reduce((a,n)=>a+(+n||0),0);if(totR>0&&totR%25===0&&window.SFBrain&&SFBrain.recordMilestone)SFBrain.recordMilestone('cards',`${totR} flashcard reviews reached`,{total:totR});save();if(window.SFBus)SFBus.emit('card:reviewed',{cardId:rc.id,q,sec:secSpent,course:rc.course||rc.deck||'General',unit:rc.unit||'Unit 1',leech:!!rc.leech,angle:rc.genAngle||'',whyWords});focusCardId=null;curCard=null;cardShown=false;cardFb='';cardAns='';curConf='';whyNote='';cardOptOpen=false;cardEditOpen=false;cardStartedTs=Date.now();render()},
   revclass:t=>{
     const cl=t.dataset.v||'';if(!cl)return;
     selectedClasses=(Array.isArray(selectedClasses)&&selectedClasses[0]===cl)?[]:[cl];
@@ -9714,10 +9754,19 @@ const ACTIONS={
   gr:()=>runCardAI('gr'),
   ex:()=>runCardAI('ex'),
   mn:()=>runCardAI('mn'),
+  qmerrorstart:()=>{
+    const items=(window.SFBehavior&&SFBehavior.getErrorQueueItems)?SFBehavior.getErrorQueueItems():[];
+    if(!items.length){toast('Error queue is empty');return}
+    openGoalGate(tr('qm'),'Error Queue',(goal,min)=>{
+      qmPool=shuf(items.slice());qmIdx=0;qz=null;mt=null;qmActive=true;
+      activeSession={kind:tr('qm'),title:'Error Queue',goal,targetMin:min,t0:Date.now()};
+      render();
+    });
+  },
   qmtab:t=>{qmTab=t.dataset.v==='match'?'match':'quiz';qz=null;mt=null;render()},
-  pick:t=>{if(qz&&qz.pick==null){qz.pick=+t.dataset.i;qz.n++;if(qz.o[qz.pick]==qz.c.back)qz.ok++;if(window.SFBus&&qz.n>=Math.min(5,qmPool.length||5))SFBus.emit('test:completed',{mode:'quiz',acc:Math.round((qz.ok/Math.max(1,qz.n))*100)});render()}},
+  pick:t=>{if(qz&&qz.pick==null){qz.pick=+t.dataset.i;qz.n++;const chosen=qz.o[qz.pick];const ok=chosen==qz.c.back;if(ok){qz.ok++;if(window.SFBus&&qz.c.id)SFBus.emitLight('test:item-hit',{cardId:qz.c.id});}else{if(window.SFBus&&qz.c.id)SFBus.emit('test:item-missed',{cardId:qz.c.id,course:qz.c.course||'General',unit:qz.c.unit||'Unit 1',mode:'quiz',chosenWrong:chosen});}if(window.SFBus&&qz.n>=Math.min(5,qmPool.length||5))SFBus.emit('test:completed',{mode:'quiz',acc:Math.round((qz.ok/Math.max(1,qz.n))*100)});render()}},
   nq:()=>{nextQ();render()},
-  mp:t=>{if(!mt||mt.end)return;const i=+t.dataset.i,x=mt.t[i];if(mt.sel==null)mt.sel=i;else if(mt.sel==i)mt.sel=null;else{if(mt.t[mt.sel].k==x.k&&mt.t[mt.sel].s!=x.s){mt.done.add(x.k);if(mt.done.size*2==mt.t.length){mt.end=Date.now();if(window.SFBus)SFBus.emit('test:completed',{mode:'match',acc:100})}}mt.sel=null}render()},
+  mp:t=>{if(!mt||mt.end)return;const i=+t.dataset.i,x=mt.t[i];if(mt.sel==null){mt.sel=i;mt.pairT0=Date.now()}else if(mt.sel==i)mt.sel=null;else{const elapsed=(Date.now()-(mt.pairT0||Date.now()))/1000;if(mt.t[mt.sel].k==x.k&&mt.t[mt.sel].s!=x.s){mt.done.add(x.k);if(elapsed>9&&window.SFBus)SFBus.emit('test:item-missed',{cardId:x.k,mode:'match',sec:elapsed});else if(window.SFBus)SFBus.emitLight('test:item-hit',{cardId:x.k});if(mt.done.size*2==mt.t.length){mt.end=Date.now();if(window.SFBus)SFBus.emit('test:completed',{mode:'match',acc:100})}}else if(window.SFBus){SFBus.emit('test:item-missed',{cardId:x.k,mode:'match',sec:elapsed});}mt.sel=null}render()},
   mn2:()=>{mt=null;render()},
   clozewrap:()=>{
     const el=$('f');if(!el)return;
@@ -10249,6 +10298,14 @@ async function runCardAI(kind){
     lines.push(`Missing Concepts: ${nonNumMissing.slice(0,8).join(', ')}`);
   }
   lines.push(`Target Answer: ${curCard.back}`);
+  // Emit structured diagnostic tags & auto-queue minimal-pair contrast card on inversions or numeric misses
+  if(window.SFBus){
+    SFBus.emit('card:diagnostic',{cardId:curCard.id,course:curCard.course||curCard.deck||'General',unit:curCard.unit||'Unit 1',inversions,missedNums,missingCount:nonNumMissing.length,isCloze:!!clozeRef});
+  }
+  if((inversions.length||missedNums.length)&&window.SFNoteEngine&&SFNoteEngine.queueMinimalPairCard){
+    const mp=SFNoteEngine.queueMinimalPairCard(curCard,{inversions,missedNums});
+    if(mp)lines.push('Queued 1 contrast card for this trap.');
+  }
   cardFb=lines.join('\n');
   render();
   if(hasAI()){
@@ -10418,7 +10475,7 @@ document.addEventListener('input',e=>{
   else if(e.target.id==='revSearch'){reviewQuery=e.target.value;render(true)}
   else if(e.target.id==='ntcText'){ntcTextDraft=e.target.value}
   else if(e.target.id==='labTypeIn'){labTyped=e.target.value}
-  else if(e.target.id==='ans'){cardAns=e.target.value}
+  else if(e.target.id==='ans'){cardAns=e.target.value;if(window.SFBehavior&&SFBehavior.noteAnswerInput)SFBehavior.noteAnswerInput(e.target.value.length)}
 },{passive:true});
 document.addEventListener('scroll',e=>{
   const sc=e.target;
@@ -10785,7 +10842,7 @@ document.addEventListener('scroll',e=>{
 },{passive:true,capture:true});
 ===== END js/08a-events.js =====
 
-===== BEGIN js/08b-sync-boot.js (26070B, sha256:a5b917e793be) =====
+===== BEGIN js/08b-sync-boot.js (26884B, sha256:74d006aa19d4) =====
 // ==================== HUB HELPERS, CLOUD SYNC, DESKTOP BACKUP & BOOT ====================
 (()=>{
 const h=()=>S.hub=Object.assign({roll:4,wotd:{},st:{},defs:{},pass:{},last:''},S.hub||{});
@@ -10953,9 +11010,25 @@ function merge(a,b){
   m.brain.policy=Object.assign({},(o.brain&&o.brain.policy)||{},(m.brain&&m.brain.policy)||{});
   const mNn=m.brain&&m.brain.neuralNet, oNn=o.brain&&o.brain.neuralNet;
   if(mNn||oNn){
-    const mScore=(+(mNn&&mNn.modelVer)||0)*1e6+(+(mNn&&mNn.steps)||0);
-    const oScore=(+(oNn&&oNn.modelVer)||0)*1e6+(+(oNn&&oNn.steps)||0);
-    m.brain.neuralNet=mScore>=oScore?(mNn||oNn):(oNn||mNn);
+    if(window.SFNeuralNet&&SFNeuralNet.mergeRemote){
+      m.brain.neuralNet=SFNeuralNet.mergeRemote(mNn,oNn);
+    }else{
+      const mScore=(+(mNn&&mNn.modelVer)||0)*1e6+(+(mNn&&mNn.steps)||0);
+      const oScore=(+(oNn&&oNn.modelVer)||0)*1e6+(+(oNn&&oNn.steps)||0);
+      m.brain.neuralNet=mScore>=oScore?(mNn||oNn):(oNn||mNn);
+    }
+  }
+  const mBh=m.brain&&m.brain.behavior, oBh=o.brain&&o.brain.behavior;
+  if((mBh||oBh)&&window.SFBehavior&&SFBehavior.mergeRemote){
+    m.brain.behavior=SFBehavior.mergeRemote(mBh,oBh);
+  }
+  const mGm=m.brain&&m.brain.cardGenMatrix, oGm=o.brain&&o.brain.cardGenMatrix;
+  if(mGm&&oGm&&mGm.angleWeights&&oGm.angleWeights){
+    const wa=Math.max(1,+mGm.samples||1), wb=Math.max(1,+oGm.samples||1), tt=wb/(wa+wb);
+    Object.keys(oGm.angleWeights).forEach(k=>{
+      if(Number.isFinite(+oGm.angleWeights[k]))mGm.angleWeights[k]=Math.round(((+mGm.angleWeights[k]||1)*(1-tt)+(+oGm.angleWeights[k]||1)*tt)*100)/100;
+    });
+    mGm.samples=Math.max(+mGm.samples||0,+oGm.samples||0);
   }
   m.brain.proposals=U(m.brain.proposals,o.brain&&o.brain.proposals);
   m.brain.appliedEvo=U(m.brain.appliedEvo,o.brain&&o.brain.appliedEvo);
@@ -11250,7 +11323,7 @@ if(surl()&&gpw())setTimeout(sync,2500);
 })();
 ===== END js/08b-sync-boot.js =====
 
-===== BEGIN js/09-palette-shortcuts.js (17742B, sha256:2f22a6b33e64) =====
+===== BEGIN js/09-palette-shortcuts.js (17865B, sha256:7785b91efe6c) =====
 // ==================== COMMAND PALETTE (CMD+K), QUICK CAPTURE (CMD+SHIFT+F) & STUDY SHORTCUTS ====================
 (()=>{
   let palOpen=false, palQuery='', palIdx=0;
@@ -11628,8 +11701,9 @@ if(surl()&&gpw())setTimeout(sync,2500);
         if($('whyIn'))whyNote=$('whyIn').value.trim();
         if(whyNote)curCard.whyNote=whyNote;
         const rc=curCard;
+        const whyWords=whyNote?whyNote.split(/\s+/).filter(Boolean).length:0;
         rateCard(rc,q,curConf,secSpent);save();
-        if(window.SFBus)SFBus.emit('card:reviewed',{q,sec:secSpent,course:rc.course||rc.deck||'General',leech:!!rc.leech,angle:rc.genAngle||''});
+        if(window.SFBus)SFBus.emit('card:reviewed',{cardId:rc.id,q,sec:secSpent,course:rc.course||rc.deck||'General',unit:rc.unit||'Unit 1',leech:!!rc.leech,angle:rc.genAngle||'',whyWords});
         focusCardId=null;curCard=null;cardShown=false;cardFb='';cardAns='';curConf='';whyNote='';cardOptOpen=false;cardEditOpen=false;cardStartedTs=Date.now();
         render();
         return;
@@ -12690,7 +12764,7 @@ window.SFProblemsCatalog = (() => {
 })();
 ===== END js/10a-problems-catalog.js =====
 
-===== BEGIN js/10b-problems-engine.js (45544B, sha256:388086cad51d) =====
+===== BEGIN js/10b-problems-engine.js (46451B, sha256:b106ab9b010a) =====
 // ==================== SILENT ADAPTIVE PROBLEMS ENGINE & CODE SANDBOX ====================
 // Rating & level adaptation run strictly in the background, feeding the Decision Matrix & Nightly Brief via pointers.
 window.SFProblems = (() => {
@@ -12934,6 +13008,13 @@ ${guide} Reply in under 110 words.`;
     if (P.qaDb.length > 300) P.qaDb = P.qaDb.slice(0, 300);
     updateMatrixPointer(targetProb.track, targetProb.unit, true);
     if (window.SFBus) SFBus.emit('problem:question', { track: targetProb.track, unit: targetProb.unit, q });
+    // Feed repeated Q&A clusters on the same unit into SFNoteEngine as deduplicated Concept Gap cards
+    const cluster = P.qaDb.filter(x => x.track === targetProb.track && x.unit === (targetProb.unit || 'General'));
+    if (cluster.length >= 2 && window.SFNoteEngine && SFNoteEngine.synthesizeConceptGapCards) {
+      const synth = () => SFNoteEngine.synthesizeConceptGapCards(cluster.slice(0, 3), meta);
+      if (window.SFWorkload && SFWorkload.scheduleHeavyIdle) SFWorkload.scheduleHeavyIdle('qa:gap:' + targetProb.track, synth);
+      else synth();
+    }
     qaDraft = '';
     qaBusy = false;
     save();
@@ -12986,10 +13067,15 @@ ${guide} Reply in under 110 words.`;
       return next;
     }
 
-    // 2. Query untouched immutable parametric generator using silent background tier
-    const targetUnit = unit === 'all' && trk.weakUnits.length && Math.random() < 0.4 ? trk.weakUnits[0] : unit;
+    // 2. Query untouched immutable parametric generator using silent background tier + co-error Intertwine partner
+    let pickTk = tk;
+    let targetUnit = unit === 'all' && trk.weakUnits.length && Math.random() < 0.4 ? trk.weakUnits[0] : unit;
+    if (P.intertwine && window.SFBehavior && SFBehavior.getCorrelatedWeakTrack && Math.random() < 0.35) {
+      const partner = SFBehavior.getCorrelatedWeakTrack(tk);
+      if (partner && KHAN_TRACKS[partner]) { pickTk = partner; targetUnit = 'all'; }
+    }
     const chosen = CAT
-      ? CAT.generateFor(tk, targetUnit, !!P.intertwine, trk.lvl || 2)
+      ? CAT.generateFor(pickTk, targetUnit, !!P.intertwine, (P.tracks[pickTk] && P.tracks[pickTk].lvl) || 2)
       : null;
     resetProblemUi(chosen);
     // Quietly keep queue warm in background via AI/Matrix when online
@@ -13699,7 +13785,7 @@ ${tk === 'code'
 })();
 ===== END js/10b-problems-engine.js =====
 
-===== BEGIN js/11-research-engine.js (10463B, sha256:b0b71decc1d6) =====
+===== BEGIN js/11-research-engine.js (11580B, sha256:73eca252eaa4) =====
 // ==================== BACKGROUND RESEARCH & SEARCH ENGINE ====================
 // Separate from SFBrain (decision/multimodal engine). Uses deep-research-pro-preview
 // with web search grounding for Finance market research, Daily Passages, and Literature.
@@ -13708,6 +13794,10 @@ window.SFResearch = (() => {
   let busy = false, lastStatus = '';
 
   async function search(query, opts = {}) {
+    if (typeof S !== 'undefined' && S && S.sec && (S.sec.lockdown || S.sec.fullFreeze)) {
+      lastStatus = 'Paused during security lockdown.';
+      throw new Error(lastStatus);
+    }
     if (!hasAI()) {
       lastStatus = 'Configure Gemini or Ollama in Settings → AI & Voice.';
       throw new Error(lastStatus);
@@ -13862,13 +13952,27 @@ Return ONLY a JSON array: [{"type":"Research Paper","title":"","author":"","sour
   }
 
   let _bgFinBusy = false;
+  function finMaterialSig(f) {
+    const bud = Math.max(100, +f.monthlyBudget || 1500);
+    const burnBucket = Math.floor(((+f.spent || 0) / bud) / 0.15);
+    const cats = Object.entries(f.cats || {}).sort((a, b) => b[1] - a[1]);
+    const topCat = cats[0] ? `${cats[0][0]}:${Math.round((+cats[0][1] || 0) / 100)}` : 'none';
+    const tickers = (Array.isArray(f.holdings) ? f.holdings : []).map(h => h.ticker).sort().join(',');
+    return `${burnBucket}|${topCat}|${tickers}`;
+  }
   async function refreshRecommendationsBg(force = false) {
-    if (_bgFinBusy || (!force && S && S.finance && S.finance._lastRecDay === today())) return;
-    if (!S) return;
+    if (_bgFinBusy || !S) return;
+    if (S.sec && (S.sec.lockdown || S.sec.fullFreeze)) return;
     S.finance = S.finance || {};
+    const sig = finMaterialSig(S.finance);
+    const cachedTs = (S.brain && S.brain.researchCache && S.brain.researchCache.finance && +S.brain.researchCache.finance.ts) || 0;
+    const isStale = (Date.now() - cachedTs) > 24 * 3600 * 1000;
+    const materialChanged = sig !== S.finance._lastFinSig;
+    if (!force && !isStale && !materialChanged && S.finance._lastRecDay === today()) return;
     S.finance.recommendations = getRecommendations(S.finance);
     S.finance._lastRecDay = today();
-    if (!hasAI() || !navigator.onLine) return;
+    S.finance._lastFinSig = sig;
+    if (!hasAI() || !navigator.onLine || (!force && !isStale && !materialChanged)) return;
     _bgFinBusy = true;
     try {
       const r = await researchInvestments(S.finance.holdings || []);
@@ -14126,7 +14230,7 @@ window.SFLink = (() => {
 })();
 ===== END js/12-cross-link-router.js =====
 
-===== BEGIN js/13-worker-sim.js (35642B, sha256:7717f74751c8) =====
+===== BEGIN js/13-worker-sim.js (36810B, sha256:a574695f024f) =====
 // ==================== INLINE WEB WORKER + 10-YEAR (3,650-DAY) LONGITUDINAL SIMULATOR ====================
 // Offloads background text/CSV stats off the main thread when available, with clean synchronous fallback.
 window.SFWorker = (() => {
@@ -14660,6 +14764,19 @@ window.SFSimulator = (() => {
         nnOk = finiteW && headsOk && limOk && lsSlim && Math.abs(pSum - 1) < 1e-3 && net.modelVer >= 1 && (enc.flat || []).length === 32 && !!(mod && mod.angleMultipliers && mod.angleMultipliers.if_cond > 0);
         nnDetail = `${(np.layerSizes || []).join('→')}, v${net.modelVer}, R=${Math.round(np.expectedRecall * 100)}%, T=${np.expectedLatencySec}s, gap=${np.telemetry.forgettingGap}, slimLS=${lsSlim ? 'OK' : 'BLOAT'}`;
       }
+      // Exercise SFBehavior telemetry, permanent non-resettable NN & contrast-card dedup
+      let bhOk = false, bhDetail = 'Unavailable';
+      if (window.SFBehavior && SFBehavior.getFeatureVector && window.SFNeuralNet && SFNeuralNet.reset) {
+        const vec = SFBehavior.getFeatureVector();
+        const vBefore = SFNeuralNet.ensureNet().modelVer;
+        SFNeuralNet.reset();
+        const vAfter = SFNeuralNet.ensureNet().modelVer;
+        const fp1 = window.SFNoteEngine && SFNoteEngine.fingerprint ? SFNoteEngine.fingerprint('If preload rises?', 'SV rises', 'if_cond') : 'x';
+        const fp2 = window.SFNoteEngine && SFNoteEngine.fingerprint ? SFNoteEngine.fingerprint('If preload rises?', 'SV rises', 'if_not') : 'y';
+        bhOk = vec.length === 12 && vec.every(Number.isFinite) && vBefore === vAfter && fp1 !== fp2;
+        bhDetail = `12-dim vec, NN permanent (v${vAfter}), angle-fp distinct=${fp1 !== fp2}`;
+      }
+      window._lastSimBh = { bhOk, bhDetail };
       if (window.SFWorkload && SFWorkload.stats && window.SFBrain && SFBrain.computeSignals) {
         const beforeHits = SFWorkload.stats().cacheHits || 0;
         SFBrain.computeSignals();
@@ -14737,6 +14854,7 @@ window.SFSimulator = (() => {
       { name: 'roadmap.sh & Autonomous Fund (120 mo)', pass: roadmapOk === 5 && qaMatrixOk && autoFundCycles >= 115 && autoFundEq > 0, detail: `${roadmapOk}/5 roadmap.sh, Q&A→Matrix=${qaMatrixOk ? 'OK' : 'FAIL'}, ${autoFundCycles} cycles, $${Math.round(autoFundEq).toLocaleString()} sleeve` },
       { name: 'Compact localStorage quota (< 5 MB at 10.5k cards)', pass: compactBytes > 0 && compactBytes < 2.5 * 1024 * 1024, detail: `${(compactBytes / 1024).toFixed(1)} KB (${quotaPct}% of 5 MB)` },
       { name: 'Personal Neural Network & Workload Optimizer', pass: !!(window._lastSimNnWl && window._lastSimNnWl.nnOk && window._lastSimNnWl.wlOk), detail: window._lastSimNnWl ? `${window._lastSimNnWl.nnDetail}; cacheHits+${window._lastSimNnWl.wlHitsGain} (${window._lastSimNnWl.wlTier})` : 'Not run' },
+      { name: 'SFBehavior, Permanent NN & Dedup Fingerprints', pass: !!(window._lastSimBh && window._lastSimBh.bhOk), detail: window._lastSimBh ? window._lastSimBh.bhDetail : 'Not run' },
       { name: 'Live state restored cleanly', pass: restoredCleanly, detail: restoredCleanly ? '0 residual mutations' : 'Mismatch detected' }
     ];
     const checksPassed = checks.filter(c => c.pass).length;
@@ -15875,7 +15993,7 @@ window.SFOcclusion = (() => {
 })();
 ===== END js/15-image-occlusion.js =====
 
-===== BEGIN js/16-notes-to-cards-engine.js (22941B, sha256:74cc122a2065) =====
+===== BEGIN js/16-notes-to-cards-engine.js (30189B, sha256:cac74832dc38) =====
 // ==================== NATIVE MULTI-ANGLE NOTES-TO-CARDS ENGINE & ADAPTIVE USER MATRIX ====================
 // Zero-API local algorithm combining:
 // 1. Wozniak / SuperMemo 20 Minimum-Information & Atomic Recall rules
@@ -16186,17 +16304,156 @@ window.SFNoteEngine = (() => {
     return text.slice(0, idx) + `{{c1::${exact}}}` + text.slice(idx + cleanTarget.length);
   }
 
+  function fingerprint(front, back, angle) {
+    const clean = s => String(s || '')
+      .replace(/\{\{c\d+::([^:}]+)(?:::[^}]+)?\}\}/gi, '$1')
+      .toLowerCase()
+      .replace(/[^a-z0-9à-ÿ\s]+/g, ' ')
+      .split(/\s+/)
+      .filter(w => w.length >= 3 && !STOP.has(w))
+      .slice(0, 10)
+      .join('_');
+    return `${String(angle || 'gen')}:${clean(front)}:${clean(back).slice(0, 32)}`;
+  }
+
+  function hasDuplicateFingerprint(fp, course) {
+    if (!fp || typeof S === 'undefined' || !Array.isArray(S.cards)) return false;
+    const ck = String(course || '').toLowerCase();
+    return S.cards.some(c => {
+      if (!c) return false;
+      if (ck && String(c.course || c.deck || '').toLowerCase() !== ck) return false;
+      const cfp = c.promptFp || fingerprint(c.front, c.back, c.genAngle || 'gen');
+      return cfp === fp;
+    });
+  }
+
+  function validateCandidateMatrixOnRecentOutcomes(candWeights) {
+    const cards = (typeof S !== 'undefined' && Array.isArray(S.cards)) ? S.cards : [];
+    const cur = ensureMatrix().angleWeights;
+    const sample = cards.filter(c => c && c.genAngle && ((Array.isArray(c.confHist) && c.confHist.length) || +c.avgSec > 0)).slice(-80);
+    if (sample.length < 4) return 0; // neutral pass on cold start
+    let curScore = 0, candScore = 0;
+    sample.forEach(c => {
+      const lastQ = (c.confHist && c.confHist.length) ? (+c.confHist[c.confHist.length - 1].q || 0) : 2;
+      const need = (lastQ === 0 ? 1.0 : lastQ === 1 ? 0.55 : +c.avgSec >= 12 ? 0.35 : -0.2);
+      curScore += need * (cur[c.genAngle] || 1.0);
+      candScore += need * (candWeights[c.genAngle] || 1.0);
+    });
+    return (candScore - curScore) / sample.length;
+  }
+
+  function reweightFromDiagnostics(tags, source = 'diagnostic') {
+    const list = Array.isArray(tags) ? tags : [];
+    if (!list.length) return { promoted: false, weights: ensureMatrix().angleWeights };
+    const m = ensureMatrix();
+    const cand = Object.assign({}, m.angleWeights);
+    const alpha = source === 'manual' ? 0.16 : 0.08;
+    list.forEach(tag => {
+      if (tag === 'inversion') {
+        cand.if_not = clamp((cand.if_not || 1) + alpha * 1.4, 0.4, 2.5);
+        cand.before_if = clamp((cand.before_if || 1) + alpha * 0.6, 0.4, 2.5);
+        cand.after_if = clamp((cand.after_if || 1) + alpha * 0.6, 0.4, 2.5);
+      } else if (tag === 'numeric_miss') {
+        cand.if_cond = clamp((cand.if_cond || 1) + alpha * 1.2, 0.4, 2.5);
+      } else if (tag === 'cloze_gap') {
+        cand.visual_cloze = clamp((cand.visual_cloze || 1) + alpha * 1.0, 0.4, 2.5);
+      } else if (tag === 'omission') {
+        cand.connection = clamp((cand.connection || 1) + alpha * 0.8, 0.4, 2.5);
+      }
+    });
+    Object.keys(cand).forEach(k => { cand[k] = Math.round(clamp(cand[k], 0.4, 2.5) * 100) / 100; });
+    // Shadow validation gate: never promote a regression against recent review outcomes
+    const delta = validateCandidateMatrixOnRecentOutcomes(cand);
+    if (delta < -0.01) {
+      return { promoted: false, delta, weights: m.angleWeights };
+    }
+    m.angleWeights = cand;
+    if (typeof save === 'function') save();
+    return { promoted: true, delta, weights: m.angleWeights };
+  }
+
+  function queueMinimalPairCard(card, diag = {}) {
+    if (!card || !card.back) return null;
+    const inv = Array.isArray(diag.inversions) ? diag.inversions : [];
+    const nums = Array.isArray(diag.missedNums) ? diag.missedNums : [];
+    if (!inv.length && !nums.length) return null;
+    const trap = inv.length ? inv[0] : `exact value (${nums.slice(0, 2).join(', ')})`;
+    const cleanF = String(card.front || '').replace(/\{\{c\d+::([^:}]+)(?:::[^}]+)?\}\}/gi, '$1').trim().slice(0, 120);
+    const front = inv.length
+      ? `[Contrast · ${trap}] In “${cleanF}”, which direction is TRUE vs. the trap?`
+      : `[Numeric Precision] What exact value(s) govern “${cleanF}”?`;
+    const back = inv.length
+      ? `TRUE rule: ${card.back}\n(Watch out for ${trap} inversion.)`
+      : `Exact value(s): ${nums.join(', ')}\nFull rule: ${card.back}`;
+    const fp = fingerprint(front, back, inv.length ? 'if_not' : 'if_cond');
+    const cr = card.course || card.deck || 'General';
+    if (hasDuplicateFingerprint(fp, cr)) return null;
+    if (typeof addCard !== 'function') return null;
+    addCard(front, back, cr);
+    const nc = S.cards[S.cards.length - 1];
+    nc.program = card.program || 'General';
+    nc.year = card.year || 'Year 1';
+    nc.course = cr;
+    nc.unit = card.unit || 'Unit 1';
+    nc.align = card.align || 'center';
+    nc.genAngle = inv.length ? 'if_not' : 'if_cond';
+    nc.sourceDocId = 'contrast:' + (card.id || '');
+    nc.promptFp = fp;
+    if (typeof save === 'function') save();
+    if (window.SFBus && SFBus.emitLight) SFBus.emitLight('cards:changed', { source: 'contrast', deck: cr, count: 1 });
+    return nc;
+  }
+
+  function synthesizeConceptGapCards(cluster, meta = {}) {
+    if (!Array.isArray(cluster) || cluster.length < 2 || typeof addCard !== 'function') return [];
+    const made = [];
+    const trackLabel = (meta && meta.label) || cluster[0].label || cluster[0].track || 'Problems';
+    const unit = cluster[0].unit || 'General';
+    cluster.slice(0, 2).forEach(qa => {
+      if (!qa || !qa.q || !qa.a) return;
+      const front = `[Concept Gap · ${trackLabel}] ${String(qa.q).trim().slice(0, 160)}`;
+      const back = String(qa.a).trim().slice(0, 320);
+      const fp = fingerprint(front, back, 'connection');
+      if (hasDuplicateFingerprint(fp, trackLabel)) return;
+      addCard(front, back, trackLabel);
+      const nc = S.cards[S.cards.length - 1];
+      nc.program = 'Problems';
+      nc.year = 'Concept Gaps';
+      nc.course = trackLabel;
+      nc.unit = unit;
+      nc.genAngle = 'connection';
+      nc.sourceDocId = `qa:${qa.track || trackLabel}:${unit}`;
+      nc.promptFp = fp;
+      made.push(nc);
+    });
+    if (made.length) {
+      if (typeof save === 'function') save();
+      if (window.SFBus && SFBus.emitLight) SFBus.emitLight('cards:changed', { source: 'qa-cluster', deck: trackLabel, count: made.length });
+    }
+    return made;
+  }
+
   function generateFromText(rawText, opts = {}) {
     const m = ensureMatrix();
     const nnMod = (typeof window !== 'undefined' && window.SFNeuralNet && SFNeuralNet.isEnabled && SFNeuralNet.isEnabled() && SFNeuralNet.getGenMatrixModulation)
       ? SFNeuralNet.getGenMatrixModulation()
       : null;
-    const effClozeRatio = clamp(m.clozeRatio + (nnMod ? nnMod.targetClozeShift : 0), 0.05, 0.85);
-    const effBackWords = clamp(m.avgBackWords * (nnMod ? nnMod.targetBackScale : 1), 6, 40);
+    const fat = (typeof window !== 'undefined' && window.SFBehavior && SFBehavior.getSessionFatigue)
+      ? SFBehavior.getSessionFatigue().fatigueIndex
+      : 0;
+    const personaDeep = (typeof window !== 'undefined' && window.SFNeuralNet && SFNeuralNet.ensureNet)
+      ? (+SFNeuralNet.ensureNet().persona.deepVsSprint || 0)
+      : 0;
+    const isSprint = personaDeep < -0.15 || fat > 0.45;
+    const isDeep = personaDeep > 0.2 && fat < 0.3;
+    const granBackScale = isSprint ? 0.78 : isDeep ? 1.22 : 1.0;
+    const clozeBoost = isSprint ? 0.1 : 0;
+    const effClozeRatio = clamp(m.clozeRatio + (nnMod ? nnMod.targetClozeShift : 0) + clozeBoost, 0.05, 0.85);
+    const effBackWords = clamp(m.avgBackWords * (nnMod ? nnMod.targetBackScale : 1) * granBackScale, 6, 42);
     const effAngleW = ang => (m.angleWeights && m.angleWeights[ang] ? m.angleWeights[ang] : 1.0) * (nnMod && nnMod.angleMultipliers && nnMod.angleMultipliers[ang] ? nnMod.angleMultipliers[ang] : 1.0);
     const course = String(opts.course || 'General').trim() || 'General';
     const unit = String(opts.unit || 'Unit 1').trim() || 'Unit 1';
-    const maxCards = clamp(+opts.maxCards || 24, 4, 80);
+    const maxCards = clamp(Math.round((+opts.maxCards || 24) * (isSprint ? 0.8 : isDeep ? 1.2 : 1.0)), 4, 80);
     const props = parsePropositions(rawText);
     const candidates = [];
     const seen = new Set();
@@ -16333,8 +16590,14 @@ window.SFNoteEngine = (() => {
 
     // Persist inline data-URI images as real Image Occlusion (c.io) cards with automatic grid masks
     const ioKeyMap = {};
+    let skippedDupes = 0;
     for (let i = 0; i < res.cards.length; i++) {
       const it = res.cards[i];
+      const fp = fingerprint(it.front, it.back, it.angle);
+      if (!opts.allowDupes && hasDuplicateFingerprint(fp, cr)) {
+        skippedDupes++;
+        continue;
+      }
       addCard(it.front, it.back, cr);
       const nc = S.cards[S.cards.length - 1];
       nc.program = pr;
@@ -16343,6 +16606,9 @@ window.SFNoteEngine = (() => {
       nc.unit = un;
       nc.align = it.align || 'center';
       nc.genAngle = it.angle;
+      nc.promptFp = fp;
+      if (opts.sourceDocId) nc.sourceDocId = String(opts.sourceDocId);
+      if (opts.sourcePage != null) nc.sourcePage = +opts.sourcePage || 1;
       nc.aiWhyQ = (window.SFBrain && SFBrain.buildOfflineCardWhyQ) ? SFBrain.buildOfflineCardWhyQ(nc) : '';
       if (it.imgSrc && /^data:image\//i.test(it.imgSrc) && typeof tput === 'function') {
         if (!ioKeyMap[it.imgSrc]) {
@@ -16367,7 +16633,7 @@ window.SFNoteEngine = (() => {
       S.studyUnits.push({ id: rid(), program: pr, year: yr, course: cr, unit: un });
     }
 
-    return Object.assign({}, res, { created: made });
+    return Object.assign({}, res, { created: made, skippedDupes });
   }
 
   function updateMatrixConfig(patch = {}) {
@@ -16396,6 +16662,11 @@ window.SFNoteEngine = (() => {
     ensureMatrix,
     updateMatrixConfig,
     resetMatrix,
+    fingerprint,
+    hasDuplicateFingerprint,
+    reweightFromDiagnostics,
+    queueMinimalPairCard,
+    synthesizeConceptGapCards,
     observeUserCard,
     observeReviewOutcome,
     parsePropositions,
@@ -16715,7 +16986,7 @@ window.SFPicNotes = (() => {
 })();
 ===== END js/17-picture-to-notes.js =====
 
-===== BEGIN js/18-apple-pencil-reader.js (12766B, sha256:308f6bfcfb0d) =====
+===== BEGIN js/18-apple-pencil-reader.js (12980B, sha256:4dd74e3b7b9b) =====
 // ==================== APPLE PENCIL / STYLUS INK LAYER & IN-READER PAGE NOTES ====================
 // Supports pressure-sensitive Apple Pencil (PointerEvent pointerType==='pen') with palm rejection,
 // highlighter/eraser/select modes, persistent IndexedDB vector strokes, and per-page margin notes.
@@ -17041,9 +17312,16 @@ window.SFInk = (() => {
     if (typeof save === 'function') save();
   }, { passive: true });
 
+  function strokeCount(docId, pageNum) {
+    if (!docId || !_cache[docId]) return 0;
+    const arr = _cache[docId][Math.max(1, +pageNum || 1)];
+    return Array.isArray(arr) ? arr.length : 0;
+  }
+
   return {
     isOpen,
     isDrawing,
+    strokeCount,
     toolbarHTML,
     layerHTML,
     afterRender,
@@ -17541,7 +17819,7 @@ window.SFWorkload = (() => {
 })();
 ===== END js/19-workload-optimizer.js =====
 
-===== BEGIN js/20-personal-neural-net.js (68446B, sha256:4a0a2d8ca44a) =====
+===== BEGIN js/20-personal-neural-net.js (71866B, sha256:fa15b359cf80) =====
 // ==================== ANTI-FORGETTING MULTI-HEAD NEURAL NETWORK & BOUNDED SELF-UPGRADER ====================
 // Architecture (ver: 3):
 //   L0: 32 normalized, staleness/drift-aware section neurons (8 sections x 4 neurons each)
@@ -18023,6 +18301,16 @@ window.SFNeuralNet = (() => {
       mind: [focusNorm, wordMastery, coachAcc, eyeNorm].map(round4),
       plan: [goalUrg, courseHealth, budgetDisc, circadianPhase].map(round4)
     };
+    // Gently blend normalized SFBehavior telemetry into section sensory neurons
+    if (typeof window !== 'undefined' && window.SFBehavior && SFBehavior.getFeatureVector) {
+      const bv = SFBehavior.getFeatureVector();
+      bySection.study[1] = round4(clamp(bySection.study[1] * 0.78 + bv[10] * 0.22, 0, 1)); // calibrated vs fragile
+      bySection.study[2] = round4(clamp(bySection.study[2] * 0.8 + (1 - bv[3]) * 0.2, 0, 1)); // inversion resistance
+      bySection.notes[3] = round4(clamp(bySection.notes[3] * 0.75 + bv[11] * 0.25, 0, 1)); // revisit ratio
+      bySection.test[1] = round4(clamp(bySection.test[1] * 0.7 + bv[8] * 0.3, 0, 1)); // error queue pressure
+      bySection.problems[3] = round4(clamp(bySection.problems[3] * 0.75 + bv[9] * 0.25, 0, 1)); // bridge urgency
+      bySection.mind[0] = round4(clamp(bySection.mind[0] * 0.8 + (1 - bv[6]) * 0.2, 0, 1)); // freshness (1 - fatigue)
+    }
 
     const flat = [];
     SECTIONS.forEach(sec => {
@@ -18935,6 +19223,54 @@ window.SFNeuralNet = (() => {
 
   initBusHooks();
 
+  function mergeRemote(primaryNet, secondaryNet) {
+    const a = primaryNet && typeof primaryNet === 'object' ? primaryNet : null;
+    const b = secondaryNet && typeof secondaryNet === 'object' ? secondaryNet : null;
+    if (!a && !b) return null;
+    if (!a) return JSON.parse(JSON.stringify(b));
+    if (!b) return JSON.parse(JSON.stringify(a));
+    const validPair = isValidMat(a.W1, H1_DIM, IN_DIM) && isValidMat(b.W1, H1_DIM, IN_DIM) &&
+      isValidMat(a.W4, OUT_DIM, L4_IN_DIM) && isValidMat(b.W4, OUT_DIM, L4_IN_DIM);
+    if (!validPair) return ((+a.modelVer || 0) >= (+b.modelVer || 0)) ? JSON.parse(JSON.stringify(a)) : JSON.parse(JSON.stringify(b));
+    if (a.modelVer === b.modelVer && a.updatedAt === b.updatedAt) return JSON.parse(JSON.stringify(a));
+
+    const out = JSON.parse(JSON.stringify(a));
+    const wA = clamp((+a.steps || 0) + 1, 1, 5000);
+    const wB = clamp((+b.steps || 0) + 1, 1, 5000);
+    const t = wB / (wA + wB);
+    const blendArr = (x, y) => x.map((v, i) => Array.isArray(v) ? blendArr(v, y[i]) : round4(clamp(v * (1 - t) + (Number.isFinite(+y[i]) ? +y[i] : v) * t, -4, 4)));
+    out.W1 = blendArr(a.W1, b.W1); out.b1 = blendArr(a.b1, b.b1);
+    out.W2 = blendArr(a.W2, b.W2); out.b2 = blendArr(a.b2, b.b2);
+    out.W3 = blendArr(a.W3, b.W3); out.b3 = blendArr(a.b3, b.b3);
+    out.W4 = blendArr(a.W4, b.W4); out.b4 = blendArr(a.b4, b.b4);
+    if (Array.isArray(a.wRecall) && Array.isArray(b.wRecall)) {
+      out.wRecall = blendArr(a.wRecall, b.wRecall);
+      out.bRecall = round4((+a.bRecall || 0) * (1 - t) + (+b.bRecall || 0) * t);
+    }
+    if (Array.isArray(a.wLatency) && Array.isArray(b.wLatency)) {
+      out.wLatency = blendArr(a.wLatency, b.wLatency);
+      out.bLatency = round4((+a.bLatency || 0) * (1 - t) + (+b.bLatency || 0) * t);
+    }
+    out.modelVer = Math.max(+a.modelVer || 0, +b.modelVer || 0) + 1;
+    out.steps = Math.max(+a.steps || 0, +b.steps || 0);
+    out.updatedAt = Math.max(+a.updatedAt || 0, +b.updatedAt || 0, Date.now());
+    out.sectionCounts = out.sectionCounts || {};
+    SECTIONS.forEach(s => {
+      out.sectionCounts[s] = Math.max(+(a.sectionCounts && a.sectionCounts[s]) || 0, +(b.sectionCounts && b.sectionCounts[s]) || 0);
+    });
+    if (a.persona && b.persona) {
+      Object.keys(out.persona || {}).forEach(k => {
+        if (Number.isFinite(+b.persona[k])) out.persona[k] = round4((+a.persona[k] || 0) * (1 - t) + (+b.persona[k] || 0) * t);
+      });
+    }
+    if (a.sectionGains && b.sectionGains) {
+      SECTIONS.forEach(s => {
+        out.sectionGains[s] = round4(clamp((+a.sectionGains[s] || 1) * (1 - t) + (+b.sectionGains[s] || 1) * t, 0.2, 2.5));
+      });
+    }
+    return out;
+  }
+
   return {
     SECTIONS,
     SECTION_LABELS,
@@ -18959,25 +19295,533 @@ window.SFNeuralNet = (() => {
     getGenMatrixModulation,
     exportHeavyState,
     hydrateHeavyState,
+    mergeRemote,
     registerSection,
     isEnabled: () => ensureNet().enabled !== false,
     setEnabled: on => { const n = ensureNet(); n.enabled = !!on; if (typeof save === 'function') save(); },
-    reset: () => {
-      _ingestQueue.length = 0;
-      clearTimeout(_flushTimer); _flushTimer = 0;
-      if (typeof S !== 'undefined' && S) {
-        S.brain = S.brain || {};
-        S.brain.neuralNet = createFreshNet();
-        if (typeof save === 'function') save();
-      }
-      return ensureNet();
-    },
+    // Permanent neural network: reset() intentionally preserves all learned state & weights
+    reset: () => ensureNet(),
     getSummary
   };
 })();
 ===== END js/20-personal-neural-net.js =====
 
-===== BEGIN js/brain-matrix.js (63940B, sha256:1539ea818241) =====
+===== BEGIN js/21-behavior-telemetry.js (22519B, sha256:58add8170461) =====
+// ==================== PRIVACY-FIRST BEHAVIOR TELEMETRY COLLECTOR ====================
+// Aggregates implicit & cross-section signals (latency z-score, self-correction effort,
+// structured error taxonomy, fatigue/decay curves, reader dwell, quiz/match misses,
+// and problem-to-card bridges). Raw keystrokes & drafts stay strictly ephemeral in RAM.
+window.SFBehavior = (() => {
+  const MAX_LAT_KEYS = 32;
+  const MAX_LAT_SAMPLES = 15;
+  const MAX_MISSED_IDS = 100;
+  const MAX_TOPIC_KEYS = 40;
+  const MAX_DENSE_KEYS = 60;
+
+  // Strictly ephemeral RAM-only trackers (NEVER persisted to localStorage or IndexedDB)
+  const _ephemeral = {
+    cardEditRevs: 0,
+    lastAnsLen: 0,
+    sessionStartTs: Date.now(),
+    pageEnterTs: Date.now(),
+    lastDocPage: '',
+    scrollVel: 0,
+    lastScrollTs: 0,
+    lastTrackError: { track: '', ts: 0 }
+  };
+
+  let _busWired = false;
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Number.isFinite(v) ? v : 0));
+  const round4 = v => Math.round((Number.isFinite(v) ? v : 0) * 10000) / 10000;
+
+  function isLocked() {
+    return typeof S !== 'undefined' && S && S.sec && (S.sec.lockdown || S.sec.fullFreeze);
+  }
+
+  function defaultState() {
+    return {
+      ver: 1,
+      totalEvents: 0,
+      latReservoirs: {},
+      effort: {
+        totalReviews: 0,
+        fragileCount: 0,
+        revisedCount: 0,
+        cardEdits: 0,
+        whyCount: 0,
+        whyDepthEma: 0
+      },
+      errorTags: {
+        inversion: 0,
+        numeric_miss: 0,
+        cloze_gap: 0,
+        omission: 0,
+        byTopic: {}
+      },
+      fatigueBuckets: {
+        b0_10: { ok: 0, n: 0 },
+        b10_25: { ok: 0, n: 0 },
+        b25_45: { ok: 0, n: 0 },
+        b45p: { ok: 0, n: 0 }
+      },
+      dwell: {
+        totalSec: 0,
+        revisits: 0,
+        densePages: {},
+        pageVisits: {}
+      },
+      missedTestIds: [],
+      missedHits: {},
+      wrongPicks: {},
+      unitDifficulty: {},
+      coErrors: {}
+    };
+  }
+
+  function ensureState() {
+    if (typeof S === 'undefined' || !S) return defaultState();
+    S.brain = S.brain && typeof S.brain === 'object' ? S.brain : {};
+    const cur = S.brain.behavior;
+    if (!cur || typeof cur !== 'object') {
+      S.brain.behavior = defaultState();
+      return S.brain.behavior;
+    }
+    const base = defaultState();
+    cur.ver = 1;
+    cur.totalEvents = Math.max(0, Number(cur.totalEvents) || 0);
+    cur.latReservoirs = cur.latReservoirs && typeof cur.latReservoirs === 'object' ? cur.latReservoirs : {};
+    cur.effort = Object.assign(base.effort, cur.effort || {});
+    cur.errorTags = Object.assign(base.errorTags, cur.errorTags || {});
+    cur.errorTags.byTopic = cur.errorTags.byTopic && typeof cur.errorTags.byTopic === 'object' ? cur.errorTags.byTopic : {};
+    cur.fatigueBuckets = Object.assign(base.fatigueBuckets, cur.fatigueBuckets || {});
+    cur.dwell = Object.assign(base.dwell, cur.dwell || {});
+    cur.dwell.densePages = cur.dwell.densePages && typeof cur.dwell.densePages === 'object' ? cur.dwell.densePages : {};
+    cur.dwell.pageVisits = cur.dwell.pageVisits && typeof cur.dwell.pageVisits === 'object' ? cur.dwell.pageVisits : {};
+    cur.missedTestIds = Array.isArray(cur.missedTestIds) ? cur.missedTestIds : [];
+    cur.missedHits = cur.missedHits && typeof cur.missedHits === 'object' ? cur.missedHits : {};
+    cur.wrongPicks = cur.wrongPicks && typeof cur.wrongPicks === 'object' ? cur.wrongPicks : {};
+    cur.unitDifficulty = cur.unitDifficulty && typeof cur.unitDifficulty === 'object' ? cur.unitDifficulty : {};
+    cur.coErrors = cur.coErrors && typeof cur.coErrors === 'object' ? cur.coErrors : {};
+    return cur;
+  }
+
+  function trimMap(obj, maxKeys, scoreFn) {
+    const keys = Object.keys(obj || {});
+    if (keys.length <= maxKeys) return;
+    keys.sort((a, b) => scoreFn(obj[a]) - scoreFn(obj[b]))
+      .slice(0, keys.length - maxKeys)
+      .forEach(k => delete obj[k]);
+  }
+
+  function noteAnswerInput(len) {
+    const l = Math.max(0, Number(len) || 0);
+    if (l < _ephemeral.lastAnsLen) _ephemeral.cardEditRevs += 1;
+    _ephemeral.lastAnsLen = l;
+  }
+
+  function consumeCardEffort() {
+    const revs = _ephemeral.cardEditRevs;
+    _ephemeral.cardEditRevs = 0;
+    _ephemeral.lastAnsLen = 0;
+    return { revisions: revs, edited: revs > 0 };
+  }
+
+  function median(arr) {
+    if (!arr.length) return 0;
+    const s = arr.slice().sort((a, b) => a - b);
+    const m = Math.floor(s.length / 2);
+    return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+  }
+
+  function computeLatencyZ(key, secSpent) {
+    const b = ensureState();
+    const k = String(key || 'General').slice(0, 40);
+    const sec = clamp(Number(secSpent) || 0, 0.4, 180);
+    const arr = Array.isArray(b.latReservoirs[k]) ? b.latReservoirs[k] : [];
+    let med = sec, zScore = 0;
+    if (arr.length >= 3) {
+      med = median(arr) || 6;
+      const absDevs = arr.map(v => Math.abs(v - med));
+      const mad = Math.max(1.2, median(absDevs) * 1.4826);
+      zScore = round4((sec - med) / mad);
+    }
+    arr.push(round4(sec));
+    if (arr.length > MAX_LAT_SAMPLES) arr.shift();
+    b.latReservoirs[k] = arr;
+    trimMap(b.latReservoirs, MAX_LAT_KEYS, v => (Array.isArray(v) ? v.length : 0));
+    const fragile = sec > 4 && zScore > 1.25;
+    return { median: round4(med), zScore, fragile };
+  }
+
+  function fatigueBucketKey(elapsedMin) {
+    if (elapsedMin < 10) return 'b0_10';
+    if (elapsedMin < 25) return 'b10_25';
+    if (elapsedMin < 45) return 'b25_45';
+    return 'b45p';
+  }
+
+  function bumpUnitDifficulty(track, unit, delta) {
+    const b = ensureState();
+    const trk = String(track || 'general').trim() || 'general';
+    const un = String(unit || 'general').trim() || 'general';
+    const key = `${trk}::${un}`.toLowerCase().slice(0, 64);
+    const prev = b.unitDifficulty[key] || { score: 0, ts: Date.now(), track: trk, unit: un };
+    prev.score = round4(clamp(prev.score + delta, 0, 10));
+    prev.ts = Date.now();
+    b.unitDifficulty[key] = prev;
+    trimMap(b.unitDifficulty, MAX_TOPIC_KEYS, v => (v && v.score) || 0);
+  }
+
+  function recordReview(meta = {}) {
+    if (isLocked()) return null;
+    const b = ensureState();
+    const eff = consumeCardEffort();
+    const q = Math.max(0, Math.min(3, Number(meta.q) || 0));
+    const sec = Number(meta.sec) || 0;
+    const course = String(meta.course || 'General');
+    const angle = String(meta.angle || '');
+    const key = angle ? `${course}:${angle}` : course;
+    const latInfo = sec > 0 ? computeLatencyZ(key, sec) : { median: 0, zScore: 0, fragile: false };
+    const fragile = q >= 2 && latInfo.fragile;
+
+    b.totalEvents += 1;
+    b.effort.totalReviews += 1;
+    if (fragile) b.effort.fragileCount += 1;
+    if (eff.edited) b.effort.revisedCount += 1;
+    const whyW = Math.max(0, Number(meta.whyWords) || 0);
+    if (whyW > 0) {
+      b.effort.whyCount += 1;
+      b.effort.whyDepthEma = round4(b.effort.whyDepthEma * 0.85 + Math.min(30, whyW) * 0.15);
+    }
+
+    const elapsedMin = Math.max(0, (Date.now() - _ephemeral.sessionStartTs) / 60000);
+    const bk = fatigueBucketKey(elapsedMin);
+    const bucket = b.fatigueBuckets[bk] || { ok: 0, n: 0 };
+    bucket.n += 1;
+    if (q >= 2 && !fragile) bucket.ok += 1;
+    b.fatigueBuckets[bk] = bucket;
+
+    if (meta.cardId && q >= 2 && !fragile) {
+      const id = String(meta.cardId);
+      b.missedHits[id] = (b.missedHits[id] || 0) + 1;
+      if (b.missedHits[id] >= 2) {
+        b.missedTestIds = b.missedTestIds.filter(x => x !== id);
+        delete b.missedHits[id];
+      }
+    }
+    if (q === 0 || fragile) bumpUnitDifficulty(course, meta.unit || 'Unit 1', q === 0 ? 1.5 : 0.6);
+    else if (q >= 2) bumpUnitDifficulty(course, meta.unit || 'Unit 1', -0.4);
+
+    if (typeof save === 'function') save();
+    return Object.assign({}, latInfo, { fragile, revisions: eff.revisions });
+  }
+
+  function recordDiagnostic(diag = {}) {
+    if (isLocked()) return null;
+    const b = ensureState();
+    const tags = [];
+    const inv = Array.isArray(diag.inversions) ? diag.inversions : [];
+    const nums = Array.isArray(diag.missedNums) ? diag.missedNums : [];
+    const missingCount = Math.max(0, Number(diag.missingCount) || 0);
+    if (inv.length) { b.errorTags.inversion += 1; tags.push('inversion'); }
+    if (nums.length) { b.errorTags.numeric_miss += 1; tags.push('numeric_miss'); }
+    if (diag.isCloze && missingCount > 0) { b.errorTags.cloze_gap += 1; tags.push('cloze_gap'); }
+    else if (missingCount >= 2) { b.errorTags.omission += 1; tags.push('omission'); }
+
+    if (tags.length) {
+      const tk = String(diag.course || 'General').slice(0, 36);
+      const tObj = b.errorTags.byTopic[tk] || { inversion: 0, numeric_miss: 0, cloze_gap: 0, omission: 0 };
+      tags.forEach(t => { tObj[t] = (tObj[t] || 0) + 1; });
+      b.errorTags.byTopic[tk] = tObj;
+      trimMap(b.errorTags.byTopic, MAX_TOPIC_KEYS, v => (v.inversion || 0) + (v.numeric_miss || 0) + (v.cloze_gap || 0) + (v.omission || 0));
+      bumpUnitDifficulty(diag.course || 'General', diag.unit || 'Unit 1', inv.length ? 1.8 : 0.9);
+      if (typeof window !== 'undefined' && window.SFNoteEngine && SFNoteEngine.reweightFromDiagnostics) {
+        SFNoteEngine.reweightFromDiagnostics(tags, 'diagnostic');
+      }
+      if (typeof save === 'function') save();
+    }
+    return tags;
+  }
+
+  function recordReaderDwell(meta = {}) {
+    if (isLocked()) return;
+    const b = ensureState();
+    const docId = String(meta.docId || '').slice(0, 24);
+    const page = Math.max(1, +meta.page || 1);
+    const key = docId ? `${docId}:${page}` : '';
+    const dwellSec = clamp(Number(meta.dwellSec) || 0, 0, 600);
+    if (dwellSec > 0) b.dwell.totalSec = round4(b.dwell.totalSec + dwellSec);
+    if (key) {
+      const prevVisits = b.dwell.pageVisits[key] || 0;
+      if (prevVisits >= 1) b.dwell.revisits += 1;
+      b.dwell.pageVisits[key] = prevVisits + 1;
+      trimMap(b.dwell.pageVisits, MAX_DENSE_KEYS, v => v || 0);
+      if ((+meta.density || 0) >= 2) {
+        b.dwell.densePages[key] = Math.min(99, (b.dwell.densePages[key] || 0) + 1);
+        trimMap(b.dwell.densePages, MAX_DENSE_KEYS, v => v || 0);
+      }
+    }
+    const now = Date.now();
+    const dt = Math.max(0.2, (now - _ephemeral.lastScrollTs) / 1000);
+    _ephemeral.scrollVel = clamp(1 / dt, 0, 5);
+    _ephemeral.lastScrollTs = now;
+    _ephemeral.pageEnterTs = now;
+    _ephemeral.lastDocPage = key;
+  }
+
+  function recordTestMiss(meta = {}) {
+    if (isLocked()) return;
+    const b = ensureState();
+    const id = String(meta.cardId || '').trim();
+    if (!id) return;
+    b.totalEvents += 1;
+    if (!b.missedTestIds.includes(id)) {
+      b.missedTestIds.unshift(id);
+      if (b.missedTestIds.length > MAX_MISSED_IDS) b.missedTestIds = b.missedTestIds.slice(0, MAX_MISSED_IDS);
+    }
+    b.missedHits[id] = 0;
+    const wrong = String(meta.chosenWrong || '').trim().slice(0, 140);
+    if (wrong) {
+      const list = Array.isArray(b.wrongPicks[id]) ? b.wrongPicks[id] : [];
+      if (!list.includes(wrong)) list.unshift(wrong);
+      b.wrongPicks[id] = list.slice(0, 4);
+      trimMap(b.wrongPicks, MAX_MISSED_IDS, v => Array.isArray(v) ? v.length : 0);
+    }
+    bumpUnitDifficulty(meta.course || 'General', meta.unit || 'Unit 1', meta.mode === 'match' ? 0.9 : 1.3);
+    if (typeof save === 'function') save();
+  }
+
+  function recordTestHit(cardId) {
+    if (isLocked() || !cardId) return;
+    const b = ensureState();
+    const id = String(cardId);
+    if (!b.missedTestIds.includes(id)) return;
+    b.missedHits[id] = (b.missedHits[id] || 0) + 1;
+    if (b.missedHits[id] >= 2) {
+      b.missedTestIds = b.missedTestIds.filter(x => x !== id);
+      delete b.missedHits[id];
+      if (typeof save === 'function') save();
+    }
+  }
+
+  function recordProblemSignal(meta = {}) {
+    if (isLocked()) return;
+    const b = ensureState();
+    const trk = String(meta.track || '').trim();
+    const un = String(meta.unit || 'General').trim();
+    if (!trk) return;
+    b.totalEvents += 1;
+    if (meta.kind === 'qa' || meta.ok === false) {
+      bumpUnitDifficulty(trk, un, meta.kind === 'qa' ? 1.1 : 1.4);
+      const now = Date.now();
+      if (_ephemeral.lastTrackError.track && _ephemeral.lastTrackError.track !== trk && (now - _ephemeral.lastTrackError.ts) < 6 * 3600 * 1000) {
+        const pair = [_ephemeral.lastTrackError.track, trk].sort().join('::');
+        b.coErrors[pair] = (b.coErrors[pair] || 0) + 1;
+        trimMap(b.coErrors, MAX_TOPIC_KEYS, v => v || 0);
+      }
+      _ephemeral.lastTrackError = { track: trk, ts: now };
+      if (typeof save === 'function') save();
+    } else if (meta.ok === true) {
+      bumpUnitDifficulty(trk, un, -0.35);
+    }
+  }
+
+  function getSessionFatigue() {
+    const b = ensureState();
+    const elapsedMin = Math.max(0, (Date.now() - _ephemeral.sessionStartTs) / 60000);
+    const bk = fatigueBucketKey(elapsedMin);
+    const cur = b.fatigueBuckets[bk] || { ok: 0, n: 0 };
+    const base = b.fatigueBuckets.b0_10 || { ok: 0, n: 0 };
+    const curAcc = cur.n >= 3 ? cur.ok / cur.n : 0.78;
+    const baseAcc = base.n >= 3 ? base.ok / base.n : 0.82;
+    const drop = Math.max(0, baseAcc - curAcc);
+    const timeLoad = clamp(elapsedMin / 65, 0, 0.7);
+    const fatigueIndex = round4(clamp(timeLoad * 0.65 + drop * 1.1, 0, 1));
+    return { elapsedMin: Math.round(elapsedMin), accRatio: round4(curAcc), fatigueIndex };
+  }
+
+  function getTopicDifficulty(course, unit) {
+    const b = ensureState();
+    const k = `${String(course || 'general').trim()}::${String(unit || 'general').trim()}`.toLowerCase().slice(0, 64);
+    const entry = b.unitDifficulty[k];
+    if (!entry) return 0;
+    const ageDays = Math.max(0, (Date.now() - (+entry.ts || 0)) / 864e5);
+    return round4(entry.score * Math.exp(-ageDays / 14));
+  }
+
+  function getFeatureVector() {
+    const b = ensureState();
+    const rev = Math.max(1, b.effort.totalReviews || 0);
+    const eSum = Math.max(1, (b.errorTags.inversion || 0) + (b.errorTags.numeric_miss || 0) + (b.errorTags.cloze_gap || 0) + (b.errorTags.omission || 0));
+    const fat = getSessionFatigue();
+    const diffVals = Object.values(b.unitDifficulty || {}).map(x => (+x.score || 0) / 10);
+    const topicUrg = diffVals.length ? clamp(diffVals.reduce((s, v) => s + v, 0) / diffVals.length, 0, 1) : 0;
+    const visits = Math.max(1, Object.values(b.dwell.pageVisits || {}).reduce((s, v) => s + (+v || 0), 0));
+    return [
+      round4(clamp((b.effort.fragileCount || 0) / rev, 0, 1)),
+      round4(clamp((b.effort.revisedCount || 0) / rev, 0, 1)),
+      round4(clamp((b.effort.whyDepthEma || 0) / 25, 0, 1)),
+      round4(clamp((b.errorTags.inversion || 0) / eSum, 0, 1)),
+      round4(clamp((b.errorTags.numeric_miss || 0) / eSum, 0, 1)),
+      round4(clamp((b.errorTags.omission || 0) / eSum, 0, 1)),
+      fat.fatigueIndex,
+      round4(clamp(_ephemeral.scrollVel / 5, 0, 1)),
+      round4(clamp((b.missedTestIds || []).length / 25, 0, 1)),
+      round4(topicUrg),
+      round4(clamp(1 - (b.effort.fragileCount || 0) / rev, 0, 1)),
+      round4(clamp((b.dwell.revisits || 0) / visits, 0, 1))
+    ];
+  }
+
+  function getErrorQueueItems() {
+    const b = ensureState();
+    if (!b.missedTestIds.length || typeof allTestModules !== 'function') return [];
+    const byId = new Map();
+    allTestModules().forEach(m => (m.items || []).forEach(it => { if (it && it.id) byId.set(it.id, it); }));
+    return b.missedTestIds.map(id => byId.get(id)).filter(Boolean);
+  }
+
+  function getSmartDistractors(card, pool, allItems) {
+    const b = ensureState();
+    const out = [];
+    const push = txt => {
+      const s = String(txt || '').trim();
+      if (s && s !== card.back && !out.includes(s) && out.length < 3) out.push(s);
+    };
+    const pastWrong = (b.wrongPicks && card.id && Array.isArray(b.wrongPicks[card.id])) ? b.wrongPicks[card.id] : [];
+    pastWrong.forEach(push);
+    const missedSet = new Set(b.missedTestIds || []);
+    (allItems || []).filter(x => x && x.id !== card.id && missedSet.has(x.id) && x.course === card.course).forEach(x => push(x.back));
+    (pool || []).filter(x => x && x.id !== card.id).forEach(x => push(x.back));
+    (allItems || []).filter(x => x && x.id !== card.id).forEach(x => push(x.back));
+    return out;
+  }
+
+  function getCorrelatedWeakTrack(currentTrack) {
+    const b = ensureState();
+    let bestTrack = '', bestScore = 0;
+    Object.entries(b.coErrors || {}).forEach(([pair, cnt]) => {
+      const [a, c] = pair.split('::');
+      if (a === currentTrack && c && cnt > bestScore) { bestScore = cnt; bestTrack = c; }
+      else if (c === currentTrack && a && cnt > bestScore) { bestScore = cnt; bestTrack = a; }
+    });
+    return bestTrack;
+  }
+
+  function computePriorityScore(item, signals) {
+    const b = ensureState();
+    let lapseRisk = 0.35;
+    if (item && /leech|due|card/i.test(`${item.id || ''} ${item.source || ''}`)) {
+      lapseRisk += clamp(((signals && signals.highLapses) || 0) / 10, 0, 0.45);
+      lapseRisk += clamp((b.effort.fragileCount || 0) / Math.max(5, b.effort.totalReviews || 1) * 0.35, 0, 0.35);
+    }
+    if (item && /problem|qa/i.test(`${item.id || ''} ${item.source || ''}`)) {
+      lapseRisk += clamp((b.missedTestIds || []).length / 20, 0, 0.3);
+    }
+    let urgency = 1.0;
+    if (item && /exam/i.test(item.id || '')) urgency = 2.4;
+    else if (signals && signals.examPace && signals.examPace.daysLeft != null) {
+      urgency = signals.examPace.daysLeft <= 2 ? 1.9 : signals.examPace.daysLeft <= 7 ? 1.4 : 1.05;
+    }
+    return round4(lapseRisk * urgency);
+  }
+
+  function mergeRemote(localBeh, remoteBeh) {
+    const a = localBeh && typeof localBeh === 'object' ? localBeh : defaultState();
+    const c = remoteBeh && typeof remoteBeh === 'object' ? remoteBeh : defaultState();
+    const m = defaultState();
+    m.totalEvents = Math.max(+a.totalEvents || 0, +c.totalEvents || 0);
+    // Merge effort using max for monotonic counters and average for EMAs
+    ['totalReviews', 'fragileCount', 'revisedCount', 'cardEdits', 'whyCount'].forEach(k => {
+      m.effort[k] = Math.max(+(a.effort && a.effort[k]) || 0, +(c.effort && c.effort[k]) || 0);
+    });
+    m.effort.whyDepthEma = round4((((+(a.effort && a.effort.whyDepthEma)) || 0) + ((+(c.effort && c.effort.whyDepthEma)) || 0)) / 2);
+    // Merge errorTags
+    ['inversion', 'numeric_miss', 'cloze_gap', 'omission'].forEach(k => {
+      m.errorTags[k] = Math.max(+(a.errorTags && a.errorTags[k]) || 0, +(c.errorTags && c.errorTags[k]) || 0);
+    });
+    const allTopics = new Set([...Object.keys((a.errorTags && a.errorTags.byTopic) || {}), ...Object.keys((c.errorTags && c.errorTags.byTopic) || {})]);
+    allTopics.forEach(tk => {
+      const ta = (a.errorTags && a.errorTags.byTopic && a.errorTags.byTopic[tk]) || {};
+      const tc = (c.errorTags && c.errorTags.byTopic && c.errorTags.byTopic[tk]) || {};
+      m.errorTags.byTopic[tk] = {
+        inversion: Math.max(+ta.inversion || 0, +tc.inversion || 0),
+        numeric_miss: Math.max(+ta.numeric_miss || 0, +tc.numeric_miss || 0),
+        cloze_gap: Math.max(+ta.cloze_gap || 0, +tc.cloze_gap || 0),
+        omission: Math.max(+ta.omission || 0, +tc.omission || 0)
+      };
+    });
+    // Merge fatigue buckets
+    ['b0_10', 'b10_25', 'b25_45', 'b45p'].forEach(k => {
+      const fa = (a.fatigueBuckets && a.fatigueBuckets[k]) || { ok: 0, n: 0 };
+      const fc = (c.fatigueBuckets && c.fatigueBuckets[k]) || { ok: 0, n: 0 };
+      m.fatigueBuckets[k] = { ok: Math.max(+fa.ok || 0, +fc.ok || 0), n: Math.max(+fa.n || 0, +fc.n || 0) };
+    });
+    // Union missedTestIds & wrongPicks
+    m.missedTestIds = [...new Set([...(a.missedTestIds || []), ...(c.missedTestIds || [])])].slice(0, MAX_MISSED_IDS);
+    const wpKeys = new Set([...Object.keys(a.wrongPicks || {}), ...Object.keys(c.wrongPicks || {})]);
+    wpKeys.forEach(k => {
+      m.wrongPicks[k] = [...new Set([...((a.wrongPicks && a.wrongPicks[k]) || []), ...((c.wrongPicks && c.wrongPicks[k]) || [])])].slice(0, 4);
+    });
+    // Merge unitDifficulty keeping highest decayed difficulty
+    const udKeys = new Set([...Object.keys(a.unitDifficulty || {}), ...Object.keys(c.unitDifficulty || {})]);
+    udKeys.forEach(k => {
+      const ua = a.unitDifficulty && a.unitDifficulty[k];
+      const uc = c.unitDifficulty && c.unitDifficulty[k];
+      m.unitDifficulty[k] = (ua && uc) ? ((ua.score >= uc.score) ? ua : uc) : (ua || uc);
+    });
+    // Merge coErrors
+    const ceKeys = new Set([...Object.keys(a.coErrors || {}), ...Object.keys(c.coErrors || {})]);
+    ceKeys.forEach(k => { m.coErrors[k] = Math.max(+(a.coErrors && a.coErrors[k]) || 0, +(c.coErrors && c.coErrors[k]) || 0); });
+    // Merge dwell & latReservoirs
+    m.dwell.totalSec = round4(Math.max(+(a.dwell && a.dwell.totalSec) || 0, +(c.dwell && c.dwell.totalSec) || 0));
+    m.dwell.revisits = Math.max(+(a.dwell && a.dwell.revisits) || 0, +(c.dwell && c.dwell.revisits) || 0);
+    m.dwell.densePages = Object.assign({}, (c.dwell && c.dwell.densePages) || {}, (a.dwell && a.dwell.densePages) || {});
+    m.dwell.pageVisits = Object.assign({}, (c.dwell && c.dwell.pageVisits) || {}, (a.dwell && a.dwell.pageVisits) || {});
+    m.latReservoirs = Object.assign({}, c.latReservoirs || {}, a.latReservoirs || {});
+    return m;
+  }
+
+  function initBus() {
+    if (_busWired || typeof window === 'undefined' || !window.SFBus || !SFBus.on) return;
+    _busWired = true;
+    SFBus.on('card:reviewed', p => { if (p) recordReview(p); });
+    SFBus.on('card:diagnostic', p => { if (p) recordDiagnostic(p); });
+    SFBus.on('card:edited', () => { if (!isLocked()) { const b = ensureState(); b.effort.cardEdits += 1; } });
+    SFBus.on('reader:dwell', p => { if (p) recordReaderDwell(p); });
+    SFBus.on('test:item-missed', p => { if (p) recordTestMiss(p); });
+    SFBus.on('test:item-hit', p => { if (p && p.cardId) recordTestHit(p.cardId); });
+    SFBus.on('problem:solved', p => { if (p) recordProblemSignal(Object.assign({ kind: 'attempt' }, p)); });
+    SFBus.on('problem:question', p => { if (p) recordProblemSignal(Object.assign({ kind: 'qa', ok: false }, p)); });
+  }
+
+  initBus();
+
+  return {
+    ensureState,
+    noteAnswerInput,
+    consumeCardEffort,
+    computeLatencyZ,
+    recordReview,
+    recordDiagnostic,
+    recordReaderDwell,
+    recordTestMiss,
+    recordTestHit,
+    recordProblemSignal,
+    getSessionFatigue,
+    getTopicDifficulty,
+    getFeatureVector,
+    getErrorQueueItems,
+    getSmartDistractors,
+    getCorrelatedWeakTrack,
+    computePriorityScore,
+    getScrollVelocity: () => _ephemeral.scrollVel,
+    mergeRemote
+  };
+})();
+===== END js/21-behavior-telemetry.js =====
+
+===== BEGIN js/brain-matrix.js (64621B, sha256:7d415b77a872) =====
 // ==================== CENTRAL EVENT BUS (CROSS-SECTION COMMUNICATION) ====================
 window.SFBus = (() => {
   const listeners = new Map();
@@ -19634,6 +20478,19 @@ window.SFBrain = (() => {
         quadrant: q
       });
     });
+
+    // === PRIORITIZE DO NOW & QUICK WINS BY PREDICTED LAPSE RISK x DEADLINE PROXIMITY ===
+    if (window.SFBehavior && SFBehavior.computePriorityScore) {
+      const rankRisk = list => {
+        if (list.length <= 1) return list;
+        const pinned = list[0] && (list[0].id === 'auto-fatigue' || (list[0].id && list[0].id.startsWith('auto-exam-'))) ? [list[0]] : [];
+        const rest = pinned.length ? list.slice(1) : list.slice();
+        rest.sort((a, b) => SFBehavior.computePriorityScore(b, sig) - SFBehavior.computePriorityScore(a, sig));
+        return pinned.concat(rest);
+      };
+      quads.do = rankRisk(quads.do);
+      quads.quick = rankRisk(quads.quick);
+    }
 
     // === GENTLE PERSONAL NEURAL NETWORK AFFINITY RANKING ===
     if (window.SFNeuralNet && SFNeuralNet.isEnabled && SFNeuralNet.isEnabled()) {
@@ -21750,9 +22607,9 @@ mark.sf-hl{background:rgba(250,204,21,.42);color:inherit;padding:1px 3px;border-
 @media(prefers-reduced-motion:reduce){#v.sf-view-in{animation:none}*{transition-duration:.01ms!important}}
 ===== END styles/theme.css =====
 
-===== BEGIN sw.js (4125B, sha256:396bbe075281) =====
+===== BEGIN sw.js (4160B, sha256:17b8f1c1e3f7) =====
 /* StudyForge v8 Offline-First App Shell + CDN Runtime/Pre-Warm Cache Service Worker */
-const SHELL_CACHE = 'studyforge-v8-shell-v38';
+const SHELL_CACHE = 'studyforge-v8-shell-v39';
 const CDN_CACHE = 'studyforge-v8-cdn-v1';
 const APP_SHELL = [
   './',
@@ -21768,6 +22625,7 @@ const APP_SHELL = [
   './js/01b-tts-words-i18n.js',
   './js/02-navigation-state.js',
   './js/brain-matrix.js',
+  './js/21-behavior-telemetry.js',
   './js/20-personal-neural-net.js',
   './js/11-research-engine.js',
   './js/03-wordhunt-eye-coach.js',
@@ -21871,7 +22729,7 @@ self.addEventListener('fetch', event => {
 });
 ===== END sw.js =====
 
-===== BEGIN tests/studyforge.test.mjs (12583B, sha256:f29361a81c32) =====
+===== BEGIN tests/studyforge.test.mjs (14814B, sha256:dc7d27ed3f23) =====
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -22160,10 +23018,55 @@ test('SFNeuralNet v3 anti-forgetting replay, EWC, multi-head outputs, shadow rol
     assert.equal(nn.rollbackUpgrade(), true);
     assert.equal(state.brain.policy.spacingMod, origSpace);
   }
+
+  // Permanent neural network: reset() MUST NOT erase learned modelVer or steps
+  const verBeforeReset = net.modelVer;
+  const stepsBeforeReset = net.steps;
+  nn.reset();
+  assert.equal(nn.ensureNet().modelVer, verBeforeReset);
+  assert.equal(nn.ensureNet().steps, stepsBeforeReset);
+
+  // Multi-device mergeRemote blends weights cleanly without losing learned steps
+  const twin = JSON.parse(JSON.stringify(net));
+  twin.modelVer = net.modelVer + 2;
+  twin.steps = net.steps + 10;
+  const merged = nn.mergeRemote(net, twin);
+  assert.ok(merged.modelVer > twin.modelVer);
+  assert.ok(merged.steps >= twin.steps);
+  assert.ok(merged.W1.flat().every(Number.isFinite));
+});
+
+test('SFBehavior tracks latency z-score, error taxonomy, smart distractors & privacy-safe merges', () => {
+  const bhSrc = fs.readFileSync(path.join(root, 'js/21-behavior-telemetry.js'), 'utf8');
+  const state = { brain: {}, sec: {} };
+  const ctx = vm.createContext({
+    window: {},
+    S: state,
+    save: () => {},
+    Date, Math, Number, String, Array, Object, Map, Set, JSON, console
+  });
+  vm.runInContext(bhSrc, ctx);
+  const bh = ctx.window.SFBehavior;
+  [4, 5, 4.5, 5.2, 4.8].forEach(s => bh.computeLatencyZ('Physio', s));
+  const slow = bh.computeLatencyZ('Physio', 24);
+  assert.equal(slow.fragile, true);
+  bh.recordDiagnostic({ cardId: 'c1', course: 'Physio', unit: 'Heart', inversions: ['increase vs. decrease'], missedNums: ['65'], missingCount: 2, isCloze: false });
+  bh.recordTestMiss({ cardId: 'c1', course: 'Physio', unit: 'Heart', mode: 'quiz', chosenWrong: 'Decreases preload' });
+  const d = bh.getSmartDistractors({ id: 'c1', course: 'Physio', back: 'Increases preload' }, [{ id: 'c2', back: 'Other' }], []);
+  assert.equal(d[0], 'Decreases preload');
+  const vec = bh.getFeatureVector();
+  assert.equal(vec.length, 12);
+  assert.ok(vec.every(v => Number.isFinite(v) && v >= 0 && v <= 1));
+  const remote = JSON.parse(JSON.stringify(state.brain.behavior));
+  remote.errorTags.inversion += 3;
+  remote.missedTestIds.push('c99');
+  const merged = bh.mergeRemote(state.brain.behavior, remote);
+  assert.equal(merged.errorTags.inversion, state.brain.behavior.errorTags.inversion + 3);
+  assert.ok(merged.missedTestIds.includes('c99'));
 });
 ===== END tests/studyforge.test.mjs =====
 
-===== BEGIN tests/verify-modules.mjs (5446B, sha256:b856c3defe88) =====
+===== BEGIN tests/verify-modules.mjs (5771B, sha256:2d93049ce24a) =====
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -22209,7 +23112,8 @@ const requiredSymbols = [
   { name: 'SFSecurity', re: /window\.SFSecurity\s*=/ },
   { name: 'SFAutoFund', re: /window\.SFAutoFund\s*=/ },
   { name: 'SFWorkload', re: /window\.SFWorkload\s*=/ },
-  { name: 'SFNeuralNet', re: /window\.SFNeuralNet\s*=/ }
+  { name: 'SFNeuralNet', re: /window\.SFNeuralNet\s*=/ },
+  { name: 'SFBehavior', re: /window\.SFBehavior\s*=/ }
 ];
 for (const sym of requiredSymbols) {
   if (!sym.re.test(combined)) throw new Error(`Missing required symbol definition: ${sym.name}`);
@@ -22252,16 +23156,20 @@ if (!fs.existsSync(path.join(root, 'desktop/entitlements.mac.inherit.plist'))) {
   throw new Error('Missing desktop/entitlements.mac.inherit.plist');
 }
 
-// 6. Verify neural heavy buffers stay in IndexedDB (__sf_heavy), never localStorage
+// 6. Verify neural heavy buffers stay in IndexedDB (__sf_heavy), never localStorage, and NN reset button is removed
 const coreAi = fs.readFileSync(path.join(root, 'js/01a-core-ai.js'), 'utf8');
 if (!coreAi.includes('neuralHeavy') || !coreAi.includes('delete nn.replayBuffer') || !coreAi.includes('delete nn.anchorWeights')) {
   throw new Error('js/01a-core-ai.js must store neuralHeavy in __sf_heavy and strip replay/anchor fields from compact localStorage');
+}
+const settingsView = fs.readFileSync(path.join(root, 'js/06b-views-plan-settings.js'), 'utf8');
+if (settingsView.includes('data-a="nnreset"')) {
+  throw new Error('Neural network reset button must not appear in Settings -> Training');
 }
 
 console.log(`Module & Security Verification Passed: ${jsFiles.length} JS modules, ${requiredSymbols.length} contracts, CSP synced.`);
 ===== END tests/verify-modules.mjs =====
 
-===== BEGIN types/studyforge.d.ts (6635B, sha256:df056d8c1c6b) =====
+===== BEGIN types/studyforge.d.ts (7862B, sha256:7ff4704b7f79) =====
 // StudyForge Core Global & Module Type Contracts (TypeScript/JSDoc Reference)
 export interface StudyCard {
   id: string;
@@ -22442,6 +23350,27 @@ export interface SFNeuralNetAPI {
   getSummary(): Record<string, unknown>;
 }
 
+export interface SFBehaviorAPI {
+  ensureState(): Record<string, unknown>;
+  noteAnswerInput(len: number): void;
+  consumeCardEffort(): { revisions: number; edited: boolean };
+  computeLatencyZ(key: string, secSpent: number): { median: number; zScore: number; fragile: boolean };
+  recordReview(meta?: Record<string, unknown>): Record<string, unknown> | null;
+  recordDiagnostic(diag?: Record<string, unknown>): string[] | null;
+  recordReaderDwell(meta?: Record<string, unknown>): void;
+  recordTestMiss(meta?: Record<string, unknown>): void;
+  recordTestHit(cardId: string): void;
+  recordProblemSignal(meta?: Record<string, unknown>): void;
+  getSessionFatigue(): { elapsedMin: number; accRatio: number; fatigueIndex: number };
+  getTopicDifficulty(course: string, unit: string): number;
+  getFeatureVector(): number[];
+  getErrorQueueItems(): unknown[];
+  getSmartDistractors(card: Record<string, unknown>, pool: unknown[], allItems: unknown[]): string[];
+  getCorrelatedWeakTrack(currentTrack: string): string;
+  computePriorityScore(item: Record<string, unknown>, signals: Record<string, unknown>): number;
+  mergeRemote(localBeh: Record<string, unknown>, remoteBeh: Record<string, unknown>): Record<string, unknown>;
+}
+
 export interface StudyForgeState {
   _schemaVersion: number;
   cards: StudyCard[];
@@ -22468,4 +23397,4 @@ export interface StudyForgeState {
 }
 ===== END types/studyforge.d.ts =====
 
-===== END OF BUNDLE | EXPORTED_FILES=69/69 | COMPLETE=TRUE =====
+===== END OF BUNDLE | EXPORTED_FILES=70/70 | COMPLETE=TRUE =====

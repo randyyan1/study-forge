@@ -375,8 +375,9 @@
         if($('whyIn'))whyNote=$('whyIn').value.trim();
         if(whyNote)curCard.whyNote=whyNote;
         const rc=curCard;
+        const whyWords=whyNote?whyNote.split(/\s+/).filter(Boolean).length:0;
         rateCard(rc,q,curConf,secSpent);save();
-        if(window.SFBus)SFBus.emit('card:reviewed',{q,sec:secSpent,course:rc.course||rc.deck||'General',leech:!!rc.leech,angle:rc.genAngle||''});
+        if(window.SFBus)SFBus.emit('card:reviewed',{cardId:rc.id,q,sec:secSpent,course:rc.course||rc.deck||'General',unit:rc.unit||'Unit 1',leech:!!rc.leech,angle:rc.genAngle||'',whyWords});
         focusCardId=null;curCard=null;cardShown=false;cardFb='';cardAns='';curConf='';whyNote='';cardOptOpen=false;cardEditOpen=false;cardStartedTs=Date.now();
         render();
         return;

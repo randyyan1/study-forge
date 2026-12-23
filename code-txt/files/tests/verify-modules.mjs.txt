@@ -43,7 +43,8 @@ const requiredSymbols = [
   { name: 'SFSecurity', re: /window\.SFSecurity\s*=/ },
   { name: 'SFAutoFund', re: /window\.SFAutoFund\s*=/ },
   { name: 'SFWorkload', re: /window\.SFWorkload\s*=/ },
-  { name: 'SFNeuralNet', re: /window\.SFNeuralNet\s*=/ }
+  { name: 'SFNeuralNet', re: /window\.SFNeuralNet\s*=/ },
+  { name: 'SFBehavior', re: /window\.SFBehavior\s*=/ }
 ];
 for (const sym of requiredSymbols) {
   if (!sym.re.test(combined)) throw new Error(`Missing required symbol definition: ${sym.name}`);
@@ -86,10 +87,14 @@ if (!fs.existsSync(path.join(root, 'desktop/entitlements.mac.inherit.plist'))) {
   throw new Error('Missing desktop/entitlements.mac.inherit.plist');
 }
 
-// 6. Verify neural heavy buffers stay in IndexedDB (__sf_heavy), never localStorage
+// 6. Verify neural heavy buffers stay in IndexedDB (__sf_heavy), never localStorage, and NN reset button is removed
 const coreAi = fs.readFileSync(path.join(root, 'js/01a-core-ai.js'), 'utf8');
 if (!coreAi.includes('neuralHeavy') || !coreAi.includes('delete nn.replayBuffer') || !coreAi.includes('delete nn.anchorWeights')) {
   throw new Error('js/01a-core-ai.js must store neuralHeavy in __sf_heavy and strip replay/anchor fields from compact localStorage');
+}
+const settingsView = fs.readFileSync(path.join(root, 'js/06b-views-plan-settings.js'), 'utf8');
+if (settingsView.includes('data-a="nnreset"')) {
+  throw new Error('Neural network reset button must not appear in Settings -> Training');
 }
 
 console.log(`Module & Security Verification Passed: ${jsFiles.length} JS modules, ${requiredSymbols.length} contracts, CSP synced.`);

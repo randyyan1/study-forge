@@ -1,14 +1,14 @@
 # Study Forge Code Bundle — Chunk 4/6 (COMPLETE FILES ONLY)
-# Files in chunk: 7 | Total manifest files: 69
-#   - js/08b-sync-boot.js (26070B)
-#   - js/09-palette-shortcuts.js (17742B)
+# Files in chunk: 7 | Total manifest files: 70
+#   - js/08b-sync-boot.js (26884B)
+#   - js/09-palette-shortcuts.js (17865B)
 #   - js/10a-problems-catalog.js (53454B)
-#   - js/10b-problems-engine.js (45544B)
-#   - js/11-research-engine.js (10463B)
+#   - js/10b-problems-engine.js (46451B)
+#   - js/11-research-engine.js (11580B)
 #   - js/12-cross-link-router.js (7944B)
-#   - js/13-worker-sim.js (35642B)
+#   - js/13-worker-sim.js (36810B)
 
-===== BEGIN js/08b-sync-boot.js (26070B, sha256:a5b917e793be) =====
+===== BEGIN js/08b-sync-boot.js (26884B, sha256:74d006aa19d4) =====
 // ==================== HUB HELPERS, CLOUD SYNC, DESKTOP BACKUP & BOOT ====================
 (()=>{
 const h=()=>S.hub=Object.assign({roll:4,wotd:{},st:{},defs:{},pass:{},last:''},S.hub||{});
@@ -176,9 +176,25 @@ function merge(a,b){
   m.brain.policy=Object.assign({},(o.brain&&o.brain.policy)||{},(m.brain&&m.brain.policy)||{});
   const mNn=m.brain&&m.brain.neuralNet, oNn=o.brain&&o.brain.neuralNet;
   if(mNn||oNn){
-    const mScore=(+(mNn&&mNn.modelVer)||0)*1e6+(+(mNn&&mNn.steps)||0);
-    const oScore=(+(oNn&&oNn.modelVer)||0)*1e6+(+(oNn&&oNn.steps)||0);
-    m.brain.neuralNet=mScore>=oScore?(mNn||oNn):(oNn||mNn);
+    if(window.SFNeuralNet&&SFNeuralNet.mergeRemote){
+      m.brain.neuralNet=SFNeuralNet.mergeRemote(mNn,oNn);
+    }else{
+      const mScore=(+(mNn&&mNn.modelVer)||0)*1e6+(+(mNn&&mNn.steps)||0);
+      const oScore=(+(oNn&&oNn.modelVer)||0)*1e6+(+(oNn&&oNn.steps)||0);
+      m.brain.neuralNet=mScore>=oScore?(mNn||oNn):(oNn||mNn);
+    }
+  }
+  const mBh=m.brain&&m.brain.behavior, oBh=o.brain&&o.brain.behavior;
+  if((mBh||oBh)&&window.SFBehavior&&SFBehavior.mergeRemote){
+    m.brain.behavior=SFBehavior.mergeRemote(mBh,oBh);
+  }
+  const mGm=m.brain&&m.brain.cardGenMatrix, oGm=o.brain&&o.brain.cardGenMatrix;
+  if(mGm&&oGm&&mGm.angleWeights&&oGm.angleWeights){
+    const wa=Math.max(1,+mGm.samples||1), wb=Math.max(1,+oGm.samples||1), tt=wb/(wa+wb);
+    Object.keys(oGm.angleWeights).forEach(k=>{
+      if(Number.isFinite(+oGm.angleWeights[k]))mGm.angleWeights[k]=Math.round(((+mGm.angleWeights[k]||1)*(1-tt)+(+oGm.angleWeights[k]||1)*tt)*100)/100;
+    });
+    mGm.samples=Math.max(+mGm.samples||0,+oGm.samples||0);
   }
   m.brain.proposals=U(m.brain.proposals,o.brain&&o.brain.proposals);
   m.brain.appliedEvo=U(m.brain.appliedEvo,o.brain&&o.brain.appliedEvo);
@@ -473,7 +489,7 @@ if(surl()&&gpw())setTimeout(sync,2500);
 })();
 ===== END js/08b-sync-boot.js =====
 
-===== BEGIN js/09-palette-shortcuts.js (17742B, sha256:2f22a6b33e64) =====
+===== BEGIN js/09-palette-shortcuts.js (17865B, sha256:7785b91efe6c) =====
 // ==================== COMMAND PALETTE (CMD+K), QUICK CAPTURE (CMD+SHIFT+F) & STUDY SHORTCUTS ====================
 (()=>{
   let palOpen=false, palQuery='', palIdx=0;
@@ -851,8 +867,9 @@ if(surl()&&gpw())setTimeout(sync,2500);
         if($('whyIn'))whyNote=$('whyIn').value.trim();
         if(whyNote)curCard.whyNote=whyNote;
         const rc=curCard;
+        const whyWords=whyNote?whyNote.split(/\s+/).filter(Boolean).length:0;
         rateCard(rc,q,curConf,secSpent);save();
-        if(window.SFBus)SFBus.emit('card:reviewed',{q,sec:secSpent,course:rc.course||rc.deck||'General',leech:!!rc.leech,angle:rc.genAngle||''});
+        if(window.SFBus)SFBus.emit('card:reviewed',{cardId:rc.id,q,sec:secSpent,course:rc.course||rc.deck||'General',unit:rc.unit||'Unit 1',leech:!!rc.leech,angle:rc.genAngle||'',whyWords});
         focusCardId=null;curCard=null;cardShown=false;cardFb='';cardAns='';curConf='';whyNote='';cardOptOpen=false;cardEditOpen=false;cardStartedTs=Date.now();
         render();
         return;
@@ -1913,7 +1930,7 @@ window.SFProblemsCatalog = (() => {
 })();
 ===== END js/10a-problems-catalog.js =====
 
-===== BEGIN js/10b-problems-engine.js (45544B, sha256:388086cad51d) =====
+===== BEGIN js/10b-problems-engine.js (46451B, sha256:b106ab9b010a) =====
 // ==================== SILENT ADAPTIVE PROBLEMS ENGINE & CODE SANDBOX ====================
 // Rating & level adaptation run strictly in the background, feeding the Decision Matrix & Nightly Brief via pointers.
 window.SFProblems = (() => {
@@ -2157,6 +2174,13 @@ ${guide} Reply in under 110 words.`;
     if (P.qaDb.length > 300) P.qaDb = P.qaDb.slice(0, 300);
     updateMatrixPointer(targetProb.track, targetProb.unit, true);
     if (window.SFBus) SFBus.emit('problem:question', { track: targetProb.track, unit: targetProb.unit, q });
+    // Feed repeated Q&A clusters on the same unit into SFNoteEngine as deduplicated Concept Gap cards
+    const cluster = P.qaDb.filter(x => x.track === targetProb.track && x.unit === (targetProb.unit || 'General'));
+    if (cluster.length >= 2 && window.SFNoteEngine && SFNoteEngine.synthesizeConceptGapCards) {
+      const synth = () => SFNoteEngine.synthesizeConceptGapCards(cluster.slice(0, 3), meta);
+      if (window.SFWorkload && SFWorkload.scheduleHeavyIdle) SFWorkload.scheduleHeavyIdle('qa:gap:' + targetProb.track, synth);
+      else synth();
+    }
     qaDraft = '';
     qaBusy = false;
     save();
@@ -2209,10 +2233,15 @@ ${guide} Reply in under 110 words.`;
       return next;
     }
 
-    // 2. Query untouched immutable parametric generator using silent background tier
-    const targetUnit = unit === 'all' && trk.weakUnits.length && Math.random() < 0.4 ? trk.weakUnits[0] : unit;
+    // 2. Query untouched immutable parametric generator using silent background tier + co-error Intertwine partner
+    let pickTk = tk;
+    let targetUnit = unit === 'all' && trk.weakUnits.length && Math.random() < 0.4 ? trk.weakUnits[0] : unit;
+    if (P.intertwine && window.SFBehavior && SFBehavior.getCorrelatedWeakTrack && Math.random() < 0.35) {
+      const partner = SFBehavior.getCorrelatedWeakTrack(tk);
+      if (partner && KHAN_TRACKS[partner]) { pickTk = partner; targetUnit = 'all'; }
+    }
     const chosen = CAT
-      ? CAT.generateFor(tk, targetUnit, !!P.intertwine, trk.lvl || 2)
+      ? CAT.generateFor(pickTk, targetUnit, !!P.intertwine, (P.tracks[pickTk] && P.tracks[pickTk].lvl) || 2)
       : null;
     resetProblemUi(chosen);
     // Quietly keep queue warm in background via AI/Matrix when online
@@ -2922,7 +2951,7 @@ ${tk === 'code'
 })();
 ===== END js/10b-problems-engine.js =====
 
-===== BEGIN js/11-research-engine.js (10463B, sha256:b0b71decc1d6) =====
+===== BEGIN js/11-research-engine.js (11580B, sha256:73eca252eaa4) =====
 // ==================== BACKGROUND RESEARCH & SEARCH ENGINE ====================
 // Separate from SFBrain (decision/multimodal engine). Uses deep-research-pro-preview
 // with web search grounding for Finance market research, Daily Passages, and Literature.
@@ -2931,6 +2960,10 @@ window.SFResearch = (() => {
   let busy = false, lastStatus = '';
 
   async function search(query, opts = {}) {
+    if (typeof S !== 'undefined' && S && S.sec && (S.sec.lockdown || S.sec.fullFreeze)) {
+      lastStatus = 'Paused during security lockdown.';
+      throw new Error(lastStatus);
+    }
     if (!hasAI()) {
       lastStatus = 'Configure Gemini or Ollama in Settings → AI & Voice.';
       throw new Error(lastStatus);
@@ -3085,13 +3118,27 @@ Return ONLY a JSON array: [{"type":"Research Paper","title":"","author":"","sour
   }
 
   let _bgFinBusy = false;
+  function finMaterialSig(f) {
+    const bud = Math.max(100, +f.monthlyBudget || 1500);
+    const burnBucket = Math.floor(((+f.spent || 0) / bud) / 0.15);
+    const cats = Object.entries(f.cats || {}).sort((a, b) => b[1] - a[1]);
+    const topCat = cats[0] ? `${cats[0][0]}:${Math.round((+cats[0][1] || 0) / 100)}` : 'none';
+    const tickers = (Array.isArray(f.holdings) ? f.holdings : []).map(h => h.ticker).sort().join(',');
+    return `${burnBucket}|${topCat}|${tickers}`;
+  }
   async function refreshRecommendationsBg(force = false) {
-    if (_bgFinBusy || (!force && S && S.finance && S.finance._lastRecDay === today())) return;
-    if (!S) return;
+    if (_bgFinBusy || !S) return;
+    if (S.sec && (S.sec.lockdown || S.sec.fullFreeze)) return;
     S.finance = S.finance || {};
+    const sig = finMaterialSig(S.finance);
+    const cachedTs = (S.brain && S.brain.researchCache && S.brain.researchCache.finance && +S.brain.researchCache.finance.ts) || 0;
+    const isStale = (Date.now() - cachedTs) > 24 * 3600 * 1000;
+    const materialChanged = sig !== S.finance._lastFinSig;
+    if (!force && !isStale && !materialChanged && S.finance._lastRecDay === today()) return;
     S.finance.recommendations = getRecommendations(S.finance);
     S.finance._lastRecDay = today();
-    if (!hasAI() || !navigator.onLine) return;
+    S.finance._lastFinSig = sig;
+    if (!hasAI() || !navigator.onLine || (!force && !isStale && !materialChanged)) return;
     _bgFinBusy = true;
     try {
       const r = await researchInvestments(S.finance.holdings || []);
@@ -3349,7 +3396,7 @@ window.SFLink = (() => {
 })();
 ===== END js/12-cross-link-router.js =====
 
-===== BEGIN js/13-worker-sim.js (35642B, sha256:7717f74751c8) =====
+===== BEGIN js/13-worker-sim.js (36810B, sha256:a574695f024f) =====
 // ==================== INLINE WEB WORKER + 10-YEAR (3,650-DAY) LONGITUDINAL SIMULATOR ====================
 // Offloads background text/CSV stats off the main thread when available, with clean synchronous fallback.
 window.SFWorker = (() => {
@@ -3883,6 +3930,19 @@ window.SFSimulator = (() => {
         nnOk = finiteW && headsOk && limOk && lsSlim && Math.abs(pSum - 1) < 1e-3 && net.modelVer >= 1 && (enc.flat || []).length === 32 && !!(mod && mod.angleMultipliers && mod.angleMultipliers.if_cond > 0);
         nnDetail = `${(np.layerSizes || []).join('→')}, v${net.modelVer}, R=${Math.round(np.expectedRecall * 100)}%, T=${np.expectedLatencySec}s, gap=${np.telemetry.forgettingGap}, slimLS=${lsSlim ? 'OK' : 'BLOAT'}`;
       }
+      // Exercise SFBehavior telemetry, permanent non-resettable NN & contrast-card dedup
+      let bhOk = false, bhDetail = 'Unavailable';
+      if (window.SFBehavior && SFBehavior.getFeatureVector && window.SFNeuralNet && SFNeuralNet.reset) {
+        const vec = SFBehavior.getFeatureVector();
+        const vBefore = SFNeuralNet.ensureNet().modelVer;
+        SFNeuralNet.reset();
+        const vAfter = SFNeuralNet.ensureNet().modelVer;
+        const fp1 = window.SFNoteEngine && SFNoteEngine.fingerprint ? SFNoteEngine.fingerprint('If preload rises?', 'SV rises', 'if_cond') : 'x';
+        const fp2 = window.SFNoteEngine && SFNoteEngine.fingerprint ? SFNoteEngine.fingerprint('If preload rises?', 'SV rises', 'if_not') : 'y';
+        bhOk = vec.length === 12 && vec.every(Number.isFinite) && vBefore === vAfter && fp1 !== fp2;
+        bhDetail = `12-dim vec, NN permanent (v${vAfter}), angle-fp distinct=${fp1 !== fp2}`;
+      }
+      window._lastSimBh = { bhOk, bhDetail };
       if (window.SFWorkload && SFWorkload.stats && window.SFBrain && SFBrain.computeSignals) {
         const beforeHits = SFWorkload.stats().cacheHits || 0;
         SFBrain.computeSignals();
@@ -3960,6 +4020,7 @@ window.SFSimulator = (() => {
       { name: 'roadmap.sh & Autonomous Fund (120 mo)', pass: roadmapOk === 5 && qaMatrixOk && autoFundCycles >= 115 && autoFundEq > 0, detail: `${roadmapOk}/5 roadmap.sh, Q&A→Matrix=${qaMatrixOk ? 'OK' : 'FAIL'}, ${autoFundCycles} cycles, $${Math.round(autoFundEq).toLocaleString()} sleeve` },
       { name: 'Compact localStorage quota (< 5 MB at 10.5k cards)', pass: compactBytes > 0 && compactBytes < 2.5 * 1024 * 1024, detail: `${(compactBytes / 1024).toFixed(1)} KB (${quotaPct}% of 5 MB)` },
       { name: 'Personal Neural Network & Workload Optimizer', pass: !!(window._lastSimNnWl && window._lastSimNnWl.nnOk && window._lastSimNnWl.wlOk), detail: window._lastSimNnWl ? `${window._lastSimNnWl.nnDetail}; cacheHits+${window._lastSimNnWl.wlHitsGain} (${window._lastSimNnWl.wlTier})` : 'Not run' },
+      { name: 'SFBehavior, Permanent NN & Dedup Fingerprints', pass: !!(window._lastSimBh && window._lastSimBh.bhOk), detail: window._lastSimBh ? window._lastSimBh.bhDetail : 'Not run' },
       { name: 'Live state restored cleanly', pass: restoredCleanly, detail: restoredCleanly ? '0 residual mutations' : 'Mismatch detected' }
     ];
     const checksPassed = checks.filter(c => c.pass).length;

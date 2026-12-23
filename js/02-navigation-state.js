@@ -412,7 +412,7 @@ function stepReviewQueue(cardId,q){
   if(q==0)reviewQueue.push(cardId);
 }
 const decks=()=>[...new Set(S.cards.map(c=>c.deck))];
-const dueCards=()=>{const list=S.cards.filter(c=>c.due<=Date.now()&&matchHier(c)&&(interleaveMode||deck=='All'||c.deck==deck));if(!interleaveMode)return list;const byU={};list.forEach(c=>{const k=c.unit||'Unit 1';(byU[k]=byU[k]||[]).push(c)});const keys=shuf(Object.keys(byU)),out=[];while(keys.some(k=>byU[k].length)){keys.forEach(k=>{if(byU[k].length)out.push(byU[k].shift())})}return out};
+const dueCards=()=>{const list=S.cards.filter(c=>c.due<=Date.now()&&matchHier(c)&&(interleaveMode||deck=='All'||c.deck==deck));if(!interleaveMode){if(window.SFBehavior&&SFBehavior.getSessionFatigue){const fat=SFBehavior.getSessionFatigue().fatigueIndex;return list.slice().sort((a,b)=>{const da=SFBehavior.getTopicDifficulty(a.course||a.deck,a.unit)+(a.leech?2:0),db=SFBehavior.getTopicDifficulty(b.course||b.deck,b.unit)+(b.leech?2:0);const ca=(a.genAngle==='if_cond'||a.genAngle==='if_not')?1:0,cb=(b.genAngle==='if_cond'||b.genAngle==='if_not')?1:0;const sa=da+(fat<0.35?ca:-ca),sb=db+(fat<0.35?cb:-cb);return sb-sa})}return list}const byU={};list.forEach(c=>{const k=c.unit||'Unit 1';(byU[k]=byU[k]||[]).push(c)});const keys=shuf(Object.keys(byU)),out=[];while(keys.some(k=>byU[k].length)){keys.forEach(k=>{if(byU[k].length)out.push(byU[k].shift())})}return out};
 const addCard=(f,b,d)=>S.cards.push({id:rid(),front:f,back:b,deck:d||'General',ease:2.5,int:0,reps:0,due:0});
 function rateCard(c,q,conf,secSpent){const now=Date.now(),D=864e5;c.confHist=c.confHist||[];if(conf)c.confHist.push({d:today(),conf,q});const latency=Number(secSpent)>0?Math.min(180,Math.round(Number(secSpent)*10)/10):0;if(latency>0){c.timeHist=Array.isArray(c.timeHist)?c.timeHist:[];c.timeHist.push({d:today(),sec:latency,q});if(c.timeHist.length>12)c.timeHist=c.timeHist.slice(-12);c.avgSec=Math.round((c.timeHist.reduce((a,x)=>a+(+x.sec||0),0)/c.timeHist.length)*10)/10}if(window.SFNoteEngine&&SFNoteEngine.observeReviewOutcome)SFNoteEngine.observeReviewOutcome(c,q,latency);if(q==0){c.lapses=(c.lapses||0)+1;if(c.lapses>=4)c.leech=true;c.reps=0;c.int=0;c.ease=Math.max(1.3,c.ease-.2);c.due=now+6e5;stepReviewQueue(c.id,0);return}const smod=Math.max(0.7,Math.min(1.4,+(S.brain&&S.brain.policy&&S.brain.policy.spacingMod)||1));const latMod=latency<=0?1:latency<=6&&q>=2?1.1:latency>=20?0.85:1.0;c.reps++;c.int=c.reps==1?(q==3?4:1):c.reps==2?(q==1?3:q==3?8:6):Math.max(1,Math.round(c.int*c.ease*smod*latMod*(q==1?.8:q==3?1.3:1)));c.ease=Math.max(1.3,c.ease+(q==3?.15:q==1?-.15:0));c.due=now+c.int*D;stepReviewQueue(c.id,q)}
 const deckSel=()=>`<select class="deck-sel" data-a="deck">${['All',...decks()].map(x=>`<option${x==deck?' selected':''}>${esc(x)}</option>`).join('')}</select>`;
@@ -480,7 +480,9 @@ function nextQ(){
   const c=p[qmIdx%p.length]||p[0];
   qmIdx=(qmIdx+1)%p.length;
   const allItems=allTestModules().flatMap(d=>d.items||[]);
-  let wrong=[...new Set(shuf(p.filter(x=>x.id!==c.id&&x.back!==c.back)).map(x=>x.back))];
+  let wrong=(window.SFBehavior&&SFBehavior.getSmartDistractors)
+    ? SFBehavior.getSmartDistractors(c,p,allItems)
+    : [...new Set(shuf(p.filter(x=>x.id!==c.id&&x.back!==c.back)).map(x=>x.back))];
   if(wrong.length<3){
     const extra=shuf(allItems.filter(x=>x.id!==c.id&&x.back!==c.back&&!wrong.includes(x.back))).map(x=>x.back);
     extra.forEach(b=>{if(wrong.length<3&&!wrong.includes(b))wrong.push(b)});

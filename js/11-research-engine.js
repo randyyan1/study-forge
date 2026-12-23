@@ -6,6 +6,10 @@ window.SFResearch = (() => {
   let busy = false, lastStatus = '';
 
   async function search(query, opts = {}) {
+    if (typeof S !== 'undefined' && S && S.sec && (S.sec.lockdown || S.sec.fullFreeze)) {
+      lastStatus = 'Paused during security lockdown.';
+      throw new Error(lastStatus);
+    }
     if (!hasAI()) {
       lastStatus = 'Configure Gemini or Ollama in Settings → AI & Voice.';
       throw new Error(lastStatus);
@@ -160,13 +164,27 @@ Return ONLY a JSON array: [{"type":"Research Paper","title":"","author":"","sour
   }
 
   let _bgFinBusy = false;
+  function finMaterialSig(f) {
+    const bud = Math.max(100, +f.monthlyBudget || 1500);
+    const burnBucket = Math.floor(((+f.spent || 0) / bud) / 0.15);
+    const cats = Object.entries(f.cats || {}).sort((a, b) => b[1] - a[1]);
+    const topCat = cats[0] ? `${cats[0][0]}:${Math.round((+cats[0][1] || 0) / 100)}` : 'none';
+    const tickers = (Array.isArray(f.holdings) ? f.holdings : []).map(h => h.ticker).sort().join(',');
+    return `${burnBucket}|${topCat}|${tickers}`;
+  }
   async function refreshRecommendationsBg(force = false) {
-    if (_bgFinBusy || (!force && S && S.finance && S.finance._lastRecDay === today())) return;
-    if (!S) return;
+    if (_bgFinBusy || !S) return;
+    if (S.sec && (S.sec.lockdown || S.sec.fullFreeze)) return;
     S.finance = S.finance || {};
+    const sig = finMaterialSig(S.finance);
+    const cachedTs = (S.brain && S.brain.researchCache && S.brain.researchCache.finance && +S.brain.researchCache.finance.ts) || 0;
+    const isStale = (Date.now() - cachedTs) > 24 * 3600 * 1000;
+    const materialChanged = sig !== S.finance._lastFinSig;
+    if (!force && !isStale && !materialChanged && S.finance._lastRecDay === today()) return;
     S.finance.recommendations = getRecommendations(S.finance);
     S.finance._lastRecDay = today();
-    if (!hasAI() || !navigator.onLine) return;
+    S.finance._lastFinSig = sig;
+    if (!hasAI() || !navigator.onLine || (!force && !isStale && !materialChanged)) return;
     _bgFinBusy = true;
     try {
       const r = await researchInvestments(S.finance.holdings || []);

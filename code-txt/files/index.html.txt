@@ -50,6 +50,7 @@
 <script src="js/01b-tts-words-i18n.js"></script>
 <script src="js/02-navigation-state.js"></script>
 <script src="js/brain-matrix.js"></script>
+<script src="js/21-behavior-telemetry.js"></script>
 <script src="js/20-personal-neural-net.js"></script>
 <script src="js/11-research-engine.js"></script>
 <script src="js/03-wordhunt-eye-coach.js"></script>

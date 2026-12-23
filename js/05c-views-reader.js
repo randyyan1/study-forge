@@ -122,9 +122,11 @@ function renderReading(v){
 
     const inkBarHTML=window.SFInk?SFInk.toolbarHTML(cd,curPage):'';
     const ts=typeof readerTimeStats==='function'?readerTimeStats(cd):{wpm:cd.wpm||210,pct:totalPages>0?Math.round((curPage/totalPages)*100):0,calibrated:false,pageLabel:'',bookLabel:`~${estMinutesLeft(cd)} min left`};
+    const annotCount=hls.filter(h=>!h.p||h.p===curPage).length+((window.SFInk&&SFInk.strokeCount)?SFInk.strokeCount(cd.id,curPage):0)+(cd.pnotes&&cd.pnotes[curPage]?1:0);
     const headerButtonsHTML=`<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
       <button class="b sm${rsOpen?' pri':''}" style="margin:0" data-a="rset">Aa</button>
       <button class="b sm${window.SFInk&&SFInk.isOpen()?' pri':''}" style="margin:0" data-ink-act="tog">✎ Ink</button>
+      ${annotCount>=2?`<button class="b sm" style="margin:0" data-a="rgenannot">Generate from Annotations</button>`:''}
       <button class="b sm" style="margin:0" data-a="rtogscroll">${isCont?esc(tr('singlePage')):esc(tr('contScroll'))}</button>
       <button class="b sm${isSpread?' pri':''}" style="margin:0" data-a="rtogspread">${isSpread?'1-Page':'2-Page Spread'}</button>
       <button class="b sm${isBookmarked?' pri':''}" style="margin:0" data-a="rbm">${isBookmarked?'★ Bookmarked':'☆ Bookmark'}</button>

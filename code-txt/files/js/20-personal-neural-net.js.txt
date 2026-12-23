@@ -479,6 +479,16 @@ window.SFNeuralNet = (() => {
       mind: [focusNorm, wordMastery, coachAcc, eyeNorm].map(round4),
       plan: [goalUrg, courseHealth, budgetDisc, circadianPhase].map(round4)
     };
+    // Gently blend normalized SFBehavior telemetry into section sensory neurons
+    if (typeof window !== 'undefined' && window.SFBehavior && SFBehavior.getFeatureVector) {
+      const bv = SFBehavior.getFeatureVector();
+      bySection.study[1] = round4(clamp(bySection.study[1] * 0.78 + bv[10] * 0.22, 0, 1)); // calibrated vs fragile
+      bySection.study[2] = round4(clamp(bySection.study[2] * 0.8 + (1 - bv[3]) * 0.2, 0, 1)); // inversion resistance
+      bySection.notes[3] = round4(clamp(bySection.notes[3] * 0.75 + bv[11] * 0.25, 0, 1)); // revisit ratio
+      bySection.test[1] = round4(clamp(bySection.test[1] * 0.7 + bv[8] * 0.3, 0, 1)); // error queue pressure
+      bySection.problems[3] = round4(clamp(bySection.problems[3] * 0.75 + bv[9] * 0.25, 0, 1)); // bridge urgency
+      bySection.mind[0] = round4(clamp(bySection.mind[0] * 0.8 + (1 - bv[6]) * 0.2, 0, 1)); // freshness (1 - fatigue)
+    }
 
     const flat = [];
     SECTIONS.forEach(sec => {
@@ -1391,6 +1401,54 @@ window.SFNeuralNet = (() => {
 
   initBusHooks();
 
+  function mergeRemote(primaryNet, secondaryNet) {
+    const a = primaryNet && typeof primaryNet === 'object' ? primaryNet : null;
+    const b = secondaryNet && typeof secondaryNet === 'object' ? secondaryNet : null;
+    if (!a && !b) return null;
+    if (!a) return JSON.parse(JSON.stringify(b));
+    if (!b) return JSON.parse(JSON.stringify(a));
+    const validPair = isValidMat(a.W1, H1_DIM, IN_DIM) && isValidMat(b.W1, H1_DIM, IN_DIM) &&
+      isValidMat(a.W4, OUT_DIM, L4_IN_DIM) && isValidMat(b.W4, OUT_DIM, L4_IN_DIM);
+    if (!validPair) return ((+a.modelVer || 0) >= (+b.modelVer || 0)) ? JSON.parse(JSON.stringify(a)) : JSON.parse(JSON.stringify(b));
+    if (a.modelVer === b.modelVer && a.updatedAt === b.updatedAt) return JSON.parse(JSON.stringify(a));
+
+    const out = JSON.parse(JSON.stringify(a));
+    const wA = clamp((+a.steps || 0) + 1, 1, 5000);
+    const wB = clamp((+b.steps || 0) + 1, 1, 5000);
+    const t = wB / (wA + wB);
+    const blendArr = (x, y) => x.map((v, i) => Array.isArray(v) ? blendArr(v, y[i]) : round4(clamp(v * (1 - t) + (Number.isFinite(+y[i]) ? +y[i] : v) * t, -4, 4)));
+    out.W1 = blendArr(a.W1, b.W1); out.b1 = blendArr(a.b1, b.b1);
+    out.W2 = blendArr(a.W2, b.W2); out.b2 = blendArr(a.b2, b.b2);
+    out.W3 = blendArr(a.W3, b.W3); out.b3 = blendArr(a.b3, b.b3);
+    out.W4 = blendArr(a.W4, b.W4); out.b4 = blendArr(a.b4, b.b4);
+    if (Array.isArray(a.wRecall) && Array.isArray(b.wRecall)) {
+      out.wRecall = blendArr(a.wRecall, b.wRecall);
+      out.bRecall = round4((+a.bRecall || 0) * (1 - t) + (+b.bRecall || 0) * t);
+    }
+    if (Array.isArray(a.wLatency) && Array.isArray(b.wLatency)) {
+      out.wLatency = blendArr(a.wLatency, b.wLatency);
+      out.bLatency = round4((+a.bLatency || 0) * (1 - t) + (+b.bLatency || 0) * t);
+    }
+    out.modelVer = Math.max(+a.modelVer || 0, +b.modelVer || 0) + 1;
+    out.steps = Math.max(+a.steps || 0, +b.steps || 0);
+    out.updatedAt = Math.max(+a.updatedAt || 0, +b.updatedAt || 0, Date.now());
+    out.sectionCounts = out.sectionCounts || {};
+    SECTIONS.forEach(s => {
+      out.sectionCounts[s] = Math.max(+(a.sectionCounts && a.sectionCounts[s]) || 0, +(b.sectionCounts && b.sectionCounts[s]) || 0);
+    });
+    if (a.persona && b.persona) {
+      Object.keys(out.persona || {}).forEach(k => {
+        if (Number.isFinite(+b.persona[k])) out.persona[k] = round4((+a.persona[k] || 0) * (1 - t) + (+b.persona[k] || 0) * t);
+      });
+    }
+    if (a.sectionGains && b.sectionGains) {
+      SECTIONS.forEach(s => {
+        out.sectionGains[s] = round4(clamp((+a.sectionGains[s] || 1) * (1 - t) + (+b.sectionGains[s] || 1) * t, 0.2, 2.5));
+      });
+    }
+    return out;
+  }
+
   return {
     SECTIONS,
     SECTION_LABELS,
@@ -1415,19 +1473,12 @@ window.SFNeuralNet = (() => {
     getGenMatrixModulation,
     exportHeavyState,
     hydrateHeavyState,
+    mergeRemote,
     registerSection,
     isEnabled: () => ensureNet().enabled !== false,
     setEnabled: on => { const n = ensureNet(); n.enabled = !!on; if (typeof save === 'function') save(); },
-    reset: () => {
-      _ingestQueue.length = 0;
-      clearTimeout(_flushTimer); _flushTimer = 0;
-      if (typeof S !== 'undefined' && S) {
-        S.brain = S.brain || {};
-        S.brain.neuralNet = createFreshNet();
-        if (typeof save === 'function') save();
-      }
-      return ensureNet();
-    },
+    // Permanent neural network: reset() intentionally preserves all learned state & weights
+    reset: () => ensureNet(),
     getSummary
   };
 })();

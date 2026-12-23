@@ -165,9 +165,25 @@ function merge(a,b){
   m.brain.policy=Object.assign({},(o.brain&&o.brain.policy)||{},(m.brain&&m.brain.policy)||{});
   const mNn=m.brain&&m.brain.neuralNet, oNn=o.brain&&o.brain.neuralNet;
   if(mNn||oNn){
-    const mScore=(+(mNn&&mNn.modelVer)||0)*1e6+(+(mNn&&mNn.steps)||0);
-    const oScore=(+(oNn&&oNn.modelVer)||0)*1e6+(+(oNn&&oNn.steps)||0);
-    m.brain.neuralNet=mScore>=oScore?(mNn||oNn):(oNn||mNn);
+    if(window.SFNeuralNet&&SFNeuralNet.mergeRemote){
+      m.brain.neuralNet=SFNeuralNet.mergeRemote(mNn,oNn);
+    }else{
+      const mScore=(+(mNn&&mNn.modelVer)||0)*1e6+(+(mNn&&mNn.steps)||0);
+      const oScore=(+(oNn&&oNn.modelVer)||0)*1e6+(+(oNn&&oNn.steps)||0);
+      m.brain.neuralNet=mScore>=oScore?(mNn||oNn):(oNn||mNn);
+    }
+  }
+  const mBh=m.brain&&m.brain.behavior, oBh=o.brain&&o.brain.behavior;
+  if((mBh||oBh)&&window.SFBehavior&&SFBehavior.mergeRemote){
+    m.brain.behavior=SFBehavior.mergeRemote(mBh,oBh);
+  }
+  const mGm=m.brain&&m.brain.cardGenMatrix, oGm=o.brain&&o.brain.cardGenMatrix;
+  if(mGm&&oGm&&mGm.angleWeights&&oGm.angleWeights){
+    const wa=Math.max(1,+mGm.samples||1), wb=Math.max(1,+oGm.samples||1), tt=wb/(wa+wb);
+    Object.keys(oGm.angleWeights).forEach(k=>{
+      if(Number.isFinite(+oGm.angleWeights[k]))mGm.angleWeights[k]=Math.round(((+mGm.angleWeights[k]||1)*(1-tt)+(+oGm.angleWeights[k]||1)*tt)*100)/100;
+    });
+    mGm.samples=Math.max(+mGm.samples||0,+oGm.samples||0);
   }
   m.brain.proposals=U(m.brain.proposals,o.brain&&o.brain.proposals);
   m.brain.appliedEvo=U(m.brain.appliedEvo,o.brain&&o.brain.appliedEvo);

@@ -409,11 +409,10 @@ function renderSettings(v){
             <button class="b sm${nn.enabled?' pri':''}" style="margin:0" data-a="nntog">${nn.enabled?'Active ✓':'Paused'}</button>
             <button class="b sm" style="margin:0" data-a="nnconsolidate">Consolidate Now</button>
             <button class="b sm pri" style="margin:0" data-a="nnepoch">Run 25-Step Epoch</button>
-            <button class="b sm" style="margin:0" data-a="nnreset">Reset Network</button>
           </div>
         </div>
         <div class="mgrid m4">
-          <div class="mbox"><b style="font-size:15px">v${nn.modelVer||0} · ${esc(topo)}</b><span>Model (${nn.totalNeurons||88}n)</span></div>
+          <div class="mbox"><b style="font-size:15px">v${nn.modelVer||0} (${nn.totalNeurons||88}n)</b><span>${esc(topo)}</span></div>
           <div class="mbox"><b style="font-size:15px">${Math.round((nn.expectedRecall||0)*100)}% · ${nn.expectedLatencySec||6}s</b><span>Recall / Latency</span></div>
           <div class="mbox"><b style="font-size:15px">${nn.lossEma} · Δ${tm.forgettingGap||0}</b><span>Loss / Forgetting</span></div>
           <div class="mbox"><b style="font-size:15px">${tm.replaySize||0}/96</b><span>Replay · ${esc(wl?wl.label:'Std')}</span></div>

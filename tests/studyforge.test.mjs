@@ -286,4 +286,49 @@ test('SFNeuralNet v3 anti-forgetting replay, EWC, multi-head outputs, shadow rol
     assert.equal(nn.rollbackUpgrade(), true);
     assert.equal(state.brain.policy.spacingMod, origSpace);
   }
+
+  // Permanent neural network: reset() MUST NOT erase learned modelVer or steps
+  const verBeforeReset = net.modelVer;
+  const stepsBeforeReset = net.steps;
+  nn.reset();
+  assert.equal(nn.ensureNet().modelVer, verBeforeReset);
+  assert.equal(nn.ensureNet().steps, stepsBeforeReset);
+
+  // Multi-device mergeRemote blends weights cleanly without losing learned steps
+  const twin = JSON.parse(JSON.stringify(net));
+  twin.modelVer = net.modelVer + 2;
+  twin.steps = net.steps + 10;
+  const merged = nn.mergeRemote(net, twin);
+  assert.ok(merged.modelVer > twin.modelVer);
+  assert.ok(merged.steps >= twin.steps);
+  assert.ok(merged.W1.flat().every(Number.isFinite));
+});
+
+test('SFBehavior tracks latency z-score, error taxonomy, smart distractors & privacy-safe merges', () => {
+  const bhSrc = fs.readFileSync(path.join(root, 'js/21-behavior-telemetry.js'), 'utf8');
+  const state = { brain: {}, sec: {} };
+  const ctx = vm.createContext({
+    window: {},
+    S: state,
+    save: () => {},
+    Date, Math, Number, String, Array, Object, Map, Set, JSON, console
+  });
+  vm.runInContext(bhSrc, ctx);
+  const bh = ctx.window.SFBehavior;
+  [4, 5, 4.5, 5.2, 4.8].forEach(s => bh.computeLatencyZ('Physio', s));
+  const slow = bh.computeLatencyZ('Physio', 24);
+  assert.equal(slow.fragile, true);
+  bh.recordDiagnostic({ cardId: 'c1', course: 'Physio', unit: 'Heart', inversions: ['increase vs. decrease'], missedNums: ['65'], missingCount: 2, isCloze: false });
+  bh.recordTestMiss({ cardId: 'c1', course: 'Physio', unit: 'Heart', mode: 'quiz', chosenWrong: 'Decreases preload' });
+  const d = bh.getSmartDistractors({ id: 'c1', course: 'Physio', back: 'Increases preload' }, [{ id: 'c2', back: 'Other' }], []);
+  assert.equal(d[0], 'Decreases preload');
+  const vec = bh.getFeatureVector();
+  assert.equal(vec.length, 12);
+  assert.ok(vec.every(v => Number.isFinite(v) && v >= 0 && v <= 1));
+  const remote = JSON.parse(JSON.stringify(state.brain.behavior));
+  remote.errorTags.inversion += 3;
+  remote.missedTestIds.push('c99');
+  const merged = bh.mergeRemote(state.brain.behavior, remote);
+  assert.equal(merged.errorTags.inversion, state.brain.behavior.errorTags.inversion + 3);
+  assert.ok(merged.missedTestIds.includes('c99'));
 });

@@ -531,6 +531,19 @@ window.SFSimulator = (() => {
         nnOk = finiteW && headsOk && limOk && lsSlim && Math.abs(pSum - 1) < 1e-3 && net.modelVer >= 1 && (enc.flat || []).length === 32 && !!(mod && mod.angleMultipliers && mod.angleMultipliers.if_cond > 0);
         nnDetail = `${(np.layerSizes || []).join('→')}, v${net.modelVer}, R=${Math.round(np.expectedRecall * 100)}%, T=${np.expectedLatencySec}s, gap=${np.telemetry.forgettingGap}, slimLS=${lsSlim ? 'OK' : 'BLOAT'}`;
       }
+      // Exercise SFBehavior telemetry, permanent non-resettable NN & contrast-card dedup
+      let bhOk = false, bhDetail = 'Unavailable';
+      if (window.SFBehavior && SFBehavior.getFeatureVector && window.SFNeuralNet && SFNeuralNet.reset) {
+        const vec = SFBehavior.getFeatureVector();
+        const vBefore = SFNeuralNet.ensureNet().modelVer;
+        SFNeuralNet.reset();
+        const vAfter = SFNeuralNet.ensureNet().modelVer;
+        const fp1 = window.SFNoteEngine && SFNoteEngine.fingerprint ? SFNoteEngine.fingerprint('If preload rises?', 'SV rises', 'if_cond') : 'x';
+        const fp2 = window.SFNoteEngine && SFNoteEngine.fingerprint ? SFNoteEngine.fingerprint('If preload rises?', 'SV rises', 'if_not') : 'y';
+        bhOk = vec.length === 12 && vec.every(Number.isFinite) && vBefore === vAfter && fp1 !== fp2;
+        bhDetail = `12-dim vec, NN permanent (v${vAfter}), angle-fp distinct=${fp1 !== fp2}`;
+      }
+      window._lastSimBh = { bhOk, bhDetail };
       if (window.SFWorkload && SFWorkload.stats && window.SFBrain && SFBrain.computeSignals) {
         const beforeHits = SFWorkload.stats().cacheHits || 0;
         SFBrain.computeSignals();
@@ -608,6 +621,7 @@ window.SFSimulator = (() => {
       { name: 'roadmap.sh & Autonomous Fund (120 mo)', pass: roadmapOk === 5 && qaMatrixOk && autoFundCycles >= 115 && autoFundEq > 0, detail: `${roadmapOk}/5 roadmap.sh, Q&A→Matrix=${qaMatrixOk ? 'OK' : 'FAIL'}, ${autoFundCycles} cycles, $${Math.round(autoFundEq).toLocaleString()} sleeve` },
       { name: 'Compact localStorage quota (< 5 MB at 10.5k cards)', pass: compactBytes > 0 && compactBytes < 2.5 * 1024 * 1024, detail: `${(compactBytes / 1024).toFixed(1)} KB (${quotaPct}% of 5 MB)` },
       { name: 'Personal Neural Network & Workload Optimizer', pass: !!(window._lastSimNnWl && window._lastSimNnWl.nnOk && window._lastSimNnWl.wlOk), detail: window._lastSimNnWl ? `${window._lastSimNnWl.nnDetail}; cacheHits+${window._lastSimNnWl.wlHitsGain} (${window._lastSimNnWl.wlTier})` : 'Not run' },
+      { name: 'SFBehavior, Permanent NN & Dedup Fingerprints', pass: !!(window._lastSimBh && window._lastSimBh.bhOk), detail: window._lastSimBh ? window._lastSimBh.bhDetail : 'Not run' },
       { name: 'Live state restored cleanly', pass: restoredCleanly, detail: restoredCleanly ? '0 residual mutations' : 'Mismatch detected' }
     ];
     const checksPassed = checks.filter(c => c.pass).length;

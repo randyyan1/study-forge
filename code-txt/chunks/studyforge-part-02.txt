@@ -1,12 +1,12 @@
 # Study Forge Code Bundle — Chunk 2/6 (COMPLETE FILES ONLY)
-# Files in chunk: 7 | Total manifest files: 69
+# Files in chunk: 7 | Total manifest files: 70
 #   - js/04a-anatomy-data.js (23816B)
 #   - js/04b-3d-labs-pdf.js (53237B)
 #   - js/05b-views-journal-tracking.js (14154B)
-#   - js/05c-views-reader.js (17355B)
+#   - js/05c-views-reader.js (17646B)
 #   - js/05-views-journal-mind-read.js (25185B)
 #   - js/06a-views-study-tracking.js (34157B)
-#   - js/06b-views-plan-settings.js (41003B)
+#   - js/06b-views-plan-settings.js (40904B)
 
 ===== BEGIN js/04a-anatomy-data.js (23816B, sha256:66ca530ad9c2) =====
 const ANAT_INFO={
@@ -1525,7 +1525,7 @@ function renderJournalTracking(v) {
 }
 ===== END js/05b-views-journal-tracking.js =====
 
-===== BEGIN js/05c-views-reader.js (17355B, sha256:fd69d92afd78) =====
+===== BEGIN js/05c-views-reader.js (17646B, sha256:23654d04a14f) =====
 // ==================== RENDER: READING (BOOK LOG + READER WITH APPLE PENCIL INK, BOOKMARKS & 2-PAGE SPREAD) ====================
 function renderReading(v){
   if(sub=='books'){
@@ -1650,9 +1650,11 @@ function renderReading(v){
 
     const inkBarHTML=window.SFInk?SFInk.toolbarHTML(cd,curPage):'';
     const ts=typeof readerTimeStats==='function'?readerTimeStats(cd):{wpm:cd.wpm||210,pct:totalPages>0?Math.round((curPage/totalPages)*100):0,calibrated:false,pageLabel:'',bookLabel:`~${estMinutesLeft(cd)} min left`};
+    const annotCount=hls.filter(h=>!h.p||h.p===curPage).length+((window.SFInk&&SFInk.strokeCount)?SFInk.strokeCount(cd.id,curPage):0)+(cd.pnotes&&cd.pnotes[curPage]?1:0);
     const headerButtonsHTML=`<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
       <button class="b sm${rsOpen?' pri':''}" style="margin:0" data-a="rset">Aa</button>
       <button class="b sm${window.SFInk&&SFInk.isOpen()?' pri':''}" style="margin:0" data-ink-act="tog">✎ Ink</button>
+      ${annotCount>=2?`<button class="b sm" style="margin:0" data-a="rgenannot">Generate from Annotations</button>`:''}
       <button class="b sm" style="margin:0" data-a="rtogscroll">${isCont?esc(tr('singlePage')):esc(tr('contScroll'))}</button>
       <button class="b sm${isSpread?' pri':''}" style="margin:0" data-a="rtogspread">${isSpread?'1-Page':'2-Page Spread'}</button>
       <button class="b sm${isBookmarked?' pri':''}" style="margin:0" data-a="rbm">${isBookmarked?'★ Bookmarked':'☆ Bookmark'}</button>
@@ -2660,7 +2662,7 @@ function renderTracking(v){
 }
 ===== END js/06a-views-study-tracking.js =====
 
-===== BEGIN js/06b-views-plan-settings.js (41003B, sha256:61dc84a021fa) =====
+===== BEGIN js/06b-views-plan-settings.js (40904B, sha256:a41501ea1e81) =====
 // ==================== RENDER: PLAN (COURSES & WEIGHTED GPA) ====================
 function renderPlan(v){
   const courses=(S.plan&&S.plan.courses)||[];
@@ -3072,11 +3074,10 @@ function renderSettings(v){
             <button class="b sm${nn.enabled?' pri':''}" style="margin:0" data-a="nntog">${nn.enabled?'Active ✓':'Paused'}</button>
             <button class="b sm" style="margin:0" data-a="nnconsolidate">Consolidate Now</button>
             <button class="b sm pri" style="margin:0" data-a="nnepoch">Run 25-Step Epoch</button>
-            <button class="b sm" style="margin:0" data-a="nnreset">Reset Network</button>
           </div>
         </div>
         <div class="mgrid m4">
-          <div class="mbox"><b style="font-size:15px">v${nn.modelVer||0} · ${esc(topo)}</b><span>Model (${nn.totalNeurons||88}n)</span></div>
+          <div class="mbox"><b style="font-size:15px">v${nn.modelVer||0} (${nn.totalNeurons||88}n)</b><span>${esc(topo)}</span></div>
           <div class="mbox"><b style="font-size:15px">${Math.round((nn.expectedRecall||0)*100)}% · ${nn.expectedLatencySec||6}s</b><span>Recall / Latency</span></div>
           <div class="mbox"><b style="font-size:15px">${nn.lossEma} · Δ${tm.forgettingGap||0}</b><span>Loss / Forgetting</span></div>
           <div class="mbox"><b style="font-size:15px">${tm.replaySize||0}/96</b><span>Replay · ${esc(wl?wl.label:'Std')}</span></div>

@@ -323,9 +323,16 @@ window.SFInk = (() => {
     if (typeof save === 'function') save();
   }, { passive: true });
 
+  function strokeCount(docId, pageNum) {
+    if (!docId || !_cache[docId]) return 0;
+    const arr = _cache[docId][Math.max(1, +pageNum || 1)];
+    return Array.isArray(arr) ? arr.length : 0;
+  }
+
   return {
     isOpen,
     isDrawing,
+    strokeCount,
     toolbarHTML,
     layerHTML,
     afterRender,

@@ -134,9 +134,10 @@ function normState(){
   S.finance.tx=Array.isArray(S.finance.tx)?S.finance.tx:[];
   S.finance.history=Array.isArray(S.finance.history)?S.finance.history:[];
   S.finance.cats=S.finance.cats&&typeof S.finance.cats==='object'?S.finance.cats:{};
-  S.brain=Object.assign({policy:{},brief:null,proposals:[],appliedEvo:[],cardGenMatrix:null,neuralNet:null},S.brain||{});
+  S.brain=Object.assign({policy:{},brief:null,proposals:[],appliedEvo:[],cardGenMatrix:null,neuralNet:null,behavior:null},S.brain||{});
   S.brain.cardGenMatrix=S.brain.cardGenMatrix&&typeof S.brain.cardGenMatrix==='object'?S.brain.cardGenMatrix:null;
   S.brain.neuralNet=S.brain.neuralNet&&typeof S.brain.neuralNet==='object'?S.brain.neuralNet:null;
+  S.brain.behavior=S.brain.behavior&&typeof S.brain.behavior==='object'?S.brain.behavior:null;
   S.brain.policy=Object.assign({spacingMod:1.0,wordHuntPlant:2,defaultFocusMin:25,eyeSpeed:1.0,dailyProblemGoal:3,promptRules:''},S.brain.policy||{});
   S.brain.policy.dailyProblemGoal=Math.max(1,Math.min(15,+S.brain.policy.dailyProblemGoal||3));
   S.brain.proposals=Array.isArray(S.brain.proposals)?S.brain.proposals:[];
@@ -270,6 +271,7 @@ async function persistHeavyToIdb(){
         defs:(S.hub&&S.hub.defs)||{},
         brief:(S.brain&&S.brain.brief)||null,
         neuralHeavy:(window.SFNeuralNet&&SFNeuralNet.exportHeavyState)?SFNeuralNet.exportHeavyState():null,
+        behaviorFull:(S.brain&&S.brain.behavior)||null,
         books:Array.isArray(S.books)?S.books:[],
         lib:Array.isArray(S.lib)?S.lib:[],
         cardShards,
@@ -361,6 +363,12 @@ const buildCompactLsPayload=()=>{
       delete nn.lastWiringSnap;
       B.neuralNet=nn;
     }
+    if(B.behavior&&typeof B.behavior==='object'){
+      const bh=Object.assign({},B.behavior);
+      bh.missedTestIds=Array.isArray(bh.missedTestIds)?bh.missedTestIds.slice(0,40):[];
+      if(bh.dwell&&typeof bh.dwell==='object')bh.dwell={totalSec:bh.dwell.totalSec||0,revisits:bh.dwell.revisits||0,densePages:{},pageVisits:{}};
+      B.behavior=bh;
+    }
     clone.brain=B;
   }
   return JSON.stringify(clone);
@@ -435,6 +443,9 @@ async function hydrateHeavyFromIdb(){
     }
     if(hv.neuralHeavy&&window.SFNeuralNet&&SFNeuralNet.hydrateHeavyState){
       SFNeuralNet.hydrateHeavyState(hv.neuralHeavy);
+    }
+    if(hv.behaviorFull&&window.SFBehavior&&SFBehavior.mergeRemote){
+      S.brain.behavior=SFBehavior.mergeRemote(S.brain.behavior,hv.behaviorFull);
     }
   }
   _idbHydrated=true;
