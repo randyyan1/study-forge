@@ -1076,3 +1076,17 @@ mark.sf-hl{background:rgba(250,204,21,.42);color:inherit;padding:1px 3px;border-
 .job-settings,.job-accounts,.journal-lead,.mind-lead{margin-top:6px}
 .job-accounts summary{cursor:pointer;font-weight:600}
 .clarify-modal{max-width:460px;width:min(460px,calc(100vw - 24px))}
+@media(max-width:1024px){
+  .topbar{padding-top:max(8px,env(safe-area-inset-top));gap:6px}
+  .clarify-btn,.cmd-btn{min-height:36px}
+  .home-briefing .pillbar,.job-card .pillbar{align-items:flex-start}
+  .settings-tabs{flex-wrap:wrap}
+}
+@media(max-width:820px){
+  .home-top-grid{grid-template-columns:1fr}
+  .mgrid.m4{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(min-width:821px) and (max-width:1180px){
+  .home-top-grid{grid-template-columns:minmax(240px,0.95fr) minmax(0,1.15fr)}
+  .main{padding-left:18px;padding-right:18px}
+}
