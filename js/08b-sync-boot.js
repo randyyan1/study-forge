@@ -130,7 +130,7 @@ document.addEventListener('click',async e=>{
   else if(a=='st'){const x=val('sA').trim(),m=+val('sM');if(x&&m>0){(H.st[d]=H.st[d]||[]).push({a:x,m});save();if(window.SFBus)SFBus.emit('screentime:logged',{app:x,m});render()}}
   else if(a=='stx'){if(Array.isArray(H.st[d]))H.st[d].splice(+t.dataset.i,1);save();render()}
   else if(a=='stg')stg();
-  else if(a=='sga'){S.plan.goals.push({id:rid(),title:H.sg,cat:'Personal',date:addDays(d,30),prog:0});H.sg='';save();if(window.SFBus)SFBus.emit('goal:updated',{});render()}
+  else if(a=='sga'){const goal={id:rid(),title:H.sg,cat:'Personal',date:addDays(d,30),prog:0};S.plan.goals.push(goal);S.plan.events=S.plan.events||[];S.plan.events.push({id:rid(),date:goal.date,title:goal.title,cat:'Personal',goalId:goal.id});H.sg='';save();if(window.SFBus)SFBus.emit('goal:updated',{});render()}
   else if(a=='cptok'){const x=$('hStk');x.select();x.setSelectionRange(0,99999);try{navigator.clipboard.writeText(x.value)}catch(_){}try{document.execCommand('copy')}catch(_){}t.textContent='Copied ✓';toast('Secret token copied')}
   else if(a=='sync'){H.roll=Math.min(11,Math.max(0,+val('hRoll')||0));if($('hDriveSort'))H.driveSortNotes=!!$('hDriveSort').checked;localStorage.setItem('sf-surl',val('hUrl').trim());localStorage.setItem('sf-stok',val('hStk').trim());localStorage.setItem('sf-gpw',val('hGpw'));save();sync(1)}
 });

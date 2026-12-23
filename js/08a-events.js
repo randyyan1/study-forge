@@ -438,7 +438,7 @@ const ACTIONS={
   jqsave:()=>{
     const ti=val('jqTitle').trim(),da=val('jqDate')||today(),cat=val('jqCat')||'Personal';
     if(!ti)return;
-    if(jQuickMode=='goal'){S.plan.goals.push({id:rid(),title:ti,cat,date:da,prog:0});toast('Added to Tracking → Goals');if(window.SFBus)SFBus.emit('goal:updated',{title:ti})}
+    if(jQuickMode=='goal'){const goal={id:rid(),title:ti,cat,date:da,prog:0};S.plan.goals.push(goal);S.plan.events=S.plan.events||[];S.plan.events.push({id:rid(),date:da,title:ti,cat:cat||'Goal',goalId:goal.id});toast('Added to Goals and Calendar');if(window.SFBus)SFBus.emit('goal:updated',{title:ti})}
     else{S.plan.events.push({id:rid(),title:ti,cat,date:da,time:''});toast('Added to Plan → Calendar');if(window.SFBus)SFBus.emit('event:added',{title:ti})}
     jQuickMode='';jQuickId='';save();render();
   },
@@ -1201,8 +1201,12 @@ const ACTIONS={
     const ti=val('glTitle').trim();if(!ti)return;
     const rawT=val('glTemp').trim()||val('glDate').trim()||'next month';
     const tp=window.SFBrain&&SFBrain.parseTemporality?SFBrain.parseTemporality(rawT,logicalDay()):{date:addDays(logicalDay(),30),expr:rawT};
-    S.plan.goals.push({id:rid(),title:ti,cat:val('glCat')||'Academic',temporality:rawT,date:tp.date||val('glDate')||addDays(logicalDay(),30),prog:0});
-    save();if(window.SFBus)SFBus.emit('goal:updated',{title:ti});toast('Goal set for '+(tp.date||rawT));render();
+    const goalDate=tp.date||val('glDate')||addDays(logicalDay(),30);
+    const goal={id:rid(),title:ti,cat:val('glCat')||'Academic',temporality:rawT,date:goalDate,prog:0};
+    S.plan.goals.push(goal);
+    S.plan.events=S.plan.events||[];
+    S.plan.events.push({id:rid(),date:goalDate,title:ti,cat:goal.cat,goalId:goal.id});
+    save();if(window.SFBus)SFBus.emit('goal:updated',{title:ti});toast('Goal set for '+goalDate+' and added to the calendar');render();
   },
   glfilt:t=>{goalFilter=t.dataset.v;render()},
   gldel:t=>{S.plan.goals=S.plan.goals.filter(x=>x.id!=t.dataset.id);save();if(window.SFBus)SFBus.emit('goal:updated',{});render()},
