@@ -11,13 +11,23 @@ let matrixSearchOptionTitle = '';
 let matrixSearchResult = null;
 
 function hubTabsHTML() {
+  const isToday=sec==='plan'&&(!sub||sub==='cal'||sub==='matrix');
+  const isAgenda=sec==='plan'&&sub==='agenda';
+  const isGoals=sec==='tracking'&&sub==='goals';
+  const isGPA=sec==='plan'&&sub==='grades';
+  const isST=sec==='tracking'&&sub==='screentime';
   const dateLabel = new Date().toLocaleDateString((S.uiLang === 'fr' ? 'fr-CA' : 'en-US'), {
-    weekday: 'long', month: 'long', day: 'numeric'
+    weekday: 'long', month: 'short', day: 'numeric'
   });
   return `<div class="hub-tabs-bar">
     <h2 class="hub-date-title">${esc(dateLabel)}</h2>
-    <span class="m">${esc(logicalDay())}</span>
-    <button class="b sm" data-a="navgo" data-g="brief" data-s="">Job briefing</button>
+    <div class="hub-tab-strip">
+      <button class="b sm${isToday?' pri':''}" data-a="navgo" data-g="plan" data-s="cal">${esc(tr('today'))}</button>
+      <button class="b sm${isAgenda?' pri':''}" data-a="navgo" data-g="plan" data-s="agenda">${esc(tr('calendar'))}</button>
+      <button class="b sm${isGoals?' pri':''}" data-a="navgo" data-g="tracking" data-s="goals">${esc(tr('goals'))}</button>
+      <button class="b sm${isGPA?' pri':''}" data-a="navgo" data-g="plan" data-s="grades">GPA</button>
+      <button class="b sm${isST?' pri':''}" data-a="navgo" data-g="tracking" data-s="screentime">${esc(tr('screentime'))}</button>
+    </div>
   </div>`;
 }
 
