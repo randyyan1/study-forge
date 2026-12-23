@@ -241,11 +241,13 @@ Return ONLY a JSON array: [{"type":"Research Paper","title":"","author":"","sour
       { key: 'counterEvidence', label: 'counter-evidence', w: +priors.counterEvidence || 1.0 },
       { key: 'failureModes', label: 'failure modes', w: +priors.failureModes || 1.0 },
       { key: 'numericBounds', label: 'boundary thresholds', w: +priors.numericBounds || 1.0 },
-      { key: 'prerequisites', label: 'switching friction & prerequisites', w: +priors.prerequisites || 1.0 }
+      { key: 'prerequisites', label: 'switching friction & prerequisites', w: +priors.prerequisites || 1.0 },
+      { key: 'journalBridge', label: 'journal and lived-context links', w: +priors.journalBridge || 1.05 },
+      { key: 'crossSection', label: 'cross-section connections', w: +priors.crossSection || 1.0 }
     ].sort((a, b) => b.w - a.w).map(x => x.label);
 
     const tagHint = failureTagsUsed.length ? ` (${failureTagsUsed.join(', ')})` : '';
-    const expandedQuery = `${clean} — check: ${angles.slice(0, 3).join('; ')}${tagHint}`.trim();
+    const expandedQuery = `${clean} — check: ${angles.slice(0, 6).join('; ')}${tagHint}`.trim();
     return { query: clean, expandedQuery, intentTag, tradeoffAngles: angles, failureTagsUsed };
   }
 
@@ -353,6 +355,9 @@ Return ONLY a JSON array: [{"type":"Research Paper","title":"","author":"","sour
         ts: c.due || 0
       });
     });
+    ((st.mind && st.mind.journal) || []).slice(-40).forEach(j => {
+      pushHit({ id: j.id, title: 'Journal ' + (j.d || ''), snippet: j.txt || '', sourceType: 'Journal', polarity: 'pro', ts: j.ts || Date.now(), priorityBoost: 0.08 });
+    });
     // 2. Local notes & documents
     (st.lib || []).slice(-100).forEach(d => {
       const hl = Array.isArray(d.hl) ? d.hl.map(h => h.txt).join(' · ') : '';
@@ -428,7 +433,7 @@ Return ONLY a JSON array: [{"type":"Research Paper","title":"","author":"","sour
     }
 
     rawCandidates.sort((a, b) => b.score - a.score);
-    const hits = rawCandidates.slice(0, 12);
+    const hits = rawCandidates.slice(0, 24);
     const { conflictsCount, conflictPairs } = detectContradictions(hits);
 
     const pros = hits.filter(h => h.polarity === 'pro' && !h.conflictFlag).slice(0, 4);
