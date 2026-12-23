@@ -28,10 +28,10 @@
   window.renderBriefing=v=>{
     const b=data(),q=encodeURIComponent(b.query),l=encodeURIComponent(b.place);
     if(sub!=='jobs'){
-      v.innerHTML=window.briefingHomeHTML();
+      v.innerHTML=(typeof hubTabsHTML==='function'?hubTabsHTML():'')+window.briefingHomeHTML();
       return;
     }
-    v.innerHTML=`<h2>Job opportunities</h2>
+    v.innerHTML=(typeof hubTabsHTML==='function'?hubTabsHTML():'')+`<h2>Job opportunities</h2>
       <div class="card"><label class="m">Job<input id="bq" value="${esc(b.query)}"></label><label class="m">Where<input id="bp" value="${esc(b.place)}"></label>
       <button class="b sm" data-a="briefsearch">Save search</button> <button class="b sm pri" data-a="briefdeep"${typeof hasAI==='function'&&!hasAI()?' disabled':''}>Deep search opportunities</button>
       <label class="m"><input type="checkbox" id="buseResume"> Include resume in Gemini search</label>

@@ -19,8 +19,8 @@ function hubTabsHTML() {
   const dateLabel = new Date().toLocaleDateString((S.uiLang === 'fr' ? 'fr-CA' : 'en-US'), {
     weekday: 'long', month: 'short', day: 'numeric'
   });
+  if(sec==='brief')return `<div class="hub-tabs-bar"><span class="hub-tab-strip"><button class="b sm pri" data-a="navgo" data-g="brief" data-s="jobs">Job Briefing</button></span><h2 class="hub-date-title">${esc(dateLabel)}</h2></div>`;
   return `<div class="hub-tabs-bar">
-    <h2 class="hub-date-title">${esc(dateLabel)}</h2>
     <div class="hub-tab-strip">
       <button class="b sm${isToday?' pri':''}" data-a="navgo" data-g="plan" data-s="cal">${esc(tr('today'))}</button>
       <button class="b sm${isAgenda?' pri':''}" data-a="navgo" data-g="plan" data-s="agenda">${esc(tr('calendar'))}</button>
@@ -28,6 +28,8 @@ function hubTabsHTML() {
       <button class="b sm${isGPA?' pri':''}" data-a="navgo" data-g="plan" data-s="grades">GPA</button>
       <button class="b sm${isST?' pri':''}" data-a="navgo" data-g="tracking" data-s="screentime">${esc(tr('screentime'))}</button>
     </div>
+    <h2 class="hub-date-title">${esc(dateLabel)}</h2>
+    <button class="b sm${sec==='brief'?' pri':''}" data-a="navgo" data-g="brief" data-s="jobs">Job Briefing</button>
   </div>`;
 }
 
