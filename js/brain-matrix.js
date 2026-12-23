@@ -1262,10 +1262,12 @@ Return ONLY valid JSON:
     return `${topic}: “${cleanFront}” links directly to ${cleanBack || 'the core mechanism'}. Connect cause -> effect and verify how it differs from look-alike concepts.`;
   }
   function buildOfflineCardMnemonic(card) {
-    const words = String(card.back || card.front || '').replace(/[^a-zA-ZÀ-ÿ0-9\s]/g, ' ').trim().split(/\s+/).filter(w => w.length >= 3).slice(0, 5);
-    if (!words.length) return 'Chunk into 2 keywords and picture them interacting in motion.';
-    const acrostic = words.map(w => w[0].toUpperCase()).join('-');
-    return `Hook [${acrostic}]: Anchor “${words.slice(0, 3).join(' → ')}” as a sequential visual chain.`;
+    const front = String(card.front || '').replace(/\{\{c\d+::([^:}]+)(?:::[^}]+)?\}\}/gi, '$1').replace(/\s+/g, ' ').trim();
+    const back = String(card.back || '').replace(/\s+/g, ' ').trim();
+    if (!front && !back) return 'Picture the key idea as one vivid action, then say the action aloud once.';
+    if (!front) return `Picture “${back}” as a short scene. Make its main action oversized and unusual, then replay that image to retrieve the answer.`;
+    if (!back) return `Turn “${front}” into a vivid scene and attach the answer you recall to one clear action in that scene.`;
+    return `Memory scene: picture “${front}” causing “${back}”. Make cause and result visibly interact in one exaggerated image; replay the scene to retrieve the answer.`;
   }
   function buildOfflineCardWhyQ(card) {
     const f = String(card.front || '').replace(/\{\{c\d+::([^:}]+)(?:::[^}]+)?\}\}/gi, '$1').replace(/\s+/g, ' ').trim().slice(0, 90);
@@ -1279,12 +1281,12 @@ Return ONLY valid JSON:
     try {
       while (_preloadQueue.length) {
         const deckName = _preloadQueue.shift();
-        const targets = (S.cards || []).filter(c => (!deckName || deckName === 'All' || c.deck === deckName) && (!c.aiExplain || !c.aiMnemonic || !c.aiWhyQ));
+        const targets = (S.cards || []).filter(c => (!deckName || deckName === 'All' || c.deck === deckName) && (!c.aiExplain || !c.aiMnemonic || /^Hook \[/.test(String(c.aiMnemonic || '')) || !c.aiWhyQ));
         if (!targets.length) continue;
         // Always fill deterministic instant fallback first so buttons are never dead offline
         targets.forEach(c => {
           if (!c.aiExplain) c.aiExplain = buildOfflineCardExplain(c);
-          if (!c.aiMnemonic) c.aiMnemonic = buildOfflineCardMnemonic(c);
+          if (!c.aiMnemonic || /^Hook \[/.test(String(c.aiMnemonic))) c.aiMnemonic = buildOfflineCardMnemonic(c);
           if (!c.aiWhyQ) c.aiWhyQ = buildOfflineCardWhyQ(c);
         });
         save();
@@ -1293,7 +1295,7 @@ Return ONLY valid JSON:
           if (!batch.length) continue;
           try {
             const payload = batch.map(c => ({ id: c.id, front: String(c.front || '').slice(0, 180), back: String(c.back || '').slice(0, 180), deck: c.deck }));
-            const r = await askGemini(`Pre-analyze these flashcards in concise clinical/academic style. Return ONLY JSON array [{"id":"","explain":"<45 words","mnemonic":"<25 words","whyq":"one short question (<20 words) that makes the learner explain WHY this card is true, specific to its content"}]:\n${JSON.stringify(payload)}`, { json: true, maxOut: 900 });
+            const r = await askGemini(`Pre-analyze these flashcards in concise clinical/academic style. A mnemonic must be a vivid, specific, memorable image or short story tied to the card's actual meaning; never use random initials, acronyms, or acrostics. Return ONLY JSON array [{"id":"","explain":"<45 words","mnemonic":"<25 words","whyq":"one short question (<20 words) that makes the learner explain WHY this card is true, specific to its content"}]:\n${JSON.stringify(payload)}`, { json: true, maxOut: 900 });
             if (r && Array.isArray(r.data)) {
               r.data.forEach(item => {
                 const c = batch.find(x => x.id === item.id);

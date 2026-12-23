@@ -1429,7 +1429,8 @@ async function runCardAI(kind){
     render();return;
   }
   if(kind==='mn'){
-    cardFb=curCard.aiMnemonic||(window.SFBrain&&SFBrain.buildOfflineCardMnemonic?SFBrain.buildOfflineCardMnemonic(curCard):'Anchor the key term with a vivid clinical image.');
+    if(/^Hook \[/.test(String(curCard.aiMnemonic||'')))curCard.aiMnemonic='';
+    cardFb=curCard.aiMnemonic||(window.SFBrain&&SFBrain.buildOfflineCardMnemonic?SFBrain.buildOfflineCardMnemonic(curCard):'Picture the key idea as one vivid action, then say the action aloud once.');
     if(!curCard.aiMnemonic){curCard.aiMnemonic=cardFb;save()}
     render();return;
   }

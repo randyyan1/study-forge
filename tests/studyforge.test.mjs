@@ -402,6 +402,20 @@ test('SFNoteEngine produces natural flashcard questions without robotic prefixes
   assert.ok(res.cards.every(c => !/^If NOT \(|^Connection:|^\[Visual\]/.test(c.front)), 'Prompts should read naturally without robotic prefixes');
 });
 
+test('offline flashcard mnemonics build a meaning-linked visual cue, not random initials', () => {
+  const src = fs.readFileSync(path.join(root, 'js/brain-matrix.js'), 'utf8');
+  const start = src.indexOf('function buildOfflineCardMnemonic(');
+  const end = src.indexOf('function buildOfflineCardWhyQ(', start);
+  assert.ok(start >= 0 && end > start);
+  const fn = vm.runInNewContext(`(${src.slice(start, end).trim()})`, {});
+  const cue = fn({ front: 'What does aldosterone do?', back: 'Increases sodium reabsorption and potassium excretion.' });
+  assert.match(cue, /aldosterone/i);
+  assert.match(cue, /sodium reabsorption/i);
+  assert.match(cue, /causing|cause/i);
+  assert.doesNotMatch(cue, /Hook \[/);
+  assert.ok(src.includes('never use random initials, acronyms, or acrostics'));
+});
+
 test('program transcript parser preserves transcript GPA and excludes ungraded or pass courses', () => {
   const ctx = makeBrowserCtx();
   vm.runInContext(fs.readFileSync(path.join(root, 'js/24-program-reference.js'), 'utf8'), ctx);
