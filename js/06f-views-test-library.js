@@ -9,9 +9,8 @@ function renderTestView(v){
   qmSelectedDeckKeys=qmSelectedDeckKeys.filter(k=>allMods.some(d=>d.key===k));
   const selMods=allMods.filter(d=>qmSelectedDeckKeys.includes(d.key));
   const selItemCount=selMods.reduce((n,d)=>n+(d.items||[]).length,0);
-  const hasFilter=(fProg!=='All'||fYear!=='All'||fCourse!=='All');
-  const filteredMods=hasFilter?allMods.filter(d=>(fProg==='All'||d.program===fProg)&&(fYear==='All'||d.year===fYear)&&(fCourse==='All'||d.course===fCourse)):[];
-  const visibleMods=[...selMods,...filteredMods.filter(d=>!qmSelectedDeckKeys.includes(d.key))];
+  const filteredMods=allMods.filter(d=>(fProg==='All'||d.program===fProg)&&(fYear==='All'||d.year===fYear)&&(fCourse==='All'||d.course===fCourse)&&(fUnit==='All'||d.unit===fUnit));
+  const visibleMods=filteredMods;
 
   if(!qmActive){
     v.innerHTML=`<div class="study-flat-lobby">
@@ -24,25 +23,8 @@ function renderTestView(v){
           <button class="b pri" style="margin:0" data-a="qmstart"${!selItemCount?' disabled':''}>Start ${esc(tr('qm'))}</button>
         </div>
       </div>
-      <div class="study-flat-bar" aria-label="Select test hierarchy">
-        <select data-qmfilt="prog" aria-label="Program">
-          <option value="All"${fProg==='All'?' selected':''}>Program: All</option>
-          ${progs.map(x=>`<option value="${esc(x)}"${x===fProg?' selected':''}>${esc(x)}</option>`).join('')}
-        </select>
-        <select data-qmfilt="year" aria-label="Year">
-          <option value="All"${fYear==='All'?' selected':''}>Year: All</option>
-          ${years.map(x=>`<option value="${esc(x)}"${x===fYear?' selected':''}>${esc(x)}</option>`).join('')}
-        </select>
-        <select data-qmfilt="course" aria-label="Class">
-          <option value="All"${fCourse==='All'?' selected':''}>Class: All</option>
-          ${crs.map(x=>`<option value="${esc(x)}"${x===fCourse?' selected':''}>${esc(x)}</option>`).join('')}
-        </select>
-        <select data-qmfilt="unit" aria-label="Unit or Module">
-          <option value="All" selected>Unit / Module: Select…</option>
-          ${units.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('')}
-        </select>
-        <button class="b sm" style="margin:0" data-a="openqminterleave">${esc(tr('interleave'))}</button>
-      </div>
+      ${hierarchyBarHTML('qm',allMods)}
+      <div class="sf-actions-tight" style="margin:-4px 0 10px"><button class="b sm" style="margin:0" data-a="openqminterleave">${esc(tr('interleave'))}</button></div>
       ${visibleMods.length?`<div class="sq-preview-grid">${visibleMods.map(dkObj=>{
         const isSel=qmSelectedDeckKeys.includes(dkObj.key);
         const cnt=(dkObj.items||[]).length;

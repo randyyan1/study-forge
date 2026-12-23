@@ -1968,14 +1968,7 @@ document.addEventListener('change',async e=>{
     if(qf=='prog'){fProg=e.target.value;fYear='All';fCourse='All';fUnit='All'}
     else if(qf=='year'){fYear=e.target.value;fCourse='All';fUnit='All'}
     else if(qf=='course'){fCourse=e.target.value;fUnit='All'}
-    else{
-      const chosen=e.target.value;
-      if(chosen&&chosen!=='All'){
-        const matches=allTestModules().filter(d=>(fProg==='All'||d.program===fProg)&&(fYear==='All'||d.year===fYear)&&(fCourse==='All'||d.course===fCourse)&&d.unit===chosen);
-        matches.forEach(d=>{if(!qmSelectedDeckKeys.includes(d.key))qmSelectedDeckKeys.push(d.key)});
-      }
-      fUnit='All';
-    }
+    else fUnit=e.target.value||'All';
     qz=null;mt=null;render();
   }
   else if(e.target.dataset.libfilt){
