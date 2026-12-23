@@ -208,6 +208,7 @@ function renderJournal(v){
         <div class="pillbar"><h2>Entry</h2>
           <button class="b sm" data-a="jspark" style="margin:0">${jSparkOpen?'Hide Spark':'Spark'}</button>
         </div>
+        <div class="m journal-lead">Write the day in your own words. The local network grows extra journal nodes from depth, cadence, and later recall.${window.SFNeuralNet&&SFNeuralNet.getSummary?` Journal nodes now: ${(SFNeuralNet.getSummary().grownNodes||0)}.`:''}</div>
         ${jSparkOpen?`<div class="sf-meta"><i>${esc(jSpark||'What single moment today deserves to be remembered a year from now?')}</i></div>`:''}
         <textarea id="jt" style="min-height:132px" placeholder="Write freely…">${esc(jDraft)}</textarea>
         <label class="row" style="border:0;padding:4px 0"><input type="checkbox" id="jEchoChk"${jEchoOn?' checked':''}><span><b>Remember when…</b></span></label>
@@ -375,7 +376,7 @@ function renderMind(v){
     return;
   }
   // Focus & Memory
-  v.innerHTML=`<div class="grid-2">
+  v.innerHTML=`<div class="m mind-lead">Short focus, memory, and attention drills. Layout stays stacked on a phone and side by side on iPad.</div><div class="grid-2">
     <div class="c"><h2>Focus Timer</h2><div class="m">${S.mind.focus[today()]||0} min today</div>
       ${ft?'<div class="q sf-big-val" id="ftc"></div><button class="b" data-a="fx">Cancel</button>':`<div class="sf-actions"><button class="b pri" data-a="fs" data-m="${(S.brain&&S.brain.policy&&S.brain.policy.defaultFocusMin)||25}">${(S.brain&&S.brain.policy&&S.brain.policy.defaultFocusMin)||25} min</button><button class="b" data-a="fs" data-m="50">50 min</button><button class="b" data-a="fs" data-m="10">10 min</button></div>`}
     </div>
