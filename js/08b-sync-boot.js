@@ -46,8 +46,10 @@ async function passage(forceLive){
     </div>
   </div>`;
   document.body.appendChild(o);
-  $('pGo').onclick=()=>o.remove();
-  $('pLit').onclick=()=>{o.remove();setRoute('journal','daily')};
+  const close=()=>o.remove();
+  o.addEventListener('click',e=>{if(e.target===o)close()});
+  $('pGo').onclick=close;
+  $('pLit').onclick=()=>{close();setRoute('journal','daily')};
   if(!H.pass[d]&&hasAI()){
     await SFBrain.ensureSectionIAuto();
     if(H.pass[d]&&$('pTx'))$('pTx').textContent=H.pass[d];

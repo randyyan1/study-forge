@@ -1621,6 +1621,13 @@ async function runSpeakCheck(mode){
 }
 
 document.addEventListener('click',async e=>{
+  if(e.target.classList&&e.target.classList.contains('overlay')){
+    if(e.target.closest('#modalRoot')){
+      pendingGoal=null;pendingReflect=null;previewDeckKey='';interleaveModalOpen=false;
+      renderModal();
+    }else if(e.target.parentElement===document.body)e.target.remove();
+    return;
+  }
   const t=e.target.closest('[data-a]');if(!t||t.disabled)return;
   const a=t.dataset.a,an=$('ans');if(an)cardAns=an.value;
   if(t.dataset.closepv)previewDeckKey='';
