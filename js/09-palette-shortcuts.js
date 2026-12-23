@@ -11,9 +11,9 @@
     items.push(
       {group:'Quick Capture',label:'+ Quick Capture: Flashcard',hint:'⌘⇧F',run:()=>openQC('card')},
       {group:'Quick Capture',label:'+ Quick Capture: Journal Note',hint:'⌘⇧F',run:()=>openQC('journal')},
-      {group:'Settings',label:'Settings → Import: Add Card',hint:'Add Card',run:()=>{settingsTab='import';setRoute('settings','');setTimeout(()=>{const el=$('f');if(el)el.focus()},20)}},
+      {group:'Study',label:'Study → Import: Add Card',hint:'Add Card',run:()=>{impOtherOpen=true;impCardMode='quick';setRoute('study','import');setTimeout(()=>{const el=$('f');if(el)el.focus()},20)}},
       {group:'Study',label:'Study → Library',hint:'Browse',run:()=>setRoute('study','library')},
-      {group:'Settings',label:'Settings → Import',hint:'Import',run:()=>{settingsTab='import';setRoute('settings','')}},
+      {group:'Study',label:'Study → Import',hint:'Import',run:()=>setRoute('study','import')},
       {group:'Study',label:'Study → Notes Reader',hint:'Notes',run:()=>setRoute('study','notes')},
       {group:'Journal',label:'Journal → Tracking',hint:'Goals/Cal',run:()=>setRoute('journal','tracking')},
       {group:'Finance',label:'Finance → Research & Recommendations',hint:'Finance',run:()=>setRoute('finance','research')},
@@ -53,7 +53,6 @@
     // Settings sub-tabs
     [
       ['app','General & App'],
-      ['import','Import'],
       ['classes','Classes'],
       ['ai','AI & Voice (Ollama / Gemini)'],
       ['sync','Sync & Backup'],

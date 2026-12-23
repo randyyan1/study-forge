@@ -76,7 +76,6 @@ function renderSettings(v){
   const dk=window.SFDesktopStatus||null;
   const tabs=[
     ['app','General & App'],
-    ['import','Import'],
     ['classes','Classes'],
     ['ai','AI & Voice'],
     ['sync','Sync & Backup'],

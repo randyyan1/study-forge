@@ -3,7 +3,7 @@ const NAV=[
   {id:'plan',labelKey:'hub',subs:[['cal','today'],['grades','grades']]},
   {id:'study',labelKey:'study',noteKey:'study',subs:[
     ['review','review'],['notes','notes'],
-    ['problems','problems'],['qm','qm'],['anat','anat'],['labs','labs'],['library','library']
+    ['problems','problems'],['qm','qm'],['anat','anat'],['labs','labs'],['library','library'],['import','importSub']
   ]},
   {id:'read',labelKey:'read',subs:[['reader','reader'],['books','books']]},
   {id:'journal',labelKey:'journal',subs:[
@@ -57,9 +57,9 @@ function setRoute(g,s,isBack){
   if(g=='tracking'&&s=='finance'){g='finance';s='budget'}
   else if(g=='tracking'){journalTrackTab=s||'goals';g='journal';s='tracking'}
   if(g=='plan'&&s=='matrix'){s='cal'}
-  if(g=='study'&&s=='add'){settingsTab='import';g='settings';s=''}
+  if(g=='study'&&s=='add'){s='import'}
+  if(g=='settings'&&settingsTab==='import'){settingsTab='app';g='study';s='import'}
   if(g=='study'&&s=='lib'){s='library'}
-  if(g=='study'&&s=='import'){settingsTab='import';g='settings';s=''}
   if(!isBack&&(prevSnap.sec!==g||prevSnap.sub!==(s||'')||(g==='settings'&&prevSnap.settingsTab!==settingsTab))){
     pushRouteHist(prevSnap);
   }

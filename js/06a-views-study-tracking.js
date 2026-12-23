@@ -8,51 +8,18 @@ function importPanelHTML(){
   const defYear=prefillYear||(fYear!=='All'?fYear:'Year 1');
   const defCrs=prefillCourse||(fCourse!=='All'?fCourse:'');
   const defUnit=prefillUnit||(fUnit!=='All'?fUnit:'');
-  const mode=impCardMode||'quick';
+  const mode=impCardMode==='io'?'io':'quick';
   const folderLabel=`${defProg||'General'} › ${defYear||'Year 1'} › ${defCrs||'General'} › ${defUnit||'Unit 1'}`;
   const recentDocs=(S.lib||[]).slice(-3).reverse();
-
-  let cardBody='';
-  if(mode==='quick'){
-    cardBody=`<div style="margin-top:8px">
-      <div class="pillbar" style="margin-bottom:4px">
-        <span class="m"><b>Front</b></span>
-        <button class="b sm" type="button" style="margin:0;min-height:28px;padding:2px 9px;font-size:12px" data-a="clozewrap">[...] Cloze</button>
-      </div>
-      <textarea id="f" style="min-height:76px" placeholder="Question or prompt"></textarea>
-      <label class="m"><b>Back</b>
-        <textarea id="b" style="min-height:72px" placeholder="Answer"></textarea>
-      </label>
+  const manual=mode==='io'
+    ?(window.SFOcclusion?SFOcclusion.editorHTML({bare:true}):'')
+    :`<textarea id="f" style="min-height:76px" placeholder="Question or prompt"></textarea>
+      <textarea id="b" style="min-height:72px" placeholder="Answer"></textarea>
       <div class="sf-actions-tight" style="margin-top:6px">
+        <button class="b sm" type="button" style="margin:0" data-a="clozewrap">[...] Cloze</button>
         <select id="fAlign" class="compact-sel" aria-label="Alignment"><option value="center">Center</option><option value="left">Left</option></select>
         <button class="b pri" data-a="add">Add Card</button>
-      </div>
-    </div>`;
-  }else if(mode==='note'){
-    cardBody=`<div style="margin-top:8px">
-      <select id="ntcNoteSel" style="margin-bottom:8px">
-        <option value="">Choose a note</option>
-        ${(S.lib||[]).map(d=>`<option value="lib:${esc(d.id)}"${ntcNoteId==='lib:'+d.id?' selected':''}>${esc(d.title)} (${esc(d.ext||'TXT')})</option>`).join('')}
-        ${(S.docs||[]).filter(d=>d.body).map(d=>`<option value="doc:${esc(d.id)}"${ntcNoteId==='doc:'+d.id?' selected':''}>${esc(d.title)}</option>`).join('')}
-      </select>
-      <textarea id="ntcText" style="min-height:92px" placeholder="Or paste note text">${esc(ntcTextDraft)}</textarea>
-      <div class="sf-actions" style="margin-top:6px">
-        <button class="b pri" style="margin:0" data-a="ntcgen"${genBusy?' disabled':''}>${genBusy?'Generating…':'Generate Cards'}</button>
-      </div>
-    </div>`;
-  }else if(mode==='bulk'){
-    cardBody=`<div style="margin-top:8px">
-      <div class="sf-actions" style="margin-bottom:8px">
-        <label class="b sm" style="cursor:pointer">Choose File<input type="file" id="impFile" accept=".csv,.tsv,.txt" style="display:none"></label>
-      </div>
-      <textarea id="impTxt" style="min-height:108px" placeholder="Front, Back (one per line)"></textarea>
-      <div class="sf-actions" style="margin-top:6px">
-        <button class="b pri" data-a="impcsv">Import Cards</button>
-      </div>
-    </div>`;
-  }else if(mode==='io'){
-    cardBody=`<div style="margin-top:8px">${window.SFOcclusion?SFOcclusion.editorHTML({bare:true}):''}</div>`;
-  }
+      </div>`;
 
   return `<div class="sf-narrow">
     <div class="c sq-card">
@@ -68,72 +35,57 @@ function importPanelHTML(){
       </div>`:''}
     </div>
     <div class="c sq-card">
-      <h2>Import Docs</h2>
+      <h2>Import</h2>
+      <div class="m" style="margin-bottom:8px">PDF, PowerPoint, Word, text and pictures become notes. CSV, TSV and Anki text exports become cards.</div>
       <input id="impNoteTitle" placeholder="Title (optional)" style="margin-bottom:8px">
-      <div class="sf-actions">
-        <label class="b pri sm" style="cursor:pointer">+ Upload File<input type="file" id="noteReaderFile" accept=".pdf,.pptx,.docx,.txt,.md,image/*" style="display:none"></label>
-        <label class="b sm" style="cursor:pointer">+ Scan Picture<input type="file" id="notePicFile" accept="image/*" multiple style="display:none"></label>
+      <textarea id="impTxt" style="min-height:92px" placeholder="Paste text here, or choose files"></textarea>
+      <div class="sf-actions" style="margin-top:6px">
+        <label class="b pri" style="margin:0;cursor:pointer">Choose files<input type="file" id="impFile" multiple accept=".pdf,.pptx,.docx,.txt,.md,.csv,.tsv,image/*" style="display:none"></label>
+        <button class="b" style="margin:0" data-a="impcsv">Import pasted text</button>
       </div>
-      ${rMsg?`<div class="m" style="margin-top:8px">${esc(rMsg)}</div>`:''}
+      ${rMsg?`<div class="m" role="status" style="margin-top:8px">${esc(rMsg)}</div>`:''}
       ${recentDocs.length?`<div style="margin-top:10px">${recentDocs.map(d=>`<div class="row" style="padding:5px 0">
         <div class="row-body"><b>${esc(d.title)}</b> <span class="m">· ${esc(d.ext||(d.isPdf?'PDF':'TXT'))} · ${d.n}p</span></div>
         <button class="b sm" style="margin:0" data-a="libopenote" data-id="${esc(d.id)}">Open</button>
       </div>`).join('')}</div>`:''}
     </div>
     <div class="c sq-card">
-      <div class="pillbar" style="margin-bottom:6px">
-        <h2>Import Cards</h2>
-        <div class="sf-actions-tight" role="tablist" aria-label="Card import mode">
-          <button class="b sm${mode==='quick'?' pri':''}" style="margin:0" role="tab" aria-selected="${mode==='quick'}" data-a="impcardmode" data-v="quick">Quick Card</button>
-          <button class="b sm${mode==='note'?' pri':''}" style="margin:0" role="tab" aria-selected="${mode==='note'}" data-a="impcardmode" data-v="note">From Note</button>
-          <button class="b sm${mode==='bulk'?' pri':''}" style="margin:0" role="tab" aria-selected="${mode==='bulk'}" data-a="impcardmode" data-v="bulk">Bulk File</button>
-          <button class="b sm${mode==='io'?' pri':''}" style="margin:0" role="tab" aria-selected="${mode==='io'}" data-a="impcardmode" data-v="io">Image Cloze</button>
-        </div>
+      <h2>Generate cards</h2>
+      <select id="ntcNoteSel" style="margin-bottom:8px">
+        <option value="">Choose a note</option>
+        ${(S.lib||[]).map(d=>`<option value="lib:${esc(d.id)}"${ntcNoteId==='lib:'+d.id?' selected':''}>${esc(d.title)} (${esc(d.ext||'TXT')})</option>`).join('')}
+        ${(S.docs||[]).filter(d=>d.body).map(d=>`<option value="doc:${esc(d.id)}"${ntcNoteId==='doc:'+d.id?' selected':''}>${esc(d.title)}</option>`).join('')}
+      </select>
+      <label class="m"><b>Your card guidelines</b>
+        <textarea id="cardRules" maxlength="1200" style="min-height:96px" placeholder="Example: One fact per card. Ask in French. Focus on nursing priorities and why. No yes/no questions.">${esc(S.cardRules||'')}</textarea>
+      </label>
+      ${hasAI()?'':'<div class="m">No AI is connected, so guidelines are ignored and only “term: definition” and question/answer lines become cards. Connect one in Settings → AI &amp; Voice.</div>'}
+      <div class="sf-actions" style="margin-top:6px">
+        <button class="b pri" style="margin:0" data-a="ntcgen"${genBusy?' disabled':''}>${genBusy?'Generating…':'Generate cards'}</button>
       </div>
-      ${cardBody}
-      ${addMsg?`<div class="m" style="margin-top:8px">${esc(addMsg)}</div>`:''}
+      ${addMsg?`<div class="m" role="status" style="margin-top:8px">${esc(addMsg)}</div>`:''}
     </div>
     <div class="c sq-card">
       <div class="pillbar">
-        <h2 style="margin:0">Other Imports</h2>
+        <h2 style="margin:0">Add by hand</h2>
         <button class="b sm" style="margin:0" data-a="togimpother">${impOtherOpen?'Hide ▴':'Show ▾'}</button>
       </div>
       ${impOtherOpen?`<div style="margin-top:10px">
-        <div class="row">
-          <div class="row-body"><b>Reader Book</b> <span class="m">· .pdf / .txt / .md</span></div>
-          <label class="b sm" style="margin:0;cursor:pointer">Upload Book<input type="file" id="rf" accept=".pdf,.txt,.md" style="display:none"></label>
+        <div class="sf-actions-tight" style="margin-bottom:8px">
+          <button class="b sm${mode==='quick'?' pri':''}" style="margin:0" data-a="impcardmode" data-v="quick">Card</button>
+          <button class="b sm${mode==='io'?' pri':''}" style="margin:0" data-a="impcardmode" data-v="io">Image cloze</button>
         </div>
-        <div class="row" style="flex-wrap:wrap;gap:6px">
+        ${manual}
+        <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:10px">
           <div class="row-body"><b>3D Model</b> <span class="m">· .glb / .gltf</span></div>
           <input id="v3Name" placeholder="Model name" style="max-width:170px;margin:0">
           <label class="b sm" style="margin:0;cursor:pointer">Upload Model<input type="file" id="v3File" accept=".glb,.gltf" style="display:none"></label>
         </div>
-        <div id="v3Msg" class="m"></div>
-        ${(S.models3d||[]).length?`<div style="margin:4px 0 8px">${S.models3d.map(m=>`<div class="row" style="padding:4px 0"><div class="row-body"><b>${esc(m.name)}</b></div><div class="sf-actions-tight"><button class="b sm pri" data-a="v3open" data-v="custom:${esc(m.id)}">Open</button><button class="b sm" data-a="v3del" data-id="${esc(m.id)}">✕</button></div></div>`).join('')}</div>`:''}
-        <div class="row">
-          <div class="row-body"><b>Finance CSV</b></div>
-          <label class="b sm" style="margin:0;cursor:pointer">Import CSV<input type="file" id="finCsv" accept=".csv,.txt" style="display:none"></label>
-        </div>
-        <div class="row">
-          <div class="row-body"><b>Lab Patient Chart</b></div>
-          <label class="b sm" style="margin:0;cursor:pointer">Upload Chart<input type="file" id="labChartIn" accept=".json,.txt,.md,.pdf,image/*" style="display:none"></label>
-        </div>
-        <div class="row" style="border-bottom:0">
-          <div class="row-body"><b>Journal Paper</b></div>
-          <label class="b sm" style="margin:0;cursor:pointer">Upload Page<input type="file" id="jPaperIn" accept="image/*" capture="environment" style="display:none"></label>
-        </div>
-        ${jPaperBusy?'<div class="notice info">Reading handwriting…</div>':''}
-        ${jPaperRes?`<div class="notice ok sf-pre sf-note-body">${esc(jPaperRes)}</div>`:''}
       </div>`:''}
     </div>
-    <datalist id="impProgList">${progOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
-    <datalist id="impYearList">${yearOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
-    <datalist id="impCrsList">${crsOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
-    <datalist id="impUnitList">${unitOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
   </div>`;
 }
 
-// ==================== RENDER: STUDY ====================
 function renderStudy(v){
   if(sub=='anat'){
     if(typeof renderModelsView==='function'){renderModelsView(v);return}
@@ -272,8 +224,7 @@ function renderStudy(v){
     if(window.SFProblems){SFProblems.render(v);return}
   }
   if(sub=='import'){
-    settingsTab='import';
-    setRoute('settings','');
+    v.innerHTML=importPanelHTML();
     return;
   }
   if(sub=='library'||sub=='lib'){

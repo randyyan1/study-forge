@@ -136,6 +136,7 @@ function normState(){
   S.finance.history=Array.isArray(S.finance.history)?S.finance.history:[];
   S.finance.cats=S.finance.cats&&typeof S.finance.cats==='object'?S.finance.cats:{};
   S.brain=Object.assign({policy:{},brief:null,proposals:[],appliedEvo:[],cardGenMatrix:null,neuralNet:null,behavior:null,decisionLedger:[],searchPriors:{},diagErrors:[]},S.brain||{});
+  S.cardRules=typeof S.cardRules==='string'?S.cardRules:'';
   S.brain.cardGenMatrix=S.brain.cardGenMatrix&&typeof S.brain.cardGenMatrix==='object'?S.brain.cardGenMatrix:null;
   S.brain.neuralNet=S.brain.neuralNet&&typeof S.brain.neuralNet==='object'?S.brain.neuralNet:null;
   S.brain.behavior=S.brain.behavior&&typeof S.brain.behavior==='object'?S.brain.behavior:null;

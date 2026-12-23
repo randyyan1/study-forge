@@ -1,4 +1,75 @@
 // ==================== GLOBAL EVENT DELEGATION (ACTION MAP) ====================
+// ==================== THE ONE IMPORT PATH ====================
+function parseCardRows(text,ext){
+  const lines=String(text||'').replace(/^\uFEFF/,'').split(/\r?\n/);
+  const data=lines.filter(l=>l.trim()&&!/^#(separator|html|tags|columns|deck|notetype|guid)/i.test(l));
+  const tabbed=data.length>0&&data.filter(l=>l.includes('\t')).length/data.length>=0.8;
+  if(ext!=='csv'&&ext!=='tsv'&&!tabbed)return null;
+  const sep=tabbed?'\t':',';
+  const rows=[];let row=[],cell='',q=false;
+  const src=data.join('\n');
+  for(let i=0;i<=src.length;i++){
+    const c=src[i];
+    if(q&&c!==undefined){
+      if(c==='"'&&src[i+1]==='"'){cell+='"';i++}else if(c==='"')q=false;else cell+=c;
+    }else if(c==='"'&&!cell)q=true;
+    else if(c===sep){row.push(cell);cell=''}
+    else if(c==='\n'||c===undefined){row.push(cell);rows.push(row);row=[];cell=''}
+    else cell+=c;
+  }
+  return rows.filter(r=>r.length>=2&&r[0].trim()&&r[1].trim()).map((r,i)=>({front:r[0].trim(),back:r[1].trim(),i}))
+    .filter(r=>!(r.i===0&&/^(front|question)$/i.test(r.front)));
+}
+let importBusy=false;
+async function runImport(files,pasted){
+  if(importBusy)return;
+  importBusy=true;
+  const field=id=>$(id)?val(id).trim():'';
+  const title=field('impNoteTitle');
+  const meta={title,program:field('impProg')||prefillProg||'',year:field('impYear')||prefillYear||'',course:field('impCrs')||prefillCourse||'',unit:field('impUnit')||prefillUnit||''};
+  const pr=meta.program||'General',yr=meta.year||'Year 1',cr=meta.course||'Imported',un=meta.unit||'Unit 1';
+  let cards=0;const notes=[],errors=[];
+  const addRows=rows=>rows.forEach(r=>{
+    addCard(r.front,r.back,cr);
+    Object.assign(S.cards[S.cards.length-1],{program:pr,year:yr,course:cr,unit:un});cards++;
+  });
+  rMsg='Importing…';render();
+  const images=files.filter(f=>window.SFPicNotes&&SFPicNotes.isImageFile(f));
+  if(images.length){
+    try{
+      const res=await SFPicNotes.importPicturesToNote(images,meta,{onStatus:m=>{rMsg=m;render(true)}});
+      if(res&&res.doc)notes.push(res.doc);
+    }catch(x){errors.push('Pictures: '+(x.message||x))}
+  }
+  const queue=files.filter(f=>!images.includes(f));
+  if(pasted)queue.push(new File([pasted],(title||'Pasted note')+'.txt',{type:'text/plain'}));
+  for(const file of queue){
+    try{
+      const ext=(file.name.match(/\.([a-z0-9]+)$/i)||[,''])[1].toLowerCase();
+      if(ext==='apkg'||ext==='colpkg')throw new Error('In Anki, export as “Notes in Plain Text (.txt)” and import that.');
+      const rows=['csv','tsv','txt'].includes(ext)?parseCardRows(await file.text(),ext):null;
+      if(rows){
+        if(!rows.length)throw new Error('No rows with both a front and a back.');
+        addRows(rows);
+      }else{
+        const doc=window.SFLink?await SFLink.importFileToReader(file,meta):null;
+        if(!doc)throw new Error('Could not read this file.');
+        if(title&&files.length<2){doc.title=title}
+        notes.push(doc);
+      }
+    }catch(x){errors.push(file.name+': '+(x.message||x))}
+  }
+  if(notes.length){noteActiveId=notes[notes.length-1].id;ntcNoteId='lib:'+noteActiveId}
+  save();
+  if(cards)emitCardChange({source:'import',count:cards,deck:cr});
+  const done=[];
+  if(notes.length)done.push(`${notes.length} note${notes.length===1?'':'s'}`);
+  if(cards)done.push(`${cards} card${cards===1?'':'s'}`);
+  rMsg=[done.length?'Imported '+done.join(' and ')+'.':'Nothing imported.',...errors].join(' ');
+  if(done.length&&!errors.length&&pasted&&$('impTxt'))$('impTxt').value='';
+  importBusy=false;render();
+}
+
 $('menuToggle').addEventListener('click',()=>{drawerOpen=!drawerOpen;renderDrawer()});
 $('drawerBg').addEventListener('click',()=>{drawerOpen=false;renderDrawer()});
 
@@ -15,7 +86,7 @@ async function generateReadingPractice({sourceTitle,course,unit,excerpt,mode,bus
           text:sample||sourceTitle,program:'General',year:'Year 1',course:cleanCourse,unit:cleanUnit,maxCards:12
         });
         save();if(window.SFBus)SFBus.emit('cards:changed',{source:sourceTitle,count:res.created.length});
-        toast(`Generated ${res.created.length} multi-angle card(s) in ${cleanCourse}`);
+        toast(`Generated ${res.created.length} card(s) in ${cleanCourse}`);
       }else if(hasAI()){
         const r=await askGemini(`Create 4 concise, high-yield active-recall flashcards from this reading source.\nSource: "${sourceTitle}" (${cleanUnit})\nExcerpt/Notes:\n${sample||sourceTitle}\nReturn ONLY JSON array: [{"front":"","back":""}]`,{json:true,bg:false,maxOut:700});
         const items=Array.isArray(r.data)?r.data.filter(x=>x&&x.front&&x.back):[];
@@ -161,8 +232,8 @@ const ACTIONS={
   togaddtags:()=>{addTagsOpen=!addTagsOpen;render()},
   togaddai:()=>{addAiOpen=!addAiOpen;render()},
   libtab:t=>{libTab=t.dataset.v||'cards';addMsg='';render()},
-  libaddopen:()=>{prefillProg=fProg!=='All'?fProg:'';prefillYear=fYear!=='All'?fYear:'Year 1';prefillCourse=fCourse!=='All'?fCourse:'';prefillUnit=fUnit!=='All'?fUnit:'';addMsg='';settingsTab='import';setRoute('settings','');setTimeout(()=>{const el=$('f');if(el)el.focus()},20)},
-  libimport:()=>{addMsg='';settingsTab='import';setRoute('settings','')},
+  libaddopen:()=>{prefillProg=fProg!=='All'?fProg:'';prefillYear=fYear!=='All'?fYear:'Year 1';prefillCourse=fCourse!=='All'?fCourse:'';prefillUnit=fUnit!=='All'?fUnit:'';addMsg='';impOtherOpen=true;impCardMode='quick';setRoute('study','import');setTimeout(()=>{const el=$('f');if(el)el.focus()},20)},
+  libimport:()=>{addMsg='';setRoute('study','import')},
   tognewunit:()=>{newUnitOpen=!newUnitOpen;render()},
   tognotecards:()=>{noteToCardsOpen=!noteToCardsOpen;render()},
   tognewcard:()=>{newCardOpen=!newCardOpen;if(newCardOpen)noteToCardsOpen=true;render()},
@@ -226,7 +297,7 @@ const ACTIONS={
     prefillYear=t.dataset.year||'Year 1';
     prefillCourse=t.dataset.crs||'General';
     prefillUnit=t.dataset.unit||'Unit 1';
-    addMsg='';settingsTab='import';setRoute('settings','');
+    addMsg='';impOtherOpen=true;impCardMode='quick';setRoute('study','import');
     setTimeout(()=>{const el=$('f');if(el)el.focus()},20);
   },
   libstudyunit:t=>{
@@ -257,24 +328,26 @@ const ACTIONS={
     });
   },
   ntcgen:async()=>{
-    let sample=val('ntcText').trim()||ntcTextDraft.trim();
+    if(genBusy)return;
+    if($('cardRules')){S.cardRules=val('cardRules').trim();save()}
+    let sample='';
     const selVal=val('ntcNoteSel')||ntcNoteId||'';
     if(!sample&&selVal){
       if(selVal.startsWith('lib:')){
         const d=(S.lib||[]).find(x=>x.id===selVal.slice(4));
-        if(d){const pgs=(await tget(d.id))||[];sample=pgs.join('\n\n').slice(0,4000)}
+        if(d){const pgs=(await ((window.SFStorage&&SFStorage.tgetPages)||tget)(d.id))||[];sample=pgs.join('\n\n')}
       }else if(selVal.startsWith('doc:')){
         const d=(S.docs||[]).find(x=>x.id===selVal.slice(4));
-        if(d&&d.body)sample=String(d.body).slice(0,4000);
+        if(d&&d.body)sample=String(d.body);
       }
     }
-    if(!sample){addMsg='Paste note text or pick an imported note first.';render();return}
+    if(!sample){addMsg='Choose a note first. Import one above if the list is empty.';render();return}
     const pr=(val('impProg')||val('progIn')||prefillProg||'General').trim()||'General';
     const yr=(val('impYear')||val('yearIn')||prefillYear||'Year 1').trim()||'Year 1';
     const cr=(val('impCrs')||val('crsIn')||prefillCourse||'General').trim()||'General';
     const un=(val('impUnit')||val('unitIn')||prefillUnit||'Unit 1').trim()||'Unit 1';
     prefillProg=pr;prefillYear=yr;prefillCourse=cr;prefillUnit=un;
-    genBusy=true;addMsg='Analyzing propositions…';render();
+    genBusy=true;addMsg='Writing cards…';render();
     try{
       let madeCount=0, detail='';
       if(window.SFNoteEngine&&SFNoteEngine.generateCardsFromNote){
@@ -282,14 +355,12 @@ const ACTIONS={
           text:sample,program:pr,year:yr,course:cr,unit:un,maxCards:24
         });
         madeCount=res.created.length;
-        const angles=Object.entries(res.angleCounts||{}).map(([k,n])=>`${k.replace('_',' ')}:${n}`).join(', ');
-        detail=` (${res.propositions} propositions${res.visuals?' · '+res.visuals+' visual':''}${angles?' · '+angles:''})`;
+        detail=(res.usedAI?'':' Copied from explicit pairs only (no AI connected).')+(res.truncated?' The note was long, so only the first part was used.':'')+(res.skippedDupes?` ${res.skippedDupes} duplicate(s) skipped.`:'');
       }
       save();emitCardChange({source:'note_to_cards',count:madeCount,deck:cr});
       if(window.SFBrain&&SFBrain.preloadDeckOptions)SFBrain.preloadDeckOptions(cr);
-      ntcTextDraft='';
-      addMsg=`Created ${madeCount} card${madeCount===1?'':'s'} in ${pr} › ${yr} › ${cr} › ${un}${detail}.`;
-      toast(`Created ${madeCount} multi-angle cards`);
+      addMsg=`Created ${madeCount} card${madeCount===1?'':'s'} in ${pr} › ${yr} › ${cr} › ${un}.${detail}`;
+      toast(`Created ${madeCount} cards`);
     }catch(x){
       addMsg='Generation failed: '+(x.message||x);
     }
@@ -930,7 +1001,11 @@ const ACTIONS={
     if($('f')){$('f').value='';$('f').focus()}
     if($('b'))$('b').value='';
   },
-  impcsv:()=>{const lines=val('impTxt').split(/\r?\n/).filter(Boolean);const pr=(val('impProg')||val('progIn')||prefillProg||'General').trim()||'General',yr=(val('impYear')||val('yearIn')||prefillYear||'Year 1').trim()||'Year 1',cr=(val('impCrs')||val('crsIn')||val('d')||prefillCourse||'Imported').trim()||'Imported',un=(val('impUnit')||val('unitIn')||prefillUnit||'Unit 1').trim()||'Unit 1',dk=(val('d')||cr||'Imported').trim()||'Imported';let n=0;lines.forEach(l=>{const p=l.includes('\t')?l.split('\t'):l.split(',');if(p.length>=2){addCard(p[0].trim(),p.slice(1).join(',').trim(),dk);const c=S.cards[S.cards.length-1];c.program=pr;c.year=yr;c.course=cr;c.unit=un;if(window.SFNoteEngine&&SFNoteEngine.observeUserCard)SFNoteEngine.observeUserCard(c,'csv');n++}});if(n){S.studyUnits=Array.isArray(S.studyUnits)?S.studyUnits:[];if(!S.studyUnits.some(u=>u.program===pr&&u.year===yr&&u.course===cr&&u.unit===un))S.studyUnits.push({id:rid(),program:pr,year:yr,course:cr,unit:un})}save();emitCardChange({source:'csv',count:n,deck:dk});addMsg=`Imported ${n} card${n===1?'':'s'} into ${pr} › ${yr} › ${cr} › ${un}.`;render()},
+  impcsv:async()=>{
+    const text=val('impTxt').trim();
+    if(!text){rMsg='Paste some text or choose a file first.';render();return}
+    await runImport([],text);
+  },
   gen:async()=>{if(!hasAI())return;const p=val('p').trim();if(!p)return;const pr=(val('progIn')||'General').trim()||'General',yr=(val('yearIn')||'Year 1').trim()||'Year 1',cr=(val('crsIn')||val('d')||'AI Generated').trim()||'AI Generated',un=(val('unitIn')||'Unit 1').trim()||'Unit 1',dk=(val('d')||cr||'AI Generated').trim()||'AI Generated';genBusy=true;render();try{const r=await askGemini(`Turn into 5 flashcards. Return ONLY JSON array [{"front":"","back":""}]:\n${p.slice(0,4000)}`,{json:true,bg:false,maxOut:700});if(Array.isArray(r.data)){r.data.forEach(c=>{addCard(c.front,c.back,dk);const nc=S.cards[S.cards.length-1];nc.program=pr;nc.year=yr;nc.course=cr;nc.unit=un});save();emitCardChange({source:'ai',count:r.data.length,deck:dk});addMsg=`Generated ${r.data.length} cards into ${dk}.`}}catch(x){addMsg='Generation failed: '+x.message}genBusy=false;render()},
   nadd:()=>{const ti=val('nt').trim();if(!ti)return;const body=val('noteBody').trim();S.docs.push({id:rid(),title:ti,url:val('nu').trim(),body});if(window.SFBrain&&SFBrain.observeWriting)SFBrain.observeWriting(ti+' '+body,'Note');save();toast('Note saved to Library');render()},
   notetoreader:async()=>{
@@ -1566,10 +1641,10 @@ document.addEventListener('keydown',e=>{
     e.preventDefault();ACTIONS.labsubmit();return;
   }
   if(sec==='read'&&cd&&typeof touchReaderActivity==='function')touchReaderActivity();
-  if((sec==='settings'&&settingsTab==='import')&&e.target.id==='f'&&(e.metaKey||e.ctrlKey)&&e.shiftKey&&(e.key==='c'||e.key==='C')){
+  if((sec==='study'&&sub==='import')&&e.target.id==='f'&&(e.metaKey||e.ctrlKey)&&e.shiftKey&&(e.key==='c'||e.key==='C')){
     e.preventDefault();ACTIONS.clozewrap();return;
   }
-  if((sec==='settings'&&settingsTab==='import')&&(e.target.id==='f'||e.target.id==='b')&&(e.metaKey||e.ctrlKey)&&e.key==='Enter'){
+  if((sec==='study'&&sub==='import')&&(e.target.id==='f'||e.target.id==='b')&&(e.metaKey||e.ctrlKey)&&e.key==='Enter'){
     e.preventDefault();ACTIONS.add();return;
   }
   if(e.code=='Space'&&sec=='mind'&&sub=='eye'&&eyeRunning&&eyeMode=='peripheral'){e.preventDefault();if(performance.now()<=eyeFlashUntil&&!eyeFlashHit){eyeHits++;eyeFlashHit=true;eyeFlashUntil=0}return}
@@ -1669,13 +1744,11 @@ document.addEventListener('change',async e=>{
   }
   else if(id=='themeSel'){themeMode=e.target.value;try{localStorage.setItem('sf-theme',themeMode)}catch(x){}applyTheme()}
   else if(id=='fontSel'){appFont=e.target.value;try{localStorage.setItem('sf-font',appFont)}catch(x){}applyFont()}
-  else if(id=='impFile'&&e.target.files[0]){
-    const file=e.target.files[0];
-    const txt=await file.text();
-    if($('impTxt'))$('impTxt').value=txt;
-    addMsg='Loaded '+file.name+' — click Import Cards to add.';
-    render(true);
+  else if(id=='impFile'&&e.target.files.length){
+    const files=Array.from(e.target.files);e.target.value='';
+    await runImport(files,'');
   }
+  else if(id=='cardRules'){S.cardRules=e.target.value.trim();save()}
   else if(id=='noteFile'&&e.target.files[0]){
     const file=e.target.files[0];
     const txt=await file.text();
@@ -1711,50 +1784,10 @@ document.addEventListener('change',async e=>{
   else if(id=='rcSrcSel'){rcSrc=e.target.value;rcReport=null;if(rcSrc.startsWith('builtin:')){const b=BUILTIN_PASS[+rcSrc.split(':')[1]];rcText=b.text;rcLang=b.lang}else if(rcSrc.startsWith('lib:')){const d=S.lib.find(x=>x.id==rcSrc.slice(4));if(!d)return;const pgs=(await tget(d.id))||[];rcText=(pgs[d.pos]||'').slice(0,520)}render()}
   else if(id=='eSpdR'){eyeSpeed=+e.target.value;render()}
   else if(id=='eSzR'){eyeSize=+e.target.value;render()}
-  else if(id=='notePicFile'&&e.target.files&&e.target.files.length){
-    const files=Array.from(e.target.files);
-    rMsg=`Preparing ${files.length} picture${files.length===1?'':'s'} for OCR…`;render();
-    try{
-      const meta={
-        title:$('impNoteTitle')?val('impNoteTitle').trim():'',
-        program:($('impProg')?val('impProg').trim():'')||($('impNoteProg')?val('impNoteProg').trim():'')||prefillProg||'',
-        year:($('impYear')?val('impYear').trim():'')||($('impNoteYear')?val('impNoteYear').trim():'')||prefillYear||'',
-        course:($('impCrs')?val('impCrs').trim():'')||($('impNoteCrs')?val('impNoteCrs').trim():'')||prefillCourse||'',
-        unit:($('impUnit')?val('impUnit').trim():'')||($('impNoteUnit')?val('impNoteUnit').trim():'')||prefillUnit||''
-      };
-      if(!window.SFPicNotes)throw new Error('Picture-to-Notes OCR engine not loaded');
-      const res=await SFPicNotes.importPicturesToNote(files,meta,{
-        onStatus:msg=>{rMsg=msg;render(true);}
-      });
-      const doc=res&&res.doc;
-      if(doc){
-        noteActiveId=doc.id;
-        if(window.SFBus)SFBus.emit('notes:imported',{id:doc.id,pages:doc.n||1,source:'picture'});
-        rMsg=`Transcribed "${doc.title}" (${doc.n} page${doc.n===1?'':'s'} · ${doc.ocrConf||0}% OCR clarity).`;
-        toast(`Created note from picture: ${doc.title}`);
-        if($('impNoteTitle'))$('impNoteTitle').value='';
-      }
-    }catch(x){rMsg='Picture OCR error: '+(x.message||x)}
-    render();
-  }
-  else if((id=='rf'||id=='noteReaderFile')&&e.target.files[0]){
-    const file=e.target.files[0];rMsg='Importing '+file.name+'…';render();
-    try{
-      const meta={
-        title:$('impNoteTitle')?val('impNoteTitle').trim():'',
-        program:($('impProg')?val('impProg').trim():'')||($('impNoteProg')?val('impNoteProg').trim():'')||prefillProg||'',
-        year:($('impYear')?val('impYear').trim():'')||($('impNoteYear')?val('impNoteYear').trim():'')||prefillYear||'',
-        course:($('impCrs')?val('impCrs').trim():'')||($('impNoteCrs')?val('impNoteCrs').trim():'')||prefillCourse||'',
-        unit:($('impUnit')?val('impUnit').trim():'')||($('impNoteUnit')?val('impNoteUnit').trim():'')||prefillUnit||''
-      };
-      const doc=window.SFLink?await SFLink.importFileToReader(file,meta):null;
-      rMsg=doc?`Added ${doc.title} (${doc.n} page${doc.n===1?'':'s'})`:'Import unavailable';
-      if(doc){
-        if(window.SFBus)SFBus.emit('notes:imported',{id:doc.id,pages:doc.n||1,source:id==='rf'?'book':'file'});
-        if(id=='noteReaderFile'){toast(`Imported ${doc.title} (${doc.ext})`);noteActiveId=doc.id;}
-      }
-    }catch(x){rMsg='Import error: '+x.message}
-    render();
+  else if(id=='rf'&&e.target.files[0]){
+    const files=Array.from(e.target.files);e.target.value='';
+    await runImport(files,'');
+    toast(rMsg);
   }
   else if(id=='ntcNoteSel'){
     ntcNoteId=e.target.value||'';

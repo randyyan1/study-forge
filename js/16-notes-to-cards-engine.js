@@ -593,52 +593,77 @@ window.SFNoteEngine = (() => {
     };
   }
 
+  // Only pairs the note states explicitly. Never invents a question.
+  function literalPairs(text) {
+    const out = [];
+    const lines = String(text || '').split(/\n+/).map(l => l.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').trim()).filter(Boolean);
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      let m;
+      if (line.endsWith('?') && lines[i + 1] && !lines[i + 1].endsWith('?')) {
+        out.push({ front: line, back: lines[++i] });
+      } else if ((m = line.match(/^(.+?\?)\s+(.+)$/))) {
+        out.push({ front: m[1], back: m[2] });
+      } else if ((m = line.match(/^([^:\t]{2,80})(?:\t|\s*:\s+)(.+)$/))) {
+        out.push({ front: m[1].trim(), back: m[2].trim() });
+      }
+    }
+    return out;
+  }
+
+  function chunkText(text, size) {
+    const chunks = [];
+    let cur = '';
+    String(text || '').split(/\n/).forEach(line => {
+      for (let i = 0; i === 0 || i < line.length; i += size) {
+        const part = line.slice(i, i + size);
+        if (cur && cur.length + part.length > size) { chunks.push(cur); cur = ''; }
+        cur += part + '\n';
+      }
+    });
+    if (cur.trim()) chunks.push(cur);
+    return chunks;
+  }
+
+  async function draftCards(text, maxCards) {
+    if (!(typeof hasAI === 'function' && hasAI())) {
+      return { cards: literalPairs(text).slice(0, maxCards), usedAI: false, truncated: false };
+    }
+    const rules = String(S.cardRules || '').trim().slice(0, 1200);
+    const all = chunkText(text, 4000);
+    const chunks = all.slice(0, 8);
+    const perChunk = Math.max(3, Math.ceil(maxCards / Math.max(1, chunks.length)));
+    const cards = [];
+    for (const chunk of chunks) {
+      const prompt = `Write up to ${perChunk} flashcards from the NOTES below. Use only facts stated in the notes. Write in the language of the notes. Fewer good cards are better than filler.\n`
+        + `GUIDELINES (follow these exactly; they override your defaults):\n${rules || 'One fact per card. Clear, specific questions that make sense on their own. Short answers.'}\n`
+        + `Return ONLY a JSON array: [{"front":"","back":""}]\nNOTES:\n${chunk}`;
+      const r = await askGemini(prompt, { json: true, bg: false, maxOut: 2000 });
+      if (!Array.isArray(r.data)) throw new Error('The AI reply was not a card list. Try again.');
+      r.data.forEach(c => { if (c && c.front && c.back) cards.push({ front: String(c.front).trim(), back: String(c.back).trim() }); });
+    }
+    return { cards: cards.slice(0, maxCards), usedAI: true, truncated: all.length > chunks.length };
+  }
+
   async function generateCardsFromNote(opts = {}) {
-    const rawText = String(opts.text || '');
-    const res = generateFromText(rawText, Object.assign({}, opts, { existingCards: S.cards || [] }));
+    const m = ensureMatrix();
+    const res = await draftCards(String(opts.text || ''), clamp(+opts.maxCards || 24, 1, 80));
+    res.cards.forEach(c => { c.angle = 'note'; c.align = m.preferredAlign; });
     const pr = (opts.program || 'General').trim() || 'General';
     const yr = (opts.year || 'Year 1').trim() || 'Year 1';
     const cr = (opts.course || 'General').trim() || 'General';
     const un = (opts.unit || 'Unit 1').trim() || 'Unit 1';
     const made = [];
-
-    // Persist inline data-URI images as real Image Occlusion (c.io) cards with automatic grid masks
-    const ioKeyMap = {};
     let skippedDupes = 0;
-    for (let i = 0; i < res.cards.length; i++) {
-      const it = res.cards[i];
+    for (const it of res.cards) {
       const fp = fingerprint(it.front, it.back, it.angle);
-      if (!opts.allowDupes && hasDuplicateFingerprint(fp, cr)) {
-        skippedDupes++;
-        continue;
-      }
+      if (!opts.allowDupes && hasDuplicateFingerprint(fp, cr)) { skippedDupes++; continue; }
       addCard(it.front, it.back, cr);
       const nc = S.cards[S.cards.length - 1];
-      nc.program = pr;
-      nc.year = yr;
-      nc.course = cr;
-      nc.unit = un;
-      nc.align = it.align || 'center';
-      nc.genAngle = it.angle;
-      nc.promptFp = fp;
+      Object.assign(nc, { program: pr, year: yr, course: cr, unit: un, align: it.align, genAngle: it.angle, promptFp: fp });
       if (opts.sourceDocId) nc.sourceDocId = String(opts.sourceDocId);
       if (opts.sourcePage != null) nc.sourcePage = +opts.sourcePage || 1;
       nc.aiWhyQ = (window.SFBrain && SFBrain.buildOfflineCardWhyQ) ? SFBrain.buildOfflineCardWhyQ(nc) : '';
-      if (it.imgSrc && /^data:image\//i.test(it.imgSrc) && typeof tput === 'function') {
-        if (!ioKeyMap[it.imgSrc]) {
-          const ik = 'ioimg_' + rid();
-          await tput(ik, it.imgSrc);
-          ioKeyMap[it.imgSrc] = ik;
-        }
-        const cnt = Math.max(2, Math.min(4, it.maskCount || 2));
-        const masks = Array.from({ length: cnt }, (_, j) => ({
-          x: 0.08 + (j % 2) * 0.44,
-          y: 0.14 + Math.floor(j / 2) * 0.36,
-          w: 0.38,
-          h: 0.24
-        }));
-        nc.io = { img: ioKeyMap[it.imgSrc], masks, idx: (it.maskIdx || 0) % cnt };
-      }
       made.push(nc);
     }
 
