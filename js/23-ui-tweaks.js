@@ -27,6 +27,7 @@
   addEventListener('pointermove',e=>{if(e.pointerType==='pen')markPen()},{capture:true,passive:true});
   const css=document.createElement('style');
   css.textContent=`html:not(.has-pen) .sf-ink-bar{display:none!important}
+  html:not(.has-pen) .sf-ink-bar.sf-ink-card{display:block!important}
   #sfPenBadge{display:none!important}
   html.has-pen #sfPenBadge{display:inline-flex!important;align-items:center;gap:4px;margin-left:4px;font-size:11px;padding:3px 7px;white-space:nowrap}
   .sf-peek{position:fixed;inset:0;z-index:999;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px}

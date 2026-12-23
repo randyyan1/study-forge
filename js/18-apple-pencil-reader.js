@@ -64,7 +64,7 @@ window.SFInk = (() => {
       ['eraser', 'Eraser'],
       ['select', 'Select / Scroll']
     ];
-    return `<div class="sf-ink-bar${typeof readerFs !== 'undefined' && readerFs ? ' is-fs' : ''}">
+    return `<div class="sf-ink-bar${opts&&opts.hand?' sf-ink-card':''}${typeof readerFs !== 'undefined' && readerFs ? ' is-fs' : ''}">
       <div class="sf-ink-row">
         <div class="sf-actions-tight">
           ${tools.map(([k, lbl]) => `<button type="button" class="b sm${tool === k ? ' pri' : ''}" style="margin:0" data-ink-act="tool" data-v="${k}">${lbl}</button>`).join('')}

@@ -345,7 +345,7 @@ function renderStudy(v){
         <button class="b sm" data-a="gr">Check Answer</button>
         <button class="b sm" data-a="ex">Explain</button>
         <button class="b sm" data-a="mn">Mnemonic</button>
-        ${window.SFInk?`<button class="b sm rv-ink-toggle" data-ink-act="tog">✎ ${window.SFInk.isOpen()?'Ink tools':'Write with stylus'}</button>${SFInk.toolbarHTML(curCard,1,{card:true})}`:''}
+        ${window.SFInk?`<button class="b sm rv-ink-toggle" data-ink-act="tog">✎ ${(curCard.important||curCard.genAngle)?'Add by hand':(window.SFInk.isOpen()?'Ink tools':'Write with stylus')}</button>${SFInk.toolbarHTML(curCard,1,{card:true,hand:!!(curCard.important||curCard.genAngle)})}`:''}
         <button class="b sm" data-a="cardimp" data-id="${esc(curCard.id)}">${curCard.important?'☆ Unmark important':'★ Mark important'}</button>
       </div>
       ${cardFb?`<div class="sq-tile rv-fb sf-pre">${esc(cardFb)}</div>`:''}`;
