@@ -152,8 +152,11 @@ window.SFSecurity = (() => {
   function getAppsScriptKillSwitchSnippet() {
     return `// Paste desktop/apps-script-killswitch.gs into Google Apps Script (Code.gs)
 // Required Script Properties: SF_TOKEN, SF_PANIC_KEY, optional SF_UNFREEZE_KEY
-// Status poll URL: https://script.google.com/macros/s/<ID>/exec?mode=status
-// Panic URL:       https://script.google.com/macros/s/<ID>/exec?mode=panic&panic=<SF_PANIC_KEY>&revoke=<DEV_ID>&actor=phone
+// Status poll URL (read-only): https://script.google.com/macros/s/<ID>/exec?mode=status
+// Panic (PREFERRED - POST JSON, zero query-string secrets):
+//   POST https://script.google.com/macros/s/<ID>/exec  {"op":"panic","panicKey":"<SF_PANIC_KEY>","revoke":"<DEV_ID>","actor":"phone"}
+// Panic (1-tap GET using short-lived HMAC token, 60s expiry + replay check):
+//   GET  https://script.google.com/macros/s/<ID>/exec?mode=panic&ts=<EPOCH_MS>&revoke=<DEV_ID>&actor=phone&sig=<HMAC_SHA256(SF_PANIC_KEY,"panic|ts|revoke|actor")>
 // Uses LockService.getScriptLock(), constant-time HMAC equality, normalized UPPERCASE SF_REVOKED_DEVICES,
 // and redacted SF_LAST_PANIC_AT / SF_PANIC_ACTOR audit properties.`;
   }
@@ -379,12 +382,17 @@ window.SFSecurity = (() => {
   async function signOrderEnvelope(order, secretKey) {
     const keyStr = String(secretKey || '');
     if (!keyStr) throw new Error('Signing secret required (unlock Vault and seal relay_hmac_key).');
+    const secSt = ensureSecState();
+    const dev = getDeviceId();
+    const seq = (+secSt.relaySeq || 0) + 1;
+    secSt.relaySeq = seq;
+    save();
     const nonce = toHex(crypto.getRandomValues(new Uint8Array(12)));
     const ts = new Date().toISOString();
-    const canonical = JSON.stringify({ order, ts, nonce, idempotencyKey: order && order.id ? order.id : nonce });
+    const canonical = JSON.stringify({ order, ts, nonce, seq, dev, idempotencyKey: order && order.id ? order.id : nonce });
     const k = await crypto.subtle.importKey('raw', te.encode(keyStr), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
     const sig = await crypto.subtle.sign('HMAC', k, te.encode(canonical));
-    return { payload: canonical, alg: 'HMAC-SHA256', ts, nonce, signature: toHex(sig) };
+    return { payload: canonical, alg: 'HMAC-SHA256', ts, nonce, seq, dev, signature: toHex(sig) };
   }
 
   function auditCurrentSetup() {

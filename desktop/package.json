@@ -26,6 +26,8 @@
       "package.json",
       "icon.icns",
       "entitlements.mac.plist",
+      "entitlements.mac.inherit.plist",
+      "csp-policy.json",
       {
         "from": "..",
         "to": "app",
@@ -54,7 +56,7 @@
       "hardenedRuntime": true,
       "gatekeeperAssess": false,
       "entitlements": "entitlements.mac.plist",
-      "entitlementsInherit": "entitlements.mac.plist",
+      "entitlementsInherit": "entitlements.mac.inherit.plist",
       "extendInfo": {
         "NSCameraUsageDescription": "StudyForge uses the camera locally for optional OSCE lab kinetic practice snapshots.",
         "NSMicrophoneUsageDescription": "StudyForge uses the microphone locally for Speak & Read Coach and OSCE lab talk-through practice."

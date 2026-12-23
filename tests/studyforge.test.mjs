@@ -1,0 +1,252 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import crypto from 'node:crypto';
+
+process.env.SF_TEST_IMPORT = '1';
+const {
+  MAX_SKEW_MS,
+  validateSignedOrderEnvelope,
+  computeRolling24hSpend
+} = await import('../desktop/ibkr-relay-template.mjs');
+
+const root = process.cwd();
+
+function extractFunction(fileRel, fnName) {
+  const src = fs.readFileSync(path.join(root, fileRel), 'utf8');
+  const start = src.indexOf(`function ${fnName}(`);
+  if (start < 0) throw new Error(`Function ${fnName} not found in ${fileRel}`);
+  let braceStart = src.indexOf('{', start);
+  let depth = 0;
+  for (let i = braceStart; i < src.length; i++) {
+    if (src[i] === '{') depth++;
+    else if (src[i] === '}') {
+      depth--;
+      if (depth === 0) return src.slice(start, i + 1);
+    }
+  }
+  throw new Error(`Unbalanced braces for ${fnName} in ${fileRel}`);
+}
+
+test('normalizeTimeHHMM handles 12h, 24h, clamping, and invalid inputs', () => {
+  const fnSrc = extractFunction('js/05b-views-journal-tracking.js', 'normalizeTimeHHMM');
+  const ctx = vm.createContext({});
+  const fn = vm.runInContext(`(${fnSrc})`, ctx);
+  assert.equal(fn('9am'), '09:00');
+  assert.equal(fn('12:00 am'), '00:00');
+  assert.equal(fn('12:30 pm'), '12:30');
+  assert.equal(fn('2:45 PM'), '14:45');
+  assert.equal(fn('8:05'), '08:05');
+  assert.equal(fn('25:99'), '23:59');
+  assert.equal(fn('not a time'), '');
+  assert.equal(fn(''), '');
+});
+
+test('SM-2 rateCard spacing intervals, latency modifier, lapses & leech threshold', () => {
+  const rateSrc = extractFunction('js/02-navigation-state.js', 'rateCard');
+  const stepSrc = extractFunction('js/02-navigation-state.js', 'stepReviewQueue');
+  const ctx = vm.createContext({
+    S: { brain: { policy: { spacingMod: 1.0 } } },
+    reviewQueue: ['c1', 'c2'],
+    today: () => '2026-12-22',
+    Date,
+    Math,
+    Number,
+    Array,
+    window: {}
+  });
+  vm.runInContext(`${stepSrc}\n${rateSrc}`, ctx);
+
+  // Good progression: 1d -> 6d -> ~15d (6 * 2.5)
+  const card = { id: 'c1', ease: 2.5, int: 0, reps: 0, due: 0, lapses: 0, leech: false };
+  ctx.rateCard(card, 2, 'med', 8);
+  assert.equal(card.reps, 1);
+  assert.equal(card.int, 1);
+  ctx.rateCard(card, 2, 'med', 8);
+  assert.equal(card.reps, 2);
+  assert.equal(card.int, 6);
+  ctx.rateCard(card, 2, 'high', 4); // fast latency (<6s) applies 1.1x modifier
+  assert.equal(card.reps, 3);
+  assert.equal(card.int, Math.round(6 * 2.5 * 1.1));
+
+  // Four lapses trigger leech flag and queue re-append
+  for (let i = 0; i < 4; i++) {
+    ctx.reviewQueue = ['c1', 'c2'];
+    ctx.rateCard(card, 0, 'low', 12);
+    assert.equal(card.reps, 0);
+    assert.equal(card.int, 0);
+    assert.deepEqual([...ctx.reviewQueue], ['c2', 'c1']);
+  }
+  assert.equal(card.lapses, 4);
+  assert.equal(card.leech, true);
+});
+
+test('gradeReading DP alignment calculates exact accuracy, sub/omi/ins, and missed words', () => {
+  const src = extractFunction('js/03-wordhunt-eye-coach.js', 'gradeReading');
+  const added = [];
+  const emitted = [];
+  const ctx = vm.createContext({
+    rcText: 'Heart pumps blood steadily',
+    rcLang: 'en',
+    rcReport: null,
+    S: { mind: { readScores: [] } },
+    normWord: s => String(s || '').toLowerCase().replace(/[^a-z]/g, ''),
+    addWord: w => added.push(w),
+    today: () => '2026-12-22',
+    save: () => {},
+    render: () => {},
+    window: { SFBus: { emit: (ev, data) => emitted.push({ ev, data }) } },
+    Int32Array, Set, Math, String
+  });
+  vm.runInContext(src, ctx);
+
+  // Exact match
+  ctx.gradeReading('Heart pumps blood steadily', 60);
+  assert.equal(ctx.rcReport.acc, 100);
+  assert.equal(ctx.rcReport.sub, 0);
+  assert.equal(ctx.rcReport.omi, 0);
+  assert.equal(ctx.rcReport.ins, 0);
+  assert.equal(ctx.rcReport.wpm, 4);
+  assert.equal(ctx.rcReport.cwpm, 4);
+
+  // Substitution + omission + insertion
+  ctx.gradeReading('Heart pushes blood extra steadily', 60);
+  assert.equal(ctx.rcReport.ok, 3);
+  assert.equal(ctx.rcReport.sub, 1);
+  assert.equal(ctx.rcReport.ins, 1);
+  assert.ok(added.includes('pumps'));
+  assert.equal(emitted.length, 2);
+});
+
+test('IBKR relay validates HMAC, ±45s skew, persisted nonces, monotonic seq, and 24h cap', () => {
+  const secret = '0123456789abcdef0123456789abcdef';
+  const now = Date.parse('2026-12-22T12:00:00.000Z');
+  const sign = env => {
+    const payload = JSON.stringify(env);
+    const signature = crypto.createHmac('sha256', secret).update(payload).digest('hex');
+    return { payload, signature };
+  };
+  const state = { idempotency: {}, spendLedger: [], nonces: {}, lastSeq: {} };
+  const baseEnv = {
+    order: { ticker: 'XEQT', side: 'BUY', estAmount: 400 },
+    ts: new Date(now).toISOString(),
+    nonce: 'nonce_alpha_001',
+    dev: 'DEV_TEST',
+    seq: 1,
+    idempotencyKey: 'ord_test_0001'
+  };
+
+  // Valid order passes
+  const r1 = validateSignedOrderEnvelope({ body: sign(baseEnv), hmacSecret: secret, state, now });
+  assert.equal(r1.ok, true);
+  assert.equal(r1.status, 200);
+  state.spendLedger.push({ ts: now, amount: 400 });
+
+  // Bad signature rejected 403
+  const bad = sign(Object.assign({}, baseEnv, { nonce: 'nonce_bad_sig', seq: 2 }));
+  bad.signature = 'f'.repeat(64);
+  assert.equal(validateSignedOrderEnvelope({ body: bad, hmacSecret: secret, state, now }).status, 403);
+
+  // Stale timestamp (> ±45s) rejected 409
+  const staleEnv = Object.assign({}, baseEnv, { ts: new Date(now - (MAX_SKEW_MS + 1000)).toISOString(), nonce: 'nonce_stale', seq: 2 });
+  assert.equal(validateSignedOrderEnvelope({ body: sign(staleEnv), hmacSecret: secret, state, now }).status, 409);
+
+  // Persisted nonce replay rejected 409 even after simulated restart (JSON round-trip)
+  const reloaded = JSON.parse(JSON.stringify(state));
+  assert.equal(validateSignedOrderEnvelope({ body: sign(baseEnv), hmacSecret: secret, state: reloaded, now }).status, 409);
+
+  // Non-monotonic sequence rejected 409
+  const seqBadEnv = Object.assign({}, baseEnv, { nonce: 'nonce_seq_low', seq: 1 });
+  assert.equal(validateSignedOrderEnvelope({ body: sign(seqBadEnv), hmacSecret: secret, state: reloaded, now }).status, 409);
+
+  // Daily cap exceeded rejected 422 (400 used + 400 + 400 > 1000)
+  reloaded.spendLedger.push({ ts: now - 3600 * 1000, amount: 400 });
+  assert.equal(computeRolling24hSpend(reloaded.spendLedger, now), 800);
+  const capEnv = Object.assign({}, baseEnv, { nonce: 'nonce_cap_hit', seq: 2, idempotencyKey: 'ord_test_0002' });
+  const rCap = validateSignedOrderEnvelope({ body: sign(capEnv), hmacSecret: secret, state: reloaded, now });
+  assert.equal(rCap.ok, false);
+  assert.equal(rCap.status, 422);
+});
+
+test('code-txt export bundle has complete BEGIN/END markers and footer', () => {
+  const bundlePath = path.join(root, 'code-txt', 'studyforge-full-code.txt');
+  const txt = fs.readFileSync(bundlePath, 'utf8');
+  assert.match(txt, /COMPLETE=TRUE/);
+  const begins = txt.match(/^===== BEGIN /gm) || [];
+  const ends = txt.match(/^===== END (?!OF (?:BUNDLE|CHUNK)\b)/gm) || [];
+  assert.equal(begins.length, ends.length);
+  assert.ok(begins.length >= 50);
+
+  const chunksDir = path.join(root, 'code-txt', 'chunks');
+  assert.ok(fs.existsSync(chunksDir));
+  const chunks = fs.readdirSync(chunksDir).filter(f => f.endsWith('.txt'));
+  assert.ok(chunks.length >= 2);
+  for (const ch of chunks) {
+    const ctxt = fs.readFileSync(path.join(chunksDir, ch), 'utf8');
+    assert.match(ctxt, /COMPLETE FILES ONLY/);
+    const cb = ctxt.match(/^===== BEGIN /gm) || [];
+    const ce = ctxt.match(/^===== END (?!OF (?:BUNDLE|CHUNK)\b)/gm) || [];
+    assert.equal(cb.length, ce.length, `Unbalanced chunk file markers in ${ch}`);
+  }
+});
+
+test('SFWorkload detects desktop vs mobile CPU tiers and memoizes hot calls', () => {
+  const wlSrc = fs.readFileSync(path.join(root, 'js/19-workload-optimizer.js'), 'utf8');
+  const ctx = vm.createContext({
+    window: {},
+    navigator: { hardwareConcurrency: 8, userAgent: 'Macintosh Mac OS X' },
+    performance: { now: () => Date.now() },
+    Date, Math, Number, String, Array, Object, Map, Set, Promise, JSON,
+    setTimeout, clearTimeout, queueMicrotask, console
+  });
+  vm.runInContext(wlSrc, ctx);
+  const wl = ctx.window.SFWorkload;
+  const hi = wl.detectProfile({ navigator: { hardwareConcurrency: 10, deviceMemory: 16, userAgent: 'Macintosh Mac OS X' }, coarsePointer: false });
+  const lo = wl.detectProfile({ navigator: { hardwareConcurrency: 4, deviceMemory: 4, userAgent: 'iPhone OS 18_0' }, coarsePointer: true });
+  assert.equal(hi.tier, 'desktop-high');
+  assert.equal(lo.tier, 'mobile-low');
+  assert.ok(hi.frameBudgetMs > lo.frameBudgetMs);
+  assert.ok(hi.saveDebounceMs < lo.saveDebounceMs);
+
+  let runs = 0;
+  const fn = () => { runs++; return { total: 42 }; };
+  assert.deepEqual(wl.memo('k1', 'r1', fn), { total: 42 });
+  assert.deepEqual(wl.memo('k1', 'r1', fn), { total: 42 });
+  assert.equal(runs, 1);
+  wl.memo('k1', 'r2', fn);
+  assert.equal(runs, 2);
+});
+
+test('SFNeuralNet produces valid softmax probabilities and learns online with finite weights', () => {
+  const nnSrc = fs.readFileSync(path.join(root, 'js/20-personal-neural-net.js'), 'utf8');
+  const state = { cards: [], lib: [], books: [], words: [], problems: { hist: [], daily: {} }, mind: { journal: [], focus: {}, readScores: [] }, plan: { goals: [], courses: [] }, finance: { monthlyBudget: 1500, spent: 400 }, brain: { policy: { defaultFocusMin: 25 } } };
+  const ctx = vm.createContext({
+    window: {},
+    S: state,
+    today: () => '2026-12-23',
+    save: () => {},
+    Date, Math, Number, String, Array, Object, Map, Set, JSON, console
+  });
+  vm.runInContext(nnSrc, ctx);
+  const nn = ctx.window.SFNeuralNet;
+  const before = nn.predict(state, 10);
+  const sumBefore = before.probs.reduce((a, b) => a + b, 0);
+  assert.ok(Math.abs(sumBefore - 1) < 1e-4, `Softmax sum drift: ${sumBefore}`);
+  const idxProblems = nn.SECTIONS.indexOf('problems');
+  const p0 = before.probs[idxProblems];
+  let firstLoss = 0, lastLoss = 0;
+  for (let i = 0; i < 18; i++) {
+    const r = nn.trainStep('problems', 1.0, nn.encodeContext(state, 10), { hour: 10 });
+    if (i === 0) firstLoss = r.loss;
+    lastLoss = r.loss;
+  }
+  const after = nn.predict(state, 10);
+  assert.ok(after.probs[idxProblems] > p0, 'Target probability should rise after online SGD');
+  assert.ok(lastLoss < firstLoss, 'Cross-entropy loss should decrease after online SGD');
+  const net = nn.ensureNet();
+  assert.ok(net.W1.flat().every(Number.isFinite));
+  assert.ok(net.W2.flat().every(Number.isFinite));
+  assert.equal(net.steps, 18);
+});

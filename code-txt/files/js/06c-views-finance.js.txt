@@ -373,10 +373,10 @@ function renderFinance(v){
         <button class="b pri sm" data-a="finsave">Save Budget</button>
       </div>
       <div class="c">
-        <div class="pillbar"><h2>Statements</h2><button class="b sm" style="margin:0" data-a="libimport">Import in Settings →</button></div>
+        <div class="pillbar"><h2>Statements</h2></div>
         ${catEntries.length?`<div style="margin:8px 0">${catEntries.map(([cat,amt])=>`<div style="margin-bottom:6px"><div class="pillbar"><span class="m"><b>${esc(cat)}</b></span><span class="m">$${Number(amt).toFixed(2)}</span></div><div class="prog-bar"><div class="prog-fill" style="width:${Math.round((amt/catMax)*100)}%"></div></div></div>`).join('')}</div>`:''}
         <div class="sf-scroll-q" style="margin-top:8px">
-          ${fin.tx.slice(-15).reverse().map(t=>`<div class="row"><span class="row-body">${esc(t)}</span></div>`).join('')||'<div class="m">No statements imported yet — import a CSV in Settings → Import.</div>'}
+          ${fin.tx.slice(-15).reverse().map(t=>`<div class="row"><span class="row-body">${esc(t)}</span></div>`).join('')||'<div class="m">No statements imported yet.</div>'}
         </div>
       </div>
     </div>

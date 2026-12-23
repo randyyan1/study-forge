@@ -42,11 +42,8 @@ sudo -u studyforge GIT_SSH_COMMAND="ssh -i $SSH_DIR/github_deploy -o IdentitiesO
 
 bash -c "REPO_DIR=/opt/studyforge WEB_ROOT=/var/www/studyforge /opt/studyforge/desktop/vps/update-from-git.sh"
 
-# Allow studyforge user strictly to restart only the relay on git pull
-cat >/etc/sudoers.d/studyforge-relay <<'EOF'
-studyforge ALL=(root) NOPASSWD: /bin/systemctl restart studyforge-relay.service
-EOF
-chmod 440 /etc/sudoers.d/studyforge-relay
+# No sudoers entry required: root-owned studyforge-relay-watch.path restarts the relay safely on file change
+rm -f /etc/sudoers.d/studyforge-relay
 
 if [ ! -f /etc/studyforge/relay.env ]; then
   cp /opt/studyforge/desktop/vps/relay.env.example /etc/studyforge/relay.env
@@ -60,9 +57,11 @@ cp /opt/studyforge/desktop/vps/Caddyfile /etc/caddy/Caddyfile
 cp /opt/studyforge/desktop/vps/studyforge-relay.service /etc/systemd/system/
 cp /opt/studyforge/desktop/vps/studyforge-sync.service /etc/systemd/system/
 cp /opt/studyforge/desktop/vps/studyforge-sync.timer /etc/systemd/system/
+cp /opt/studyforge/desktop/vps/studyforge-relay-watch.path /etc/systemd/system/
+cp /opt/studyforge/desktop/vps/studyforge-relay-watch.service /etc/systemd/system/
 
 systemctl daemon-reload
-systemctl enable --now caddy studyforge-relay.service studyforge-sync.timer
+systemctl enable --now caddy studyforge-relay.service studyforge-sync.timer studyforge-relay-watch.path
 
 # Lock firewall: SSH + Tailscale only (install Tailscale: curl -fsSL https://tailscale.com/install.sh | sh)
 ufw allow ssh

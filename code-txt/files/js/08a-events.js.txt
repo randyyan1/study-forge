@@ -96,6 +96,12 @@ const ACTIONS={
     }catch(_){toast('Open desktop/apps-script-killswitch.gs to copy')}
   },
   togstudyfilt:()=>{studyFilterOpen=!studyFilterOpen;render()},
+  impcardmode:t=>{impCardMode=t.dataset.v||'quick';addMsg='';render()},
+  togimpdest:()=>{impDestOpen=!impDestOpen;render()},
+  togimpother:()=>{impOtherOpen=!impOtherOpen;render()},
+  nntog:()=>{if(window.SFNeuralNet){SFNeuralNet.setEnabled(!SFNeuralNet.isEnabled());toast(SFNeuralNet.isEnabled()?'Neural Network active':'Neural Network paused');render()}},
+  nntrain:()=>{if(window.SFNeuralNet){const s=SFNeuralNet.getSummary();const order=['study','notes','problems','test','read','journal','mind','plan'];const target=order[s.steps%order.length];SFNeuralNet.trainStep(target,0.85,undefined,{source:'manual'});toast('Neural cycle updated');render()}},
+  nnreset:()=>{if(window.SFNeuralNet){SFNeuralNet.reset();toast('Neural weights reset');render()}},
   togaddtags:()=>{addTagsOpen=!addTagsOpen;render()},
   togaddai:()=>{addAiOpen=!addAiOpen;render()},
   libtab:t=>{libTab=t.dataset.v||'cards';addMsg='';render()},
@@ -186,8 +192,8 @@ const ACTIONS={
       const getPgs=(window.SFStorage&&SFStorage.tgetPages)?SFStorage.tgetPages:tget;
       rtx=(await getPgs(doc.id))||[];pdfDocObj=null;
       if(doc.hasImgs&&!noteImgsCache[doc.id]){const im=await tget(doc.id+'_imgs');if(Array.isArray(im))noteImgsCache[doc.id]=im;}
-      readerFs=false;readerChrome=true;rsOpen=false;rHlOpen=false;rToolsOpen=false;rQuickMode='';rLastDocKey='';
-      if(doc.isPdf){const raw=await tget(doc.id+'_raw');if(raw&&typeof loadPdfJs==='function'){await loadPdfJs();pdfDocObj=await pdfjsLib.getDocument({data:new Uint8Array(raw)}).promise}}
+      readerFs=false;readerChrome=true;rsOpen=false;rHlOpen=false;rBmOpen=false;rToolsOpen=false;rQuickMode='';rLastDocKey='';
+      if(doc.isPdf){const raw=await tget(doc.id+'_raw');if(raw&&typeof loadPdfJs==='function'){try{await loadPdfJs();pdfDocObj=await pdfjsLib.getDocument({data:new Uint8Array(raw)}).promise}catch(_){S.rd.pdfMode='reflow';pdfDocObj=null}}}
       pageActiveMs=0;if(typeof resumeReaderClock==='function')resumeReaderClock();else pageStartTs=Date.now();
       noteReaderActive=true;
       activeSession={kind:'Notes',title:doc.title,goal,targetMin:min,t0:Date.now(),sample:(rtx[doc.pos||0]||'').slice(0,400)};
@@ -207,10 +213,10 @@ const ACTIONS={
       }
     }
     if(!sample){addMsg='Paste note text or pick an imported note first.';render();return}
-    const pr=(val('progIn')||'General').trim()||'General';
-    const yr=(val('yearIn')||'Year 1').trim()||'Year 1';
-    const cr=(val('crsIn')||'General').trim()||'General';
-    const un=(val('unitIn')||'Unit 1').trim()||'Unit 1';
+    const pr=(val('impProg')||val('progIn')||prefillProg||'General').trim()||'General';
+    const yr=(val('impYear')||val('yearIn')||prefillYear||'Year 1').trim()||'Year 1';
+    const cr=(val('impCrs')||val('crsIn')||prefillCourse||'General').trim()||'General';
+    const un=(val('impUnit')||val('unitIn')||prefillUnit||'Unit 1').trim()||'Unit 1';
     prefillProg=pr;prefillYear=yr;prefillCourse=cr;prefillUnit=un;
     genBusy=true;addMsg='Analyzing propositions…';render();
     try{
@@ -431,8 +437,8 @@ const ACTIONS={
       const getPgs=(window.SFStorage&&SFStorage.tgetPages)?SFStorage.tgetPages:tget;
       rtx=(await getPgs(doc.id))||[];pdfDocObj=null;
       if(doc.hasImgs&&!noteImgsCache[doc.id]){const im=await tget(doc.id+'_imgs');if(Array.isArray(im))noteImgsCache[doc.id]=im;}
-      readerFs=true;readerChrome=true;rsOpen=false;rHlOpen=false;rToolsOpen=false;rQuickMode='';rLastDocKey='';
-      if(doc.isPdf){const raw=await tget(doc.id+'_raw');if(raw){await loadPdfJs();pdfDocObj=await pdfjsLib.getDocument({data:new Uint8Array(raw)}).promise}}
+      readerFs=false;readerChrome=true;rsOpen=false;rHlOpen=false;rBmOpen=false;rToolsOpen=false;rQuickMode='';rLastDocKey='';
+      if(doc.isPdf){const raw=await tget(doc.id+'_raw');if(raw){try{await loadPdfJs();pdfDocObj=await pdfjsLib.getDocument({data:new Uint8Array(raw)}).promise}catch(_){S.rd.pdfMode='reflow';pdfDocObj=null}}}
       pageActiveMs=0;if(typeof resumeReaderClock==='function')resumeReaderClock();else pageStartTs=Date.now();
       activeSession={kind:'Reading',title:doc.title,goal,targetMin:min,t0:Date.now(),sample:(rtx[doc.pos]||'').slice(0,400)};
       render();
@@ -440,23 +446,39 @@ const ACTIONS={
   },
   rfs:()=>{readerFs=!readerFs;if(readerFs)readerChrome=true;else exitNativeFs();render()},
   rnatfs:()=>toggleNativeFs(),
-  rchrome:()=>{readerChrome=!readerChrome;if(!readerChrome){rsOpen=false;rHlOpen=false;rToolsOpen=false;rQuickMode=''}render()},
-  rtools:()=>{rToolsOpen=!rToolsOpen;if(rToolsOpen){rsOpen=false;rHlOpen=false}render()},
+  rchrome:()=>{readerChrome=!readerChrome;if(!readerChrome){rsOpen=false;rHlOpen=false;rBmOpen=false;rToolsOpen=false;rQuickMode=''}render()},
+  rtools:()=>{rToolsOpen=!rToolsOpen;if(rToolsOpen){rsOpen=false;rHlOpen=false;rBmOpen=false}render()},
   rzoom:t=>{const z=t.dataset.v;S.rd.pdfZoom=z=='reset'?1.5:Math.max(0.8,Math.min(2.8,+(S.rd.pdfZoom||1.5)+(+z)));save();render()},
-  rdel:t=>{const id=t.dataset.id;S.lib=S.lib.filter(x=>x.id!=id);if(window.SFStorage&&SFStorage.tdelPages)SFStorage.tdelPages(id);else tdel(id);tdel(id+'_raw');tdel(id+'_imgs');delete noteImgsCache[id];if(cd&&cd.id==id){cd=null;noteReaderActive=false;readerFs=false}save();render()},
-  rback:()=>{recordPagePace(cd,cd.pos);stopTTS();exitNativeFs();readerFs=false;rSpk=false;cd=null;rHlOpen=false;rToolsOpen=false;rQuickMode='';rsOpen=false;render()},
-  rfinish:()=>{recordPagePace(cd,cd.pos);stopTTS();exitNativeFs();readerFs=false;rSpk=false;if(activeSession)activeSession.wpm=cd.wpm;cd=null;rHlOpen=false;rToolsOpen=false;rQuickMode='';rsOpen=false;openPostReflect();render()},
+  rdel:t=>{const id=t.dataset.id;S.lib=S.lib.filter(x=>x.id!=id);if(window.SFStorage&&SFStorage.tdelPages)SFStorage.tdelPages(id);else tdel(id);tdel(id+'_raw');tdel(id+'_imgs');tdel('ink_'+id);delete noteImgsCache[id];if(cd&&cd.id==id){cd=null;noteReaderActive=false;readerFs=false}if(libViewingNoteId===id){libViewingNoteId='';libViewingNotePages=[];libViewingNoteImgs=[]}save();render()},
+  rback:()=>{if(cd)recordPagePace(cd,cd.pos);stopTTS();exitNativeFs();readerFs=false;rSpk=false;cd=null;rHlOpen=false;rBmOpen=false;rToolsOpen=false;rQuickMode='';rsOpen=false;render()},
+  rfinish:()=>{if(cd)recordPagePace(cd,cd.pos);stopTTS();exitNativeFs();readerFs=false;rSpk=false;if(activeSession&&cd)activeSession.wpm=cd.wpm;cd=null;rHlOpen=false;rBmOpen=false;rToolsOpen=false;rQuickMode='';rsOpen=false;openPostReflect();render()},
   rtogpdf:()=>{if(cd&&cd.hasImgs&&!cd.isPdf){S.rd.imgMode=S.rd.imgMode==='orig'?'text':'orig'}else{S.rd.pdfMode=(S.rd.pdfMode||'orig')=='orig'?'reflow':'orig'}save();render()},
-  rtogscroll:()=>{S.rd.contScroll=!(S.rd.contScroll!==false);save();render()},
-  rset:()=>{rsOpen=!rsOpen;if(rsOpen){rHlOpen=false;rToolsOpen=false;rQuickMode=''}render()},
-  rhlview:()=>{rHlOpen=!rHlOpen;if(rHlOpen){rsOpen=false;rToolsOpen=false;rQuickMode=''}render()},
+  rtogscroll:()=>{const next=!(S.rd.contScroll!==false);S.rd.contScroll=next;if(next)S.rd.spread=false;save();render()},
+  rtogspread:()=>{S.rd.spread=!S.rd.spread;if(S.rd.spread)S.rd.contScroll=false;save();render()},
+  rbm:()=>{
+    if(!cd)return;
+    const p=Math.max(1,Math.min(+cd.n||1,(cd.pos||0)+1));
+    cd.bm=Array.isArray(cd.bm)?cd.bm:[];
+    const idx=cd.bm.findIndex(b=>(+b.p||0)===p);
+    if(idx>=0){cd.bm.splice(idx,1);toast('Bookmark removed (p.'+p+')')}
+    else{
+      const excerpt=String(rtx[p-1]||'').replace(/\s+/g,' ').trim().slice(0,90);
+      cd.bm.push({p,excerpt,ts:Date.now()});
+      toast('Bookmarked p.'+p);
+    }
+    save();render();
+  },
+  rbmview:()=>{rBmOpen=!rBmOpen;if(rBmOpen){rsOpen=false;rHlOpen=false;rToolsOpen=false;rQuickMode=''}render()},
+  rbmdel:t=>{if(!cd||!Array.isArray(cd.bm))return;const p=+t.dataset.p||0;cd.bm=cd.bm.filter(b=>(+b.p||0)!==p);save();render()},
+  rset:()=>{rsOpen=!rsOpen;if(rsOpen){rHlOpen=false;rBmOpen=false;rToolsOpen=false;rQuickMode=''}render()},
+  rhlview:()=>{rHlOpen=!rHlOpen;if(rHlOpen){rsOpen=false;rBmOpen=false;rToolsOpen=false;rQuickMode=''}render()},
   rhlgo:t=>{
     if(!cd)return;
     recordPagePace(cd,cd.pos);stopTTS();rSpk=false;
     cd.pos=Math.max(0,Math.min(cd.n-1,+t.dataset.p||0));
-    rHlOpen=false;save();render();
+    rHlOpen=false;rBmOpen=false;save();render();
     setTimeout(()=>{
-      if(S.rd.contScroll!==false){
+      if(S.rd.contScroll!==false&&!S.rd.spread){
         const el=document.querySelector(`[data-page="${cd.pos+1}"]`);
         if(el&&el.scrollIntoView){el.scrollIntoView({behavior:'smooth',block:'start'});return}
       }
@@ -466,8 +488,8 @@ const ACTIONS={
   rhldel:t=>{if(!cd)return;cd.hl.splice(+t.dataset.i,1);save();render()},
   rhlj:t=>{if(!cd)return;const h=cd.hl[+t.dataset.i];if(h){rQuickMode='journal';rQuickText=h.txt;rQuickNote='';rHlOpen=false;rsOpen=false;render()}},
   rhlc:t=>{if(!cd)return;const h=cd.hl[+t.dataset.i];if(h){rQuickMode='card';rQuickText=h.txt;rQuickBack='';rQuickDeck=cd.title||'Reading';rHlOpen=false;rsOpen=false;render()}},
-  rprev:()=>{if(!cd)return;recordPagePace(cd,cd.pos);stopTTS();rSpk=false;cd.pos=Math.max(0,cd.pos-1);save();render();const sc=$('readerScroll');if(sc)sc.scrollTop=0},
-  rnext:()=>{if(!cd)return;recordPagePace(cd,cd.pos);stopTTS();rSpk=false;cd.pos=Math.min(cd.n-1,cd.pos+1);save();render();const sc=$('readerScroll');if(sc)sc.scrollTop=0},
+  rprev:()=>{if(!cd)return;const step=(S.rd.spread&&!S.rd.contScroll)?2:1;recordPagePace(cd,cd.pos);stopTTS();rSpk=false;cd.pos=Math.max(0,(cd.pos||0)-step);save();render();const sc=$('readerScroll');if(sc)sc.scrollTop=0},
+  rnext:()=>{if(!cd)return;const step=(S.rd.spread&&!S.rd.contScroll)?2:1;recordPagePace(cd,cd.pos);stopTTS();rSpk=false;cd.pos=Math.min(Math.max(0,(+cd.n||1)-1),(cd.pos||0)+step);save();render();const sc=$('readerScroll');if(sc)sc.scrollTop=0},
   rtts:()=>{
     if(rSpk){rSpk=false;stopTTS();render();return}
     const selNow=String(window.getSelection?getSelection():'').trim();
@@ -704,8 +726,8 @@ const ACTIONS={
       const getPgs=(window.SFStorage&&SFStorage.tgetPages)?SFStorage.tgetPages:tget;
       rtx=(await getPgs(doc.id))||[];pdfDocObj=null;
       if(doc.hasImgs&&!noteImgsCache[doc.id]){const im=await tget(doc.id+'_imgs');if(Array.isArray(im))noteImgsCache[doc.id]=im;}
-      readerFs=false;readerChrome=true;rsOpen=false;rHlOpen=false;rToolsOpen=false;rQuickMode='';rLastDocKey='';
-      if(doc.isPdf){const raw=await tget(doc.id+'_raw');if(raw&&typeof loadPdfJs==='function'){await loadPdfJs();pdfDocObj=await pdfjsLib.getDocument({data:new Uint8Array(raw)}).promise}}
+      readerFs=false;readerChrome=true;rsOpen=false;rHlOpen=false;rBmOpen=false;rToolsOpen=false;rQuickMode='';rLastDocKey='';
+      if(doc.isPdf){const raw=await tget(doc.id+'_raw');if(raw&&typeof loadPdfJs==='function'){try{await loadPdfJs();pdfDocObj=await pdfjsLib.getDocument({data:new Uint8Array(raw)}).promise}catch(_){S.rd.pdfMode='reflow';pdfDocObj=null}}}
       pageActiveMs=0;if(typeof resumeReaderClock==='function')resumeReaderClock();else pageStartTs=Date.now();
       noteReaderActive=true;
       activeSession={kind:'Notes',title:doc.title,goal,targetMin:min,t0:Date.now(),sample:(rtx[doc.pos]||'').slice(0,400)};
@@ -729,11 +751,45 @@ const ACTIONS={
       render();
     });
   },
+  libopendeposit:t=>{
+    libDepositKey=t.dataset.dk||'';
+    libViewingNoteId='';libViewingNotePages=[];libViewingNoteImgs=[];
+    render();
+  },
+  libclosedeposit:()=>{
+    libDepositKey='';
+    libViewingNoteId='';libViewingNotePages=[];libViewingNoteImgs=[];
+    render();
+  },
+  libtogglenote:async t=>{
+    const id=t.dataset.id||'';
+    if(!id)return;
+    if(libViewingNoteId===id){
+      libViewingNoteId='';libViewingNotePages=[];libViewingNoteImgs=[];
+      render();return;
+    }
+    libViewingNoteId=id;libViewingNotePages=[];libViewingNoteImgs=[];
+    if(t.dataset.kind==='lib'){
+      const getPgs=(window.SFStorage&&SFStorage.tgetPages)?SFStorage.tgetPages:tget;
+      libViewingNotePages=(await getPgs(id))||[];
+      const doc=(S.lib||[]).find(x=>x.id===id);
+      if(doc&&doc.hasImgs){
+        libViewingNoteImgs=(await tget(id+'_imgs'))||[];
+      }
+    }
+    render();
+  },
+  noteback:()=>{
+    if(cd)recordPagePace(cd,cd.pos);
+    stopTTS();exitNativeFs();readerFs=false;rSpk=false;
+    noteReaderActive=false;cd=null;rHlOpen=false;rBmOpen=false;rsOpen=false;
+    render();
+  },
   notefinish:()=>{
     if(cd)recordPagePace(cd,cd.pos);
     stopTTS();exitNativeFs();readerFs=false;rSpk=false;
     if(activeSession&&cd)activeSession.wpm=cd.wpm;
-    noteReaderActive=false;cd=null;rHlOpen=false;rsOpen=false;
+    noteReaderActive=false;cd=null;rHlOpen=false;rBmOpen=false;rsOpen=false;
     openPostReflect();render();
   },
   togCardOpt:()=>{cardOptOpen=!cardOptOpen;render()},
@@ -742,9 +798,9 @@ const ACTIONS={
   ex:()=>runCardAI('ex'),
   mn:()=>runCardAI('mn'),
   qmtab:t=>{qmTab=t.dataset.v==='match'?'match':'quiz';qz=null;mt=null;render()},
-  pick:t=>{if(qz&&qz.pick==null){qz.pick=+t.dataset.i;qz.n++;if(qz.o[qz.pick]==qz.c.back)qz.ok++;render()}},
+  pick:t=>{if(qz&&qz.pick==null){qz.pick=+t.dataset.i;qz.n++;if(qz.o[qz.pick]==qz.c.back)qz.ok++;if(window.SFBus&&qz.n>=Math.min(5,qmPool.length||5))SFBus.emit('test:completed',{mode:'quiz',acc:Math.round((qz.ok/Math.max(1,qz.n))*100)});render()}},
   nq:()=>{nextQ();render()},
-  mp:t=>{if(!mt||mt.end)return;const i=+t.dataset.i,x=mt.t[i];if(mt.sel==null)mt.sel=i;else if(mt.sel==i)mt.sel=null;else{if(mt.t[mt.sel].k==x.k&&mt.t[mt.sel].s!=x.s){mt.done.add(x.k);if(mt.done.size*2==mt.t.length)mt.end=Date.now()}mt.sel=null}render()},
+  mp:t=>{if(!mt||mt.end)return;const i=+t.dataset.i,x=mt.t[i];if(mt.sel==null)mt.sel=i;else if(mt.sel==i)mt.sel=null;else{if(mt.t[mt.sel].k==x.k&&mt.t[mt.sel].s!=x.s){mt.done.add(x.k);if(mt.done.size*2==mt.t.length){mt.end=Date.now();if(window.SFBus)SFBus.emit('test:completed',{mode:'match',acc:100})}}mt.sel=null}render()},
   mn2:()=>{mt=null;render()},
   clozewrap:()=>{
     const el=$('f');if(!el)return;
@@ -764,10 +820,10 @@ const ACTIONS={
     if(!f)return;
     if(!b&&typeof hasCloze==='function'&&hasCloze(f))b=extractClozeAnswers(f)||'Cloze';
     if(!b)return;
-    const pr=(val('progIn')||'General').trim()||'General';
-    const yr=(val('yearIn')||'Year 1').trim()||'Year 1';
-    const cr=(val('crsIn')||val('d')||'General').trim()||'General';
-    const un=(val('unitIn')||'Unit 1').trim()||'Unit 1';
+    const pr=(val('impProg')||val('progIn')||prefillProg||'General').trim()||'General';
+    const yr=(val('impYear')||val('yearIn')||prefillYear||'Year 1').trim()||'Year 1';
+    const cr=(val('impCrs')||val('crsIn')||val('d')||prefillCourse||'General').trim()||'General';
+    const un=(val('impUnit')||val('unitIn')||prefillUnit||'Unit 1').trim()||'Unit 1';
     const dk=(val('d')||cr||'General').trim()||'General';
     addCard(f,b,dk);
     const c=S.cards[S.cards.length-1];
@@ -791,7 +847,7 @@ const ACTIONS={
     if($('f')){$('f').value='';$('f').focus()}
     if($('b'))$('b').value='';
   },
-  impcsv:()=>{const lines=val('impTxt').split(/\r?\n/).filter(Boolean);const pr=(val('progIn')||'General').trim()||'General',yr=(val('yearIn')||'Year 1').trim()||'Year 1',cr=(val('crsIn')||val('d')||'Imported').trim()||'Imported',un=(val('unitIn')||'Unit 1').trim()||'Unit 1',dk=(val('d')||cr||'Imported').trim()||'Imported';let n=0;lines.forEach(l=>{const p=l.includes('\t')?l.split('\t'):l.split(',');if(p.length>=2){addCard(p[0].trim(),p.slice(1).join(',').trim(),dk);const c=S.cards[S.cards.length-1];c.program=pr;c.year=yr;c.course=cr;c.unit=un;if(window.SFNoteEngine&&SFNoteEngine.observeUserCard)SFNoteEngine.observeUserCard(c,'csv');n++}});if(n){S.studyUnits=Array.isArray(S.studyUnits)?S.studyUnits:[];if(!S.studyUnits.some(u=>u.program===pr&&u.year===yr&&u.course===cr&&u.unit===un))S.studyUnits.push({id:rid(),program:pr,year:yr,course:cr,unit:un})}save();emitCardChange({source:'csv',count:n,deck:dk});addMsg=`Imported ${n} card${n===1?'':'s'} into ${pr} › ${yr} › ${cr} › ${un}.`;render()},
+  impcsv:()=>{const lines=val('impTxt').split(/\r?\n/).filter(Boolean);const pr=(val('impProg')||val('progIn')||prefillProg||'General').trim()||'General',yr=(val('impYear')||val('yearIn')||prefillYear||'Year 1').trim()||'Year 1',cr=(val('impCrs')||val('crsIn')||val('d')||prefillCourse||'Imported').trim()||'Imported',un=(val('impUnit')||val('unitIn')||prefillUnit||'Unit 1').trim()||'Unit 1',dk=(val('d')||cr||'Imported').trim()||'Imported';let n=0;lines.forEach(l=>{const p=l.includes('\t')?l.split('\t'):l.split(',');if(p.length>=2){addCard(p[0].trim(),p.slice(1).join(',').trim(),dk);const c=S.cards[S.cards.length-1];c.program=pr;c.year=yr;c.course=cr;c.unit=un;if(window.SFNoteEngine&&SFNoteEngine.observeUserCard)SFNoteEngine.observeUserCard(c,'csv');n++}});if(n){S.studyUnits=Array.isArray(S.studyUnits)?S.studyUnits:[];if(!S.studyUnits.some(u=>u.program===pr&&u.year===yr&&u.course===cr&&u.unit===un))S.studyUnits.push({id:rid(),program:pr,year:yr,course:cr,unit:un})}save();emitCardChange({source:'csv',count:n,deck:dk});addMsg=`Imported ${n} card${n===1?'':'s'} into ${pr} › ${yr} › ${cr} › ${un}.`;render()},
   gen:async()=>{if(!hasAI())return;const p=val('p').trim();if(!p)return;const pr=(val('progIn')||'General').trim()||'General',yr=(val('yearIn')||'Year 1').trim()||'Year 1',cr=(val('crsIn')||val('d')||'AI Generated').trim()||'AI Generated',un=(val('unitIn')||'Unit 1').trim()||'Unit 1',dk=(val('d')||cr||'AI Generated').trim()||'AI Generated';genBusy=true;render();try{const r=await askGemini(`Turn into 5 flashcards. Return ONLY JSON array [{"front":"","back":""}]:\n${p.slice(0,4000)}`,{json:true,bg:false,maxOut:700});if(Array.isArray(r.data)){r.data.forEach(c=>{addCard(c.front,c.back,dk);const nc=S.cards[S.cards.length-1];nc.program=pr;nc.year=yr;nc.course=cr;nc.unit=un});save();emitCardChange({source:'ai',count:r.data.length,deck:dk});addMsg=`Generated ${r.data.length} cards into ${dk}.`}}catch(x){addMsg='Generation failed: '+x.message}genBusy=false;render()},
   nadd:()=>{const ti=val('nt').trim();if(!ti)return;const body=val('noteBody').trim();S.docs.push({id:rid(),title:ti,url:val('nu').trim(),body});if(window.SFBrain&&SFBrain.observeWriting)SFBrain.observeWriting(ti+' '+body,'Note');save();toast('Note saved to Library');render()},
   notetoreader:async()=>{
@@ -1438,6 +1494,10 @@ setInterval(()=>{
 let _lastRScrollY=0;
 document.addEventListener('input',e=>{
   if(e.target.id==='libSearch'){libQuery=e.target.value;render(true)}
+  else if(e.target.id==='impProg'){prefillProg=e.target.value.trim()}
+  else if(e.target.id==='impYear'){prefillYear=e.target.value.trim()}
+  else if(e.target.id==='impCrs'){prefillCourse=e.target.value.trim()}
+  else if(e.target.id==='impUnit'){prefillUnit=e.target.value.trim()}
   else if(e.target.id==='revSearch'){reviewQuery=e.target.value;render(true)}
   else if(e.target.id==='ntcText'){ntcTextDraft=e.target.value}
   else if(e.target.id==='labTypeIn'){labTyped=e.target.value}
@@ -1552,10 +1612,10 @@ document.addEventListener('change',async e=>{
     try{
       const meta={
         title:$('impNoteTitle')?val('impNoteTitle').trim():'',
-        program:$('impNoteProg')?val('impNoteProg').trim():'',
-        year:$('impNoteYear')?val('impNoteYear').trim():'',
-        course:$('impNoteCrs')?val('impNoteCrs').trim():'',
-        unit:$('impNoteUnit')?val('impNoteUnit').trim():''
+        program:($('impProg')?val('impProg').trim():'')||($('impNoteProg')?val('impNoteProg').trim():'')||prefillProg||'',
+        year:($('impYear')?val('impYear').trim():'')||($('impNoteYear')?val('impNoteYear').trim():'')||prefillYear||'',
+        course:($('impCrs')?val('impCrs').trim():'')||($('impNoteCrs')?val('impNoteCrs').trim():'')||prefillCourse||'',
+        unit:($('impUnit')?val('impUnit').trim():'')||($('impNoteUnit')?val('impNoteUnit').trim():'')||prefillUnit||''
       };
       if(!window.SFPicNotes)throw new Error('Picture-to-Notes OCR engine not loaded');
       const res=await SFPicNotes.importPicturesToNote(files,meta,{
@@ -1564,6 +1624,7 @@ document.addEventListener('change',async e=>{
       const doc=res&&res.doc;
       if(doc){
         noteActiveId=doc.id;
+        if(window.SFBus)SFBus.emit('notes:imported',{id:doc.id,pages:doc.n||1,source:'picture'});
         rMsg=`Transcribed "${doc.title}" (${doc.n} page${doc.n===1?'':'s'} · ${doc.ocrConf||0}% OCR clarity).`;
         toast(`Created note from picture: ${doc.title}`);
         if($('impNoteTitle'))$('impNoteTitle').value='';
@@ -1576,14 +1637,17 @@ document.addEventListener('change',async e=>{
     try{
       const meta={
         title:$('impNoteTitle')?val('impNoteTitle').trim():'',
-        program:$('impNoteProg')?val('impNoteProg').trim():'',
-        year:$('impNoteYear')?val('impNoteYear').trim():'',
-        course:$('impNoteCrs')?val('impNoteCrs').trim():'',
-        unit:$('impNoteUnit')?val('impNoteUnit').trim():''
+        program:($('impProg')?val('impProg').trim():'')||($('impNoteProg')?val('impNoteProg').trim():'')||prefillProg||'',
+        year:($('impYear')?val('impYear').trim():'')||($('impNoteYear')?val('impNoteYear').trim():'')||prefillYear||'',
+        course:($('impCrs')?val('impCrs').trim():'')||($('impNoteCrs')?val('impNoteCrs').trim():'')||prefillCourse||'',
+        unit:($('impUnit')?val('impUnit').trim():'')||($('impNoteUnit')?val('impNoteUnit').trim():'')||prefillUnit||''
       };
       const doc=window.SFLink?await SFLink.importFileToReader(file,meta):null;
       rMsg=doc?`Added ${doc.title} (${doc.n} page${doc.n===1?'':'s'})`:'Import unavailable';
-      if(doc&&id=='noteReaderFile'){toast(`Imported ${doc.title} (${doc.ext})`);noteActiveId=doc.id;}
+      if(doc){
+        if(window.SFBus)SFBus.emit('notes:imported',{id:doc.id,pages:doc.n||1,source:id==='rf'?'book':'file'});
+        if(id=='noteReaderFile'){toast(`Imported ${doc.title} (${doc.ext})`);noteActiveId=doc.id;}
+      }
     }catch(x){rMsg='Import error: '+x.message}
     render();
   }
@@ -1673,7 +1737,7 @@ document.addEventListener('change',async e=>{
       const chosen=e.target.value;
       if(chosen&&chosen!=='All'){
         const d=libraryDecks().find(x=>x.unit===chosen&&(fProg==='All'||x.program===fProg)&&(fYear==='All'||x.year===fYear)&&(fCourse==='All'||x.course===fCourse));
-        if(d){previewMode='library';previewDeckKey=d.key;renderModal()}
+        if(d){libDepositKey=d.key;libViewingNoteId='';libViewingNotePages=[];libViewingNoteImgs=[];}
       }
       fUnit='All';
     }

@@ -1,0 +1,6 @@
+[Unit]
+Description=Restart Study Forge IBKR Relay after verified git deploy (root-owned, no sudoers needed)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemctl try-reload-or-restart studyforge-relay.service

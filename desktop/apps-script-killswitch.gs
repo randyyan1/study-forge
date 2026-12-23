@@ -94,14 +94,79 @@ function buildStatusPayload(p) {
   };
 }
 
+function bytesToHex_(bytes) {
+  var hex = '';
+  for (var i = 0; i < bytes.length; i++) {
+    var v = (bytes[i] < 0 ? bytes[i] + 256 : bytes[i]).toString(16);
+    hex += (v.length === 1 ? '0' : '') + v;
+  }
+  return hex;
+}
+
+function executePanic_(p, revokeDev, rawActor, secretToRedact, nowIso) {
+  var actor = sanitizeActor(rawActor, secretToRedact);
+  p.setProperty('SF_KILL_SWITCH', '1');
+  p.setProperty('SF_FULL_FREEZE', '1');
+  p.setProperty('SF_LAST_PANIC_AT', nowIso);
+  p.setProperty('SF_PANIC_ACTOR', actor);
+
+  var revoked = parseRevokedSet(p.getProperty('SF_REVOKED_DEVICES'));
+  var devNorm = normalizeDeviceId(revokeDev);
+  if (devNorm && revoked.indexOf(devNorm) < 0) {
+    revoked.push(devNorm);
+    revoked.sort();
+    p.setProperty('SF_REVOKED_DEVICES', revoked.join(','));
+  }
+
+  return {
+    ok: true,
+    mode: 'panic',
+    killSwitch: true,
+    fullFreeze: true,
+    wipeSecrets: true,
+    revokedCount: revoked.length,
+    lastPanicAt: nowIso,
+    panicActor: actor,
+    reason: 'Remote panic trigger invoked',
+    ts: nowIso
+  };
+}
+
+function executeUnfreeze_(p, rawActor, secretToRedact, nowIso) {
+  var unfreezeActor = sanitizeActor(rawActor, secretToRedact);
+  p.setProperty('SF_KILL_SWITCH', '0');
+  p.setProperty('SF_FULL_FREEZE', '0');
+  p.setProperty('SF_LAST_UNFREEZE_AT', nowIso);
+  p.setProperty('SF_UNFREEZE_ACTOR', unfreezeActor);
+  return {
+    ok: true,
+    mode: 'unfreeze',
+    killSwitch: false,
+    fullFreeze: false,
+    unfreezeActor: unfreezeActor,
+    ts: nowIso
+  };
+}
+
 function doGet(e) {
   var params = (e && e.parameter) || {};
   var mode = String(params.mode || '').trim().toLowerCase();
   var p = PropertiesService.getScriptProperties();
 
   // Explicit read-only status branch — never triggers panic/mutation logic
-  if (mode === 'status' || (!mode && !params.panic && !params.unfreezeKey)) {
+  if (mode === 'status' || (!mode && !params.panic && !params.unfreezeKey && !params.sig)) {
     return jsonOut(buildStatusPayload(p));
+  }
+
+  // Raw query-string secrets leak into browser history, proxy logs & Referer headers.
+  // Require POST JSON body or short-lived HMAC-signed GET tokens (?mode=panic&ts=...&sig=...).
+  var allowLegacyGet = p.getProperty('SF_ALLOW_LEGACY_GET') === '1';
+  if ((params.panic || params.unfreezeKey) && !allowLegacyGet) {
+    return jsonOut({
+      ok: false,
+      err: 'QUERY_SECRET_DISALLOWED',
+      hint: 'Send secrets in POST JSON body (op=panic/unfreeze) or use short-lived HMAC-signed GET token (ts + sig).'
+    });
   }
 
   var lock = LockService.getScriptLock();
@@ -110,63 +175,42 @@ function doGet(e) {
     lock.waitLock(10000);
     locked = true;
   } catch (_) {
-    // Fail-closed on lock contention during security mutations
     return jsonOut({ ok: false, err: 'LOCK_BUSY', killSwitch: true, fullFreeze: true });
   }
 
   try {
     var panicKey = p.getProperty('SF_PANIC_KEY') || '';
     var unfreezeKey = p.getProperty('SF_UNFREEZE_KEY') || '';
-    var nowIso = new Date().toISOString();
+    var nowMs = Date.now();
+    var nowIso = new Date(nowMs).toISOString();
 
-    if (mode === 'unfreeze') {
+    // Short-lived signed 1-tap GET panic token (raw SF_PANIC_KEY never appears in URL)
+    if (mode === 'panic' && params.ts && params.sig && panicKey) {
+      var tsNum = Number(params.ts);
+      var lastTs = Number(p.getProperty('SF_LAST_SIGNED_TS') || 0);
+      var devArg = normalizeDeviceId(params.revoke || '');
+      var actorArg = sanitizeActor(params.actor || 'signed-link', panicKey);
+      var msg = 'panic|' + String(params.ts) + '|' + devArg + '|' + actorArg;
+      var expectedHex = bytesToHex_(Utilities.computeHmacSha256Signature(msg, panicKey));
+      if (!isFinite(tsNum) || Math.abs(nowMs - tsNum) > 60000 || tsNum <= lastTs ||
+          !constantTimeSecretEqual(String(params.sig).toLowerCase(), expectedHex.toLowerCase())) {
+        return jsonOut({ ok: false, err: 'INVALID_OR_EXPIRED_TOKEN' });
+      }
+      p.setProperty('SF_LAST_SIGNED_TS', String(tsNum));
+      return jsonOut(executePanic_(p, devArg, actorArg, panicKey, nowIso));
+    }
+
+    if (allowLegacyGet && mode === 'unfreeze') {
       if (!panicKey || !unfreezeKey ||
           !constantTimeSecretEqual(params.panic, panicKey) ||
           !constantTimeSecretEqual(params.unfreezeKey, unfreezeKey)) {
         return jsonOut({ ok: false, err: 'UNAUTHORIZED' });
       }
-      var unfreezeActor = sanitizeActor(params.actor, unfreezeKey);
-      p.setProperty('SF_KILL_SWITCH', '0');
-      p.setProperty('SF_FULL_FREEZE', '0');
-      p.setProperty('SF_LAST_UNFREEZE_AT', nowIso);
-      p.setProperty('SF_UNFREEZE_ACTOR', unfreezeActor);
-      return jsonOut({
-        ok: true,
-        mode: 'unfreeze',
-        killSwitch: false,
-        fullFreeze: false,
-        unfreezeActor: unfreezeActor,
-        ts: nowIso
-      });
+      return jsonOut(executeUnfreeze_(p, params.actor, unfreezeKey, nowIso));
     }
 
-    if ((mode === 'panic' || !mode) && params.panic && constantTimeSecretEqual(params.panic, panicKey)) {
-      var actor = sanitizeActor(params.actor, panicKey);
-      p.setProperty('SF_KILL_SWITCH', '1');
-      p.setProperty('SF_FULL_FREEZE', '1');
-      p.setProperty('SF_LAST_PANIC_AT', nowIso);
-      p.setProperty('SF_PANIC_ACTOR', actor);
-
-      var revoked = parseRevokedSet(p.getProperty('SF_REVOKED_DEVICES'));
-      var devNorm = normalizeDeviceId(params.revoke);
-      if (devNorm && revoked.indexOf(devNorm) < 0) {
-        revoked.push(devNorm);
-        revoked.sort();
-        p.setProperty('SF_REVOKED_DEVICES', revoked.join(','));
-      }
-
-      return jsonOut({
-        ok: true,
-        mode: 'panic',
-        killSwitch: true,
-        fullFreeze: true,
-        wipeSecrets: true,
-        revokedCount: revoked.length,
-        lastPanicAt: nowIso,
-        panicActor: actor,
-        reason: 'Remote panic trigger invoked via webhook',
-        ts: nowIso
-      });
+    if (allowLegacyGet && (mode === 'panic' || !mode) && params.panic && constantTimeSecretEqual(params.panic, panicKey)) {
+      return jsonOut(executePanic_(p, params.revoke, params.actor, panicKey, nowIso));
     }
 
     return jsonOut({ ok: false, err: 'UNAUTHORIZED' });
@@ -267,6 +311,36 @@ function doPost(e) {
   } catch (_) {
     return jsonOut({ err: 'BAD_JSON' });
   }
+
+  // Preferred POST-body security mutations (keeps secrets out of URLs / proxy logs / Referer)
+  if (body && (body.op === 'panic' || body.op === 'unfreeze')) {
+    var secLock = LockService.getScriptLock();
+    var secLocked = false;
+    try { secLock.waitLock(10000); secLocked = true; } catch (_) {
+      return jsonOut({ ok: false, err: 'LOCK_BUSY', killSwitch: true, fullFreeze: true });
+    }
+    try {
+      var sp = PropertiesService.getScriptProperties();
+      var pKey = sp.getProperty('SF_PANIC_KEY') || '';
+      var uKey = sp.getProperty('SF_UNFREEZE_KEY') || '';
+      var iso = new Date().toISOString();
+      if (body.op === 'panic') {
+        if (!pKey || !constantTimeSecretEqual(body.panicKey, pKey)) {
+          return jsonOut({ ok: false, err: 'UNAUTHORIZED' });
+        }
+        return jsonOut(executePanic_(sp, body.revoke || '', body.actor || 'post-panic', pKey, iso));
+      }
+      if (!pKey || !uKey ||
+          !constantTimeSecretEqual(body.panicKey, pKey) ||
+          !constantTimeSecretEqual(body.unfreezeKey, uKey)) {
+        return jsonOut({ ok: false, err: 'UNAUTHORIZED' });
+      }
+      return jsonOut(executeUnfreeze_(sp, body.actor || 'post-unfreeze', uKey, iso));
+    } finally {
+      if (secLocked) secLock.releaseLock();
+    }
+  }
+
   var blocked = checkSecurityGate(body);
   if (blocked) return jsonOut(blocked);
 

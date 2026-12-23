@@ -25,7 +25,7 @@ function mount3D(box){
   if(window.THREE&&THREE.OrbitControls)return mount3Dnow(box);
   box.innerHTML='<div class="m" style="padding:16px;color:#cfd6df">Loading 3D engine…</div>';
   loadThree().then(()=>{const b=$('v3dBox');if(b&&sec=='study'&&sub=='anat')mount3Dnow(b)})
-    .catch(()=>{const b=$('v3dBox');if(b)b.innerHTML='<div class="m" style="padding:16px;color:#fecaca">The 3D engine needs internet the first time. Reconnect and reopen this screen.</div>'});
+    .catch(()=>{const b=$('v3dBox');if(b&&sec=='study'&&sub=='anat')renderOffline3DFallback(b)});
 }
 
 function loadNihOrgans(){
@@ -777,8 +777,37 @@ async function extractVideoFrames(fileOrBlob,count=4){
 // ==================== PDF.JS & READING ====================
 async function loadPdfJs(){
   if(window.pdfjsLib)return;
-  await new Promise((ok,no)=>{const e=document.createElement('script');e.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';e.onload=ok;e.onerror=()=>no(new Error('pdf.js failed'));document.head.appendChild(e)});
+  await loadJS('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',{
+    integrity:'sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e',
+    localFallback:'./vendor/pdf.min.js'
+  });
   pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+}
+function renderOffline3DFallback(box){
+  if(!box)return;
+  const label=anatModel==='chem'?'Chemistry (2D Schematic Fallback)':anatModel==='phys'?'Physics (2D Schematic Fallback)':anatModel==='eng'?'Engineering (2D Schematic Fallback)':'Anatomy (2D Schematic Fallback)';
+  const parts=anatModel==='body'
+    ?[['Heart',160,110,'#be123c','Pumps oxygenated blood through systemic circulation.'],['Lungs',95,95,'#0ea5e9','Gas exchange: O2 uptake and CO2 elimination.'],['Kidneys',160,185,'#b45309','Filtration, blood pressure (RAAS), and acid-base balance.']]
+    :[['Core Model',160,120,'#145343','Offline 2D schematic active (3D CDN unavailable).']];
+  box.innerHTML=`<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;padding:16px;text-align:center">
+    <div class="m" style="margin-bottom:8px"><b>${esc(label)}</b></div>
+    <canvas id="sfOffline3dCv" width="320" height="240" style="max-width:100%;border-radius:12px;background:var(--surf)"></canvas>
+  </div>`;
+  const cv=$('sfOffline3dCv');if(!cv)return;
+  const ctx=cv.getContext('2d');
+  ctx.clearRect(0,0,320,240);
+  const fg=getComputedStyle(document.documentElement).getPropertyValue('--fg').trim()||'#1e293b';
+  parts.forEach(([name,x,y,col])=>{
+    ctx.beginPath();ctx.arc(x,y,26,0,Math.PI*2);ctx.fillStyle=col;ctx.globalAlpha=.22;ctx.fill();
+    ctx.globalAlpha=1;ctx.lineWidth=2;ctx.strokeStyle=col;ctx.stroke();
+    ctx.fillStyle=fg;ctx.font='600 12px Lexend,sans-serif';ctx.textAlign='center';ctx.fillText(name,x,y+4);
+  });
+  cv.onclick=ev=>{
+    const r=cv.getBoundingClientRect();
+    const mx=(ev.clientX-r.left)*(320/r.width), my=(ev.clientY-r.top)*(240/r.height);
+    const hit=parts.find(([,x,y])=>Math.hypot(mx-x,my-y)<=30);
+    if(hit){anatSelected={name:hit[0],info:hit[4]||''};const ib=$('anatInfoBox');if(ib)ib.innerHTML=`<div class="notice info"><b>${esc(hit[0])}</b><div style="font-weight:400;margin-top:4px">${esc(hit[4]||'')}</div></div>`;}
+  };
 }
 
 // Client-side zero-dependency PPTX (ZIP + XML) & DOCX text extractor so imported slides open cleanly in Reader

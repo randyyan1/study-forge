@@ -93,7 +93,7 @@ $mime = @{
   '.gltf' = 'model/gltf+json'
 }
 
-$csp = "default-src 'self'; script-src 'self' blob: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; worker-src 'self' blob:; connect-src 'self' https://generativelanguage.googleapis.com https://script.google.com https://script.googleusercontent.com https://api.dictionaryapi.dev https://en.wiktionary.org https://fr.wiktionary.org https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://fonts.googleapis.com https://fonts.gstatic.com https://raw.githubusercontent.com https://*.ts.net http://127.0.0.1:11434 http://localhost:11434 http://127.0.0.1:8787 http://localhost:8787; frame-src 'self' https:; object-src 'none'; base-uri 'self'; frame-ancestors 'self';"
+$csp = (Get-Content -Raw (Join-Path $PSScriptRoot 'csp-policy.json') | ConvertFrom-Json).csp
 
 $bindAddr = if ($Lan) { [System.Net.IPAddress]::Any } else { [System.Net.IPAddress]::Loopback }
 $listener = New-Object System.Net.Sockets.TcpListener($bindAddr, $Port)

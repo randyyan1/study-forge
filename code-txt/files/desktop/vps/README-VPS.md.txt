@@ -22,8 +22,9 @@ Your iPad / iPhone / MacBook (Tailscale VPN)
 - `install-vps.sh`: Installs `git`, `nodejs`, `caddy`, `ufw`, generates a read-only GitHub SSH Deploy Key, clones your private/public repo into `/opt/studyforge`, generates a random 64-char hex `RELAY_HMAC_SECRET`, and enables `systemd` services.
 - `update-from-git.sh`: Pulls `main` cleanly and copies `index.html`, `js/`, `styles/`, `icons/`, `models/`, `manifest.webmanifest`, and `sw.js` to `/var/www/studyforge`.
 - `Caddyfile`: Serves static files (including `model/gltf-binary` `.glb` organs) and reverse-proxies `/ibkr/*` to `127.0.0.1:8787`.
-- `studyforge-relay.service`: Hardened `systemd` unit (`ProtectSystem=strict`, `NoNewPrivileges=true`) running `desktop/ibkr-relay-template.mjs`.
-- `studyforge-sync.service` & `studyforge-sync.timer`: Auto-pulls updates from your private/public GitHub repo every 5 minutes.
+- `studyforge-relay.service`: Hardened `systemd` unit (`ProtectSystem=strict`, `NoNewPrivileges=true`) running `desktop/ibkr-relay-template.mjs` with persisted nonces, monotonic sequence tracking, and ±45s skew window.
+- `studyforge-sync.service` & `studyforge-sync.timer`: Auto-pulls updates from your private/public GitHub repo every 5 minutes (`NoNewPrivileges=true`, `InaccessiblePaths=/etc/studyforge /var/lib/studyforge /var/log/studyforge`, zero `sudo` usage).
+- `studyforge-relay-watch.path` & `studyforge-relay-watch.service`: Root-owned systemd path watcher that restarts `studyforge-relay.service` when `desktop/ibkr-relay-template.mjs` changes, eliminating `/etc/sudoers.d/studyforge-relay`.
 - `relay.env.example`: Secret template copied to `/etc/studyforge/relay.env` (`chmod 640`, never committed to Git). Includes `MAX_ORDER_CAD`, rolling 24h `MAX_DAILY_CAD`, persistent `RELAY_STATE_FILE` (`/var/lib/studyforge/relay-state.json`), and redaction-safe JSONL `RELAY_AUDIT_LOG` (`/var/log/studyforge/ibkr-audit.jsonl`, enforced outside `/var/www`).
 
 ---

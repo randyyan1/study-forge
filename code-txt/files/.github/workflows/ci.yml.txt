@@ -18,9 +18,13 @@ jobs:
           node-version: "20"
       - name: Syntax-check all JS modules & relay
         run: |
-          for f in js/*.js desktop/main.js desktop/preload.js desktop/ibkr-relay-template.mjs; do
+          for f in js/*.js desktop/main.js desktop/preload.js desktop/ibkr-relay-template.mjs tests/*.mjs; do
             node --check "$f"
           done
+      - name: Verify module contracts, CSP parity & run behavioral unit tests
+        run: |
+          node tests/verify-modules.mjs
+          SF_TEST_IMPORT=1 node --test tests/studyforge.test.mjs
       - name: Verify sw.js cache parity, UTF-8, mojibake, desktop config & NIH GLB headers
         run: |
           node -e '

@@ -27,18 +27,24 @@ window.SFLink = (() => {
     const getPgs = (window.SFStorage && SFStorage.tgetPages) ? SFStorage.tgetPages : tget;
     rtx = (await getPgs(doc.id)) || [];
     pdfDocObj = null;
-    readerFs = true;
+    readerFs = false;
     readerChrome = true;
     rsOpen = false;
     rHlOpen = false;
+    rBmOpen = false;
     rToolsOpen = false;
     rQuickMode = '';
     rLastDocKey = '';
     if (doc.isPdf) {
       const raw = await tget(doc.id + '_raw');
       if (raw && typeof loadPdfJs === 'function') {
-        await loadPdfJs();
-        pdfDocObj = await pdfjsLib.getDocument({ data: new Uint8Array(raw) }).promise;
+        try {
+          await loadPdfJs();
+          pdfDocObj = await pdfjsLib.getDocument({ data: new Uint8Array(raw) }).promise;
+        } catch (_) {
+          S.rd.pdfMode = 'reflow';
+          pdfDocObj = null;
+        }
       }
     }
     pageActiveMs = 0;

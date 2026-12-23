@@ -46,7 +46,9 @@ function setRoute(g,s,isBack){
   if(sec=='study'&&sub=='anat')unmount3D();
   if(g!='study'||(s&&s!='review')){focusCardId=null;cardEditOpen=false;reviewActive=false;reviewFs=false;cardStartedTs=0;reviewQueue=[];if(previewMode==='review')previewDeckKey='';if(interleaveTarget==='review')interleaveModalOpen=false;}
   if(g!='study'||s!='qm'){qmActive=false;qz=null;mt=null;if(previewMode==='qm')previewDeckKey='';if(interleaveTarget==='qm')interleaveModalOpen=false;}
+  if(g!='study'||s!='problems'){if(window.SFProblems&&SFProblems.exitSession)SFProblems.exitSession();}
   if(g=='study'&&s=='problems'&&!(prevSnap.sec==='study'&&prevSnap.sub==='problems')&&!window._sfKeepProbMode){probMode='';}
+  if(g!='study'||s!='library'){libDepositKey='';libViewingNoteId='';libViewingNotePages=[];libViewingNoteImgs=[];}
   window._sfKeepProbMode=false;
   if(g!='study')studyPregameDone=false;
   if(g=='plan'&&s=='goals'){g='journal';s='tracking';journalTrackTab='goals'}
@@ -103,8 +105,10 @@ let deck='All', curCard=null, cardShown=false, cardAns='', cardFb='', cardOptOpe
 let addTagsOpen=false, addAiOpen=false, libTab='cards', libQuery='';
 let newUnitOpen=false, noteToCardsOpen=false, newCardOpen=false, revScopeChosen=false;
 let prefillProg='', prefillYear='', prefillCourse='', prefillUnit='', ntcTextDraft='', ntcNoteId='', revPracticeAll=false;
+let impCardMode='quick', impDestOpen=false, impOtherOpen=false;
 let selectedDeckKeys=[], previewDeckKey='', previewMode='review', interleaveModalOpen=false, interleaveScope='all', interleaveDeckKeys=[], reviewQueue=[];
-let qmSelectedDeckKeys=[], qmActive=false, qmPool=[], qmIdx=0, interleaveTarget='review', lastSelPage=1, noteImgsCache={};
+let qmSelectedDeckKeys=[], qmActive=false, qmPool=[], qmIdx=0, interleaveTarget='review', lastSelPage=1, noteImgsCache={}, rBmOpen=false;
+let libDepositKey='', libViewingNoteId='', libViewingNotePages=[], libViewingNoteImgs=[];
 let qmTab='quiz', qz=null, mt=null, addMsg='', genBusy=false;
 let jSparkOpen=false, jSpark='', jEchoOn=false, jPaperBusy=false, jPaperRes='', jQuickId='', jQuickMode='', jQuickTitle='', jQuickDate='', lastJournalId='', demoEcho=null, recapBusy=false, recapTxt='';
 let wFilter='all', wAiBusy=false, wDrill=null;
@@ -367,8 +371,8 @@ function libraryDecks(){
   const decks=allDeckModules().map(d=>({...d,notes:[]}));
   const byKey={};decks.forEach(d=>{byKey[d.key]=d});
   const ensure=(pr,yr,cr,un)=>{const key=makeDeckKey(pr,yr,cr,un);if(!byKey[key]){const [program,year,course,unit]=key.split('|||');byKey[key]={key,program,year,course,unit,title:`${course} · ${unit}`,sub:`${program} › ${year}`,cards:[],dueCards:[],notes:[]};decks.push(byKey[key])}return byKey[key]};
-  (S.lib||[]).forEach(d=>{if(d.program||d.course||d.unit)ensure(d.program,d.year,d.course,d.unit||'General Notes').notes.push({kind:'lib',doc:d});else ensure('Unclassified','Notes','Notes','Imported').notes.push({kind:'lib',doc:d})});
-  (S.docs||[]).forEach(d=>ensure('Unclassified','Notes','Notes','Quick Notes').notes.push({kind:'doc',doc:d}));
+  (S.lib||[]).forEach(d=>{if(d.program||d.course||d.unit)ensure(d.program||'General',d.year||'Year 1',d.course||'Notes',d.unit||'General Notes').notes.push({kind:'lib',doc:d});else ensure('General','Year 1','Notes','General Notes').notes.push({kind:'lib',doc:d})});
+  (S.docs||[]).forEach(d=>ensure('General','Year 1','Notes','Quick Notes').notes.push({kind:'doc',doc:d}));
   return decks;
 }
 function sanitizeDriveSeg(s){

@@ -233,19 +233,16 @@ function isSafeExternalUrl(rawUrl) {
   return true;
 }
 
-const DESKTOP_CSP = [
-  "default-src 'self'",
-  "script-src 'self' blob: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net",
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "font-src 'self' https://fonts.gstatic.com data:",
-  "img-src 'self' data: blob: https:",
-  "worker-src 'self' blob:",
-  "connect-src 'self' https://generativelanguage.googleapis.com https://script.google.com https://script.googleusercontent.com https://api.dictionaryapi.dev https://en.wiktionary.org https://fr.wiktionary.org https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://fonts.googleapis.com https://fonts.gstatic.com https://raw.githubusercontent.com https://*.ts.net http://127.0.0.1:11434 http://localhost:11434 http://127.0.0.1:8787 http://localhost:8787",
-  "frame-src 'self' https:",
-  "object-src 'none'",
-  "base-uri 'self'",
-  "frame-ancestors 'self'"
-].join('; ') + ';';
+const DESKTOP_CSP = (() => {
+  try {
+    const raw = fs.readFileSync(path.join(__dirname, 'csp-policy.json'), 'utf8');
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed.csp === 'string' && parsed.csp.trim()) {
+      return parsed.csp.trim();
+    }
+  } catch (_) {}
+  return "default-src 'self'; script-src 'self' blob: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; worker-src 'self' blob:; connect-src 'self' https://generativelanguage.googleapis.com https://script.google.com https://script.googleusercontent.com https://api.dictionaryapi.dev https://en.wiktionary.org https://fr.wiktionary.org https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://fonts.googleapis.com https://fonts.gstatic.com https://raw.githubusercontent.com https://*.ts.net http://127.0.0.1:11434 http://localhost:11434 http://127.0.0.1:8787 http://localhost:8787; frame-src 'self' https:; object-src 'none'; base-uri 'self'; frame-ancestors 'self';";
+})();
 
 function startLocalServer() {
   return new Promise((resolve) => {

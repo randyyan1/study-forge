@@ -1,0 +1,177 @@
+// StudyForge Core Global & Module Type Contracts (TypeScript/JSDoc Reference)
+export interface StudyCard {
+  id: string;
+  front: string;
+  back: string;
+  deck: string;
+  program?: string;
+  year?: string;
+  course?: string;
+  unit?: string;
+  align?: 'center' | 'left';
+  ease: number;
+  int: number;
+  reps: number;
+  due: number;
+  lapses?: number;
+  leech?: boolean;
+  confHist?: Array<{ d: string; conf: string; q: number }>;
+  timeHist?: Array<{ d: string; sec: number; q: number }>;
+  avgSec?: number;
+  aiExplain?: string;
+  aiMnemonic?: string;
+  aiWhyQ?: string;
+}
+
+export interface LibraryBookmark {
+  p: number;
+  excerpt?: string;
+  ts?: number;
+}
+
+export interface LibraryDoc {
+  id: string;
+  title: string;
+  n: number;
+  pos: number;
+  hl: Array<{ txt: string; p: number }>;
+  bm?: LibraryBookmark[];
+  pnotes?: Record<number, string>;
+  isPdf?: boolean;
+  hasImgs?: boolean;
+  ext?: string;
+  wpm?: number;
+  program?: string;
+  year?: string;
+  course?: string;
+  unit?: string;
+}
+
+export interface SavedConcept {
+  id: string;
+  d: string;
+  program: string;
+  year: string;
+  track: string;
+  label: string;
+  unit: string;
+  prompt: string;
+  keyAns?: string;
+  sol: string;
+}
+
+export interface SFStorageAPI {
+  PAGE_CHUNK_SIZE: number;
+  CARD_SHARD_SIZE: number;
+  tputPages(docId: string, pages: string[]): Promise<void>;
+  tgetPages(docId: string): Promise<string[]>;
+  tgetPageChunk(docId: string, pageIdx: number): Promise<{ pages: string[]; offset: number; total: number }>;
+  tdelPages(docId: string): Promise<void>;
+}
+
+export interface SFInkAPI {
+  isOpen(): boolean;
+  isDrawing(): boolean;
+  toolbarHTML(doc: LibraryDoc, curPage: number): string;
+  layerHTML(docId: string, pageNum: number): string;
+  afterRender(root?: ParentNode): void;
+  ensureLoaded(docId: string): Promise<Record<number, unknown[]>>;
+  redrawAllVisible(root?: ParentNode): void;
+}
+
+export interface SFProblemsAPI {
+  KHAN_TRACKS: Record<string, { id: string; label: string; units: string[] }>;
+  TRACK_ORDER: string[];
+  ensureState(): unknown;
+  exitSession(): void;
+  render(v: HTMLElement): void;
+  selectTrack(trackId: string, unit?: string): void;
+  getSummary(): unknown;
+}
+
+export interface SFSecurityAPI {
+  PIN_ALG: string;
+  PBKDF2_ITERS: number;
+  getDeviceId(): string;
+  signOrderEnvelope(order: unknown, secretKey: string): Promise<{
+    payload: string;
+    alg: string;
+    ts: string;
+    nonce: string;
+    seq: number;
+    dev: string;
+    signature: string;
+  }>;
+  verifyAuditChain(): Promise<{ valid: boolean; count: number; brokenAt: number; headHash: string }>;
+}
+
+export interface SFAutoFundAPI {
+  ensureFundState(): unknown;
+  evaluateGuardrails(): { ok: boolean; reasons: string[]; equity: number; drawdownPct: number };
+  computeRebalanceOrders(): { orders: unknown[]; guard: unknown };
+  runCycle(opts?: { executePaper?: boolean; audit?: boolean }): Promise<unknown>;
+}
+
+export interface SFWorkloadProfile {
+  tier: 'desktop-high' | 'balanced' | 'mobile-low';
+  platform: string;
+  label: string;
+  cores: number;
+  memGb: number;
+  frameBudgetMs: number;
+  saveDebounceMs: number;
+  busFlushMs: number;
+}
+
+export interface SFWorkloadAPI {
+  profile(): SFWorkloadProfile;
+  detectProfile(env?: unknown): SFWorkloadProfile;
+  runHeavy(kind: string, payload?: unknown, localFallback?: () => unknown): Promise<unknown>;
+  scheduleHeavyIdle(key: string, fn: () => void): void;
+  runSliced<T>(items: T[], fn: (item: T, idx: number) => void, onDone?: () => void): void;
+  memo<T>(key: string, revision: string | number, computeFn: () => T): T;
+  invalidate(prefix?: string): void;
+  emitLight(event: string, payload?: unknown): void;
+  stats(): Record<string, unknown>;
+}
+
+export interface SFNeuralNetAPI {
+  SECTIONS: string[];
+  SECTION_LABELS: Record<string, string>;
+  ensureNet(): Record<string, unknown>;
+  encodeContext(stateOverride?: unknown, hourOverride?: number): number[];
+  forward(x: number[], netOverride?: unknown): { h: number[]; logits: number[]; probs: number[] };
+  predict(stateOverride?: unknown, hourOverride?: number): Record<string, unknown>;
+  trainStep(targetSection: string, reward?: number, xOverride?: number[], meta?: unknown): { loss: number; probs: number[] } | null;
+  observe(event: string, payload?: unknown): void;
+  registerSection(id: string, extractor?: () => number): boolean;
+  isEnabled(): boolean;
+  setEnabled(on: boolean): void;
+  reset(): Record<string, unknown>;
+  getSummary(): Record<string, unknown>;
+}
+
+export interface StudyForgeState {
+  _schemaVersion: number;
+  cards: StudyCard[];
+  docs: Array<{ id: string; title: string; url?: string; body?: string }>;
+  books: Array<{ id: string; title: string; author?: string; pages: number; page: number; st: string; log: unknown[] }>;
+  lib: LibraryDoc[];
+  problems: {
+    activeTrack: string;
+    activeUnit: string;
+    intertwine: boolean;
+    savedConcepts: SavedConcept[];
+    qaDb: unknown[];
+    hist: unknown[];
+  };
+  sec: {
+    pinHash: string;
+    pinSalt: string;
+    pinAlg: string;
+    relaySeq?: number;
+    lockdown: boolean;
+    fullFreeze: boolean;
+  };
+  t: number;
+}

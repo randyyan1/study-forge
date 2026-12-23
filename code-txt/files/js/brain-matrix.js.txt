@@ -12,6 +12,10 @@ window.SFBus = (() => {
       if (set) set.forEach(fn => { try { fn(payload); } catch (e) { console.warn('SFBus handler error:', event, e); } });
       const wild = listeners.get('*');
       if (wild) wild.forEach(fn => { try { fn({ event, payload }); } catch (e) {} });
+    },
+    emitLight(event, payload) {
+      if (window.SFWorkload && SFWorkload.emitLight) SFWorkload.emitLight(event, payload);
+      else this.emit(event, payload);
     }
   };
 })();
@@ -273,6 +277,14 @@ window.SFBrain = (() => {
   }
 
   function computeSignals() {
+    const rev = `${S.t || 0}|${logicalDay()}|${(S.cards || []).length}|${(S.problems && S.problems.hist || []).length}|${(S.lib || []).length}|${(S.mind && S.mind.journal || []).length}`;
+    if (window.SFWorkload && SFWorkload.memo) {
+      return SFWorkload.memo('brain:signals', rev, computeSignalsUncached);
+    }
+    return computeSignalsUncached();
+  }
+
+  function computeSignalsUncached() {
     const d = logicalDay();
     const now = Date.now();
     const hr = new Date().getHours();
@@ -398,6 +410,16 @@ window.SFBrain = (() => {
   }
 
   function getMatrix() {
+    const nnSteps = (S.brain && S.brain.neuralNet && S.brain.neuralNet.steps) || 0;
+    const nnOn = (window.SFNeuralNet && SFNeuralNet.isEnabled && SFNeuralNet.isEnabled()) ? 1 : 0;
+    const rev = `${S.t || 0}|${logicalDay()}|${(S.cards || []).length}|${(S.problems && S.problems.hist || []).length}|${nnOn}|${nnSteps}`;
+    if (window.SFWorkload && SFWorkload.memo) {
+      return SFWorkload.memo('brain:matrix', rev, getMatrixUncached);
+    }
+    return getMatrixUncached();
+  }
+
+  function getMatrixUncached() {
     const sig = computeSignals();
     const quads = { do: [], schedule: [], quick: [], reflect: [] };
 
@@ -632,6 +654,40 @@ window.SFBrain = (() => {
         quadrant: q
       });
     });
+
+    // === GENTLE PERSONAL NEURAL NETWORK AFFINITY RANKING ===
+    if (window.SFNeuralNet && SFNeuralNet.isEnabled && SFNeuralNet.isEnabled()) {
+      try {
+        const nn = SFNeuralNet.predict();
+        const affMap = {};
+        (nn.ranked || []).forEach(r => { affMap[r.section] = r.score; });
+        const itemSection = it => {
+          const act = it && it.action;
+          if (act && act.g === 'study') return act.s === 'problems' ? 'problems' : act.s === 'notes' ? 'notes' : act.s === 'qm' ? 'test' : 'study';
+          if (act && act.type === 'problemPractice') return 'problems';
+          if (act && act.g === 'read') return 'read';
+          if (act && act.g === 'journal') return 'journal';
+          if (act && act.g === 'mind') return 'mind';
+          if (act && (act.g === 'plan' || act.g === 'tracking' || act.g === 'finance')) return 'plan';
+          const src = String((it && it.source) || '').toLowerCase();
+          if (/problem/.test(src)) return 'problems';
+          if (/read|book/.test(src)) return 'read';
+          if (/journal|echo/.test(src)) return 'journal';
+          if (/mind|word|focus/.test(src)) return 'mind';
+          if (/grade|plan|track|screen/.test(src)) return 'plan';
+          return 'study';
+        };
+        const sortByAffinity = list => {
+          if (list.length <= 1) return list;
+          const pinned = list[0] && list[0].id === 'auto-fatigue' ? [list[0]] : [];
+          const rest = pinned.length ? list.slice(1) : list.slice();
+          rest.sort((a, b) => (affMap[itemSection(b)] || 0) - (affMap[itemSection(a)] || 0));
+          return pinned.concat(rest);
+        };
+        quads.schedule = sortByAffinity(quads.schedule);
+        quads.quick = sortByAffinity(quads.quick);
+      } catch (_) {}
+    }
 
     return { signals: sig, quads };
   }

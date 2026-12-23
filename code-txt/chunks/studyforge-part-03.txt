@@ -1,0 +1,3125 @@
+# Study Forge Code Bundle — Chunk 3/6 (COMPLETE FILES ONLY)
+# Files in chunk: 6 | Total manifest files: 69
+#   - js/06c-views-finance.js (25768B)
+#   - js/06d-views-models.js (13814B)
+#   - js/06e-views-notes.js (15508B)
+#   - js/06f-views-test-library.js (13474B)
+#   - js/07-home-hub.js (11517B)
+#   - js/08a-events.js (115443B)
+
+===== BEGIN js/06c-views-finance.js (25768B, sha256:836ac4eb2a69) =====
+// ==================== TOP-LEVEL FINANCE VIEW (BUDGET SVG GRAPH, INVESTMENTS & RESEARCH/RECOMMENDATIONS) ====================
+function renderFinanceBudgetGraph(fin, netWorth, cash, totalInv, savNow, bud, spent){
+  const maxBar=Math.max(100,netWorth,bud,spent,savNow,cash,totalInv);
+  const pct=v=>Math.max(2,Math.min(100,Math.round((v/maxBar)*100)));
+  const rows=[
+    {label:'Net Worth',val:netWorth,col:'#145343'},
+    {label:'Cash + Savings',val:cash+savNow,col:'#2563eb'},
+    {label:'Investments',val:totalInv,col:'#7c3aed'},
+    {label:'Monthly Budget',val:bud,col:'#64748b'},
+    {label:'Spent This Month',val:spent,col:spent>bud?'#dc2626':'#d97706'}
+  ];
+  const barSvg=rows.map((r,i)=>{
+    const y=14+i*30;
+    const w=Math.round((Math.max(0,r.val)/maxBar)*420);
+    return `<g>
+      <text x="4" y="${y+13}" font-size="11.5" fill="currentColor" opacity="0.82">${esc(r.label)}</text>
+      <rect x="135" y="${y}" width="420" height="17" rx="3" fill="rgba(148,163,184,0.16)"/>
+      <rect x="135" y="${y}" width="${Math.max(2,w)}" height="17" rx="3" fill="${r.col}"/>
+      <text x="564" y="${y+13}" font-size="11.5" font-weight="600" fill="currentColor">$${Math.round(r.val).toLocaleString()}</text>
+    </g>`;
+  }).join('');
+
+  // Allocation donut/stacked strip for categories if present
+  const catEntries=Object.entries(fin.cats||{}).filter(([,amt])=>+amt>0).sort((a,b)=>b[1]-a[1]);
+  const catTot=catEntries.reduce((s,[,v])=>s+(+v||0),0)||1;
+  const catCols=['#145343','#2563eb','#d97706','#7c3aed','#dc2626','#0891b2'];
+  let sx=0;
+  const stackRects=catEntries.map(([c,v],i)=>{
+    const w=(+v/catTot)*620;
+    const x=sx; sx+=w;
+    return `<rect x="${x.toFixed(1)}" y="0" width="${Math.max(2,w).toFixed(1)}" height="16" fill="${catCols[i%catCols.length]}"><title>${esc(c)}: $${Number(v).toFixed(0)}</title></rect>`;
+  }).join('');
+
+  return `<div class="c" style="margin-bottom:12px">
+    <div class="pillbar" style="margin-bottom:8px"><h3>Budget &amp; Allocation Overview</h3><span class="m">${bud>0?Math.round((spent/bud)*100):0}% monthly spend</span></div>
+    <svg viewBox="0 0 640 168" style="width:100%;height:auto;display:block" role="img" aria-label="Budget and Net Worth Chart">${barSvg}</svg>
+    ${catEntries.length?`<div style="margin-top:10px">
+      <div class="m" style="margin-bottom:4px">Spending Mix</div>
+      <svg viewBox="0 0 620 16" style="width:100%;height:14px;display:block;border-radius:3px;overflow:hidden">${stackRects}</svg>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:6px">${catEntries.map(([c,v],i)=>`<span class="m" style="font-size:12px"><span style="display:inline-block;width:9px;height:9px;background:${catCols[i%catCols.length]};margin-right:4px"></span>${esc(c)} $${Number(v).toFixed(0)}</span>`).join('')}</div>
+    </div>`:''}
+  </div>`;
+}
+
+function renderFinance(v){
+  S.finance=Object.assign({cash:0,invested:0,monthlyBudget:1500,spent:0,savingsGoal:5000,savingsSaved:0,tx:[],cats:{},holdings:[],history:[],researchNote:'',recommendations:null,tab:'budget'},S.finance||{});
+  const fin=S.finance;
+  fin.holdings=Array.isArray(fin.holdings)?fin.holdings:[];
+  fin.tx=Array.isArray(fin.tx)?fin.tx:[];
+  fin.cats=fin.cats&&typeof fin.cats==='object'?fin.cats:{};
+  if(sub==='invest'||sub==='budget'||sub==='research'||sub==='auto')fin.tab=sub;
+  const fTab=(fin.tab==='invest'||fin.tab==='research'||fin.tab==='auto')?fin.tab:'budget';
+  const holdingsVal=fin.holdings.reduce((a,h)=>a+(+h.shares||0)*(+h.price||0),0);
+  const totalInv=holdingsVal>0?holdingsVal:(+fin.invested||0);
+  const cash=+fin.cash||0, savNow=+fin.savingsSaved||0, bud=+fin.monthlyBudget||1500, spent=+fin.spent||0;
+  const netWorth=cash+totalInv+savNow;
+  const budgetLeft=Math.max(0,bud-spent);
+  const savPct=fin.savingsGoal>0?Math.min(100,Math.round((savNow/(+fin.savingsGoal))*100)):0;
+  const catEntries=Object.entries(fin.cats).filter(([,amt])=>amt>0).sort((a,b)=>b[1]-a[1]);
+  const catMax=catEntries.length?catEntries[0][1]:1;
+  const rBusy=window.SFResearch&&SFResearch.isBusy();
+
+  // Always run background recommendations quietly when opening Research or Finance
+  if(window.SFResearch&&SFResearch.refreshRecommendationsBg)setTimeout(()=>SFResearch.refreshRecommendationsBg(false),80);
+  const rec=(window.SFResearch&&SFResearch.getRecommendations)?SFResearch.getRecommendations(fin):{cuts:[],invest:[],papers:[],aiSummary:''};
+
+  const tabsBar=`<div class="settings-tabs" role="tablist">
+    <button class="b sm${fTab==='budget'?' pri':''}" data-a="fintab" data-v="budget">Budget &amp; Cash</button>
+    <button class="b sm${fTab==='invest'?' pri':''}" data-a="fintab" data-v="invest">Investments &amp; Holdings</button>
+    <button class="b sm${fTab==='research'?' pri':''}" data-a="fintab" data-v="research">Research &amp; Recommendations</button>
+    <button class="b sm${fTab==='auto'?' pri':''}" data-a="fintab" data-v="auto">Autonomous Fund &amp; Security</button>
+  </div>`;
+
+  const kpiRow=`<div class="mgrid m4">
+    <div class="mbox"><b>$${netWorth.toFixed(0)}</b><span>Net Worth</span></div>
+    <div class="mbox"><b>$${cash.toFixed(0)}</b><span>Cash</span></div>
+    <div class="mbox"><b>$${totalInv.toFixed(0)}</b><span>Investments</span></div>
+    <div class="mbox"><b>$${budgetLeft.toFixed(0)}</b><span>Budget Left</span></div>
+  </div>`;
+
+  if(fTab==='auto'){
+    const af=(window.SFAutoFund&&SFAutoFund.ensureFundState)?SFAutoFund.ensureFundState():null;
+    const secMod=window.SFSecurity||null;
+    if(!af){
+      v.innerHTML=`<div class="sf-wide-panel">${kpiRow}${tabsBar}<div class="c sq-card"><div class="m">Autonomous Fund module not loaded.</div></div></div>`;
+      return;
+    }
+    const brokers=SFAutoFund.BROKERS;
+    const bInfo=brokers[af.broker]||brokers.paper;
+    const guard=SFAutoFund.evaluateGuardrails();
+    const findings=secMod?secMod.auditCurrentSetup():[];
+    const vOpen=secMod?secMod.isVaultUnlocked():false;
+    const sealedKeys=vOpen?secMod.listSealedKeyNames():[];
+    const auditChain=(S.sec&&Array.isArray(S.sec.auditChain))?S.sec.auditChain:[];
+    const chainCheck=window._lastAuditCheck||null;
+    const sevLabel=s=>s==='high'?'[HIGH RISK]':s==='med'?'[REVIEW]':'[OK]';
+    const sevCol=s=>s==='high'?'var(--err-fg,#dc2626)':s==='med'?'var(--warn-fg,#b45309)':'var(--ok-fg,#15803d)';
+
+    const devId=secMod&&secMod.getDeviceId?secMod.getDeviceId():'—';
+    const hasReset=!!(S.sec&&S.sec.resetHash);
+    const inLockdown=!!(S.sec&&S.sec.lockdown);
+    const phase=af.rolloutPhase||1;
+    const autoKpi=`<div class="mgrid m4">
+      <div class="mbox"><b>$${guard.equity.toFixed(0)}</b><span>Sleeve Equity</span></div>
+      <div class="mbox"><b>$${af.paperCash.toFixed(0)}</b><span>Uninvested Sleeve Cash</span></div>
+      <div class="mbox"><b>${guard.drawdownPct.toFixed(1)}%</b><span>Drawdown vs HWM</span></div>
+      <div class="mbox"><b>${guard.ok&&!inLockdown?'ACTIVE':'HALTED'}</b><span>Guardrail Status</span></div>
+    </div>`;
+
+    v.innerHTML=`<div class="sf-wide-panel">${autoKpi}${tabsBar}
+      <div class="c sq-card" style="margin-bottom:12px">
+        <div class="pillbar" style="margin-bottom:6px">
+          <b>Interactive Brokers Canada — 3-Phase Rollout</b>
+          <span class="m">Current: <b>Phase ${phase}</b></span>
+        </div>
+        <div class="grid-3 sf-gap-6">
+          <button class="b sm sq-btn${phase===1?' pri':''}" style="margin:0;text-align:left" data-a="afphase" data-v="1"><b>1. IBKR Paper Twin</b><div style="font-size:11.5px;opacity:.85">DU-Account sim · zero real money</div></button>
+          <button class="b sm sq-btn${phase===2?' pri':''}" style="margin:0;text-align:left" data-a="afphase" data-v="2"><b>2. Human-Approved Relay</b><div style="font-size:11.5px;opacity:.85">HMAC orders · manual approve</div></button>
+          <button class="b sm sq-btn${phase===3?' pri':''}" style="margin:0;text-align:left" data-a="afphase" data-v="3"><b>3. Capped Auto Daemon</b><div style="font-size:11.5px;opacity:.85">Headless VPS · hard risk caps</div></button>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="c sq-card">
+          <div class="pillbar" style="margin-bottom:8px">
+            <h2>IBKR Canada Infrastructure &amp; Funding Rail</h2>
+            <button class="b sm sq-btn${af.killSwitch?' pri':''}" data-a="afkill">${af.killSwitch?'Disengage Kill Switch':'KILL SWITCH'}</button>
+          </div>
+          <label class="m"><b>IBKR Execution Target</b>
+            <select id="afBroker">
+              ${Object.values(brokers).map(b=>`<option value="${esc(b.id)}"${af.broker===b.id?' selected':''}>${esc(b.name)}</option>`).join('')}
+            </select>
+          </label>
+          <div class="sq-tile" style="margin:6px 0 10px">
+            <div class="m"><b>Assets:</b> ${esc(bInfo.assets)} · <b>Custody:</b> ${esc(bInfo.custody)} · <b>Trade API:</b> Yes (IBKR Gateway / Client Portal)</div>
+            <div class="m" style="margin-top:4px">${esc(bInfo.note)}</div>
+          </div>
+          <div class="grid-2 sf-gap-6">
+            <label class="m"><b>IBKR Account ID</b>
+              <input id="afAcct" placeholder="DU1234567 or U1234567" value="${esc(af.ibkrAccount||'DU0000000')}">
+            </label>
+            <label class="m"><b>Execution Mode</b>
+              <select id="afMode">
+                <option value="approval"${af.mode==='approval'?' selected':''}>Human Approval (Recommended)</option>
+                <option value="auto_paper"${af.mode==='auto_paper'?' selected':''}>Auto Paper Sandbox</option>
+                <option value="relay"${af.mode==='relay'?' selected':''}>Signed VPS Relay (HMAC)</option>
+              </select>
+            </label>
+          </div>
+          <label class="m"><b>Headless IBKR Relay Endpoint (VPS URL)</b>
+            <div class="sf-inline-pair">
+              <input id="afRelay" placeholder="https://your-vps.ts.net/ibkr/orders" value="${esc(af.relayUrl||'')}" style="margin:0">
+              <button class="b sm sq-btn" style="margin:0;flex-shrink:0" data-a="afping">Ping VPS</button>
+            </div>
+          </label>
+          <div style="border-top:1px solid var(--bd);margin:10px 0 8px;padding-top:10px">
+            <h3 style="margin:0 0 6px">Non-Custodial EFT / Bill-Pay → IBKR Deposit Ledger</h3>
+            <div class="m" style="margin-bottom:6px">Transfer CAD directly from your bank to <b>Interactive Brokers Canada</b> (Bill Payment / EFT). Logging it here updates your sleeve target allocation — Study Forge never holds real cash.</div>
+            <div class="grid-3 sf-gap-6">
+              <input id="afDepAmt" type="number" step="10" placeholder="Amount ($)" style="margin:0">
+              <input id="afDepRef" placeholder="IBKR Transfer Ref" style="margin:0">
+              <button class="b sm pri sq-btn" style="margin:0" data-a="afdeposit">+ Log Deposit</button>
+            </div>
+            ${af.fundingTransfers.length?`<div class="sf-scroll-q" style="max-height:110px;margin-top:8px">${af.fundingTransfers.slice(-5).reverse().map(d=>`<div class="row" style="padding:4px 0"><div class="row-body"><b>$${Number(d.amount).toFixed(2)}</b> <span class="m">· ${esc(d.method)} · ${esc(d.brokerRef)}</span></div><span class="m">${esc(d.d)}</span></div>`).join('')}</div>`:''}
+          </div>
+        </div>
+
+        <div class="c sq-card">
+          <div class="pillbar" style="margin-bottom:8px">
+            <h2>Selective Fund Sleeve &amp; Circuit Breakers</h2>
+            <span class="m">Weight Sum: <b>${guard.weightSum}%</b></span>
+          </div>
+          <div style="overflow-x:auto">
+            <table class="chart-table" style="margin-bottom:8px">
+              <thead><tr><th>Ticker</th><th>Class</th><th>Target %</th><th>Price</th><th>Units</th><th></th></tr></thead>
+              <tbody>
+                ${af.sleeve.map((row,i)=>`<tr>
+                  <td><b>${esc(row.ticker)}</b></td>
+                  <td>${esc(row.assetClass)}</td>
+                  <td>${row.targetPct}%</td>
+                  <td>$${Number(row.price).toFixed(2)}</td>
+                  <td>${Number(row.units||0).toFixed(2)}</td>
+                  <td><button class="b sm sq-btn" style="margin:0" data-a="afassetdel" data-i="${i}">✕</button></td>
+                </tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+          <div class="grid-3 sf-gap-6" style="margin-bottom:8px">
+            <input id="afAddTick" placeholder="Ticker (e.g. QQQ)" style="margin:0">
+            <input id="afAddCls" placeholder="Class (ETF/Forex)" value="ETF" style="margin:0">
+            <div style="display:flex;gap:4px">
+              <input id="afAddPct" type="number" step="1" placeholder="%" style="margin:0;width:58px">
+              <input id="afAddPrc" type="number" step="0.01" placeholder="$" style="margin:0;flex:1">
+              <button class="b sm sq-btn" style="margin:0" data-a="afassetadd">+</button>
+            </div>
+          </div>
+          <div class="grid-2 sf-gap-6">
+            <label class="m"><b>Max Order ($)</b><input id="afMaxOrd" type="number" value="${af.maxOrderAmt}"></label>
+            <label class="m"><b>Max Daily ($)</b><input id="afMaxDay" type="number" value="${af.maxDailyAmt}"></label>
+            <label class="m"><b>Max Drawdown (%)</b><input id="afMaxDD" type="number" step="0.5" value="${af.maxDrawdownPct}"></label>
+            <label class="m"><b>Drift Band (%)</b><input id="afBand" type="number" step="0.5" value="${af.rebalanceBandPct}"></label>
+          </div>
+          <label class="row" style="border:0;padding:4px 0"><input id="afEnfRes" type="checkbox"${af.enforceReserveFloor?' checked':''}><span>Block live/rebalance orders when cash &lt; ${af.reserveMonths}-month reserve floor</span></label>
+          <div class="sf-actions" style="margin-top:6px">
+            <button class="b sm sq-btn" data-a="afsave">Save Config</button>
+            <button class="b pri sm sq-btn" data-a="afcycle">Run Rebalance / Order Cycle</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-top:12px">
+        <div class="c sq-card">
+          <h3>Guardrail Checks &amp; Staged Orders (${af.stagedOrders.length})</h3>
+          ${guard.checks.map(c=>`<div class="row" style="padding:5px 0"><div class="row-body"><b>${c.pass?'[PASS]':'[BLOCK]'} ${esc(c.label)}</b><div class="m">${esc(c.detail)}</div></div></div>`).join('')}
+          ${af.stagedOrders.length?`<div style="margin-top:10px;border-top:1px solid var(--bd);padding-top:8px">
+            <b>Staged Orders Awaiting Approval</b>
+            ${af.stagedOrders.map(o=>`<div class="sq-tile" style="margin-top:6px">
+              <div class="pillbar"><b>${esc(o.side)} ${o.units} ${esc(o.ticker)} ($${Number(o.estAmount).toFixed(2)})</b><span class="m">${esc(o.status)}</span></div>
+              <div class="m" style="margin:3px 0 6px">${esc(o.reason)}</div>
+              <div class="sf-actions-tight">
+                <button class="b pri sm sq-btn" data-a="afapprove" data-id="${esc(o.id)}">${guard.ticketOnly?'Log Manual Ticket':'Approve & Execute'}</button>
+                <button class="b sm sq-btn" data-a="afreject" data-id="${esc(o.id)}">Reject</button>
+              </div>
+            </div>`).join('')}
+          </div>`:'<div class="m" style="margin-top:8px">No staged orders pending.</div>'}
+          ${af.orderHistory.length?`<div style="margin-top:10px;border-top:1px solid var(--bd);padding-top:8px">
+            <b>Recent Executed / Logged Orders (${af.orderHistory.length})</b>
+            <div class="sf-scroll-q" style="max-height:140px">${af.orderHistory.slice(-8).reverse().map(o=>`<div class="row" style="padding:4px 0"><div class="row-body">${esc(o.side)} ${o.units} <b>${esc(o.ticker)}</b> · $${Number(o.estAmount).toFixed(2)}</div><span class="m">${esc(o.status)}</span></div>`).join('')}</div>
+          </div>`:''}
+        </div>
+
+        <div class="c sq-card">
+          <div class="pillbar" style="margin-bottom:8px">
+            <h2>Security Framework &amp; Vault</h2>
+            <span class="m">${vOpen?'Vault UNLOCKED (RAM)':'Vault LOCKED'}</span>
+          </div>
+          <div class="sf-inline-pair" style="margin-bottom:8px">
+            <input id="vaultPass" type="password" placeholder="AES-256-GCM Vault passphrase (6+ chars)" style="margin:0">
+            ${vOpen
+              ?`<button class="b sm sq-btn" style="margin:0" data-a="vaultlock">Lock Vault</button>`
+              :`<button class="b pri sm sq-btn" style="margin:0" data-a="vaultunlock">Unlock Vault</button>`}
+          </div>
+          ${vOpen?`<div class="sq-tile" style="margin-bottom:10px">
+            <div class="m" style="margin-bottom:6px">Sealed connector keys: <b>${sealedKeys.length?esc(sealedKeys.join(', ')):'none'}</b></div>
+            <div class="grid-3 sf-gap-6">
+              <input id="vaultKeyName" placeholder="Key (e.g. relay_hmac_key)" value="relay_hmac_key" style="margin:0">
+              <input id="vaultKeyVal" type="password" placeholder="Secret value" style="margin:0">
+              <button class="b sm pri sq-btn" style="margin:0" data-a="vaultseal">Seal in Vault</button>
+            </div>
+            <div class="sf-actions" style="margin-top:8px">
+              <button class="b sm sq-btn" data-a="secharden">Harden Local Keys (Move Out of localStorage)</button>
+            </div>
+          </div>`:''}
+          <h3 style="margin:8px 0 6px">Live Setup Security Posture</h3>
+          ${findings.map(f=>`<div class="sq-tile" style="margin-bottom:6px">
+            <div class="m"><b style="color:${sevCol(f.severity)}">${sevLabel(f.severity)}</b> <b>${esc(f.title)}</b></div>
+            <div class="m" style="margin-top:2px">${esc(f.detail)}</div>
+          </div>`).join('')}
+          <div style="border-top:1px solid var(--bd);margin-top:10px;padding-top:8px">
+            <div class="pillbar" style="margin-bottom:4px">
+              <b>Tamper-Evident SHA-256 Audit Chain (${auditChain.length})</b>
+              <button class="b sm sq-btn" style="margin:0" data-a="secverify">Verify Chain</button>
+            </div>
+            ${chainCheck?`<div class="m" style="margin-bottom:6px">Chain status: <b>${chainCheck.valid?'VALID':'TAMPERED'}</b> · ${chainCheck.count} link(s) · Head <code>${esc(String(chainCheck.headHash||'').slice(0,12))}</code></div>`:''}
+            <div class="sf-scroll-q" style="max-height:110px">
+              ${auditChain.slice(-6).reverse().map(e=>`<div class="m" style="padding:3px 0;border-bottom:1px solid var(--bd)"><b>${esc(e.action)}</b> — ${esc(e.detail)} <span style="opacity:.7">(${esc(String(e.hash||'').slice(0,8))})</span></div>`).join('')||'<div class="m">Audit entries appear automatically on security and fund actions.</div>'}
+            </div>
+          </div>
+          <div style="border-top:1px solid var(--bd);margin-top:12px;padding-top:10px">
+            <div class="pillbar" style="margin-bottom:6px">
+              <h3>Emergency Kill Switch &amp; Phone-Breach Defense</h3>
+              <span class="m">${inLockdown?'LOCKED DOWN':hasReset?'Recovery Code Armed':'No Recovery Code'}</span>
+            </div>
+            <div class="m" style="margin-bottom:8px">Device ID: <code>${esc(devId)}</code> · Asymmetric 1-way latch: any device or Apps Script <code>?panic=</code> link can trigger lockdown, while <b>only</b> your out-of-band Host Recovery Code clears it.</div>
+            ${inLockdown?`<div class="sq-tile" style="border-left:3px solid #dc2626;margin-bottom:8px">
+              <div><b>Lockdown Active:</b> ${esc(S.sec.lockdownReason||'Kill Switch engaged')}</div>
+              <div class="sf-inline-pair" style="margin-top:6px">
+                <input id="hostResetIn" type="password" placeholder="Enter Host Recovery Code to clear" style="margin:0">
+                <button class="b pri sm sq-btn" style="margin:0" data-a="secunlockhost">Clear Lockdown</button>
+              </div>
+            </div>`:''}
+            <div class="sf-inline-pair" style="margin-bottom:8px">
+              <input id="hostResetSet" type="password" placeholder="Set out-of-band Host Recovery Code (6+ chars)" style="margin:0">
+              <button class="b sm sq-btn" style="margin:0" data-a="secsetreset">Set Recovery Code</button>
+            </div>
+            <div class="sf-actions">
+              <button class="b sm sq-btn" style="border-color:#dc2626;color:#dc2626" data-a="secpanic">PANIC: Freeze Website &amp; Wipe Keys</button>
+              <button class="b sm sq-btn" data-a="copygskill">Copy Apps Script Kill-Switch Code.gs</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>`;
+    return;
+  }
+
+  if(fTab==='research'){
+    v.innerHTML=`<div class="sf-wide-panel">${kpiRow}${tabsBar}
+      <div class="grid-2">
+        <div class="c">
+          <h2>Where to Cut Spending</h2>
+          ${rec.cuts.map(line=>`<div class="row"><div class="row-body">${esc(line)}</div></div>`).join('')}
+        </div>
+        <div class="c">
+          <h2>Where to Invest &amp; Allocate</h2>
+          ${rec.invest.map(line=>`<div class="row"><div class="row-body">${esc(line)}</div></div>`).join('')}
+        </div>
+      </div>
+      ${rec.aiSummary?`<div class="c"><h3>Live Market Briefing</h3><div class="sf-pre">${esc(rec.aiSummary)}</div></div>`:''}
+      <div class="c">
+        <div class="pillbar" style="margin-bottom:8px">
+          <h2>Why · Public Academic Papers</h2>
+          <span class="m">${rBusy?'Refreshing in background…':'Auto-updated'}</span>
+        </div>
+        ${(rec.papers||[]).map(p=>`<div class="row">
+          <div class="row-body">
+            <b>${esc(p.title)}</b>
+            <div class="m">${esc(p.author)} · ${esc(p.source)}</div>
+            <div style="margin-top:3px;font-size:13.5px">${esc(p.why)}</div>
+          </div>
+          <a class="b sm" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">Paper ↗</a>
+        </div>`).join('')}
+      </div>
+    </div>`;
+    return;
+  }
+
+  if(fTab==='invest'){
+    v.innerHTML=`<div class="sf-wide-panel">${kpiRow}${tabsBar}
+      <div class="grid-2">
+        <div class="c">
+          <h2>Holdings</h2>
+          <div class="grid-3 sf-gap-6">
+            <input id="hTick" placeholder="Ticker (XEQT)" style="margin:0">
+            <input id="hShr" type="number" step="0.01" placeholder="Shares" style="margin:0">
+            <input id="hPrc" type="number" step="0.01" placeholder="Price" style="margin:0">
+          </div>
+          <div class="sf-actions" style="margin-top:8px">
+            <button class="b pri sm" data-a="finhadd">+ Add Holding</button>
+            <button class="b sm" data-a="finquotes"${!hasAI()||rBusy||!fin.holdings.length?' disabled':''}>${rBusy?'Updating…':'Refresh Quotes'}</button>
+          </div>
+          <div style="margin-top:10px">
+            ${fin.holdings.map((h,i)=>`<div class="row">
+              <div class="row-body"><b>${esc(h.ticker)}</b> <span class="m">· ${h.shares} @ $${Number(h.price).toFixed(2)}</span>${h.note?`<div class="m">${esc(h.note)}</div>`:''}</div>
+              <div class="sf-actions-tight"><b>$${(h.shares*h.price).toFixed(2)}</b><button class="b sm" data-a="finhdel" data-i="${i}">✕</button></div>
+            </div>`).join('')||'<div class="m">No holdings added yet.</div>'}
+          </div>
+        </div>
+        <div class="c">
+          <h2>Quick Portfolio Insight</h2>
+          ${rec.invest.slice(0,2).map(line=>`<div class="row"><div class="row-body">${esc(line)}</div></div>`).join('')}
+        </div>
+      </div>
+    </div>`;
+    return;
+  }
+
+  v.innerHTML=`<div class="sf-wide-panel">${kpiRow}${renderFinanceBudgetGraph(fin,netWorth,cash,totalInv,savNow,bud,spent)}${tabsBar}
+    <div class="grid-2">
+      <div class="c">
+        <h2>Budget &amp; Savings</h2>
+        <div class="grid-2 sf-gap-8">
+          <label class="m"><b>Cash Balance</b><input id="finCash" type="number" step="0.01" value="${esc(fin.cash||'')}"></label>
+          <label class="m"><b>Monthly Budget</b><input id="finBud" type="number" step="1" value="${esc(fin.monthlyBudget||1500)}"></label>
+          <label class="m"><b>Spent This Month</b><input id="finSpent" type="number" step="0.01" value="${esc(fin.spent||'')}"></label>
+          <label class="m"><b>Savings Saved</b><input id="finSavNow" type="number" step="1" value="${esc(fin.savingsSaved||'')}"></label>
+        </div>
+        <label class="m"><b>Savings Goal ($)</b><input id="finSavGoal" type="number" step="1" value="${esc(fin.savingsGoal||5000)}"></label>
+        <div class="m">Monthly Spending</div>
+        <div class="prog-bar" style="margin:4px 0 8px"><div class="prog-fill" style="width:${bud?Math.min(100,Math.round((spent/bud)*100)):0}%"></div></div>
+        <div class="m">Savings Progress (${savPct}%)</div>
+        <div class="prog-bar" style="margin:4px 0 10px"><div class="prog-fill" style="width:${savPct}%"></div></div>
+        <button class="b pri sm" data-a="finsave">Save Budget</button>
+      </div>
+      <div class="c">
+        <div class="pillbar"><h2>Statements</h2></div>
+        ${catEntries.length?`<div style="margin:8px 0">${catEntries.map(([cat,amt])=>`<div style="margin-bottom:6px"><div class="pillbar"><span class="m"><b>${esc(cat)}</b></span><span class="m">$${Number(amt).toFixed(2)}</span></div><div class="prog-bar"><div class="prog-fill" style="width:${Math.round((amt/catMax)*100)}%"></div></div></div>`).join('')}</div>`:''}
+        <div class="sf-scroll-q" style="margin-top:8px">
+          ${fin.tx.slice(-15).reverse().map(t=>`<div class="row"><span class="row-body">${esc(t)}</span></div>`).join('')||'<div class="m">No statements imported yet.</div>'}
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+===== END js/06c-views-finance.js =====
+
+===== BEGIN js/06d-views-models.js (13814B, sha256:eb7ca1d3c508) =====
+// ==================== DEDICATED 3D MODELS VIEW (ANATOMY FULLSCREEN, ENGINEERING, PHYSICS, CHEMISTRY) ====================
+function renderModelsView(v){
+  const isBody=(anatModel=='body'), isChem=(anatModel=='chem'), isPhys=(anatModel=='phys'), isEng=(anatModel=='eng'), isCust=anatModel.startsWith('custom:');
+  const sysPaths=PATHOLOGIES.filter(p=>p.sys==anatPathSys);
+  const activePath=PATHOLOGIES.find(p=>p.id==anatPathId);
+  const activeMol=CHEM_MOLS[anatMol]||CHEM_MOLS.H2O;
+  const activeAtom=CHEM_ATOMS[anatAtom]||CHEM_ATOMS.Na;
+  const activePhys=PHYSICS_SIMS[anatPhysSim]||PHYSICS_SIMS.pendulum;
+  const activeEng=(typeof ENG_MODELS!=='undefined'&&(ENG_MODELS[engSubModel]||ENG_MODELS.rocket))||{name:'Orbital Rocket Stage',formula:'Δv = Isp·g₀·ln(m₀/mf)',summary:'',note:''};
+  const custMeta=isCust?(S.models3d||[]).find(m=>m.id==anatModel.slice(7)):null;
+  const customSubs=Array.isArray(S.modelSubjects)?S.modelSubjects:[];
+  const specKey=isCust?anatModel:(anatSelected?anatSelected.name:isEng?`eng:${engSubModel}`:anatModel);
+  const savedSpec=(S.modelSpecs&&S.modelSpecs[specKey])||'';
+
+  const clayControls=`<div class="c">
+    <div class="pillbar"><h3>Clay Morph &amp; Custom Spec</h3><button class="b sm${anatWire?' pri':''}" style="margin:0" data-a="v3wire">${anatWire?'Solid':'Wireframe'}</button></div>
+    <div class="grid-2 sf-gap-8">
+      <label class="m">Morph (${(+anatMorph||0).toFixed(2)})<input type="range" id="v3Morph" min="0" max="1" step="0.05" value="${anatMorph}"></label>
+      <label class="m">Scale (${(+anatScale||1).toFixed(2)}×)<input type="range" id="v3Scale" min="0.6" max="1.6" step="0.05" value="${anatScale}"></label>
+    </div>
+    <div class="sf-actions-tight" style="margin-top:6px">
+      <label class="m" style="display:flex;align-items:center;gap:6px;margin:0">Tint <input type="color" id="v3Tint" value="${esc(anatTint||'#93c5fd')}" style="width:42px;height:30px;padding:2px;margin:0"></label>
+      <button class="b sm" data-a="v3tintreset">Reset Tint</button>
+    </div>
+    <textarea id="v3SpecTxt" style="min-height:66px;margin-top:8px" placeholder="Custom spec / formula / note for ${esc(specKey)}…">${esc(savedSpec)}</textarea>
+    <button class="b pri sm" data-a="v3specsave" data-k="${esc(specKey)}">Save Spec</button>
+  </div>`;
+
+  // Physiopathology, Anatomical Layers, and Clay Morph are exclusive to Full Screen for Anatomy
+  const fsBodyControls=isBody?`
+    <div class="c">
+      <div class="pillbar"><h3>Physiopathology</h3>${anatPathId!='none'?'<button class="b sm" data-a="v3path" data-v="none" style="margin:0">Clear</button>':''}</div>
+      <div class="path-sys-bar">
+        ${PATH_SYSTEMS.map(sy=>`<button class="b sm${anatPathSys==sy.id?' pri':''}" data-a="v3sys" data-v="${sy.id}">${esc(sy.label)}</button>`).join('')}
+      </div>
+      <div class="sf-actions-tight" style="margin-bottom:6px">
+        ${sysPaths.map(p=>`<button class="b sm${anatPathId==p.id?' pri':''}" data-a="v3path" data-v="${p.id}">${esc(p.name)}</button>`).join('')}
+      </div>
+      ${anatPathId=='arrhythmia'?`<label class="m"><b>Rhythm</b>
+        <select id="arrSel"><option value="nsr"${anatArr=='nsr'?' selected':''}>Normal Sinus</option><option value="afib"${anatArr=='afib'?' selected':''}>Atrial Fibrillation</option><option value="vtach"${anatArr=='vtach'?' selected':''}>Ventricular Tachycardia</option><option value="chb"${anatArr=='chb'?' selected':''}>Complete Heart Block</option></select>
+      </label>`:''}
+      ${activePath?`<div class="path-card">
+        <div class="pillbar"><b>${esc(activePath.name)}</b></div>
+        <div class="m" style="margin-top:4px"><b>Organs:</b> ${esc(activePath.organs.join(', '))}</div>
+        <div style="font-size:14px;margin-top:6px"><b>Mechanism:</b> ${esc(activePath.mech)}</div>
+        <div style="font-size:14px;margin-top:4px"><b>Key Signs:</b> ${esc(activePath.signs)}</div>
+        <div style="font-size:14px;margin-top:4px"><b>Nursing Priority:</b> ${esc(activePath.nursing)}</div>
+      </div>`:'<div class="m">Select a system and pathology to highlight affected organs in 3D.</div>'}
+    </div>
+    <div class="c">
+      <div class="pillbar"><h3>Anatomical Layers</h3><span class="m">Speed ${anatSpeed.toFixed(1)}×</span></div>
+      <input type="range" id="v3Spd" min="0.2" max="3" step="0.2" value="${anatSpeed}">
+      <div class="sf-actions-tight" style="margin-top:6px">
+        ${[['skeletal','Skeletal'],['cardio','Cardiovascular'],['resp','Respiratory'],['endo','Endocrine'],['nervous','Nervous'],['visceral','Visceral']].map(([k,l])=>`<label class="badge" style="cursor:pointer"><input type="checkbox" data-layer="${k}"${anatLayerVis[k]!==false?' checked':''}> ${l}</label>`).join('')}
+      </div>
+      <h3 style="margin-top:12px">Clipping Planes</h3>
+      <label class="m">Sagittal (X)<input type="range" data-clip="0" min="-0.8" max="2" step="0.05" value="2"></label>
+      <label class="m">Coronal (Z)<input type="range" data-clip="1" min="-0.8" max="2" step="0.05" value="2"></label>
+      <label class="m">Transverse (Y)<input type="range" data-clip="2" min="-1.2" max="2" step="0.05" value="2"></label>
+    </div>`:'';
+
+  const chemControls=isChem?`
+    <div class="c">
+      <h3>Chemistry Workspace</h3>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0">
+        <button class="b sm${anatChemMode=='mol'?' pri':''}" data-a="v3chemmode" data-v="mol">3D Molecules</button>
+        <button class="b sm${anatChemMode=='atom'?' pri':''}" data-a="v3chemmode" data-v="atom">Bohr Atoms</button>
+      </div>
+      ${anatChemMode=='mol'?`
+        <label class="m"><b>Select Molecule</b>
+          <select id="molSel">${Object.entries(CHEM_MOLS).map(([k,m])=>`<option value="${k}"${anatMol==k?' selected':''}>${esc(m.name)} (${esc(m.formula)})</option>`).join('')}</select>
+        </label>
+        <div class="path-card">
+          <div class="pillbar"><b>${esc(activeMol.name)} · ${esc(activeMol.formula)}</b></div>
+          <div style="font-size:14px;margin-top:6px"><b>Geometry:</b> ${esc(activeMol.geom)}</div>
+          <div style="font-size:14px;margin-top:4px"><b>Polarity:</b> ${esc(activeMol.polarity)}</div>
+          <div style="font-size:14px;margin-top:4px">${esc(activeMol.bio)}</div>
+        </div>
+      `:`
+        <label class="m"><b>Select Element</b>
+          <select id="atomSel">${Object.entries(CHEM_ATOMS).map(([k,a])=>`<option value="${k}"${anatAtom==k?' selected':''}>${k} — ${esc(a.name)} (Z=${a.z})</option>`).join('')}</select>
+        </label>
+        <div class="path-card">
+          <div class="pillbar"><b>${esc(activeAtom.name)} (${anatAtom})</b></div>
+          <div style="font-size:14px;margin-top:6px"><b>Atomic Number:</b> ${activeAtom.z} · <b>Shells:</b> ${activeAtom.shells.join(', ')}</div>
+          <div style="font-size:14px;margin-top:4px">${esc(activeAtom.role)}</div>
+        </div>
+      `}
+    </div>`:'';
+
+  const physControls=isPhys?`
+    <div class="c">
+      <h3>Physics Simulations</h3>
+      <div class="sf-actions-tight" style="margin-bottom:8px">
+        ${Object.values(PHYSICS_SIMS).map(ps=>`<button class="b sm${anatPhysSim==ps.id?' pri':''}" data-a="v3phys" data-v="${ps.id}">${esc(ps.short||ps.name.split(' ')[0])}</button>`).join('')}
+      </div>
+      <div class="path-card">
+        <div class="pillbar"><b>${esc(activePhys.name)}</b><span class="badge">${esc(activePhys.formula)}</span></div>
+        <div style="font-size:14px;margin-top:6px">${esc(activePhys.summary)}</div>
+        <div class="m" style="margin-top:4px">${esc(activePhys.note)}</div>
+      </div>
+    </div>`:'';
+
+  const engControls=isEng&&typeof ENG_MODELS!=='undefined'?`
+    <div class="c">
+      <h3>Engineering Models</h3>
+      <div class="sf-actions-tight" style="margin-bottom:8px">
+        ${Object.values(ENG_MODELS).map(em=>`<button class="b sm${engSubModel==em.id?' pri':''}" data-a="v3eng" data-v="${em.id}">${esc(em.short)}</button>`).join('')}
+      </div>
+      <div class="path-card">
+        <div class="pillbar"><b>${esc(activeEng.name)}</b><span class="badge">${esc(activeEng.formula)}</span></div>
+        <div style="font-size:14px;margin-top:6px">${esc(activeEng.summary)}</div>
+        <div class="m" style="margin-top:4px">${esc(activeEng.note)}</div>
+      </div>
+    </div>`:'';
+
+  const extraModels=(window.SFModules&&Array.isArray(SFModules.models))?SFModules.models:[];
+  const stagePanel=`<div class="pillbar">
+    <h2>${esc(tr('anat'))} · ${isBody?'Anatomy':isChem?'Chemistry':isPhys?'Physics':isEng?'Engineering':esc(custMeta?custMeta.name:'Custom .glb')}</h2>
+    <div class="sf-actions-tight">
+      ${isBody?`<span id="nihStatusBadge" class="m" style="font-size:11.5px">NIH 3D HRA loading…</span>`:''}
+      <button class="b sm" data-a="v3play">${anatPlaying?'⏸':'▶'}</button>
+      <button class="b sm" data-a="v3reset">Reset</button>
+      <button class="b pri sm" data-a="v3fs">⛶ Full Screen</button>
+    </div>
+  </div>
+  ${anatUnityOpen?`<div class="notice info sf-note-body">
+    <b>Unity 3D WebGL Bridge</b>
+    <div class="sf-inline-pair" style="margin-top:6px"><input id="anatUnityIn" placeholder="https://…/unity-anatomy/index.html" value="${esc(S.unity.anatUrl)}"><button class="b pri sm" data-a="saveanatunity">Load</button></div>
+    ${/^https?:\/\//.test(S.unity.anatUrl)?`<iframe class="unity-frame" src="${esc(S.unity.anatUrl)}" style="margin-top:8px"></iframe>`:''}
+  </div>`:''}
+  <div class="v3d-wrap"><div id="v3dBox" class="v3d-box"></div></div>
+  <div id="anatInfoBox">${anatSelected?`<div class="notice info"><div class="pillbar"><b>${esc(anatSelected.name)}</b></div><div style="font-weight:400;margin-top:4px">${esc(anatSelected.info)}</div></div>`:savedSpec?`<div class="notice info sf-note-body"><b>Spec (${esc(specKey)}):</b> ${esc(savedSpec)}</div>`:''}</div>`;
+
+  if(anatFs){
+    v.innerHTML=`<div class="models-fs">
+      <div class="models-fs-top">
+        <div class="sf-actions-tight">
+          <b>${esc(tr('anat'))}</b>
+          ${DEFAULT_MODEL_SUBJECTS.map(ms=>`<button class="b sm${anatModel==ms.model?' pri':''}" data-a="v3subject" data-v="${ms.id}" data-m="${ms.model}">${esc(ms.label)}</button>`).join('')}
+          ${(S.models3d||[]).slice(0,4).map(m=>`<button class="b sm${anatModel=='custom:'+m.id?' pri':''}" data-a="v3model" data-v="custom:${esc(m.id)}">${esc(m.name)}</button>`).join('')}
+        </div>
+        <div class="sf-actions-tight">
+          <button class="b sm" data-a="v3play">${anatPlaying?'⏸':'▶'}</button>
+          <button class="b sm" data-a="v3reset">Reset</button>
+          <button class="b sm${anatSpecOpen?' pri':''}" data-a="v3spec">Clay / Morph</button>
+          <button class="b pri sm" data-a="v3fs">Done</button>
+        </div>
+      </div>
+      <div class="models-fs-body">
+        <div class="models-fs-stage">
+          <div id="v3dBox" class="v3d-box"></div>
+        </div>
+        <div class="models-fs-drawer">
+          <div id="anatInfoBox">${anatSelected?`<div class="notice info"><div class="pillbar"><b>${esc(anatSelected.name)}</b></div><div style="font-weight:400;margin-top:4px">${esc(anatSelected.info)}</div></div>`:''}</div>
+          ${isBody?`<div id="simPhase" class="notice warn" style="display:${anatPathId=='dvt'?'block':'none'}"></div>
+          <canvas id="ecgCanvas" class="ecg-canvas" style="display:${anatPathId=='arrhythmia'?'block':'none'}"></canvas>`:''}
+          ${fsBodyControls}${chemControls}${physControls}${engControls}
+          ${(anatSpecOpen||isBody)?clayControls:''}
+        </div>
+      </div>
+    </div>`;
+    setTimeout(()=>{const box=$('v3dBox');if(box)mount3D(box)},30);
+    return;
+  }
+
+  v.innerHTML=`<div class="models-shell">
+    <aside class="models-sidebar">
+      <div class="pillbar" style="margin-bottom:4px"><b>Subjects</b><button class="b sm" style="margin:0" data-a="v3addsub">${anatAddSubOpen?'−':'+ Subject'}</button></div>
+      ${DEFAULT_MODEL_SUBJECTS.concat(extraModels).map(ms=>`<button class="b sm models-nav-btn${anatSubject==ms.id&&!isCust?' pri':''}" data-a="v3subject" data-v="${esc(ms.id)}" data-m="${esc(ms.model)}">${esc(ms.label)}</button>`).join('')}
+      ${customSubs.map(cs=>`<div class="sf-inline-pair"><button class="b sm models-nav-btn${anatSubject==cs.id?' pri':''}" data-a="v3subject" data-v="${esc(cs.id)}" data-m="${esc(cs.model||'body')}">${esc(cs.label)}</button><button class="b sm" style="margin:0" data-a="v3subdel" data-id="${esc(cs.id)}">✕</button></div>`).join('')}
+      ${anatAddSubOpen?`<div style="margin-top:6px"><input id="v3SubIn" placeholder="Subject name…" style="margin-bottom:4px"><button class="b pri sm" style="width:100%" data-a="v3subadd">Save Subject</button></div>`:''}
+      ${(S.models3d||[]).length?`<div class="m" style="margin-top:8px"><b>Saved .glb</b></div>${S.models3d.map(m=>`<button class="b sm models-nav-btn${anatModel=='custom:'+m.id?' pri':''}" data-a="v3model" data-v="custom:${esc(m.id)}">${esc(m.name)}</button>`).join('')}`:''}
+      <details style="margin-top:8px">
+        <summary class="m" style="cursor:pointer"><b>Online 3D Sources</b></summary>
+        <div style="margin-top:6px;display:flex;flex-direction:column;gap:6px">
+          ${MODEL_SOURCES.map(src=>`<a class="m" href="${esc(src.url)}" target="_blank" rel="noopener noreferrer"><b>${esc(src.name)} ↗</b><br>${esc(src.note)}</a>`).join('')}
+        </div>
+      </details>
+      <button class="b sm models-nav-btn" data-a="v3unity">Unity Bridge ${anatUnityOpen?'▴':'▾'}</button>
+    </aside>
+    <div class="${isBody||isCust?'':'grid-asym'}">
+      <div class="c">${stagePanel}</div>
+      ${isChem||isPhys||isEng?`<div>${chemControls}${physControls}${engControls}</div>`:''}
+    </div>
+  </div>`;
+  setTimeout(()=>{const box=$('v3dBox');if(box)mount3D(box)},30);
+}
+===== END js/06d-views-models.js =====
+
+===== BEGIN js/06e-views-notes.js (15508B, sha256:357dbacac1ce) =====
+// ==================== DEDICATED STUDY -> NOTES (MUTUALLY EXCLUSIVE SELECTION LIST VS FULL NOTE READER) ====================
+function renderStudyNotes(v){
+  const libDocs=S.lib||[];
+  const textDocs=S.docs||[];
+  const activeDoc=noteActiveId?libDocs.find(x=>x.id===noteActiveId):null;
+
+  // When reading a note, render ONLY the full Note Reader (no selection list / sidebar)
+  if(noteReaderActive&&activeDoc&&cd&&cd.id===activeDoc.id){
+    const R=S.rd;
+    const isOrig=cd.isPdf?(R.pdfMode||'orig')=='orig':(!!cd.hasImgs&&R.imgMode==='orig');
+    const isSpread=!!R.spread;
+    const isCont=!isSpread&&(R.contScroll!==false);
+    const tintCls=R.th=='cream'?'tint-cream':R.th=='blue'?'tint-blue':R.th=='dark'?'tint-dark':'';
+    const thMap={paper:['#fbfaf7','#111315'],cream:['#f4ecd8','#2a2219'],blue:['#e6eef6','#102136'],dark:['#121417','#f2f0e8']};
+    const th=thMap[R.th]||thMap.cream;
+    const totalPages=Math.max(1,+cd.n||(Array.isArray(rtx)?rtx.length:1));
+    const curPage=Math.max(1,Math.min(totalPages,(cd.pos||0)+1));
+    cd.hl=Array.isArray(cd.hl)?cd.hl:[];
+    cd.bm=Array.isArray(cd.bm)?cd.bm:[];
+    cd.pnotes=(cd.pnotes&&typeof cd.pnotes==='object')?cd.pnotes:{};
+    const hls=cd.hl;
+    const isBookmarked=cd.bm.some(b=>(+b.p||0)===curPage);
+    const imgs=(cd.hasImgs&&noteImgsCache&&Array.isArray(noteImgsCache[cd.id]))?noteImgsCache[cd.id]:null;
+
+    const hlPara=(p,pageNum)=>{
+      const pageHls=hls.filter(h=>!h.p||h.p===pageNum||isCont);
+      return typeof renderHighlightedHTML==='function'?renderHighlightedHTML(p,pageHls):esc(p);
+    };
+    const renderReflowParas=(i)=>{
+      const pg=(rtx[i]||'').replace(/-\n/g,'');
+      const paras=pg.split(/\n\s*\n/).filter(Boolean);
+      return paras.length?paras.map(p=>`<p>${hlPara(p,i+1)}</p>`).join(''):'';
+    };
+    const inkLayer=p=>window.SFInk?SFInk.layerHTML(cd.id,p):'';
+    const bmRibbon=p=>cd.bm.some(b=>(+b.p||0)===p)?`<div class="reader-bm-ribbon" aria-label="Bookmarked"></div>`:'';
+
+    const optsBarHTML=rsOpen?`<div class="${readerFs?'reader-fs-opts':'c'}" style="${readerFs?'':'margin:8px 0;background:var(--surf)'}">
+      <div class="opt-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;align-items:end">
+        <label class="m">${esc(tr('font'))}<select data-k="f"><option${R.f=='Lexend'?' selected':''}>Lexend</option><option${R.f=='Atkinson'?' selected':''}>Atkinson</option><option${R.f=='Verdana'?' selected':''}>Verdana</option><option${R.f=='Georgia'?' selected':''}>Georgia</option></select></label>
+        <label class="m">${esc(tr('tint'))}<select data-k="th"><option value="paper"${R.th=='paper'?' selected':''}>${esc(tr('paper'))}</option><option value="cream"${R.th=='cream'?' selected':''}>${esc(tr('cream'))}</option><option value="blue"${R.th=='blue'?' selected':''}>${esc(tr('softBlue'))}</option><option value="dark"${R.th=='dark'?' selected':''}>${esc(tr('dark'))}</option></select></label>
+        <label class="m">${esc(tr('size'))}: <b>${R.s}px</b><input type="range" data-k="s" min="14" max="36" step="1" value="${R.s}"></label>
+        <label class="m">${esc(tr('lineHeight'))}: <b>${R.l}</b><input type="range" data-k="l" min="1.3" max="2.6" step="0.05" value="${R.l}"></label>
+      </div>
+    </div>`:'';
+
+    const hlPanelHTML=rHlOpen?`<div class="${readerFs?'reader-quick-panel':'c'}" style="${readerFs?'':'margin:8px 0;background:var(--surf)'}">
+      <div class="pillbar"><b>${esc(tr('highlights'))}</b><button class="b sm" style="margin:0" data-a="rhlview">✕ ${esc(tr('close'))}</button></div>
+      ${hls.length?hls.slice().reverse().map((h,ri)=>{const idx=hls.length-1-ri;return `<div class="reader-hl-item">
+        <div class="pillbar"><span class="badge info">p.${h.p||1}</span><div class="sf-actions-tight">
+          <button class="b sm" style="margin:0" data-a="rhlgo" data-p="${(h.p||1)-1}">Go</button>
+          <button class="b sm" style="margin:0" data-a="rhldel" data-i="${idx}">✕</button>
+        </div></div>
+        <div style="margin-top:4px;font-size:14.5px">${esc(h.txt)}</div>
+      </div>`}).join(''):''}
+    </div>`:'';
+
+    const bmPanelHTML=rBmOpen?`<div class="${readerFs?'reader-quick-panel':'c'}" style="${readerFs?'':'margin:8px 0;background:var(--surf)'}">
+      <div class="pillbar"><b>Bookmarks</b><button class="b sm" style="margin:0" data-a="rbmview">✕ ${esc(tr('close'))}</button></div>
+      ${cd.bm.length?cd.bm.slice().sort((a,b)=>(+a.p||0)-(+b.p||0)).map(b=>`<div class="reader-hl-item">
+        <div class="pillbar"><span class="badge info">p.${b.p}</span><div class="sf-actions-tight">
+          <button class="b sm" style="margin:0" data-a="rhlgo" data-p="${(b.p||1)-1}">Go</button>
+          <button class="b sm" style="margin:0" data-a="rbmdel" data-p="${b.p}">✕</button>
+        </div></div>
+        ${b.excerpt?`<div class="m" style="margin-top:4px">${esc(b.excerpt)}</div>`:''}
+      </div>`).join(''):''}
+    </div>`:'';
+
+    const inkBarHTML=window.SFInk?SFInk.toolbarHTML(cd,curPage):'';
+
+    const toolbarBtns=`<div class="sf-actions-tight">
+      <button class="b sm${rsOpen?' pri':''}" style="margin:0" data-a="rset">Aa</button>
+      <button class="b sm${window.SFInk&&SFInk.isOpen()?' pri':''}" style="margin:0" data-ink-act="tog">✎ Ink</button>
+      ${(cd.isPdf||cd.hasImgs)?`<button class="b sm" style="margin:0" data-a="rtogpdf">${isOrig?esc(tr('reflow')):esc(tr('origLayout'))}</button>`:''}
+      <button class="b sm" style="margin:0" data-a="rtogscroll">${isCont?esc(tr('singlePage')):esc(tr('contScroll'))}</button>
+      <button class="b sm${isSpread?' pri':''}" style="margin:0" data-a="rtogspread">${isSpread?'1-Page':'2-Page Spread'}</button>
+      <button class="b sm${isBookmarked?' pri':''}" style="margin:0" data-a="rbm">${isBookmarked?'★ Bookmarked':'☆ Bookmark'}</button>
+      ${cd.bm.length||rBmOpen?`<button class="b sm${rBmOpen?' pri':''}" style="margin:0" data-a="rbmview">Bookmarks</button>`:''}
+      ${cd.isPdf&&isOrig?`<button class="b sm" style="margin:0" data-a="rzoom" data-v="-0.2">−</button><button class="b sm" style="margin:0" data-a="rzoom" data-v="reset">${Math.round((R.pdfZoom||1.5)*100)}%</button><button class="b sm" style="margin:0" data-a="rzoom" data-v="0.2">+</button>`:''}
+      <button class="b sm${rSpk?' pri':''}" style="margin:0" data-a="rtts">${rSpk?esc(tr('stop')):esc(tr('listen'))}</button>
+      <button class="b sm" style="margin:0" data-a="rhl">${esc(tr('addHighlight'))}</button>
+      ${hls.length||rHlOpen?`<button class="b sm${rHlOpen?' pri':''}" style="margin:0" data-a="rhlview">${esc(tr('highlights'))}</button>`:''}
+      ${readerFs
+        ?`<button class="b sm" style="margin:0" data-a="rchrome">${esc(tr('hideControls'))}</button><button class="b sm" style="margin:0" data-a="rfs">${esc(tr('exitFullscreen'))}</button>`
+        :`<button class="b sm" style="margin:0" data-a="rfs">${esc(tr('fullscreen'))}</button>`}
+      <button class="b sm pri" style="margin:0" data-a="notefinish">Finish Note</button>
+    </div>`;
+
+    const fontCss=`background:${th[0]};color:${th[1]};font-family:${R.f=='Atkinson'?"'Atkinson Hyperlegible'":R.f},sans-serif;font-size:${R.s}px;line-height:${R.l};letter-spacing:${R.ls||0}em;word-spacing:${R.ws||0}em`;
+    let bodyContent='';
+    if(cd.isPdf&&isOrig){
+      if(isCont){
+        bodyContent=`<div class="note-cont-scroll pdf-cont-stack${readerFs?' is-fs':''}" id="noteReaderScroll">${Array.from({length:totalPages},(_,i)=>`<div class="sf-page-surface pdf-page-frame" data-page="${i+1}">${bmRibbon(i+1)}<canvas id="pdfPageCanvas_${i+1}" class="pdf-canvas ${tintCls}"></canvas>${inkLayer(i+1)}</div>`).join('')}</div>`;
+      }else{
+        bodyContent=`<div class="sf-page-surface pdf-wrap${readerFs?' fs-pdf':''}" data-page="${curPage}">${bmRibbon(curPage)}<canvas id="pdfCanvas" class="pdf-canvas ${tintCls}"></canvas>${inkLayer(curPage)}</div>`;
+      }
+    }else if(cd.hasImgs&&isOrig&&imgs&&imgs.length){
+      if(isSpread){
+        const l=curPage-1, r=l+1;
+        bodyContent=`<div class="reader-spread-grid">
+          <div class="sf-page-surface spread-leaf" data-page="${l+1}" style="background:${th[0]}">${bmRibbon(l+1)}${imgs[l]?`<img src="${imgs[l]}" alt="Page ${l+1}" style="display:block;width:100%;height:auto">`:''}${inkLayer(l+1)}</div>
+          <div class="sf-page-surface spread-leaf${r>=totalPages?' is-blank':''}" data-page="${r+1}" style="background:${th[0]}">${r<totalPages?`${bmRibbon(r+1)}${imgs[r]?`<img src="${imgs[r]}" alt="Page ${r+1}" style="display:block;width:100%;height:auto">`:''}${inkLayer(r+1)}`:'<span class="m">End</span>'}</div>
+        </div>`;
+      }else if(isCont){
+        bodyContent=`<div class="note-cont-scroll pdf-cont-stack${readerFs?' is-fs':''}" id="noteReaderScroll">${Array.from({length:totalPages},(_,i)=>`<div class="sf-page-surface pdf-page-frame" data-page="${i+1}">${bmRibbon(i+1)}${imgs[i]?`<img src="${imgs[i]}" alt="Page ${i+1}" style="display:block;max-width:860px;width:100%;height:auto;margin:0 auto">`:''}${inkLayer(i+1)}</div>`).join('')}</div>`;
+      }else{
+        bodyContent=`<div class="sf-page-surface pdf-wrap" data-page="${curPage}">${bmRibbon(curPage)}${imgs[curPage-1]?`<img src="${imgs[curPage-1]}" alt="Page ${curPage}" style="display:block;max-width:860px;width:100%;height:auto;margin:0 auto;border-radius:var(--r-md)">`:''}${inkLayer(curPage)}</div>`;
+      }
+    }else if(isSpread){
+      const l=curPage-1, r=l+1;
+      const leftLeaf=`<div class="sf-page-surface reader-fs-page spread-leaf" data-page="${l+1}" style="${fontCss};padding:24px 28px">${bmRibbon(l+1)}${renderReflowParas(l)||'<i>No selectable text on this page.</i>'}${inkLayer(l+1)}</div>`;
+      const rightLeaf=r<totalPages
+        ?`<div class="sf-page-surface reader-fs-page spread-leaf" data-page="${r+1}" style="${fontCss};padding:24px 28px">${bmRibbon(r+1)}${renderReflowParas(r)||'<i>No selectable text on this page.</i>'}${inkLayer(r+1)}</div>`
+        :`<div class="reader-fs-page spread-leaf is-blank" style="${fontCss};padding:24px 28px"><span class="m">End</span></div>`;
+      bodyContent=`<div class="reader-spread-grid">${leftLeaf}${rightLeaf}</div>`;
+    }else if(isCont){
+      const mergedSegs=Array.from({length:totalPages},(_,i)=>{
+        const inner=renderReflowParas(i);
+        return `<div class="note-cont-seg" data-page="${i+1}">${inner||''}</div>`;
+      }).join('');
+      bodyContent=`<div class="note-cont-scroll${readerFs?' is-fs':''}" id="noteReaderScroll"><div class="sf-page-surface reader-fs-page note-cont-sheet" style="${fontCss};max-width:860px">${bmRibbon(curPage)}${mergedSegs||'<i>No selectable text in this note.</i>'}${inkLayer(curPage)}</div></div>`;
+    }else{
+      const inner=renderReflowParas(curPage-1);
+      bodyContent=`<div class="sf-page-surface reader-fs-page note-reflow-sheet" data-page="${curPage}" style="${fontCss};padding:24px 28px;max-width:860px">${bmRibbon(curPage)}${inner||'<i>No selectable text on this page.</i>'}${inkLayer(curPage)}</div>`;
+    }
+
+    const pageStatLbl=isSpread&&curPage<totalPages?`Pages ${curPage}–${Math.min(totalPages,curPage+1)}/${totalPages}`:`Page ${curPage}/${totalPages}`;
+    const singlePageNav=!isCont?`<div class="${readerFs?'reader-fs-bot':''}" style="${readerFs?'':'display:flex;gap:8px;align-items:center;margin-top:10px'}">
+      <div style="display:flex;gap:8px;align-items:center;width:100%">
+        <button class="b sm" style="margin:0" data-a="rprev"${cd.pos<=0?' disabled':''}>‹ Prev</button>
+        <input id="rj" type="range" min="1" max="${totalPages}" value="${curPage}" style="flex:1">
+        <button class="b sm" style="margin:0" data-a="rnext"${(isSpread?curPage+1>=totalPages:cd.pos>=totalPages-1)?' disabled':''}>Next ›</button>
+      </div>
+    </div>`:'';
+
+    if(readerFs){
+      v.innerHTML=`<div class="reader-fs" data-rtint="${esc(R.th||'cream')}">
+        ${readerChrome?`
+          <div class="reader-fs-top">
+            <div style="display:flex;align-items:center;gap:8px;min-width:0">
+              <button class="b sm" style="margin:0" data-a="noteback">‹ Notes</button>
+              <span class="reader-fs-title" title="${esc(cd.title)}">${esc(cd.title)}</span>
+              <span class="m" id="notePageStat">· ${pageStatLbl}</span>
+            </div>
+            ${toolbarBtns}
+          </div>
+          ${optsBarHTML}
+          ${inkBarHTML}
+          ${hlPanelHTML}
+          ${bmPanelHTML}
+        `:`
+          <div class="reader-fs-fab">
+            ${!isCont?`<button class="b sm" data-a="rprev"${cd.pos<=0?' disabled':''}>‹</button>`:''}
+            <button class="b sm pri" data-a="rchrome">☰ ${esc(tr('showControls'))}</button>
+            ${!isCont?`<button class="b sm" data-a="rnext"${cd.pos>=totalPages-1?' disabled':''}>›</button>`:''}
+            <button class="b sm" data-a="rfs">${esc(tr('exitFullscreen'))}</button>
+          </div>
+        `}
+        <div class="reader-fs-scroll" id="readerScroll">${bodyContent}</div>
+        ${readerChrome?singlePageNav:''}
+      </div>`;
+    }else{
+      v.innerHTML=`<div class="c sq-card" style="max-width:${isSpread?'1480px':'1120px'};margin:0 auto;min-width:0">
+        <div class="pillbar" style="border-bottom:1px solid var(--bd);padding-bottom:8px;gap:8px">
+          <div style="display:flex;align-items:center;gap:8px;min-width:0">
+            <button class="b sm" style="margin:0" data-a="noteback">‹ Notes</button>
+            <b>${esc(cd.title)}</b>
+            <span class="m" id="notePageStat"> · ${pageStatLbl}</span>
+          </div>
+          ${toolbarBtns}
+        </div>
+        ${optsBarHTML}
+        ${inkBarHTML}
+        ${hlPanelHTML}
+        ${bmPanelHTML}
+        ${bodyContent}
+        ${singlePageNav}
+      </div>`;
+    }
+    if(cd.isPdf&&isOrig){
+      if(isCont&&typeof renderPdfContinuousCanvases==='function')setTimeout(renderPdfContinuousCanvases,20);
+      else if(typeof renderPdfPageCanvas==='function')setTimeout(renderPdfPageCanvas,20);
+    }
+    return;
+  }
+
+  // When selecting a note, render ONLY the selection list (no embedded reader)
+  v.innerHTML=`<div class="study-flat-lobby">
+    <div class="pillbar" style="margin-bottom:14px"><h2 style="margin:0">Notes</h2></div>
+    ${libDocs.length?`<div class="sq-preview-grid">${libDocs.map(d=>`<div class="study-flat-tile" data-a="notesel" data-id="${esc(d.id)}">
+      <div class="deck-row-body">
+        <div class="sq-preview-front">${esc(d.title)}</div>
+        <div class="m" style="font-size:12px">${esc(d.ext||(d.isPdf?'PDF':'TXT'))} · Page ${(d.pos||0)+1}/${d.n}${(d.program||d.course)?` · ${esc(d.program||'General')} › ${esc(d.course||'General')}`:''}</div>
+      </div>
+      <div class="sf-actions-tight">
+        <button class="b pri sm" style="margin:0" data-a="notesel" data-id="${esc(d.id)}">Open Note</button>
+        <button class="b sm" style="margin:0" data-a="rdel" data-id="${esc(d.id)}">✕</button>
+      </div>
+    </div>`).join('')}</div>`:`<div class="m">No notes yet.</div>`}
+    ${textDocs.length?`<div style="margin-top:16px">
+      <h3 style="margin-bottom:8px">Saved Text</h3>
+      <div class="sq-preview-grid">${textDocs.map(d=>`<div class="study-flat-tile" data-a="notetxtread" data-id="${esc(d.id)}">
+        <div class="deck-row-body"><div class="sq-preview-front">${esc(d.title)}</div></div>
+        <button class="b sm" style="margin:0" data-a="notetxtread" data-id="${esc(d.id)}">Open</button>
+      </div>`).join('')}</div>
+    </div>`:''}
+  </div>`;
+}
+===== END js/06e-views-notes.js =====
+
+===== BEGIN js/06f-views-test-library.js (13474B, sha256:349b1f95e571) =====
+// ==================== DEDICATED STUDY -> TEST (QUIZ & MATCH) & SELF-CONTAINED LIBRARY DEPOSIT ====================
+function renderTestView(v){
+  const allMods=allTestModules();
+  const uniq=a=>[...new Set(a)].sort((x,y)=>x.localeCompare(y));
+  const progs=uniq(allMods.map(d=>d.program));
+  const years=uniq(allMods.filter(d=>fProg==='All'||d.program===fProg).map(d=>d.year));
+  const crs=uniq(allMods.filter(d=>(fProg==='All'||d.program===fProg)&&(fYear==='All'||d.year===fYear)).map(d=>d.course));
+  const units=uniq(allMods.filter(d=>(fProg==='All'||d.program===fProg)&&(fYear==='All'||d.year===fYear)&&(fCourse==='All'||d.course===fCourse)).map(d=>d.unit));
+  qmSelectedDeckKeys=qmSelectedDeckKeys.filter(k=>allMods.some(d=>d.key===k));
+  const selMods=allMods.filter(d=>qmSelectedDeckKeys.includes(d.key));
+  const selItemCount=selMods.reduce((n,d)=>n+(d.items||[]).length,0);
+  const hasFilter=(fProg!=='All'||fYear!=='All'||fCourse!=='All');
+  const filteredMods=hasFilter?allMods.filter(d=>(fProg==='All'||d.program===fProg)&&(fYear==='All'||d.year===fYear)&&(fCourse==='All'||d.course===fCourse)):[];
+  const visibleMods=[...selMods,...filteredMods.filter(d=>!qmSelectedDeckKeys.includes(d.key))];
+
+  if(!qmActive){
+    v.innerHTML=`<div class="study-flat-lobby">
+      <div class="pillbar" style="margin-bottom:14px">
+        <h2 style="margin:0">${esc(tr('qm'))}</h2>
+        <div class="sf-actions-tight">
+          <button class="b sm${qmTab=='quiz'?' pri':''}" style="margin:0" data-a="qmtab" data-v="quiz">Quiz</button>
+          <button class="b sm${qmTab=='match'?' pri':''}" style="margin:0" data-a="qmtab" data-v="match">Match</button>
+          <button class="b pri" style="margin:0" data-a="qmstart"${!selItemCount?' disabled':''}>Start ${esc(tr('qm'))}</button>
+        </div>
+      </div>
+      <div class="study-flat-bar" aria-label="Select test hierarchy">
+        <select data-qmfilt="prog" aria-label="Program">
+          <option value="All"${fProg==='All'?' selected':''}>Program: All</option>
+          ${progs.map(x=>`<option value="${esc(x)}"${x===fProg?' selected':''}>${esc(x)}</option>`).join('')}
+        </select>
+        <select data-qmfilt="year" aria-label="Year">
+          <option value="All"${fYear==='All'?' selected':''}>Year: All</option>
+          ${years.map(x=>`<option value="${esc(x)}"${x===fYear?' selected':''}>${esc(x)}</option>`).join('')}
+        </select>
+        <select data-qmfilt="course" aria-label="Class">
+          <option value="All"${fCourse==='All'?' selected':''}>Class: All</option>
+          ${crs.map(x=>`<option value="${esc(x)}"${x===fCourse?' selected':''}>${esc(x)}</option>`).join('')}
+        </select>
+        <select data-qmfilt="unit" aria-label="Unit or Module">
+          <option value="All" selected>Unit / Module: Select…</option>
+          ${units.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('')}
+        </select>
+        <button class="b sm" style="margin:0" data-a="openqminterleave">${esc(tr('interleave'))}</button>
+      </div>
+      ${visibleMods.length?`<div class="sq-preview-grid">${visibleMods.map(dkObj=>{
+        const isSel=qmSelectedDeckKeys.includes(dkObj.key);
+        const cnt=(dkObj.items||[]).length;
+        return `<div class="study-flat-tile deck-row${isSel?' is-sel':''}" data-a="qmpreviewdeck" data-dk="${esc(dkObj.key)}">
+          <button type="button" class="deck-check${isSel?' on':''}" data-a="qmtogdeck" data-dk="${esc(dkObj.key)}" aria-label="Select module">${isSel?'✓':''}</button>
+          <div class="deck-row-body">
+            <div class="sq-preview-front">${esc(dkObj.course)} · ${esc(dkObj.unit)}</div>
+            <div class="m" style="font-size:12px">${esc(dkObj.program)} › ${esc(dkObj.year)}</div>
+          </div>
+          <div class="sq-preview-meta">${cnt} item${cnt===1?'':'s'}</div>
+        </div>`;
+      }).join('')}</div>`:''}
+    </div>`;
+    return;
+  }
+
+  const qmTitle=(activeSession&&activeSession.title)||tr('qm');
+  let qmStage='', qmBot='', qmStat='', hideTopFinish=false;
+  if(qmTab=='quiz'){
+    if(!qz)nextQ();
+    if(!qz){
+      qmStage=`<div class="rv-card al-center"><h2>No items in selection</h2></div>`;
+      qmBot=`<div class="study-review-fs-bot"><button class="b pri rv-show" data-a="qmfinish">Finish ${esc(tr('qm'))}</button></div>`;
+      hideTopFinish=true;
+    }else{
+      const q=qz;
+      qmStat=`Score ${q.ok}/${q.n}`;
+      qmStage=`<div class="rv-card al-center sf-study-card">
+        <div class="rv-q">${esc(q.c.front)}</div>
+        <div class="qm-opt-list">${q.o.map((x,i)=>`<button class="b opt${q.pick!=null?(x==q.c.back?' ok':i==q.pick?' no':''):''}" data-a="pick" data-i="${i}">${esc(x)}</button>`).join('')}</div>
+        ${q.pick!=null&&q.c.detail?`<div class="sq-tile sf-pre" style="max-width:680px;margin:14px auto 0;text-align:left">${esc(q.c.detail)}</div>`:''}
+      </div>`;
+      if(q.pick!=null){
+        qmBot=`<div class="study-review-fs-bot"><button class="b pri rv-show" data-a="nq">Next</button></div>`;
+      }
+    }
+  }else{
+    if(!mt)matchStart();
+    if(!mt){
+      qmStage=`<div class="rv-card al-center"><h2>No items in selection</h2></div>`;
+      qmBot=`<div class="study-review-fs-bot"><button class="b pri rv-show" data-a="qmfinish">Finish ${esc(tr('qm'))}</button></div>`;
+      hideTopFinish=true;
+    }else if(mt.end){
+      const secs=((mt.end-mt.t0)/1e3).toFixed(1);
+      qmStat=`Done in ${secs}s`;
+      qmStage=`<div class="rv-card al-center sf-study-card"><h2>Matched in ${secs}s</h2></div>`;
+      qmBot=`<div class="study-review-fs-bot"><div class="sf-actions-tight"><button class="b" style="margin:0" data-a="mn2">Play Again</button><button class="b pri" style="margin:0" data-a="qmfinish">Finish ${esc(tr('qm'))}</button></div></div>`;
+      hideTopFinish=true;
+    }else{
+      qmStat=`${mt.done.size}/${mt.t.length/2} pairs`;
+      qmStage=`<div class="qm-match-stage"><div class="match-grid">${mt.t.map((x,i)=>`<button class="b match-tile${mt.sel===i?' pri':''}"${mt.done.has(x.k)?' style="visibility:hidden"':''} data-a="mp" data-i="${i}">${esc(x.x)}</button>`).join('')}</div></div>`;
+    }
+  }
+
+  v.innerHTML=`<div class="study-review-fs">
+    <div class="study-review-fs-top">
+      <div class="sf-actions-tight">
+        <b>${esc(qmTitle)}</b>
+        ${qmStat?`<span class="m">${esc(qmStat)}</span>`:''}
+      </div>
+      <div class="sf-actions-tight">
+        <button class="b sm${qmTab=='quiz'?' pri':''}" style="margin:0" data-a="qmtab" data-v="quiz">Quiz</button>
+        <button class="b sm${qmTab=='match'?' pri':''}" style="margin:0" data-a="qmtab" data-v="match">Match</button>
+        <button class="b sm" style="margin:0" data-a="rnatfs">${esc(tr('fullscreen'))}</button>
+        ${hideTopFinish?'':`<button class="b sm pri" style="margin:0" data-a="qmfinish">Finish</button>`}
+      </div>
+    </div>
+    <div class="study-review-fs-stage">${qmStage}</div>
+    ${qmBot}
+  </div>`;
+}
+
+// Self-contained viewable deposit of QCards and Notes — NEVER links or redirects to other pages
+function renderLibraryView(v){
+  const all=libraryDecks();
+  if(libDepositKey){
+    const d=all.find(x=>x.key===libDepositKey);
+    if(d){
+      const cardsHtml=d.cards.length?`<div style="margin-bottom:18px">
+        <h3 style="margin-bottom:8px">QCards (${d.cards.length})</h3>
+        <div class="sq-preview-grid">${d.cards.map(c=>`<div class="study-flat-tile" style="cursor:default;align-items:flex-start">
+          <div class="deck-row-body">
+            <div style="font-weight:600;margin-bottom:4px;white-space:pre-wrap">${esc(c.front)}</div>
+            <div class="m" style="white-space:pre-wrap">${esc(c.back)}</div>
+          </div>
+          <button class="b sm" style="margin:0;flex-shrink:0" data-a="del" data-id="${c.id}" aria-label="Delete card">✕</button>
+        </div>`).join('')}</div>
+      </div>`:'';
+
+      const notesHtml=d.notes.length?`<div>
+        <h3 style="margin-bottom:8px">Notes (${d.notes.length})</h3>
+        <div class="sq-preview-grid">${d.notes.map(n=>{
+          const doc=n.doc;
+          const isOpen=libViewingNoteId===doc.id;
+          const isLib=n.kind==='lib';
+          const inlineBody=isOpen?(()=>{
+            if(isLib){
+              const pgs=Array.isArray(libViewingNotePages)?libViewingNotePages:[];
+              const imgs=Array.isArray(libViewingNoteImgs)?libViewingNoteImgs:[];
+              if(pgs.length||imgs.length){
+                const count=Math.max(pgs.length,imgs.length);
+                return `<div class="lib-note-inline">${Array.from({length:count},(_,i)=>{
+                  const imgPart=imgs[i]?`<img src="${imgs[i]}" alt="Page ${i+1}" style="display:block;max-width:100%;height:auto;border-radius:var(--r-sm);margin-bottom:8px">`:'';
+                  const txtPart=pgs[i]?`<div style="margin-bottom:14px">${esc(pgs[i])}</div>`:'';
+                  return `<div class="m" style="font-size:11px;font-weight:600;margin:${i?'12px':'0'} 0 4px">Page ${i+1}</div>${imgPart}${txtPart}`;
+                }).join('')}</div>`;
+              }
+              return `<div class="lib-note-inline m">Empty note.</div>`;
+            }
+            return `<div class="lib-note-inline">${esc(doc.body||'Empty note.')}</div>`;
+          })():'';
+          return `<div class="study-flat-panel">
+            <div class="pillbar" style="gap:10px">
+              <div class="deck-row-body">
+                <div class="sq-preview-front">${esc(doc.title||'Untitled Note')}</div>
+                <div class="m" style="font-size:12px">${isLib?`${esc(doc.ext||(doc.isPdf?'PDF':'TXT'))} · ${doc.n||1} page${(doc.n||1)===1?'':'s'}`:'Text Note'}</div>
+              </div>
+              <div class="sf-actions-tight">
+                <button class="b sm${isOpen?' pri':''}" style="margin:0" data-a="libtogglenote" data-kind="${esc(n.kind)}" data-id="${esc(doc.id)}">${isOpen?'Hide Note':'View Note'}</button>
+                <button class="b sm" style="margin:0" data-a="${isLib?'rdel':'ndel'}" data-id="${esc(doc.id)}" aria-label="Delete note">✕</button>
+              </div>
+            </div>
+            ${inlineBody}
+          </div>`;
+        }).join('')}</div>
+      </div>`:'';
+
+      v.innerHTML=`<div class="study-flat-lobby">
+        <div class="pillbar" style="margin-bottom:14px">
+          <div>
+            <button class="b sm" style="margin:0 0 8px" data-a="libclosedeposit">← Back to Library</button>
+            <h2 style="margin:0">${esc(d.title)}</h2>
+            <div class="m">${esc(d.sub)} · ${d.cards.length} card${d.cards.length===1?'':'s'} · ${d.notes.length} note${d.notes.length===1?'':'s'}</div>
+          </div>
+        </div>
+        ${(cardsHtml||notesHtml)?(cardsHtml+notesHtml):'<div class="m">Empty</div>'}
+      </div>`;
+      return;
+    }
+    libDepositKey='';
+  }
+
+  const q=libQuery.trim().toLowerCase();
+  const uniq=a=>[...new Set(a)].sort((x,y)=>x.localeCompare(y));
+  const progs=uniq(all.map(d=>d.program));
+  const years=uniq(all.filter(d=>fProg==='All'||d.program===fProg).map(d=>d.year));
+  const crs=uniq(all.filter(d=>(fProg==='All'||d.program===fProg)&&(fYear==='All'||d.year===fYear)).map(d=>d.course));
+  const units=uniq(all.filter(d=>(fProg==='All'||d.program===fProg)&&(fYear==='All'||d.year===fYear)&&(fCourse==='All'||d.course===fCourse)).map(d=>d.unit));
+
+  let rows=all.filter(d=>(d.cards.length>0||d.notes.length>0));
+  if(fProg!=='All')rows=rows.filter(d=>d.program===fProg);
+  if(fYear!=='All')rows=rows.filter(d=>d.year===fYear);
+  if(fCourse!=='All')rows=rows.filter(d=>d.course===fCourse);
+  if(q){
+    rows=rows.filter(d=>
+      `${d.title} ${d.sub}`.toLowerCase().includes(q)||
+      d.cards.some(c=>`${c.front} ${c.back}`.toLowerCase().includes(q))||
+      d.notes.some(n=>String(n.doc.title||'').toLowerCase().includes(q)||String(n.doc.body||'').toLowerCase().includes(q))
+    );
+  }
+
+  v.innerHTML=`<div class="study-flat-lobby">
+    <div class="pillbar" style="margin-bottom:14px"><h2 style="margin:0">Library</h2></div>
+    <div class="study-flat-bar lib-bar">
+      <select data-libfilt="prog" aria-label="Program"><option value="All">Program: All</option>${progs.map(x=>`<option value="${esc(x)}"${x===fProg?' selected':''}>${esc(x)}</option>`).join('')}</select>
+      <select data-libfilt="year" aria-label="Year"><option value="All">Year: All</option>${years.map(x=>`<option value="${esc(x)}"${x===fYear?' selected':''}>${esc(x)}</option>`).join('')}</select>
+      <select data-libfilt="course" aria-label="Class"><option value="All">Class: All</option>${crs.map(x=>`<option value="${esc(x)}"${x===fCourse?' selected':''}>${esc(x)}</option>`).join('')}</select>
+      <select data-libfilt="unit" aria-label="Unit or Module"><option value="All" selected>Unit: All</option>${units.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('')}</select>
+      <input id="libSearch" placeholder="Search" value="${esc(libQuery)}" style="margin:0">
+    </div>
+    ${rows.length?`<div class="sq-preview-grid">${rows.map(d=>`<div class="study-flat-tile" data-a="libopendeposit" data-dk="${esc(d.key)}">
+      <div class="deck-row-body"><div class="sq-preview-front">${esc(d.title)}</div><div class="m" style="font-size:12px">${esc(d.sub)}</div></div>
+      <div class="sq-preview-meta">${d.cards.length} card${d.cards.length===1?'':'s'} · ${d.notes.length} note${d.notes.length===1?'':'s'}</div>
+    </div>`).join('')}</div>`:`<div class="m">No saved QCards or Notes yet.</div>`}
+  </div>`;
+}
+===== END js/06f-views-test-library.js =====
+
+===== BEGIN js/07-home-hub.js (11517B, sha256:5d83d6748494) =====
+// ==================== HOME HUB: WORD OF THE DAY & LITERATURE RECOMMENDATIONS ====================
+// Clean editorial launch view — zero Study/Flashcard/Exam widgets on launch.
+let matrixLaneFilter = 'all';
+let matrixAddOpen = false;
+
+function hubTabsHTML() {
+  const dateLabel = new Date().toLocaleDateString((S.uiLang === 'fr' ? 'fr-CA' : 'en-US'), {
+    weekday: 'long', month: 'long', day: 'numeric'
+  });
+  return `<div class="hub-tabs-bar">
+    <h2 class="hub-date-title">${esc(dateLabel)}</h2>
+    <span class="m">${esc(logicalDay())}</span>
+  </div>`;
+}
+
+function renderMatrixCardItem(item, quadKey) {
+  if (item.auto) {
+    return `<div class="dm-item dm-auto">
+      <div class="dm-item-main">
+        <div class="dm-item-meta"><span class="m">${esc(item.source)}</span></div>
+        <div class="dm-item-title">${esc(item.title)}</div>
+        ${item.detail ? `<div class="m">${esc(item.detail)}</div>` : ''}
+      </div>
+      <button class="b sm pri" data-dm="exec" data-q="${quadKey}" data-id="${esc(item.id)}">${esc(item.cta || 'Open')}</button>
+    </div>`;
+  }
+  return `<div class="dm-item${item.done ? ' is-done' : ''}">
+    <label class="dm-check">
+      <input type="checkbox" data-dm-toggle="${esc(item.id)}"${item.done ? ' checked' : ''}>
+      <span class="dm-item-main">
+        <span class="dm-item-title">${esc(item.title)}</span>
+        ${item.detail ? `<span class="m dm-item-sub">${esc(item.detail)}</span>` : ''}
+      </span>
+    </label>
+    <div class="dm-item-tools">
+      <span class="m">${esc(item.source)}</span>
+      <button class="b sm" data-dm="del" data-id="${esc(item.id)}" aria-label="Remove">✕</button>
+    </div>
+  </div>`;
+}
+
+function renderDecisionMatrixView(v) {
+  const { signals, quads } = SFBrain.getMatrix();
+  const defs = [
+    ['do', 'Do Now', 'Urgent · Important'],
+    ['schedule', 'Schedule', 'Important · Plan'],
+    ['quick', 'Quick Wins', 'Short · Momentum'],
+    ['reflect', 'Reflect / Later', 'Steady · Low Rush']
+  ];
+  const filterItem = it => {
+    if (matrixLaneFilter === 'all') return true;
+    if (matrixLaneFilter === 'auto') return !!it.auto;
+    return !it.auto && it.lane === matrixLaneFilter;
+  };
+  v.innerHTML = hubTabsHTML() + `
+    <div class="c dm-hero">
+      <div class="pillbar">
+        <div>
+          <h2>Decision Matrix</h2>
+          <div class="m">${signals.dueCardsCount} due · ${signals.weakWords.length} weak words · ${(signals.pinnedDue || []).length} pinned reminder${(signals.pinnedDue || []).length === 1 ? '' : 's'}</div>
+        </div>
+        <div class="sf-actions-tight">
+          <button class="b sm pri" data-dm="toggleadd">${matrixAddOpen ? 'Close' : '+ Add Task'}</button>
+          <button class="b sm" data-a="runsynth"${SFBrain.isBusy() ? ' disabled' : ''}>${SFBrain.isBusy() ? 'Syncing…' : 'Refresh Brief'}</button>
+        </div>
+      </div>
+      ${matrixAddOpen ? `<div class="dm-add-form">
+        <input id="dmTitle" placeholder="Task or focus item…">
+        <select id="dmQuad">
+          <option value="do">Do Now</option>
+          <option value="schedule">Schedule</option>
+          <option value="quick">Quick Win</option>
+          <option value="reflect">Reflect / Later</option>
+        </select>
+        <select id="dmLane">
+          <option value="academic">Academic</option>
+          <option value="personal">Personal</option>
+        </select>
+        <button class="b pri sm" data-dm="add">Add</button>
+      </div>` : ''}
+    </div>
+    <div class="matrix-board">
+      ${defs.map(([key, title, subLbl]) => {
+        const items = quads[key].filter(filterItem);
+        return `<section class="matrix-quad">
+          <div class="pillbar" style="margin-bottom:8px">
+            <div><h3>${title}</h3><div class="m" style="font-size:12px">${subLbl}</div></div>
+            <span class="m"><b>${items.length}</b></span>
+          </div>
+          <div class="dm-list">${items.map(it => renderMatrixCardItem(it, key)).join('') || '<div class="m">Clear for now.</div>'}</div>
+        </section>`;
+      }).join('')}
+    </div>`;
+}
+
+function renderTodayHomeView(v) {
+  const dKey = logicalDay();
+  const H = (S.hub = Object.assign({ roll: 4, wotd: {}, st: {}, defs: {}, pass: {}, last: '' }, S.hub || {}));
+  const bank = window.SFContentBank ? SFContentBank.forDay(dKey) : null;
+
+  // Deterministic Word of the Day fallback so Home is always populated offline & online
+  const fallbackWords = [
+    { w: 'Homeostasis', def: 'Maintenance of a stable internal physiological equilibrium despite external shifts.', ex: 'Baroreceptors adjust vascular tone rapidly to preserve arterial homeostasis.' },
+    { w: 'Lucidity', def: 'Clear, calm precision of perception, thought, and clinical expression.', ex: 'She wrote the bedside handoff with rare lucidity.' },
+    { w: 'Perfusion', def: 'Passage of oxygenated blood or fluid through the capillary bed of a tissue or organ.', ex: 'Mean arterial pressure above 65 mmHg supports end-organ perfusion.' },
+    { w: 'Equilibrium', def: 'A dynamic balance where opposing forces or reaction rates remain equal.', ex: 'Buffers dampen sharp pH deviations to sustain acid–base equilibrium.' },
+    { w: 'Tenacity', def: 'Steady persistence through complexity or slow progress.', ex: 'Small, spaced repetitions reward tenacity over frantic cramming.' }
+  ];
+  const dayHash = Math.abs(String(dKey).split('').reduce((a, c) => a + c.charCodeAt(0), 0));
+  const wObj = H.wotd[dKey] || fallbackWords[dayHash % fallbackWords.length];
+  const passTxt = (H.pass && H.pass[dKey]) || '';
+  const passTitle = passTxt ? passTxt.split('\n')[0].slice(0, 72) : (bank ? bank.passage.title : 'Today’s Read');
+  const passBody = passTxt ? passTxt.split('\n').slice(1).join('\n').trim() || passTxt : (bank ? bank.passage.body : '');
+  const picks = (S.mind && S.mind.brec && Array.isArray(S.mind.brec.items) && S.mind.brec.items.length)
+    ? S.mind.brec.items
+    : (bank ? bank.literature : []);
+  const qDisplay = (S.mind && S.mind.qai && S.mind.qai.q) ? S.mind.qai : (bank ? bank.aphorism : { q: 'Small, steady steps outlast frantic sprints.', a: 'Study Forge' });
+  const dueRems = (window.SFBrain && SFBrain.dueReminders) ? SFBrain.dueReminders(dKey) : [];
+  const rBusy = window.SFResearch && SFResearch.isBusy();
+
+  v.innerHTML = hubTabsHTML() + `
+    ${dueRems.length ? `<section class="c sq-card" style="margin-bottom:14px">
+      <div class="pillbar" style="margin-bottom:6px">
+        <h3>Pinned Reminders (${dueRems.length})</h3>
+        <button class="b sm" data-a="navgo" data-g="journal" data-s="tracking">Open Tracking</button>
+      </div>
+      ${dueRems.slice(0, 4).map(r => `<div class="row">
+        <div class="row-body">
+          <b>${esc(r.text)}</b>
+          <div class="m">${esc(r.source || 'Pinned')} · ${esc(r.temporality || r.dueDate || '')}</div>
+        </div>
+        <button class="b sm" data-a="remdone" data-id="${esc(r.id)}">Done</button>
+      </div>`).join('')}
+    </section>` : ''}
+
+    <div class="grid-asym">
+      <section class="c sq-card">
+        <div class="pillbar" style="margin-bottom:8px">
+          <span class="m"><b>WORD OF THE DAY</b></span>
+          <div class="sf-actions-tight">
+            <button class="b sm" data-a="wsay" data-w="${esc(wObj.w)}" data-l="en" title="Pronounce">🔊</button>
+            ${H.wotd[dKey] ? `<button class="b sm" data-h="fav">${wObj.fav ? '♥' : '♡'}</button>` : ''}
+            <button class="b sm" data-a="wotdadd" data-w="${esc(wObj.w)}" data-d="${esc(wObj.def)}">+ Word DB</button>
+          </div>
+        </div>
+        <h1 style="font-size:clamp(28px,4vw,40px);margin:4px 0 8px;letter-spacing:-0.02em">${esc(wObj.w)}</h1>
+        <p style="font-size:16px;line-height:1.55;margin:0 0 8px">${esc(wObj.def)}</p>
+        ${wObj.ex ? `<div class="echo-calligraphy" style="font-size:19px;margin:8px 0 0">“${esc(wObj.ex)}”</div>` : ''}
+        <div style="border-top:1px solid var(--bd);margin-top:16px;padding-top:14px">
+          <div class="echo-calligraphy" style="font-size:20px;margin:0">“${esc(qDisplay.q)}”</div>
+          <div class="m" style="margin-top:4px">— ${esc(qDisplay.a)}</div>
+        </div>
+      </section>
+
+      <section class="c sq-card">
+        <div class="pillbar" style="margin-bottom:8px">
+          <span class="m"><b>TODAY’S READ</b></span>
+          <span class="m">${esc(dKey)}</span>
+        </div>
+        <h2 style="margin:0 0 8px">${esc(passTitle)}</h2>
+        <div class="sf-pre" style="font-size:15px;line-height:1.65">${esc(passBody)}</div>
+      </section>
+    </div>
+
+    <section class="c sq-card" style="margin-top:14px">
+      <div class="pillbar" style="margin-bottom:10px">
+        <h2>Literature &amp; Research Recommendations</h2>
+        <button class="b sm" data-a="litsearch"${!hasAI() || rBusy ? ' disabled' : ''}>${rBusy ? 'Searching…' : 'Curate Papers'}</button>
+      </div>
+      <div class="grid-2">
+        ${picks.map((it, i) => {
+          const isBook = /^book$/i.test(it.type || '');
+          const safeUrl = it.url && /^https?:\/\//.test(it.url) ? it.url : '';
+          return `<div class="sq-tile">
+            <div class="m" style="font-size:11.5px;text-transform:uppercase;letter-spacing:.05em">${esc(it.field || it.source || it.type || 'Reading')}</div>
+            <div style="font-weight:600;font-size:16px;margin:4px 0 2px">${esc(it.title)}</div>
+            <div class="m">${esc(it.author || '')}</div>
+            <p class="m" style="margin:6px 0 10px;line-height:1.5">${esc(it.why || '')}</p>
+            <div class="sf-actions-tight">
+              ${safeUrl ? `<a class="b sm" href="${esc(safeUrl)}" target="_blank" rel="noopener noreferrer">Open ↗</a>` : ''}
+              <button class="b sm pri" data-a="bradd" data-i="${i}">${isBook ? '+ Book Log' : '+ Notes'}</button>
+            </div>
+          </div>`;
+        }).join('')}
+      </div>
+    </section>`;
+}
+
+// Legacy alias kept safe for callers
+function renderAgendaCalendarView(v) {
+  if (typeof renderJournalTracking === 'function') {
+    journalTrackTab = 'calendar';
+    renderJournalTracking(v);
+  }
+}
+
+window.sfRenderHub = function (v) {
+  if (sub === 'grades') return renderPlan(v);
+  if (sub === 'matrix') return renderDecisionMatrixView(v);
+  if (sub === 'agenda') return renderAgendaCalendarView(v);
+  return renderTodayHomeView(v);
+};
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-dm]');
+  if (!t) return;
+  const act = t.dataset.dm;
+  if (act === 'top') SFBrain.executeAction(SFBrain.topAction().action);
+  else if (act === 'exec') {
+    const qk = t.dataset.q, id = t.dataset.id;
+    const item = (SFBrain.getMatrix().quads[qk] || []).find(x => x.id === id);
+    if (item && item.action) SFBrain.executeAction(item.action);
+  } else if (act === 'lane') {
+    matrixLaneFilter = t.dataset.v; render();
+  } else if (act === 'toggleadd') {
+    matrixAddOpen = !matrixAddOpen; render();
+    if (matrixAddOpen) setTimeout(() => { const i = $('dmTitle'); if (i) i.focus(); }, 0);
+  } else if (act === 'add') {
+    const title = val('dmTitle').trim(); if (!title) return;
+    SFBrain.addGoal(title, val('dmQuad') || 'do', val('dmLane') || 'academic');
+    matrixAddOpen = false; toast('Added to Decision Matrix'); render();
+  } else if (act === 'del') {
+    SFBrain.removeGoal(t.dataset.id); render();
+  }
+});
+document.addEventListener('change', e => {
+  if (e.target.dataset.dmToggle) {
+    SFBrain.toggleGoal(e.target.dataset.dmToggle); render();
+  }
+});
+===== END js/07-home-hub.js =====
+
+===== BEGIN js/08a-events.js (115443B, sha256:2a609a34ea98) =====
+// ==================== GLOBAL EVENT DELEGATION (ACTION MAP) ====================
+$('menuToggle').addEventListener('click',()=>{drawerOpen=!drawerOpen;renderDrawer()});
+$('drawerBg').addEventListener('click',()=>{drawerOpen=false;renderDrawer()});
+
+async function generateReadingPractice({sourceTitle,course,unit,excerpt,mode,busyKey}){
+  if(bookGenBusyId)return;
+  bookGenBusyId=busyKey;render();
+  const cleanCourse=(course||sourceTitle||'Reading').trim();
+  const cleanUnit=(unit||'Chapter Notes').trim();
+  const sample=String(excerpt||'').trim().slice(0,3200);
+  try{
+    if(mode==='cards'){
+      if(window.SFNoteEngine&&SFNoteEngine.generateCardsFromNote){
+        const res=await SFNoteEngine.generateCardsFromNote({
+          text:sample||sourceTitle,program:'General',year:'Year 1',course:cleanCourse,unit:cleanUnit,maxCards:12
+        });
+        save();if(window.SFBus)SFBus.emit('cards:changed',{source:sourceTitle,count:res.created.length});
+        toast(`Generated ${res.created.length} multi-angle card(s) in ${cleanCourse}`);
+      }else if(hasAI()){
+        const r=await askGemini(`Create 4 concise, high-yield active-recall flashcards from this reading source.\nSource: "${sourceTitle}" (${cleanUnit})\nExcerpt/Notes:\n${sample||sourceTitle}\nReturn ONLY JSON array: [{"front":"","back":""}]`,{json:true,bg:false,maxOut:700});
+        const items=Array.isArray(r.data)?r.data.filter(x=>x&&x.front&&x.back):[];
+        if(items.length){
+          items.forEach(c=>{
+            addCard(String(c.front).trim(),String(c.back).trim(),cleanCourse);
+            const nc=S.cards[S.cards.length-1];nc.program='General';nc.course=cleanCourse;nc.unit=cleanUnit;
+          });
+          save();if(window.SFBus)SFBus.emit('cards:changed',{source:sourceTitle,count:items.length});
+          toast(`Added ${items.length} card(s) to Study → ${cleanCourse}`);
+        }else throw new Error('EMPTY');
+      }
+    }else{
+      let lab=null;
+      if(hasAI()){
+        const r=await askGemini(`Build ONE realistic nursing OSCE blind-practice lab case inspired by this reading.\nSource: "${sourceTitle}" (${cleanUnit})\nExcerpt/Notes:\n${sample||sourceTitle}\nReturn ONLY JSON object: {"title":"","scenario":"","steps":["","","",""],"verbal":["","",""]}`,{json:true,bg:false,maxOut:650});
+        const d=r.data;
+        if(d&&d.title&&Array.isArray(d.steps)&&d.steps.length){
+          lab={id:rid(),title:String(d.title).trim(),scenario:String(d.scenario||'Apply key concepts safely.').trim(),steps:d.steps.map(x=>String(x).trim()).filter(Boolean).slice(0,8),verbal:(Array.isArray(d.verbal)?d.verbal:[]).map(x=>String(x).trim()).filter(Boolean).slice(0,6)};
+        }
+      }
+      if(!lab){
+        lab={
+          id:rid(),
+          title:`${sourceTitle.slice(0,36)} (${cleanUnit})`,
+          scenario:`Apply the key clinical concepts from "${sourceTitle}" (${cleanUnit}) during a bedside assessment and patient-teaching check-off.`,
+          steps:[
+            'Verify patient identity, allergies, and safety environment',
+            `Perform focused assessment linked to ${sourceTitle}`,
+            'Identify priority clinical findings and red flags',
+            'Implement appropriate nursing intervention or escalation',
+            'Document findings and evaluate patient response'
+          ],
+          verbal:[
+            'Introduce self and explain purpose in plain language',
+            'Summarize one key takeaway from this chapter for the patient',
+            'Confirm patient understanding (teach-back)'
+          ]
+        };
+      }
+      S.labs.push(lab);
+      save();if(window.SFBus)SFBus.emit('lab:added',{title:lab.title});
+      toast(`Created OSCE Lab: ${lab.title}`);
+    }
+  }catch(x){
+    toast('Generation failed: '+(x.message||x));
+  }
+  bookGenBusyId='';render();
+}
+
+const emitCardChange=(meta)=>{if(window.SFBus)SFBus.emit('cards:changed',meta||{})};
+const emitJournal=(meta)=>{if(window.SFBus)SFBus.emit('journal:saved',meta||{d:today()})};
+
+const ACTIONS={
+  // Navigation, language & tabs
+  setlang:t=>{S.uiLang=t.dataset.v;save();render()},
+  closedrawer:()=>{drawerOpen=false;renderDrawer()},
+  navgrp:t=>{openNavGrp=openNavGrp==t.dataset.g?'':t.dataset.g;renderDrawer()},
+  navgo:t=>setRoute(t.dataset.g,t.dataset.s),
+  navback:()=>{
+    if(!routeHist.length)return;
+    const prev=routeHist.pop();
+    if(prev.sec==='settings'&&prev.settingsTab)settingsTab=prev.settingsTab;
+    setRoute(prev.sec,prev.sub,true);
+  },
+  settab:t=>{
+    const nv=t.dataset.v;
+    if(nv&&nv!==settingsTab)pushRouteHist();
+    settingsTab=nv;
+    renderDrawer();render();
+  },
+  copydrivescript:async()=>{
+    try{
+      const r=await fetch('./desktop/apps-script-killswitch.gs');
+      const txt=r.ok?await r.text():'';
+      if(txt&&navigator.clipboard){await navigator.clipboard.writeText(txt);toast('Copied Apps Script with Drive folder sync')}
+      else toast('Script ready in desktop/apps-script-killswitch.gs');
+    }catch(_){toast('Open desktop/apps-script-killswitch.gs to copy')}
+  },
+  togstudyfilt:()=>{studyFilterOpen=!studyFilterOpen;render()},
+  impcardmode:t=>{impCardMode=t.dataset.v||'quick';addMsg='';render()},
+  togimpdest:()=>{impDestOpen=!impDestOpen;render()},
+  togimpother:()=>{impOtherOpen=!impOtherOpen;render()},
+  nntog:()=>{if(window.SFNeuralNet){SFNeuralNet.setEnabled(!SFNeuralNet.isEnabled());toast(SFNeuralNet.isEnabled()?'Neural Network active':'Neural Network paused');render()}},
+  nntrain:()=>{if(window.SFNeuralNet){const s=SFNeuralNet.getSummary();const order=['study','notes','problems','test','read','journal','mind','plan'];const target=order[s.steps%order.length];SFNeuralNet.trainStep(target,0.85,undefined,{source:'manual'});toast('Neural cycle updated');render()}},
+  nnreset:()=>{if(window.SFNeuralNet){SFNeuralNet.reset();toast('Neural weights reset');render()}},
+  togaddtags:()=>{addTagsOpen=!addTagsOpen;render()},
+  togaddai:()=>{addAiOpen=!addAiOpen;render()},
+  libtab:t=>{libTab=t.dataset.v||'cards';addMsg='';render()},
+  libaddopen:()=>{prefillProg=fProg!=='All'?fProg:'';prefillYear=fYear!=='All'?fYear:'Year 1';prefillCourse=fCourse!=='All'?fCourse:'';prefillUnit=fUnit!=='All'?fUnit:'';addMsg='';settingsTab='import';setRoute('settings','');setTimeout(()=>{const el=$('f');if(el)el.focus()},20)},
+  libimport:()=>{addMsg='';settingsTab='import';setRoute('settings','')},
+  tognewunit:()=>{newUnitOpen=!newUnitOpen;render()},
+  tognotecards:()=>{noteToCardsOpen=!noteToCardsOpen;render()},
+  tognewcard:()=>{newCardOpen=!newCardOpen;if(newCardOpen)noteToCardsOpen=true;render()},
+  createunit:t=>{
+    const pr=(val('nuProg')||'General').trim()||'General';
+    const yr=(val('nuYear')||'Year 1').trim()||'Year 1';
+    const cr=(val('nuCrs')||'General').trim()||'General';
+    const un=(val('nuUnit')||'').trim();
+    if(!un){toast('Enter a Unit / Module name');return}
+    S.studyUnits=Array.isArray(S.studyUnits)?S.studyUnits:[];
+    const exists=S.studyUnits.find(u=>u.program===pr&&u.year===yr&&u.course===cr&&u.unit===un);
+    if(!exists){
+      S.studyUnits.push({id:rid(),program:pr,year:yr,course:cr,unit:un});
+      save();
+    }
+    if(t.dataset.ctx==='settings'){
+      toast(`Created ${pr} › ${yr} › ${cr} › ${un}`);
+      render();
+      return;
+    }
+    fProg=pr;fYear=yr;fCourse=cr;fUnit='All';
+    prefillProg=pr;prefillYear=yr;prefillCourse=cr;prefillUnit=un;
+    const dk=makeDeckKey(pr,yr,cr,un);
+    if(!selectedDeckKeys.includes(dk))selectedDeckKeys.push(dk);
+    revScopeChosen=true;revPracticeAll=false;newUnitOpen=false;interleaveMode=false;
+    toast(`Created ${pr} › ${yr} › ${cr} › ${un}`);
+    render();
+  },
+  hierrename:t=>{
+    const lvl=t.dataset.lvl,P=t.dataset.p||'',Y=t.dataset.y||'',C=t.dataset.c||'',U=t.dataset.u||'';
+    const nv=val(t.dataset.in).trim();if(!nv)return;
+    const ap=(o,isCard)=>{
+      const op=o.program||'General',oy=o.year||'Year 1',oc=(isCard?(o.course||o.deck):o.course)||'General',ou=o.unit||'Unit 1';
+      if(lvl==='program'&&op===P)o.program=nv;
+      else if(lvl==='course'&&op===P&&oy===Y&&oc===C){o.course=nv;if(isCard&&o.deck===C)o.deck=nv}
+      else if(lvl==='unit'&&op===P&&oy===Y&&oc===C&&ou===U)o.unit=nv;
+    };
+    (S.cards||[]).forEach(c=>ap(c,true));
+    (S.studyUnits||[]).forEach(u=>ap(u,false));
+    (S.lib||[]).forEach(d=>{if(d.program||d.course||d.unit)ap(d,false)});
+    selectedDeckKeys=[];save();toast('Renamed');render();
+  },
+  hierdelunit:t=>{
+    const P=t.dataset.p,Y=t.dataset.y,C=t.dataset.c,U=t.dataset.u;
+    const k=makeDeckKey(P,Y,C,U);
+    const n=(S.cards||[]).filter(c=>cardDeckKey(c)===k).length;
+    if(n&&!confirm(`Delete ${U} and its ${n} cards?`))return;
+    S.cards=(S.cards||[]).filter(c=>cardDeckKey(c)!==k);
+    S.studyUnits=(S.studyUnits||[]).filter(u=>makeDeckKey(u.program,u.year,u.course,u.unit)!==k);
+    (S.lib||[]).forEach(d=>{if((d.program||d.course||d.unit)&&makeDeckKey(d.program,d.year,d.course,d.unit)===k)d.unit=''});
+    selectedDeckKeys=selectedDeckKeys.filter(x=>x!==k);
+    save();emitCardChange({source:'delunit'});render();
+  },
+  delunit:t=>{
+    const id=t.dataset.id;
+    S.studyUnits=(S.studyUnits||[]).filter(u=>u.id!==id);
+    save();toast('Removed empty unit');render();
+  },
+  libprefillcard:t=>{
+    prefillProg=t.dataset.prog||'General';
+    prefillYear=t.dataset.year||'Year 1';
+    prefillCourse=t.dataset.crs||'General';
+    prefillUnit=t.dataset.unit||'Unit 1';
+    addMsg='';settingsTab='import';setRoute('settings','');
+    setTimeout(()=>{const el=$('f');if(el)el.focus()},20);
+  },
+  libstudyunit:t=>{
+    fProg=t.dataset.prog||'All';
+    fYear=t.dataset.year||'All';
+    fCourse=t.dataset.crs||'All';
+    fUnit='All';
+    selectedDeckKeys=[makeDeckKey(t.dataset.prog,t.dataset.year,t.dataset.crs,t.dataset.unit)];
+    deck='All';interleaveMode=false;revScopeChosen=true;revPracticeAll=false;
+    reviewActive=false;reviewFs=false;focusCardId=null;curCard=null;cardShown=false;
+    setRoute('study','review');
+  },
+  libopenote:async t=>{
+    const doc=(S.lib||[]).find(x=>x.id==t.dataset.id);if(!doc)return;
+    noteActiveId=doc.id;
+    setRoute('study','notes');
+    openGoalGate('Notes',doc.title,async(goal,min)=>{
+      cd=doc;
+      const getPgs=(window.SFStorage&&SFStorage.tgetPages)?SFStorage.tgetPages:tget;
+      rtx=(await getPgs(doc.id))||[];pdfDocObj=null;
+      if(doc.hasImgs&&!noteImgsCache[doc.id]){const im=await tget(doc.id+'_imgs');if(Array.isArray(im))noteImgsCache[doc.id]=im;}
+      readerFs=false;readerChrome=true;rsOpen=false;rHlOpen=false;rBmOpen=false;rToolsOpen=false;rQuickMode='';rLastDocKey='';
+      if(doc.isPdf){const raw=await tget(doc.id+'_raw');if(raw&&typeof loadPdfJs==='function'){try{await loadPdfJs();pdfDocObj=await pdfjsLib.getDocument({data:new Uint8Array(raw)}).promise}catch(_){S.rd.pdfMode='reflow';pdfDocObj=null}}}
+      pageActiveMs=0;if(typeof resumeReaderClock==='function')resumeReaderClock();else pageStartTs=Date.now();
+      noteReaderActive=true;
+      activeSession={kind:'Notes',title:doc.title,goal,targetMin:min,t0:Date.now(),sample:(rtx[doc.pos||0]||'').slice(0,400)};
+      render();
+    });
+  },
+  ntcgen:async()=>{
+    let sample=val('ntcText').trim()||ntcTextDraft.trim();
+    const selVal=val('ntcNoteSel')||ntcNoteId||'';
+    if(!sample&&selVal){
+      if(selVal.startsWith('lib:')){
+        const d=(S.lib||[]).find(x=>x.id===selVal.slice(4));
+        if(d){const pgs=(await tget(d.id))||[];sample=pgs.join('\n\n').slice(0,4000)}
+      }else if(selVal.startsWith('doc:')){
+        const d=(S.docs||[]).find(x=>x.id===selVal.slice(4));
+        if(d&&d.body)sample=String(d.body).slice(0,4000);
+      }
+    }
+    if(!sample){addMsg='Paste note text or pick an imported note first.';render();return}
+    const pr=(val('impProg')||val('progIn')||prefillProg||'General').trim()||'General';
+    const yr=(val('impYear')||val('yearIn')||prefillYear||'Year 1').trim()||'Year 1';
+    const cr=(val('impCrs')||val('crsIn')||prefillCourse||'General').trim()||'General';
+    const un=(val('impUnit')||val('unitIn')||prefillUnit||'Unit 1').trim()||'Unit 1';
+    prefillProg=pr;prefillYear=yr;prefillCourse=cr;prefillUnit=un;
+    genBusy=true;addMsg='Analyzing propositions…';render();
+    try{
+      let madeCount=0, detail='';
+      if(window.SFNoteEngine&&SFNoteEngine.generateCardsFromNote){
+        const res=await SFNoteEngine.generateCardsFromNote({
+          text:sample,program:pr,year:yr,course:cr,unit:un,maxCards:24
+        });
+        madeCount=res.created.length;
+        const angles=Object.entries(res.angleCounts||{}).map(([k,n])=>`${k.replace('_',' ')}:${n}`).join(', ');
+        detail=` (${res.propositions} propositions${res.visuals?' · '+res.visuals+' visual':''}${angles?' · '+angles:''})`;
+      }
+      save();emitCardChange({source:'note_to_cards',count:madeCount,deck:cr});
+      if(window.SFBrain&&SFBrain.preloadDeckOptions)SFBrain.preloadDeckOptions(cr);
+      ntcTextDraft='';
+      addMsg=`Created ${madeCount} card${madeCount===1?'':'s'} in ${pr} › ${yr} › ${cr} › ${un}${detail}.`;
+      toast(`Created ${madeCount} multi-angle cards`);
+    }catch(x){
+      addMsg='Generation failed: '+(x.message||x);
+    }
+    genBusy=false;render();
+  },
+
+  // PIN Lock
+  setpin:async()=>{const p=val('newPin').trim();if(!/^\d{4}$/.test(p))return;if(window.SFSecurity&&SFSecurity.setPin){await SFSecurity.setPin(p);toast('PIN updated (PBKDF2-SHA256 210k)')}else{S.sec.pinHash=await sha256(p);save()}render()},
+  clrpin:()=>{S.sec.pinHash='';S.sec.pinSalt='';S.sec.pinAlg='';save();render()},
+  locknow:()=>{if(window.SFSecurity&&SFSecurity.lockVault)SFSecurity.lockVault();locked=true;pinErr='';render()},
+  pinunlock:async()=>{const p=val('pinIn').trim();if(window.SFSecurity&&SFSecurity.verifyPin){const res=await SFSecurity.verifyPin(p);if(res.ok){locked=false;pinErr='';render()}else{pinErr=res.lockedOut?`Too many attempts. Locked for ${res.waitSec}s.`:'Incorrect PIN.';render()}return}if(await sha256(p)==S.sec.pinHash){locked=false;pinErr='';render()}else{pinErr='Incorrect PIN.';render()}},
+
+  // Goal & Reflection Modals
+  gstart:()=>{if(!pendingGoal)return;const g=val('gGoal').trim(),m=+val('gMin')||20,fn=pendingGoal.onStart;pendingGoal=null;renderModal();fn(g,m)},
+  gskip:()=>{if(!pendingGoal)return;const fn=pendingGoal.onStart;pendingGoal=null;renderModal();fn('',20)},
+  rsave:()=>{
+    if(!pendingReflect)return;
+    const txt=val('rTxt').trim(),r=pendingReflect;
+    S.sessions.push({d:today(),kind:r.kind,title:r.title,min:r.mins});
+    if(txt){S.mind.journal.push({id:rid(),d:today(),tag:`${r.kind} · ${r.title} (${r.mins}m)`,txt});emitJournal({d:today()})}
+    save();pendingReflect=null;renderModal();render();
+  },
+  rskip:()=>{pendingReflect=null;renderModal()},
+
+  // Journal
+  jspark:()=>{jSparkOpen=!jSparkOpen;render()},
+  jtab:t=>{window._jTab=t.dataset.v||'paper';render()},
+  jsave:()=>{
+    const x=val('jt').trim();if(!x)return;
+    const en={id:rid(),d:today(),txt:x};S.mind.journal.push(en);jDraft='';lastJournalId=en.id;
+    if(jEchoOn){
+      const sched=(window.SFBrain&&SFBrain.computeEchoSchedule)?SFBrain.computeEchoSchedule(x):{days:30,trigger:'journal'};
+      S.mind.echoes.push({id:rid(),title:val('jEchoTitle').trim()||'Saved Moment',txt:x.slice(0,300),created:today(),resurfaceDate:addDays(today(),sched.days),trigger:sched.trigger,seen:false});
+      jEchoOn=false;
+    }
+    if(window.SFBrain&&SFBrain.observeWriting)SFBrain.observeWriting(x,'Journal');
+    if(window.SFBrain&&SFBrain.extractRemindersFromText)SFBrain.extractRemindersFromText(x,'Journal');
+    if(window.SFBrain&&SFBrain.recordMilestone)SFBrain.recordMilestone('journal','Journal reflection saved',{d:today()});
+    save();emitJournal({d:today()});render();
+  },
+  jtomatrix:t=>{
+    const j=S.mind.journal.find(x=>x.id==t.dataset.id);if(!j)return;
+    const title=String(j.txt||'').replace(/\s+/g,' ').trim().slice(0,72);
+    if(!title)return;
+    SFBrain.addGoal(title,'do','personal','From Journal ('+(j.d||today())+')');
+    toast('Sent to Decision Matrix → Do Now');
+  },
+  jtogoal:t=>{
+    const j=S.mind.journal.find(x=>x.id==t.dataset.id);if(!j)return;
+    jQuickId=j.id;jQuickMode='goal';
+    jQuickTitle=j.txt.replace(/\s+/g,' ').slice(0,60);
+    jQuickDate=addDays(today(),30);
+    render();
+  },
+  jtocal:t=>{
+    const j=S.mind.journal.find(x=>x.id==t.dataset.id);if(!j)return;
+    jQuickId=j.id;jQuickMode='cal';
+    jQuickTitle=j.txt.replace(/\s+/g,' ').slice(0,60);
+    jQuickDate=logicalDay();
+    render();
+  },
+  jqcancel:()=>{jQuickMode='';jQuickId='';render()},
+  jqsave:()=>{
+    const ti=val('jqTitle').trim(),da=val('jqDate')||today(),cat=val('jqCat')||'Personal';
+    if(!ti)return;
+    if(jQuickMode=='goal'){S.plan.goals.push({id:rid(),title:ti,cat,date:da,prog:0});toast('Added to Tracking → Goals');if(window.SFBus)SFBus.emit('goal:updated',{title:ti})}
+    else{S.plan.events.push({id:rid(),title:ti,cat,date:da,time:''});toast('Added to Plan → Calendar');if(window.SFBus)SFBus.emit('event:added',{title:ti})}
+    jQuickMode='';jQuickId='';save();render();
+  },
+  chaton:()=>{chat={m:S.mind.chat||[],busy:false,err:'',draft:''};render();setTimeout(()=>{const i=$('chatIn');if(i)i.focus()},0)},
+  chatsend:()=>chatSend(),
+  chatend:()=>chatEnd(),
+  chatx:()=>{chat=null;S.mind.chat=null;save();render()},
+  qj:()=>setRoute('journal','write'),
+  bradd:t=>{
+    const list=(S.mind.brec&&S.mind.brec.items)||[];
+    const it=list[+t.dataset.i];if(!it)return;
+    const kind=it.type||'Book';
+    if(/^book$/i.test(kind)){
+      S.books.push({id:rid(),title:it.title,author:it.author||'',pages:0,page:0,log:[],st:'read',add:today()});
+      toast('Added “'+it.title+'” to Book Log');
+      if(window.SFBus)SFBus.emit('book:updated',{title:it.title});
+    }else{
+      S.docs.push({id:rid(),title:`[${kind}] ${it.title}${it.author?' — '+it.author:''}`,url:(it.url&&/^https?:\/\//.test(it.url))?it.url:''});
+      toast('Saved “'+it.title+'” to Study → Linked Notes');
+    }
+    save();emitJournal({d:today()});render();
+  },
+  echodemo:()=>{demoEcho={id:'demo',title:'Tough Clinical Day',created:addDays(today(),-32),txt:'Felt overwhelmed during clinicals today, worried I would never remember all the protocols.'};render()},
+  echodemooff:()=>{demoEcho=null;render()},
+  echoseen:t=>{const e=S.mind.echoes.find(x=>x.id==t.dataset.id);if(e){e.seen=true;save();render()}},
+  savephotodrive:()=>{S.mind.drivePhotoUrl=val('drivePhotoUrl').trim();save();toast('Drive folder link saved');render()},
+  photodel:async t=>{const id=t.dataset.id;S.mind.photos=(S.mind.photos||[]).filter(p=>p.id!=id);await tdel('photo_'+id);save();render()},
+  litsearch:async()=>{
+    if(!window.SFResearch||!hasAI())return;
+    render();
+    try{
+      const r=await SFResearch.researchPapers(S.me&&S.me.bg?S.me.bg:'Chemistry, Physics, Medicine, Nursing');
+      if(r&&Array.isArray(r.data)&&r.data.length){
+        S.mind.brec={d:today(),items:r.data.slice(0,6)};
+        save();toast(`Curated ${r.data.length} papers`);
+      }
+    }catch(e){toast(e.message||'Paper search failed')}
+    render();
+  },
+  msadd:()=>{const ti=val('msTitle').trim(),da=val('msDate').trim();if(ti&&da){S.mind.milestones.push({id:rid(),title:ti,date:da});save();render()}},
+  msdel:t=>{S.mind.milestones=S.mind.milestones.filter(x=>x.id!=t.dataset.id);save();render()},
+  recap:async t=>{
+    const span=t.dataset.v;recapBusy=true;render();
+    const summary=`Journal entries: ${S.mind.journal.length}, Cards: ${S.cards.length}, Words mastered: ${S.words.filter(w=>w.lvl==4).length}/${S.words.length}, Goals: ${S.plan.goals.map(g=>g.title+' '+g.prog+'%').join(', ')}`;
+    if(hasAI()){
+      try{recapTxt=(await askGemini(`Write a warm, insightful ${span}ly recap (<140 words) synthesizing growth across: ${summary}. Recent journal: ${S.mind.journal.slice(-6).map(j=>String(j.txt||'').slice(0,220)).join(' | ')}`,{maxOut:350})).text}catch(x){recapTxt='Offline synthesis: '+summary}
+    }else recapTxt='Quantitative Synthesis: '+summary;
+    recapBusy=false;render();
+  },
+
+  // Word Database & Mind
+  wadd:()=>{const raw=val('wAddIn');if(raw.trim()){raw.split(',').forEach(w=>addWord(w,val('wAddLang')||'en','Own Entry'));render()}},
+  wtocard:t=>{const w=S.words.find(x=>x.id==t.dataset.id);if(w){const df=(S.hub&&S.hub.defs&&S.hub.defs[normWord(w.word)])||w.note||'Definition / clinical meaning';addCard(w.word,df,'Vocabulary');const c=S.cards[S.cards.length-1];c.program='General';c.course='Vocabulary';c.unit=w.cat||'General';save();emitCardChange({source:'worddb'});toast('Sent “'+w.word+'” to Study → Vocabulary')}},
+  wfilt:t=>{wFilter=t.dataset.v;render()},
+  wsay:t=>speakText(t.dataset.w,t.dataset.l||null),
+  wdel:t=>{S.words=S.words.filter(x=>x.id!=t.dataset.id);save();if(window.SFBus)SFBus.emit('words:changed',{});render()},
+  wai:async()=>{
+    if(!hasAI())return;
+    wAiBusy=true;render();
+    try{const r=await askGemini(`Suggest 6 pertinent EN/FR nursing & clinical vocabulary words. Return ONLY JSON array: [{"word":"","lang":"en"}]`,{json:true});if(Array.isArray(r.data))r.data.forEach(x=>addWord(x.word,x.lang||'en','AI Suggested'))}catch(x){toast('AI word suggestion failed: '+x.message)}
+    wAiBusy=false;render();
+  },
+  wdrillstart:()=>{wDrill=sortedWords()[0]||null;render()},
+  wdrillend:()=>{wDrill=null;render()},
+  wrate:t=>{if(!wDrill)return;rateWordSpaced(wDrill,+t.dataset.q);wDrill=sortedWords()[0]||null;render()},
+  ws:()=>wordStart(),
+  we:()=>wordEnd(),
+  ctab:t=>{stopAllRec();coachTab=t.dataset.v;render()},
+  sphear:()=>{if(spCur)speakText(spCur.word,spCur.lang)},
+  spnext:()=>{pickSpellWord();render()},
+  spsay:()=>runSpeakCheck('say'),
+  spspell:()=>runSpeakCheck('spell'),
+  rcstart:async()=>{
+    if(rcRunning){stopAllRec();render();return}
+    if(S.tts.hearMode=='hd'&&hasGeminiKey()&&!hasOllama()){
+      try{await startHDEar();rcRunning=true;rcT0=Date.now();rcLive='Recording with AI HD Ear…';render()}catch(x){rcManual=true;render()}
+      return;
+    }
+    const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){rcManual=true;render();return}
+    stopAllRec();rcRunning=true;rcT0=Date.now();rcLive='';rcReport=null;
+    let done=false;
+    const finish=()=>{if(done)return;done=true;rcRunning=false;rcRec=null;render()};
+    render();
+    startSpeechRecognizer({
+      lang:rcLang=='fr'?'fr-CA':'en-US',continuous:true,interimResults:true,
+      onAssign:r=>{rcRec=r},
+      onResult:ev=>{let s='';for(let i=0;i<ev.results.length;i++)s+=ev.results[i][0].transcript+' ';rcLive=s.trim();if($('rcLiveEl'))$('rcLiveEl').textContent=rcLive},
+      onError:()=>finish(),
+      onEnd:()=>finish()
+    });
+  },
+  rcstop:async()=>{
+    const secTaken=Math.max(1,(Date.now()-rcT0)/1000);
+    if(S.tts.hearMode=='hd'&&hasGeminiKey()&&hdRec){
+      rcRunning=false;rcLive='Transcribing with AI HD Ear…';render();
+      const aud=await stopHDEar();
+      if(aud){try{const r=await askGemini(`Transcribe this reading aloud verbatim (no extra commentary):`,{partsExtra:[{inlineData:{mimeType:aud.mime,data:aud.data}}]});gradeReading(r.text,secTaken)}catch(x){rcLive='Transcription error: '+x.message;rcManual=true;render()}}
+      return;
+    }
+    stopAllRec();gradeReading(rcLive,secTaken);
+  },
+  rctogman:()=>{rcManual=!rcManual;render()},
+  rcgrademan:()=>{const tx=val('rcManTxt').trim();if(tx)gradeReading(tx,Math.max(10,tx.split(/\s+/).length/2.2))},
+  emode:t=>{stopEye();eyeMode=t.dataset.v;render()},
+  estart:()=>startEye(),
+  estop:()=>{stopEye();render()},
+  eyetap:()=>{if(eyeRunning&&eyeMode=='peripheral'&&performance.now()<=eyeFlashUntil&&!eyeFlashHit){eyeHits++;eyeFlashHit=true;eyeFlashUntil=0}},
+  eyeunity:()=>{eyeUnityOpen=!eyeUnityOpen;render()},
+  saveeyeunity:()=>{S.unity.eyeUrl=val('eyeUnityIn').trim();save();render()},
+  fs:t=>{
+    const mm=+t.dataset.m;ft={end:Date.now()+mm*6e4,m:mm};clearInterval(fti);
+    fti=setInterval(()=>{
+      const r=Math.max(0,ft.end-Date.now());
+      if($('ftc'))$('ftc').textContent=Math.floor(r/6e4)+':'+String(Math.floor(r/1e3)%60).padStart(2,'0');
+      if(!r){
+        const mins=ft.m;
+        S.mind.focus[today()]=(S.mind.focus[today()]||0)+mins;
+        ft=null;clearInterval(fti);save();
+        if(window.SFBus)SFBus.emit('focus:completed',{minutes:mins});
+        toast(`Focus sprint complete (+${mins}m)`);
+        if(typeof renderBg==='function')renderBg();else render();
+      }
+    },500);
+    render();
+  },
+  fx:()=>{ft=null;clearInterval(fti);render()},
+  ds:()=>{const n=S.mind.span||3;dr={n,s:Array.from({length:n},()=>Math.random()*10|0).join(''),ph:'show'};render();setTimeout(()=>{if(dr&&dr.ph=='show'){dr.ph='ask';render()}},n*900+600)},
+  dc:()=>{const ok=val('da').trim()==dr.s;S.mind.span=ok?dr.n+1:Math.max(3,dr.n-1);if(ok)S.mind.best=Math.max(S.mind.best||0,dr.n);dr.ok=ok;dr.ph='res';save();render()},
+
+  // Reading & Closed-Loop Cards / OSCE Labs
+  ropen:t=>{
+    const doc=S.lib.find(x=>x.id==t.dataset.id);if(!doc)return;
+    openGoalGate('Reading',doc.title,async(goal,min)=>{
+      cd=doc;
+      const getPgs=(window.SFStorage&&SFStorage.tgetPages)?SFStorage.tgetPages:tget;
+      rtx=(await getPgs(doc.id))||[];pdfDocObj=null;
+      if(doc.hasImgs&&!noteImgsCache[doc.id]){const im=await tget(doc.id+'_imgs');if(Array.isArray(im))noteImgsCache[doc.id]=im;}
+      readerFs=false;readerChrome=true;rsOpen=false;rHlOpen=false;rBmOpen=false;rToolsOpen=false;rQuickMode='';rLastDocKey='';
+      if(doc.isPdf){const raw=await tget(doc.id+'_raw');if(raw){try{await loadPdfJs();pdfDocObj=await pdfjsLib.getDocument({data:new Uint8Array(raw)}).promise}catch(_){S.rd.pdfMode='reflow';pdfDocObj=null}}}
+      pageActiveMs=0;if(typeof resumeReaderClock==='function')resumeReaderClock();else pageStartTs=Date.now();
+      activeSession={kind:'Reading',title:doc.title,goal,targetMin:min,t0:Date.now(),sample:(rtx[doc.pos]||'').slice(0,400)};
+      render();
+    });
+  },
+  rfs:()=>{readerFs=!readerFs;if(readerFs)readerChrome=true;else exitNativeFs();render()},
+  rnatfs:()=>toggleNativeFs(),
+  rchrome:()=>{readerChrome=!readerChrome;if(!readerChrome){rsOpen=false;rHlOpen=false;rBmOpen=false;rToolsOpen=false;rQuickMode=''}render()},
+  rtools:()=>{rToolsOpen=!rToolsOpen;if(rToolsOpen){rsOpen=false;rHlOpen=false;rBmOpen=false}render()},
+  rzoom:t=>{const z=t.dataset.v;S.rd.pdfZoom=z=='reset'?1.5:Math.max(0.8,Math.min(2.8,+(S.rd.pdfZoom||1.5)+(+z)));save();render()},
+  rdel:t=>{const id=t.dataset.id;S.lib=S.lib.filter(x=>x.id!=id);if(window.SFStorage&&SFStorage.tdelPages)SFStorage.tdelPages(id);else tdel(id);tdel(id+'_raw');tdel(id+'_imgs');tdel('ink_'+id);delete noteImgsCache[id];if(cd&&cd.id==id){cd=null;noteReaderActive=false;readerFs=false}if(libViewingNoteId===id){libViewingNoteId='';libViewingNotePages=[];libViewingNoteImgs=[]}save();render()},
+  rback:()=>{if(cd)recordPagePace(cd,cd.pos);stopTTS();exitNativeFs();readerFs=false;rSpk=false;cd=null;rHlOpen=false;rBmOpen=false;rToolsOpen=false;rQuickMode='';rsOpen=false;render()},
+  rfinish:()=>{if(cd)recordPagePace(cd,cd.pos);stopTTS();exitNativeFs();readerFs=false;rSpk=false;if(activeSession&&cd)activeSession.wpm=cd.wpm;cd=null;rHlOpen=false;rBmOpen=false;rToolsOpen=false;rQuickMode='';rsOpen=false;openPostReflect();render()},
+  rtogpdf:()=>{if(cd&&cd.hasImgs&&!cd.isPdf){S.rd.imgMode=S.rd.imgMode==='orig'?'text':'orig'}else{S.rd.pdfMode=(S.rd.pdfMode||'orig')=='orig'?'reflow':'orig'}save();render()},
+  rtogscroll:()=>{const next=!(S.rd.contScroll!==false);S.rd.contScroll=next;if(next)S.rd.spread=false;save();render()},
+  rtogspread:()=>{S.rd.spread=!S.rd.spread;if(S.rd.spread)S.rd.contScroll=false;save();render()},
+  rbm:()=>{
+    if(!cd)return;
+    const p=Math.max(1,Math.min(+cd.n||1,(cd.pos||0)+1));
+    cd.bm=Array.isArray(cd.bm)?cd.bm:[];
+    const idx=cd.bm.findIndex(b=>(+b.p||0)===p);
+    if(idx>=0){cd.bm.splice(idx,1);toast('Bookmark removed (p.'+p+')')}
+    else{
+      const excerpt=String(rtx[p-1]||'').replace(/\s+/g,' ').trim().slice(0,90);
+      cd.bm.push({p,excerpt,ts:Date.now()});
+      toast('Bookmarked p.'+p);
+    }
+    save();render();
+  },
+  rbmview:()=>{rBmOpen=!rBmOpen;if(rBmOpen){rsOpen=false;rHlOpen=false;rToolsOpen=false;rQuickMode=''}render()},
+  rbmdel:t=>{if(!cd||!Array.isArray(cd.bm))return;const p=+t.dataset.p||0;cd.bm=cd.bm.filter(b=>(+b.p||0)!==p);save();render()},
+  rset:()=>{rsOpen=!rsOpen;if(rsOpen){rHlOpen=false;rBmOpen=false;rToolsOpen=false;rQuickMode=''}render()},
+  rhlview:()=>{rHlOpen=!rHlOpen;if(rHlOpen){rsOpen=false;rBmOpen=false;rToolsOpen=false;rQuickMode=''}render()},
+  rhlgo:t=>{
+    if(!cd)return;
+    recordPagePace(cd,cd.pos);stopTTS();rSpk=false;
+    cd.pos=Math.max(0,Math.min(cd.n-1,+t.dataset.p||0));
+    rHlOpen=false;rBmOpen=false;save();render();
+    setTimeout(()=>{
+      if(S.rd.contScroll!==false&&!S.rd.spread){
+        const el=document.querySelector(`[data-page="${cd.pos+1}"]`);
+        if(el&&el.scrollIntoView){el.scrollIntoView({behavior:'smooth',block:'start'});return}
+      }
+      const sc=$('readerScroll')||$('noteReaderScroll');if(sc)sc.scrollTop=0;
+    },15);
+  },
+  rhldel:t=>{if(!cd)return;cd.hl.splice(+t.dataset.i,1);save();render()},
+  rhlj:t=>{if(!cd)return;const h=cd.hl[+t.dataset.i];if(h){rQuickMode='journal';rQuickText=h.txt;rQuickNote='';rHlOpen=false;rsOpen=false;render()}},
+  rhlc:t=>{if(!cd)return;const h=cd.hl[+t.dataset.i];if(h){rQuickMode='card';rQuickText=h.txt;rQuickBack='';rQuickDeck=cd.title||'Reading';rHlOpen=false;rsOpen=false;render()}},
+  rprev:()=>{if(!cd)return;const step=(S.rd.spread&&!S.rd.contScroll)?2:1;recordPagePace(cd,cd.pos);stopTTS();rSpk=false;cd.pos=Math.max(0,(cd.pos||0)-step);save();render();const sc=$('readerScroll');if(sc)sc.scrollTop=0},
+  rnext:()=>{if(!cd)return;const step=(S.rd.spread&&!S.rd.contScroll)?2:1;recordPagePace(cd,cd.pos);stopTTS();rSpk=false;cd.pos=Math.min(Math.max(0,(+cd.n||1)-1),(cd.pos||0)+step);save();render();const sc=$('readerScroll');if(sc)sc.scrollTop=0},
+  rtts:()=>{
+    if(rSpk){rSpk=false;stopTTS();render();return}
+    const selNow=String(window.getSelection?getSelection():'').trim();
+    const isCont=(S.rd&&S.rd.contScroll!==false);
+    const startIdx=Math.max(0,+cd?.pos||0);
+    const rawPage=isCont?rtx.slice(startIdx,startIdx+4).join('\n\n'):(rtx[startIdx]||'');
+    const txt=(selNow||rawPage||'').trim();
+    if(!txt){toast('No readable text on this page');return}
+    rSpk=true;render();
+    speakText(txt,null,()=>{rSpk=false;render()});
+  },
+  rhl:()=>{
+    if(!cd)return;
+    const liveSelObj=window.getSelection?getSelection():null;
+    const liveSel=String(liveSelObj||'').trim();
+    if(liveSel){
+      lastSel=liveSel;
+      const node=liveSelObj&&liveSelObj.anchorNode?(liveSelObj.anchorNode.nodeType===1?liveSelObj.anchorNode:liveSelObj.anchorNode.parentElement):null;
+      const pgEl=node&&node.closest?node.closest('[data-page]'):null;
+      if(pgEl)lastSelPage=+pgEl.dataset.page||(cd.pos+1);
+    }
+    const sel=(liveSel||lastSel).trim();
+    if(!sel){
+      const showingImgOnly=(cd.isPdf&&(S.rd.pdfMode||'orig')=='orig')||(cd.hasImgs&&(S.rd.pdfMode||'orig')=='orig');
+      toast(showingImgOnly?'Switch to Reflow to select and highlight text':'Select text on the page first');
+      return;
+    }
+    const pNum=Math.max(1,Math.min(cd.n||1,lastSelPage||((cd.pos||0)+1)));
+    cd.hl=Array.isArray(cd.hl)?cd.hl:[];
+    if(!cd.hl.some(h=>h.txt===sel.slice(0,500)&&h.p===pNum)){
+      cd.hl.push({txt:sel.slice(0,500),p:pNum});
+    }
+    lastSel='';
+    try{if(liveSelObj&&liveSelObj.removeAllRanges)liveSelObj.removeAllRanges()}catch(_){}
+    save();toast('Highlighted (p.'+pNum+')');render();
+  },
+  rtw:()=>{
+    if(!cd)return;
+    const sel=(String(window.getSelection?getSelection():'').trim()||lastSel).trim();
+    if(!sel){toast(cd.isPdf&&S.rd.pdfMode=='orig'?'Switch to Dyslexic Reflow to select a word':'Select a word on the page first');return}
+    const w=sel.split(/\s+/)[0];addWord(w,null,'Highlight');lastSel='';toast('Added “'+w+'” to Word DB');render();
+  },
+  rjt:()=>{
+    if(!cd)return;
+    const sel=(String(window.getSelection?getSelection():'').trim()||lastSel).trim();
+    rQuickMode='journal';rQuickText=sel||((rtx[cd.pos]||'').trim().slice(0,220));
+    rQuickBack='';rQuickNote='';rQuickDeck=cd.title||'Reading';rsOpen=false;rHlOpen=false;rToolsOpen=false;render();
+  },
+  rsc:()=>{
+    if(!cd)return;
+    const sel=(String(window.getSelection?getSelection():'').trim()||lastSel).trim();
+    rQuickMode='card';rQuickText=sel||((rtx[cd.pos]||'').trim().slice(0,220));
+    rQuickBack='';rQuickNote='';rQuickDeck=cd.title||'Reading';rsOpen=false;rHlOpen=false;rToolsOpen=false;render();
+  },
+  rqclose:()=>{rQuickMode='';render()},
+  rqsave:()=>{
+    if(!cd)return;
+    if(rQuickMode=='journal'){
+      const tx=val('rqTxt').trim(),nt=val('rqNote').trim();if(!tx)return;
+      S.mind.journal.push({id:rid(),d:today(),tag:`Reading · ${cd.title} p.${cd.pos+1}`,txt:nt?`${tx}\n\nReflection: ${nt}`:tx});
+      emitJournal({d:today(),source:'reader'});toast('Takeaway saved to Journal');
+    }else if(rQuickMode=='card'){
+      const fr=val('rqFront').trim(),bk=val('rqBack').trim()||`From ${cd.title} (p.${cd.pos+1})`,dk=val('rqDeck').trim()||cd.title||'Reading';if(!fr)return;
+      addCard(fr,bk,dk);const c=S.cards[S.cards.length-1];c.program='General';c.course=dk;c.unit='p.'+(cd.pos+1);
+      emitCardChange({source:'reader'});toast('Flashcard added to Study → '+dk);
+    }
+    rQuickMode='';lastSel='';save();render();
+  },
+  bookgen:t=>{
+    const b=S.books.find(x=>x.id==t.dataset.id);if(!b)return;
+    generateReadingPractice({sourceTitle:b.title,course:b.title,unit:b.pages?`p.${b.page}/${b.pages}`:`p.${b.page||0}`,excerpt:`Book: ${b.title} by ${b.author||'Unknown'}. Progress: ${b.page}/${b.pages||'?'} pages.`,mode:'cards',busyKey:'c:'+b.id});
+  },
+  booklab:t=>{
+    const b=S.books.find(x=>x.id==t.dataset.id);if(!b)return;
+    generateReadingPractice({sourceTitle:b.title,course:b.title,unit:b.pages?`p.${b.page}/${b.pages}`:`p.${b.page||0}`,excerpt:`Book: ${b.title} by ${b.author||'Unknown'}. Progress: ${b.page}/${b.pages||'?'} pages.`,mode:'lab',busyKey:'l:'+b.id});
+  },
+  rdgen:()=>{
+    if(!cd)return;
+    const hls=(cd.hl||[]).filter(h=>h.p===cd.pos+1).map(h=>h.txt).join('\n');
+    generateReadingPractice({sourceTitle:cd.title,course:cd.title,unit:`p.${cd.pos+1}`,excerpt:hls||rtx[cd.pos]||'',mode:'cards',busyKey:'c:reader'});
+  },
+  rdlab:()=>{
+    if(!cd)return;
+    const hls=(cd.hl||[]).filter(h=>h.p===cd.pos+1).map(h=>h.txt).join('\n');
+    generateReadingPractice({sourceTitle:cd.title,course:cd.title,unit:`p.${cd.pos+1}`,excerpt:hls||rtx[cd.pos]||'',mode:'lab',busyKey:'l:reader'});
+  },
+  badd:()=>{const x=val('bt').trim();if(x){S.books.push({id:rid(),title:x,author:val('ba').trim(),pages:+val('bp')||0,page:0,log:[],st:'read',add:today()});save();if(window.SFBus)SFBus.emit('book:updated',{title:x});render()}},
+  bfin:t=>{const b=S.books.find(x=>x.id==t.dataset.id);if(b){b.st='done';b.fin=today();b.rt=+val('rt'+b.id)||0;if(b.pages)b.page=b.pages;const wt='Finished book: '+b.title;if(!S.mind.wins.some(w=>w.txt==wt))S.mind.wins.push({id:rid(),d:today(),txt:wt});if(window.SFBrain&&SFBrain.recordMilestone)SFBrain.recordMilestone('reading','Finished book: '+b.title,{pages:b.pages});toast('Finished: '+b.title);save();if(window.SFBus)SFBus.emit('book:updated',{title:b.title,done:true});render()}},
+  breopen:t=>{const b=S.books.find(x=>x.id==t.dataset.id);if(b){b.st='read';b.fin='';save();if(window.SFBus)SFBus.emit('book:updated',{title:b.title});render()}},
+  blog:t=>{const b=S.books.find(x=>x.id==t.dataset.id);if(b){const prevSt=b.st;const p=Math.max(0,+val('pg'+b.id)||b.page),m=+val('mi'+b.id)||0;b.log.push({d:today(),p:Math.max(0,p-b.page),m});b.page=p;if(b.pages&&p>=b.pages){b.st='done';b.fin=today();b.page=b.pages;if(prevSt!='done'){const wt='Finished book: '+b.title;if(!S.mind.wins.some(w=>w.txt==wt))S.mind.wins.push({id:rid(),d:today(),txt:wt});if(window.SFBrain&&SFBrain.recordMilestone)SFBrain.recordMilestone('reading','Finished book: '+b.title,{pages:b.pages});toast('Finished: '+b.title)}}save();if(window.SFBus)SFBus.emit('book:updated',{title:b.title});render()}},
+  bdel:t=>{S.books=S.books.filter(x=>x.id!=t.dataset.id);save();if(window.SFBus)SFBus.emit('book:updated',{});render()},
+  winadd:()=>{const x=val('winTxt').trim();if(x){S.mind.wins.push({id:rid(),d:today(),txt:x});save();render()}},
+  windel:t=>{S.mind.wins=S.mind.wins.filter(x=>x.id!=t.dataset.id);save();render()},
+
+  // Study, 3D & Labs
+  show:()=>{if($('ans'))cardAns=$('ans').value;cardShown=true;render()},
+  conf:t=>{curConf=t.dataset.v;render()},
+  toginterleave:()=>{interleaveMode=!interleaveMode;curCard=null;qz=null;mt=null;render()},
+  revtogdeck:t=>{const k=t.dataset.dk;if(!k)return;if(selectedDeckKeys.includes(k))selectedDeckKeys=selectedDeckKeys.filter(x=>x!==k);else selectedDeckKeys.push(k);renderModal();render()},
+  revcleardecks:()=>{selectedDeckKeys=[];render()},
+  revpreviewdeck:t=>{const k=t.dataset.dk;if(!k)return;previewMode='review';previewDeckKey=k;renderModal()},
+  libpreviewdeck:t=>{const k=t.dataset.dk;if(!k)return;previewMode='library';previewDeckKey=k;renderModal()},
+  qmtogdeck:t=>{const k=t.dataset.dk;if(!k)return;if(qmSelectedDeckKeys.includes(k))qmSelectedDeckKeys=qmSelectedDeckKeys.filter(x=>x!==k);else qmSelectedDeckKeys.push(k);renderModal();render()},
+  qmpreviewdeck:t=>{const k=t.dataset.dk;if(!k)return;previewMode='qm';previewDeckKey=k;renderModal()},
+  closepreview:()=>{previewDeckKey='';renderModal()},
+  openinterleave:()=>{interleaveTarget='review';interleaveModalOpen=true;renderModal()},
+  openqminterleave:()=>{interleaveTarget='qm';interleaveModalOpen=true;renderModal()},
+  closeinterleave:()=>{interleaveModalOpen=false;renderModal()},
+  ilscope:t=>{interleaveScope=t.dataset.v==='specific'?'specific':'all';renderModal()},
+  iltogdeck:t=>{const k=t.dataset.dk;if(!k)return;if(interleaveDeckKeys.includes(k))interleaveDeckKeys=interleaveDeckKeys.filter(x=>x!==k);else interleaveDeckKeys.push(k);renderModal()},
+  ilstart:()=>{
+    if(interleaveTarget==='qm'){
+      const mods=allTestModules();
+      let pool=[], label=`${tr('qm')} · ${tr('interleave')}`;
+      if(interleaveScope==='all'){
+        pool=mods.flatMap(d=>d.items||[]);
+      }else{
+        const picked=mods.filter(d=>interleaveDeckKeys.includes(d.key));
+        pool=picked.flatMap(d=>d.items||[]);
+        label=picked.length===1?picked[0].title:`Interleaved (${picked.length} modules)`;
+      }
+      if(!pool.length){toast('No items in selection');return}
+      const queued=shuf(pool.slice());
+      interleaveModalOpen=false;renderModal();
+      openGoalGate(tr('qm'),label,(goal,min)=>{
+        qmPool=queued;qmIdx=0;qz=null;mt=null;qmActive=true;
+        activeSession={kind:tr('qm'),title:label,goal,targetMin:min,t0:Date.now()};
+        render();
+      });
+      return;
+    }
+    const now=Date.now();
+    let pool=[], label=tr('interleave');
+    if(interleaveScope==='all'){
+      pool=(S.cards||[]).filter(c=>(c.due||0)<=now);
+    }else{
+      const picked=allDeckModules().filter(d=>interleaveDeckKeys.includes(d.key));
+      pool=picked.flatMap(d=>d.dueCards);
+      label=picked.length===1?`${picked[0].title} (Due)`:`Interleaved Due (${picked.length} decks)`;
+    }
+    if(!pool.length){toast('No due cards in selection');return}
+    const queued=shuf(pool.slice());
+    interleaveModalOpen=false;renderModal();
+    if(window.SFLink&&SFLink.startQueueReview)SFLink.startQueueReview(queued,label);
+  },
+  qmstart:()=>{
+    const selMods=allTestModules().filter(d=>qmSelectedDeckKeys.includes(d.key));
+    if(!selMods.length){toast('Select at least one module first');return}
+    const queued=shuf(selMods.flatMap(d=>d.items||[]).slice());
+    if(!queued.length){toast('Selected module has no items');return}
+    const label=selMods.length===1?selMods[0].title:`${selMods.length} Selected Modules`;
+    openGoalGate(tr('qm'),label,(goal,min)=>{
+      qmPool=queued;qmIdx=0;qz=null;mt=null;qmActive=true;
+      activeSession={kind:tr('qm'),title:label,goal,targetMin:min,t0:Date.now()};
+      render();
+    });
+  },
+  qmfinish:()=>{
+    exitNativeFs();
+    qmActive=false;qz=null;mt=null;
+    activeSession=activeSession||{kind:tr('qm'),title:tr('qm'),t0:Date.now()-60000};
+    openPostReflect();render();
+  },
+  revstart:()=>{
+    const selDecks=allDeckModules().filter(d=>selectedDeckKeys.includes(d.key));
+    if(!selDecks.length){toast('Select at least one deck first');return}
+    const now=Date.now();
+    let queued=[];
+    if(selDecks.length===1){
+      const due=selDecks[0].cards.filter(c=>(c.due||0)<=now);
+      const rest=selDecks[0].cards.filter(c=>(c.due||0)>now);
+      queued=[...due,...rest];
+    }else{
+      const buckets=selDecks.map(d=>[...d.cards.filter(c=>(c.due||0)<=now),...d.cards.filter(c=>(c.due||0)>now)]);
+      const maxLen=Math.max(0,...buckets.map(b=>b.length));
+      for(let i=0;i<maxLen;i++)buckets.forEach(b=>{if(b[i])queued.push(b[i])});
+    }
+    if(!queued.length){toast('Selected deck has no cards yet');return}
+    const label=selDecks.length===1?selDecks[0].title:`${selDecks.length} Selected Decks`;
+    if(window.SFLink&&SFLink.startQueueReview)SFLink.startQueueReview(queued,label);
+  },
+  revpracticeall:()=>{revPracticeAll=true;if(window.SFLink)SFLink.startDeckReview(deck,'');else{reviewActive=true;reviewFs=true;cardStartedTs=Date.now();render()}},
+  revpickdeck:t=>{const d=t.dataset.d||'All';if(window.SFLink)SFLink.startDeckReview(d,'');else{deck=d;reviewActive=true;reviewFs=true;cardStartedTs=Date.now();render()}},
+  revfocuscard:t=>{const c=S.cards.find(x=>x.id==t.dataset.id);if(c){focusCardId=c.id;curCard=c;reviewActive=true;reviewFs=true;cardShown=false;cardEditOpen=false;cardFb='';cardAns='';curConf='';whyNote='';cardStartedTs=Date.now();render()}},
+  leechfix:t=>{const c=S.cards.find(x=>x.id==t.dataset.id);if(c){focusCardId=c.id;reviewActive=true;reviewFs=true;cardStartedTs=Date.now();sec='study';sub='review';openNavGrp='study';curCard=c;cardShown=false;cardEditOpen=false;cardFb='';cardAns='';curConf='';whyNote='';render()}},
+  leechreset:t=>{const c=S.cards.find(x=>x.id==t.dataset.id);if(c){c.lapses=0;c.leech=false;save();emitCardChange({id:c.id});toast('Leech status reset');render()}},
+  exitfocus:()=>{focusCardId=null;reviewActive=false;reviewFs=false;cardStartedTs=0;curCard=null;cardShown=false;cardEditOpen=false;render()},
+  cedit:()=>{cardEditOpen=!cardEditOpen;render()},
+  csave:()=>{if(!curCard)return;curCard.program=val('ceProg').trim()||'General';curCard.year=($('ceYear')?val('ceYear').trim():curCard.year||'Year 1')||'Year 1';curCard.course=val('ceCrs').trim()||curCard.deck||'General';curCard.unit=val('ceUnit').trim()||'Unit 1';curCard.deck=val('ceDeck').trim()||'General';const nf=val('ceFront').trim(),nb=val('ceBack').trim();if(nf)curCard.front=nf;if(nb)curCard.back=nb;curCard.align=(val('ceAlign')||'center')==='left'?'left':'center';curCard.aiExplain='';curCard.aiMnemonic='';curCard.aiWhyQ='';curCard._aiPreloaded=0;if(window.SFNoteEngine&&SFNoteEngine.observeUserCard)SFNoteEngine.observeUserCard(curCard,'edit');if(window.SFBrain&&SFBrain.observeWriting)SFBrain.observeWriting(nf+' '+nb,'Card Edit');cardEditOpen=false;save();emitCardChange({id:curCard.id,deck:curCard.deck});toast('Card updated');render()},
+  examprep:t=>{const ev=S.plan.events.find(x=>x.id==t.dataset.id);if(ev){const mc=matchCardsForEvent(ev);if(mc.length){const c0=mc[0];fProg='All';fCourse=c0.course||c0.deck||'All';fUnit='All';selectedDeckKeys=[...new Set(mc.map(c=>cardDeckKey(c)))];deck='All';interleaveMode=false;reviewActive=false;reviewFs=false;focusCardId=null;curCard=null;cardShown=false;sec='study';sub='review';openNavGrp='study';render();toast('Filtered to '+fCourse)}}},
+  libedit:t=>{const c=S.cards.find(x=>x.id==t.dataset.id);if(c){focusCardId=c.id;reviewActive=true;reviewFs=false;cardEditOpen=true;sec='study';sub='review';openNavGrp='study';curCard=c;cardShown=false;render()}},
+  rate:t=>{if(!curCard)return;bumpRev();const q=+t.dataset.q;const secSpent=cardStartedTs?(Date.now()-cardStartedTs)/1000:0;if($('whyIn'))whyNote=$('whyIn').value.trim();if(whyNote){curCard.whyNote=whyNote;if(window.SFBrain&&SFBrain.observeWriting)SFBrain.observeWriting(whyNote,'Why Recall')}rateCard(curCard,q,curConf,secSpent);const totR=Object.values(S.mind.rev||{}).reduce((a,n)=>a+(+n||0),0);if(totR>0&&totR%25===0&&window.SFBrain&&SFBrain.recordMilestone)SFBrain.recordMilestone('cards',`${totR} flashcard reviews reached`,{total:totR});save();if(window.SFBus)SFBus.emit('card:reviewed',{q,sec:secSpent});focusCardId=null;curCard=null;cardShown=false;cardFb='';cardAns='';curConf='';whyNote='';cardOptOpen=false;cardEditOpen=false;cardStartedTs=Date.now();render()},
+  revclass:t=>{
+    const cl=t.dataset.v||'';if(!cl)return;
+    selectedClasses=(Array.isArray(selectedClasses)&&selectedClasses[0]===cl)?[]:[cl];
+    curCard=null;render();
+  },
+  runsim10y:()=>{
+    if(!window.SFSimulator||!SFSimulator.runTenYearSimulation){toast('Simulator not loaded');return}
+    const rep=SFSimulator.runTenYearSimulation({days:3650});
+    toast(rep.allPassed?`10-year sim passed (${rep.checksPassed}/${rep.checksTotal}) in ${rep.runtimeMs}ms`:`10-year sim completed with issues (${rep.checksPassed}/${rep.checksTotal})`);
+    render();
+  },
+  jtrack:t=>{journalTrackTab=t.dataset.v||'goals';render()},
+  glpreset:t=>{const el=$('glTemp');if(el)el.value=t.dataset.v||'next month'},
+  glpin:t=>{
+    const g=S.plan.goals.find(x=>x.id==t.dataset.id);if(!g)return;
+    if(window.SFBrain&&SFBrain.pinReminder){SFBrain.pinReminder(g.title,g.temporality||g.date||'next week','Goal');save();toast('Pinned reminder from goal');render()}
+  },
+  remadd:()=>{
+    const tx=val('remTxt').trim(), tp=val('remTemp').trim()||'next week';
+    if(!tx)return;
+    if(window.SFBrain&&SFBrain.pinReminder)SFBrain.pinReminder(tx,tp,'Pinned');
+    save();toast('Reminder pinned');render();
+  },
+  remdone:t=>{const r=(S.mind.reminders||[]).find(x=>x.id==t.dataset.id);if(r){r.done=true;save();render()}},
+  remsnooze:t=>{
+    const r=(S.mind.reminders||[]).find(x=>x.id==t.dataset.id);if(!r)return;
+    const expr=t.dataset.v||'tomorrow';
+    const tp=window.SFBrain&&SFBrain.parseTemporality?SFBrain.parseTemporality(expr,logicalDay()):{date:addDays(logicalDay(),1)};
+    r.temporality=expr;r.dueDate=tp.date;r.done=false;save();toast('Snoozed to '+tp.date);render();
+  },
+  remdel:t=>{S.mind.reminders=(S.mind.reminders||[]).filter(x=>x.id!=t.dataset.id);save();render()},
+  calcol:t=>{calColor=t.dataset.v||'#145343';const inp=$('hColor');if(inp)inp.value=calColor;render(true)},
+  wotdadd:t=>{
+    const d=logicalDay(), w=(S.hub&&S.hub.wotd&&S.hub.wotd[d])||{w:t&&t.dataset?t.dataset.w:'',def:t&&t.dataset?t.dataset.d:''};
+    if(w&&w.w){addWord(w.w,'en','Word of the Day',w.def||'');save();toast('Added “'+w.w+'” to Word DB')}
+  },
+  notesel:async t=>{
+    const doc=(S.lib||[]).find(x=>x.id==t.dataset.id);if(!doc)return;
+    noteActiveId=doc.id;
+    openGoalGate('Notes',doc.title,async(goal,min)=>{
+      cd=doc;
+      const getPgs=(window.SFStorage&&SFStorage.tgetPages)?SFStorage.tgetPages:tget;
+      rtx=(await getPgs(doc.id))||[];pdfDocObj=null;
+      if(doc.hasImgs&&!noteImgsCache[doc.id]){const im=await tget(doc.id+'_imgs');if(Array.isArray(im))noteImgsCache[doc.id]=im;}
+      readerFs=false;readerChrome=true;rsOpen=false;rHlOpen=false;rBmOpen=false;rToolsOpen=false;rQuickMode='';rLastDocKey='';
+      if(doc.isPdf){const raw=await tget(doc.id+'_raw');if(raw&&typeof loadPdfJs==='function'){try{await loadPdfJs();pdfDocObj=await pdfjsLib.getDocument({data:new Uint8Array(raw)}).promise}catch(_){S.rd.pdfMode='reflow';pdfDocObj=null}}}
+      pageActiveMs=0;if(typeof resumeReaderClock==='function')resumeReaderClock();else pageStartTs=Date.now();
+      noteReaderActive=true;
+      activeSession={kind:'Notes',title:doc.title,goal,targetMin:min,t0:Date.now(),sample:(rtx[doc.pos]||'').slice(0,400)};
+      render();
+    });
+  },
+  notetxtread:async t=>{
+    const note=(S.docs||[]).find(x=>x.id==t.dataset.id);if(!note||!note.body)return;
+    const pages=[];let curP='';
+    String(note.body).split(/\n\s*\n/).forEach(p=>{if((curP+p).length>1800&&curP){pages.push(curP.trim());curP=''}curP+=p+'\n\n'});
+    if(curP.trim())pages.push(curP.trim());
+    const fid=rid();
+    const putPgs=(window.SFStorage&&SFStorage.tputPages)?SFStorage.tputPages:tput;
+    await putPgs(fid,pages);
+    const doc={id:fid,title:note.title,n:pages.length||1,pos:0,hl:[],isPdf:false,ext:'TXT',wpm:(S.rd&&S.rd.baseWpm)||210};
+    S.lib.push(doc);save();
+    noteActiveId=doc.id;
+    openGoalGate('Notes',doc.title,(goal,min)=>{
+      cd=doc;rtx=pages;pdfDocObj=null;readerFs=false;noteReaderActive=true;
+      activeSession={kind:'Notes',title:doc.title,goal,targetMin:min,t0:Date.now(),sample:(pages[0]||'').slice(0,400)};
+      render();
+    });
+  },
+  libopendeposit:t=>{
+    libDepositKey=t.dataset.dk||'';
+    libViewingNoteId='';libViewingNotePages=[];libViewingNoteImgs=[];
+    render();
+  },
+  libclosedeposit:()=>{
+    libDepositKey='';
+    libViewingNoteId='';libViewingNotePages=[];libViewingNoteImgs=[];
+    render();
+  },
+  libtogglenote:async t=>{
+    const id=t.dataset.id||'';
+    if(!id)return;
+    if(libViewingNoteId===id){
+      libViewingNoteId='';libViewingNotePages=[];libViewingNoteImgs=[];
+      render();return;
+    }
+    libViewingNoteId=id;libViewingNotePages=[];libViewingNoteImgs=[];
+    if(t.dataset.kind==='lib'){
+      const getPgs=(window.SFStorage&&SFStorage.tgetPages)?SFStorage.tgetPages:tget;
+      libViewingNotePages=(await getPgs(id))||[];
+      const doc=(S.lib||[]).find(x=>x.id===id);
+      if(doc&&doc.hasImgs){
+        libViewingNoteImgs=(await tget(id+'_imgs'))||[];
+      }
+    }
+    render();
+  },
+  noteback:()=>{
+    if(cd)recordPagePace(cd,cd.pos);
+    stopTTS();exitNativeFs();readerFs=false;rSpk=false;
+    noteReaderActive=false;cd=null;rHlOpen=false;rBmOpen=false;rsOpen=false;
+    render();
+  },
+  notefinish:()=>{
+    if(cd)recordPagePace(cd,cd.pos);
+    stopTTS();exitNativeFs();readerFs=false;rSpk=false;
+    if(activeSession&&cd)activeSession.wpm=cd.wpm;
+    noteReaderActive=false;cd=null;rHlOpen=false;rBmOpen=false;rsOpen=false;
+    openPostReflect();render();
+  },
+  togCardOpt:()=>{cardOptOpen=!cardOptOpen;render()},
+  sfinish:()=>{if(window.SFLink)SFLink.finishDeckReview();else{reviewActive=false;reviewFs=false;cardStartedTs=0;activeSession=activeSession||{kind:'Study',title:deck,t0:Date.now()-60000};openPostReflect();render()}},
+  gr:()=>runCardAI('gr'),
+  ex:()=>runCardAI('ex'),
+  mn:()=>runCardAI('mn'),
+  qmtab:t=>{qmTab=t.dataset.v==='match'?'match':'quiz';qz=null;mt=null;render()},
+  pick:t=>{if(qz&&qz.pick==null){qz.pick=+t.dataset.i;qz.n++;if(qz.o[qz.pick]==qz.c.back)qz.ok++;if(window.SFBus&&qz.n>=Math.min(5,qmPool.length||5))SFBus.emit('test:completed',{mode:'quiz',acc:Math.round((qz.ok/Math.max(1,qz.n))*100)});render()}},
+  nq:()=>{nextQ();render()},
+  mp:t=>{if(!mt||mt.end)return;const i=+t.dataset.i,x=mt.t[i];if(mt.sel==null)mt.sel=i;else if(mt.sel==i)mt.sel=null;else{if(mt.t[mt.sel].k==x.k&&mt.t[mt.sel].s!=x.s){mt.done.add(x.k);if(mt.done.size*2==mt.t.length){mt.end=Date.now();if(window.SFBus)SFBus.emit('test:completed',{mode:'match',acc:100})}}mt.sel=null}render()},
+  mn2:()=>{mt=null;render()},
+  clozewrap:()=>{
+    const el=$('f');if(!el)return;
+    const s=el.selectionStart??el.value.length, e=el.selectionEnd??el.value.length;
+    const sel=el.value.slice(s,e);
+    const existing=(el.value.match(/\{\{c(\d+)::/gi)||[]).length;
+    const idx=Math.max(1,existing+1);
+    const ins=sel?`{{c${idx}::${sel}}}`:`{{c${idx}::}}`;
+    el.value=el.value.slice(0,s)+ins+el.value.slice(e);
+    el.focus();
+    const cur=sel?(s+ins.length):(s+ins.length-2);
+    try{el.setSelectionRange(cur,cur)}catch(_){}
+  },
+  add:()=>{
+    const f=val('f').trim();
+    let b=val('b').trim();
+    if(!f)return;
+    if(!b&&typeof hasCloze==='function'&&hasCloze(f))b=extractClozeAnswers(f)||'Cloze';
+    if(!b)return;
+    const pr=(val('impProg')||val('progIn')||prefillProg||'General').trim()||'General';
+    const yr=(val('impYear')||val('yearIn')||prefillYear||'Year 1').trim()||'Year 1';
+    const cr=(val('impCrs')||val('crsIn')||val('d')||prefillCourse||'General').trim()||'General';
+    const un=(val('impUnit')||val('unitIn')||prefillUnit||'Unit 1').trim()||'Unit 1';
+    const dk=(val('d')||cr||'General').trim()||'General';
+    addCard(f,b,dk);
+    const c=S.cards[S.cards.length-1];
+    c.program=pr;
+    c.year=yr;
+    c.course=cr;
+    c.unit=un;
+    c.align=(val('fAlign')||'center')==='left'?'left':'center';
+    prefillProg=pr;prefillYear=yr;prefillCourse=cr;prefillUnit=un;
+    S.studyUnits=Array.isArray(S.studyUnits)?S.studyUnits:[];
+    if(!S.studyUnits.some(u=>u.program===pr&&u.year===yr&&u.course===cr&&u.unit===un)){
+      S.studyUnits.push({id:rid(),program:pr,year:yr,course:cr,unit:un});
+    }
+    if(window.SFNoteEngine&&SFNoteEngine.observeUserCard)SFNoteEngine.observeUserCard(c,'add');
+    if(window.SFBrain&&SFBrain.observeWriting)SFBrain.observeWriting(f+' '+b,'Flashcard');
+    save();emitCardChange({source:'add',count:1,deck:dk});
+    if(window.SFBrain&&SFBrain.preloadDeckOptions)SFBrain.preloadDeckOptions(dk);
+    addMsg=`Added to ${pr} › ${yr} › ${cr} › ${un}.`;
+    render();
+    if($('d'))$('d').value=dk;
+    if($('f')){$('f').value='';$('f').focus()}
+    if($('b'))$('b').value='';
+  },
+  impcsv:()=>{const lines=val('impTxt').split(/\r?\n/).filter(Boolean);const pr=(val('impProg')||val('progIn')||prefillProg||'General').trim()||'General',yr=(val('impYear')||val('yearIn')||prefillYear||'Year 1').trim()||'Year 1',cr=(val('impCrs')||val('crsIn')||val('d')||prefillCourse||'Imported').trim()||'Imported',un=(val('impUnit')||val('unitIn')||prefillUnit||'Unit 1').trim()||'Unit 1',dk=(val('d')||cr||'Imported').trim()||'Imported';let n=0;lines.forEach(l=>{const p=l.includes('\t')?l.split('\t'):l.split(',');if(p.length>=2){addCard(p[0].trim(),p.slice(1).join(',').trim(),dk);const c=S.cards[S.cards.length-1];c.program=pr;c.year=yr;c.course=cr;c.unit=un;if(window.SFNoteEngine&&SFNoteEngine.observeUserCard)SFNoteEngine.observeUserCard(c,'csv');n++}});if(n){S.studyUnits=Array.isArray(S.studyUnits)?S.studyUnits:[];if(!S.studyUnits.some(u=>u.program===pr&&u.year===yr&&u.course===cr&&u.unit===un))S.studyUnits.push({id:rid(),program:pr,year:yr,course:cr,unit:un})}save();emitCardChange({source:'csv',count:n,deck:dk});addMsg=`Imported ${n} card${n===1?'':'s'} into ${pr} › ${yr} › ${cr} › ${un}.`;render()},
+  gen:async()=>{if(!hasAI())return;const p=val('p').trim();if(!p)return;const pr=(val('progIn')||'General').trim()||'General',yr=(val('yearIn')||'Year 1').trim()||'Year 1',cr=(val('crsIn')||val('d')||'AI Generated').trim()||'AI Generated',un=(val('unitIn')||'Unit 1').trim()||'Unit 1',dk=(val('d')||cr||'AI Generated').trim()||'AI Generated';genBusy=true;render();try{const r=await askGemini(`Turn into 5 flashcards. Return ONLY JSON array [{"front":"","back":""}]:\n${p.slice(0,4000)}`,{json:true,bg:false,maxOut:700});if(Array.isArray(r.data)){r.data.forEach(c=>{addCard(c.front,c.back,dk);const nc=S.cards[S.cards.length-1];nc.program=pr;nc.year=yr;nc.course=cr;nc.unit=un});save();emitCardChange({source:'ai',count:r.data.length,deck:dk});addMsg=`Generated ${r.data.length} cards into ${dk}.`}}catch(x){addMsg='Generation failed: '+x.message}genBusy=false;render()},
+  nadd:()=>{const ti=val('nt').trim();if(!ti)return;const body=val('noteBody').trim();S.docs.push({id:rid(),title:ti,url:val('nu').trim(),body});if(window.SFBrain&&SFBrain.observeWriting)SFBrain.observeWriting(ti+' '+body,'Note');save();toast('Note saved to Library');render()},
+  notetoreader:async()=>{
+    const ti=val('nt').trim()||'Imported Note', body=val('noteBody').trim();
+    if(!body){toast('Paste or import note text first');return}
+    const pages=[];let curP='';
+    body.split(/\n\s*\n/).forEach(p=>{if((curP+p).length>1800&&curP){pages.push(curP.trim());curP=''}curP+=p+'\n\n'});
+    if(curP.trim())pages.push(curP.trim());
+    const fid=rid();await tput(fid,pages);
+    const doc={id:fid,title:ti,n:pages.length||1,pos:0,hl:[],isPdf:false,wpm:(S.rd&&S.rd.baseWpm)||210};
+    S.lib.push(doc);save();
+    cd=doc;rtx=pages;pdfDocObj=null;readerFs=true;readerChrome=true;rsOpen=false;rHlOpen=false;rToolsOpen=false;rQuickMode='';rLastDocKey='';
+    pageActiveMs=0;if(typeof resumeReaderClock==='function')resumeReaderClock();else pageStartTs=Date.now();
+    toast('Opened in Reader');setRoute('read','reader');
+  },
+  docread:async t=>{
+    if(window.SFLink)await SFLink.openDocInReader(t.dataset.id,{fromSec:'study'});
+  },
+  libdocgen:async t=>{
+    const d=(S.lib||[]).find(x=>x.id==t.dataset.id);if(!d)return;
+    const pgs=(await tget(d.id))||[];
+    const excerpt=pgs.slice(d.pos||0,(d.pos||0)+2).join('\n\n').slice(0,2200)||d.title;
+    generateReadingPractice({sourceTitle:d.title,course:d.title,unit:`p.${(d.pos||0)+1}`,excerpt,mode:'cards',busyKey:'n:'+d.id});
+  },
+  ndel:t=>{S.docs=S.docs.filter(x=>x.id!=t.dataset.id);save();render()},
+  del:t=>{S.cards=S.cards.filter(c=>c.id!=t.dataset.id);save();emitCardChange({source:'del'});render()},
+  v3reset:()=>{if(t3.cam&&t3.ctl){t3.cam.position.set(0,anatModel=='body'?0.45:0.25,3.4);t3.ctl.target.set(0,anatModel=='body'?0.35:0,0);t3.ctl.update()}},
+  v3unity:()=>{anatUnityOpen=!anatUnityOpen;render()},
+  saveanatunity:()=>{S.unity.anatUrl=val('anatUnityIn').trim();save();render()},
+  v3model:t=>{anatModel=t.dataset.v;anatSelected=null;if(anatModel!='body')anatPathId='none';render()},
+  v3sys:t=>{anatPathSys=t.dataset.v;const first=PATHOLOGIES.find(p=>p.sys==anatPathSys);if(first&&anatPathId!='none')anatPathId=first.id;render()},
+  v3path:t=>{anatPathId=t.dataset.v;render()},
+  v3chemmode:t=>{anatChemMode=t.dataset.v;anatSelected=null;render()},
+  v3card:()=>{if(anatSelected){const dk=anatModel=='chem'?'Chemistry 3D':anatModel=='phys'?'Physics 3D':anatModel=='eng'?'Engineering 3D':'Anatomy 3D';addCard(anatSelected.name,anatSelected.info,dk);save();emitCardChange({source:'3d',deck:dk});toast('Saved flashcard');render()}},
+  v3eng:t=>{engSubModel=t.dataset.v||'rocket';anatSelected=null;if(t3.sc&&typeof buildEngScene==='function'){buildEngScene();sync3DVisibility()}render()},
+  v3pathcard:()=>{const p=PATHOLOGIES.find(x=>x.id==anatPathId);if(p){addCard(p.name+' (Pathophysiology & Nursing Priority)',`Mechanism: ${p.mech} | Signs: ${p.signs} | Nursing: ${p.nursing}`,'Physiopathology');save();emitCardChange({source:'3d'});toast('Pathology saved to Flashcards')}},
+  v3chemcard:()=>{
+    if(anatChemMode=='mol'){const m=CHEM_MOLS[anatMol];if(m){addCard(`${m.name} (${m.formula})`,`Geometry: ${m.geom} | ${m.polarity} | ${m.bio}`,'Chemistry');save();emitCardChange({source:'3d'});toast('Molecule saved to Flashcards')}}
+    else{const at=CHEM_ATOMS[anatAtom];if(at){addCard(`${at.name} (${anatAtom}, Z=${at.z})`,`Shells: ${at.shells.join(', ')} | ${at.role}`,'Chemistry');save();emitCardChange({source:'3d'});toast('Element saved to Flashcards')}}
+  },
+  v3del:async t=>{const id=t.dataset.id;S.models3d=(S.models3d||[]).filter(m=>m.id!=id);await tdel('glb_'+id);if(anatModel=='custom:'+id)anatModel='body';save();render()},
+  v3play:()=>{anatPlaying=!anatPlaying;render()},
+  v3subject:t=>{anatSubject=t.dataset.v||'anat';anatModel=t.dataset.m||'body';anatSelected=null;if(anatModel!='body')anatPathId='none';render()},
+  v3open:t=>{anatModel=t.dataset.v||'body';anatSelected=null;setRoute('study','anat')},
+  v3fs:()=>{anatFs=!anatFs;render()},
+  v3phys:t=>{anatPhysSim=t.dataset.v||'pendulum';anatSelected=null;render()},
+  v3spec:()=>{anatSpecOpen=!anatSpecOpen;render()},
+  v3specsave:t=>{const k=t.dataset.k||anatModel;S.modelSpecs=S.modelSpecs||{};S.modelSpecs[k]=val('v3SpecTxt').trim();save();toast('Spec saved');render()},
+  v3wire:()=>{anatWire=!anatWire;render()},
+  v3tintreset:()=>{anatTint='';render()},
+  v3addsub:()=>{anatAddSubOpen=!anatAddSubOpen;render()},
+  v3subadd:()=>{const lbl=val('v3SubIn').trim();if(!lbl)return;S.modelSubjects=S.modelSubjects||[];const id='sub_'+rid();S.modelSubjects.push({id,label:lbl,model:'body'});anatSubject=id;anatModel='body';anatAddSubOpen=false;save();render()},
+  v3subdel:t=>{const id=t.dataset.id;S.modelSubjects=(S.modelSubjects||[]).filter(x=>x.id!=id);if(anatSubject===id){anatSubject='anat';anatModel='body'}save();render()},
+  labnew:()=>{labCreateOpen=!labCreateOpen;render()},
+  lcsave:()=>{
+    const ti=val('lcTitle').trim();if(!ti)return;
+    const pt=val('lcPatient').trim();
+    const scen=val('lcScen').trim()||'Perform the technique safely.';
+    const lab={id:rid(),title:ti,scenario:scen,steps:val('lcSteps').split(/\r?\n/).map(x=>x.trim()).filter(Boolean),verbal:val('lcVerb').split(/\r?\n/).map(x=>x.trim()).filter(Boolean)};
+    if(pt)lab.chart={patientName:pt,ageSex:'',mrn:'CUSTOM',allergies:'Review chart',dx:ti,vitals:'Record baseline vitals',orders:'Per protocol',hpi:scen};
+    S.labs.push(lab);
+    save();if(window.SFBus)SFBus.emit('lab:added',{title:ti});labCreateOpen=false;render();
+  },
+  labstart:t=>{labIdx=+t.dataset.i;labVerifyOpen=true;labSubmitted=false;labFrames=[];labSpoken='';labPaperB64='';labTyped='';labGradeRes='';labAudit={};labDebrief=[];labStartedTs=Date.now();stopLabCam();render()},
+  labexit:()=>{stopAllRec();labVerifyOpen=false;labStartedTs=0;render()},
+  labretry:()=>{stopAllRec();labSubmitted=false;labFrames=[];labSpoken='';labPaperB64='';labTyped='';labGradeRes='';labAudit={};labDebrief=[];labStartedTs=Date.now();render()},
+  labaddstep:()=>{
+    const el=$('labTypeIn');
+    const cur=(el?el.value:labTyped||'').trim();
+    const lines=cur?cur.split(/\r?\n/).filter(Boolean):[];
+    const next=`${lines.length+1}. `;
+    labTyped=cur?`${cur}\n${next}`:next;
+    render();
+    setTimeout(()=>{const tx=$('labTypeIn');if(tx){tx.focus();try{tx.setSelectionRange(tx.value.length,tx.value.length)}catch(_){}}},10);
+  },
+  labcam:()=>{if(labCamOn){stopLabCam();render()}else startLabCam()},
+  lvrec:()=>{
+    if(labListening){if(labVRec){try{labVRec.abort()}catch(e){}labVRec=null}labListening=false;render();return}
+    const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){labSpoken='SpeechRecognition unavailable on this browser. Type your steps below instead.';render();return}
+    const rec=new SR();labVRec=rec;labListening=true;labSpoken='';rec.continuous=true;rec.interimResults=true;
+    let done=false;
+    const finish=()=>{if(done)return;done=true;labListening=false;if(labVRec===rec)labVRec=null;render()};
+    rec.onresult=ev=>{let s='';for(let i=0;i<ev.results.length;i++)s+=ev.results[i][0].transcript+' ';labSpoken=s.trim();const lv=$('labSpokenLive');if(lv){lv.style.display='block';lv.textContent=labSpoken}};
+    rec.onerror=()=>{finish()};
+    rec.onend=()=>{finish()};
+    render();try{rec.start()}catch(x){finish()}
+  },
+  labsubmit:async()=>{
+    const kineticSummary=labKinetic.samples?`Kinetic Observer -> Steadiness: ${labKinetic.steadyPct}%, Sterile boundary breaches: ${labKinetic.breaches}, Step pauses: ${labKinetic.pauses}.`:'';
+    stopAllRec();
+    if($('labTypeIn'))labTyped=val('labTypeIn').trim();
+    const L=allLabs()[labIdx];labBusy=true;render();
+    const combined=(labSpoken+' '+labTyped).trim();
+    const low=combined.toLowerCase();
+    // Auto-match rubric hints into self-audit while keeping every row manually editable
+    const autoHits=[];
+    L.steps.forEach((s,i)=>{
+      const kws=s.toLowerCase().split(/\W+/).filter(w=>w.length>3&&!['with','from','that','this','into','your','then','before','after'].includes(w));
+      const matched=kws.length&&kws.some(w=>low.includes(w));
+      if(matched){labAudit[i]='ok';autoHits.push(i+1)}
+    });
+    if(combined&&window.SFBrain&&SFBrain.observeWriting)SFBrain.observeWriting(combined,'Nursing Lab');
+    if(hasAI()){
+      const extra=[];
+      if(!hasOllama()){
+        labFrames.forEach(f=>extra.push({inlineData:{mimeType:'image/jpeg',data:f.data||f}}));
+        if(labPaperB64)extra.push({inlineData:{mimeType:'image/jpeg',data:labPaperB64}});
+      }
+      try{
+        labGradeRes=(await askGemini(`Run a warm, clinical PEARLS nursing lab post-debrief for "${L.title}".\nRubric Kinetic Steps: ${L.steps.join('; ')}\nRequired Verbalizations: ${L.verbal.join('; ')}\nStudent Spoken/Typed Talk-Through: "${combined.slice(0,2500)}"\n${kineticSummary}\nGive: 1) What went well, 2) Specific gaps or sterility risks, and 3) One focused Socratic follow-up question to strengthen clinical judgment.`,{partsExtra:extra,maxOut:700})).text;
+      }catch(x){labGradeRes=`Self-Audit Ready (${autoHits.length}/${L.steps.length} steps matched from recall).${kineticSummary?' '+kineticSummary:''}`}
+    }else{
+      const miss=L.steps.length-autoHits.length;
+      labGradeRes=`Post-Debrief Ready: Matched ${autoHits.length}/${L.steps.length} rubric steps${miss?` (${miss} to double-check below)`:''}.${kineticSummary?' '+kineticSummary:''}\nReview each step below, mark Done / Missed / Sterility, or ask a debrief question.`;
+    }
+    S.sessions.push({d:today(),kind:'Lab',title:L.title,min:Math.max(1,Math.round((Date.now()-(labStartedTs||Date.now()))/60000)||5)});
+    if(window.SFBrain&&SFBrain.recordMilestone)SFBrain.recordMilestone('osce','Completed OSCE: '+L.title,{matched:autoHits.length,total:L.steps.length});
+    save();
+    if(window.SFBus)SFBus.emit('lab:completed',{title:L.title,matched:autoHits.length,total:L.steps.length});
+    labBusy=false;labSubmitted=true;render();
+  },
+  labaudit:t=>{labAudit[+t.dataset.i]=t.dataset.v;render()},
+  labcards:()=>{
+    const L=allLabs()[labIdx];let n=0;
+    L.steps.forEach((s,i)=>{if(labAudit[i]=='miss'||labAudit[i]=='sterile'){
+      addCard(`${L.title}: Step ${i+1} (${labAudit[i]=='sterile'?'Sterility Risk':'Missed Step'})`,s,'Labs');
+      const c=S.cards[S.cards.length-1];c.program='Nursing';c.course='Labs';c.unit=L.title;n++;
+    }});
+    if(n){save();emitCardChange({source:'lab',count:n,deck:'Labs'});toast(`Added ${n} flashcard(s) to Labs`)}
+  },
+  labdeb:async()=>{
+    const q=val('labDebIn').trim();if(!q)return;
+    const L=allLabs()[labIdx];
+    labDebrief.push({r:'u',t:q});labDebriefBusy=true;render();
+    if(hasAI()){
+      try{
+        const ans=(await askGemini(`Nursing lab debrief follow-up for "${L.title}". Rubric: ${L.steps.join('; ')}. Previous feedback: ${labGradeRes.slice(0,500)}. Student asks: "${q}". Reply concisely as a supportive clinical preceptor (<95 words).`)).text;
+        labDebrief.push({r:'a',t:ans});
+      }catch(x){labDebrief.push({r:'a',t:`Rubric cue: verify "${L.steps[0]}" and maintain sterile boundaries throughout.`})}
+    }else{
+      const ql=q.toLowerCase();
+      const rel=L.steps.find(s=>s.toLowerCase().split(/\W+/).filter(w=>w.length>4).some(w=>ql.includes(w)))||L.steps.find((_,i)=>labAudit[i]!=='ok')||L.steps[0];
+      const sterileTip=/border|touch|glove|steril|waist|drop/.test(ql)?'If sterility is compromised (including the 1-inch outer border or hands dropping below waist), stop, verbalize the breach, discard contaminated supply, and restart with fresh sterile field/gloves. ':'';
+      labDebrief.push({r:'a',t:`${sterileTip}For "${L.title}", anchor on: "${rel}". Required verbal check: "${L.verbal[0]||''}".`});
+    }
+    labDebriefBusy=false;render();
+  },
+
+  // Plan, Goals & GPA
+  calprev:()=>{calMonth--;if(calMonth<0){calMonth=11;calYear--}render()},
+  calnext:()=>{calMonth++;if(calMonth>11){calMonth=0;calYear++}render()},
+  calsel:t=>{calSel=t.dataset.d;render()},
+  evadd:()=>{const ti=val('evTitle').trim();if(ti){S.plan.events.push({id:rid(),date:calSel,title:ti,cat:val('evCat')||'Personal'});save();if(window.SFBus)SFBus.emit('event:added',{title:ti});render()}},
+  evdel:t=>{S.plan.events=S.plan.events.filter(x=>x.id!=t.dataset.id);save();if(window.SFBus)SFBus.emit('event:added',{});render()},
+  gladd:()=>{
+    const ti=val('glTitle').trim();if(!ti)return;
+    const rawT=val('glTemp').trim()||val('glDate').trim()||'next month';
+    const tp=window.SFBrain&&SFBrain.parseTemporality?SFBrain.parseTemporality(rawT,logicalDay()):{date:addDays(logicalDay(),30),expr:rawT};
+    S.plan.goals.push({id:rid(),title:ti,cat:val('glCat')||'Academic',temporality:rawT,date:tp.date||val('glDate')||addDays(logicalDay(),30),prog:0});
+    save();if(window.SFBus)SFBus.emit('goal:updated',{title:ti});toast('Goal set for '+(tp.date||rawT));render();
+  },
+  glfilt:t=>{goalFilter=t.dataset.v;render()},
+  gldel:t=>{S.plan.goals=S.plan.goals.filter(x=>x.id!=t.dataset.id);save();if(window.SFBus)SFBus.emit('goal:updated',{});render()},
+  cradd:()=>{const n=val('crName').trim();if(n){S.plan.courses.push({id:rid(),name:n,credits:+val('crCred')||3,target:+val('crTgt')||85,items:[]});save();if(window.SFBus)SFBus.emit('grade:updated',{});render()}},
+  crdel:t=>{S.plan.courses=S.plan.courses.filter(x=>x.id!=t.dataset.id);save();if(window.SFBus)SFBus.emit('grade:updated',{});render()},
+  asadd:t=>{const c=S.plan.courses.find(x=>x.id==t.dataset.id);if(c){const n=val('an'+c.id).trim(),w=+val('aw'+c.id),sc=+val('as'+c.id);if(n&&w>0){c.items.push({name:n,weight:w,score:sc});save();if(window.SFBus)SFBus.emit('grade:updated',{course:c.name});render()}}},
+  asdel:t=>{const c=S.plan.courses.find(x=>x.id==t.dataset.cid);if(c&&Array.isArray(c.items)){c.items.splice(+t.dataset.i,1);save();if(window.SFBus)SFBus.emit('grade:updated',{course:c.name});render()}},
+
+  // Settings (AI, Ollama, Brain Policy, Backups)
+  cfg:()=>{
+    const engEl=$('aiEng');
+    if(engEl)cfg.engine=engEl.value;
+    if($('ck'))cfg.key=val('ck').trim();
+    if($('cm'))cfg.model=val('cm').trim()||'gemini-3.5-flash-lite';
+    if($('ollamaUrl'))cfg.ollamaUrl=val('ollamaUrl').trim()||'http://127.0.0.1:11434';
+    if($('ollamaModel'))cfg.ollamaModel=val('ollamaModel').trim()||'llama3.2';
+    try{localStorage.setItem('sf-ai',JSON.stringify(cfg))}catch(x){}
+    toast(cfg.engine==='ollama'?'Ollama local AI settings saved':'AI settings saved');
+    render();
+  },
+  testai:async()=>{if(!hasAI())return;lastAiStatus='Testing…';render();try{const r=await askGemini('Reply with OK only.',{bg:false,maxOut:16});lastAiStatus='Connected ✓ ('+(r.text||'OK')+') — '+lastAiStatus}catch(x){lastAiStatus='Failed: '+x.message}render()},
+  bpsave:()=>{
+    const P=S.brain.policy;
+    P.spacingMod=Math.max(0.7,Math.min(1.4,+val('bpSpace')||1));
+    P.wordHuntPlant=Math.max(1,Math.min(4,Math.round(+val('bpPlant')||2)));
+    P.defaultFocusMin=Math.max(5,Math.min(90,Math.round(+val('bpFocus')||25)));
+    P.eyeSpeed=Math.max(0.5,Math.min(2.4,+val('bpEye')||1));
+    if($('bpProb'))P.dailyProblemGoal=Math.max(1,Math.min(15,Math.round(+val('bpProb')||3)));
+    eyeSpeed=P.eyeSpeed;
+    P.promptRules=val('bpRules').trim().slice(0,500);
+    save();toast('Adaptive policy saved');render();
+  },
+  evoapprove:t=>{
+    const id=t.dataset.id,idx=(S.brain.proposals||[]).findIndex(x=>x.id==id);
+    if(idx>=0){
+      const p=S.brain.proposals.splice(idx,1)[0];
+      if(p.kind=='policy'&&p.patch){Object.assign(S.brain.policy,p.patch);eyeSpeed=S.brain.policy.eyeSpeed||eyeSpeed}
+      else S.brain.appliedEvo.push({id:p.id,title:p.title||'UI Tweak',kind:p.kind||'css',code:p.code||'',appliedAt:today()});
+      applyApprovedEvos();save();toast('Proposal applied');render();
+    }
+  },
+  evodismiss:t=>{S.brain.proposals=(S.brain.proposals||[]).filter(x=>x.id!=t.dataset.id);save();render()},
+  evorollback:t=>{S.brain.appliedEvo=(S.brain.appliedEvo||[]).filter(x=>x.id!=t.dataset.id);applyApprovedEvos();save();toast('Rolled back');render()},
+  runsynth:()=>{if(window._sfRunSynth)window._sfRunSynth()},
+  testen:()=>speakText('Accurate vital signs give clinicians an early picture of patient stability.','en'),
+  testfr:()=>speakText('La prise des signes vitaux permet d’évaluer rapidement l’état général du patient.','fr'),
+  dlb:()=>{const b=new Blob([JSON.stringify(S)],{type:'application/json'}),u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download='studyforge-backup.json';l.click();setTimeout(()=>URL.revokeObjectURL(u),1e3)},
+  dlenc:async()=>{const pw=val('encPass');if(!pw){if($('bkMsg'))$('bkMsg').innerHTML='<div class="notice err">Enter a password first.</div>';return}const enc=await encryptBackup(JSON.stringify(S),pw);const b=new Blob([enc],{type:'application/json'}),u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download='studyforge-backup.sfenc';l.click();setTimeout(()=>URL.revokeObjectURL(u),1e3);if($('bkMsg'))$('bkMsg').innerHTML='<div class="notice ok">Encrypted backup downloaded.</div>'},
+  macbackup:()=>{if(window.SFDesktopBackup)window.SFDesktopBackup(true)},
+  spview:()=>{window._spShowWord=!window._spShowWord;render()},
+  finsave:()=>{S.finance=Object.assign({cash:0,invested:0,monthlyBudget:1500,spent:0,savingsGoal:5000,savingsSaved:0,tx:[],cats:{},holdings:[],researchNote:'',tab:'budget'},S.finance||{});S.finance.cash=+$('finCash')?.value||0;if($('finBud'))S.finance.monthlyBudget=+$('finBud').value||1500;if($('finSpent'))S.finance.spent=+$('finSpent').value||0;if($('finInv'))S.finance.invested=+$('finInv').value||0;if($('finSavNow'))S.finance.savingsSaved=+$('finSavNow').value||0;if($('finSavGoal'))S.finance.savingsGoal=+$('finSavGoal').value||5000;save();toast('Budget saved');render()},
+  fintab:t=>{S.finance=S.finance||{};S.finance.tab=t.dataset.v||'budget';if(sec==='finance')sub=S.finance.tab;save();render()},
+  finhadd:()=>{const tk=val('hTick').trim().toUpperCase(),sh=+val('hShr'),pr=+val('hPrc');if(!tk||sh<=0||pr<=0)return;S.finance=S.finance||{holdings:[]};S.finance.holdings=S.finance.holdings||[];S.finance.holdings.push({ticker:tk,shares:sh,price:pr});save();render()},
+  finhdel:t=>{if(S.finance&&Array.isArray(S.finance.holdings)){S.finance.holdings.splice(+t.dataset.i,1);save();render()}},
+  finquotes:async()=>{
+    if(!window.SFResearch||!S.finance||!Array.isArray(S.finance.holdings)||!S.finance.holdings.length)return;
+    render();
+    try{
+      const r=await SFResearch.researchQuotes(S.finance.holdings);
+      if(r&&Array.isArray(r.data)){
+        r.data.forEach(q=>{
+          const tk=String(q.ticker||'').toUpperCase();
+          const h=S.finance.holdings.find(x=>String(x.ticker||'').toUpperCase()===tk);
+          if(h){if(+q.price>0)h.price=+q.price;if(q.note)h.note=String(q.note).slice(0,120)}
+        });
+        save();toast('Quotes refreshed');
+      }
+    }catch(e){toast(e.message||'Quote refresh failed')}
+    render();
+  },
+  finresearch:async()=>{if(!window.SFResearch)return;S.finance=S.finance||{holdings:[]};try{const r=await SFResearch.researchInvestments(S.finance.holdings||[]);S.finance.researchNote=r.text;save();render()}catch(e){toast(e.message||'Research failed');render()}},
+  // Testing-Only toggle, IBKR Rollout & Emergency Kill Switch / Phone-Breach Lockdown
+  togtesttools:()=>{window._sfTestToolsOpen=!window._sfTestToolsOpen;render()},
+  afphase:t=>{
+    if(!window.SFAutoFund)return;
+    const af=SFAutoFund.ensureFundState();
+    const p=Math.max(1,Math.min(3,+t.dataset.v||1));
+    af.rolloutPhase=p;
+    if(p===1){af.broker='paper';af.mode='auto_paper'}
+    else if(p===2){af.broker='ibkr';af.mode='approval'}
+    else{af.broker='ibkr';af.mode='relay'}
+    if(window.SFSecurity)SFSecurity.appendAudit('fund:phase_set',`Rollout Phase ${p} (broker=${af.broker} mode=${af.mode})`);
+    save();toast(`IBKR Rollout set to Phase ${p}`);render();
+  },
+  secpanic:async()=>{
+    if(!window.SFSecurity)return;
+    await SFSecurity.engageEmergencyKillSwitch('Local PANIC Button','User triggered full host freeze & secret wipe',{fullFreeze:true,wipeSecrets:true});
+    toast('PANIC: Website frozen, Kill Switch engaged, keys wiped');
+    render();
+  },
+  secsetreset:async()=>{
+    if(!window.SFSecurity)return;
+    try{
+      await SFSecurity.setHostResetCode(val('hostResetSet'));
+      toast('Host Recovery Code saved (PBKDF2-SHA256 210k)');render();
+    }catch(e){toast(e.message||'Could not save recovery code')}
+  },
+  secunlockhost:async()=>{
+    if(!window.SFSecurity)return;
+    const res=await SFSecurity.disengageLockdown(val('hostResetIn'));
+    if(!res.ok){pinErr=res.msg||'Invalid Host Recovery Code';toast(pinErr);render();return}
+    pinErr='';toast(res.msg||'Host lockdown cleared');render();
+  },
+  copygskill:()=>{
+    if(!window.SFSecurity||!SFSecurity.getAppsScriptKillSwitchSnippet)return;
+    const code=SFSecurity.getAppsScriptKillSwitchSnippet();
+    try{navigator.clipboard.writeText(code);toast('Copied Apps Script Kill-Switch Code.gs')}
+    catch(_){toast('Snippet ready in desktop/apps-script-killswitch.gs')}
+  },
+  afping:async()=>{
+    if(!window.SFAutoFund||!SFAutoFund.checkRelayHealth)return;
+    const af=SFAutoFund.ensureFundState();
+    if($('afRelay'))af.relayUrl=val('afRelay').trim();
+    const res=await SFAutoFund.checkRelayHealth();
+    toast(res.msg||(res.ok?'Relay Online':'Relay Offline'));
+  },
+  // Autonomous Selective Fund & Security Framework actions
+  afsave:()=>{
+    if(!window.SFAutoFund)return;
+    const af=SFAutoFund.ensureFundState();
+    if($('afBroker'))af.broker=val('afBroker')||'paper';
+    if($('afAcct'))af.ibkrAccount=val('afAcct').trim()||'DU0000000';
+    if($('afMode'))af.mode=val('afMode')||'approval';
+    if($('afRelay'))af.relayUrl=val('afRelay').trim();
+    if($('afMaxOrd'))af.maxOrderAmt=Math.max(10,+val('afMaxOrd')||500);
+    if($('afMaxDay'))af.maxDailyAmt=Math.max(af.maxOrderAmt,+val('afMaxDay')||1000);
+    if($('afMaxDD'))af.maxDrawdownPct=Math.max(1,Math.min(50,+val('afMaxDD')||12));
+    if($('afBand'))af.rebalanceBandPct=Math.max(0.5,Math.min(25,+val('afBand')||4));
+    if($('afEnfRes'))af.enforceReserveFloor=!!$('afEnfRes').checked;
+    if(window.SFSecurity)SFSecurity.appendAudit('fund:config_saved',`broker=${af.broker} mode=${af.mode} maxOrd=$${af.maxOrderAmt}`);
+    save();toast('Autonomous Fund config saved');render();
+  },
+  afkill:async()=>{
+    if(!window.SFAutoFund)return;
+    const af=SFAutoFund.ensureFundState();
+    af.killSwitch=!af.killSwitch;
+    if(window.SFSecurity)await SFSecurity.appendAudit('fund:kill_switch',af.killSwitch?'ENGAGED (all orders halted)':'DISENGAGED (manual reset)');
+    save();toast(af.killSwitch?'Kill Switch ENGAGED — all orders halted':'Kill Switch disengaged');render();
+  },
+  afcycle:async()=>{
+    if(!window.SFAutoFund)return;
+    const af=SFAutoFund.ensureFundState();
+    if($('afBroker'))af.broker=val('afBroker')||af.broker;
+    if($('afMode'))af.mode=val('afMode')||af.mode;
+    const res=await SFAutoFund.runCycle({executePaper:false});
+    save();
+    if(!res.ok)toast('Blocked: '+(res.reasons&&res.reasons[0]||'Guardrail halt'));
+    else if(res.status==='noop')toast('Portfolio within drift band — 0 orders needed');
+    else toast(res.filled?`Executed ${res.filled} paper order(s)`:`Staged ${res.staged} order(s) for review`);
+    render();
+  },
+  afapprove:async t=>{
+    if(!window.SFAutoFund)return;
+    const res=await SFAutoFund.approveStagedOrder(t.dataset.id);
+    save();toast(res.msg||'Order processed');render();
+  },
+  afreject:t=>{
+    if(!window.SFAutoFund)return;
+    SFAutoFund.rejectStagedOrder(t.dataset.id);
+    save();toast('Order rejected');render();
+  },
+  afassetadd:()=>{
+    if(!window.SFAutoFund)return;
+    const af=SFAutoFund.ensureFundState();
+    const tk=val('afAddTick').trim().toUpperCase(), cls=val('afAddCls').trim()||'ETF', pct=+val('afAddPct')||0, prc=+val('afAddPrc')||0;
+    if(!tk||pct<=0||prc<=0){toast('Enter ticker, target %, and price');return}
+    af.sleeve.push({ticker:tk,assetClass:cls,targetPct:pct,price:prc,units:0});
+    if(window.SFSecurity)SFSecurity.appendAudit('fund:asset_added',`${tk} (${cls}) ${pct}% @ $${prc}`);
+    save();render();
+  },
+  afassetdel:t=>{
+    if(!window.SFAutoFund)return;
+    const af=SFAutoFund.ensureFundState();
+    const idx=+t.dataset.i;
+    if(af.sleeve.length>1&&idx>=0&&idx<af.sleeve.length){
+      const rm=af.sleeve.splice(idx,1)[0];
+      if(window.SFSecurity)SFSecurity.appendAudit('fund:asset_removed',rm.ticker);
+      save();render();
+    }else toast('Keep at least 1 asset in sleeve');
+  },
+  afdeposit:()=>{
+    if(!window.SFAutoFund)return;
+    const res=SFAutoFund.recordFundingTransfer({method:'Interac e-Transfer -> Broker',amount:+val('afDepAmt'),brokerRef:val('afDepRef').trim()});
+    if(!res.ok){toast(res.msg||'Invalid deposit');return}
+    save();toast(`Logged non-custodial deposit: $${res.rec.amount.toFixed(2)}`);render();
+  },
+  vaultunlock:async()=>{
+    if(!window.SFSecurity)return;
+    try{
+      const r=await SFSecurity.unlockVault(val('vaultPass'));
+      toast(r.created?'AES-256-GCM Vault created & unlocked':'AES-256-GCM Vault unlocked');
+      render();
+    }catch(e){toast(e.message||'Unlock failed')}
+  },
+  vaultlock:()=>{
+    if(!window.SFSecurity)return;
+    SFSecurity.lockVault();toast('Vault locked (keys cleared from RAM)');render();
+  },
+  vaultseal:async()=>{
+    if(!window.SFSecurity)return;
+    try{
+      await SFSecurity.sealConnectorSecret(val('vaultKeyName'),val('vaultKeyVal'));
+      toast('Secret encrypted in AES-256-GCM Vault');render();
+    }catch(e){toast(e.message||'Could not seal secret')}
+  },
+  secverify:async()=>{
+    if(!window.SFSecurity)return;
+    const res=await SFSecurity.verifyAuditChain();
+    window._lastAuditCheck=res;
+    toast(res.valid?`Audit chain VALID (${res.count} links)`:`Audit chain TAMPERED at #${res.brokenAt}`);
+    render();
+  },
+  secharden:async()=>{
+    if(!window.SFSecurity)return;
+    try{
+      const n=await SFSecurity.purgePlaintextKeys();
+      toast(n?`Hardened: moved ${n} secret(s) into AES-256-GCM Vault`:'Already hardened — 0 plaintext keys found');
+      render();
+    }catch(e){toast(e.message||'Hardening failed')}
+  }
+};
+
+async function runCardAI(kind){
+  if(!curCard)return;
+  cardOptOpen=true;
+  if(kind==='ex'){
+    cardFb=curCard.aiExplain||(window.SFBrain&&SFBrain.buildOfflineCardExplain?SFBrain.buildOfflineCardExplain(curCard):curCard.back);
+    if(!curCard.aiExplain){curCard.aiExplain=cardFb;save()}
+    render();return;
+  }
+  if(kind==='mn'){
+    cardFb=curCard.aiMnemonic||(window.SFBrain&&SFBrain.buildOfflineCardMnemonic?SFBrain.buildOfflineCardMnemonic(curCard):'Anchor the key term with a vivid clinical image.');
+    if(!curCard.aiMnemonic){curCard.aiMnemonic=cardFb;save()}
+    render();return;
+  }
+  // Check Answer: comprehensive multi-dimensional recall diagnostic (0ms offline + optional AI refinement)
+  const ansTxt=($('ans')?$('ans').value:cardAns||'').trim();
+  cardAns=ansTxt;
+  const clozeRef=(typeof hasCloze==='function'&&hasCloze(curCard.front))?extractClozeAnswers(curCard.front):'';
+  const refTxt=((clozeRef?clozeRef+' ':'')+(curCard.back||'')).trim();
+  const stopWords=new Set(['the','and','for','with','that','from','are','this','into','when','then','than','also','have','has','had','will','would','should','could','their','there','which','where','while','about','between','through','due','via','per','near','such','both','each','most','more','less','only','very','upon','onto']);
+  const stem=w=>w.replace(/(?:ing|tion|sion|ment|ness|ally|ed|es|s)$/,'');
+  const extractTerms=s=>{
+    const seen=new Set(), list=[];
+    String(s||'').toLowerCase().split(/[^a-z0-9à-ÿ.%+-]+/).forEach(raw=>{
+      const keepPct=/%$/.test(raw)&&/\d/.test(raw);
+      const w=raw.replace(/^[.%+-]+|[.%+-]+$/g,'')+(keepPct?'%':'');
+      if(w.length<2||stopWords.has(w))return;
+      if(w.length<3&&!/\d/.test(w))return;
+      if(!seen.has(w)){seen.add(w);list.push(w)}
+    });
+    return list;
+  };
+  const editDist1=(a,b)=>{
+    if(Math.abs(a.length-b.length)>1)return false;
+    let i=0,j=0,d=0;
+    while(i<a.length&&j<b.length){
+      if(a[i]===b[j]){i++;j++}
+      else{if(++d>1)return false;if(a.length>b.length)i++;else if(b.length>a.length)j++;else{i++;j++}}
+    }
+    return d+(a.length-i)+(b.length-j)<=1;
+  };
+  if(!ansTxt){
+    const keyPreview=extractTerms(refTxt).slice(0,6).join(', ');
+    cardFb=`Write an answer above before checking to receive full diagnostic grading.\nKey concepts to recall: ${keyPreview||'see answer'}\nTarget: ${curCard.back}`;
+    render();return;
+  }
+  const refTerms=extractTerms(refTxt);
+  const ansTerms=extractTerms(ansTxt);
+  const ansStems=ansTerms.map(stem);
+  const matched=[], nearMatched=[], missing=[];
+  refTerms.forEach(rt=>{
+    const rStem=stem(rt);
+    if(ansTerms.includes(rt)||(rStem.length>=4&&ansStems.includes(rStem))){
+      matched.push(rt);
+    }else if(rt.length>=5&&ansTerms.some(at=>at.length>=5&&editDist1(rt,at))){
+      nearMatched.push(rt);
+    }else{
+      missing.push(rt);
+    }
+  });
+
+  // Numeric & directional/polarity precision checks
+  const refNums=(refTxt.match(/-?\d+(?:\.\d+)?%?/g)||[]);
+  const ansNums=new Set(ansTxt.match(/-?\d+(?:\.\d+)?%?/g)||[]);
+  const missedNums=refNums.filter(n=>!ansNums.has(n));
+  const polarPairs=[
+    [/\b(increase[sd]?|rising|rises|elevate[sd]?|higher|up|hyper\w*)\b/i,/\b(decrease[sd]?|falling|falls|drop[sd]?|lower|down|hypo\w*)\b/i,'increase vs. decrease'],
+    [/\b(inhibit[sd]?|block[sd]?|suppress(?:es|ed)?|prevent[sd]?)\b/i,/\b(activate[sd]?|stimulate[sd]?|promote[sd]?|trigger[sd]?)\b/i,'activation vs. inhibition'],
+    [/\b(before|prior|pre-?\w+)\b/i,/\b(after|following|post-?\w+)\b/i,'sequence order (before vs. after)'],
+    [/\b(not|never|without|unless|absent)\b/i,/\b(always|with|present)\b/i,'negation / condition']
+  ];
+  const inversions=[];
+  polarPairs.forEach(([reA,reB,lbl])=>{
+    const refA=reA.test(refTxt), refB=reB.test(refTxt);
+    const ansA=reA.test(ansTxt), ansB=reB.test(ansTxt);
+    if((refA&&!refB&&ansB&&!ansA)||(refB&&!refA&&ansA&&!ansB))inversions.push(lbl);
+  });
+
+  const effHits=matched.length+nearMatched.length*0.8;
+  let pct=refTerms.length?Math.round((effHits/refTerms.length)*100):100;
+  if(inversions.length)pct=Math.min(pct,45);
+  const verdict=inversions.length
+    ?`Directional Inversion Detected (${pct}%)`
+    :pct>=82?`Strong Recall (${pct}%)`
+    :pct>=50?`Partial Recall (${pct}%)`
+    :`Needs Tightening (${pct}%)`;
+
+  const lines=[`Verdict: ${verdict} — ${matched.length+nearMatched.length}/${Math.max(1,refTerms.length)} core concepts captured.`];
+  if(matched.length||nearMatched.length){
+    lines.push(`Matched: ${[...matched,...nearMatched.map(w=>w+' (~spelling)')].slice(0,10).join(', ')}`);
+  }
+  if(inversions.length){
+    lines.push(`Precision Alert: Check polarity/direction on ${inversions.join('; ')}.`);
+  }
+  if(missedNums.length){
+    lines.push(`Numeric Detail Missed: ${[...new Set(missedNums)].join(', ')}`);
+  }
+  const missedNumSet=new Set(missedNums.map(n=>n.toLowerCase()));
+  const nonNumMissing=missing.filter(m=>!missedNumSet.has(m));
+  if(nonNumMissing.length){
+    lines.push(`Missing Concepts: ${nonNumMissing.slice(0,8).join(', ')}`);
+  }
+  lines.push(`Target Answer: ${curCard.back}`);
+  cardFb=lines.join('\n');
+  render();
+  if(hasAI()){
+    const targetCard=curCard;
+    try{
+      const r=await askGemini(`Evaluate the learner's written flashcard answer concisely across 4 short lines (Verdict & %, What Was Accurate, Missing/Imprecise Nuance, Memory Anchor).\nQuestion: "${curCard.front}"\nTarget Answer: "${curCard.back}"\nLearner Wrote: "${ansTxt}"\nKeep under 85 words, plain text, no markdown bullets.`,{maxOut:220});
+      if(curCard===targetCard&&r&&r.text){cardFb=r.text.trim();render()}
+    }catch(_){}
+  }
+}
+
+function startSpeechRecognizer({lang,continuous=false,interimResults=false,maxAlternatives=1,onAssign,onResult,onError,onEnd}){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR)return false;
+  const altLang=lang==='fr-CA'?'fr-FR':lang==='en-CA'?'en-US':'';
+  let triedAlt=false, cur=null;
+  const launch=useLang=>{
+    const r=new SR();
+    cur=r;
+    if(onAssign)onAssign(r);
+    r.lang=useLang;
+    r.continuous=continuous;
+    r.interimResults=interimResults;
+    r.maxAlternatives=maxAlternatives;
+    r.onresult=ev=>{if(r===cur&&onResult)onResult(ev,r)};
+    r.onerror=ev=>{
+      if(r!==cur)return;
+      if(!triedAlt&&altLang&&ev&&ev.error==='language-not-supported'){
+        triedAlt=true;cur=null;
+        try{r.abort()}catch(_){}
+        launch(altLang);
+        return;
+      }
+      if(onError)onError(ev,r);
+    };
+    r.onend=()=>{if(r===cur&&onEnd)onEnd(r)};
+    try{r.start()}catch(x){if(r===cur&&onError)onError({error:'start-failed',cause:x},r)}
+  };
+  launch(lang);
+  return true;
+}
+
+async function runSpeakCheck(mode){
+  spStep=mode;
+  if(S.tts.hearMode=='hd'&&hasGeminiKey()&&!hasOllama()){
+    if(spListening){
+      spListening=false;spRes='Grading with AI HD Ear…';render();
+      const aud=await stopHDEar();
+      if(aud){
+        try{
+          const r=await askGemini(`The user was asked to ${mode=='say'?'pronounce':'spell aloud'} the word "${spCur.word}" (${spLang}). Listen to the audio and reply in 1 concise encouraging sentence saying if it was correct.`,{partsExtra:[{inlineData:{mimeType:aud.mime,data:aud.data}}]});
+          spRes=r.text;
+          const ok=/correct|clear|great|bien|bravo/i.test(r.text);
+          updateWordMetric(spCur.word,mode=='say'?'r':'w',ok?92:25);
+          if(mode=='spell')speakText(r.text,spLang);
+        }catch(x){spRes='AI HD Ear error.'}
+      }
+      render();return;
+    }
+    try{await startHDEar();spListening=true;spRes='Recording with AI HD Ear… tap again to grade.';render()}catch(x){spRes='Mic permission denied.';render()}
+    return;
+  }
+  // If already listening, stop cleanly instead of starting a second recognizer (prevents iPad Safari freeze)
+  if(spListening){
+    stopAllRec();
+    spListening=false;
+    if(!spRes||/Listening/i.test(spRes))spRes='Stopped listening.';
+    render();
+    return;
+  }
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){spRes='Speech recognition unavailable on this browser. Switch to AI HD Ear in Settings.';render();return}
+  stopAllRec();
+  let done=false;
+  spListening=true;spRes='Listening… tap again to stop.';
+  const finish=()=>{if(done)return;done=true;clearTimeout(guard);spListening=false;spRec=null};
+  const guard=setTimeout(()=>{if(!done){try{if(spRec)spRec.abort()}catch(_){}finish();spRes='Listening timed out — tap to try again.';render()}},12000);
+  render();
+  startSpeechRecognizer({
+    lang:spLang=='fr'?'fr-CA':'en-US',interimResults:false,maxAlternatives:1,
+    onAssign:r=>{spRec=r},
+    onResult:ev=>{
+      const heard=((ev.results&&ev.results[0]&&ev.results[0][0])?ev.results[0][0].transcript:'').trim();
+      finish();
+      if(!heard){spRes='Did not catch that — try again.';render();return}
+      const tgt=normWord(spCur.word),ok=normWord(heard).includes(tgt);
+      updateWordMetric(spCur.word,mode=='say'?'r':'w',ok?92:25);
+      if(mode=='spell'){S.mind.spellStats.tot++;if(ok)S.mind.spellStats.ok++;const sp=tgt.toUpperCase().split('').join(', ');spRes=ok?`Correct! ${sp} spells ${spCur.word}.`:`Heard “${heard}”. Correct: ${sp}.`;speakText(spRes,spLang)}
+      else spRes=ok?`Heard “${heard}” — clear!`:`Heard “${heard}”. Try again.`;
+      save();render();
+    },
+    onError:ev=>{finish();spRes=ev&&ev.error==='start-failed'?'Could not start mic. Check Safari microphone permissions.':'Mic error ('+((ev&&ev.error)||'unavailable')+'). Tap to retry.';render()},
+    onEnd:()=>{if(!done){finish();render()}}
+  });
+}
+
+document.addEventListener('click',async e=>{
+  const t=e.target.closest('[data-a]');if(!t||t.disabled)return;
+  const a=t.dataset.a,an=$('ans');if(an)cardAns=an.value;
+  if(t.dataset.closepv)previewDeckKey='';
+  const fn=ACTIONS[a];
+  if(fn)await fn(t,e);
+  if(previewDeckKey||interleaveModalOpen)renderModal();
+});
+
+// Word Hunt fluid pointer swipe
+document.addEventListener('pointerdown',e=>{
+  const t=e.target.closest('.wt');if(!t||!wh||wh.over)return;
+  e.preventDefault();wdrag=true;wh.path=[+t.dataset.wi];wSync();
+});
+document.addEventListener('pointermove',e=>{
+  if(!wdrag||!wh||wh.over)return;
+  const el=document.elementFromPoint(e.clientX,e.clientY);
+  const t=el&&el.closest('.wt');if(!t)return;
+  const r=t.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);
+  if(Math.hypot(dx,dy)>r.width*0.44)return;
+  const i=+t.dataset.wi,p=wh.path,last=p[p.length-1];
+  if(i===last)return;
+  if(p.length>1&&p[p.length-2]===i){p.pop();wSync();return}
+  if(!p.includes(i)&&wAdj(last,i)){p.push(i);wSync()}
+});
+document.addEventListener('pointerup',()=>{if(!wdrag)return;wdrag=false;wordCommit()});
+
+// Eye Training, Reader & Anki Add Card keyboard shortcuts
+document.addEventListener('keydown',e=>{
+  if(sec==='study'&&sub==='labs'&&labVerifyOpen&&!labSubmitted&&e.target.id==='labTypeIn'&&(e.metaKey||e.ctrlKey)&&e.key==='Enter'){
+    e.preventDefault();ACTIONS.labsubmit();return;
+  }
+  if(sec==='read'&&cd&&typeof touchReaderActivity==='function')touchReaderActivity();
+  if((sec==='settings'&&settingsTab==='import')&&e.target.id==='f'&&(e.metaKey||e.ctrlKey)&&e.shiftKey&&(e.key==='c'||e.key==='C')){
+    e.preventDefault();ACTIONS.clozewrap();return;
+  }
+  if((sec==='settings'&&settingsTab==='import')&&(e.target.id==='f'||e.target.id==='b')&&(e.metaKey||e.ctrlKey)&&e.key==='Enter'){
+    e.preventDefault();ACTIONS.add();return;
+  }
+  if(e.code=='Space'&&sec=='mind'&&sub=='eye'&&eyeRunning&&eyeMode=='peripheral'){e.preventDefault();if(performance.now()<=eyeFlashUntil&&!eyeFlashHit){eyeHits++;eyeFlashHit=true;eyeFlashUntil=0}return}
+  if(sec=='read'&&cd&&!isTyping()){
+    if(e.key=='Escape'){
+      if(rQuickMode){rQuickMode='';render()}
+      else if(rHlOpen){rHlOpen=false;render()}
+      else if(rsOpen){rsOpen=false;render()}
+      else if(readerFs&&!readerChrome){readerChrome=true;render()}
+      else if(readerFs){readerFs=false;exitNativeFs();render()}
+    }else if(e.key=='ArrowRight'&&cd.pos<cd.n-1){
+      e.preventDefault();recordPagePace(cd,cd.pos);stopTTS();rSpk=false;cd.pos++;save();render();const sc=$('readerScroll');if(sc)sc.scrollTop=0;
+    }else if(e.key=='ArrowLeft'&&cd.pos>0){
+      e.preventDefault();recordPagePace(cd,cd.pos);stopTTS();rSpk=false;cd.pos--;save();render();const sc=$('readerScroll');if(sc)sc.scrollTop=0;
+    }else if((e.key=='f'||e.key=='F')&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
+      readerFs=!readerFs;if(readerFs)readerChrome=true;else exitNativeFs();render();
+    }
+  }
+});
+
+// Background clock intentionally silent (no visible timer displayed in Flashcard Review or Labs)
+setInterval(()=>{
+  // Reserved for silent background metrics sync if needed
+},5000);
+
+// Live library search + Reader activity & smooth auto-hide header on scroll
+let _lastRScrollY=0;
+document.addEventListener('input',e=>{
+  if(e.target.id==='libSearch'){libQuery=e.target.value;render(true)}
+  else if(e.target.id==='impProg'){prefillProg=e.target.value.trim()}
+  else if(e.target.id==='impYear'){prefillYear=e.target.value.trim()}
+  else if(e.target.id==='impCrs'){prefillCourse=e.target.value.trim()}
+  else if(e.target.id==='impUnit'){prefillUnit=e.target.value.trim()}
+  else if(e.target.id==='revSearch'){reviewQuery=e.target.value;render(true)}
+  else if(e.target.id==='ntcText'){ntcTextDraft=e.target.value}
+  else if(e.target.id==='labTypeIn'){labTyped=e.target.value}
+  else if(e.target.id==='ans'){cardAns=e.target.value}
+},{passive:true});
+document.addEventListener('scroll',e=>{
+  const sc=e.target;
+  if(sc&&sc.id==='noteReaderScroll'&&cd&&sec==='study'&&sub==='notes'){
+    const frames=sc.querySelectorAll('[data-page]');
+    if(frames.length){
+      const mid=sc.scrollTop+sc.clientHeight*0.35;
+      let curP=cd.pos||0;
+      for(let i=0;i<frames.length;i++){
+        if(frames[i].offsetTop<=mid)curP=Math.max(0,(+frames[i].dataset.page||1)-1);
+      }
+      if(curP!==cd.pos){
+        cd.pos=curP;
+        const st=$('notePageStat');
+        if(st)st.textContent=` · Page ${curP+1}/${cd.n}`;
+        save();
+      }
+    }
+    return;
+  }
+  if(sec==='read'&&cd){
+    if(typeof touchReaderActivity==='function')touchReaderActivity();
+    if(sc&&sc.id==='readerScroll'&&readerFs&&readerChrome){
+      const fsEl=sc.closest('.reader-fs');
+      if(fsEl){
+        const panelOpen=!!(rsOpen||rHlOpen||rToolsOpen||rQuickMode);
+        const y=sc.scrollTop, dy=y-_lastRScrollY;
+        const nearEnd=(sc.scrollHeight-y-sc.clientHeight)<36;
+        if(panelOpen||y<28||dy<-10||nearEnd)fsEl.classList.remove('chrome-auto-hidden');
+        else if(dy>14&&y>48)fsEl.classList.add('chrome-auto-hidden');
+        _lastRScrollY=y;
+      }
+    }
+  }
+},{capture:true,passive:true});
+document.addEventListener('pointerdown',e=>{
+  if(sec==='read'&&cd){
+    if(typeof touchReaderActivity==='function')touchReaderActivity();
+    const fsEl=document.querySelector('.reader-fs.chrome-auto-hidden');
+    if(fsEl&&e.clientY<72)fsEl.classList.remove('chrome-auto-hidden');
+  }
+},{passive:true});
+document.addEventListener('mousemove',e=>{
+  if(sec==='read'&&cd&&readerFs&&e.clientY<58){
+    const fsEl=document.querySelector('.reader-fs.chrome-auto-hidden');
+    if(fsEl)fsEl.classList.remove('chrome-auto-hidden');
+  }
+},{passive:true});
+
+// Change event delegation
+document.addEventListener('change',async e=>{
+  const id=e.target.id;
+  if(id=='afBroker'||id=='afMode'){
+    if(window.SFAutoFund){
+      const af=SFAutoFund.ensureFundState();
+      if(id=='afBroker')af.broker=e.target.value||'paper';
+      if(id=='afMode')af.mode=e.target.value||'approval';
+      save();render();
+    }
+  }
+  else if(id=='themeSel'){themeMode=e.target.value;try{localStorage.setItem('sf-theme',themeMode)}catch(x){}applyTheme()}
+  else if(id=='fontSel'){appFont=e.target.value;try{localStorage.setItem('sf-font',appFont)}catch(x){}applyFont()}
+  else if(id=='impFile'&&e.target.files[0]){
+    const file=e.target.files[0];
+    const txt=await file.text();
+    if($('impTxt'))$('impTxt').value=txt;
+    addMsg='Loaded '+file.name+' — click Import Cards to add.';
+    render(true);
+  }
+  else if(id=='noteFile'&&e.target.files[0]){
+    const file=e.target.files[0];
+    const txt=await file.text();
+    if($('nt')&&!val('nt').trim())$('nt').value=file.name.replace(/\.\w+$/,'');
+    if($('noteBody'))$('noteBody').value=txt;
+    toast('Loaded '+file.name);
+  }
+  else if(id=='aiEng'){cfg.engine=e.target.value;try{localStorage.setItem('sf-ai',JSON.stringify(cfg))}catch(x){}render()}
+  else if(id=='ttsEng'){S.tts.engine=e.target.value;save()}
+  else if(id=='gemEn'){S.tts.gemEn=e.target.value;save()}
+  else if(id=='gemFr'){S.tts.gemFr=e.target.value;save()}
+  else if(id=='ttsMod'){S.tts.ttsModel=e.target.value.trim();save()}
+  else if(id=='ttsEn'){S.tts.enVoice=e.target.value;save()}
+  else if(id=='ttsFr'){S.tts.frVoice=e.target.value;save()}
+  else if(id=='ttsAutoLang'){S.tts.autoLang=!!e.target.checked;save()}
+  else if(id=='ttsRate'||id=='rTtsRate'){S.tts.rate=+e.target.value;save();render()}
+  else if(id=='hearMode'){S.tts.hearMode=e.target.value;save()}
+  else if(id=='jEchoChk'){jEchoOn=e.target.checked;render()}
+  else if(id=='jPaperIn'&&e.target.files[0]){
+    const b64=await new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.readAsDataURL(e.target.files[0])});
+    jPaperBusy=true;jPaperRes='';render();
+    if(hasGeminiKey()){
+      try{
+        jPaperRes=(await askGemini(`Transcribe this handwritten journal page briefly, then offer a warm, grounded Second Opinion (<100 words) connecting it to the user's growth.`,{partsExtra:[{inlineData:{mimeType:'image/jpeg',data:b64}}]})).text;
+        S.mind.journal.push({id:rid(),d:today(),tag:'Paper Upload',txt:'[Handwritten Journal Page]',ai:jPaperRes});
+        save();emitJournal({d:today(),tag:'Paper Upload'});
+      }catch(x){jPaperRes='Vision error: '+x.message}
+    }else jPaperRes='Add your Gemini API key in Settings → AI & Voice to transcribe & get a Second Opinion on handwritten pages.';
+    jPaperBusy=false;render();
+  }
+  else if(id=='wlang'){S.mind.wlang=e.target.value;save();if(wh&&!wh.over){wh.all=wSolve(wh.g,wh.planted);wh.allSet=new Set(wh.all)}render()}
+  else if(id=='spLangSel'){spLang=e.target.value;pickSpellWord();render()}
+  else if(id=='rcSrcSel'){rcSrc=e.target.value;rcReport=null;if(rcSrc.startsWith('builtin:')){const b=BUILTIN_PASS[+rcSrc.split(':')[1]];rcText=b.text;rcLang=b.lang}else if(rcSrc.startsWith('lib:')){const d=S.lib.find(x=>x.id==rcSrc.slice(4));if(!d)return;const pgs=(await tget(d.id))||[];rcText=(pgs[d.pos]||'').slice(0,520)}render()}
+  else if(id=='eSpdR'){eyeSpeed=+e.target.value;render()}
+  else if(id=='eSzR'){eyeSize=+e.target.value;render()}
+  else if(id=='notePicFile'&&e.target.files&&e.target.files.length){
+    const files=Array.from(e.target.files);
+    rMsg=`Preparing ${files.length} picture${files.length===1?'':'s'} for OCR…`;render();
+    try{
+      const meta={
+        title:$('impNoteTitle')?val('impNoteTitle').trim():'',
+        program:($('impProg')?val('impProg').trim():'')||($('impNoteProg')?val('impNoteProg').trim():'')||prefillProg||'',
+        year:($('impYear')?val('impYear').trim():'')||($('impNoteYear')?val('impNoteYear').trim():'')||prefillYear||'',
+        course:($('impCrs')?val('impCrs').trim():'')||($('impNoteCrs')?val('impNoteCrs').trim():'')||prefillCourse||'',
+        unit:($('impUnit')?val('impUnit').trim():'')||($('impNoteUnit')?val('impNoteUnit').trim():'')||prefillUnit||''
+      };
+      if(!window.SFPicNotes)throw new Error('Picture-to-Notes OCR engine not loaded');
+      const res=await SFPicNotes.importPicturesToNote(files,meta,{
+        onStatus:msg=>{rMsg=msg;render(true);}
+      });
+      const doc=res&&res.doc;
+      if(doc){
+        noteActiveId=doc.id;
+        if(window.SFBus)SFBus.emit('notes:imported',{id:doc.id,pages:doc.n||1,source:'picture'});
+        rMsg=`Transcribed "${doc.title}" (${doc.n} page${doc.n===1?'':'s'} · ${doc.ocrConf||0}% OCR clarity).`;
+        toast(`Created note from picture: ${doc.title}`);
+        if($('impNoteTitle'))$('impNoteTitle').value='';
+      }
+    }catch(x){rMsg='Picture OCR error: '+(x.message||x)}
+    render();
+  }
+  else if((id=='rf'||id=='noteReaderFile')&&e.target.files[0]){
+    const file=e.target.files[0];rMsg='Importing '+file.name+'…';render();
+    try{
+      const meta={
+        title:$('impNoteTitle')?val('impNoteTitle').trim():'',
+        program:($('impProg')?val('impProg').trim():'')||($('impNoteProg')?val('impNoteProg').trim():'')||prefillProg||'',
+        year:($('impYear')?val('impYear').trim():'')||($('impNoteYear')?val('impNoteYear').trim():'')||prefillYear||'',
+        course:($('impCrs')?val('impCrs').trim():'')||($('impNoteCrs')?val('impNoteCrs').trim():'')||prefillCourse||'',
+        unit:($('impUnit')?val('impUnit').trim():'')||($('impNoteUnit')?val('impNoteUnit').trim():'')||prefillUnit||''
+      };
+      const doc=window.SFLink?await SFLink.importFileToReader(file,meta):null;
+      rMsg=doc?`Added ${doc.title} (${doc.n} page${doc.n===1?'':'s'})`:'Import unavailable';
+      if(doc){
+        if(window.SFBus)SFBus.emit('notes:imported',{id:doc.id,pages:doc.n||1,source:id==='rf'?'book':'file'});
+        if(id=='noteReaderFile'){toast(`Imported ${doc.title} (${doc.ext})`);noteActiveId=doc.id;}
+      }
+    }catch(x){rMsg='Import error: '+x.message}
+    render();
+  }
+  else if(id=='ntcNoteSel'){
+    ntcNoteId=e.target.value||'';
+    if(ntcNoteId.startsWith('lib:')){
+      const d=(S.lib||[]).find(x=>x.id===ntcNoteId.slice(4));
+      if(d){
+        const pgs=(await tget(d.id))||[];
+        ntcTextDraft=pgs.join('\n\n').slice(0,4000);
+        if(d.program)prefillProg=d.program;
+        if(d.year)prefillYear=d.year;
+        if(d.course)prefillCourse=d.course;
+        if(d.unit)prefillUnit=d.unit;
+      }
+    }else if(ntcNoteId.startsWith('doc:')){
+      const d=(S.docs||[]).find(x=>x.id===ntcNoteId.slice(4));
+      if(d&&d.body)ntcTextDraft=String(d.body).slice(0,4000);
+    }
+    render();
+  }
+  else if(id=='labChartIn'&&e.target.files[0]){
+    const f=e.target.files[0];
+    try{
+      let lab=null;
+      if(/\.json$/i.test(f.name)){
+        const parsed=JSON.parse(await f.text());
+        lab={id:rid(),title:parsed.title||f.name.replace(/\.json$/i,''),chart:parsed.chart||parsed,scenario:parsed.scenario||parsed.hpi||'Uploaded patient chart',steps:Array.isArray(parsed.steps)&&parsed.steps.length?parsed.steps:['Perform hand hygiene & verify patient ID','Complete focused assessment','Document & escalate findings'],verbal:Array.isArray(parsed.verbal)&&parsed.verbal.length?parsed.verbal:['Confirm patient name & allergies','Explain plan in plain language']};
+      }else if(/\.(txt|md)$/i.test(f.name)){
+        const txt=await f.text();
+        lab={id:rid(),title:f.name.replace(/\.\w+$/,''),chart:{patientName:'Uploaded Chart',ageSex:'—',mrn:'FILE',allergies:'Verify in chart',dx:f.name.replace(/\.\w+$/,''),vitals:'See notes',orders:'See notes',hpi:txt.slice(0,900)},scenario:txt.slice(0,300),steps:['Verify patient identity & allergies','Perform focused assessment','Review orders & safety checks','Document care & response'],verbal:['Introduce self & explain assessment','Verify patient understanding']};
+      }else{
+        lab={id:rid(),title:f.name.replace(/\.\w+$/,''),chart:{patientName:'Uploaded File Chart',ageSex:'—',mrn:'ATTACH',allergies:'Verify in attachment',dx:f.name,vitals:'Verify in attachment',orders:'Verify in attachment',hpi:`Attached file: ${f.name} (${Math.round(f.size/1024)} KB)`},scenario:`Review uploaded patient chart: ${f.name}`,steps:['Verify patient identity & allergies','Review chart findings','Perform focused intervention','Document & evaluate response'],verbal:['State patient identifiers','Summarize priority findings']};
+      }
+      S.labs.push(lab);save();toast('Uploaded patient chart: '+lab.title);render();
+    }catch(err){toast('Could not parse chart: '+(err.message||err))}
+  }
+  else if(e.target.dataset.gltemp){
+    const g=S.plan.goals.find(x=>x.id==e.target.dataset.gltemp);
+    if(g){
+      g.temporality=e.target.value.trim();
+      const tp=window.SFBrain&&SFBrain.parseTemporality?SFBrain.parseTemporality(g.temporality,logicalDay()):null;
+      if(tp&&tp.date)g.date=tp.date;
+      save();if(window.SFBus)SFBus.emit('goal:updated',{id:g.id});render();
+    }
+  }
+  else if(id=='rj'){recordPagePace(cd,cd.pos);stopTTS();cd.pos=+e.target.value-1;save();render()}
+  else if(e.target.dataset.k){const k=e.target.dataset.k;S.rd[k]=e.target.type=='range'?+e.target.value:e.target.value;save();render()}
+  else if(e.target.dataset.hfilt){const hf=e.target.dataset.hfilt;if(hf=='prog'){fProg=e.target.value;fYear='All';fCourse='All';fUnit='All'}else if(hf=='year'){fYear=e.target.value;fCourse='All';fUnit='All'}else if(hf=='course'){fCourse=e.target.value;fUnit='All'}else fUnit=e.target.value;interleaveMode=false;curCard=null;qz=null;mt=null;render()}
+  else if(e.target.dataset.revfilt){
+    const rf=e.target.dataset.revfilt;
+    if(rf=='prog'){fProg=e.target.value;fYear='All';fCourse='All';fUnit='All'}
+    else if(rf=='year'){fYear=e.target.value;fCourse='All';fUnit='All'}
+    else if(rf=='course'){fCourse=e.target.value;fUnit='All'}
+    else{
+      const chosen=e.target.value;
+      if(chosen&&chosen!=='All'){
+        const matches=allDeckModules().filter(d=>(fProg==='All'||d.program===fProg)&&(fYear==='All'||d.year===fYear)&&(fCourse==='All'||d.course===fCourse)&&d.unit===chosen);
+        matches.forEach(d=>{if(!selectedDeckKeys.includes(d.key))selectedDeckKeys.push(d.key)});
+      }
+      fUnit='All';
+    }
+    revScopeChosen=selectedDeckKeys.length>0||(fProg!=='All'||fYear!=='All'||fCourse!=='All');
+    revPracticeAll=false;interleaveMode=false;deck='All';curCard=null;qz=null;mt=null;render();
+  }
+  else if(e.target.dataset.qmfilt){
+    const qf=e.target.dataset.qmfilt;
+    if(qf=='prog'){fProg=e.target.value;fYear='All';fCourse='All';fUnit='All'}
+    else if(qf=='year'){fYear=e.target.value;fCourse='All';fUnit='All'}
+    else if(qf=='course'){fCourse=e.target.value;fUnit='All'}
+    else{
+      const chosen=e.target.value;
+      if(chosen&&chosen!=='All'){
+        const matches=allTestModules().filter(d=>(fProg==='All'||d.program===fProg)&&(fYear==='All'||d.year===fYear)&&(fCourse==='All'||d.course===fCourse)&&d.unit===chosen);
+        matches.forEach(d=>{if(!qmSelectedDeckKeys.includes(d.key))qmSelectedDeckKeys.push(d.key)});
+      }
+      fUnit='All';
+    }
+    qz=null;mt=null;render();
+  }
+  else if(e.target.dataset.libfilt){
+    const lf=e.target.dataset.libfilt;
+    if(lf=='prog'){fProg=e.target.value;fYear='All';fCourse='All';fUnit='All'}
+    else if(lf=='year'){fYear=e.target.value;fCourse='All';fUnit='All'}
+    else if(lf=='course'){fCourse=e.target.value;fUnit='All'}
+    else{
+      const chosen=e.target.value;
+      if(chosen&&chosen!=='All'){
+        const d=libraryDecks().find(x=>x.unit===chosen&&(fProg==='All'||x.program===fProg)&&(fYear==='All'||x.year===fYear)&&(fCourse==='All'||x.course===fCourse));
+        if(d){libDepositKey=d.key;libViewingNoteId='';libViewingNotePages=[];libViewingNoteImgs=[];}
+      }
+      fUnit='All';
+    }
+    render();
+  }
+  else if(e.target.dataset.a=='deck'){deck=e.target.value;curCard=null;qz=null;mt=null;render()}
+  else if(e.target.dataset.layer&&t3.layers[e.target.dataset.layer]){anatLayerVis[e.target.dataset.layer]=e.target.checked;t3.layers[e.target.dataset.layer].visible=e.target.checked}
+  else if(e.target.dataset.clip!=null&&t3.clips[+e.target.dataset.clip])t3.clips[+e.target.dataset.clip].constant=+e.target.value;
+  else if(id=='arrSel'){anatArr=e.target.value}
+  else if(id=='molSel'){anatMol=e.target.value;anatSelected=null;render()}
+  else if(id=='atomSel'){anatAtom=e.target.value;anatSelected=null;render()}
+  else if(id=='v3Spd'){anatSpeed=+e.target.value;render()}
+  else if(id=='v3Morph'){anatMorph=+e.target.value;render()}
+  else if(id=='v3Scale'){anatScale=+e.target.value;render()}
+  else if(id=='v3Tint'){anatTint=e.target.value}
+  else if(e.target.dataset.kinetic){labKinetic[e.target.dataset.kinetic]=e.target.checked}
+  else if(id=='echoPhotoIn'&&e.target.files&&e.target.files.length){
+    S.mind.photos=Array.isArray(S.mind.photos)?S.mind.photos:[];
+    for(const f of Array.from(e.target.files).slice(0,8)){
+      const b64=await new Promise(ok=>{
+        const img=new Image(), url=URL.createObjectURL(f);
+        img.onload=()=>{
+          const max=800, scale=Math.min(1,max/Math.max(img.width||1,img.height||1));
+          const c=document.createElement('canvas');c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);
+          c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+          URL.revokeObjectURL(url);ok(c.toDataURL('image/jpeg',0.74).split(',')[1]);
+        };
+        img.onerror=()=>{URL.revokeObjectURL(url);ok('')};
+        img.src=url;
+      });
+      if(b64){
+        const pid=rid();
+        await tput('photo_'+pid,b64);
+        S.mind.photos.push({id:pid,d:today(),caption:f.name.replace(/\.\w+$/,'').slice(0,40)});
+      }
+    }
+    save();toast('Photos saved');render();
+  }
+  else if(id=='v3File'&&e.target.files[0]){
+    const f=e.target.files[0];
+    const customName=(val('v3Name')||f.name.replace(/\.(glb|gltf)$/i,'')).trim()||'Custom Model';
+    const buf=await f.arrayBuffer();
+    const mid=rid();
+    await tput('glb_'+mid,buf);
+    S.models3d=S.models3d||[];
+    S.models3d.push({id:mid,name:customName,file:f.name});
+    anatModel='custom:'+mid;anatPathId='none';anatSelected=null;
+    save();toast('Saved 3D model offline: '+customName);render();
+  }
+  else if(id=='labVidIn'&&e.target.files[0]){labFrames=await extractVideoFrames(e.target.files[0],4);render()}
+  else if(id=='labPaperIn'&&e.target.files[0]){labPaperB64=await new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.readAsDataURL(e.target.files[0])});render()}
+  else if(e.target.dataset.glprog){const g=S.plan.goals.find(x=>x.id==e.target.dataset.glprog);if(g){g.prog=+e.target.value;save();if(window.SFBus)SFBus.emit('goal:updated',{id:g.id});render()}}
+  else if(id=='finCsv'&&e.target.files[0]){
+    const raw=await e.target.files[0].text();
+    S.finance=Object.assign({cash:0,invested:0,monthlyBudget:1500,spent:0,savingsGoal:5000,savingsSaved:0,tx:[],cats:{}},S.finance||{});
+    const lines=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).slice(0,120);
+    const cats=Object.assign({},S.finance.cats||{});
+    let addedSpend=0;
+    const catOf=s=>{
+      const l=s.toLowerCase();
+      if(/uber|lyft|stm|metro|bus|gas|shell|esso|transit|train|parking/.test(l))return 'Transport';
+      if(/rent|hydro|bell|rogers|internet|lease|mortgage|electric/.test(l))return 'Housing';
+      if(/iga|metro|provigo|maxi|loblaws|cafe|coffee|tim|starbucks|restaurant|grocery|food|ubereats|doordash/.test(l))return 'Food';
+      if(/tuition|book|coursera|apple|anki|study|scrubs|lab|stethoscope/.test(l))return 'Study';
+      return 'Other';
+    };
+    lines.forEach(line=>{
+      const m=line.match(/-?\d+(?:\.\d{1,2})?/g);
+      if(m&&m.length){
+        const num=parseFloat(m[m.length-1]);
+        if(Number.isFinite(num)&&num!==0&&!/date|amount|balance/i.test(line)){
+          const amt=Math.abs(num);
+          const c=catOf(line);
+          cats[c]=(cats[c]||0)+amt;
+          if(num<0||/debit|purchase|pos|payment/i.test(line))addedSpend+=amt;
+        }
+      }
+    });
+    S.finance.cats=cats;
+    if(addedSpend>0)S.finance.spent=Math.round(((+S.finance.spent||0)+addedSpend)*100)/100;
+    S.finance.tx=(S.finance.tx||[]).concat(lines).slice(-80);
+    save();toast('Imported '+lines.length+' row(s)');render();
+  }
+  else if(id=='bkf'&&e.target.files[0]){
+    const raw=await e.target.files[0].text();
+    try{
+      const txt=raw.includes('"sfenc"')?await decryptBackup(raw,val('encPass')):raw;
+      let o=JSON.parse(txt);
+      let verifiedMsg='';
+      if(o&&o.sfBackupEnvelope===1&&o.data){
+        if(o.sha256&&crypto&&crypto.subtle){
+          const canon=JSON.stringify(o.data);
+          const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(canon));
+          const hex=[...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
+          if(hex!==String(o.sha256).toLowerCase())throw new Error('Integrity checksum mismatch');
+          verifiedMsg=' (SHA-256 verified)';
+        }
+        o=o.data;
+      }
+      if(!o||!Array.isArray(o.cards))throw new Error('Invalid backup structure');
+      S=o;normState();await persistHeavyToIdb();save();render();
+      if($('bkMsg'))$('bkMsg').innerHTML='<div class="notice ok">Backup restored!'+verifiedMsg+'</div>';
+    }catch(x){if($('bkMsg'))$('bkMsg').innerHTML='<div class="notice err">Restore failed: '+esc((x&&x.message)||'Check password if encrypted.')+'</div>'}
+  }
+});
+
+document.addEventListener('input',e=>{
+  if(e.target&&e.target.id==='ans')cardAns=e.target.value;
+},{passive:true});
+
+document.addEventListener('scroll',e=>{
+  if(!cd||(S.rd&&S.rd.contScroll===false))return;
+  const t=e.target;
+  if(!t||(t.id!=='noteReaderScroll'&&t.id!=='readerScroll'))return;
+  const segs=t.querySelectorAll('[data-page]');
+  if(!segs.length)return;
+  const topEdge=t.getBoundingClientRect().top+80;
+  let best=1;
+  for(let i=0;i<segs.length;i++){
+    if(segs[i].getBoundingClientRect().top<=topEdge)best=+segs[i].dataset.page||1;
+    else break;
+  }
+  if(cd.pos!==best-1){
+    cd.pos=best-1;
+    const st=$('notePageStat');
+    if(st)st.textContent=` · Page ${best}/${Math.max(1,+cd.n||1)}`;
+  }
+},{passive:true,capture:true});
+===== END js/08a-events.js =====
+
+===== END OF CHUNK 3/6 (COMPLETE FILES ONLY | FILES=6) =====

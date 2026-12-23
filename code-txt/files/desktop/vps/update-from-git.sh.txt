@@ -6,8 +6,6 @@ WEB_ROOT="${WEB_ROOT:-/var/www/studyforge}"
 BRANCH="${BRANCH:-main}"
 
 cd "$REPO_DIR"
-OLD_RELAY_HASH="$(sha256sum "$REPO_DIR/desktop/ibkr-relay-template.mjs" 2>/dev/null | awk '{print $1}' || true)"
-
 git fetch origin "$BRANCH" --quiet
 LOCAL_HEAD="$(git rev-parse HEAD)"
 REMOTE_HEAD="$(git rev-parse "origin/$BRANCH")"
@@ -27,9 +25,6 @@ for dir in js styles icons models; do
   fi
 done
 
-NEW_RELAY_HASH="$(sha256sum "$REPO_DIR/desktop/ibkr-relay-template.mjs" 2>/dev/null | awk '{print $1}' || true)"
-if [ "$OLD_RELAY_HASH" != "$NEW_RELAY_HASH" ] && systemctl list-unit-files | grep -q "studyforge-relay.service"; then
-  sudo /bin/systemctl restart studyforge-relay.service
-fi
-
+# Relay restarts are handled without sudo by root-owned studyforge-relay-watch.path
+# watching /opt/studyforge/desktop/ibkr-relay-template.mjs.
 echo "Updated Study Forge to $REMOTE_HEAD"

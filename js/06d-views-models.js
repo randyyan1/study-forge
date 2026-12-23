@@ -40,7 +40,7 @@ function renderModelsView(v){
         <select id="arrSel"><option value="nsr"${anatArr=='nsr'?' selected':''}>Normal Sinus</option><option value="afib"${anatArr=='afib'?' selected':''}>Atrial Fibrillation</option><option value="vtach"${anatArr=='vtach'?' selected':''}>Ventricular Tachycardia</option><option value="chb"${anatArr=='chb'?' selected':''}>Complete Heart Block</option></select>
       </label>`:''}
       ${activePath?`<div class="path-card">
-        <div class="pillbar"><b>${esc(activePath.name)}</b><button class="b sm pri" data-a="v3pathcard" style="margin:0">+ Flashcard</button></div>
+        <div class="pillbar"><b>${esc(activePath.name)}</b></div>
         <div class="m" style="margin-top:4px"><b>Organs:</b> ${esc(activePath.organs.join(', '))}</div>
         <div style="font-size:14px;margin-top:6px"><b>Mechanism:</b> ${esc(activePath.mech)}</div>
         <div style="font-size:14px;margin-top:4px"><b>Key Signs:</b> ${esc(activePath.signs)}</div>
@@ -71,7 +71,7 @@ function renderModelsView(v){
           <select id="molSel">${Object.entries(CHEM_MOLS).map(([k,m])=>`<option value="${k}"${anatMol==k?' selected':''}>${esc(m.name)} (${esc(m.formula)})</option>`).join('')}</select>
         </label>
         <div class="path-card">
-          <div class="pillbar"><b>${esc(activeMol.name)} · ${esc(activeMol.formula)}</b><button class="b sm pri" data-a="v3chemcard" style="margin:0">+ Flashcard</button></div>
+          <div class="pillbar"><b>${esc(activeMol.name)} · ${esc(activeMol.formula)}</b></div>
           <div style="font-size:14px;margin-top:6px"><b>Geometry:</b> ${esc(activeMol.geom)}</div>
           <div style="font-size:14px;margin-top:4px"><b>Polarity:</b> ${esc(activeMol.polarity)}</div>
           <div style="font-size:14px;margin-top:4px">${esc(activeMol.bio)}</div>
@@ -81,7 +81,7 @@ function renderModelsView(v){
           <select id="atomSel">${Object.entries(CHEM_ATOMS).map(([k,a])=>`<option value="${k}"${anatAtom==k?' selected':''}>${k} — ${esc(a.name)} (Z=${a.z})</option>`).join('')}</select>
         </label>
         <div class="path-card">
-          <div class="pillbar"><b>${esc(activeAtom.name)} (${anatAtom})</b><button class="b sm pri" data-a="v3chemcard" style="margin:0">+ Flashcard</button></div>
+          <div class="pillbar"><b>${esc(activeAtom.name)} (${anatAtom})</b></div>
           <div style="font-size:14px;margin-top:6px"><b>Atomic Number:</b> ${activeAtom.z} · <b>Shells:</b> ${activeAtom.shells.join(', ')}</div>
           <div style="font-size:14px;margin-top:4px">${esc(activeAtom.role)}</div>
         </div>
@@ -111,7 +111,6 @@ function renderModelsView(v){
         <div class="pillbar"><b>${esc(activeEng.name)}</b><span class="badge">${esc(activeEng.formula)}</span></div>
         <div style="font-size:14px;margin-top:6px">${esc(activeEng.summary)}</div>
         <div class="m" style="margin-top:4px">${esc(activeEng.note)}</div>
-        ${anatSelected?`<div style="margin-top:8px"><button class="b sm pri" data-a="v3card">+ Flashcard</button></div>`:''}
       </div>
     </div>`:'';
 
@@ -131,7 +130,7 @@ function renderModelsView(v){
     ${/^https?:\/\//.test(S.unity.anatUrl)?`<iframe class="unity-frame" src="${esc(S.unity.anatUrl)}" style="margin-top:8px"></iframe>`:''}
   </div>`:''}
   <div class="v3d-wrap"><div id="v3dBox" class="v3d-box"></div></div>
-  <div id="anatInfoBox">${anatSelected?`<div class="notice info"><div class="pillbar"><b>${esc(anatSelected.name)}</b><button class="b sm pri" data-a="v3card">+ Flashcard</button></div><div style="font-weight:400;margin-top:4px">${esc(anatSelected.info)}</div></div>`:savedSpec?`<div class="notice info sf-note-body"><b>Spec (${esc(specKey)}):</b> ${esc(savedSpec)}</div>`:''}</div>`;
+  <div id="anatInfoBox">${anatSelected?`<div class="notice info"><div class="pillbar"><b>${esc(anatSelected.name)}</b></div><div style="font-weight:400;margin-top:4px">${esc(anatSelected.info)}</div></div>`:savedSpec?`<div class="notice info sf-note-body"><b>Spec (${esc(specKey)}):</b> ${esc(savedSpec)}</div>`:''}</div>`;
 
   if(anatFs){
     v.innerHTML=`<div class="models-fs">
@@ -153,7 +152,7 @@ function renderModelsView(v){
           <div id="v3dBox" class="v3d-box"></div>
         </div>
         <div class="models-fs-drawer">
-          <div id="anatInfoBox">${anatSelected?`<div class="notice info"><div class="pillbar"><b>${esc(anatSelected.name)}</b><button class="b sm pri" data-a="v3card">+ Flashcard</button></div><div style="font-weight:400;margin-top:4px">${esc(anatSelected.info)}</div></div>`:''}</div>
+          <div id="anatInfoBox">${anatSelected?`<div class="notice info"><div class="pillbar"><b>${esc(anatSelected.name)}</b></div><div style="font-weight:400;margin-top:4px">${esc(anatSelected.info)}</div></div>`:''}</div>
           ${isBody?`<div id="simPhase" class="notice warn" style="display:${anatPathId=='dvt'?'block':'none'}"></div>
           <canvas id="ecgCanvas" class="ecg-canvas" style="display:${anatPathId=='arrhythmia'?'block':'none'}"></canvas>`:''}
           ${fsBodyControls}${chemControls}${physControls}${engControls}
@@ -178,8 +177,6 @@ function renderModelsView(v){
           ${MODEL_SOURCES.map(src=>`<a class="m" href="${esc(src.url)}" target="_blank" rel="noopener noreferrer"><b>${esc(src.name)} ↗</b><br>${esc(src.note)}</a>`).join('')}
         </div>
       </details>
-      <button class="b sm models-nav-btn" style="margin-top:6px" data-a="libimport">+ Import .glb in Settings</button>
-      ${anatSelected?`<button class="b sm models-nav-btn" data-a="v3card">Transmit → Cards</button>`:''}
       <button class="b sm models-nav-btn" data-a="v3unity">Unity Bridge ${anatUnityOpen?'▴':'▾'}</button>
     </aside>
     <div class="${isBody||isCust?'':'grid-asym'}">

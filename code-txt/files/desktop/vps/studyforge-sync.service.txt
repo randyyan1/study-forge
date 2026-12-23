@@ -7,5 +7,11 @@ Wants=network-online.target
 Type=oneshot
 User=studyforge
 Group=studyforge
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=true
+ReadWritePaths=/opt/studyforge /var/www/studyforge
+InaccessiblePaths=/etc/studyforge /var/lib/studyforge /var/log/studyforge
 Environment=GIT_SSH_COMMAND=ssh -i /home/studyforge/.ssh/github_deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new
 ExecStart=/bin/bash /opt/studyforge/desktop/vps/update-from-git.sh

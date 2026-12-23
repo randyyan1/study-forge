@@ -507,6 +507,30 @@ window.SFSimulator = (() => {
       recInvest = (rec.invest || []).length;
       recPapers = (rec.papers || []).length;
 
+      // Exercise Personal Neural Network (8 sections) & Workload Optimizer memoization cache
+      let nnOk = false, nnDetail = 'Unavailable', wlOk = false, wlHitsGain = 0;
+      if (window.SFNeuralNet && SFNeuralNet.trainStep && SFNeuralNet.predict) {
+        const secs = SFNeuralNet.SECTIONS || ['study', 'notes', 'problems', 'test', 'read', 'journal', 'mind', 'plan'];
+        const xCtx = SFNeuralNet.encodeContext(S, 14);
+        for (let ni = 0; ni < 16; ni++) {
+          SFNeuralNet.trainStep(secs[ni % secs.length], 0.9, xCtx, { hour: 9 + (ni % 12), source: ni % 3 === 0 ? 'ink' : 'sim' });
+        }
+        const np = SFNeuralNet.predict(S, 14);
+        const net = SFNeuralNet.ensureNet();
+        const pSum = (np.probs || []).reduce((a, b) => a + b, 0);
+        const finiteW = net.W1.flat().every(Number.isFinite) && net.W2.flat().every(Number.isFinite);
+        nnOk = finiteW && Math.abs(pSum - 1) < 1e-3 && net.steps >= 16 && (np.linkedSections || 0) >= 8;
+        nnDetail = `${net.steps} steps, sum=${pSum.toFixed(3)}, top=${np.topLabel || np.topSection}`;
+      }
+      if (window.SFWorkload && SFWorkload.stats && window.SFBrain && SFBrain.computeSignals) {
+        const beforeHits = SFWorkload.stats().cacheHits || 0;
+        SFBrain.computeSignals();
+        SFBrain.computeSignals();
+        wlHitsGain = (SFWorkload.stats().cacheHits || 0) - beforeHits;
+        wlOk = wlHitsGain >= 1;
+      }
+      window._lastSimNnWl = { nnOk, nnDetail, wlOk, wlHitsGain, wlTier: window.SFWorkload ? SFWorkload.profile().tier : 'none' };
+
       // Capture final simulated metrics & tiered compact localStorage footprint
       const ts0 = performance.now();
       checkFiniteState(S, errors);
@@ -572,6 +596,7 @@ window.SFSimulator = (() => {
       { name: 'Finance 120-mo & Research Recs', pass: finalNetWorth > 0 && recCuts > 0 && recInvest > 0 && recPapers >= 4, detail: `$${Math.round(finalNetWorth).toLocaleString()} NW, ${recPapers} papers` },
       { name: 'roadmap.sh & Autonomous Fund (120 mo)', pass: roadmapOk === 5 && qaMatrixOk && autoFundCycles >= 115 && autoFundEq > 0, detail: `${roadmapOk}/5 roadmap.sh, Q&A→Matrix=${qaMatrixOk ? 'OK' : 'FAIL'}, ${autoFundCycles} cycles, $${Math.round(autoFundEq).toLocaleString()} sleeve` },
       { name: 'Compact localStorage quota (< 5 MB at 10.5k cards)', pass: compactBytes > 0 && compactBytes < 2.5 * 1024 * 1024, detail: `${(compactBytes / 1024).toFixed(1)} KB (${quotaPct}% of 5 MB)` },
+      { name: 'Personal Neural Network & Workload Optimizer', pass: !!(window._lastSimNnWl && window._lastSimNnWl.nnOk && window._lastSimNnWl.wlOk), detail: window._lastSimNnWl ? `${window._lastSimNnWl.nnDetail}; cacheHits+${window._lastSimNnWl.wlHitsGain} (${window._lastSimNnWl.wlTier})` : 'Not run' },
       { name: 'Live state restored cleanly', pass: restoredCleanly, detail: restoredCleanly ? '0 residual mutations' : 'Mismatch detected' }
     ];
     const checksPassed = checks.filter(c => c.pass).length;

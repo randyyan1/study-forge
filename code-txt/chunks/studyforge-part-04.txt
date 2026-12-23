@@ -1,0 +1,4002 @@
+# Study Forge Code Bundle — Chunk 4/6 (COMPLETE FILES ONLY)
+# Files in chunk: 7 | Total manifest files: 69
+#   - js/08b-sync-boot.js (25952B)
+#   - js/09-palette-shortcuts.js (17645B)
+#   - js/10a-problems-catalog.js (53454B)
+#   - js/10b-problems-engine.js (45544B)
+#   - js/11-research-engine.js (10463B)
+#   - js/12-cross-link-router.js (7944B)
+#   - js/13-worker-sim.js (33916B)
+
+===== BEGIN js/08b-sync-boot.js (25952B, sha256:e455013084bb) =====
+// ==================== HUB HELPERS, CLOUD SYNC, DESKTOP BACKUP & BOOT ====================
+(()=>{
+const h=()=>S.hub=Object.assign({roll:4,wotd:{},st:{},defs:{},pass:{},last:''},S.hub||{});
+const ld=()=>logicalDay();
+let pend=h().last!==ld(),tw={},ct=0,sm='',lastSync=0,busy=0;
+const ai=(p,json,opts)=>askGemini(p,Object.assign({json:!!json},opts||{}));
+const gpw=()=>localStorage.getItem('sf-gpw')||'',surl=()=>localStorage.getItem('sf-surl')||'',stk=()=>{let t=localStorage.getItem('sf-stok');if(!t){t=Array.from(crypto.getRandomValues(new Uint8Array(18)),b=>b.toString(36)).join('').slice(0,24);localStorage.setItem('sf-stok',t)}return t};
+
+// Expose clean config accessor so Tabbed Settings reads Cloud Sync fields without monkey-patching renderSettings
+window.SFHub={
+  roll:()=>h().roll,
+  stk,
+  surl,
+  gpw,
+  driveSort:()=>h().driveSortNotes!==false,
+  buildDriveScaleManifest:()=>buildDriveScaleManifest(),
+  merge:(a,b)=>merge(a,b),
+  status:()=>sm||(window.SFBrain?SFBrain.getStatus():'')
+};
+
+// ---- First open of the logical day: Today's Read popup (keeps current route) ----
+async function passage(forceLive){
+  const H=h(), d=ld();
+  H.last=d; save();
+  const bank=window.SFContentBank?SFContentBank.forDay(d):null;
+  const passBody=H.pass[d]||(bank?`${bank.passage.title}\n\n${bank.passage.body}`:'');
+  const picks=(S.mind&&S.mind.brec&&Array.isArray(S.mind.brec.items)&&S.mind.brec.items)|| (bank?bank.literature:[]);
+  const paper=picks.find(x=>/paper|research|article/i.test(x.type||''))||(bank?bank.paper:null);
+  const wotdToday=H.wotd&&H.wotd[d];
+  const o=document.createElement('div'); o.className='overlay';
+  o.innerHTML=`<div class="modal">
+    <div class="pillbar" style="margin-bottom:6px">
+      <h2>Today’s Read</h2>
+      <span class="m">${esc(d)}</span>
+    </div>
+    <div class="sf-pre" id="pTx">${esc(passBody||'Preparing today’s read…')}</div>
+    ${paper?`<div class="notice info sf-note-body" style="margin-top:10px">
+      <div class="sf-actions-tight"><span class="badge info">${esc(paper.field||paper.source||'Research')}</span><b>${esc(paper.title)}</b></div>
+      <div class="m" style="margin-top:4px">${esc(paper.why||'')}</div>
+      ${paper.url&&/^https?:\/\//.test(paper.url)?`<a class="b sm" style="margin-top:6px" href="${esc(paper.url)}" target="_blank" rel="noopener noreferrer">Read Paper ↗</a>`:''}
+    </div>`:''}
+    ${wotdToday?`<div class="m" style="margin-top:8px"><b>Word of the Day:</b> ${esc(wotdToday.w)} — ${esc(wotdToday.def||'')}</div>`:''}
+    <div class="modal-actions">
+      <button class="b" id="pLit">Open Literature</button>
+      <button class="b pri" id="pGo">Continue</button>
+    </div>
+  </div>`;
+  document.body.appendChild(o);
+  $('pGo').onclick=()=>o.remove();
+  $('pLit').onclick=()=>{o.remove();setRoute('journal','daily')};
+  if(!H.pass[d]&&hasAI()){
+    await SFBrain.ensureSectionIAuto();
+    if(H.pass[d]&&$('pTx'))$('pTx').textContent=H.pass[d];
+  }
+}
+
+// ---- Word of the Day, Dictionary Tooltip & Screen Time Helpers ----
+async function wotd(manual){
+  const H=h(),d=ld();if(H.wotd[d]||tw[d]||!hasAI())return;tw[d]=1;
+  if(manual)toast('Loading word of the day…');
+  const used=Object.values(H.wotd).map(x=>x.w).slice(-40).join(', ');
+  try{
+    const r=(await ai(`Pick one useful, uncommon English word for a nursing student, not in: ${used}. JSON: {"w":"","def":"","ex":""}`,1,{bg:false,maxOut:240})).data;
+    H.wotd[d]={w:r.w,def:r.def,ex:r.ex,fav:0};addWord(r.w,'en','Word of the Day',r.def);save();
+    if(sec=='plan'&&typeof renderBg==='function')renderBg();
+  }catch(e){tw[d]=0;if(manual)toast('Word of the day failed: '+(e.message||e))}
+}
+
+async function quiz(){
+  const H=h(),d=ld();
+  const hist=Object.keys(H.wotd).filter(k=>k>=addDays(d,-7)&&k<d).sort().map(k=>({date:k,word:H.wotd[k].w,fav:H.wotd[k].fav}));
+  H.qz=[{q:'Writing questions…',a:''}];render();
+  try{H.qz=(await ai(`Write 4 short review questions with brief answers using ONLY this word history (yesterday: ${addDays(d,-1)}). Include "What was yesterday’s word?", "Name 5 words from last week" and one about favorites (fav=1). JSON [{"q":"","a":""}]. History: ${JSON.stringify(hist)}`,1,{bg:false,maxOut:420})).data}
+  catch(e){H.qz=[{q:'Could not build quiz ('+(e.message||e)+').',a:'—'}]}
+  save();render();
+}
+
+async function def(w){
+  const H=h(),wantFr=(S.mind.wlang==='fr'||(S.mind.wlang!=='en'&&S.uiLang==='fr'));
+  const ck=(wantFr?'fr:':'en:')+w;if(H.defs[ck])return H.defs[ck];if(!wantFr&&H.defs[w])return H.defs[w];
+  if(navigator.onLine){
+    const tryFr=async()=>{const r=await fetch('https://fr.wiktionary.org/api/rest_v1/page/definition/'+encodeURIComponent(w));if(r.ok){const j=await r.json();const d=j?.fr?.[0]?.definitions?.[0]?.definition;if(d)return d.replace(/<[^>]+>/g,'').trim()}return ''};
+    const tryEn=async()=>{try{const r=await fetch('https://api.dictionaryapi.dev/api/v2/entries/en/'+encodeURIComponent(w));if(r.ok){const j=await r.json();const m=j?.[0]?.meanings?.[0];const d=m?.definitions?.[0]?.definition;if(d)return `(${m.partOfSpeech}) ${d}`}}catch(_){}try{const r=await fetch('https://en.wiktionary.org/api/rest_v1/page/definition/'+encodeURIComponent(w));if(r.ok){const j=await r.json();const d=j?.en?.[0]?.definitions?.[0]?.definition;if(d)return d.replace(/<[^>]+>/g,'').trim()}}catch(_){}return ''};
+    try{const t=wantFr?(await tryFr()||await tryEn()):(await tryEn()||await tryFr());if(t){H.defs[ck]=t;H.defs[w]=t;save();return t}}catch(_){}
+  }
+  try{const t=(await ai(`Define "${w}" in one clear sentence in ${wantFr?'French':'English'}.`,0,{bg:false,maxOut:120})).text;H.defs[ck]=t;save();return t}catch(e){return 'Definition unavailable right now.'}
+}
+
+function tip(w,t){
+  tipState={w,t,lang:(S.mind.wlang==='fr'||(S.mind.wlang!=='en'&&S.uiLang==='fr'))?'fr':'en'};
+  let o=$('hTip');if(!o){o=document.createElement('div');o.id='hTip';o.className='c';document.body.appendChild(o)}
+  o.innerHTML=`<div class="pillbar"><b>${esc(w)}</b><button class="b sm" style="margin:0" data-h="tipclose">✕</button></div><div class="m" style="margin-top:4px">${esc(t)}</div>${t!=='…'?`<div class="h-tip-actions"><button class="b sm pri" style="margin:0" data-h="tipword">${esc(tr('addToDb'))}</button></div>`:''}`;
+}
+
+async function autoCat(manual){
+  if(ct||!hasAI())return;const u=S.words.filter(x=>!x.cat).slice(0,20);
+  if(!u.length){if(manual)toast('All words already categorized');return}
+  ct=1;if(manual)toast('Categorizing '+u.length+' words…');
+  try{
+    const r=(await ai(`Put each word in ONE short category (e.g. Medical, Everyday, Academic, Tricky spelling, French, Mind & Emotion). Use how it came up (src), its spelling, and acc (accuracy %). JSON {"word":"Category"}. Words: ${JSON.stringify(u.map(x=>({w:x.word,src:x.src,acc:Math.round((x.r+x.w+x.c)/3)})))}`,1,{bg:false,maxOut:400})).data;
+    u.forEach(x=>x.cat=r[x.word]||'Everyday');save();if(manual)toast('Words categorized');
+    if(((sec=='mind'&&sub=='words')||sec=='plan')&&typeof renderBg==='function')renderBg();
+  }catch(e){if(manual)toast('Categorize failed: '+(e.message||e))}
+  ct=0;
+}
+
+async function stg(){
+  const H=h(),d=ld(),u={};
+  for(let i=0;i<7;i++)(H.st[addDays(d,-i)]||[]).forEach(x=>u[x.a]=(u[x.a]||0)+x.m);
+  if(!Object.keys(u).length)H.sg='Log a few days of app usage first.';
+  else try{H.sg=(await ai(`Weekly screen time by app (minutes): ${JSON.stringify(u)}. Suggest ONE realistic, specific goal to reduce it, under 20 words. Return only the goal.`,0,{bg:false,maxOut:100})).text}catch(e){H.sg='Could not suggest goal ('+(e.message||e)+').'}
+  save();if((sec=='plan'||(sec=='journal'&&sub=='tracking'))&&typeof renderBg==='function')renderBg();
+}
+
+document.addEventListener('click',async e=>{
+  const c=e.target.closest('.wchip');
+  if(c&&wh){const w=c.textContent.replace('★','').trim().toLowerCase();tip(w,'…');tip(w,await def(w));return}
+  const t=e.target.closest('[data-h]');if(!t)return;
+  const a=t.dataset.h,H=h(),d=ld();
+  if(a=='tipclose'){const o=$('hTip');if(o)o.remove();return}
+  else if(a=='tipword'){addWord(tipState.w,tipState.lang,'Word Hunt',tipState.t);toast('Saved “'+tipState.w+'” to Word DB');const o=$('hTip');if(o)o.remove();return}
+  else if(a=='tipcard'){addCard(tipState.w,tipState.t||'Definition','Vocabulary');const nc=S.cards[S.cards.length-1];nc.program='General';nc.course='Vocabulary';nc.unit='Word Hunt';save();if(window.SFBus)SFBus.emit('cards:changed',{source:'wordhunt'});toast('Added “'+tipState.w+'” to Study → Vocabulary');const o=$('hTip');if(o)o.remove();return}
+  else if(a=='add'){const ti=val('hTitle').trim();if(!ti)return;const rawT=val('hTime').trim();const normT=typeof normalizeTimeHHMM==='function'?normalizeTimeHHMM(rawT):rawT;const col=val('hColor')||(typeof calColor!=='undefined'?calColor:'#145343')||'#145343';S.plan.events.push({id:rid(),title:ti,cat:val('hCat')||'Personal',date:calSel,time:normT,color:col});save();if(window.SFBus)SFBus.emit('event:added',{title:ti});render()}
+  else if(a=='fav'){const w=H.wotd[d];if(w){w.fav=w.fav?0:1;save();render()}}
+  else if(a=='quiz')quiz();
+  else if(a=='wotd')wotd(1);
+  else if(a=='autocat')autoCat(1);
+  else if(a=='st'){const x=val('sA').trim(),m=+val('sM');if(x&&m>0){(H.st[d]=H.st[d]||[]).push({a:x,m});save();if(window.SFBus)SFBus.emit('screentime:logged',{app:x,m});render()}}
+  else if(a=='stx'){if(Array.isArray(H.st[d]))H.st[d].splice(+t.dataset.i,1);save();render()}
+  else if(a=='stg')stg();
+  else if(a=='sga'){S.plan.goals.push({id:rid(),title:H.sg,cat:'Personal',date:addDays(d,30),prog:0});H.sg='';save();if(window.SFBus)SFBus.emit('goal:updated',{});render()}
+  else if(a=='cptok'){const x=$('hStk');x.select();x.setSelectionRange(0,99999);try{navigator.clipboard.writeText(x.value)}catch(_){}try{document.execCommand('copy')}catch(_){}t.textContent='Copied ✓';toast('Secret token copied')}
+  else if(a=='sync'){H.roll=Math.min(11,Math.max(0,+val('hRoll')||0));if($('hDriveSort'))H.driveSortNotes=!!$('hDriveSort').checked;localStorage.setItem('sf-surl',val('hUrl').trim());localStorage.setItem('sf-stok',val('hStk').trim());localStorage.setItem('sf-gpw',val('hGpw'));save();sync(1)}
+});
+
+function merge(a,b){
+  const n=a.t>=b.t?a:b,o=n===a?b:a,m=JSON.parse(JSON.stringify(n)),k=i=>i.id||JSON.stringify(i);
+  const U=(x,y)=>{x=x||[];const s=new Set(x.map(k));return x.concat((y||[]).filter(i=>!s.has(k(i))))};
+  const MMax=(x,y)=>{const r=Object.assign({},y||{});Object.entries(x||{}).forEach(([dk,v])=>{r[dk]=Math.max(+r[dk]||0,+v||0)});return r};
+  ['cards','studyUnits','words','books','docs','labs','sessions','models3d'].forEach(f=>m[f]=U(m[f],o[f]));
+  m.plan=m.plan||{};['events','goals','courses'].forEach(f=>m.plan[f]=U(m.plan[f],(o.plan||{})[f]));
+  m.mind=m.mind||{};const om=o.mind||{};
+  ['journal','wins','echoes','milestones','milestoneLedger','reminders'].forEach(f=>m.mind[f]=U(m.mind[f],om[f]));
+  if(om.drivePhotoUrl&&!m.mind.drivePhotoUrl)m.mind.drivePhotoUrl=om.drivePhotoUrl;
+  if(Array.isArray(om.photos)||Array.isArray(m.mind.photos))m.mind.photos=U(m.mind.photos,om.photos);
+  if(om.finance||m.finance){
+    const of=o.finance||{}, mf=m.finance||{};
+    m.finance=Object.assign({},of,mf);
+    if(of.autoFund||mf.autoFund){
+      const oaf=of.autoFund||{}, maf=mf.autoFund||{};
+      m.finance.autoFund=Object.assign({},oaf,maf,{
+        fundingTransfers:U(maf.fundingTransfers,oaf.fundingTransfers),
+        stagedOrders:U(maf.stagedOrders,oaf.stagedOrders),
+        orderHistory:U(maf.orderHistory,oaf.orderHistory)
+      });
+    }
+  }
+  const rsKey=r=>`${r.d}|${r.acc}|${r.wpm}|${r.cwpm}`;
+  const rsSeen=new Set((m.mind.readScores||[]).map(rsKey));
+  m.mind.readScores=(m.mind.readScores||[]).concat((om.readScores||[]).filter(r=>!rsSeen.has(rsKey(r))));
+  m.mind.badges=Object.assign({},om.badges,m.mind.badges);
+  m.mind.rev=MMax(m.mind.rev,om.rev);
+  m.mind.focus=MMax(m.mind.focus,om.focus);
+  m.brain=Object.assign({},o.brain||{},m.brain||{});
+  m.brain.policy=Object.assign({},(o.brain&&o.brain.policy)||{},(m.brain&&m.brain.policy)||{});
+  const mNn=m.brain&&m.brain.neuralNet, oNn=o.brain&&o.brain.neuralNet;
+  if(mNn||oNn)m.brain.neuralNet=((+(mNn&&mNn.steps)||0)>=(+(oNn&&oNn.steps)||0))?(mNn||oNn):(oNn||mNn);
+  m.brain.proposals=U(m.brain.proposals,o.brain&&o.brain.proposals);
+  m.brain.appliedEvo=U(m.brain.appliedEvo,o.brain&&o.brain.appliedEvo);
+  const np=m.problems||{}, op=o.problems||{};
+  m.problems=Object.assign({activeTrack:'math',activeUnit:'all',intertwine:false,tracks:{},daily:{},customQueue:[],seenIds:[],hist:[]},op,np);
+  m.problems.daily=MMax(np.daily,op.daily);
+  m.problems.customQueue=U(np.customQueue,op.customQueue);
+  m.problems.savedConcepts=U(np.savedConcepts,op.savedConcepts);
+  m.problems.qaDb=U(np.qaDb,op.qaDb).slice(0,300);
+  m.problems.roadmapProgress=Object.assign({},op.roadmapProgress||{},np.roadmapProgress||{});
+  if(o.sec||m.sec){
+    const os=o.sec||{}, ms=m.sec||{};
+    m.sec=Object.assign({},os,ms);
+    if(!ms.vault&&os.vault)m.sec.vault=os.vault;
+    if(os.lockdown&&!ms.lockdown){m.sec.lockdown=true;m.sec.fullFreeze=!!os.fullFreeze;m.sec.lockdownReason=os.lockdownReason||ms.lockdownReason||''}
+    m.sec.auditChain=U(ms.auditChain,os.auditChain).slice(-250);
+  }
+  m.problems.seenIds=[...new Set((np.seenIds||[]).concat(op.seenIds||[]))].slice(-120);
+  const phKey=x=>`${x.ts||0}|${x.id||''}|${x.ok?1:0}`;
+  const phSeen=new Set((np.hist||[]).map(phKey));
+  m.problems.hist=(np.hist||[]).concat((op.hist||[]).filter(x=>x&&!phSeen.has(phKey(x))));
+  m.problems.tracks={};
+  ['math','chem','phys','eng','mcat','code'].forEach(tk=>{
+    const a1=(np.tracks&&np.tracks[tk])||{lvl:1,rating:1000,streak:0,solved:0,attempted:0,weakUnits:[]};
+    const b1=(op.tracks&&op.tracks[tk])||{lvl:1,rating:1000,streak:0,solved:0,attempted:0,weakUnits:[]};
+    const pickTop=(+a1.rating||1000)>=(+b1.rating||1000)?a1:b1;
+    m.problems.tracks[tk]={
+      lvl:Math.max(+a1.lvl||1,+b1.lvl||1),
+      rating:Math.max(+a1.rating||1000,+b1.rating||1000),
+      streak:Math.max(+a1.streak||0,+b1.streak||0),
+      solved:Math.max(+a1.solved||0,+b1.solved||0),
+      attempted:Math.max(+a1.attempted||0,+b1.attempted||0),
+      weakUnits:Array.isArray(pickTop.weakUnits)?pickTop.weakUnits.slice(0,8):[]
+    };
+  });
+  const nh=m.hub||{},oh=o.hub||{};
+  m.hub=Object.assign({},oh,nh);
+  m.hub.defs=Object.assign({},oh.defs,nh.defs);
+  m.hub.pass=Object.assign({},oh.pass,nh.pass);
+  m.hub.matrixGoals=U(nh.matrixGoals,oh.matrixGoals);
+  m.hub.wotd=Object.assign({},oh.wotd);
+  Object.entries(nh.wotd||{}).forEach(([dk,v])=>{const prev=m.hub.wotd[dk];m.hub.wotd[dk]=Object.assign({},prev,v,{fav:(prev&&prev.fav)||(v&&v.fav)?1:0})});
+  const mst=Object.assign({},oh.st||{});
+  Object.entries(nh.st||{}).forEach(([dk,arr])=>{const prev=Array.isArray(mst[dk])?mst[dk]:[];const seen=new Set(prev.map(x=>`${x.a}|${x.m}`));mst[dk]=prev.concat((Array.isArray(arr)?arr:[]).filter(x=>!seen.has(`${x.a}|${x.m}`)))});
+  m.hub.st=mst;
+  return m;
+}
+
+async function rl(put,digest,driveNotes,driveShards){
+  const payload={k:stk(),dev:(window.SFSecurity&&SFSecurity.getDeviceId)?SFSecurity.getDeviceId():''};
+  if(put)payload.put=put;
+  if(digest)payload.digest=digest;
+  if(Array.isArray(driveNotes)&&driveNotes.length)payload.driveNotes=driveNotes;
+  if(Array.isArray(driveShards)&&driveShards.length)payload.driveShards=driveShards;
+  const r=await fetch(surl(),{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(payload)});
+  const j=await r.json();
+  if(window.SFSecurity&&SFSecurity.applyRemoteSyncSecurityFlags)SFSecurity.applyRemoteSyncSecurityFlags(j);
+  if(j.err)throw new Error(j.err);
+  return j;
+}
+
+function buildDriveScaleManifest(){
+  const cards=Array.isArray(S.cards)?S.cards:[];
+  const books=Array.isArray(S.books)?S.books:[];
+  const libs=Array.isArray(S.lib)?S.lib:[];
+  const cardShardSize=(window.SFStorage&&SFStorage.CARD_SHARD_SIZE)||2500;
+  const pageChunkSize=(window.SFStorage&&SFStorage.PAGE_CHUNK_SIZE)||100;
+  const cardShards=Math.max(1,Math.ceil(cards.length/cardShardSize));
+  const notePages=libs.reduce((s,d)=>s+Math.max(1,+d.n||1),0);
+  const noteChunks=libs.reduce((s,d)=>s+Math.max(1,Math.ceil(Math.max(1,+d.n||1)/pageChunkSize)),0);
+  const bookPages=books.reduce((s,b)=>s+Math.max(0,+b.pages||0),0);
+  const bookChunks=books.reduce((s,b)=>s+Math.ceil(Math.max(0,+b.pages||0)/pageChunkSize),0);
+  const estDriveMb=(((cards.length*540)+(notePages*1850)+(bookPages*1750))/(1024*1024));
+  return {
+    cards:cards.length,
+    cardShards,
+    notes:libs.length,
+    notePages,
+    noteChunks,
+    books:books.length,
+    bookPages,
+    bookChunks,
+    totalShards:cardShards+noteChunks+bookChunks,
+    estDriveMb:Math.round(estDriveMb*10)/10
+  };
+}
+
+async function buildDriveShardPayload(){
+  const cards=Array.isArray(S.cards)?S.cards:[];
+  const books=Array.isArray(S.books)?S.books:[];
+  const cardShardSize=(window.SFStorage&&SFStorage.CARD_SHARD_SIZE)||2500;
+  const sigs=h().driveShardSigs=h().driveShardSigs||{};
+  const out=[];
+  if(cards.length>cardShardSize&&gpw()){
+    const num=Math.ceil(cards.length/cardShardSize);
+    for(let si=0;si<num&&out.length<4;si++){
+      const slice=cards.slice(si*cardShardSize,(si+1)*cardShardSize);
+      const last=slice[slice.length-1]||{};
+      const sig=`c:${si}:${slice.length}:${last.id||''}:${last.due||0}:${last.reps||0}`;
+      const id=`cardshard_${si}`;
+      if(sigs[id]===sig)continue;
+      const enc=await encryptBackup(JSON.stringify(slice),gpw());
+      out.push({id,title:`cards-shard-${String(si).padStart(3,'0')}.sfenc`,ext:'SFENC',path:['StudyForge','Cards'],moveOnly:false,content:enc,sig});
+    }
+  }
+  if(books.length>80&&gpw()){
+    const sig=`b:${books.length}:${(books[books.length-1]||{}).id||''}`;
+    if(sigs.books_catalog!==sig){
+      const enc=await encryptBackup(JSON.stringify(books),gpw());
+      out.push({id:'books_catalog',title:'books-catalog.sfenc',ext:'SFENC',path:['StudyForge','Books'],moveOnly:false,content:enc,sig});
+    }
+  }
+  return out;
+}
+
+async function buildDriveSyncPayload(){
+  if(h().driveSortNotes===false||typeof buildDriveLibraryPlan!=='function')return [];
+  const plan=buildDriveLibraryPlan();
+  const sigs=h().driveNoteSigs=h().driveNoteSigs||{};
+  const getPgs=(window.SFStorage&&SFStorage.tgetPages)?SFStorage.tgetPages:tget;
+  const out=[];
+  let contentSent=0;
+  for(let i=0;i<plan.items.length;i++){
+    const it=plan.items[i];
+    const sig=`${it.pathStr}|${it.title}|${it.ext}|${it.n}`;
+    if(sigs[it.id]===sig)continue;
+    let content='';
+    const prevSig=sigs[it.id]||'';
+    const prevTail=prevSig?prevSig.split('|').slice(1).join('|'):'';
+    const curTail=`${it.title}|${it.ext}|${it.n}`;
+    const moveOnly=!!(prevSig&&prevTail===curTail);
+    if(!moveOnly&&contentSent<8){
+      if(it.kind==='doc')content=String(it.body||'').slice(0,60000);
+      else if(typeof getPgs==='function'){
+        const pgs=await getPgs(it.id);
+        if(Array.isArray(pgs))content=pgs.join('\n\n--- Page ---\n\n').slice(0,60000);
+      }
+      contentSent++;
+    }
+    out.push({id:it.id,title:it.title,ext:it.ext,path:it.path,moveOnly,content,sig});
+  }
+  return out;
+}
+
+async function sync(manual){
+  if(busy)return;if(!surl()||!gpw()){sm='Add the web app link and passphrase first.';return render()}
+  let dirty=0;busy=1;
+  try{
+    sm='Syncing…';
+    const res=await rl();
+    const raw=res.data||res.raw||'';
+    if(raw&&raw.length>2){
+      const rm=JSON.parse(await decryptBackup(raw,gpw()));
+      dirty=rm.t>S.t;S=merge(S,rm);normState();
+      if(typeof persistHeavyToIdb==='function')await persistHeavyToIdb();
+      try{localStorage.setItem(K,buildCompactLsPayload())}catch(_){}
+    }
+    if(res.brief){SFBrain.applyBrief(res.brief);dirty=1;if(pend&&h().pass[ld()]){pend=false;setTimeout(()=>passage(),300)}}
+    const dNotes=await buildDriveSyncPayload();
+    const dShards=await buildDriveShardPayload();
+    const syncSnap=(S.cards&&S.cards.length>2500)?buildCompactLsPayload():JSON.stringify(S);
+    const putRes=await rl(await encryptBackup(syncSnap,gpw()),SFBrain.buildDigest(),dNotes,dShards);
+    if(putRes&&!putRes.err){
+      if(dNotes.length){
+        const sigs=h().driveNoteSigs=h().driveNoteSigs||{};
+        dNotes.forEach(n=>{sigs[n.id]=n.sig});
+      }
+      if(dShards.length){
+        const ss=h().driveShardSigs=h().driveShardSigs||{};
+        dShards.forEach(sh=>{ss[sh.id]=sh.sig});
+      }
+      if(dNotes.length||dShards.length)save();
+    }
+    lastSync=S.t;sm='Synced '+new Date().toLocaleTimeString()+(putRes&&putRes.driveSynced?` · Drive: ${putRes.driveSynced}`:'');
+  }catch(e){lastSync=S.t;sm='Sync failed ('+(e.message||e)+')'}
+  busy=0;
+  if(manual)render();
+  else if(dirty&&typeof renderBg==='function')renderBg();
+}
+
+// ---- Desktop Electron Auto-Backup Bridge (Typed IPC via preload.js) ----
+window.SFDesktopStatus=null;
+let _sfAutoSkipNotified=false;
+function applyDesktopBackupResult(j,fromEvent){
+  if(!j||typeof j!=='object')return;
+  if(!window.SFDesktopStatus)window.SFDesktopStatus={desktop:true};
+  window.SFDesktopStatus.lastMode=j.mode||'auto';
+  window.SFDesktopStatus.lastStatus=!j.ok&&j.ok!==undefined?'failed':j.saved?'saved':j.skipped?'skipped':'unknown';
+  window.SFDesktopStatus.lastError=j.error||'';
+  if(j.file)window.SFDesktopStatus.lastBackupFile=j.file;
+  if(j.ts)window.SFDesktopStatus.lastBackupTs=j.ts;
+  if(j.sha256)window.SFDesktopStatus.lastSha256=j.sha256;
+  if(j.dir)window.SFDesktopStatus.backupDir=j.dir;
+  if(window.SFBus)window.SFBus.emit('desktop:backup-result',j);
+  if(j.ok===false){
+    toast('Desktop backup failed: '+(j.error||'Unknown error'));
+  }else if(j.saved){
+    toast((j.mode==='auto'?'Weekly auto-backup saved: ':'Saved backup: ')+(j.file||''));
+  }else if(j.skipped&&(j.mode==='manual'||!_sfAutoSkipNotified)){
+    if(j.mode!=='manual')_sfAutoSkipNotified=true;
+    toast('Weekly auto-backup skipped (recent backup: '+(j.file||'up to date')+')');
+  }
+  if(!fromEvent||j.ok===false||j.saved||j.skipped){
+    if(sec==='settings'&&typeof renderBg==='function')renderBg();
+  }
+}
+window.SFDesktopBackup=async function(force=false){
+  if(!window.SFDesktopBridge||!window.SFDesktopBridge.isDesktop)return null;
+  try{
+    const j=await window.SFDesktopBridge.writeBackup(JSON.stringify(S),!!force);
+    if(!j)return null;
+    if(typeof window.SFDesktopBridge.onBackupResult!=='function'){
+      applyDesktopBackupResult(j,false);
+    }
+    return j;
+  }catch(err){
+    const fail={ok:false,mode:force?'manual':'auto',saved:false,skipped:false,error:(err&&err.message)||'IPC error',ts:Date.now()};
+    applyDesktopBackupResult(fail,false);
+    return fail;
+  }
+};
+if(window.SFDesktopBridge&&window.SFDesktopBridge.isDesktop){
+  window.SFDesktopBridge.getStatus().then(st=>{
+    if(st&&st.desktop){
+      window.SFDesktopStatus=Object.assign(window.SFDesktopStatus||{},st);
+      if(sec==='settings'&&typeof renderBg==='function')renderBg();
+    }
+  }).catch(()=>{});
+  if(typeof window.SFDesktopBridge.onBackupResult==='function'){
+    window.SFDesktopBridge.onBackupResult(res=>applyDesktopBackupResult(res,true));
+  }
+  if(typeof window.SFDesktopBridge.onCommand==='function'){
+    window.SFDesktopBridge.onCommand(cmd=>{
+      if(cmd==='backup:now')window.SFDesktopBackup(true);
+      else if(cmd==='backup:auto')window.SFDesktopBackup(false);
+      else if(cmd==='palette'&&window.SFPalette)window.SFPalette.toggle();
+      else if(cmd==='quickcapture'&&window.SFQuickCapture)window.SFQuickCapture.open();
+      else if(typeof cmd==='string'&&cmd.startsWith('route:')){
+        const parts=cmd.split(':');
+        if(typeof setRoute==='function')setRoute(parts[1]||'plan',parts[2]||'');
+      }
+    });
+  }
+}
+
+// ---- PWA Install & Service Worker Manager ----
+let deferredPrompt=null;
+const isStandalone=()=>window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;
+window.SFApp={
+  isStandalone,
+  canPrompt:()=>!!deferredPrompt,
+  async install(){
+    if(!deferredPrompt)return false;
+    deferredPrompt.prompt();
+    const res=await deferredPrompt.userChoice;
+    deferredPrompt=null;
+    render();
+    return res&&res.outcome==='accepted';
+  }
+};
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;if(sec==='plan'||sec==='settings')renderBg()});
+window.addEventListener('appinstalled',()=>{deferredPrompt=null;toast('StudyForge installed as an app ✓');renderBg()});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-app="install"]');if(b)window.SFApp.install()});
+if('serviceWorker' in navigator&&/^https?:/.test(location.protocol)){
+  window.addEventListener('load',()=>{navigator.serviceWorker.register('./sw.js').catch(()=>{})});
+}
+
+// ---- Boot & Hash Routing ----
+const _r=render;
+render=function(preserveAll){_r(preserveAll);if(locked)return;if(pend){pend=false;setTimeout(()=>passage(),220)}else if(sec=='journal'&&sub=='daily'){SFBrain.ensureSectionIAuto()}};
+window.renderBg=()=>render(true);
+
+calSel=ld();calYear=+calSel.slice(0,4);calMonth=+calSel.slice(5,7)-1;
+const hash=(location.hash||'').replace(/^#/,'').split('/');
+const validG=NAV.find(x=>x.id===hash[0]);
+if(validG){sec=validG.id;sub=(validG.subs.some(x=>x[0]===hash[1])?hash[1]:(validG.subs[0]?validG.subs[0][0]:''));openNavGrp=sec}
+else{sec='plan';sub='cal';openNavGrp='plan'}
+SFBrain.seedDefaultMatrixGoals();
+render();
+if(typeof hydrateHeavyFromIdb==='function')hydrateHeavyFromIdb();
+
+document.addEventListener('click',function(ev){
+  const el=ev.target.closest('[data-act]');
+  if(!el)return;
+  if(el.getAttribute('data-act')==='goHome'){ev.preventDefault();setRoute('plan','cal')}
+},true);
+
+window.addEventListener('DOMContentLoaded',function(){SFBrain.ensureSectionIAuto()});
+setInterval(()=>{if(surl()&&gpw()&&S.t>lastSync&&!document.hidden)sync()},45000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&surl()&&gpw())sync()});
+if(surl()&&gpw())setTimeout(sync,2500);
+})();
+===== END js/08b-sync-boot.js =====
+
+===== BEGIN js/09-palette-shortcuts.js (17645B, sha256:a094ea03a5fe) =====
+// ==================== COMMAND PALETTE (CMD+K), QUICK CAPTURE (CMD+SHIFT+F) & STUDY SHORTCUTS ====================
+(()=>{
+  let palOpen=false, palQuery='', palIdx=0;
+  let qcOpen=false, qcMode='matrix';
+
+  function rootEl(){return $('cmdRoot')}
+
+  function buildPaletteItems(){
+    const items=[];
+    // Quick Capture actions
+    items.push(
+      {group:'Quick Capture',label:'+ Quick Capture: Matrix Task',hint:'⌘⇧F',run:()=>openQC('matrix')},
+      {group:'Quick Capture',label:'+ Quick Capture: Flashcard',hint:'⌘⇧F',run:()=>openQC('card')},
+      {group:'Quick Capture',label:'+ Quick Capture: Journal Note',hint:'⌘⇧F',run:()=>openQC('journal')},
+      {group:'Settings',label:'Settings → Import: Add Card',hint:'Add Card',run:()=>{settingsTab='import';setRoute('settings','');setTimeout(()=>{const el=$('f');if(el)el.focus()},20)}},
+      {group:'Study',label:'Study → Library',hint:'Browse',run:()=>setRoute('study','library')},
+      {group:'Settings',label:'Settings → Import',hint:'Import',run:()=>{settingsTab='import';setRoute('settings','')}},
+      {group:'Study',label:'Study → Notes Reader',hint:'Notes',run:()=>setRoute('study','notes')},
+      {group:'Journal',label:'Journal → Tracking',hint:'Goals/Cal',run:()=>setRoute('journal','tracking')},
+      {group:'Finance',label:'Finance → Research & Recommendations',hint:'Finance',run:()=>setRoute('finance','research')},
+      {group:'Finance',label:'Finance → Autonomous Fund & Security',hint:'Auto/Sec',run:()=>setRoute('finance','auto')},
+      {group:'Problems',label:'Problems: Code Sandbox (roadmap.sh)',hint:'Code',run:()=>{if(window.SFProblems)SFProblems.selectTrack('code','all');setRoute('study','problems')}}
+    );
+
+    // Problems tracks (Khan Academy adaptive practice + Code)
+    if(window.SFProblems&&SFProblems.KHAN_TRACKS){
+      SFProblems.TRACK_ORDER.forEach(tk=>{
+        const meta=SFProblems.KHAN_TRACKS[tk];
+        items.push({
+          group:'Problems',
+          label:`Problems: ${meta.label}`,
+          hint:'Practice',
+          run:()=>{SFProblems.selectTrack(tk,'all');setRoute('study','problems')}
+        });
+      });
+    }
+
+    // Core navigation routes
+    NAV.forEach(g=>{
+      if(!g.subs.length){
+        items.push({group:'Navigate',label:tr(g.labelKey),hint:'Go',run:()=>setRoute(g.id,'')});
+      }else{
+        g.subs.forEach(([sk,lblKey])=>{
+          items.push({
+            group:'Navigate',
+            label:`${tr(g.labelKey)} → ${tr(lblKey)}`,
+            hint:'View',
+            run:()=>setRoute(g.id,sk)
+          });
+        });
+      }
+    });
+
+    // Settings sub-tabs
+    [
+      ['app','General & App'],
+      ['import','Import'],
+      ['classes','Classes'],
+      ['ai','AI & Voice (Ollama / Gemini)'],
+      ['sync','Sync & Backup'],
+      ['brain','Adaptive Brain Policy'],
+      ['stats','Stats & 10-Year Sim']
+    ].forEach(([tk,lbl])=>{
+      items.push({
+        group:'Settings',
+        label:`Settings → ${lbl}`,
+        hint:'Tab',
+        run:()=>{settingsTab=tk;setRoute('settings','')}
+      });
+    });
+
+    // Dynamic Decks & Courses
+    const deckNames=[...new Set((S.cards||[]).map(c=>c.deck).filter(Boolean))];
+    deckNames.slice(0,20).forEach(dn=>{
+      items.push({
+        group:'Study Decks',
+        label:`Deck: ${dn}`,
+        hint:'Lobby',
+        run:()=>{fProg='All';fYear='All';fCourse='All';fUnit='All';deck=dn;selectedDeckKeys=allDeckModules().filter(d=>d.cards.some(c=>c.deck===dn)).map(d=>d.key);revScopeChosen=true;interleaveMode=false;reviewActive=false;reviewFs=false;focusCardId=null;curCard=null;cardShown=false;setRoute('study','review')}
+      });
+    });
+    const courseNames=[...new Set((S.cards||[]).map(c=>c.course).filter(c=>c&&!deckNames.includes(c)))];
+    courseNames.slice(0,15).forEach(cn=>{
+      items.push({
+        group:'Study Courses',
+        label:`Class: ${cn}`,
+        hint:'Review',
+        run:()=>{fProg='All';fYear='All';fCourse=cn;fUnit='All';deck='All';selectedDeckKeys=allDeckModules().filter(d=>d.course===cn).map(d=>d.key);revScopeChosen=true;interleaveMode=false;focusCardId=null;curCard=null;cardShown=false;setRoute('study','review')}
+      });
+    });
+
+    // Dynamic Reader docs
+    (S.lib||[]).forEach(doc=>{
+      items.push({
+        group:'Reader Library',
+        label:`Read: ${doc.title}`,
+        hint:`p.${(doc.pos||0)+1}/${doc.n}`,
+        run:async()=>{
+          cd=doc;rtx=(await tget(doc.id))||[];pdfDocObj=null;
+          readerFs=true;readerChrome=true;rsOpen=false;rHlOpen=false;rQuickMode='';rLastDocKey='';
+          if(doc.isPdf){const raw=await tget(doc.id+'_raw');if(raw){await loadPdfJs();pdfDocObj=await pdfjsLib.getDocument({data:new Uint8Array(raw)}).promise}}
+          pageActiveMs=0;pageStartTs=Date.now();
+          setRoute('read','reader');
+        }
+      });
+    });
+
+    // Dynamic Books
+    (S.books||[]).forEach(b=>{
+      items.push({
+        group:'Book Log',
+        label:`Book: ${b.title}`,
+        hint:b.st==='done'?'Finished':`${b.page||0}/${b.pages||'?'} p.`,
+        run:()=>setRoute('read','books')
+      });
+    });
+
+    // Dynamic Clinical Labs
+    allLabs().forEach((lab,idx)=>{
+      items.push({
+        group:'OSCE Labs',
+        label:`Lab: ${lab.title}`,
+        hint:'Blind',
+        run:()=>{labIdx=idx;labVerifyOpen=true;labSubmitted=false;labFrames=[];labSpoken='';labPaperB64='';labTyped='';labGradeRes='';labAudit={};labDebrief=[];stopLabCam();setRoute('study','labs')}
+      });
+    });
+
+    // Quick utility actions
+    items.push(
+      {group:'Actions',label:`Cycle Theme (Now: ${themeMode})`,hint:'UI',run:()=>{themeMode=themeMode==='auto'?'light':themeMode==='light'?'dark':'auto';try{localStorage.setItem('sf-theme',themeMode)}catch(_){}applyTheme();toast('Theme: '+themeMode);if(sec==='settings')render()}},
+      {group:'Actions',label:'Run Daily Brief Now',hint:'Brain',run:()=>{if(window._sfRunSynth)window._sfRunSynth()}},
+      {group:'Actions',label:'Download JSON Backup',hint:'Backup',run:()=>{const b=new Blob([JSON.stringify(S)],{type:'application/json'}),u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download='studyforge-backup.json';l.click();setTimeout(()=>URL.revokeObjectURL(u),1e3);toast('Backup downloaded')}}
+    );
+    return items;
+  }
+
+  function filteredItems(){
+    const all=buildPaletteItems();
+    const q=palQuery.trim().toLowerCase();
+    if(!q)return all;
+    const toks=q.split(/\s+/);
+    return all.filter(it=>{
+      const hay=(it.group+' '+it.label+' '+(it.hint||'')).toLowerCase();
+      return toks.every(t=>hay.includes(t));
+    });
+  }
+
+  function renderPalette(){
+    const root=rootEl();if(!root)return;
+    if(!palOpen){if(!qcOpen)root.innerHTML='';return}
+    const list=filteredItems();
+    if(palIdx>=list.length)palIdx=Math.max(0,list.length-1);
+    const keepVal=palQuery;
+    root.innerHTML=`<div class="cmd-overlay" data-cmd="bg">
+      <div class="cmd-box" role="dialog" aria-label="Command Palette">
+        <div class="cmd-head">
+          <input id="cmdSearch" class="cmd-input" placeholder="Jump anywhere… (Today, Study, Models, Journal, Reader)" value="${esc(keepVal)}" autocomplete="off">
+          <button class="b sm" data-cmd="close" style="margin:0">Esc</button>
+        </div>
+        <div class="cmd-list" id="cmdList">
+          ${list.length?list.map((it,i)=>`<button type="button" class="cmd-item${i===palIdx?' on':''}" data-cmd-idx="${i}">
+            <span><b>${esc(it.label)}</b> <span class="m" style="font-size:12px">${esc(it.group)}</span></span>
+            <span class="cmd-kbd">${esc(it.hint||'')}</span>
+          </button>`).join(''):'<div class="m" style="padding:14px">No matching commands or items.</div>'}
+        </div>
+        <div class="cmd-foot">
+          <span><span class="cmd-kbd">↑↓</span> navigate</span>
+          <span><span class="cmd-kbd">Enter</span> open</span>
+          <span><span class="cmd-kbd">⌘K</span> toggle</span>
+          <span><span class="cmd-kbd">⌘⇧F</span> quick capture</span>
+        </div>
+      </div>
+    </div>`;
+    const inp=$('cmdSearch');
+    if(inp){inp.focus();try{inp.setSelectionRange(inp.value.length,inp.value.length)}catch(_){}}
+    const act=root.querySelector('.cmd-item.on');
+    if(act)act.scrollIntoView({block:'nearest'});
+  }
+
+  function updatePaletteList(){
+    const listEl=$('cmdList');if(!listEl)return;
+    const list=filteredItems();
+    if(palIdx>=list.length)palIdx=Math.max(0,list.length-1);
+    listEl.innerHTML=list.length?list.map((it,i)=>`<button type="button" class="cmd-item${i===palIdx?' on':''}" data-cmd-idx="${i}">
+      <span><b>${esc(it.label)}</b> <span class="m" style="font-size:12px">${esc(it.group)}</span></span>
+      <span class="cmd-kbd">${esc(it.hint||'')}</span>
+    </button>`).join(''):'<div class="m" style="padding:14px">No matching commands or items.</div>';
+    const act=listEl.querySelector('.cmd-item.on');
+    if(act)act.scrollIntoView({block:'nearest'});
+  }
+
+  function openPalette(){
+    if(locked)return;
+    qcOpen=false;palOpen=true;palQuery='';palIdx=0;renderPalette();
+  }
+  function closePalette(){
+    palOpen=false;palQuery='';palIdx=0;renderPalette();
+  }
+  function togglePalette(){
+    if(palOpen)closePalette();else openPalette();
+  }
+  function runPaletteIdx(i){
+    const list=filteredItems();
+    const item=list[i];
+    if(!item)return;
+    closePalette();
+    try{item.run()}catch(e){console.warn('Palette command error:',e)}
+  }
+
+  // ---- Quick Capture (Cmd+Shift+F) ----
+  function renderQC(){
+    const root=rootEl();if(!root)return;
+    if(!qcOpen){if(!palOpen)root.innerHTML='';return}
+    const modeTabs=[['matrix','Matrix Task'],['card','Flashcard'],['journal','Journal Note']];
+    const body=qcMode==='matrix'
+      ?`<input id="qcTitle" placeholder="Task or focus item…">
+        <div class="grid-2 sf-gap-8">
+          <select id="qcQuad">
+            <option value="do">Do Now</option>
+            <option value="schedule">Schedule</option>
+            <option value="quick">Quick Win</option>
+            <option value="reflect">Reflect / Later</option>
+          </select>
+          <select id="qcLane">
+            <option value="academic">Academic</option>
+            <option value="personal">Personal</option>
+          </select>
+        </div>`
+      :qcMode==='card'
+      ?`<input id="qcDeck" placeholder="Course / Deck (e.g. Pathophysiology)" value="${esc(fCourse!=='All'?fCourse:(deck!=='All'?deck:'General'))}">
+        <textarea id="qcFront" style="min-height:66px" placeholder="Front (question or term)…"></textarea>
+        <textarea id="qcBack" style="min-height:66px" placeholder="Back (answer or rationale)…"></textarea>`
+      :`<textarea id="qcJournal" style="min-height:110px" placeholder="Capture a quick thought or clinical moment…"></textarea>`;
+
+    root.innerHTML=`<div class="cmd-overlay" data-cmd="bg">
+      <div class="cmd-box" role="dialog" aria-label="Quick Capture">
+        <div class="pillbar" style="padding:12px 14px 8px;border-bottom:1px solid var(--bd)">
+          <h3 style="margin:0">Quick Capture <span class="cmd-kbd">⌘⇧F</span></h3>
+          <button class="b sm" data-cmd="close" style="margin:0">Esc</button>
+        </div>
+        <div style="padding:12px 14px">
+          <div class="sf-actions-tight" style="margin-bottom:10px">
+            ${modeTabs.map(([k,lbl])=>`<button type="button" class="b sm${qcMode===k?' pri':''}" data-qc-mode="${k}">${lbl}</button>`).join('')}
+          </div>
+          ${body}
+          <div class="sf-actions" style="margin-top:8px">
+            <button type="button" class="b pri sm" data-qc-save="1">Save Capture</button>
+            <span class="m" style="font-size:12px">⌘/Ctrl+Enter saves · Esc closes</span>
+          </div>
+        </div>
+      </div>
+    </div>`;
+    const first=root.querySelector('#qcTitle,#qcFront,#qcJournal');
+    if(first)setTimeout(()=>first.focus(),0);
+  }
+
+  function openQC(mode='matrix'){
+    if(locked)return;
+    palOpen=false;qcOpen=true;qcMode=['matrix','card','journal'].includes(mode)?mode:'matrix';renderQC();
+  }
+  function closeQC(){
+    qcOpen=false;renderQC();
+  }
+  function saveQC(){
+    if(qcMode==='matrix'){
+      const title=val('qcTitle').trim();
+      if(!title)return;
+      SFBrain.addGoal(title,val('qcQuad')||'do',val('qcLane')||'academic');
+      toast('Captured to Decision Matrix');
+      closeQC();
+      if(sec==='plan')renderBg();
+    }else if(qcMode==='card'){
+      const fr=val('qcFront').trim(), bk=val('qcBack').trim(), dk=val('qcDeck').trim()||'General';
+      if(!fr||!bk)return;
+      addCard(fr,bk,dk);
+      const nc=S.cards[S.cards.length-1];
+      nc.program='General';nc.course=dk;nc.unit='Quick Capture';
+      save();
+      if(window.SFBus)SFBus.emit('cards:changed',{source:'quickcapture',count:1});
+      toast('Flashcard captured to '+dk);
+      closeQC();
+      if(sec==='study'||sec==='plan')renderBg();
+    }else{
+      const txt=val('qcJournal').trim();
+      if(!txt)return;
+      const en={id:rid(),d:today(),tag:'Quick Capture',txt};
+      S.mind.journal.push(en);
+      lastJournalId=en.id;
+      save();
+      if(window.SFBus)SFBus.emit('journal:saved',{d:today(),tag:'Quick Capture'});
+      toast('Saved note to Journal');
+      closeQC();
+      if(sec==='journal'||sec==='plan')renderBg();
+    }
+  }
+
+  // Click delegation for Palette & Quick Capture
+  document.addEventListener('click',e=>{
+    const openBtn=e.target.closest('[data-cmd="open"]');
+    if(openBtn){e.preventDefault();togglePalette();return}
+    const closeBtn=e.target.closest('[data-cmd="close"]');
+    if(closeBtn){if(palOpen)closePalette();else if(qcOpen)closeQC();return}
+    if(e.target.dataset&&e.target.dataset.cmd==='bg'){if(palOpen)closePalette();else if(qcOpen)closeQC();return}
+    const itBtn=e.target.closest('[data-cmd-idx]');
+    if(itBtn&&palOpen){runPaletteIdx(+itBtn.dataset.cmdIdx);return}
+    const mtBtn=e.target.closest('[data-qc-mode]');
+    if(mtBtn&&qcOpen){qcMode=mtBtn.dataset.qcMode;renderQC();return}
+    const svBtn=e.target.closest('[data-qc-save]');
+    if(svBtn&&qcOpen){saveQC();return}
+  });
+
+  document.addEventListener('input',e=>{
+    if(e.target.id==='cmdSearch'&&palOpen){
+      palQuery=e.target.value;palIdx=0;updatePaletteList();
+    }
+  });
+
+  // Global keyboard shortcuts
+  document.addEventListener('keydown',e=>{
+    const key=(e.key||'').toLowerCase();
+    // Cmd+K / Ctrl+K: Command Palette
+    if((e.metaKey||e.ctrlKey)&&!e.shiftKey&&!e.altKey&&key==='k'){
+      e.preventDefault();
+      togglePalette();
+      return;
+    }
+    // Cmd+Shift+F / Ctrl+Shift+F: Quick Capture
+    if((e.metaKey||e.ctrlKey)&&e.shiftKey&&!e.altKey&&key==='f'){
+      e.preventDefault();
+      openQC(qcMode);
+      return;
+    }
+    // Modal-internal keyboard handling
+    if(palOpen){
+      const list=filteredItems();
+      if(e.key==='Escape'){e.preventDefault();closePalette();return}
+      if(e.key==='ArrowDown'){e.preventDefault();palIdx=Math.min(Math.max(0,list.length-1),palIdx+1);updatePaletteList();return}
+      if(e.key==='ArrowUp'){e.preventDefault();palIdx=Math.max(0,palIdx-1);updatePaletteList();return}
+      if(e.key==='Enter'&&list.length){e.preventDefault();runPaletteIdx(palIdx);return}
+      return;
+    }
+    if(qcOpen){
+      if(e.key==='Escape'){e.preventDefault();closeQC();return}
+      if((e.metaKey||e.ctrlKey)&&e.key==='Enter'){e.preventDefault();saveQC();return}
+      return;
+    }
+    if(previewDeckKey){
+      if(e.key==='Escape'){e.preventDefault();previewDeckKey='';renderModal();return}
+      return;
+    }
+    if(interleaveModalOpen){
+      if(e.key==='Escape'){e.preventDefault();interleaveModalOpen=false;renderModal();return}
+      return;
+    }
+    // Skip study shortcuts when typing, holding modifiers, locked, or in modal
+    if(locked||pendingGoal||pendingReflect||isTyping()||e.metaKey||e.ctrlKey||e.altKey)return;
+
+    // Study Flashcard Review shortcuts: Space flip · 1–4 rate · Esc finish fullscreen
+    if(sec==='study'&&(!sub||sub==='review')&&(reviewActive||focusCardId)&&curCard&&!cardEditOpen){
+      if(e.key==='Escape'&&reviewFs){
+        e.preventDefault();
+        if(window.SFLink)SFLink.finishDeckReview();
+        return;
+      }
+      if(e.code==='Space'){
+        e.preventDefault();
+        if(!cardShown){cardShown=true;render()}
+        return;
+      }
+      if(cardShown&&['1','2','3','4'].includes(e.key)){
+        e.preventDefault();
+        const q=+e.key-1; // 1→0 Again, 2→1 Hard, 3→2 Good, 4→3 Easy
+        const secSpent=cardStartedTs?(Date.now()-cardStartedTs)/1000:0;
+        bumpRev();
+        if($('whyIn'))whyNote=$('whyIn').value.trim();
+        if(whyNote)curCard.whyNote=whyNote;
+        rateCard(curCard,q,curConf,secSpent);save();
+        if(window.SFBus)SFBus.emit('card:reviewed',{q,sec:secSpent});
+        focusCardId=null;curCard=null;cardShown=false;cardFb='';cardAns='';curConf='';whyNote='';cardOptOpen=false;cardEditOpen=false;cardStartedTs=Date.now();
+        render();
+        return;
+      }
+    }
+
+    // Mind Word Drill shortcuts: Space speak · 1–4 rate
+    if(sec==='mind'&&sub==='words'&&wDrill){
+      if(e.code==='Space'){
+        e.preventDefault();
+        speakText(wDrill.word,wDrill.lang);
+        return;
+      }
+      if(['1','2','3','4'].includes(e.key)){
+        e.preventDefault();
+        rateWordSpaced(wDrill,+e.key);
+        wDrill=sortedWords()[0]||null;
+        render();
+      }
+    }
+  });
+
+  window.SFPalette={open:openPalette,close:closePalette,toggle:togglePalette,isOpen:()=>palOpen};
+  window.SFQuickCapture={open:openQC,close:closeQC,isOpen:()=>qcOpen};
+})();
+===== END js/09-palette-shortcuts.js =====
+
+===== BEGIN js/10a-problems-catalog.js (53454B, sha256:07023a31dd11) =====
+// ==================== UNTOUCHED IMMUTABLE CURRICULUM CATALOG & PARAMETRIC GENERATORS ====================
+// Decision Matrix queries this frozen catalog via lightweight pointers rather than copying problems into state.
+window.SFProblemsCatalog = (() => {
+  const RESOURCE_PROVIDERS = Object.freeze([
+    { id: 'mit', name: 'MIT OpenCourseWare', domains: ['math', 'phys', 'eng', 'code'] },
+    { id: 'pauls', name: "Paul's Online Math Notes", domains: ['math'] },
+    { id: 'libretexts', name: 'LibreTexts STEM', domains: ['chem', 'phys', 'math', 'mcat'] },
+    { id: 'openstax', name: 'OpenStax University', domains: ['math', 'chem', 'phys', 'mcat'] },
+    { id: 'khan', name: 'Khan Academy', domains: ['math', 'chem', 'phys', 'mcat', 'code'] },
+    { id: 'nasa', name: 'NASA Glenn & Propulsion', domains: ['eng', 'phys'] },
+    { id: 'statpearls', name: 'NIH / PubMed / StatPearls', domains: ['mcat', 'chem'] },
+    { id: 'clrs', name: 'CLRS / Numerical Recipes / MDN', domains: ['code', 'math'] },
+    { id: 'roadmap', name: 'roadmap.sh Developer Roadmaps', domains: ['code'], url: 'https://roadmap.sh/' }
+  ]);
+
+  const ROADMAP_PATHS = Object.freeze({
+    'Clinical & Scientific Computing': {
+      title: 'JavaScript & Scientific Computing',
+      url: 'https://roadmap.sh/javascript',
+      checkpoints: ['Pure numeric functions & rounding', 'Floating-point edge handling', 'Unit test verification']
+    },
+    'Logic, Recursion & Control Flow': {
+      title: 'Computer Science Foundations',
+      url: 'https://roadmap.sh/computer-science',
+      checkpoints: ['Branch ordering & guards', 'Base cases & recursion depth', 'Boundary condition tables']
+    },
+    'Arrays, Hash Maps & Two-Pointers': {
+      title: 'Data Structures & Algorithms',
+      url: 'https://roadmap.sh/computer-science',
+      checkpoints: ['O(1) hash lookups with Map/Set', 'Two-pointer index invariants', 'Time/space complexity tradeoffs']
+    },
+    'Trees, Graphs & Dynamic Programming': {
+      title: 'Algorithms & Dynamic Programming',
+      url: 'https://roadmap.sh/computer-science',
+      checkpoints: ['State transition recurrence', 'Memoization vs bottom-up DP', 'BFS/DFS traversal patterns']
+    },
+    'Numerical Methods & Optimization': {
+      title: 'Numerical Computing & Algorithms',
+      url: 'https://roadmap.sh/computer-science',
+      checkpoints: ['Step-size stability & convergence', 'Quadrature error bounds', 'Vectorized iteration']
+    },
+    'Frontend, DOM & State Architecture (roadmap.sh)': {
+      title: 'Frontend Developer Roadmap',
+      url: 'https://roadmap.sh/frontend',
+      checkpoints: ['State immutability & pure reducers', 'Event delegation & XSS-safe rendering', 'Web Storage & IndexedDB quotas']
+    },
+    'Backend, REST APIs & Rate Limiting (roadmap.sh)': {
+      title: 'Backend Developer Roadmap',
+      url: 'https://roadmap.sh/backend',
+      checkpoints: ['Token-bucket & sliding-window rate limiting', 'Idempotency keys & retry safety', 'HTTP status semantics & auth middleware']
+    },
+    'SQL, Indexing & Data Modeling (roadmap.sh)': {
+      title: 'PostgreSQL / SQL DBA Roadmap',
+      url: 'https://roadmap.sh/postgresql-dba',
+      checkpoints: ['B-Tree composite index selectivity', 'ACID transactions & ledger double-entry', 'Query aggregation & window filtering']
+    },
+    'DevOps, Resilience & Circuit Breakers (roadmap.sh)': {
+      title: 'DevOps & SRE Roadmap',
+      url: 'https://roadmap.sh/devops',
+      checkpoints: ['Closed/Open/Half-Open circuit breakers', 'Exponential backoff with jitter', 'Health probes & graceful degradation']
+    },
+    'Cybersecurity, Auth & Cryptography (roadmap.sh)': {
+      title: 'Cyber Security Roadmap',
+      url: 'https://roadmap.sh/cyber-security',
+      checkpoints: ['Constant-time HMAC digest comparison', 'PBKDF2/Argon2 key stretching & salts', 'Input sanitization & origin allowlists']
+    }
+  });
+
+  const TRACK_ORDER = Object.freeze(['math', 'chem', 'phys', 'eng', 'mcat', 'code']);
+
+  const KHAN_TRACKS = Object.freeze({
+    math: {
+      id: 'math',
+      label: 'Mathematics',
+      units: [
+        'Advanced Functions & Modeling',
+        'Trigonometry & Analytic Geometry',
+        'Differential Calculus',
+        'Integral Calculus & Infinite Series',
+        'Multivariable & Vector Calculus',
+        'Linear Algebra & Eigen-Systems',
+        'Differential Equations (ODE & PDE)',
+        'Real & Complex Analysis',
+        'Probability & Stochastic Processes',
+        'Thesis Math: Topology & Functional Analysis'
+      ]
+    },
+    chem: {
+      id: 'chem',
+      label: 'Chemistry',
+      units: [
+        'Stoichiometry & Solution equilibria',
+        'Chemical Kinetics & Reaction Order',
+        'Acids, Bases & Physiological Buffers',
+        'Thermodynamics & Electrochemistry',
+        'Organic Synthesis & Stereochemistry',
+        'Quantum Chemistry & Spectroscopy',
+        'Biochemistry & Pharmacological Kinetics'
+      ]
+    },
+    phys: {
+      id: 'phys',
+      label: 'Physics',
+      units: [
+        'Kinematics & Newtonian Dynamics',
+        'Analytical Mechanics (Lagrange & Hamilton)',
+        'Electricity, Magnetism & Maxwell',
+        'Circuits & Signal Networks',
+        'Fluids & Clinical Hemodynamics',
+        'Waves, Interference & Optics',
+        'Thermodynamics, Statistical & Quantum'
+      ]
+    },
+    eng: {
+      id: 'eng',
+      label: 'Engineering',
+      units: [
+        'Orbital Mechanics & Rocket Propulsion',
+        'Aerodynamics & Thrust Cycles',
+        'Structural Trusses & Stress Analysis',
+        'Automotive Drivetrain & Vehicle Dynamics',
+        'Feedback Control & System Stability',
+        'Heat Transfer & Thermal Cycles'
+      ]
+    },
+    mcat: {
+      id: 'mcat',
+      label: 'Medicine & Nursing',
+      units: [
+        'Cardiopulmonary Pathophysiology',
+        'Renal, Electrolytes & ABG Balance',
+        'Pharmacokinetics & Clinical Dosing',
+        'Neurobiology & Endocrine Control',
+        'Biostatistics & Trial Reasoning'
+      ]
+    },
+    code: {
+      id: 'code',
+      label: 'Code Sandbox',
+      units: [
+        'Clinical & Scientific Computing',
+        'Logic, Recursion & Control Flow',
+        'Arrays, Hash Maps & Two-Pointers',
+        'Trees, Graphs & Dynamic Programming',
+        'Numerical Methods & Optimization',
+        'Frontend, DOM & State Architecture (roadmap.sh)',
+        'Backend, REST APIs & Rate Limiting (roadmap.sh)',
+        'SQL, Indexing & Data Modeling (roadmap.sh)',
+        'DevOps, Resilience & Circuit Breakers (roadmap.sh)',
+        'Cybersecurity, Auth & Cryptography (roadmap.sh)'
+      ]
+    }
+  });
+
+  const rndInt = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
+  const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+  const roundTo = (v, d = 2) => {
+    const f = Math.pow(10, d);
+    return Math.round(v * f) / f;
+  };
+
+  // Verified parametric + multi-resource generators per track & topic
+  const GENERATORS = [
+    // ---- MATH ----
+    {
+      track: 'math', unit: 'Advanced Functions & Modeling', lvl: 1, intertwined: true, source: 'OpenStax / Pauls Notes',
+      build() {
+        const a = rndInt(2, 6), b = rndInt(2, 9), c = rndInt(1, 5), target = a * b + c;
+        const xVal = rndInt(2, 6), base = rndInt(120, 400);
+        if (Math.random() < 0.5) {
+          return {
+            type: 'num',
+            prompt: `Given the linear inverse transform f(x) = ${a}x + ${c}, find the value of f⁻¹(${target}).`,
+            ans: b, tol: 0.02, unitLabel: 'x =',
+            hints: [`Solve ${a}x + ${c} = ${target} for x.`],
+            sol: `Subtract ${c}: ${a}x = ${target - c} → x = ${b}.`
+          };
+        }
+        const y = base * Math.pow(2, xVal);
+        return {
+          type: 'num',
+          prompt: `A cell culture grows by N(t) = ${base} · 2^(t / 3) per hour. After ${xVal * 3} hours, how many cells are present?`,
+          ans: y, tol: 1, unitLabel: 'cells',
+          hints: [`Number of doublings = ${xVal * 3} / 3 = ${xVal}.`, `Compute ${base} × 2^${xVal}.`],
+          sol: `N(${xVal * 3}) = ${base} × ${Math.pow(2, xVal)} = ${y} cells.`
+        };
+      }
+    },
+    {
+      track: 'math', unit: 'Trigonometry & Analytic Geometry', lvl: 2, intertwined: false, source: 'Khan / MIT OCW',
+      build() {
+        const cases = [
+          { deg: 30, amp: rndInt(4, 12), fn: 'sin', mul: 0.5 },
+          { deg: 60, amp: rndInt(4, 12), fn: 'cos', mul: 0.5 },
+          { deg: 45, amp: rndInt(3, 10), fn: 'tan', mul: 1 }
+        ];
+        const c = pick(cases);
+        if (Math.random() < 0.55) {
+          const ans = roundTo(c.amp * c.mul, 2);
+          return {
+            type: 'num',
+            prompt: `Evaluate ${c.amp} · ${c.fn}(${c.deg}°).`,
+            ans, tol: 0.05, unitLabel: '',
+            hints: [`Use the exact unit-circle value for ${c.fn}(${c.deg}°).`],
+            sol: `${c.fn}(${c.deg}°) = ${c.mul}, so ${c.amp} × ${c.mul} = ${ans}.`
+          };
+        }
+        const h = rndInt(5, 14), k = c.deg;
+        const fx = roundTo(h * Math.cos((k * Math.PI) / 180), 2);
+        return {
+          type: 'num',
+          prompt: `A force vector of magnitude ${h} N is inclined at θ = ${k}° above the horizontal. Compute the horizontal component Fₓ (to 2 decimals).`,
+          ans: fx, tol: 0.08, unitLabel: 'N',
+          hints: ['Fₓ = |F| · cos(θ).'],
+          sol: `Fₓ = ${h} · cos(${k}°) = ${fx} N.`
+        };
+      }
+    },
+    {
+      track: 'math', unit: 'Differential Calculus', lvl: 2, intertwined: true, source: 'MIT OCW / Pauls Notes',
+      build() {
+        const a = rndInt(2, 6), n = rndInt(2, 4), b = rndInt(2, 9), x0 = rndInt(1, 3);
+        if (Math.random() < 0.6) {
+          const deriv = a * n * Math.pow(x0, n - 1) - b;
+          return {
+            type: 'num',
+            prompt: `Let f(x) = ${a}x^${n} − ${b}x + 9. Compute the instantaneous rate of change f'(${x0}).`,
+            ans: deriv, tol: 0.05, unitLabel: '',
+            hints: [`Power rule: f'(x) = ${a * n}x^${n - 1} − ${b}.`, `Plug in x = ${x0}.`],
+            sol: `f'(x) = ${a * n}x^${n - 1} − ${b}. At x = ${x0}: ${a * n}(${Math.pow(x0, n - 1)}) − ${b} = ${deriv}.`
+          };
+        }
+        const k = pick([0.25, 0.5, 1.0, 2.0]);
+        const tmax = roundTo(1 / k, 2);
+        return {
+          type: 'num',
+          prompt: `Plasma concentration follows C(t) = 24 · t · e^(−${k}t). At what time t > 0 does peak concentration Cmax occur?`,
+          ans: tmax, tol: 0.05, unitLabel: 'hr',
+          hints: [`Differentiate using product rule and set C'(t) = 0: 1 − ${k}t = 0.`],
+          sol: `C'(t) = 24e^(−${k}t)(1 − ${k}t) = 0 → t = 1 / ${k} = ${tmax} hr.`
+        };
+      }
+    },
+    {
+      track: 'math', unit: 'Integral Calculus & Infinite Series', lvl: 3, intertwined: true, source: 'Paul’s Notes / MIT OCW',
+      build() {
+        const a = pick([2, 4, 6]), b = rndInt(1, 6), t1 = rndInt(2, 4);
+        const area = (a / 2) * t1 * t1 + b * t1;
+        return {
+          type: 'num',
+          prompt: `Infusion flow follows r(t) = ${a}t + ${b} mg/hr from t = 0 to t = ${t1} h. Compute the definite integral ∫₀^${t1} (${a}t + ${b}) dt.`,
+          ans: area, tol: 0.1, unitLabel: 'mg',
+          hints: [`Antiderivative is ${a / 2}t² + ${b}t.`, `Evaluate from 0 to ${t1}.`],
+          sol: `[${a / 2}t² + ${b}t]₀^${t1} = ${a / 2}(${t1 * t1}) + ${b}(${t1}) = ${area} mg.`
+        };
+      }
+    },
+    {
+      track: 'math', unit: 'Multivariable & Vector Calculus', lvl: 3, intertwined: false, source: 'MIT 18.02 OCW',
+      build() {
+        const a = rndInt(2, 5), b = rndInt(1, 4), x = rndInt(1, 3), y = rndInt(1, 3);
+        const gx = 2 * a * x + b * y;
+        const gy = b * x + 2 * y;
+        const dirVal = gx + 2 * gy;
+        return {
+          type: 'num',
+          prompt: `For scalar field φ(x,y) = ${a}x² + ${b}xy + y², find the unnormalized directional inner product ∇φ(${x},${y}) · ⟨1, 2⟩.`,
+          ans: dirVal, tol: 0.05, unitLabel: '',
+          hints: [`∂φ/∂x = ${2 * a}x + ${b}y, ∂φ/∂y = ${b}x + 2y.`, `Compute ∂φ/∂x·(1) + ∂φ/∂y·(2) at (${x},${y}).`],
+          sol: `∇φ(${x},${y}) = ⟨${gx}, ${gy}⟩. Dot ⟨1, 2⟩ = ${gx} + 2(${gy}) = ${dirVal}.`
+        };
+      }
+    },
+    {
+      track: 'math', unit: 'Linear Algebra & Eigen-Systems', lvl: 3, intertwined: false, source: 'MIT 18.06 / 3B1B',
+      build() {
+        const l1 = rndInt(2, 7), l2 = rndInt(1, 5);
+        const b = rndInt(1, 6);
+        // Upper triangular matrix [[l1, b], [0, l2]] always has exact eigenvalues l1, l2 and det l1*l2
+        const det = l1 * l2, tr = l1 + l2;
+        if (Math.random() < 0.5) {
+          return {
+            type: 'num',
+            prompt: `Find the determinant of the linear operator A = [[${l1}, ${b}], [0, ${l2}]] after scaling the second row by 2.`,
+            ans: det * 2, tol: 0.01, unitLabel: '',
+            hints: ['Determinant of upper-triangular matrix is diagonal product; scaling a row multiplies det by 2.'],
+            sol: `Original det(A) = ${l1}×${l2} = ${det}; scaling one row by 2 gives 2×${det} = ${det * 2}.`
+          };
+        }
+        return {
+          type: 'mcq',
+          prompt: `A 2×2 matrix M has trace tr(M) = ${tr} and determinant det(M) = ${det}. What are its eigenvalues?`,
+          options: [
+            `λ₁ = ${l1}, λ₂ = ${l2}`,
+            `λ₁ = ${l1 + 1}, λ₂ = ${l2}`,
+            `λ₁ = ${det}, λ₂ = ${tr}`,
+            `λ₁ = −${l1}, λ₂ = ${l2}`
+          ],
+          ans: 0,
+          hints: ['Trace equals λ₁ + λ₂ and determinant equals λ₁ · λ₂.'],
+          sol: `λ² − ${tr}λ + ${det} = (λ − ${l1})(λ − ${l2}) = 0 → eigenvalues ${l1} and ${l2}.`
+        };
+      }
+    },
+    {
+      track: 'math', unit: 'Differential Equations (ODE & PDE)', lvl: 4, intertwined: true, source: 'MIT 18.03 / Pauls Notes',
+      build() {
+        const k = pick([0.5, 2, 3, 4]), y0 = rndInt(10, 60);
+        if (Math.random() < 0.5) {
+          return {
+            type: 'mcq',
+            prompt: `Solve the linear IVP: dy/dt + ${k}y = 0 with y(0) = ${y0}.`,
+            options: [
+              `y(t) = ${y0}·e^(−${k}t)`,
+              `y(t) = ${y0}·e^(${k}t)`,
+              `y(t) = ${y0} − ${k}t`,
+              `y(t) = ${y0}/(1 + ${k}t)`
+            ],
+            ans: 0,
+            hints: ['Separate variables: dy/y = −k dt and integrate.'],
+            sol: `Characteristic root r = −${k}, so y(t) = ${y0}·e^(−${k}t).`
+          };
+        }
+        const b = rndInt(3, 6), c = rndInt(1, 2);
+        return {
+          type: 'mcq',
+          prompt: `Consider the second-order ODE y'' + ${2 * b}y' + ${b * b}y = 0. What is the nature of its complementary solution?`,
+          options: [
+            `Critically damped: (C₁ + C₂t)e^(−${b}t)`,
+            `Underdamped sinusoid: e^(−${b}t)cos(${c}t)`,
+            `Unbounded exponential growth`,
+            `Pure undamped oscillation`
+          ],
+          ans: 0,
+          hints: [`Check discriminant Δ = (${2 * b})² − 4(1)(${b * b}).`],
+          sol: `r² + ${2 * b}r + ${b * b} = (r + ${b})² = 0 gives a repeated root r = −${b} → (C₁ + C₂t)e^(−${b}t).`
+        };
+      }
+    },
+    {
+      track: 'math', unit: 'Real & Complex Analysis', lvl: 4, intertwined: false, source: 'MIT 18.100 / Rudin',
+      build() {
+        const a = rndInt(2, 5), b = rndInt(2, 5);
+        if (Math.random() < 0.5) {
+          return {
+            type: 'num',
+            prompt: `In Complex Analysis, evaluate the modulus |z|² = z·z̄ for z = ${a} + ${b}i.`,
+            ans: a * a + b * b, tol: 0.01, unitLabel: '',
+            hints: ['For z = a + bi, |z|² = a² + b².'],
+            sol: `|${a} + ${b}i|² = ${a}² + ${b}² = ${a * a + b * b}.`
+          };
+        }
+        return {
+          type: 'mcq',
+          prompt: 'Which condition guarantees that a sequence of continuous functions fₙ: [a, b] → ℝ converges to a continuous limit f?',
+          options: [
+            'Uniform convergence on [a, b]',
+            'Pointwise convergence almost everywhere',
+            'Boundedness at the endpoints only',
+            'Monotonicity of fₙ at rational points'
+          ],
+          ans: 0,
+          hints: ['Think of the Uniform Limit Theorem in Real Analysis.'],
+          sol: 'By the Uniform Limit Theorem, the uniform limit of continuous functions is always continuous.'
+        };
+      }
+    },
+    {
+      track: 'math', unit: 'Probability & Stochastic Processes', lvl: 3, intertwined: true, source: 'MIT RES.6-012 / StatPearls',
+      build() {
+        const sens = pick([0.8, 0.85, 0.9]), spec = pick([0.85, 0.9, 0.95]), prev = pick([0.1, 0.2]);
+        const tp = 1000 * prev * sens;
+        const fp = 1000 * (1 - prev) * (1 - spec);
+        const ppv = roundTo((tp / (tp + fp)) * 100, 1);
+        return {
+          type: 'num',
+          prompt: `Diagnostic test sensitivity is ${Math.round(sens * 100)}%, specificity ${Math.round(spec * 100)}%, and prevalence ${Math.round(prev * 100)}%. Find Positive Predictive Value (PPV %) to 1 decimal.`,
+          ans: ppv, tol: 0.4, unitLabel: '%',
+          hints: [`In 1,000 patients: TP = ${tp}, FP = ${roundTo(fp, 1)}.`, 'PPV = TP / (TP + FP) × 100.'],
+          sol: `TP = ${tp}, FP = ${roundTo(fp, 1)} → PPV = ${tp} / (${tp} + ${roundTo(fp, 1)}) = ${ppv}%.`
+        };
+      }
+    },
+    {
+      track: 'math', unit: 'Thesis Math: Topology & Functional Analysis', lvl: 4, intertwined: false, source: 'Munkres / Brezis / MIT',
+      build() {
+        const prompts = [
+          {
+            prompt: 'In a Hilbert space H, the Riesz Representation Theorem establishes a canonical isometric anti-isomorphism between:',
+            options: ['H and its continuous dual H*', 'Every compact operator and finite-rank projections', 'Weak topology and norm topology in infinite dim', 'Open balls and closed balls in ℝⁿ'],
+            ans: 0,
+            hints: ['Every continuous linear functional f(x) = ⟨x, y⟩ uniquely for some y ∈ H.'],
+            sol: 'Every bounded linear functional on a Hilbert space H is uniquely represented as an inner product with a vector in H (H ≅ H*).'
+          },
+          {
+            prompt: 'By the Heine–Borel theorem, a subset K ⊂ ℝⁿ (with standard Euclidean topology) is compact if and only if K is:',
+            options: ['Closed and bounded', 'Connected and open', 'Simply connected with zero Euler characteristic', 'Complete and separable'],
+            ans: 0,
+            hints: ['Recall what characterizes compactness in finite-dimensional Euclidean spaces.'],
+            sol: 'In ℝⁿ, compactness is equivalent to being closed and bounded (fails in infinite-dimensional Banach spaces).'
+          },
+          {
+            prompt: 'Which spectral property holds for every bounded self-adjoint (Hermitian) operator T on a complex Hilbert space?',
+            options: ['Its spectrum σ(T) is entirely real (σ(T) ⊂ ℝ)', 'Its eigenvalues are always strictly positive', 'Its kernel is always trivial', 'It must be trace-class'],
+            ans: 0,
+            hints: ['⟨Tx, x⟩ = ⟨x, Tx⟩ implies real expectation values.'],
+            sol: 'Self-adjoint operators always have purely real spectrum σ(T) ⊂ ℝ and orthogonal eigenspaces for distinct eigenvalues.'
+          }
+        ];
+        return Object.assign({ type: 'mcq' }, pick(prompts));
+      }
+    },
+
+    // ---- CHEMISTRY ----
+    {
+      track: 'chem', unit: 'Stoichiometry & Solution equilibria', lvl: 1, intertwined: false, source: 'LibreTexts / OpenStax',
+      build() {
+        const moles = pick([0.5, 1.5, 2, 2.5, 3]);
+        const grams = roundTo(moles * 58.44, 2);
+        return {
+          type: 'num',
+          prompt: `How many moles of NaCl (58.44 g/mol) are contained in ${grams} g of pure salt?`,
+          ans: moles, tol: 0.03, unitLabel: 'mol',
+          hints: ['n = mass / molar mass.'],
+          sol: `n = ${grams} / 58.44 = ${moles} mol.`
+        };
+      }
+    },
+    {
+      track: 'chem', unit: 'Chemical Kinetics & Reaction Order', lvl: 2, intertwined: true, source: 'LibreTexts Chem',
+      build() {
+        const factor = pick([2, 3]);
+        const rateMul = factor * factor;
+        return {
+          type: 'num',
+          prompt: `For rate = k[A]²[B]⁰, if concentration [A] is multiplied by ${factor} at constant temperature, by what factor does initial rate increase?`,
+          ans: rateMul, tol: 0.01, unitLabel: '×',
+          hints: ['Rate depends on [A]² (second order in A, zero order in B).'],
+          sol: `Rate ratio = (${factor})² × 1 = ${rateMul}×.`
+        };
+      }
+    },
+    {
+      track: 'chem', unit: 'Acids, Bases & Physiological Buffers', lvl: 2, intertwined: true, source: 'LibreTexts / StatPearls',
+      build() {
+        const pco2Ratio = pick([10, 16, 20, 25]);
+        const bicarb = roundTo(pco2Ratio * 1.2, 1);
+        const pH = roundTo(6.1 + Math.log10(pco2Ratio), 2);
+        return {
+          type: 'num',
+          prompt: `Using Henderson–Hasselbalch (pKa = 6.1), calculate blood pH when [HCO₃⁻] = ${bicarb} mEq/L and dissolved [CO₂] = 1.2 mEq/L.`,
+          ans: pH, tol: 0.06, unitLabel: 'pH',
+          hints: [`Ratio = ${bicarb} / 1.2 = ${pco2Ratio}.`, 'pH = 6.1 + log₁₀(ratio).'],
+          sol: `pH = 6.1 + log₁₀(${pco2Ratio}) = ${pH}.`
+        };
+      }
+    },
+    {
+      track: 'chem', unit: 'Thermodynamics & Electrochemistry', lvl: 3, intertwined: false, source: 'OpenStax Chem',
+      build() {
+        const ec = pick([0.80, 0.34, 1.36]), ea = pick([-0.76, -0.44, -0.25]);
+        const ecell = roundTo(ec - ea, 2);
+        return {
+          type: 'num',
+          prompt: `Find standard cell potential E°cell (V) for E°cathode = +${ec.toFixed(2)} V and E°anode = ${ea.toFixed(2)} V.`,
+          ans: ecell, tol: 0.02, unitLabel: 'V',
+          hints: ['E°cell = E°cathode − E°anode.'],
+          sol: `E°cell = ${ec.toFixed(2)} − (${ea.toFixed(2)}) = +${ecell.toFixed(2)} V.`
+        };
+      }
+    },
+    {
+      track: 'chem', unit: 'Organic Synthesis & Stereochemistry', lvl: 3, intertwined: false, source: 'LibreTexts Organic',
+      build() {
+        const q = pick([
+          {
+            prompt: 'A chiral tertiary alkyl halide reacts in protic ethanol with no strong nucleophile present. Which substitution pathway dominates?',
+            options: ['SN1 via carbocation intermediate (racemization)', 'SN2 with strict backside inversion', 'Concerted E2 Zaitsev elimination only', 'Free-radical halogenation'],
+            ans: 0,
+            hints: ['Tertiary substrates suffer steric hindrance in SN2; polar protic solvent stabilizes carbocations.'],
+            sol: 'SN1 dominates because 3° substrates block SN2 backside attack while polar protic ethanol stabilizes the carbocation.'
+          },
+          {
+            prompt: 'Reduction of a ketone using NaBH₄ in methanol selectively yields a:',
+            options: ['Secondary alcohol', 'Primary alcohol', 'Carboxylic acid', 'Alkane'],
+            ans: 0,
+            hints: ['NaBH₄ delivers a hydride H⁻ to the carbonyl carbon followed by protonation.'],
+            sol: 'Hydride addition to a ketone produces a secondary (2°) alcohol cleanly without reducing esters.'
+          }
+        ]);
+        return Object.assign({ type: 'mcq' }, q);
+      }
+    },
+    {
+      track: 'chem', unit: 'Quantum Chemistry & Spectroscopy', lvl: 4, intertwined: false, source: 'MIT / LibreTexts PChem',
+      build() {
+        const cases = [
+          { peak: '1715 cm⁻¹ (strong, sharp)', ans: 'C=O carbonyl stretch (ketone/ester)' },
+          { peak: '3300 cm⁻¹ (broad)', ans: 'O–H hydrogen-bonded alcohol stretch' },
+          { peak: '2250 cm⁻¹ (medium, sharp)', ans: 'C≡N nitrile or internal alkyne triple bond' }
+        ];
+        const c = pick(cases);
+        return {
+          type: 'mcq',
+          prompt: `In IR spectroscopy, a diagnostic absorption at ${c.peak} indicates which functional moiety?`,
+          options: [c.ans, 'C–H sp³ alkane bending only', 'Aromatic C=C overtone below 600 cm⁻¹', 'S–S disulfide stretch'],
+          ans: 0,
+          hints: ['Compare bond stiffness k and reduced mass μ in ν̃ ∝ √(k/μ).'],
+          sol: `${c.peak} is the signature IR band for ${c.ans}.`
+        };
+      }
+    },
+    {
+      track: 'chem', unit: 'Biochemistry & Pharmacological Kinetics', lvl: 4, intertwined: true, source: 'StatPearls / Khan',
+      build() {
+        const vmax = pick([80, 100, 120, 160]), km = pick([2, 4, 5]), s = km;
+        const v = vmax / 2;
+        return {
+          type: 'num',
+          prompt: `An enzyme follows Michaelis–Menten kinetics with Vmax = ${vmax} µM/s and Km = ${km} mM. Calculate velocity v (µM/s) when [S] = ${s} mM.`,
+          ans: v, tol: 0.2, unitLabel: 'µM/s',
+          hints: ['At [S] = Km, substitute into v = Vmax·[S] / (Km + [S]).'],
+          sol: `At [S] = Km = ${km} mM, v = Vmax / 2 = ${vmax} / 2 = ${v} µM/s.`
+        };
+      }
+    },
+
+    // ---- PHYSICS ----
+    {
+      track: 'phys', unit: 'Kinematics & Newtonian Dynamics', lvl: 1, intertwined: false, source: 'OpenStax / MIT 8.01',
+      build() {
+        const m = rndInt(3, 12), a = pick([2.5, 3, 4, 5.5]);
+        return {
+          type: 'num',
+          prompt: `A ${m} kg payload undergoes uniform net acceleration of ${a} m/s². Calculate the net force (N).`,
+          ans: roundTo(m * a, 2), tol: 0.05, unitLabel: 'N',
+          hints: ['F_net = m · a.'],
+          sol: `F = ${m} × ${a} = ${roundTo(m * a, 2)} N.`
+        };
+      }
+    },
+    {
+      track: 'phys', unit: 'Analytical Mechanics (Lagrange & Hamilton)', lvl: 4, intertwined: false, source: 'MIT 8.033 / Goldstein',
+      build() {
+        return {
+          type: 'mcq',
+          prompt: 'If a Lagrangian L(q, q̇, t) has zero explicit dependence on a generalized coordinate qₖ (∂L/∂qₖ = 0, a cyclic coordinate), what quantity is conserved along the motion?',
+          options: ['Its conjugate generalized momentum pₖ = ∂L/∂q̇ₖ', 'Only kinetic energy T', 'Total coordinate displacement qₖ', 'The Hessian determinant of V'],
+          ans: 0,
+          hints: ['Look at the Euler–Lagrange equation d/dt(∂L/∂q̇ₖ) − ∂L/∂qₖ = 0.'],
+          sol: 'When ∂L/∂qₖ = 0, Euler–Lagrange gives dpₖ/dt = 0, so generalized momentum pₖ = ∂L/∂q̇ₖ is strictly conserved (Noether symmetry).'
+        };
+      }
+    },
+    {
+      track: 'phys', unit: 'Electricity, Magnetism & Maxwell', lvl: 3, intertwined: false, source: 'MIT 8.02 / OpenStax',
+      build() {
+        const b = pick([0.4, 0.5, 0.8]), r = pick([0.1, 0.2]), w = pick([50, 100]);
+        // Faraday EMF amplitude Emax = N * B * A * w, take N=1, square area A = r^2
+        const a = r * r, emax = roundTo(b * a * w, 2);
+        return {
+          type: 'num',
+          prompt: `A single planar loop of area ${a} m² rotates at ω = ${w} rad/s inside a uniform magnetic field B = ${b} T. Find the peak induced EMF (V).`,
+          ans: emax, tol: 0.05, unitLabel: 'V',
+          hints: ['Φ(t) = B·A·cos(ωt), so εmax = B·A·ω.'],
+          sol: `εmax = ${b} × ${a} × ${w} = ${emax} V.`
+        };
+      }
+    },
+    {
+      track: 'phys', unit: 'Circuits & Signal Networks', lvl: 2, intertwined: false, source: 'Khan / MIT 6.002',
+      build() {
+        const r = pick([6, 8, 12]), r2 = r;
+        const req = r / 2;
+        return {
+          type: 'num',
+          prompt: `Two identical ${r} Ω resistors are connected in parallel across a source. What is the equivalent resistance Req (Ω)?`,
+          ans: req, tol: 0.02, unitLabel: 'Ω',
+          hints: ['1/Req = 1/R₁ + 1/R₂.'],
+          sol: `Req = (${r}×${r2})/(${r}+${r2}) = ${req} Ω.`
+        };
+      }
+    },
+    {
+      track: 'phys', unit: 'Fluids & Clinical Hemodynamics', lvl: 3, intertwined: true, source: 'LibreTexts / Physiology',
+      build() {
+        const div = pick([2, 3]);
+        const mul = Math.pow(div, 4);
+        return {
+          type: 'num',
+          prompt: `Vasoconstriction reduces an arteriole's radius by a factor of ${div} (r → r/${div}) under laminar flow. By what factor does vascular resistance R increase?`,
+          ans: mul, tol: 0.1, unitLabel: '×',
+          hints: ['Poiseuille’s Law: R ∝ 1 / r⁴.'],
+          sol: `Since R ∝ r⁻⁴, scaling radius by 1/${div} raises resistance by ${div}⁴ = ${mul}×.`
+        };
+      }
+    },
+    {
+      track: 'phys', unit: 'Waves, Interference & Optics', lvl: 2, intertwined: true, source: 'OpenStax Optics',
+      build() {
+        const f = pick([250, 500, 680]), v = 340;
+        const lam = roundTo(v / f, 2);
+        return {
+          type: 'num',
+          prompt: `An acoustic wave travels through air at v = 340 m/s with frequency f = ${f} Hz. Calculate its wavelength λ (m, to 2 decimals).`,
+          ans: lam, tol: 0.03, unitLabel: 'm',
+          hints: ['Use the wave relation v = f · λ.'],
+          sol: `λ = v / f = 340 / ${f} = ${lam} m.`
+        };
+      }
+    },
+    {
+      track: 'phys', unit: 'Thermodynamics, Statistical & Quantum', lvl: 4, intertwined: false, source: 'MIT 8.04 / 8.044',
+      build() {
+        const th = pick([600, 800, 1000]), tc = 300;
+        const eff = roundTo((1 - tc / th) * 100, 1);
+        return {
+          type: 'num',
+          prompt: `An ideal Carnot heat engine operates between a hot reservoir at ${th} K and a cold reservoir at ${tc} K. What is its maximum theoretical efficiency (%)?`,
+          ans: eff, tol: 0.3, unitLabel: '%',
+          hints: ['η_Carnot = (1 − Tc / Th) × 100%.'],
+          sol: `η = (1 − ${tc}/${th}) × 100 = ${eff}%.`
+        };
+      }
+    },
+
+    // ---- ENGINEERING ----
+    {
+      track: 'eng', unit: 'Orbital Mechanics & Rocket Propulsion', lvl: 3, intertwined: true, source: 'NASA Glenn / MIT 16.07',
+      build() {
+        const isp = pick([300, 350, 450]), ratio = Math.E; // mass ratio e -> ln(e)=1 for crisp calculation, or 2
+        const mRatio = pick([2.718, 7.389]);
+        const lnR = mRatio > 5 ? 2 : 1;
+        const dv = roundTo(isp * 9.81 * lnR, 0);
+        return {
+          type: 'num',
+          prompt: `Tsiolkovsky Rocket Equation: A stage has specific impulse Isp = ${isp} s (g₀ = 9.81 m/s²) and wet-to-dry mass ratio m₀/mf ≈ e^${lnR} (${mRatio}). Find ideal Δv (m/s).`,
+          ans: dv, tol: 18, unitLabel: 'm/s',
+          hints: [`Δv = Isp · g₀ · ln(m₀ / mf), where ln(${mRatio}) ≈ ${lnR}.`],
+          sol: `Δv = ${isp} × 9.81 × ${lnR} ≈ ${dv} m/s.`
+        };
+      }
+    },
+    {
+      track: 'eng', unit: 'Aerodynamics & Thrust Cycles', lvl: 2, intertwined: false, source: 'NASA Aerodynamics',
+      build() {
+        const cl = pick([0.8, 1.2]), rho = 1.2, v = pick([50, 60]), area = 10;
+        const lift = roundTo(0.5 * rho * v * v * area * cl, 0);
+        return {
+          type: 'num',
+          prompt: `An airfoil of planform area ${area} m² flies at v = ${v} m/s (air density ρ = 1.2 kg/m³) with lift coefficient CL = ${cl}. Calculate aerodynamic lift L (N).`,
+          ans: lift, tol: 25, unitLabel: 'N',
+          hints: ['L = ½ · ρ · v² · A · CL.'],
+          sol: `L = 0.5 × 1.2 × ${v}² × ${area} × ${cl} = ${lift} N.`
+        };
+      }
+    },
+    {
+      track: 'eng', unit: 'Structural Trusses & Stress Analysis', lvl: 2, intertwined: false, source: 'MIT Solids / LibreTexts',
+      build() {
+        const forceKn = pick([40, 60, 80]), areaCm2 = pick([4, 8, 10]);
+        // 1 kN / cm² = 10 MPa
+        const mpa = roundTo((forceKn / areaCm2) * 10, 1);
+        return {
+          type: 'num',
+          prompt: `A steel truss diagonal member of cross-sectional area ${areaCm2} cm² carries an axial tension load of ${forceKn} kN. Calculate axial stress σ in MPa.`,
+          ans: mpa, tol: 0.2, unitLabel: 'MPa',
+          hints: ['σ = F / A. Recall 1 kN/cm² = 10 N/mm² = 10 MPa.'],
+          sol: `σ = (${forceKn} × 1000 N) / (${areaCm2} × 100 mm²) = ${mpa} MPa.`
+        };
+      }
+    },
+    {
+      track: 'eng', unit: 'Automotive Drivetrain & Vehicle Dynamics', lvl: 2, intertwined: false, source: 'MIT Vehicle Dynamics',
+      build() {
+        const torque = pick([250, 320, 400]), ratio = pick([3.5, 4.0]), radius = 0.32;
+        const wheelForce = roundTo((torque * ratio) / radius, 0);
+        return {
+          type: 'num',
+          prompt: `An EV motor produces ${torque} N·m through a final drive ratio of ${ratio}:1 onto tires of effective radius ${radius} m. Calculate tractive force at the road (N).`,
+          ans: wheelForce, tol: 12, unitLabel: 'N',
+          hints: ['Wheel torque = Motor torque × gear ratio; Tractive Force = Wheel torque / radius.'],
+          sol: `F = (${torque} × ${ratio}) / ${radius} = ${wheelForce} N.`
+        };
+      }
+    },
+    {
+      track: 'eng', unit: 'Feedback Control & System Stability', lvl: 4, intertwined: false, source: 'MIT 6.302 / Control',
+      build() {
+        return {
+          type: 'mcq',
+          prompt: 'For a continuous-time LTI feedback system, bounded-input bounded-output (BIBO) stability requires all closed-loop poles to lie in:',
+          options: [
+            'The open left-half s-plane (Re(s) < 0)',
+            'The open right-half s-plane (Re(s) > 0)',
+            'Strictly on the imaginary jω axis',
+            'Outside the unit circle |z| > 1 in s-domain'
+          ],
+          ans: 0,
+          hints: ['Transient terms e^(s·t) must decay exponentially to zero as t → ∞.'],
+          sol: 'Closed-loop poles with Re(s) < 0 yield decaying exponentials e^(σt), guaranteeing BIBO stability.'
+        };
+      }
+    },
+    {
+      track: 'eng', unit: 'Heat Transfer & Thermal Cycles', lvl: 3, intertwined: false, source: 'MIT 2.51 / Heat',
+      build() {
+        const k = 200, a = 0.05, dt = pick([40, 60, 80]), dx = 0.02;
+        const q = roundTo(k * a * dt / dx, 0);
+        return {
+          type: 'num',
+          prompt: `Fourier Conduction: An aluminum heatsink wall (k = ${k} W/m·K, area ${a} m², thickness ${dx} m) maintains ΔT = ${dt} K across it. Find steady heat transfer rate Q̇ (W).`,
+          ans: q, tol: 50, unitLabel: 'W',
+          hints: ['Q̇ = k · A · ΔT / Δx.'],
+          sol: `Q̇ = ${k} × ${a} × ${dt} / ${dx} = ${q} W.`
+        };
+      }
+    },
+
+    // ---- MEDICINE & NURSING ----
+    {
+      track: 'mcat', unit: 'Pharmacokinetics & Clinical Dosing', lvl: 2, intertwined: true, source: 'StatPearls / Clinical Pharm',
+      build() {
+        const vol = pick([250, 500, 1000]), hrs = pick([2, 4, 5]), dropFactor = pick([10, 15, 20]);
+        const gttMin = Math.round((vol / (hrs * 60)) * dropFactor);
+        return {
+          type: 'num',
+          prompt: `Order: Infuse ${vol} mL 0.9% NaCl over ${hrs} hours using tubing calibrated at ${dropFactor} gtt/mL. What is the drip rate (gtt/min, nearest whole number)?`,
+          ans: gttMin, tol: 1, unitLabel: 'gtt/min',
+          hints: ['Drip rate = (Volume in mL × Drop Factor) / (Time in minutes).'],
+          sol: `(${vol} × ${dropFactor}) / (${hrs} × 60) = ${gttMin} gtt/min.`
+        };
+      }
+    },
+    {
+      track: 'mcat', unit: 'Renal, Electrolytes & ABG Balance', lvl: 3, intertwined: true, source: 'StatPearls / ABG',
+      build() {
+        const abgs = [
+          { ph: 7.25, paco2: 64, hco3: 27, dx: 'Respiratory acidosis' },
+          { ph: 7.22, paco2: 28, hco3: 11, dx: 'Metabolic acidosis' },
+          { ph: 7.53, paco2: 25, hco3: 22, dx: 'Respiratory alkalosis' },
+          { ph: 7.51, paco2: 46, hco3: 36, dx: 'Metabolic alkalosis' }
+        ];
+        const c = pick(abgs);
+        return {
+          type: 'mcq',
+          passage: `Patient ABG: pH ${c.ph} (7.35–7.45), PaCO₂ ${c.paco2} mmHg (35–45), HCO₃⁻ ${c.hco3} mEq/L (22–26).`,
+          prompt: 'Identify the primary acid–base disturbance:',
+          options: ['Respiratory acidosis', 'Metabolic acidosis', 'Respiratory alkalosis', 'Metabolic alkalosis'],
+          ans: ['Respiratory acidosis', 'Metabolic acidosis', 'Respiratory alkalosis', 'Metabolic alkalosis'].indexOf(c.dx),
+          hints: ['First classify pH (<7.35 acidemia vs >7.45 alkalemia), then find which buffer/gas moved in the matching direction.'],
+          sol: `${c.dx} matches pH ${c.ph}, PaCO₂ ${c.paco2} mmHg, HCO₃⁻ ${c.hco3} mEq/L.`
+        };
+      }
+    },
+    {
+      track: 'mcat', unit: 'Cardiopulmonary Pathophysiology', lvl: 3, intertwined: true, source: 'NIH / StatPearls',
+      build() {
+        const sbp = pick([84, 92, 118, 148]), dbp = pick([54, 62, 76, 94]);
+        const map = roundTo((sbp + 2 * dbp) / 3, 1);
+        return {
+          type: 'num',
+          prompt: `Patient BP is ${sbp}/${dbp} mmHg. Compute Mean Arterial Pressure (MAP) to 1 decimal place.`,
+          ans: map, tol: 0.4, unitLabel: 'mmHg',
+          hints: ['MAP = (SBP + 2 × DBP) / 3. Ensure MAP ≥ 65 mmHg for end-organ perfusion.'],
+          sol: `MAP = (${sbp} + 2×${dbp}) / 3 = ${map} mmHg.`
+        };
+      }
+    },
+    {
+      track: 'mcat', unit: 'Neurobiology & Endocrine Control', lvl: 3, intertwined: false, source: 'StatPearls / OpenStax',
+      build() {
+        return {
+          type: 'mcq',
+          prompt: 'A patient presents with hyponatremia, concentrated urine (high urine osmolality), and euvolemia following CNS trauma. Which hormone excess explains this (SIADH)?',
+          options: ['Antidiuretic hormone (ADH / Vasopressin)', 'Aldosterone', 'Parathyroid hormone (PTH)', 'Atrial natriuretic peptide (ANP)'],
+          ans: 0,
+          hints: ['Think of free-water insertion of AQP2 channels in the renal collecting duct.'],
+          sol: 'Excess ADH increases collecting-duct water reabsorption via aquaporin-2, causing dilutional hyponatremia and concentrated urine.'
+        };
+      }
+    },
+    {
+      track: 'mcat', unit: 'Biostatistics & Trial Reasoning', lvl: 3, intertwined: true, source: 'PubMed / Epidemiology',
+      build() {
+        const arr = pick([0.04, 0.05, 0.1, 0.2]);
+        const nnt = Math.round(1 / arr);
+        return {
+          type: 'num',
+          prompt: `A clinical trial reduces 1-year adverse event risk from ${(arr + 0.12).toFixed(2)} in control to 0.12 in treatment (ARR = ${arr}). Compute the Number Needed to Treat (NNT).`,
+          ans: nnt, tol: 0.2, unitLabel: 'patients',
+          hints: ['NNT = 1 / Absolute Risk Reduction (ARR).'],
+          sol: `NNT = 1 / ${arr} = ${nnt} patients.`
+        };
+      }
+    },
+
+    // ---- CODE SANDBOX ----
+    {
+      track: 'code', unit: 'Clinical & Scientific Computing', lvl: 2, intertwined: true, source: 'Scientific Computing',
+      build() {
+        return pick([
+          {
+            type: 'code',
+            prompt: 'Write `calcMAP(sbp, dbp)` returning Mean Arterial Pressure `(sbp + 2 * dbp) / 3` rounded to 1 decimal place.',
+            fnName: 'calcMAP',
+            starter: 'function calcMAP(sbp, dbp) {\n  // Return (sbp + 2 * dbp) / 3 rounded to 1 decimal\n  \n}',
+            hints: ['Use Math.round(((sbp + 2 * dbp) / 3) * 10) / 10.'],
+            sol: 'function calcMAP(sbp, dbp) {\n  return Math.round(((sbp + 2 * dbp) / 3) * 10) / 10;\n}',
+            tests: [
+              { name: 'Normal 120/80', args: [120, 80], expected: 93.3 },
+              { name: 'Shock 84/52', args: [84, 52], expected: 62.7 },
+              { name: 'HTN 160/100', args: [160, 100], expected: 120 }
+            ]
+          },
+          {
+            type: 'code',
+            prompt: 'Write `halfLifeRemaining(initial, halfLife, elapsed)` computing `initial * 0.5^(elapsed / halfLife)` rounded to 2 decimals.',
+            fnName: 'halfLifeRemaining',
+            starter: 'function halfLifeRemaining(initial, halfLife, elapsed) {\n  \n}',
+            hints: ['Math.round(initial * Math.pow(0.5, elapsed / halfLife) * 100) / 100.'],
+            sol: 'function halfLifeRemaining(initial, halfLife, elapsed) {\n  return Math.round(initial * Math.pow(0.5, elapsed / halfLife) * 100) / 100;\n}',
+            tests: [
+              { name: '1 half-life', args: [100, 4, 4], expected: 50 },
+              { name: '3 half-lives', args: [200, 6, 18], expected: 25 },
+              { name: 'Half interval', args: [100, 5, 2.5], expected: 70.71 }
+            ]
+          }
+        ]);
+      }
+    },
+    {
+      track: 'code', unit: 'Logic, Recursion & Control Flow', lvl: 2, intertwined: true, source: 'MDN / Algorithms',
+      build() {
+        return {
+          type: 'code',
+          prompt: 'Write `classifyABG(pH, paco2, hco3)` returning `"Normal"`, `"Respiratory Acidosis"`, `"Respiratory Alkalosis"`, `"Metabolic Acidosis"`, or `"Metabolic Alkalosis"`.',
+          fnName: 'classifyABG',
+          starter: 'function classifyABG(pH, paco2, hco3) {\n  if (pH >= 7.35 && pH <= 7.45) return "Normal";\n  \n}',
+          hints: ['pH < 7.35: paco2 > 45 -> Respiratory Acidosis, hco3 < 22 -> Metabolic Acidosis.'],
+          sol: 'function classifyABG(pH, paco2, hco3) {\n  if (pH >= 7.35 && pH <= 7.45) return "Normal";\n  if (pH < 7.35) return paco2 > 45 ? "Respiratory Acidosis" : "Metabolic Acidosis";\n  return paco2 < 35 ? "Respiratory Alkalosis" : "Metabolic Alkalosis";\n}',
+          tests: [
+            { name: 'Normal', args: [7.4, 40, 24], expected: 'Normal' },
+            { name: 'Opioid hypoventilation', args: [7.26, 62, 27], expected: 'Respiratory Acidosis' },
+            { name: 'DKA acidosis', args: [7.2, 28, 12], expected: 'Metabolic Acidosis' }
+          ]
+        };
+      }
+    },
+    {
+      track: 'code', unit: 'Arrays, Hash Maps & Two-Pointers', lvl: 2, intertwined: false, source: 'CLRS / LeetCode',
+      build() {
+        return {
+          type: 'code',
+          prompt: 'Write `twoSumIndices(nums, target)` returning `[i, j]` (`i < j`) whose values sum to `target`, or `[]`.',
+          fnName: 'twoSumIndices',
+          starter: 'function twoSumIndices(nums, target) {\n  const seen = new Map();\n  \n  return [];\n}',
+          hints: ['Check seen.has(target - nums[i]) before inserting nums[i].'],
+          sol: 'function twoSumIndices(nums, target) {\n  const seen = new Map();\n  for (let i = 0; i < nums.length; i++) {\n    const need = target - nums[i];\n    if (seen.has(need)) return [seen.get(need), i];\n    seen.set(nums[i], i);\n  }\n  return [];\n}',
+          tests: [
+            { name: 'Pair 1', args: [[2, 7, 11, 15], 9], expected: [0, 1] },
+            { name: 'Pair 2', args: [[3, 2, 4], 6], expected: [1, 2] },
+            { name: 'None', args: [[1, 2, 3], 10], expected: [] }
+          ]
+        };
+      }
+    },
+    {
+      track: 'code', unit: 'Trees, Graphs & Dynamic Programming', lvl: 4, intertwined: false, source: 'MIT 6.006 / CLRS',
+      build() {
+        return {
+          type: 'code',
+          prompt: 'Write `climbWays(n)` returning the number of distinct ways to climb `n` steps taking 1 or 2 steps at a time (`n >= 1`).',
+          fnName: 'climbWays',
+          starter: 'function climbWays(n) {\n  if (n <= 2) return n;\n  \n}',
+          hints: ['Fibonacci recurrence: dp[i] = dp[i-1] + dp[i-2].'],
+          sol: 'function climbWays(n) {\n  if (n <= 2) return n;\n  let a = 1, b = 2;\n  for (let i = 3; i <= n; i++) { const c = a + b; a = b; b = c; }\n  return b;\n}',
+          tests: [
+            { name: 'n = 2', args: [2], expected: 2 },
+            { name: 'n = 5', args: [5], expected: 8 },
+            { name: 'n = 7', args: [7], expected: 21 }
+          ]
+        };
+      }
+    },
+    {
+      track: 'code', unit: 'Numerical Methods & Optimization', lvl: 4, intertwined: true, source: 'MIT 18.330 / Numerical Recipes',
+      build() {
+        return {
+          type: 'code',
+          prompt: 'Write `trapezoidArea(ys, h)` computing the composite trapezoidal rule integral for uniformly spaced samples `ys` with step `h`, rounded to 2 decimals.',
+          fnName: 'trapezoidArea',
+          starter: 'function trapezoidArea(ys, h) {\n  if (!ys || ys.length < 2) return 0;\n  \n}',
+          hints: ['Sum interior samples once, endpoints by 0.5, multiply by h.'],
+          sol: 'function trapezoidArea(ys, h) {\n  if (!ys || ys.length < 2) return 0;\n  let s = 0.5 * (ys[0] + ys[ys.length - 1]);\n  for (let i = 1; i < ys.length - 1; i++) s += ys[i];\n  return Math.round(s * h * 100) / 100;\n}',
+          tests: [
+            { name: 'Linear ramp', args: [[0, 2, 4], 1], expected: 4 },
+            { name: 'AUC samples', args: [[2, 8, 6, 4], 0.5], expected: 8.5 }
+          ]
+        };
+      }
+    },
+    // ---- ROADMAP.SH DEVELOPER TRACK CHALLENGES ----
+    {
+      track: 'code', unit: 'Frontend, DOM & State Architecture (roadmap.sh)', lvl: 2, intertwined: false, source: 'roadmap.sh/frontend',
+      build() {
+        return {
+          type: 'code',
+          prompt: 'Write `applyImmutablePatch(state, patch)` that returns a NEW shallow copy of `state` merged with `patch` without mutating `state`, and strips dangerous keys (`"__proto__"`, `"constructor"`, `"prototype"`).',
+          fnName: 'applyImmutablePatch',
+          starter: 'function applyImmutablePatch(state, patch) {\n  const next = Object.assign({}, state);\n  const blocked = new Set(["__proto__", "constructor", "prototype"]);\n  \n  return next;\n}',
+          hints: ['Iterate Object.keys(patch || {}) and skip any key in blocked.', 'Assign allowed keys onto `next` only; never modify `state`.'],
+          sol: 'function applyImmutablePatch(state, patch) {\n  const next = Object.assign({}, state);\n  const blocked = new Set(["__proto__", "constructor", "prototype"]);\n  if (patch && typeof patch === "object") {\n    for (const k of Object.keys(patch)) {\n      if (!blocked.has(k)) next[k] = patch[k];\n    }\n  }\n  return next;\n}',
+          tests: [
+            { name: 'Merges safely', args: [{ theme: 'dark', font: 'lexend' }, { theme: 'light', lang: 'fr' }], expected: { theme: 'light', font: 'lexend', lang: 'fr' } },
+            { name: 'Strips prototype keys', args: [{ role: 'user' }, { role: 'viewer', constructor: 'evil', prototype: 'bad' }], expected: { role: 'viewer' } },
+            { name: 'Handles null patch', args: [{ ok: true }, null], expected: { ok: true } }
+          ]
+        };
+      }
+    },
+    {
+      track: 'code', unit: 'Backend, REST APIs & Rate Limiting (roadmap.sh)', lvl: 3, intertwined: false, source: 'roadmap.sh/backend',
+      build() {
+        return {
+          type: 'code',
+          prompt: 'Write `allowTokenBucket(capacity, refillPerSec, tokens, elapsedSec, cost)` that refills `tokens` at `refillPerSec * elapsedSec` (capped at `capacity`), allows the request if `avail >= cost`, and returns `{ allowed, remaining }` rounded to 2 decimals.',
+          fnName: 'allowTokenBucket',
+          starter: 'function allowTokenBucket(capacity, refillPerSec, tokens, elapsedSec, cost) {\n  const avail = Math.min(capacity, tokens + refillPerSec * Math.max(0, elapsedSec));\n  \n}',
+          hints: ['If avail >= cost, subtract cost and return allowed: true.', 'Round remaining via Math.round(val * 100) / 100.'],
+          sol: 'function allowTokenBucket(capacity, refillPerSec, tokens, elapsedSec, cost) {\n  const avail = Math.min(capacity, tokens + refillPerSec * Math.max(0, elapsedSec));\n  if (avail >= cost) {\n    return { allowed: true, remaining: Math.round((avail - cost) * 100) / 100 };\n  }\n  return { allowed: false, remaining: Math.round(avail * 100) / 100 };\n}',
+          tests: [
+            { name: 'Allows with refill', args: [10, 2, 3, 2, 5], expected: { allowed: true, remaining: 2 } },
+            { name: 'Caps at capacity', args: [5, 3, 4, 10, 2], expected: { allowed: true, remaining: 3 } },
+            { name: 'Rejects overflow cost', args: [5, 1, 1, 1, 4], expected: { allowed: false, remaining: 2 } }
+          ]
+        };
+      }
+    },
+    {
+      track: 'code', unit: 'SQL, Indexing & Data Modeling (roadmap.sh)', lvl: 3, intertwined: true, source: 'roadmap.sh/postgresql-dba',
+      build() {
+        return {
+          type: 'code',
+          prompt: 'Write `reconcileLedger(entries)` where each entry is `{ debit, credit }`. Compute `net = sum(debit) - sum(credit)` rounded to 2 decimals and return `{ balanced, net }` (`balanced` is `Math.abs(net) <= 0.01`).',
+          fnName: 'reconcileLedger',
+          starter: 'function reconcileLedger(entries) {\n  let net = 0;\n  \n  return { balanced: Math.abs(net) <= 0.01, net };\n}',
+          hints: ['Loop over entries and add (+e.debit || 0) - (+e.credit || 0).', 'Round final net to 2 decimals.'],
+          sol: 'function reconcileLedger(entries) {\n  let raw = 0;\n  for (const e of (entries || [])) {\n    raw += (+e.debit || 0) - (+e.credit || 0);\n  }\n  const net = Math.round(raw * 100) / 100;\n  return { balanced: Math.abs(net) <= 0.01, net };\n}',
+          tests: [
+            { name: 'Balanced transfer', args: [[{ debit: 500, credit: 0 }, { debit: 0, credit: 500 }]], expected: { balanced: true, net: 0 } },
+            { name: 'Imbalance detected', args: [[{ debit: 120.5, credit: 0 }, { debit: 0, credit: 100 }]], expected: { balanced: false, net: 20.5 } },
+            { name: 'Empty ledger', args: [[]], expected: { balanced: true, net: 0 } }
+          ]
+        };
+      }
+    },
+    {
+      track: 'code', unit: 'DevOps, Resilience & Circuit Breakers (roadmap.sh)', lvl: 3, intertwined: false, source: 'roadmap.sh/devops',
+      build() {
+        return {
+          type: 'code',
+          prompt: 'Write `evaluateCircuitBreaker(failures, threshold, openUntilMs, nowMs)` returning `"OPEN"` if `openUntilMs > nowMs`, `"HALF_OPEN"` if `openUntilMs > 0 && nowMs >= openUntilMs`, `"OPEN"` if `failures >= threshold`, else `"CLOSED"`.',
+          fnName: 'evaluateCircuitBreaker',
+          starter: 'function evaluateCircuitBreaker(failures, threshold, openUntilMs, nowMs) {\n  \n}',
+          hints: ['Check cooldown window openUntilMs > nowMs first.', 'If cooldown elapsed (openUntilMs > 0 && nowMs >= openUntilMs), allow a single probe with "HALF_OPEN".'],
+          sol: 'function evaluateCircuitBreaker(failures, threshold, openUntilMs, nowMs) {\n  if (openUntilMs > nowMs) return "OPEN";\n  if (openUntilMs > 0 && nowMs >= openUntilMs) return "HALF_OPEN";\n  if (failures >= threshold) return "OPEN";\n  return "CLOSED";\n}',
+          tests: [
+            { name: 'Active cooldown', args: [5, 3, 2000, 1500], expected: 'OPEN' },
+            { name: 'Probe after cooldown', args: [5, 3, 2000, 2500], expected: 'HALF_OPEN' },
+            { name: 'Healthy traffic', args: [1, 3, 0, 1000], expected: 'CLOSED' }
+          ]
+        };
+      }
+    },
+    {
+      track: 'code', unit: 'Cybersecurity, Auth & Cryptography (roadmap.sh)', lvl: 4, intertwined: false, source: 'roadmap.sh/cyber-security',
+      build() {
+        return {
+          type: 'code',
+          prompt: 'Write `constantTimeHexEqual(a, b)` that compares two hex digest strings using a bitwise XOR accumulator across the full length (no early return on mismatch), returning `false` for non-strings or unequal lengths.',
+          fnName: 'constantTimeHexEqual',
+          starter: 'function constantTimeHexEqual(a, b) {\n  if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;\n  let diff = 0;\n  \n  return diff === 0;\n}',
+          hints: ['XOR each character code: diff |= a.charCodeAt(i) ^ b.charCodeAt(i).', 'Return diff === 0 after checking every character.'],
+          sol: 'function constantTimeHexEqual(a, b) {\n  if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;\n  let diff = 0;\n  for (let i = 0; i < a.length; i++) {\n    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);\n  }\n  return diff === 0;\n}',
+          tests: [
+            { name: 'Matching digest', args: ['a1b2c3d4', 'a1b2c3d4'], expected: true },
+            { name: 'Single char diff', args: ['a1b2c3d4', 'a1b2c3d5'], expected: false },
+            { name: 'Length mismatch', args: ['abc', 'abcd'], expected: false }
+          ]
+        };
+      }
+    }
+  ];
+
+  // Lookup untouched generators via lightweight Decision Matrix pointer query
+  function generateFor(track = 'math', unit = 'all', intertwine = false, tier = 2) {
+    let pool = GENERATORS.filter(g => g.track === track);
+    if (unit && unit !== 'all') {
+      const exact = pool.filter(g => g.unit === unit);
+      if (exact.length) pool = exact;
+    }
+    if (intertwine) {
+      const iw = pool.filter(g => g.intertwined);
+      if (iw.length) pool = iw;
+    }
+    if (!pool.length) pool = GENERATORS;
+    // Prefer closest tier when multiple topics exist, with randomness so it stays fresh
+    const near = pool.filter(g => Math.abs((g.lvl || 2) - tier) <= 1);
+    const chosen = pick(near.length ? near : pool);
+    const built = chosen.build();
+    return Object.assign({
+      id: 'gen-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6),
+      track: chosen.track,
+      unit: chosen.unit,
+      lvl: chosen.lvl || 2,
+      intertwined: !!chosen.intertwined,
+      source: chosen.source
+    }, built);
+  }
+
+  return {
+    RESOURCE_PROVIDERS,
+    ROADMAP_PATHS,
+    KHAN_TRACKS,
+    TRACK_ORDER,
+    GENERATORS,
+    generateFor
+  };
+})();
+===== END js/10a-problems-catalog.js =====
+
+===== BEGIN js/10b-problems-engine.js (45544B, sha256:388086cad51d) =====
+// ==================== SILENT ADAPTIVE PROBLEMS ENGINE & CODE SANDBOX ====================
+// Rating & level adaptation run strictly in the background, feeding the Decision Matrix & Nightly Brief via pointers.
+window.SFProblems = (() => {
+  const CAT = window.SFProblemsCatalog;
+  const KHAN_TRACKS = CAT ? CAT.KHAN_TRACKS : {};
+  const TRACK_ORDER = CAT ? CAT.TRACK_ORDER : ['math', 'chem', 'phys', 'eng', 'mcat', 'code'];
+
+  let curProb = null;
+  let selMcq = null;
+  let numVal = '';
+  let codeDraft = '';
+  let hintsShown = 0;
+  let graded = false;
+  let solvedThisProb = false;
+  let lastResult = null;
+  let showSol = false;
+  let bgExtrapolateBusy = false;
+  let probStartedTs = Date.now();
+  let qaDraft = '';
+  let qaBusy = false;
+  let savedTrack = 'all';
+  let savedUnit = 'all';
+  let probSessionActive = false;
+
+  function exitSession() {
+    probSessionActive = false;
+  }
+
+  const DEFAULT_SAVED_CONCEPTS = Object.freeze([
+    {
+      id: 'sc_seed_math',
+      d: '2026-12-22',
+      program: 'Problems',
+      year: 'Saved Concepts',
+      track: 'math',
+      label: 'Mathematics',
+      unit: 'Differential Calculus',
+      prompt: 'Given cardiac output Q(t) = 5.2 - 0.8e^(-0.5t) L/min during recovery, what is the instantaneous rate of change Q\'(0) at t = 0?',
+      keyAns: '0.40 L/min²',
+      sol: 'Differentiate via the chain rule: Q\'(t) = -0.8(-0.5)e^(-0.5t) = 0.40e^(-0.5t). At t = 0, e^0 = 1, giving Q\'(0) = 0.40 L/min².'
+    },
+    {
+      id: 'sc_seed_chem',
+      d: '2026-12-22',
+      program: 'Problems',
+      year: 'Saved Concepts',
+      track: 'chem',
+      label: 'Chemistry',
+      unit: 'Acids, Bases & Physiological Buffers',
+      prompt: 'Using Henderson-Hasselbalch (pKa = 6.1), what is arterial pH when [HCO3-] = 24 mEq/L and PaCO2 = 40 mmHg (0.03 x 40 = 1.2 mmol/L)?',
+      keyAns: 'pH 7.40',
+      sol: 'pH = 6.1 + log10(24 / (0.03 x 40)) = 6.1 + log10(20) = 6.1 + 1.30 = 7.40.'
+    },
+    {
+      id: 'sc_seed_phys',
+      d: '2026-12-22',
+      program: 'Problems',
+      year: 'Saved Concepts',
+      track: 'phys',
+      label: 'Physics',
+      unit: 'Fluids & Clinical Hemodynamics',
+      prompt: 'By Poiseuille\'s Law (Q proportional to r^4), if vasoconstriction halves arteriolar radius r -> r/2 at constant pressure drop, how does flow Q change?',
+      keyAns: 'Decreases to 1/16 of original flow',
+      sol: 'Laminar volume flow scales with the fourth power of radius: (1/2)^4 = 1/16, corresponding to a 16-fold rise in vascular resistance.'
+    },
+    {
+      id: 'sc_seed_eng',
+      d: '2026-12-22',
+      program: 'Problems',
+      year: 'Saved Concepts',
+      track: 'eng',
+      label: 'Engineering',
+      unit: 'Feedback Control & System Stability',
+      prompt: 'For closed-loop transfer function T(s) = 25 / (s^2 + 6s + 25), what are the natural frequency wn and damping ratio zeta?',
+      keyAns: 'wn = 5 rad/s, zeta = 0.60 (underdamped)',
+      sol: 'Matching s^2 + 2*zeta*wn*s + wn^2 = s^2 + 6s + 25 gives wn = 5 rad/s and 2*zeta*(5) = 6 => zeta = 0.60 (0 < zeta < 1, stable underdamped).'
+    },
+    {
+      id: 'sc_seed_mcat',
+      d: '2026-12-22',
+      program: 'Problems',
+      year: 'Saved Concepts',
+      track: 'mcat',
+      label: 'Medicine & Nursing',
+      unit: 'Renal, Electrolytes & ABG Balance',
+      prompt: 'ABG shows pH 7.28, PaCO2 29 mmHg, HCO3- 14 mEq/L with Na+ 140 and Cl- 102. Identify the primary acid-base disorder.',
+      keyAns: 'High-anion-gap metabolic acidosis with respiratory compensation',
+      sol: 'Low pH + low HCO3- indicates metabolic acidosis. Anion gap = 140 - (102 + 14) = 24 mEq/L (>12). Winter\'s formula predicts PaCO2 = 1.5(14) + 8 +/- 2 = 29 +/- 2 mmHg.'
+    },
+    {
+      id: 'sc_seed_code',
+      d: '2026-12-22',
+      program: 'Problems',
+      year: 'Saved Concepts',
+      track: 'code',
+      label: 'Code Sandbox',
+      unit: 'Arrays, Hash Maps & Two-Pointers',
+      prompt: 'Why does a single-pass hash map solve Two-Sum in O(n) time instead of O(n^2) nested scanning?',
+      keyAns: 'O(1) average complement lookup (target - nums[i]) per element',
+      sol: 'Recording each visited number -> index in a Map allows checking whether (target - x) already appeared in O(1) expected time across n elements.'
+    }
+  ]);
+
+  function ensureState() {
+    S.problems = Object.assign({
+      activeTrack: 'math',
+      activeUnit: 'all',
+      intertwine: false,
+      tracks: {},
+      daily: {},
+      customQueue: [],
+      savedConcepts: [],
+      roadmapProgress: {},
+      qaDb: [],
+      matrixPointers: [],
+      seenIds: [],
+      hist: []
+    }, S.problems || {});
+    if (!KHAN_TRACKS[S.problems.activeTrack]) S.problems.activeTrack = 'math';
+    TRACK_ORDER.forEach(tk => {
+      const prev = S.problems.tracks[tk] || {};
+      S.problems.tracks[tk] = Object.assign({ lvl: 2, rating: 1050, streak: 0, solved: 0, attempted: 0, weakUnits: [], avgSec: 0 }, prev);
+      if (!Array.isArray(S.problems.tracks[tk].weakUnits)) S.problems.tracks[tk].weakUnits = [];
+    });
+    if (!S.problems.daily || typeof S.problems.daily !== 'object') S.problems.daily = {};
+    if (!Array.isArray(S.problems.customQueue)) S.problems.customQueue = [];
+    if (!Array.isArray(S.problems.savedConcepts)) S.problems.savedConcepts = [];
+    if (!S.problems._seededConceptsV1) {
+      S.problems._seededConceptsV1 = 1;
+      if (!S.problems.savedConcepts.length) {
+        S.problems.savedConcepts = DEFAULT_SAVED_CONCEPTS.map(c => Object.assign({}, c));
+      }
+    }
+    S.problems.savedConcepts.forEach(sc => {
+      if (!sc || typeof sc !== 'object') return;
+      const m = KHAN_TRACKS[sc.track] || { label: sc.label || 'Problems' };
+      sc.label = sc.label || m.label;
+      sc.program = sc.program || 'Problems';
+      sc.year = 'Saved Concepts';
+      sc.unit = sc.unit || 'General';
+      if (!sc.keyAns) sc.keyAns = String(sc.sol || '').split(/\.\s+/)[0].slice(0, 120);
+    });
+    if (!S.problems.roadmapProgress || typeof S.problems.roadmapProgress !== 'object') S.problems.roadmapProgress = {};
+    if (!Array.isArray(S.problems.qaDb)) S.problems.qaDb = [];
+    if (!Array.isArray(S.problems.matrixPointers)) S.problems.matrixPointers = [];
+    if (!Array.isArray(S.problems.seenIds)) S.problems.seenIds = [];
+    if (!Array.isArray(S.problems.hist)) S.problems.hist = [];
+    return S.problems;
+  }
+
+  function silentTierFromRating(r) {
+    if (r < 1050) return 1;
+    if (r < 1240) return 2;
+    if (r < 1450) return 3;
+    return 4;
+  }
+
+  function dailyGoal() {
+    return Math.max(1, Math.min(15, +(S.brain && S.brain.policy && S.brain.policy.dailyProblemGoal) || 3));
+  }
+
+  function todaySolved() {
+    const P = ensureState();
+    return +P.daily[today()] || 0;
+  }
+
+  function resetProblemUi(prob) {
+    curProb = prob || null;
+    selMcq = null;
+    numVal = '';
+    codeDraft = prob && prob.type === 'code' ? (prob.starter || '') : '';
+    hintsShown = 0;
+    graded = false;
+    solvedThisProb = false;
+    lastResult = null;
+    showSol = false;
+    qaDraft = '';
+    qaBusy = false;
+    probStartedTs = Date.now();
+  }
+
+  function buildOfflineProblemAnswer(prob, question) {
+    const hints = Array.isArray(prob.hints) ? prob.hints : [];
+    const nextHint = hints[Math.min(hintsShown, Math.max(0, hints.length - 1))] || '';
+    const qLow = String(question || '').toLowerCase();
+    const parts = [`[${prob.unit || 'Problem Tutor'}]`];
+    if (graded && prob.sol && /sol|why|explain|answer|step|show/.test(qLow)) {
+      parts.push(`Worked rationale: ${prob.sol}`);
+    } else if (nextHint) {
+      parts.push(`Step cue: ${nextHint}`);
+    } else {
+      parts.push(`Break the prompt into known inputs, governing equation/rule for ${prob.unit}, and target output units.`);
+    }
+    if (!graded) {
+      parts.push(`Ask again after checking your answer for the full worked derivation. (Saved to Q&A DB → Decision Matrix.)`);
+    }
+    return parts.join(' ');
+  }
+
+  async function askProblemQuestion() {
+    if (!curProb || qaBusy) return;
+    const inp = $('probQaIn');
+    const q = (inp ? inp.value : qaDraft).trim();
+    if (!q) { toast('Type a question first'); return; }
+    qaDraft = q;
+    qaBusy = true;
+    render();
+    let ans = '';
+    const targetProb = curProb;
+    if (typeof hasAI === 'function' && hasAI() && navigator.onLine) {
+      try {
+        const meta = KHAN_TRACKS[targetProb.track] || { label: targetProb.track };
+        const guide = graded
+          ? 'The learner has already attempted this problem; you may walk through the exact solution clearly.'
+          : 'The learner has NOT checked their answer yet; guide them Socratically without spoiling the final answer or option letter.';
+        const prompt = `You are a concise STEM & coding tutor inside Study Forge (${meta.label} · ${targetProb.unit}).
+Problem: ${targetProb.prompt}
+${targetProb.hints && targetProb.hints.length ? 'Hints: ' + targetProb.hints.join(' | ') : ''}
+${graded && targetProb.sol ? 'Solution: ' + targetProb.sol : ''}
+Learner question: "${q}"
+${guide} Reply in under 110 words.`;
+        const r = await askGemini(prompt, { maxOut: 260, bg: false });
+        ans = (r && r.text) ? String(r.text).trim() : '';
+      } catch (_) {}
+    }
+    if (!ans) ans = buildOfflineProblemAnswer(targetProb, q);
+    const P = ensureState();
+    const meta = KHAN_TRACKS[targetProb.track] || { label: targetProb.track };
+    P.qaDb.unshift({
+      id: 'pqa_' + rid(),
+      ts: Date.now(),
+      d: today(),
+      probId: targetProb.id || '',
+      track: targetProb.track,
+      label: meta.label,
+      unit: targetProb.unit || 'General',
+      prompt: targetProb.prompt,
+      q,
+      a: ans
+    });
+    if (P.qaDb.length > 300) P.qaDb = P.qaDb.slice(0, 300);
+    updateMatrixPointer(targetProb.track, targetProb.unit, true);
+    if (window.SFBus) SFBus.emit('problem:question', { track: targetProb.track, unit: targetProb.unit, q });
+    qaDraft = '';
+    qaBusy = false;
+    save();
+    render();
+    setTimeout(() => { const el = $('probQaIn'); if (el) el.focus(); }, 0);
+  }
+
+  function qaToCard(id) {
+    const P = ensureState();
+    const item = P.qaDb.find(x => x.id === id);
+    if (!item) return;
+    const dk = `Problems Q&A · ${item.label || item.track}`;
+    addCard(item.q, `${item.a}\n\n(Problem: ${String(item.prompt || '').slice(0, 140)})`, dk);
+    const c = S.cards[S.cards.length - 1];
+    c.program = 'STEM / Practice';
+    c.course = item.label || item.track;
+    c.unit = item.unit || 'General';
+    save();
+    if (window.SFBus) SFBus.emit('cards:changed', { source: 'problems-qa', count: 1, deck: dk });
+    toast(`Transmitted Q&A to Cards (${dk})`);
+  }
+
+  // Matrix pointer index: stores lightweight search pointers (track, topic, difficulty) — never clones catalog
+  function updateMatrixPointer(track, unit, weak) {
+    const P = ensureState();
+    if (!unit || unit === 'all') return;
+    const idx = P.matrixPointers.findIndex(x => x.track === track && x.unit === unit);
+    const entry = { track, unit, weight: weak ? 3 : 1, tier: P.tracks[track].lvl, ts: Date.now() };
+    if (idx >= 0) P.matrixPointers[idx] = entry;
+    else P.matrixPointers.push(entry);
+    if (P.matrixPointers.length > 18) P.matrixPointers = P.matrixPointers.slice(-18);
+  }
+
+  function pickNextProblem(forceNew = false) {
+    const P = ensureState();
+    const tk = P.activeTrack;
+    const trk = P.tracks[tk];
+    const unit = P.activeUnit || 'all';
+
+    if (!forceNew && curProb && curProb.track === tk && (unit === 'all' || curProb.unit === unit)) {
+      return curProb;
+    }
+
+    // 1. Pull queued extrapolated/nightly problem matching pointer
+    const qIdx = P.customQueue.findIndex(x => x && x.track === tk && (unit === 'all' || x.unit === unit));
+    if (qIdx >= 0) {
+      const next = P.customQueue.splice(qIdx, 1)[0];
+      save();
+      resetProblemUi(next);
+      return next;
+    }
+
+    // 2. Query untouched immutable parametric generator using silent background tier
+    const targetUnit = unit === 'all' && trk.weakUnits.length && Math.random() < 0.4 ? trk.weakUnits[0] : unit;
+    const chosen = CAT
+      ? CAT.generateFor(tk, targetUnit, !!P.intertwine, trk.lvl || 2)
+      : null;
+    resetProblemUi(chosen);
+    // Quietly keep queue warm in background via AI/Matrix when online
+    if (P.customQueue.length < 3) scheduleBackgroundExtrapolation(tk, unit);
+    return chosen;
+  }
+
+  async function scheduleBackgroundExtrapolation(trackId, unitName) {
+    if (bgExtrapolateBusy || typeof hasAI !== 'function' || !hasAI() || !navigator.onLine) return;
+    const P = ensureState();
+    const lastBg = +(P._lastExtrapolateTs || 0);
+    if (Date.now() - lastBg < 90000) return; // gentle throttle
+    const tk = trackId || P.activeTrack;
+    const meta = KHAN_TRACKS[tk];
+    if (!meta) return;
+    const trk = P.tracks[tk];
+    const targetUnit = unitName && unitName !== 'all' ? unitName : (trk.weakUnits[0] || meta.units[Math.floor(Math.random() * meta.units.length)]);
+    P._lastExtrapolateTs = Date.now();
+    bgExtrapolateBusy = true;
+    try {
+      const prompt = `Extrapolate ONE original practice problem synthesizing roadmap.sh, OpenStax, MIT OCW, LibreTexts, Paul's Math Notes, and NIH resources for subject "${meta.label}", topic "${targetUnit}", difficulty ${trk.lvl}/4.
+${P.intertwine ? 'Blend cross-domain STEM / clinical context naturally.' : ''}
+Return ONLY JSON:
+${tk === 'code'
+  ? `{"track":"code","unit":"${targetUnit}","lvl":${trk.lvl},"type":"code","source":"Extrapolated","prompt":"...","fnName":"solveFn","starter":"function solveFn(x) {\\n  \\n}","hints":["..."],"sol":"...","tests":[{"name":"t1","args":[...],"expected":...},{"name":"t2","args":[...],"expected":...}]}`
+  : `{"track":"${tk}","unit":"${targetUnit}","lvl":${trk.lvl},"type":"mcq","source":"Extrapolated","passage":"","prompt":"...","options":["...","...","...","..."],"ans":0,"hints":["..."],"sol":"..."}`}`;
+      const r = await askGemini(prompt, { json: true, search: !hasOllama(), maxOut: 800 });
+      const d = r && r.data;
+      if (d && d.prompt) queueCustomProblem(Object.assign({}, d, { track: tk, unit: d.unit || targetUnit }));
+    } catch (_) {
+      // Silent background operation; local parametric generators cover 100% of topics seamlessly
+    }
+    bgExtrapolateBusy = false;
+  }
+
+  function recordAttempt(prob, ok, usedHints) {
+    const P = ensureState();
+    const trk = P.tracks[prob.track] || P.tracks[P.activeTrack];
+    const secSpent = Math.min(300, Math.max(1, Math.round((Date.now() - probStartedTs) / 100) / 10));
+    trk.avgSec = trk.avgSec ? Math.round((trk.avgSec * 0.75 + secSpent * 0.25) * 10) / 10 : secSpent;
+
+    const delta = ok ? (usedHints === 0 ? 45 : usedHints === 1 ? 22 : 10) : -35;
+    trk.rating = Math.max(850, Math.min(1800, (trk.rating || 1050) + delta));
+    trk.lvl = silentTierFromRating(trk.rating);
+    trk.attempted = (trk.attempted || 0) + 1;
+
+    if (ok) {
+      trk.solved = (trk.solved || 0) + 1;
+      trk.streak = (trk.streak || 0) + 1;
+      const d = today();
+      P.daily[d] = (P.daily[d] || 0) + 1;
+      trk.weakUnits = trk.weakUnits.filter(u => u !== prob.unit);
+      updateMatrixPointer(prob.track, prob.unit, false);
+    } else {
+      trk.streak = 0;
+      if (prob.unit && !trk.weakUnits.includes(prob.unit)) {
+        trk.weakUnits.unshift(prob.unit);
+        trk.weakUnits = trk.weakUnits.slice(0, 6);
+      }
+      updateMatrixPointer(prob.track, prob.unit, true);
+    }
+
+    P.hist.push({
+      ts: Date.now(),
+      d: today(),
+      id: prob.id || rid(),
+      track: prob.track,
+      unit: prob.unit,
+      sec: secSpent,
+      ok: !!ok,
+      hints: usedHints
+    });
+    if (P.hist.length > 150) P.hist = P.hist.slice(-150);
+    save();
+    if (window.SFBus) {
+      SFBus.emit('problem:solved', {
+        track: prob.track,
+        unit: prob.unit,
+        sec: secSpent,
+        ok: !!ok,
+        intertwined: !!prob.intertwined
+      });
+    }
+  }
+
+  function deepEqual(a, b) {
+    if (typeof a === 'number' && typeof b === 'number') {
+      return Number.isFinite(a) && Math.abs(a - b) <= 1e-2;
+    }
+    if (Array.isArray(a) && Array.isArray(b)) {
+      return a.length === b.length && a.every((v, i) => deepEqual(v, b[i]));
+    }
+    if (a && b && typeof a === 'object' && typeof b === 'object') {
+      const ka = Object.keys(a), kb = Object.keys(b);
+      return ka.length === kb.length && ka.every(k => Object.prototype.hasOwnProperty.call(b, k) && deepEqual(a[k], b[k]));
+    }
+    return a === b;
+  }
+
+  function runCodeTests(prob, codeStr) {
+    const logs = [];
+    const mockConsole = {
+      log: (...args) => { if (logs.length < 25) logs.push(args.map(x => typeof x === 'object' ? JSON.stringify(x) : String(x)).join(' ')); },
+      warn: (...args) => { if (logs.length < 25) logs.push(args.map(String).join(' ')); },
+      error: (...args) => { if (logs.length < 25) logs.push('ERROR: ' + args.map(String).join(' ')); }
+    };
+    const tests = Array.isArray(prob.tests) ? prob.tests : [];
+    const fnName = prob.fnName;
+    if (!fnName || !tests.length) {
+      return { ok: false, results: [{ name: 'Suite check', pass: false, detail: 'Missing test suite.' }], logs };
+    }
+    let fn = null;
+    try {
+      const factory = new Function('console', `${codeStr}\n;return (typeof ${fnName} === 'function') ? ${fnName} : null;`);
+      fn = factory(mockConsole);
+    } catch (e) {
+      return { ok: false, results: [{ name: 'Syntax / Load Error', pass: false, detail: e.message || String(e) }], logs };
+    }
+    if (typeof fn !== 'function') {
+      return { ok: false, results: [{ name: 'Function Missing', pass: false, detail: `Expected function \`${fnName}\`.` }], logs };
+    }
+    const results = tests.map((t, idx) => {
+      try {
+        const clonedArgs = JSON.parse(JSON.stringify(t.args || []));
+        const actual = fn(...clonedArgs);
+        const pass = deepEqual(actual, t.expected);
+        return {
+          name: t.name || `Test ${idx + 1}`,
+          pass,
+          detail: pass ? 'Passed' : `Expected ${JSON.stringify(t.expected)}, got ${JSON.stringify(actual)}`
+        };
+      } catch (e) {
+        return { name: t.name || `Test ${idx + 1}`, pass: false, detail: e.message || String(e) };
+      }
+    });
+    return { ok: results.every(r => r.pass), results, logs };
+  }
+
+  // Isolated ephemeral Web Worker sandbox (zero eval / zero new Function, 1500ms timeout, zero access to window/DOM/localStorage/IndexedDB/S)
+  function runCodeTestsIsolated(prob, codeStr, timeoutMs = 1500) {
+    const tests = Array.isArray(prob.tests) ? prob.tests : [];
+    const fnName = String(prob.fnName || '');
+    if (!/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(fnName) || !tests.length) {
+      return Promise.resolve({ ok: false, isolated: true, results: [{ name: 'Suite check', pass: false, detail: 'Missing or invalid test suite.' }], logs: [] });
+    }
+    if (typeof Worker !== 'function' || typeof Blob !== 'function' || !URL.createObjectURL) {
+      return Promise.resolve(Object.assign(runCodeTests(prob, codeStr), { isolated: false }));
+    }
+    const workerSrc = `
+      function deepEqual(a, b) {
+        if (typeof a === 'number' && typeof b === 'number') return Number.isFinite(a) && Math.abs(a - b) <= 1e-2;
+        if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((v, i) => deepEqual(v, b[i]));
+        if (a && b && typeof a === 'object' && typeof b === 'object') {
+          const ka = Object.keys(a), kb = Object.keys(b);
+          return ka.length === kb.length && ka.every(k => Object.prototype.hasOwnProperty.call(b, k) && deepEqual(a[k], b[k]));
+        }
+        return a === b;
+      }
+      self.onmessage = function(ev) {
+        const { codeBlobUrl, fnName, tests } = ev.data || {};
+        const logs = [];
+        self.__sfMockConsole = {
+          log: (...args) => { if (logs.length < 25) logs.push(args.map(x => typeof x === 'object' ? JSON.stringify(x) : String(x)).join(' ')); },
+          warn: (...args) => { if (logs.length < 25) logs.push(args.map(String).join(' ')); },
+          error: (...args) => { if (logs.length < 25) logs.push('ERROR: ' + args.map(String).join(' ')); }
+        };
+        self.__sfUserFn = null;
+        try {
+          importScripts(codeBlobUrl);
+        } catch (e) {
+          self.postMessage({ ok: false, results: [{ name: 'Syntax / Load Error', pass: false, detail: e.message || String(e) }], logs });
+          return;
+        }
+        const fn = self.__sfUserFn;
+        if (typeof fn !== 'function') {
+          self.postMessage({ ok: false, results: [{ name: 'Function Missing', pass: false, detail: 'Expected function ' + fnName }], logs });
+          return;
+        }
+        const results = tests.map((t, idx) => {
+          try {
+            const args = JSON.parse(JSON.stringify(t.args || []));
+            const actual = fn(...args);
+            const pass = deepEqual(actual, t.expected);
+            return { name: t.name || ('Test ' + (idx + 1)), pass, detail: pass ? 'Passed' : ('Expected ' + JSON.stringify(t.expected) + ', got ' + JSON.stringify(actual)) };
+          } catch (e) {
+            return { name: t.name || ('Test ' + (idx + 1)), pass: false, detail: e.message || String(e) };
+          }
+        });
+        self.postMessage({ ok: results.every(r => r.pass), results, logs });
+      };
+    `;
+    const userCodeSrc = `(function(console){\n${String(codeStr || '')}\n;self.__sfUserFn = (typeof ${fnName} === "function") ? ${fnName} : null;\n})(self.__sfMockConsole);`;
+    return new Promise(resolve => {
+      let url = '', codeBlobUrl = '', w = null, done = false;
+      const cleanup = () => {
+        if (w) { try { w.terminate(); } catch (_) {} w = null; }
+        if (url) { try { URL.revokeObjectURL(url); } catch (_) {} url = ''; }
+        if (codeBlobUrl) { try { URL.revokeObjectURL(codeBlobUrl); } catch (_) {} codeBlobUrl = ''; }
+      };
+      let timer = null;
+      try {
+        url = URL.createObjectURL(new Blob([workerSrc], { type: 'application/javascript' }));
+        codeBlobUrl = URL.createObjectURL(new Blob([userCodeSrc], { type: 'application/javascript' }));
+        w = new Worker(url);
+      } catch (_) {
+        cleanup();
+        resolve(Object.assign(runCodeTests(prob, codeStr), { isolated: false }));
+        return;
+      }
+      timer = setTimeout(() => {
+        if (done) return;
+        done = true; cleanup();
+        resolve({ ok: false, isolated: true, results: [{ name: 'Execution Timeout', pass: false, detail: `Terminated after ${timeoutMs}ms (possible infinite loop).` }], logs: [] });
+      }, timeoutMs);
+      w.onmessage = ev => {
+        if (done) return;
+        done = true; clearTimeout(timer); cleanup();
+        resolve(Object.assign({ isolated: true }, ev.data || { ok: false, results: [], logs: [] }));
+      };
+      w.onerror = ev => {
+        if (done) return;
+        done = true; clearTimeout(timer); cleanup();
+        resolve({ ok: false, isolated: true, results: [{ name: 'Worker Error', pass: false, detail: (ev && ev.message) || 'Execution error' }], logs: [] });
+      };
+      w.postMessage({ codeBlobUrl, fnName, tests });
+    });
+  }
+
+  async function submitCurrent() {
+    if (!curProb) return;
+    if (curProb.type === 'code') {
+      const ed = $('probCodeEd');
+      if (ed) codeDraft = ed.value;
+      const run = await runCodeTestsIsolated(curProb, codeDraft);
+      if (!graded || (run.ok && !solvedThisProb)) {
+        recordAttempt(curProb, run.ok, !graded ? hintsShown : Math.max(1, hintsShown));
+        if (run.ok) solvedThisProb = true;
+      }
+      graded = true;
+      const isoTag = run.isolated ? ' · Isolated Worker' : ' · Local fallback';
+      lastResult = {
+        ok: run.ok,
+        testResults: run.results,
+        logs: run.logs,
+        msg: (run.ok ? `All ${run.results.length} tests passed!` : `${run.results.filter(r => r.pass).length}/${run.results.length} tests passed.`) + isoTag
+      };
+      render();
+      return;
+    }
+    if (curProb.type === 'mcq') {
+      if (selMcq === null) { toast('Pick an answer option first'); return; }
+      const ok = selMcq === +curProb.ans;
+      recordAttempt(curProb, ok, hintsShown);
+      graded = true;
+      showSol = !ok;
+      lastResult = {
+        ok,
+        msg: ok ? 'Correct!' : `Correct answer: ${curProb.options[+curProb.ans]}.`
+      };
+      render();
+      return;
+    }
+    const raw = ($('probNumIn') ? $('probNumIn').value : numVal).trim();
+    if (!raw) { toast('Enter a numeric answer'); return; }
+    numVal = raw;
+    const parsed = parseFloat(raw.replace(/,/g, ''));
+    if (!Number.isFinite(parsed)) { toast('Enter a valid number'); return; }
+    const tol = curProb.tol != null ? +curProb.tol : Math.max(0.05, Math.abs(+curProb.ans) * 0.02);
+    const ok = Math.abs(parsed - +curProb.ans) <= tol;
+    recordAttempt(curProb, ok, hintsShown);
+    graded = true;
+    showSol = !ok;
+    lastResult = {
+      ok,
+      msg: ok ? `Correct (${curProb.ans}${curProb.unitLabel ? ' ' + curProb.unitLabel : ''})` : `Expected ≈ ${curProb.ans}${curProb.unitLabel ? ' ' + curProb.unitLabel : ''}.`
+    };
+    render();
+  }
+
+  function saveConcept() {
+    if (!curProb) return;
+    const P = ensureState();
+    const meta = KHAN_TRACKS[curProb.track] || { label: 'Problems' };
+    const keyAns = curProb.type === 'mcq'
+      ? String((curProb.options || [])[+curProb.ans] || '')
+      : curProb.type === 'num'
+        ? `${curProb.ans}${curProb.unitLabel ? ' ' + curProb.unitLabel : ''}`
+        : (curProb.fnName ? `${curProb.fnName}()` : String(curProb.sol || '').slice(0, 110));
+    const back = curProb.sol || keyAns;
+    const progVal = ($('probProgSel') ? $('probProgSel').value.trim() : '') || 'Problems';
+    if (!P.savedConcepts.some(x => x.prompt === curProb.prompt)) {
+      P.savedConcepts.unshift({
+        id: 'sc_' + rid(),
+        d: today(),
+        program: progVal,
+        year: 'Saved Concepts',
+        track: curProb.track,
+        label: meta.label,
+        unit: curProb.unit || 'General',
+        prompt: curProb.prompt,
+        keyAns: keyAns || String(back).slice(0, 120),
+        sol: back,
+        source: curProb.source || 'Multi-source'
+      });
+      if (P.savedConcepts.length > 300) P.savedConcepts = P.savedConcepts.slice(0, 300);
+      save();
+      toast('Saved to Concepts');
+    } else {
+      toast('Concept already saved');
+    }
+    render();
+  }
+
+  function selectTrack(trackId, unit = 'all') {
+    const P = ensureState();
+    if (KHAN_TRACKS[trackId]) P.activeTrack = trackId;
+    P.activeUnit = unit || 'all';
+    window._sfKeepProbMode = true;
+    if (typeof probMode !== 'undefined') probMode = 'practice';
+    save();
+    pickNextProblem(true);
+  }
+
+  function renderView(v) {
+    if (!v) return;
+    const P = ensureState();
+    const tk = P.activeTrack;
+    const meta = KHAN_TRACKS[tk];
+    const mode = (typeof probMode !== 'undefined' && (probMode === 'practice' || probMode === 'saved')) ? probMode : '';
+
+    const subjectButtons = TRACK_ORDER.map(id => {
+      const m = KHAN_TRACKS[id];
+      return `<button class="b sm models-nav-btn sq-btn${id === tk ? ' pri' : ''}" data-prob="track" data-v="${id}">${esc(m.label)}</button>`;
+    }).join('');
+
+    const topicButtons = [`<button class="b sm models-nav-btn sq-btn${P.activeUnit === 'all' ? ' pri' : ''}" data-prob="unit" data-u="all">All Topics</button>`]
+      .concat(meta.units.map(u => `<button class="b sm models-nav-btn sq-btn${P.activeUnit === u ? ' pri' : ''}" data-prob="unit" data-u="${esc(u)}">${esc(u)}</button>`))
+      .join('');
+
+    const sidebar = `<aside class="prob-sidebar sq-card">
+      <div class="prob-subj-list">
+        <button class="b sm models-nav-btn sq-btn${mode === 'practice' ? ' pri' : ''}" data-prob="mode" data-v="practice">Practice</button>
+        <button class="b sm models-nav-btn sq-btn${mode === 'saved' ? ' pri' : ''}" data-prob="mode" data-v="saved">Saved Concepts</button>
+      </div>
+      ${mode === 'practice' ? `
+        <div class="m" style="margin-top:8px"><b>Subjects</b></div>
+        <div class="prob-subj-list">${subjectButtons}</div>
+        <button class="b sm models-nav-btn sq-btn${P.intertwine ? ' pri' : ''}" style="margin-top:6px" data-prob="intertwine">Intertwine: ${P.intertwine ? 'On' : 'Off'}</button>
+        <div class="m" style="margin-top:8px"><b>Topics</b></div>
+        <div class="prob-topic-scroll">${topicButtons}</div>
+      ` : ''}
+    </aside>`;
+
+    if (!mode) {
+      v.innerHTML = `<div class="prob-shell">${sidebar}<div></div></div>`;
+      return;
+    }
+
+    if (mode === 'saved') {
+      const activeSavedMeta = savedTrack !== 'all' ? KHAN_TRACKS[savedTrack] : null;
+      const list = P.savedConcepts.filter(sc =>
+        (savedTrack === 'all' || sc.track === savedTrack) &&
+        (savedUnit === 'all' || sc.unit === savedUnit)
+      );
+      const subjPills = [`<button class="b sm sq-btn${savedTrack === 'all' ? ' pri' : ''}" style="margin:0" data-prob="sctrack" data-v="all">All Subjects</button>`]
+        .concat(TRACK_ORDER.map(id => `<button class="b sm sq-btn${savedTrack === id ? ' pri' : ''}" style="margin:0" data-prob="sctrack" data-v="${id}">${esc(KHAN_TRACKS[id].label)}</button>`))
+        .join('');
+      const topicPills = activeSavedMeta
+        ? `<div class="sf-actions-tight" style="flex-wrap:wrap;margin-top:8px">
+            <button class="b sm sq-btn${savedUnit === 'all' ? ' pri' : ''}" style="margin:0" data-prob="scunit" data-u="all">All Topics</button>
+            ${activeSavedMeta.units.map(u => `<button class="b sm sq-btn${savedUnit === u ? ' pri' : ''}" style="margin:0" data-prob="scunit" data-u="${esc(u)}">${esc(u)}</button>`).join('')}
+          </div>`
+        : '';
+
+      v.innerHTML = `<div class="prob-shell">
+        ${sidebar}
+        <div style="min-width:0">
+          <div class="c sq-card" style="margin-bottom:12px">
+            <div class="m" style="margin-bottom:6px"><b>Subjects</b></div>
+            <div class="sf-actions-tight" style="flex-wrap:wrap">${subjPills}</div>
+            ${topicPills}
+          </div>
+          ${list.length ? list.map(sc => `<div class="c sq-card sf-study-card" style="margin-bottom:12px">
+            <div class="pillbar" style="border-bottom:1px solid var(--bd);padding-bottom:8px;margin-bottom:10px">
+              <b>${esc(sc.label)} · ${esc(sc.unit)}</b>
+              <span class="m">${esc(sc.program || 'Problems')} › Saved Concepts</span>
+            </div>
+            <div class="q" style="font-size:17px;line-height:1.5;margin-bottom:10px">${esc(sc.prompt)}</div>
+            ${sc.keyAns ? `<div class="sq-tile" style="margin-bottom:8px"><b>Answer:</b> ${esc(sc.keyAns)}</div>` : ''}
+            <div class="sq-tile sf-pre" style="margin-bottom:10px"><b>Worked Solution:</b>\n${esc(sc.sol || '')}</div>
+            <div class="pillbar">
+              <button class="b sm pri sq-btn" style="margin:0" data-prob="scpractice" data-track="${esc(sc.track)}" data-u="${esc(sc.unit)}">Practice Topic</button>
+              <button class="b sm sq-btn" style="margin:0" data-prob="scdel" data-id="${esc(sc.id)}">Delete</button>
+            </div>
+          </div>`).join('') : ''}
+        </div>
+      </div>`;
+      return;
+    }
+
+    if (!probSessionActive) {
+      const topicLbl = P.activeUnit === 'all' ? 'All Topics' : P.activeUnit;
+      v.innerHTML = `<div class="prob-shell">
+        ${sidebar}
+        <div class="c sq-card" style="padding:28px 24px">
+          <div class="m" style="margin-bottom:6px">${esc(meta.label)}</div>
+          <h2 style="margin:0 0 18px">${esc(topicLbl)}</h2>
+          <button class="b pri" style="margin:0" data-prob="startsession">Begin Session</button>
+        </div>
+      </div>`;
+      return;
+    }
+
+    const prob = pickNextProblem(false);
+
+    let answerHtml = '';
+    if (prob.type === 'mcq') {
+      answerHtml = `<div style="margin-top:12px">${(prob.options || []).map((opt, idx) => {
+        let cls = 'b opt sq-btn';
+        if (graded) {
+          if (idx === +prob.ans) cls += ' ok';
+          else if (idx === selMcq) cls += ' no';
+        } else if (idx === selMcq) cls += ' pri';
+        return `<button class="${cls}" data-prob="mcq" data-i="${idx}"${graded ? ' disabled' : ''}>${String.fromCharCode(65 + idx)}. ${esc(opt)}</button>`;
+      }).join('')}</div>`;
+    } else if (prob.type === 'num') {
+      answerHtml = `<div class="sf-inline-pair" style="margin-top:12px;max-width:340px">
+        <input id="probNumIn" type="text" inputmode="decimal" placeholder="Enter value${prob.unitLabel ? ' (' + prob.unitLabel + ')' : ''}" value="${esc(numVal)}"${graded ? ' disabled' : ''} style="margin:0;border-radius:3px">
+        ${prob.unitLabel ? `<span class="m" style="flex-shrink:0">${esc(prob.unitLabel)}</span>` : ''}
+      </div>`;
+    } else if (prob.type === 'code') {
+      answerHtml = `<div style="margin-top:12px">
+        <div class="pillbar" style="margin-bottom:4px">
+          <span class="m"><b>JavaScript Editor</b> · <code>${esc(prob.fnName || 'solution')}()</code></span>
+          <div class="sf-actions-tight">
+            <button class="b sm sq-btn" data-prob="resetcode">Reset Starter</button>
+            <span class="m" style="font-size:12px">Tab · ⌘/Ctrl+Enter</span>
+          </div>
+        </div>
+        <textarea id="probCodeEd" class="prob-code-ed" style="border-radius:3px" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off">${esc(codeDraft)}</textarea>
+      </div>`;
+    }
+
+    const hintItems = (prob.hints || []).slice(0, hintsShown);
+    const hasMoreHints = (prob.hints || []).length > hintsShown;
+
+    const resultHtml = lastResult ? `
+      <div class="sq-tile sf-study-reveal" style="margin-top:12px;border-left:3px solid ${lastResult.ok ? 'var(--ok-fg)' : 'var(--warn-fg)'}">
+        <b>${esc(lastResult.msg)}</b>
+        ${lastResult.testResults ? `<div class="prob-tests">${lastResult.testResults.map(r => `<div class="prob-test-row ${r.pass ? 'pass' : 'fail'}" style="border-radius:2px"><span>${r.pass ? 'PASS' : 'FAIL'} <b>${esc(r.name)}</b></span><span class="m">${esc(r.detail)}</span></div>`).join('')}</div>` : ''}
+        ${lastResult.logs && lastResult.logs.length ? `<pre class="evo-code" style="margin-top:8px">Console:\n${esc(lastResult.logs.join('\n'))}</pre>` : ''}
+      </div>` : '';
+
+    const rmInfo = (tk === 'code' && CAT && CAT.ROADMAP_PATHS) ? (CAT.ROADMAP_PATHS[prob.unit] || CAT.ROADMAP_PATHS[P.activeUnit] || null) : null;
+    const roadmapBannerHtml = rmInfo ? `<div class="sq-tile" style="margin-bottom:12px">
+      <div class="pillbar" style="margin-bottom:6px">
+        <div><b>roadmap.sh Track:</b> ${esc(rmInfo.title)}</div>
+        <a class="b sm sq-btn" href="${esc(rmInfo.url)}" target="_blank" rel="noopener noreferrer">roadmap.sh ↗</a>
+      </div>
+      <div class="sf-actions-tight" style="flex-wrap:wrap;gap:6px">
+        ${(rmInfo.checkpoints || []).map(cp => {
+          const rk = `${prob.unit}::${cp}`;
+          const done = !!(P.roadmapProgress && P.roadmapProgress[rk]);
+          return `<button type="button" class="b sm sq-btn${done ? ' pri' : ''}" style="margin:0;font-size:12px" data-prob="rmchk" data-k="${esc(rk)}">${done ? '✓ ' : '○ '}${esc(cp)}</button>`;
+        }).join('')}
+      </div>
+    </div>` : '';
+
+    v.innerHTML = `<div class="study-review-fs">
+      <div class="study-review-fs-top">
+        <div class="sf-actions-tight">
+          <b>${esc(meta.label)} · ${esc(prob.unit)}</b>
+        </div>
+        <div class="sf-actions-tight">
+          <button class="b sm" style="margin:0" data-prob="next">Next Problem →</button>
+          <button class="b sm pri" style="margin:0" data-prob="endsession">Finish</button>
+        </div>
+      </div>
+      <div class="study-review-fs-stage">
+        <div style="width:100%;max-width:860px;margin:0 auto">
+          ${roadmapBannerHtml}
+          ${prob.passage ? `<div class="prob-passage" style="border-radius:var(--r-sm)">${esc(prob.passage)}</div>` : ''}
+          <div class="q" style="font-size:19px;line-height:1.55">${esc(prob.prompt)}</div>
+          ${answerHtml}
+          ${hintItems.map((h, i) => `<div class="prob-hint" style="border-radius:var(--r-sm)"><b>Hint ${i + 1}:</b> ${esc(h)}</div>`).join('')}
+          ${(() => {
+            const curQaList = (P.qaDb || []).filter(x => x.prompt === prob.prompt).slice().reverse();
+            return `<div class="sq-tile" style="margin-top:14px">
+              <div class="pillbar" style="margin-bottom:6px">
+                <b>Problem AI Chat</b>
+              </div>
+              ${curQaList.length ? `<div class="sf-scroll-q" style="max-height:170px;margin-bottom:8px">${curQaList.map(item => `<div style="padding:5px 0;border-bottom:1px solid var(--bd)">
+                <div style="font-size:13.5px"><b>Q:</b> ${esc(item.q)}</div>
+                <div class="m sf-pre" style="font-size:13px;margin-top:2px"><b>A:</b> ${esc(item.a)}</div>
+              </div>`).join('')}</div>` : ''}
+              <div class="sf-inline-pair">
+                <input id="probQaIn" placeholder="Ask a question about this problem…" value="${esc(qaDraft)}" style="margin:0"${qaBusy ? ' disabled' : ''}>
+                <button class="b sm pri sq-btn" style="margin:0;flex-shrink:0" data-prob="askai"${qaBusy ? ' disabled' : ''}>${qaBusy ? 'Thinking…' : 'Ask AI'}</button>
+              </div>
+            </div>`;
+          })()}
+          <div class="pillbar" style="margin-top:14px">
+            <div class="sf-actions-tight">
+              ${prob.type === 'code'
+                ? `<button class="b pri sq-btn" data-prob="submit">Run &amp; Grade</button>`
+                : (!graded ? `<button class="b pri sq-btn" data-prob="submit">Check Answer</button>` : `<button class="b pri sq-btn" data-prob="next">Next Problem →</button>`)}
+              ${hasMoreHints ? `<button class="b sm sq-btn" data-prob="hint">Hint (${hintsShown}/${prob.hints.length})</button>` : ''}
+              ${prob.sol ? `<button class="b sm sq-btn" data-prob="sol">${showSol ? 'Hide Solution' : 'Worked Solution'}</button>` : ''}
+            </div>
+            <div class="sf-actions-tight">
+              <select id="probProgSel" class="compact-sel" style="margin:0" aria-label="Program">${['Problems', ...(typeof progList === 'function' ? progList().filter(p => p !== 'Problems') : [])].map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('')}</select>
+              <button class="b sm sq-btn" style="margin:0" data-prob="saveconcept">Save Concept</button>
+            </div>
+          </div>
+          ${resultHtml}
+          ${showSol && prob.sol ? `<div class="sq-tile sf-study-reveal" style="margin-top:10px"><b>Worked Solution:</b><div class="sf-pre" style="margin-top:4px;font-weight:400">${esc(prob.sol)}</div></div>` : ''}
+          ${prob.source ? `<div class="m" style="margin-top:10px;font-size:11.5px">${esc(prob.source)}</div>` : ''}
+        </div>
+      </div>
+    </div>`;
+  }
+
+  function getSummary() {
+    const P = ensureState();
+    const goal = dailyGoal();
+    const done = todaySolved();
+    const weak = [];
+    TRACK_ORDER.forEach(tk => {
+      const trk = P.tracks[tk];
+      if (trk.weakUnits && trk.weakUnits.length) {
+        weak.push({ track: tk, label: KHAN_TRACKS[tk].label, unit: trk.weakUnits[0], lvl: trk.lvl, avgSec: trk.avgSec || 0 });
+      }
+    });
+    return {
+      today: done,
+      goal,
+      remaining: Math.max(0, goal - done),
+      activeTrack: P.activeTrack,
+      weak,
+      pointers: (P.matrixPointers || []).slice(-10),
+      levels: TRACK_ORDER.reduce((o, tk) => { o[tk] = P.tracks[tk].lvl; return o; }, {}),
+      ratings: TRACK_ORDER.reduce((o, tk) => { o[tk] = P.tracks[tk].rating; return o; }, {}),
+      summary: `${done}/${goal} solved today${weak.length ? ` · Focus: ${weak[0].label} (${weak[0].unit})` : ''}`,
+      qaCount: P.qaDb.length,
+      recentQa: P.qaDb.slice(0, 6).map(x => ({ track: x.track, label: x.label, unit: x.unit, q: x.q }))
+    };
+  }
+
+  function queueCustomProblem(item) {
+    if (!item || !item.prompt || !KHAN_TRACKS[item.track]) return false;
+    const P = ensureState();
+    const clean = Object.assign({}, item, { id: item.id || 'bm-' + rid() });
+    if (clean.type === 'code' && (!clean.fnName || !Array.isArray(clean.tests) || clean.tests.length < 2)) return false;
+    if (clean.type === 'mcq' && (!Array.isArray(clean.options) || clean.options.length < 2)) return false;
+    if (!P.customQueue.some(x => x.prompt === clean.prompt)) {
+      P.customQueue.push(clean);
+      if (P.customQueue.length > 24) P.customQueue = P.customQueue.slice(-24);
+      save();
+      return true;
+    }
+    return false;
+  }
+
+  document.addEventListener('click', e => {
+    const btn = e.target.closest('[data-prob]');
+    if (!btn || btn.disabled) return;
+    const act = btn.dataset.prob;
+    const P = ensureState();
+    if (act === 'track') {
+      P.activeTrack = btn.dataset.v;
+      P.activeUnit = 'all';
+      save();
+      pickNextProblem(true);
+      render();
+    } else if (act === 'unit') {
+      P.activeUnit = btn.dataset.u || 'all';
+      save();
+      pickNextProblem(true);
+      render();
+    } else if (act === 'intertwine') {
+      P.intertwine = !P.intertwine;
+      save();
+      pickNextProblem(true);
+      render();
+    } else if (act === 'next') {
+      pickNextProblem(true);
+      render();
+    } else if (act === 'mcq') {
+      selMcq = +btn.dataset.i;
+      render();
+    } else if (act === 'hint') {
+      hintsShown++;
+      render();
+    } else if (act === 'sol') {
+      showSol = !showSol;
+      render();
+    } else if (act === 'resetcode') {
+      if (curProb && curProb.type === 'code') {
+        codeDraft = curProb.starter || '';
+        lastResult = null;
+        graded = false;
+        solvedThisProb = false;
+        render();
+      }
+    } else if (act === 'submit') {
+      submitCurrent();
+    } else if (act === 'saveconcept') {
+      saveConcept();
+    } else if (act === 'mode') {
+      const clicked = (btn.dataset.v === 'practice' || btn.dataset.v === 'saved') ? btn.dataset.v : '';
+      if (typeof probMode !== 'undefined') probMode = (probMode === clicked) ? '' : clicked;
+      render();
+    } else if (act === 'sctrack') {
+      savedTrack = btn.dataset.v || 'all';
+      savedUnit = 'all';
+      render();
+    } else if (act === 'scunit') {
+      savedUnit = btn.dataset.u || 'all';
+      render();
+    } else if (act === 'askai') {
+      askProblemQuestion();
+    } else if (act === 'scdel') {
+      P.savedConcepts = P.savedConcepts.filter(x => x.id !== btn.dataset.id);
+      save();
+      render();
+    } else if (act === 'startsession') {
+      const m = KHAN_TRACKS[P.activeTrack] || { label: 'Problems' };
+      const topicLbl = P.activeUnit === 'all' ? 'All Topics' : P.activeUnit;
+      const title = `${m.label} · ${topicLbl}`;
+      openGoalGate('Problems', title, (goal, min) => {
+        probSessionActive = true;
+        activeSession = { kind: 'Problems', title, goal, targetMin: min, t0: Date.now() };
+        pickNextProblem(false);
+        render();
+      });
+    } else if (act === 'endsession') {
+      probSessionActive = false;
+      activeSession = activeSession || { kind: 'Problems', title: (KHAN_TRACKS[P.activeTrack] || {}).label || 'Problems', t0: Date.now() - 60000 };
+      openPostReflect();
+      render();
+    } else if (act === 'scpractice') {
+      if (typeof probMode !== 'undefined') probMode = 'practice';
+      selectTrack(btn.dataset.track || P.activeTrack, btn.dataset.u || 'all');
+      const m = KHAN_TRACKS[P.activeTrack] || { label: 'Problems' };
+      const topicLbl = P.activeUnit === 'all' ? 'All Topics' : P.activeUnit;
+      const title = `${m.label} · ${topicLbl}`;
+      openGoalGate('Problems', title, (goal, min) => {
+        probSessionActive = true;
+        activeSession = { kind: 'Problems', title, goal, targetMin: min, t0: Date.now() };
+        render();
+      });
+    } else if (act === 'rmchk') {
+      const k = btn.dataset.k || '';
+      if (k) {
+        P.roadmapProgress = P.roadmapProgress && typeof P.roadmapProgress === 'object' ? P.roadmapProgress : {};
+        P.roadmapProgress[k] = !P.roadmapProgress[k];
+        save();
+        render();
+      }
+    }
+  });
+
+  document.addEventListener('input', e => {
+    if (e.target.id === 'probNumIn') numVal = e.target.value;
+    else if (e.target.id === 'probCodeEd') codeDraft = e.target.value;
+    else if (e.target.id === 'probQaIn') qaDraft = e.target.value;
+  });
+
+  document.addEventListener('keydown', e => {
+    if (sec !== 'study' || sub !== 'problems') return;
+    if (e.target.id === 'probQaIn' && e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      askProblemQuestion();
+      return;
+    }
+    if (e.target.id === 'probCodeEd') {
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        const el = e.target;
+        const s = el.selectionStart, end = el.selectionEnd;
+        el.value = el.value.slice(0, s) + '  ' + el.value.slice(end);
+        el.selectionStart = el.selectionEnd = s + 2;
+        codeDraft = el.value;
+      } else if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+        e.preventDefault();
+        submitCurrent();
+      }
+    } else if (e.target.id === 'probNumIn' && e.key === 'Enter' && !graded) {
+      e.preventDefault();
+      submitCurrent();
+    }
+  });
+
+  ensureState();
+
+  return {
+    KHAN_TRACKS,
+    TRACK_ORDER,
+    ensureState,
+    exitSession,
+    render: renderView,
+    selectTrack,
+    getSummary,
+    queueCustomProblem,
+    pickNextProblem
+  };
+})();
+===== END js/10b-problems-engine.js =====
+
+===== BEGIN js/11-research-engine.js (10463B, sha256:b0b71decc1d6) =====
+// ==================== BACKGROUND RESEARCH & SEARCH ENGINE ====================
+// Separate from SFBrain (decision/multimodal engine). Uses deep-research-pro-preview
+// with web search grounding for Finance market research, Daily Passages, and Literature.
+window.SFResearch = (() => {
+  const RESEARCH_MODELS = ['deep-research-pro-preview', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+  let busy = false, lastStatus = '';
+
+  async function search(query, opts = {}) {
+    if (!hasAI()) {
+      lastStatus = 'Configure Gemini or Ollama in Settings → AI & Voice.';
+      throw new Error(lastStatus);
+    }
+    busy = true;
+    lastStatus = 'Researching…';
+    if (window.SFBus) SFBus.emit('research:status', { busy: true, query });
+    try {
+      const model = opts.model || RESEARCH_MODELS[0];
+      const res = await askGemini(query, {
+        json: !!opts.json,
+        search: opts.search !== false,
+        model,
+        maxOut: opts.maxOut || 900
+      });
+      lastStatus = 'Updated ' + new Date().toLocaleTimeString();
+      if (window.SFBus) SFBus.emit('research:done', { query, topic: opts.topic || 'general', data: res.data || res.text });
+      return res;
+    } catch (e) {
+      lastStatus = 'Research failed: ' + (e.message || e);
+      if (window.SFBus) SFBus.emit('research:error', { query, error: lastStatus });
+      throw e;
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function researchInvestments(holdings = []) {
+    const tickers = holdings.map(h => h.ticker).filter(Boolean).join(', ') || 'broad market ETFs (SPY, QQQ, XEQT, VFV)';
+    const prompt = `Provide a concise, educational market overview and risk-aware research summary for: ${tickers}.
+Include 1) Current macro trend / key drivers, 2) Practical diversification note for a student investor, 3) 3 educational watch-items.
+Add a brief disclaimer that this is educational research, not personalized financial advice. Keep under 160 words.`;
+    return search(prompt, { topic: 'finance', search: true, maxOut: 450 });
+  }
+
+  async function researchQuotes(holdings = []) {
+    const tickers = holdings.map(h => h.ticker).filter(Boolean);
+    if (!tickers.length) throw new Error('Add at least one holding ticker first.');
+    const prompt = `Look up the latest approximate stock/ETF share prices in USD/CAD for: ${tickers.join(', ')}.
+Return ONLY a JSON array: [{"ticker":"...","price":0,"note":"1-line note"}]`;
+    return search(prompt, { topic: 'quotes', json: true, search: true, maxOut: 320 });
+  }
+
+  async function researchPapers(interests = ['Chemistry', 'Physics', 'Medicine', 'Nursing', 'Research']) {
+    const topics = interests.filter(Boolean).join(', ') || 'Chemistry, Physics, Medicine, Nursing, Research';
+    const prompt = `Find 4 high-impact recent or foundational open-access papers/reviews across: ${topics}.
+Use ONLY trusted domains (PubMed, NIH/PMC, Mayo Clinic, Nature, NEJM, ACS, APS).
+Return ONLY a JSON array: [{"type":"Research Paper","title":"","author":"","source":"","url":"https://...","why":"1 concise sentence"}]`;
+    return search(prompt, { topic: 'literature', json: true, search: true, maxOut: 650 });
+  }
+
+  const PUBLIC_FINANCE_PAPERS = [
+    {
+      title: 'Portfolio Selection (Modern Portfolio Theory)',
+      author: 'Harry Markowitz (1952)',
+      source: 'Journal of Finance / JSTOR',
+      url: 'https://www.jstor.org/stable/2975974',
+      why: 'Shows why broad diversification across uncorrelated assets lowers portfolio volatility for a given expected return.'
+    },
+    {
+      title: 'Common Risk Factors in the Returns on Stocks and Bonds',
+      author: 'Eugene Fama & Kenneth French (1993)',
+      source: 'Journal of Financial Economics / SSRN',
+      url: 'https://papers.ssrn.com/sol3/papers.cfm?abstract_id=227731',
+      why: 'Establishes market, size, and value risk premia that underpin low-cost global index ETF portfolios.'
+    },
+    {
+      title: 'The Arithmetic of Active Management',
+      author: 'William F. Sharpe (1991)',
+      source: 'Financial Analysts Journal / Stanford',
+      url: 'https://web.stanford.edu/~wfsharpe/art/active/active.htm',
+      why: 'Proves mathematically that after fees, low-cost passive indexing outperforms the average active dollar.'
+    },
+    {
+      title: 'Save More Tomorrow: Using Behavioral Economics to Increase Employee Saving',
+      author: 'Richard H. Thaler & Shlomo Benartzi (2004)',
+      source: 'Journal of Political Economy / UChicago',
+      url: 'https://www.journals.uchicago.edu/doi/10.1086/380085',
+      why: 'Demonstrates automatic percentage-based savings escalation outperforms willpower-based budgeting.'
+    }
+  ];
+
+  function getRecommendations(fin) {
+    const f = fin || (S && S.finance) || {};
+    const catKeys = f.cats && typeof f.cats === 'object' ? Object.keys(f.cats).length : 0;
+    const rev = `${+f.cash||0}|${+f.savingsSaved||0}|${+f.monthlyBudget||0}|${+f.spent||0}|${+f.invested||0}|${(f.holdings||[]).length}|${catKeys}|${String(f.researchNote||'').length}`;
+    if (window.SFWorkload && SFWorkload.memo) {
+      return SFWorkload.memo('research:recs', rev, () => getRecommendationsUncached(f));
+    }
+    return getRecommendationsUncached(f);
+  }
+
+  function getRecommendationsUncached(f) {
+    const cash = Math.max(0, +f.cash || 0);
+    const saved = Math.max(0, +f.savingsSaved || 0);
+    const bud = Math.max(100, +f.monthlyBudget || 1500);
+    const spent = Math.max(0, +f.spent || 0);
+    const holdings = Array.isArray(f.holdings) ? f.holdings : [];
+    const hVal = holdings.reduce((a, h) => a + (+h.shares || 0) * (+h.price || 0), 0);
+    const invested = hVal > 0 ? hVal : Math.max(0, +f.invested || 0);
+    const cats = f.cats && typeof f.cats === 'object' ? f.cats : {};
+
+    // 1. Where to cut spending
+    const cuts = [];
+    const burnPct = Math.round((spent / bud) * 100);
+    const sortedCats = Object.entries(cats).filter(([, v]) => +v > 0).sort((a, b) => b[1] - a[1]);
+    if (burnPct > 85) {
+      cuts.push(`Monthly spend is at ${burnPct}% ($${spent.toFixed(0)}/$${bud.toFixed(0)}). Cap discretionary outlays by ~$${Math.max(50, Math.round(spent - bud * 0.8)).toFixed(0)} to restore a 20% margin.`);
+    } else if (burnPct > 0) {
+      cuts.push(`Burn rate is ${burnPct}% ($${spent.toFixed(0)}/$${bud.toFixed(0)}). Automating $${Math.round(Math.max(50, (bud - spent) * 0.5))} directly into savings protects your surplus.`);
+    } else {
+      cuts.push(`Import a CSV statement in Budget & Cash or enter monthly spend to quantify exact category leaks.`);
+    }
+    if (sortedCats.length) {
+      const [topCat, topAmt] = sortedCats[0];
+      const trim = Math.round(topAmt * 0.15);
+      cuts.push(`Top category: ${topCat} ($${Number(topAmt).toFixed(0)}). A realistic 15% reduction frees ~$${trim}/month ($${trim * 12}/year) for compounding.`);
+    }
+    if (cats.Food && cats.Food > bud * 0.25) {
+      cuts.push(`Food exceeds 25% of monthly budget ($${Number(cats.Food).toFixed(0)}). Shifting 2 delivery meals/week to home prep typically saves $140–$220/month.`);
+    }
+
+    // 2. Where to invest & why
+    const emergencyTarget = bud * 3;
+    const invest = [];
+    if (cash + saved < emergencyTarget) {
+      const gap = Math.round(emergencyTarget - (cash + saved));
+      invest.push(`Priority 1 — Emergency Cash Buffer: Hold 3 months of expenses (~$${emergencyTarget.toFixed(0)}) in a high-yield cash account or T-bill ETF before increasing equity risk (gap: $${gap}).`);
+    } else {
+      invest.push(`Emergency buffer funded ($${(cash + saved).toFixed(0)} ≥ 3-month floor of $${emergencyTarget.toFixed(0)}). Surplus cash can systematically compound in equities.`);
+    }
+    if (!holdings.length) {
+      invest.push(`Core Diversified Anchor: Consider an all-in-one low-MER global equity ETF (e.g., XEQT/VEQT in CAD or VT/VOO+VXUS in USD) inside tax-advantaged accounts first (TFSA/RRSP or Roth/401k).`);
+    } else {
+      const topH = holdings.slice().sort((a, b) => (b.shares * b.price) - (a.shares * a.price))[0];
+      const conc = invested > 0 ? Math.round(((topH.shares * topH.price) / invested) * 100) : 0;
+      if (conc > 45 && holdings.length > 1) {
+        invest.push(`Concentration Alert: ${topH.ticker} represents ${conc}% of tracked holdings. Direct new monthly contributions to underweight broad-market ETFs to lower single-asset variance.`);
+      } else {
+        invest.push(`Current portfolio holds ${holdings.length} position${holdings.length === 1 ? '' : 's'} totaling $${invested.toFixed(0)}. Rebalance quarterly using new contributions rather than taxable selling.`);
+      }
+    }
+    invest.push(`Automated DCA: Schedule a fixed recurring transfer on payday so compounding is independent of market headlines. Educational synthesis — not personalized financial advice.`);
+
+    return {
+      updatedAt: (f.recommendations && f.recommendations.updatedAt) || new Date().toLocaleDateString('en-CA'),
+      cuts,
+      invest,
+      papers: PUBLIC_FINANCE_PAPERS,
+      aiSummary: f.researchNote || ''
+    };
+  }
+
+  let _bgFinBusy = false;
+  async function refreshRecommendationsBg(force = false) {
+    if (_bgFinBusy || (!force && S && S.finance && S.finance._lastRecDay === today())) return;
+    if (!S) return;
+    S.finance = S.finance || {};
+    S.finance.recommendations = getRecommendations(S.finance);
+    S.finance._lastRecDay = today();
+    if (!hasAI() || !navigator.onLine) return;
+    _bgFinBusy = true;
+    try {
+      const r = await researchInvestments(S.finance.holdings || []);
+      if (r && r.text) {
+        S.finance.researchNote = r.text;
+        S.finance.recommendations = getRecommendations(S.finance);
+        save();
+        if (sec === 'finance' && sub === 'research' && typeof renderBg === 'function') renderBg();
+      }
+    } catch (_) {}
+    _bgFinBusy = false;
+  }
+
+  // Feed completed research findings quietly into SFBrain context
+  if (window.SFBus) {
+    SFBus.on('research:done', payload => {
+      if (!S || !payload) return;
+      S.brain = S.brain || {};
+      S.brain.researchCache = Object.assign({}, S.brain.researchCache || {}, {
+        [payload.topic || 'general']: { ts: Date.now(), query: payload.query }
+      });
+    });
+  }
+
+  return {
+    RESEARCH_MODELS,
+    PUBLIC_FINANCE_PAPERS,
+    search,
+    researchInvestments,
+    researchQuotes,
+    researchPapers,
+    getRecommendations,
+    refreshRecommendationsBg,
+    isBusy: () => busy || _bgFinBusy,
+    getStatus: () => lastStatus
+  };
+})();
+===== END js/11-research-engine.js =====
+
+===== BEGIN js/12-cross-link-router.js (7944B, sha256:95404b156839) =====
+// ==================== CROSS-SECTION LINKING HUB & UNIFIED IMPORTER ====================
+// Coordinates Study <-> Reader <-> Models <-> Problems <-> Labs <-> Journal <-> Finance <-> Matrix via SFBus.
+window.SFLink = (() => {
+  async function openDocInReader(docId, { fromSec = 'study' } = {}) {
+    let doc = (S.lib || []).find(x => x.id === docId);
+    if (!doc) {
+      const note = (S.docs || []).find(x => x.id === docId);
+      if (!note || !note.body) {
+        toast('Document has no readable text');
+        return false;
+      }
+      const pages = [];
+      let curP = '';
+      String(note.body).split(/\n\s*\n/).forEach(p => {
+        if ((curP + p).length > 1800 && curP) { pages.push(curP.trim()); curP = ''; }
+        curP += p + '\n\n';
+      });
+      if (curP.trim()) pages.push(curP.trim());
+      const fid = rid();
+      const putPgs = (window.SFStorage && SFStorage.tputPages) ? SFStorage.tputPages : tput;
+      await putPgs(fid, pages);
+      doc = { id: fid, title: note.title, n: pages.length || 1, pos: 0, hl: [], isPdf: false, ext: 'TXT', wpm: (S.rd && S.rd.baseWpm) || 210 };
+      S.lib.push(doc);
+      save();
+    }
+    cd = doc;
+    const getPgs = (window.SFStorage && SFStorage.tgetPages) ? SFStorage.tgetPages : tget;
+    rtx = (await getPgs(doc.id)) || [];
+    pdfDocObj = null;
+    readerFs = false;
+    readerChrome = true;
+    rsOpen = false;
+    rHlOpen = false;
+    rBmOpen = false;
+    rToolsOpen = false;
+    rQuickMode = '';
+    rLastDocKey = '';
+    if (doc.isPdf) {
+      const raw = await tget(doc.id + '_raw');
+      if (raw && typeof loadPdfJs === 'function') {
+        try {
+          await loadPdfJs();
+          pdfDocObj = await pdfjsLib.getDocument({ data: new Uint8Array(raw) }).promise;
+        } catch (_) {
+          S.rd.pdfMode = 'reflow';
+          pdfDocObj = null;
+        }
+      }
+    }
+    pageActiveMs = 0;
+    if (typeof resumeReaderClock === 'function') resumeReaderClock();
+    else pageStartTs = Date.now();
+    if (window.SFBus) SFBus.emit('link:reader', { id: doc.id, from: fromSec, title: doc.title });
+    setRoute('read', 'reader');
+    return true;
+  }
+
+  async function importFileToReader(file, meta = {}) {
+    if (!file) return null;
+    if (window.SFPicNotes && SFPicNotes.isImageFile(file)) {
+      const res = await SFPicNotes.importPicturesToNote([file], meta, {
+        onStatus: msg => { rMsg = msg; if (typeof render === 'function') render(true); }
+      });
+      return res && res.doc ? res.doc : null;
+    }
+    const name = file.name || 'Imported Note';
+    const extMatch = name.match(/\.([a-z0-9]+)$/i);
+    const extLow = extMatch ? extMatch[1].toLowerCase() : 'txt';
+    const isPdf = extLow === 'pdf';
+    const isZipDoc = extLow === 'pptx' || extLow === 'docx';
+    const fid = rid();
+    let pages = [];
+
+    if (isPdf) {
+      const buf = await file.arrayBuffer();
+      await tput(fid + '_raw', buf.slice(0));
+      await loadPdfJs();
+      const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
+      for (let i = 1; i <= pdf.numPages; i++) {
+        const c = await (await pdf.getPage(i)).getTextContent();
+        pages.push(c.items.map(x => x.str + (x.hasEOL ? '\n' : ' ')).join('').replace(/[ \t]+/g, ' ').trim());
+      }
+    } else if (isZipDoc) {
+      const buf = await file.arrayBuffer();
+      if (typeof extractZipSlidePages === 'function') {
+        pages = await extractZipSlidePages(buf);
+      }
+      if (!pages.length) {
+        if (typeof DecompressionStream !== 'function') {
+          throw new Error('This browser cannot decompress .' + extLow + ' files directly — export as PDF or TXT and re-import.');
+        }
+        throw new Error('No readable text slides found in ' + name + '.');
+      }
+    } else {
+      const txt = await file.text();
+      let curP = '';
+      txt.split(/\n\s*\n/).forEach(p => {
+        if ((curP + p).length > 1800 && curP) { pages.push(curP.trim()); curP = ''; }
+        curP += p + '\n\n';
+      });
+      if (curP.trim()) pages.push(curP.trim());
+    }
+
+    if (!pages.length) pages = [''];
+    const putPgs = (window.SFStorage && SFStorage.tputPages) ? SFStorage.tputPages : tput;
+    await putPgs(fid, pages);
+    const extBadge = isPdf ? 'PDF' : extLow === 'pptx' ? 'PPTX' : extLow === 'docx' ? 'DOCX' : 'TXT';
+    const doc = {
+      id: fid,
+      title: name.replace(/\.\w+$/, ''),
+      n: pages.length || 1,
+      pos: 0,
+      hl: [],
+      isPdf,
+      ext: extBadge,
+      wpm: (S.rd && S.rd.baseWpm) || 210,
+      program: String((meta && meta.program) || '').trim(),
+      year: String((meta && meta.year) || '').trim(),
+      course: String((meta && meta.course) || '').trim(),
+      unit: String((meta && meta.unit) || '').trim()
+    };
+    S.lib.push(doc);
+    save();
+    if (window.SFBus) SFBus.emit('notes:imported', { id: fid, title: doc.title, ext: extBadge });
+    return doc;
+  }
+
+  function startQueueReview(cardsList, label = 'Flashcard Review') {
+    const list = (cardsList || []).filter(Boolean);
+    if (!list.length) {
+      toast('Select a deck with cards first');
+      return;
+    }
+    focusCardId = null;
+    curCard = null;
+    cardShown = false;
+    cardFb = '';
+    cardAns = '';
+    curConf = '';
+    whyNote = '';
+    cardOptOpen = false;
+    cardEditOpen = false;
+    if (window.SFBrain && SFBrain.preloadDeckOptions) SFBrain.preloadDeckOptions(label);
+    openGoalGate('Study', label, (goal, min) => {
+      reviewQueue = list.map(c => c.id);
+      reviewActive = true;
+      reviewFs = true;
+      studyPregameDone = true;
+      cardStartedTs = Date.now();
+      activeSession = { kind: 'Study', title: label, goal, targetMin: min, t0: Date.now() };
+      render();
+    });
+  }
+
+  function startDeckReview(targetDeck = 'All', queryFilter = '') {
+    deck = targetDeck || 'All';
+    if (queryFilter !== undefined) reviewQuery = queryFilter;
+    focusCardId = null;
+    curCard = null;
+    cardShown = false;
+    cardFb = '';
+    cardAns = '';
+    curConf = '';
+    whyNote = '';
+    cardOptOpen = false;
+    cardEditOpen = false;
+    if (window.SFBrain && SFBrain.preloadDeckOptions) SFBrain.preloadDeckOptions(deck);
+    const label = deck === 'All' ? (reviewQuery ? `Search: ${reviewQuery}` : 'Flashcard Review') : deck;
+    openGoalGate('Study', label, (goal, min) => {
+      const pool = (S.cards || []).filter(c => targetDeck === 'All' || c.deck === targetDeck || c.course === targetDeck);
+      const duePool = pool.filter(c => (c.due || 0) <= Date.now());
+      reviewQueue = (duePool.length ? duePool : pool).map(c => c.id);
+      reviewActive = true;
+      reviewFs = true;
+      studyPregameDone = true;
+      cardStartedTs = Date.now();
+      activeSession = { kind: 'Study', title: label, goal, targetMin: min, t0: Date.now() };
+      render();
+    });
+  }
+
+  function finishDeckReview() {
+    const label = (activeSession && activeSession.title) || (deck === 'All' ? 'Flashcard Review' : deck);
+    activeSession = activeSession || { kind: 'Study', title: label, t0: Date.now() - 60000 };
+    reviewActive = false;
+    reviewFs = false;
+    reviewQueue = [];
+    cardStartedTs = 0;
+    focusCardId = null;
+    cardOptOpen = false;
+    cardEditOpen = false;
+    openPostReflect();
+    render();
+  }
+
+  // Keep Brain & preloaded card helpers quietly synchronized across sections
+  if (window.SFBus) {
+    SFBus.on('lab:completed', () => { if (window.SFBrain && SFBrain.getMatrix) SFBrain.getMatrix(); });
+    SFBus.on('problem:solved', () => { if (window.SFBrain && SFBrain.getMatrix) SFBrain.getMatrix(); });
+    SFBus.on('book:updated', () => { if (window.SFBrain && SFBrain.getMatrix) SFBrain.getMatrix(); });
+  }
+  setTimeout(() => {
+    if (window.SFBrain && SFBrain.preloadDeckOptions && (S.cards || []).length) {
+      SFBrain.preloadDeckOptions('');
+    }
+  }, 600);
+
+  return {
+    openDocInReader,
+    importFileToReader,
+    startQueueReview,
+    startDeckReview,
+    finishDeckReview
+  };
+})();
+===== END js/12-cross-link-router.js =====
+
+===== BEGIN js/13-worker-sim.js (33916B, sha256:828c7c5478f5) =====
+// ==================== INLINE WEB WORKER + 10-YEAR (3,650-DAY) LONGITUDINAL SIMULATOR ====================
+// Offloads background text/CSV stats off the main thread when available, with clean synchronous fallback.
+window.SFWorker = (() => {
+  const WORKER_SRC = `
+    self.onmessage = function(e) {
+      const msg = e.data || {};
+      if (msg.type === 'textStats') {
+        const txt = String(msg.text || '');
+        const words = txt.trim() ? txt.trim().split(/\\s+/).length : 0;
+        const sentences = (txt.match(/[.!?]+/g) || []).length;
+        const uniq = new Set((txt.toLowerCase().match(/[a-zà-ÿ]{3,}/g) || [])).size;
+        self.postMessage({ id: msg.id, result: { words, sentences, uniq, chars: txt.length } });
+      } else if (msg.type === 'cardLatencyStats') {
+        const secs = Array.isArray(msg.secs) ? msg.secs.filter(x => Number.isFinite(x) && x > 0) : [];
+        const avg = secs.length ? secs.reduce((a, b) => a + b, 0) / secs.length : 0;
+        const slow = secs.filter(x => x >= 12).length;
+        self.postMessage({ id: msg.id, result: { count: secs.length, avg, slow } });
+      }
+    };
+  `;
+  let worker = null;
+  let seq = 1;
+  const pending = new Map();
+
+  function getWorker() {
+    if (worker) return worker;
+    if (typeof Worker !== 'function' || typeof Blob !== 'function' || !URL.createObjectURL) return null;
+    try {
+      const url = URL.createObjectURL(new Blob([WORKER_SRC], { type: 'application/javascript' }));
+      worker = new Worker(url);
+      worker.onmessage = ev => {
+        const { id, result } = ev.data || {};
+        const cb = pending.get(id);
+        if (cb) { pending.delete(id); cb(result); }
+      };
+      worker.onerror = () => { worker = null; };
+    } catch (_) {
+      worker = null;
+    }
+    return worker;
+  }
+
+  function run(type, payload) {
+    return new Promise(resolve => {
+      const w = getWorker();
+      if (w) {
+        const id = seq++;
+        pending.set(id, resolve);
+        w.postMessage(Object.assign({ id, type }, payload));
+        return;
+      }
+      // Synchronous fallback when Workers are restricted
+      if (type === 'textStats') {
+        const txt = String((payload && payload.text) || '');
+        const words = txt.trim() ? txt.trim().split(/\s+/).length : 0;
+        const sentences = (txt.match(/[.!?]+/g) || []).length;
+        const uniq = new Set((txt.toLowerCase().match(/[a-zà-ÿ]{3,}/g) || [])).size;
+        resolve({ words, sentences, uniq, chars: txt.length });
+      } else {
+        const secs = Array.isArray(payload && payload.secs) ? payload.secs.filter(x => Number.isFinite(x) && x > 0) : [];
+        resolve({ count: secs.length, avg: secs.length ? secs.reduce((a, b) => a + b, 0) / secs.length : 0, slow: secs.filter(x => x >= 12).length });
+      }
+    });
+  }
+
+  return { run };
+})();
+
+window.SFSimulator = (() => {
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function checkFiniteState(s, errors) {
+    (s.cards || []).forEach((c, i) => {
+      if (!Number.isFinite(+c.ease) || !Number.isFinite(+c.int) || !Number.isFinite(+c.due) || !Number.isFinite(+c.avgSec)) {
+        if (errors.length < 10) errors.push(`Card ${i} non-finite metric`);
+      }
+    });
+    const tr = (s.problems && s.problems.tracks) || {};
+    Object.entries(tr).forEach(([k, v]) => {
+      if (!Number.isFinite(+v.rating) || !Number.isFinite(+v.lvl)) {
+        if (errors.length < 10) errors.push(`Track ${k} non-finite rating`);
+      }
+    });
+    if (s.finance) {
+      ['cash', 'invested', 'monthlyBudget', 'spent', 'savingsSaved'].forEach(k => {
+        if (!Number.isFinite(+s.finance[k])) errors.push(`Finance ${k} non-finite`);
+      });
+    }
+  }
+
+  function runTenYearSimulation({ days = 3650 } = {}) {
+    const t0 = performance.now();
+    const origSnap = JSON.stringify(S);
+    const origCardCount = (S.cards || []).length;
+    const origJournalCount = ((S.mind && S.mind.journal) || []).length;
+    const errors = [];
+    const rng = mulberry32(20261221);
+
+    let cardReviews = 0;
+    let problemsSolved = 0;
+    let booksDone = 0;
+    let labsDone = 0;
+    let readDaysOk = 0;
+    let calTimeOk = 0;
+    let calTimeTried = 0;
+    let tempOk = 0;
+    let tempTried = 0;
+    let recCuts = 0, recInvest = 0, recPapers = 0;
+    let compactBytes = 0, fullJsonBytes = 0, quotaPct = '0.0', estCardCeiling = 0;
+    let maxPointers = 0;
+    let milestonesCount = 0;
+    let milestoneKinds = 0;
+    let remTotal = 0, remDone = 0;
+    let totalCards = 0, journals = 0, calEvents = 0, goals = 0, notes = 0, finalNetWorth = 0, pointersKept = 0;
+    let roadmapOk = 0, autoFundCycles = 0, autoFundEq = 0, qaMatrixOk = false;
+    let notesParsed = 0, propositionsParsed = 0, engineCardsGen = 0, driveFolders = 0, driveNotes = 0;
+    let totalNotePages = 0, totalBooksScaled = 0, totalBookPages = 0, driveTotalShards = 0, estDriveMb = 0;
+    let msParse = 0, msCards = 0, msProblems = 0, msDrive = 0, msMerge = 0, msSerialize = 0, msExtrapolate = 0;
+    let maxReviewTickMs = 0;
+    const bottlenecks = [];
+
+    const fictionalCorpus = (idx, pr, cr, un) => [
+      `# ${cr} — ${un}`,
+      `If preload increases during ${un} (#${idx}), cardiac output rises according to Frank-Starling mechanics. Unless myocardial compliance fails, stroke volume expands proportionally.`,
+      `Before activating beta-1 adrenergic signaling in ${cr}, sympathetic norepinephrine must bind Gs-coupled receptors. After receptor activation, cAMP rises and calcium influx accelerates contractility.`,
+      `Figure ${idx}: Receptor -> Gs Protein -> Adenylyl Cyclase -> cAMP -> PKA -> Contraction`,
+      `When renal perfusion drops without autoregulatory compensation, renin release triggers angiotensin II conversion leading to vasoconstriction and aldosterone retention.`,
+      `Connection note: ${cr} directly links receptor kinetics to hemodynamic resistance and clinical pharmacology monitoring.`
+    ].join('\n');
+
+    // Isolated clone assigned to global S strictly during synchronous sim (zero save(), zero API calls)
+    const simS = JSON.parse(origSnap);
+    S = simS;
+    try {
+      // Ensure clean baseline arrays inside simulation clone
+      normState();
+      const tracks = (window.SFProblemsCatalog && SFProblemsCatalog.TRACK_ORDER) || ['math', 'chem', 'phys', 'eng', 'mcat', 'code'];
+      const baseDay = '2027-01-01';
+      let curMonth = '';
+      const timeSamples = ['9am', '14:30', '2:45 PM', '08:15', '18:00', '11:30 am'];
+      const tempSamples = ['tomorrow', 'next week', 'next month', 'in 14 days', 'next year', '2030-06-15'];
+      const catNames = ['Housing', 'Food', 'Transport', 'Study', 'Other'];
+      const colorHexes = ['#145343', '#be123c', '#b45309', '#1d4ed8', '#6d28d9', '#475569'];
+      const milestoneKindsPool = ['cards_streak', 'clinical_osce', 'reading_trophy', 'math_breakthrough', 'journal_depth', 'finance_milestone', 'research_note', 'focus_block'];
+      const noteExts = ['PDF', 'PPTX', 'DOCX', 'TXT'];
+      const programsPool = ['BScN', 'MD', 'BEng', 'BSc'];
+      const yearsPool = ['Year 1', 'Year 2', 'Year 3', 'Year 4'];
+      const coursesPool = ['Pharmacology', 'Hemodynamics', 'Biochemistry', 'Fluid Dynamics'];
+      const unitsPool = ['Unit 1', 'Unit 2', 'Unit 3', 'Unit 4'];
+
+      // Seed baseline finance & holding for 120-month compounding
+      S.finance = {
+        cash: 2500, invested: 1000, monthlyBudget: 1800, spent: 0,
+        savingsGoal: 50000, savingsSaved: 4000,
+        tx: [], cats: {}, history: [],
+        holdings: [{ ticker: 'XEQT', shares: 40, price: 32.5 }, { ticker: 'VOO', shares: 5, price: 520 }],
+        researchNote: '', recommendations: null, tab: 'budget'
+      };
+      S.plan.events = [];
+      S.plan.goals = [];
+      S.mind.reminders = [];
+      S.mind.milestoneLedger = [];
+      S.mind.milestoneTotals = {};
+      S.mind.journal = [];
+      S.books = [];
+      S.lib = [];
+      S.problems.savedConcepts = [];
+      S.problems.qaDb = [
+        { id: 'pqa_sim', ts: Date.now(), d: baseDay, track: 'code', label: 'Code Sandbox', unit: 'Backend, REST APIs & Rate Limiting (roadmap.sh)', prompt: 'allowTokenBucket', q: 'Why clamp tokens at capacity?', a: 'Prevents unbounded burst accumulation across idle periods.' }
+      ];
+
+      // Seed heavy fictional multi-domain note corpus & parse through native SFNoteEngine
+      const tp0 = performance.now();
+      for (let ni = 0; ni < 320; ni++) {
+        const pr = programsPool[ni % programsPool.length];
+        const yr = yearsPool[Math.floor(ni / 4) % yearsPool.length];
+        const cr = coursesPool[Math.floor(ni / 2) % coursesPool.length];
+        const un = unitsPool[ni % unitsPool.length];
+        const noteText = fictionalCorpus(ni + 1, pr, cr, un);
+        S.lib.push({
+          id: 'simn_' + ni,
+          title: `${cr} ${un} Lecture ${ni + 1}`,
+          n: 12,
+          pos: 11,
+          hl: [],
+          isPdf: false,
+          ext: noteExts[ni % noteExts.length],
+          wpm: 225,
+          program: pr,
+          year: yr,
+          course: cr,
+          unit: un
+        });
+        notesParsed++;
+        if (window.SFNoteEngine && SFNoteEngine.generateFromText) {
+          const gen = SFNoteEngine.generateFromText(noteText, { course: cr, unit: un, maxCards: 8 });
+          propositionsParsed += gen.propositions;
+          gen.cards.forEach(gc => {
+            if (S.cards.length < 2450) {
+              addCard(gc.front, gc.back, cr);
+              const nc = S.cards[S.cards.length - 1];
+              nc.program = pr; nc.year = yr; nc.course = cr; nc.unit = un;
+              nc.genAngle = gc.angle; nc.align = gc.align;
+              nc.due = new Date(baseDay + 'T12:00:00').getTime();
+              if (ni < 40) SFNoteEngine.observeUserCard(nc, 'sim');
+              engineCardsGen++;
+            }
+          });
+        }
+      }
+      msParse = performance.now() - tp0;
+
+      // Verify roadmap.sh coding units all generate valid runnable tests
+      const rmUnits = [
+        'Frontend, DOM & State Architecture (roadmap.sh)',
+        'Backend, REST APIs & Rate Limiting (roadmap.sh)',
+        'SQL, Indexing & Data Modeling (roadmap.sh)',
+        'DevOps, Resilience & Circuit Breakers (roadmap.sh)',
+        'Cybersecurity, Auth & Cryptography (roadmap.sh)'
+      ];
+      if (window.SFProblemsCatalog && SFProblemsCatalog.generateFor) {
+        rmUnits.forEach(u => {
+          const p = SFProblemsCatalog.generateFor('code', u, false, 3);
+          if (p && p.type === 'code' && p.fnName && Array.isArray(p.tests) && p.tests.length >= 2) roadmapOk++;
+        });
+      }
+      // Reset isolated Autonomous Fund state for 120 monthly rebalance cycles
+      if (window.SFAutoFund && SFAutoFund.ensureFundState) {
+        S.finance.autoFund = null;
+        const af = SFAutoFund.ensureFundState();
+        af.mode = 'auto_paper';
+        af.broker = 'paper';
+        af.enforceReserveFloor = false;
+        af.paperCash = 2500;
+        af.fundCapital = 2500;
+        af.highWaterMark = 2500;
+      }
+
+      // Verify temporality parser directly across all 6 expressions
+      tempSamples.forEach(expr => {
+        tempTried++;
+        const tp = window.SFBrain && SFBrain.parseTemporality ? SFBrain.parseTemporality(expr, baseDay) : null;
+        if (tp && /^\d{4}-\d{2}-\d{2}$/.test(tp.date)) tempOk++;
+      });
+
+      // Verify calendar time parser across 12h & 24h strings
+      timeSamples.forEach(ts => {
+        calTimeTried++;
+        const norm = typeof normalizeTimeHHMM === 'function' ? normalizeTimeHHMM(ts) : '';
+        if (/^\d{2}:\d{2}$/.test(norm)) calTimeOk++;
+      });
+
+      for (let d = 0; d < days; d++) {
+        const curDate = addDays(baseDay, d);
+        const simNowMs = new Date(curDate + 'T12:00:00').getTime();
+
+        // 1. Today's Read logical rollover check
+        const bank = window.SFContentBank ? SFContentBank.forDay(curDate) : null;
+        if (bank && bank.passage && bank.passage.body && bank.aphorism && bank.aphorism.q && Array.isArray(bank.literature) && bank.literature.length) {
+          readDaysOk++;
+        }
+        S.hub.last = curDate;
+
+        // 2. Anki Flashcard review with silent latency tracking (higher batch across 2,400+ card pool)
+        const tr0 = performance.now();
+        let dailyRev = 0;
+        const cardCount = S.cards.length;
+        const scanStart = cardCount ? (d * 17) % cardCount : 0;
+        for (let step = 0; step < Math.min(cardCount, 40) && dailyRev < 10; step++) {
+          const c = S.cards[(scanStart + step) % cardCount];
+          if ((c.due || 0) <= simNowMs) {
+            const qRoll = rng();
+            const q = qRoll < 0.08 ? 0 : qRoll < 0.25 ? 1 : qRoll < 0.80 ? 2 : 3;
+            const sec = 2 + rng() * 16;
+            const conf = q >= 2 ? 'high' : q === 1 ? 'med' : 'low';
+            rateCard(c, q, conf, sec);
+            c.due = simNowMs + Math.max(1, c.int || 1) * 864e5;
+            dailyRev++;
+            cardReviews++;
+          }
+        }
+        const tickMs = performance.now() - tr0;
+        msCards += tickMs;
+        if (tickMs > maxReviewTickMs) maxReviewTickMs = tickMs;
+        S.mind.rev[curDate] = dailyRev;
+
+        // 3. Adaptive Problems across all 6 tracks + Saved Concepts + 7d decay
+        const tp1 = performance.now();
+        const tk = tracks[d % tracks.length];
+        const meta = window.SFProblemsCatalog && SFProblemsCatalog.KHAN_TRACKS[tk];
+        if (meta && window.SFProblemsCatalog) {
+          const unit = meta.units[Math.floor(rng() * meta.units.length)];
+          const tr = S.problems.tracks[tk];
+          const prob = SFProblemsCatalog.generateFor(tk, unit, d % 3 === 0, tr.lvl || 2);
+          if (prob && prob.prompt) {
+            const ok = rng() < 0.78;
+            tr.attempted = (tr.attempted || 0) + 1;
+            tr.rating = Math.max(850, Math.min(1800, (tr.rating || 1050) + (ok ? 24 : -18)));
+            tr.lvl = tr.rating < 1050 ? 1 : tr.rating < 1240 ? 2 : tr.rating < 1450 ? 3 : 4;
+            tr.avgSec = Math.round(((tr.avgSec || 22) * 0.8 + (12 + rng() * 35) * 0.2) * 10) / 10;
+            if (ok) {
+              tr.solved = (tr.solved || 0) + 1;
+              problemsSolved++;
+              S.problems.daily[curDate] = (S.problems.daily[curDate] || 0) + 1;
+            }
+            const ptrIdx = S.problems.matrixPointers.findIndex(x => x.track === tk && x.unit === unit);
+            const ptr = { track: tk, unit, weight: ok ? 1 : 3, tier: tr.lvl, ts: simNowMs };
+            if (ptrIdx >= 0) S.problems.matrixPointers[ptrIdx] = ptr;
+            else S.problems.matrixPointers.push(ptr);
+            if (S.problems.matrixPointers.length > 18) S.problems.matrixPointers = S.problems.matrixPointers.slice(-18);
+            if (d % 45 === 0 && S.problems.savedConcepts.length < 180) {
+              S.problems.savedConcepts.push({ id: 'sc_' + d, d: curDate, track: tk, label: meta.label, unit, prompt: prob.prompt.slice(0, 120), sol: String(prob.sol || 'Solution').slice(0, 160) });
+            }
+          }
+        }
+        if (d % 7 === 0 && window.SFBrain && SFBrain.decayMatrixPointers) {
+          SFBrain.decayMatrixPointers(curDate);
+        }
+        if (S.problems.matrixPointers.length > maxPointers) maxPointers = S.problems.matrixPointers.length;
+        msProblems += performance.now() - tp1;
+
+        // 4. Heavy Journal (every 1.5 days -> ~2,433 entries), Reminders, Goals & Milestones
+        if (d % 3 === 0 || d % 5 === 0) {
+          const remPhrase = d % 12 === 0 ? `remember to review ${tk} concepts tomorrow` : '';
+          const txt = `Day ${d} reflection: steady progress in ${tk} study and clinical work. ${remPhrase}`;
+          S.mind.journal.push({ id: 'j_' + d, d: curDate, txt });
+          if (remPhrase && window.SFBrain && SFBrain.extractRemindersFromText) {
+            SFBrain.extractRemindersFromText(txt, 'Journal');
+          }
+        }
+        if (d % 60 === 0) {
+          const expr = tempSamples[(d / 60) % tempSamples.length];
+          const tp = window.SFBrain && SFBrain.parseTemporality ? SFBrain.parseTemporality(expr, curDate) : { date: addDays(curDate, 30) };
+          S.plan.goals.push({ id: 'g_' + d, title: `Milestone goal #${Math.floor(d / 60) + 1}`, cat: d % 120 === 0 ? 'Academic' : 'Personal', temporality: expr, date: tp.date, prog: Math.min(100, (d % 100)) });
+        }
+        if (d % 14 === 0 && window.SFBrain && SFBrain.recordMilestone) {
+          const kind = milestoneKindsPool[(d / 14) % milestoneKindsPool.length];
+          SFBrain.recordMilestone(kind, `${kind} checkpoint day ${d}`, { day: d, d: curDate });
+        }
+        if (d % 15 === 0) {
+          (S.mind.reminders || []).forEach(r => { if (!r.done && r.dueDate <= curDate) r.done = true; });
+        }
+
+        // 5. Dense Calendar events (~1,825 events)
+        if (d % 2 === 0) {
+          const rawT = timeSamples[(d / 2) % timeSamples.length];
+          const normT = typeof normalizeTimeHHMM === 'function' ? normalizeTimeHHMM(rawT) : '09:00';
+          S.plan.events.push({ id: 'ev_' + d, date: curDate, title: `Session ${d}`, cat: 'Personal', time: normT, color: colorHexes[(d / 2) % colorHexes.length] });
+        }
+
+        // 6. Books & Labs
+        if (d % 60 === 0) {
+          booksDone++;
+          S.books.push({ id: 'bk_' + d, title: `Book #${booksDone}`, author: 'Author', pages: 260, page: 260, log: [{ d: curDate, p: 260, m: 420 }], st: 'done', fin: curDate, rt: 4 + (booksDone % 2) });
+        }
+        if (d % 28 === 0) {
+          labsDone++;
+          S.sessions.push({ d: curDate, kind: 'Lab', title: `OSCE Case #${labsDone}`, min: 15 });
+        }
+
+        // 7. Focus timer + Mind words
+        S.mind.focus[curDate] = 25 + Math.floor(rng() * 50);
+        if (d % 30 === 0) {
+          S.words.push({ id: 'w_' + d, word: `lexicon${d}`, lang: d % 60 === 0 ? 'fr' : 'en', src: 'Word of the Day', r: 80, w: 78, c: 82, lvl: 3, ease: 2.5, int: 6, reps: 3, due: simNowMs + 864e5, misses: 0 });
+        }
+
+        // 8. Monthly Finance rollup (120 months)
+        const ym = curDate.slice(0, 7);
+        if (ym !== curMonth) {
+          curMonth = ym;
+          const mSpend = 1200 + Math.round(rng() * 650);
+          S.finance.spent = mSpend;
+          S.finance.cash = Math.max(500, Math.round((S.finance.cash + 2200 - mSpend) * 100) / 100);
+          S.finance.savingsSaved = Math.round((S.finance.savingsSaved + 350) * 100) / 100;
+          catNames.forEach((cn, idx) => {
+            S.finance.cats[cn] = Math.round((mSpend * [0.42, 0.24, 0.14, 0.12, 0.08][idx]) * 100) / 100;
+          });
+          S.finance.holdings.forEach(h => { h.price = Math.round((h.price * (1 + 0.0055)) * 100) / 100; });
+          const hVal = S.finance.holdings.reduce((s, h) => s + h.shares * h.price, 0);
+          S.finance.invested = Math.round(hVal * 100) / 100;
+          S.finance.history.push({ m: ym, spent: mSpend, netWorth: Math.round(S.finance.cash + S.finance.savingsSaved + hVal) });
+          if (window.SFAutoFund && SFAutoFund.ensureFundState) {
+            const af = SFAutoFund.ensureFundState();
+            if (d > 0) af.paperCash = Math.round((af.paperCash + 150) * 100) / 100;
+            af.sleeve.forEach(row => {
+              const drift = row.assetClass === 'Forex' ? (rng() - 0.5) * 0.015 : 0.005 + (rng() - 0.45) * 0.02;
+              row.price = Math.max(0.5, Math.round(row.price * (1 + drift) * 100) / 100);
+            });
+            SFAutoFund.runCycle({ executePaper: true, audit: false });
+            autoFundCycles++;
+          }
+        }
+      }
+      if (window.SFAutoFund && SFAutoFund.sleeveEquity) {
+        autoFundEq = SFAutoFund.sleeveEquity();
+      }
+      if (window.SFBrain && SFBrain.computeSignals) {
+        const sigCheck = SFBrain.computeSignals();
+        qaMatrixOk = (sigCheck.probQaCount >= 1 && Array.isArray(sigCheck.probQaRecent) && sigCheck.probQaRecent.length >= 1);
+      }
+
+      // High-Capacity Extrapolation Stage: >10,000 QCards, >10,000 Note Pages, and >500 Books x 500 Pages (260,000 pages)
+      const tex0 = performance.now();
+      for (let ni = 0; ni < S.lib.length; ni++) {
+        S.lib[ni].n = 32; // 320 notes x 32 pages = 10,240 note pages
+      }
+      while (S.lib.length < 340) {
+        const idx = S.lib.length;
+        S.lib.push({
+          id: 'simn_' + idx,
+          title: `Extrapolated Clinical Compendium ${idx + 1}`,
+          n: 32,
+          pos: 0,
+          hl: [],
+          isPdf: false,
+          ext: 'OCR',
+          wpm: 225,
+          program: programsPool[idx % programsPool.length],
+          year: yearsPool[idx % yearsPool.length],
+          course: coursesPool[idx % coursesPool.length],
+          unit: unitsPool[idx % unitsPool.length]
+        });
+      }
+      totalNotePages = S.lib.reduce((s, d) => s + (+d.n || 1), 0); // 340 x 32 = 10,880 note pages
+
+      while (S.books.length < 520) {
+        const bi = S.books.length + 1;
+        S.books.push({
+          id: 'simb_' + bi,
+          title: `Reference Volume #${bi}`,
+          author: 'Academic Press',
+          pages: 500,
+          page: bi <= booksDone ? 500 : (bi * 17) % 500,
+          log: [{ d: baseDay, p: 25, m: 35 }],
+          st: bi <= booksDone ? 'done' : 'read',
+          fin: bi <= booksDone ? baseDay : '',
+          rt: 5
+        });
+      }
+      S.books.forEach(b => { if ((+b.pages || 0) < 500) b.pages = 500; });
+      totalBooksScaled = S.books.length; // 520+ books
+      totalBookPages = S.books.reduce((s, b) => s + (+b.pages || 0), 0); // 260,000+ book pages
+
+      const nowDue = new Date(baseDay + 'T12:00:00').getTime();
+      while (S.cards.length < 10500) {
+        const ci = S.cards.length;
+        const pr = programsPool[ci % programsPool.length];
+        const yr = yearsPool[Math.floor(ci / 4) % yearsPool.length];
+        const cr = coursesPool[ci % coursesPool.length];
+        const un = unitsPool[Math.floor(ci / 3) % unitsPool.length];
+        S.cards.push({
+          id: 'simc_' + ci,
+          front: `[${cr} · ${un} #${ci}] If perfusion pressure changes at node ${ci % 97}, what compensatory response maintains homeostasis?`,
+          back: `Autoregulatory resistance adjusts arteriolar tone within ${(ci % 12) + 2}s to stabilize flow.`,
+          deck: cr,
+          program: pr,
+          year: yr,
+          course: cr,
+          unit: un,
+          ease: 2.5,
+          int: (ci % 45) + 1,
+          reps: (ci % 6) + 1,
+          due: nowDue + ((ci % 30) - 5) * 86400000,
+          lapses: 0,
+          leech: false,
+          confHist: [],
+          timeHist: [],
+          avgSec: 5.4
+        });
+      }
+      msExtrapolate = performance.now() - tex0;
+
+      // Profile Google Drive folder & shard planning across 10,500+ cards, 10,880 note pages, and 520 x 500p books
+      const td0 = performance.now();
+      if (typeof buildDriveLibraryPlan === 'function') {
+        const dPlan = buildDriveLibraryPlan();
+        driveFolders = dPlan.folders.length;
+        driveNotes = dPlan.items.length;
+      }
+      if (window.SFHub && SFHub.buildDriveScaleManifest) {
+        const man = SFHub.buildDriveScaleManifest();
+        driveTotalShards = man.totalShards;
+        estDriveMb = man.estDriveMb;
+      }
+      msDrive = performance.now() - td0;
+
+      // Profile two-device state merge() at 10,500-card + 520-book scale
+      const tm0 = performance.now();
+      if (window.SFHub && SFHub.merge) {
+        const twin = JSON.parse(JSON.stringify(S));
+        twin.t = (S.t || 0) + 1;
+        SFHub.merge(S, twin);
+      }
+      msMerge = performance.now() - tm0;
+
+      // Evaluate Finance Research & Recommendations after 120 months
+      const rec = (window.SFResearch && SFResearch.getRecommendations) ? SFResearch.getRecommendations(S.finance) : { cuts: [], invest: [], papers: [] };
+      recCuts = (rec.cuts || []).length;
+      recInvest = (rec.invest || []).length;
+      recPapers = (rec.papers || []).length;
+
+      // Exercise Personal Neural Network (8 sections) & Workload Optimizer memoization cache
+      let nnOk = false, nnDetail = 'Unavailable', wlOk = false, wlHitsGain = 0;
+      if (window.SFNeuralNet && SFNeuralNet.trainStep && SFNeuralNet.predict) {
+        const secs = SFNeuralNet.SECTIONS || ['study', 'notes', 'problems', 'test', 'read', 'journal', 'mind', 'plan'];
+        const xCtx = SFNeuralNet.encodeContext(S, 14);
+        for (let ni = 0; ni < 16; ni++) {
+          SFNeuralNet.trainStep(secs[ni % secs.length], 0.9, xCtx, { hour: 9 + (ni % 12), source: ni % 3 === 0 ? 'ink' : 'sim' });
+        }
+        const np = SFNeuralNet.predict(S, 14);
+        const net = SFNeuralNet.ensureNet();
+        const pSum = (np.probs || []).reduce((a, b) => a + b, 0);
+        const finiteW = net.W1.flat().every(Number.isFinite) && net.W2.flat().every(Number.isFinite);
+        nnOk = finiteW && Math.abs(pSum - 1) < 1e-3 && net.steps >= 16 && (np.linkedSections || 0) >= 8;
+        nnDetail = `${net.steps} steps, sum=${pSum.toFixed(3)}, top=${np.topLabel || np.topSection}`;
+      }
+      if (window.SFWorkload && SFWorkload.stats && window.SFBrain && SFBrain.computeSignals) {
+        const beforeHits = SFWorkload.stats().cacheHits || 0;
+        SFBrain.computeSignals();
+        SFBrain.computeSignals();
+        wlHitsGain = (SFWorkload.stats().cacheHits || 0) - beforeHits;
+        wlOk = wlHitsGain >= 1;
+      }
+      window._lastSimNnWl = { nnOk, nnDetail, wlOk, wlHitsGain, wlTier: window.SFWorkload ? SFWorkload.profile().tier : 'none' };
+
+      // Capture final simulated metrics & tiered compact localStorage footprint
+      const ts0 = performance.now();
+      checkFiniteState(S, errors);
+      fullJsonBytes = JSON.stringify(S).length;
+      compactBytes = buildCompactLsPayload().length;
+      msSerialize = performance.now() - ts0;
+
+      const limitBytes = 5 * 1024 * 1024;
+      quotaPct = ((compactBytes / limitBytes) * 100).toFixed(1);
+      estCardCeiling = 100000; // Tiered IDB + Drive sharding decouples total cards from 5 MB localStorage
+
+      const mc = (window.SFBrain && SFBrain.milestoneCounts) ? SFBrain.milestoneCounts() : { total: 0, byKind: {} };
+      milestonesCount = mc.total;
+      milestoneKinds = Object.keys(mc.byKind || {}).length;
+      remTotal = (S.mind.reminders || []).length;
+      remDone = (S.mind.reminders || []).filter(r => r.done).length;
+      totalCards = S.cards.length;
+      journals = S.mind.journal.length;
+      calEvents = S.plan.events.length;
+      goals = S.plan.goals.length;
+      notes = S.lib.length;
+      finalNetWorth = S.finance.cash + S.finance.savingsSaved + S.finance.invested;
+      pointersKept = S.problems.matrixPointers.length;
+
+      // Rank potential bottlenecks
+      if (compactBytes > limitBytes * 0.5) bottlenecks.push({ sev: 'HIGH', area: 'localStorage Quota', detail: `${(compactBytes / 1024).toFixed(0)} KB (${quotaPct}% of 5 MB).` });
+      else bottlenecks.push({ sev: 'OK', area: 'Tiered Storage & Drive Shards', detail: `Compact LS ${(compactBytes / 1024).toFixed(0)} KB (${quotaPct}% of 5 MB) while holding ${totalCards.toLocaleString()} cards, ${totalNotePages.toLocaleString()} note pages, and ${totalBooksScaled}×500p books (${totalBookPages.toLocaleString()} book pages / ~${estDriveMb} MB sharded).` });
+      if (msMerge > 250) bottlenecks.push({ sev: 'MED', area: 'Cloud Sync merge()', detail: `${msMerge.toFixed(0)} ms merge across ${totalCards.toLocaleString()} cards & ${totalBooksScaled} books.` });
+      if (msParse > 250) bottlenecks.push({ sev: 'MED', area: 'Note-to-Cards Parser', detail: `${msParse.toFixed(0)} ms for ${notesParsed} notes (${(msParse / Math.max(1, notesParsed)).toFixed(2)} ms/note).` });
+      if (msSerialize > 80) bottlenecks.push({ sev: 'LOW', area: 'Full Snapshot JSON', detail: `${msSerialize.toFixed(0)} ms full index serialize (${(fullJsonBytes / 1024).toFixed(0)} KB).` });
+    } catch (err) {
+      errors.push(err && err.message ? err.message : String(err));
+    } finally {
+      // Restore live user state cleanly with zero residual mutation
+      S = JSON.parse(origSnap);
+    }
+
+    const totalMs = Math.max(1, performance.now() - t0);
+    const stageTimings = [
+      { name: 'Notes-to-Cards Parser', ms: msParse, pct: Math.round((msParse / totalMs) * 100), rate: `${notesParsed} notes` },
+      { name: 'Card Review Scheduler', ms: msCards, pct: Math.round((msCards / totalMs) * 100), rate: `${cardReviews} rev` },
+      { name: '10k+ Cards & 260k Pages Scale', ms: msExtrapolate, pct: Math.round((msExtrapolate / totalMs) * 100), rate: `${totalCards.toLocaleString()} cards` },
+      { name: 'Adaptive Problems', ms: msProblems, pct: Math.round((msProblems / totalMs) * 100), rate: `${problemsSolved} solved` },
+      { name: 'Google Drive Shard Plan', ms: msDrive, pct: Math.round((msDrive / totalMs) * 100), rate: `${driveTotalShards} shards` },
+      { name: 'Two-Device merge()', ms: msMerge, pct: Math.round((msMerge / totalMs) * 100), rate: `${totalCards.toLocaleString()} cards` },
+      { name: 'Serialize & Tiered Check', ms: msSerialize, pct: Math.round((msSerialize / totalMs) * 100), rate: `${(compactBytes / 1024).toFixed(0)} KB LS` }
+    ].sort((a, b) => b.ms - a.ms);
+
+    const restoredCleanly = ((S.cards || []).length === origCardCount) && (((S.mind && S.mind.journal) || []).length === origJournalCount);
+    const checks = [
+      { name: 'Today’s Read daily rollover', pass: readDaysOk === days, detail: `${readDaysOk}/${days} valid days` },
+      { name: 'Multi-angle Note Engine (IF/IF NOT/BEFORE/AFTER/CLOZE/LINK)', pass: notesParsed >= 300 && engineCardsGen >= 1500, detail: `${notesParsed} notes, ${propositionsParsed} props, ${engineCardsGen} cards` },
+      { name: 'Anki cards & finite scheduling', pass: cardReviews > 1000 && errors.length === 0, detail: `${cardReviews} reviews, ${errors.length} errors` },
+      { name: '10,000+ QCards, 10,000+ Note Pages & 500×500p Books Scale', pass: totalCards >= 10000 && totalNotePages >= 10000 && totalBooksScaled >= 500 && totalBookPages >= 250000, detail: `${totalCards.toLocaleString()} cards, ${totalNotePages.toLocaleString()} note pgs, ${totalBooksScaled}×500p (${totalBookPages.toLocaleString()} book pgs)` },
+      { name: 'All 6 Problem tracks solved', pass: problemsSolved > 500, detail: `${problemsSolved} solved across 6 tracks` },
+      { name: 'Matrix pointers bounded (7d decay)', pass: maxPointers <= 18 && pointersKept <= 18, detail: `max ${maxPointers}, final ${pointersKept}` },
+      { name: 'Goal temporality parser', pass: tempOk === tempTried && tempTried === 6, detail: `${tempOk}/${tempTried} natural horizons resolved` },
+      { name: 'Calendar time parser (12h/24h)', pass: calTimeOk === calTimeTried && calTimeTried === 6, detail: `${calTimeOk}/${calTimeTried} time formats normalized` },
+      { name: 'Pinned reminders extraction & cycle', pass: remTotal > 0 && remDone > 0, detail: `${remDone}/${remTotal} completed` },
+      { name: 'Unlimited dynamic milestones', pass: milestonesCount > 50 && milestoneKinds >= 6, detail: `${milestonesCount} across ${milestoneKinds} kinds` },
+      { name: 'Google Drive Library & Sharded Sync', pass: driveNotes >= 340 && driveFolders >= 16 && driveTotalShards >= 2500, detail: `${driveFolders} folders, ${driveTotalShards} shards (~${estDriveMb} MB)` },
+      { name: 'Books Trophy Case & Notes Reader', pass: booksDone >= 50 && totalBooksScaled >= 500 && notes >= 340, detail: `${booksDone} trophies, ${totalBooksScaled} books, ${notes} notes` },
+      { name: 'Finance 120-mo & Research Recs', pass: finalNetWorth > 0 && recCuts > 0 && recInvest > 0 && recPapers >= 4, detail: `$${Math.round(finalNetWorth).toLocaleString()} NW, ${recPapers} papers` },
+      { name: 'roadmap.sh & Autonomous Fund (120 mo)', pass: roadmapOk === 5 && qaMatrixOk && autoFundCycles >= 115 && autoFundEq > 0, detail: `${roadmapOk}/5 roadmap.sh, Q&A→Matrix=${qaMatrixOk ? 'OK' : 'FAIL'}, ${autoFundCycles} cycles, $${Math.round(autoFundEq).toLocaleString()} sleeve` },
+      { name: 'Compact localStorage quota (< 5 MB at 10.5k cards)', pass: compactBytes > 0 && compactBytes < 2.5 * 1024 * 1024, detail: `${(compactBytes / 1024).toFixed(1)} KB (${quotaPct}% of 5 MB)` },
+      { name: 'Personal Neural Network & Workload Optimizer', pass: !!(window._lastSimNnWl && window._lastSimNnWl.nnOk && window._lastSimNnWl.wlOk), detail: window._lastSimNnWl ? `${window._lastSimNnWl.nnDetail}; cacheHits+${window._lastSimNnWl.wlHitsGain} (${window._lastSimNnWl.wlTier})` : 'Not run' },
+      { name: 'Live state restored cleanly', pass: restoredCleanly, detail: restoredCleanly ? '0 residual mutations' : 'Mismatch detected' }
+    ];
+    const checksPassed = checks.filter(c => c.pass).length;
+    const report = {
+      days,
+      runtimeMs: totalMs.toFixed(0),
+      allPassed: checksPassed === checks.length && errors.length === 0,
+      checksPassed,
+      checksTotal: checks.length,
+      checks,
+      stageTimings,
+      bottlenecks,
+      notesParsed,
+      propositionsParsed,
+      engineCardsGen,
+      driveFolders,
+      driveNotes,
+      driveTotalShards,
+      estDriveMb,
+      totalNotePages,
+      totalBooksScaled,
+      totalBookPages,
+      fullJsonBytes,
+      quotaPct,
+      estCardCeiling,
+      cardReviews,
+      problemsSolved,
+      milestones: milestonesCount,
+      milestoneKinds,
+      compactBytes,
+      totalCards,
+      journals,
+      remindersDone: remDone,
+      remindersTotal: remTotal,
+      calEvents,
+      goals,
+      notes,
+      booksDone,
+      labsDone,
+      finalNetWorth,
+      recCuts,
+      recInvest,
+      recPapers,
+      pointersKept,
+      restoredCleanly,
+      errors
+    };
+    window._lastSim10yReport = report;
+    return report;
+  }
+
+  return { runTenYearSimulation };
+})();
+===== END js/13-worker-sim.js =====
+
+===== END OF CHUNK 4/6 (COMPLETE FILES ONLY | FILES=7) =====

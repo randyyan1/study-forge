@@ -1,0 +1,89 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
+const root = process.cwd();
+const idx = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+const jsDir = path.join(root, 'js');
+const jsFiles = fs.readdirSync(jsDir).filter(f => f.endsWith('.js')).sort();
+
+// 1. Strict index.html <-> sw.js <-> js/*.js parity
+const scriptMatches = [...idx.matchAll(/<script\s+src="(js\/[^"]+)"><\/script>/g)].map(m => m[1]);
+const scriptSet = new Set(scriptMatches);
+if (scriptSet.size !== scriptMatches.length) {
+  throw new Error('Duplicate <script> tags found in index.html');
+}
+for (const f of jsFiles) {
+  const rel = 'js/' + f;
+  if (!scriptSet.has(rel)) throw new Error(`Unloaded JS module in index.html: ${rel}`);
+  if (!sw.includes(`./${rel}`)) throw new Error(`Uncached JS module in sw.js APP_SHELL: ${rel}`);
+}
+
+// 2. Verify all required cross-file globals & SF* namespaces are defined
+const combined = scriptMatches.map(rel => fs.readFileSync(path.join(root, rel), 'utf8')).join('\n');
+const requiredSymbols = [
+  { name: 'normState', re: /function\s+normState\s*\(/ },
+  { name: 'render', re: /function\s+render\s*\(/ },
+  { name: 'renderBg', re: /window\.renderBg\s*=/ },
+  { name: 'sfPatch', re: /window\.sfPatch\s*=/ },
+  { name: 'setRoute', re: /function\s+setRoute\s*\(/ },
+  { name: 'rateCard', re: /function\s+rateCard\s*\(/ },
+  { name: 'gradeReading', re: /function\s+gradeReading\s*\(/ },
+  { name: 'normalizeTimeHHMM', re: /function\s+normalizeTimeHHMM\s*\(/ },
+  { name: 'renderReading', re: /function\s+renderReading\s*\(/ },
+  { name: 'renderStudyNotes', re: /function\s+renderStudyNotes\s*\(/ },
+  { name: 'renderTestView', re: /function\s+renderTestView\s*\(/ },
+  { name: 'renderLibraryView', re: /function\s+renderLibraryView\s*\(/ },
+  { name: 'SFStorage', re: /window\.SFStorage\s*=/ },
+  { name: 'SFInk', re: /window\.SFInk\s*=/ },
+  { name: 'SFPicNotes', re: /window\.SFPicNotes\s*=/ },
+  { name: 'SFNoteEngine', re: /window\.SFNoteEngine\s*=/ },
+  { name: 'SFOcclusion', re: /window\.SFOcclusion\s*=/ },
+  { name: 'SFProblems', re: /window\.SFProblems\s*=/ },
+  { name: 'SFSecurity', re: /window\.SFSecurity\s*=/ },
+  { name: 'SFAutoFund', re: /window\.SFAutoFund\s*=/ },
+  { name: 'SFWorkload', re: /window\.SFWorkload\s*=/ },
+  { name: 'SFNeuralNet', re: /window\.SFNeuralNet\s*=/ }
+];
+for (const sym of requiredSymbols) {
+  if (!sym.re.test(combined)) throw new Error(`Missing required symbol definition: ${sym.name}`);
+}
+
+// 3. Ensure critical view functions are defined exactly once (prevent silent shadowing)
+const uniqueFns = ['renderReading', 'renderStudyNotes', 'renderTestView', 'renderLibraryView', 'renderStudy', 'renderSettings'];
+for (const fn of uniqueFns) {
+  const hits = combined.match(new RegExp(`function\\s+${fn}\\s*\\(`, 'g')) || [];
+  if (hits.length !== 1) throw new Error(`Expected exactly 1 definition of function ${fn}, found ${hits.length}`);
+}
+
+// 4. Centralized CSP consistency across Caddyfile, main.js, and Start-StudyForge-Windows.ps1
+const cspJson = JSON.parse(fs.readFileSync(path.join(root, 'desktop/csp-policy.json'), 'utf8'));
+const canonicalCsp = String(cspJson.csp || '').trim();
+if (!canonicalCsp || canonicalCsp.includes('unsafe-eval')) {
+  throw new Error('desktop/csp-policy.json must be non-empty and free of unsafe-eval');
+}
+const caddy = fs.readFileSync(path.join(root, 'desktop/vps/Caddyfile'), 'utf8');
+if (caddy.includes('unsafe-eval')) throw new Error('Caddyfile must not contain unsafe-eval');
+if (!caddy.includes(canonicalCsp)) throw new Error('Caddyfile CSP drifted from desktop/csp-policy.json');
+
+const mainJs = fs.readFileSync(path.join(root, 'desktop/main.js'), 'utf8');
+if (!mainJs.includes('csp-policy.json') || !mainJs.includes(canonicalCsp)) {
+  throw new Error('desktop/main.js must load and match desktop/csp-policy.json');
+}
+const winPs1 = fs.readFileSync(path.join(root, 'desktop/Start-StudyForge-Windows.ps1'), 'utf8');
+if (!winPs1.includes('csp-policy.json')) {
+  throw new Error('desktop/Start-StudyForge-Windows.ps1 must load desktop/csp-policy.json');
+}
+
+// 5. Ensure VPS sync has no sudoers / sudo restart dependency and macOS entitlements split is intact
+const updateSh = fs.readFileSync(path.join(root, 'desktop/vps/update-from-git.sh'), 'utf8');
+if (/sudo\s+\/bin\/systemctl/.test(updateSh)) throw new Error('update-from-git.sh must not invoke sudo systemctl');
+const macPlist = fs.readFileSync(path.join(root, 'desktop/entitlements.mac.plist'), 'utf8');
+if (macPlist.includes('allow-unsigned-executable-memory') || macPlist.includes('allow-jit')) {
+  throw new Error('Main macOS entitlements must not grant allow-jit or allow-unsigned-executable-memory');
+}
+if (!fs.existsSync(path.join(root, 'desktop/entitlements.mac.inherit.plist'))) {
+  throw new Error('Missing desktop/entitlements.mac.inherit.plist');
+}
+
+console.log(`Module & Security Verification Passed: ${jsFiles.length} JS modules, ${requiredSymbols.length} contracts, CSP synced.`);

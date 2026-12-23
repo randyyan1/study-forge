@@ -90,6 +90,15 @@ Return ONLY a JSON array: [{"type":"Research Paper","title":"","author":"","sour
 
   function getRecommendations(fin) {
     const f = fin || (S && S.finance) || {};
+    const catKeys = f.cats && typeof f.cats === 'object' ? Object.keys(f.cats).length : 0;
+    const rev = `${+f.cash||0}|${+f.savingsSaved||0}|${+f.monthlyBudget||0}|${+f.spent||0}|${+f.invested||0}|${(f.holdings||[]).length}|${catKeys}|${String(f.researchNote||'').length}`;
+    if (window.SFWorkload && SFWorkload.memo) {
+      return SFWorkload.memo('research:recs', rev, () => getRecommendationsUncached(f));
+    }
+    return getRecommendationsUncached(f);
+  }
+
+  function getRecommendationsUncached(f) {
     const cash = Math.max(0, +f.cash || 0);
     const saved = Math.max(0, +f.savingsSaved || 0);
     const bud = Math.max(100, +f.monthlyBudget || 1500);

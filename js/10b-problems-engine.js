@@ -20,6 +20,11 @@ window.SFProblems = (() => {
   let qaBusy = false;
   let savedTrack = 'all';
   let savedUnit = 'all';
+  let probSessionActive = false;
+
+  function exitSession() {
+    probSessionActive = false;
+  }
 
   const DEFAULT_SAVED_CONCEPTS = Object.freeze([
     {
@@ -692,6 +697,19 @@ ${tk === 'code'
       return;
     }
 
+    if (!probSessionActive) {
+      const topicLbl = P.activeUnit === 'all' ? 'All Topics' : P.activeUnit;
+      v.innerHTML = `<div class="prob-shell">
+        ${sidebar}
+        <div class="c sq-card" style="padding:28px 24px">
+          <div class="m" style="margin-bottom:6px">${esc(meta.label)}</div>
+          <h2 style="margin:0 0 18px">${esc(topicLbl)}</h2>
+          <button class="b pri" style="margin:0" data-prob="startsession">Begin Session</button>
+        </div>
+      </div>`;
+      return;
+    }
+
     const prob = pickNextProblem(false);
 
     let answerHtml = '';
@@ -747,50 +765,56 @@ ${tk === 'code'
       </div>
     </div>` : '';
 
-    v.innerHTML = `<div class="prob-shell">
-      ${sidebar}
-      <div class="c sq-card sf-study-card">
-        <div class="pillbar" style="border-bottom:1px solid var(--bd);padding-bottom:8px;margin-bottom:10px">
+    v.innerHTML = `<div class="study-review-fs">
+      <div class="study-review-fs-top">
+        <div class="sf-actions-tight">
           <b>${esc(meta.label)} · ${esc(prob.unit)}</b>
-          <button class="b sm sq-btn" style="margin:0" data-prob="next">Next Problem →</button>
         </div>
-        ${roadmapBannerHtml}
-        ${prob.passage ? `<div class="prob-passage" style="border-radius:2px">${esc(prob.passage)}</div>` : ''}
-        <div class="q" style="font-size:18px;line-height:1.5">${esc(prob.prompt)}</div>
-        ${answerHtml}
-        ${hintItems.map((h, i) => `<div class="prob-hint" style="border-radius:2px"><b>Hint ${i + 1}:</b> ${esc(h)}</div>`).join('')}
-        ${(() => {
-          const curQaList = (P.qaDb || []).filter(x => x.prompt === prob.prompt).slice().reverse();
-          return `<div class="sq-tile" style="margin-top:12px">
-            <div class="pillbar" style="margin-bottom:6px">
-              <b>Problem AI Chat</b>
-            </div>
-            ${curQaList.length ? `<div class="sf-scroll-q" style="max-height:170px;margin-bottom:8px">${curQaList.map(item => `<div style="padding:5px 0;border-bottom:1px solid var(--bd)">
-              <div style="font-size:13.5px"><b>Q:</b> ${esc(item.q)}</div>
-              <div class="m sf-pre" style="font-size:13px;margin-top:2px"><b>A:</b> ${esc(item.a)}</div>
-            </div>`).join('')}</div>` : ''}
-            <div class="sf-inline-pair">
-              <input id="probQaIn" placeholder="Ask a question about this problem…" value="${esc(qaDraft)}" style="margin:0"${qaBusy ? ' disabled' : ''}>
-              <button class="b sm pri sq-btn" style="margin:0;flex-shrink:0" data-prob="askai"${qaBusy ? ' disabled' : ''}>${qaBusy ? 'Thinking…' : 'Ask AI'}</button>
-            </div>
-          </div>`;
-        })()}
-        <div class="pillbar" style="margin-top:14px">
-          <div class="sf-actions-tight">
-            ${prob.type === 'code'
-              ? `<button class="b pri sq-btn" data-prob="submit">Run &amp; Grade</button>`
-              : (!graded ? `<button class="b pri sq-btn" data-prob="submit">Check Answer</button>` : `<button class="b pri sq-btn" data-prob="next">Next Problem →</button>`)}
-            ${hasMoreHints ? `<button class="b sm sq-btn" data-prob="hint">Hint (${hintsShown}/${prob.hints.length})</button>` : ''}
-            ${prob.sol ? `<button class="b sm sq-btn" data-prob="sol">${showSol ? 'Hide Solution' : 'Worked Solution'}</button>` : ''}
-          </div>
-          <div class="sf-actions-tight">
-            <select id="probProgSel" class="compact-sel" style="margin:0" aria-label="Program">${['Problems', ...(typeof progList === 'function' ? progList().filter(p => p !== 'Problems') : [])].map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('')}</select>
-            <button class="b sm sq-btn" style="margin:0" data-prob="saveconcept">Save Concept</button>
-          </div>
+        <div class="sf-actions-tight">
+          <button class="b sm" style="margin:0" data-prob="next">Next Problem →</button>
+          <button class="b sm pri" style="margin:0" data-prob="endsession">Finish</button>
         </div>
-        ${resultHtml}
-        ${showSol && prob.sol ? `<div class="sq-tile sf-study-reveal" style="margin-top:10px"><b>Worked Solution:</b><div class="sf-pre" style="margin-top:4px;font-weight:400">${esc(prob.sol)}</div></div>` : ''}
-        ${prob.source ? `<div class="m" style="margin-top:10px;font-size:11.5px">${esc(prob.source)}</div>` : ''}
+      </div>
+      <div class="study-review-fs-stage">
+        <div style="width:100%;max-width:860px;margin:0 auto">
+          ${roadmapBannerHtml}
+          ${prob.passage ? `<div class="prob-passage" style="border-radius:var(--r-sm)">${esc(prob.passage)}</div>` : ''}
+          <div class="q" style="font-size:19px;line-height:1.55">${esc(prob.prompt)}</div>
+          ${answerHtml}
+          ${hintItems.map((h, i) => `<div class="prob-hint" style="border-radius:var(--r-sm)"><b>Hint ${i + 1}:</b> ${esc(h)}</div>`).join('')}
+          ${(() => {
+            const curQaList = (P.qaDb || []).filter(x => x.prompt === prob.prompt).slice().reverse();
+            return `<div class="sq-tile" style="margin-top:14px">
+              <div class="pillbar" style="margin-bottom:6px">
+                <b>Problem AI Chat</b>
+              </div>
+              ${curQaList.length ? `<div class="sf-scroll-q" style="max-height:170px;margin-bottom:8px">${curQaList.map(item => `<div style="padding:5px 0;border-bottom:1px solid var(--bd)">
+                <div style="font-size:13.5px"><b>Q:</b> ${esc(item.q)}</div>
+                <div class="m sf-pre" style="font-size:13px;margin-top:2px"><b>A:</b> ${esc(item.a)}</div>
+              </div>`).join('')}</div>` : ''}
+              <div class="sf-inline-pair">
+                <input id="probQaIn" placeholder="Ask a question about this problem…" value="${esc(qaDraft)}" style="margin:0"${qaBusy ? ' disabled' : ''}>
+                <button class="b sm pri sq-btn" style="margin:0;flex-shrink:0" data-prob="askai"${qaBusy ? ' disabled' : ''}>${qaBusy ? 'Thinking…' : 'Ask AI'}</button>
+              </div>
+            </div>`;
+          })()}
+          <div class="pillbar" style="margin-top:14px">
+            <div class="sf-actions-tight">
+              ${prob.type === 'code'
+                ? `<button class="b pri sq-btn" data-prob="submit">Run &amp; Grade</button>`
+                : (!graded ? `<button class="b pri sq-btn" data-prob="submit">Check Answer</button>` : `<button class="b pri sq-btn" data-prob="next">Next Problem →</button>`)}
+              ${hasMoreHints ? `<button class="b sm sq-btn" data-prob="hint">Hint (${hintsShown}/${prob.hints.length})</button>` : ''}
+              ${prob.sol ? `<button class="b sm sq-btn" data-prob="sol">${showSol ? 'Hide Solution' : 'Worked Solution'}</button>` : ''}
+            </div>
+            <div class="sf-actions-tight">
+              <select id="probProgSel" class="compact-sel" style="margin:0" aria-label="Program">${['Problems', ...(typeof progList === 'function' ? progList().filter(p => p !== 'Problems') : [])].map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('')}</select>
+              <button class="b sm sq-btn" style="margin:0" data-prob="saveconcept">Save Concept</button>
+            </div>
+          </div>
+          ${resultHtml}
+          ${showSol && prob.sol ? `<div class="sq-tile sf-study-reveal" style="margin-top:10px"><b>Worked Solution:</b><div class="sf-pre" style="margin-top:4px;font-weight:400">${esc(prob.sol)}</div></div>` : ''}
+          ${prob.source ? `<div class="m" style="margin-top:10px;font-size:11.5px">${esc(prob.source)}</div>` : ''}
+        </div>
       </div>
     </div>`;
   }
@@ -898,10 +922,32 @@ ${tk === 'code'
       P.savedConcepts = P.savedConcepts.filter(x => x.id !== btn.dataset.id);
       save();
       render();
+    } else if (act === 'startsession') {
+      const m = KHAN_TRACKS[P.activeTrack] || { label: 'Problems' };
+      const topicLbl = P.activeUnit === 'all' ? 'All Topics' : P.activeUnit;
+      const title = `${m.label} · ${topicLbl}`;
+      openGoalGate('Problems', title, (goal, min) => {
+        probSessionActive = true;
+        activeSession = { kind: 'Problems', title, goal, targetMin: min, t0: Date.now() };
+        pickNextProblem(false);
+        render();
+      });
+    } else if (act === 'endsession') {
+      probSessionActive = false;
+      activeSession = activeSession || { kind: 'Problems', title: (KHAN_TRACKS[P.activeTrack] || {}).label || 'Problems', t0: Date.now() - 60000 };
+      openPostReflect();
+      render();
     } else if (act === 'scpractice') {
       if (typeof probMode !== 'undefined') probMode = 'practice';
       selectTrack(btn.dataset.track || P.activeTrack, btn.dataset.u || 'all');
-      render();
+      const m = KHAN_TRACKS[P.activeTrack] || { label: 'Problems' };
+      const topicLbl = P.activeUnit === 'all' ? 'All Topics' : P.activeUnit;
+      const title = `${m.label} · ${topicLbl}`;
+      openGoalGate('Problems', title, (goal, min) => {
+        probSessionActive = true;
+        activeSession = { kind: 'Problems', title, goal, targetMin: min, t0: Date.now() };
+        render();
+      });
     } else if (act === 'rmchk') {
       const k = btn.dataset.k || '';
       if (k) {
@@ -950,6 +996,7 @@ ${tk === 'code'
     KHAN_TRACKS,
     TRACK_ORDER,
     ensureState,
+    exitSession,
     render: renderView,
     selectTrack,
     getSummary,

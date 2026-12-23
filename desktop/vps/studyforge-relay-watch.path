@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch IBKR relay script for changes deployed by studyforge-sync
+
+[Path]
+PathChanged=/opt/studyforge/desktop/ibkr-relay-template.mjs
+Unit=studyforge-relay-watch.service
+
+[Install]
+WantedBy=multi-user.target

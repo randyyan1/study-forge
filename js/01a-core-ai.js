@@ -10,11 +10,38 @@ const addDays=(dStr,n)=>{const d=new Date(dStr+'T12:00:00');d.setDate(d.getDate(
 const normWord=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z]/g,'');
 const shuf=a=>a.sort(()=>Math.random()-.5);
 
-// ==================== STARTUP HELPERS: idle work, lazy scripts, logo ====================
+// ==================== STARTUP HELPERS: idle work, SRI-verified lazy scripts, keyed patch, logo ====================
 const idle=f=>window.requestIdleCallback?requestIdleCallback(f,{timeout:2000}):setTimeout(f,12); // Safari has no rIC
-const loadJS=u=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.async=true;s.onload=ok;s.onerror=()=>{s.remove();no(new Error('load failed'))};document.head.appendChild(s)});
-let _three=null; // three.js (~700 KB) loads only when 3D Anatomy is opened, not at startup
-const loadThree=()=>_three||(_three=(window.THREE&&THREE.OrbitControls?Promise.resolve():loadJS('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js').then(()=>Promise.all(['controls/OrbitControls','loaders/GLTFLoader'].map(p=>loadJS('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/'+p+'.js'))))).catch(e=>{_three=null;throw e}));
+window.sfPatch=(id,txt)=>{const el=$(id);if(el&&el.textContent!==String(txt))el.textContent=String(txt)};
+const loadJS=(u,opts)=>new Promise((ok,no)=>{
+  const o=(opts&&typeof opts==='object')?opts:{};
+  const tryLoad=(src,integrity,onFail)=>{
+    const s=document.createElement('script');
+    s.src=src;s.async=true;
+    if(integrity&&/^https?:/.test(src)){s.integrity=integrity;s.crossOrigin='anonymous'}
+    s.onload=ok;
+    s.onerror=()=>{s.remove();onFail()};
+    document.head.appendChild(s);
+  };
+  if(o.localFallback&&!navigator.onLine){
+    tryLoad(o.localFallback,'',()=>tryLoad(u,o.integrity,()=>no(new Error('load failed'))));
+    return;
+  }
+  tryLoad(u,o.integrity,()=>{
+    if(o.localFallback)tryLoad(o.localFallback,'',()=>no(new Error('load failed')));
+    else no(new Error('load failed'));
+  });
+});
+let _three=null; // three.js (~600 KB) loads only when 3D Anatomy is opened, pinned with SHA-384 SRI
+const THREE_SRI={
+  core:'sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu',
+  orbit:'sha384-wagZhIFgY4hD+7awjQjR4e2E294y6J2HSnd8eTNc15ZubTeQeVRZwhQJ+W6hnBsf',
+  gltf:'sha384-fljlqkjWlmSFjkESkQvm77heIZpoWmXEOzlCA7kOpGUH+95Zk0yGfQieWM2q136E'
+};
+const loadThree=()=>_three||(_three=(window.THREE&&THREE.OrbitControls?Promise.resolve():loadJS('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',{integrity:THREE_SRI.core,localFallback:'./vendor/three.min.js'}).then(()=>Promise.all([
+  loadJS('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js',{integrity:THREE_SRI.orbit,localFallback:'./vendor/OrbitControls.js'}),
+  loadJS('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js',{integrity:THREE_SRI.gltf,localFallback:'./vendor/GLTFLoader.js'})
+]))).catch(e=>{_three=null;throw e}));
 // Logo: a smith silhouette hammering glowing iron in the cave (original artwork). One source, used everywhere.
 const LOGO='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="512" height="512"><defs><radialGradient id="g" cx="47" cy="45" r="36" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffd98a"/><stop offset=".28" stop-color="#ff8f24"/><stop offset=".66" stop-color="#c2410c" stop-opacity=".5"/><stop offset="1" stop-color="#2a1a10" stop-opacity="0"/></radialGradient><clipPath id="c"><rect width="64" height="64" rx="14"/></clipPath></defs><g clip-path="url(#c)"><rect width="64" height="64" fill="#1c130d"/><path d="M5 70V31Q5 4 32 4t27 27v39Z" fill="#2c1d13"/><rect width="64" height="64" fill="url(#g)"/><g fill="#0b0806"><path d="M31 46h27v4h-8l1 4 4 4v4H34v-4l4-4 1-4h-5q-3-1-3-4Z"/><path d="M18 15l1-5 4-2 4 2 1 5-2 3h-6Z"/><path d="M17 21l9-1 4 4-3 10-2 11H14l1-14Z"/><path d="M10 62l5-17h6l-4 17Zm9 0l5-17h6l-2 17Z"/><path d="M26 22l15 2v4L26 29Z"/><path d="M39.200 24.600l2.400-.9 7.600 14.300-2.400.9Z"/><path d="M41 34l12 3-1.600 6-12-3Z"/></g><g fill="#ffe9b8"><rect x="37" y="43" width="18" height="3.500" rx="1.200"/><circle cx="36" cy="35" r="1.200"/><circle cx="56" cy="33" r="1.300"/><circle cx="50" cy="26" r="1"/><circle cx="60" cy="40" r="1"/><circle cx="32" cy="41" r=".9"/></g><path d="M40 42l-6-7M54 42l5-6M46 33l1-7" stroke="#ffc766" stroke-width="1.300" stroke-linecap="round"/></g></svg>');
 $('logoMark').src=LOGO;
@@ -107,8 +134,9 @@ function normState(){
   S.finance.tx=Array.isArray(S.finance.tx)?S.finance.tx:[];
   S.finance.history=Array.isArray(S.finance.history)?S.finance.history:[];
   S.finance.cats=S.finance.cats&&typeof S.finance.cats==='object'?S.finance.cats:{};
-  S.brain=Object.assign({policy:{},brief:null,proposals:[],appliedEvo:[],cardGenMatrix:null},S.brain||{});
+  S.brain=Object.assign({policy:{},brief:null,proposals:[],appliedEvo:[],cardGenMatrix:null,neuralNet:null},S.brain||{});
   S.brain.cardGenMatrix=S.brain.cardGenMatrix&&typeof S.brain.cardGenMatrix==='object'?S.brain.cardGenMatrix:null;
+  S.brain.neuralNet=S.brain.neuralNet&&typeof S.brain.neuralNet==='object'?S.brain.neuralNet:null;
   S.brain.policy=Object.assign({spacingMod:1.0,wordHuntPlant:2,defaultFocusMin:25,eyeSpeed:1.0,dailyProblemGoal:3,promptRules:''},S.brain.policy||{});
   S.brain.policy.dailyProblemGoal=Math.max(1,Math.min(15,+S.brain.policy.dailyProblemGoal||3));
   S.brain.proposals=Array.isArray(S.brain.proposals)?S.brain.proposals:[];
@@ -412,7 +440,7 @@ function prune(){
   const H=S.hub||{},trim=(o,n)=>Object.keys(o||{}).sort().slice(0,-n).forEach(k=>delete o[k]);
   H.defs={};H.pass={};trim(H.wotd,60);trim(H.st,60);S.sessions=(S.sessions||[]).slice(-300);
 }
-const save=()=>{S.t=Date.now();if(!_sv)_sv=setTimeout(flush,400)};
+const save=()=>{S.t=Date.now();if(!_sv)_sv=setTimeout(flush,window.SFWorkload?SFWorkload.profile().saveDebounceMs:400)};
 addEventListener('pagehide',()=>{if(_sv)flush()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&_sv)flush()});
 

@@ -384,7 +384,45 @@ function renderSettings(v){
       </div>
     </div>`;
   }else{
+    const nn=window.SFNeuralNet&&SFNeuralNet.getSummary?SFNeuralNet.getSummary():null;
+    const wl=window.SFWorkload&&SFWorkload.stats?SFWorkload.stats():null;
+    const pPct=v=>Math.round(Math.max(0,Math.min(100,((Number(v)||0)+1)*50)));
+    const nnCard=nn?`<div class="c sq-card" style="grid-column:1 / -1">
+      <div class="pillbar" style="margin-bottom:8px">
+        <h2 style="margin:0">Personal Neural Network</h2>
+        <div class="sf-actions-tight">
+          <button class="b sm${nn.enabled?' pri':''}" style="margin:0" data-a="nntog">${nn.enabled?'Active ✓':'Paused'}</button>
+          <button class="b sm" style="margin:0" data-a="nntrain">Train Cycle</button>
+          <button class="b sm" style="margin:0" data-a="nnreset">Reset</button>
+        </div>
+      </div>
+      <div class="mgrid m4">
+        <div class="mbox"><b>${nn.linkedSections}/8</b><span>Sections Linked</span></div>
+        <div class="mbox"><b>${nn.steps}</b><span>Samples Learned</span></div>
+        <div class="mbox"><b style="font-size:15px">${esc(nn.topLabel)}</b><span>Top Affinity</span></div>
+        <div class="mbox"><b style="font-size:15px">${esc(wl?wl.label:'Standard')}</b><span>CPU Profile</span></div>
+      </div>
+      <div class="grid-2 sf-gap-8" style="margin-top:12px">
+        <div class="sq-tile">
+          <div class="m" style="margin-bottom:6px"><b>Learned Persona</b> · Peak: ${esc(nn.peakWindow)} · Focus: ${nn.recommendedFocusMin}m</div>
+          <div class="m" style="font-size:12px">Verbal ↔ Visual (${pPct(nn.persona.visualVsVerbal)}%)</div>
+          <div class="bar" style="margin:3px 0 7px"><i style="width:${pPct(nn.persona.visualVsVerbal)}%"></i></div>
+          <div class="m" style="font-size:12px">Sprint ↔ Deep (${pPct(nn.persona.deepVsSprint)}%)</div>
+          <div class="bar" style="margin:3px 0 7px"><i style="width:${pPct(nn.persona.deepVsSprint)}%"></i></div>
+          <div class="m" style="font-size:12px">Reflective ↔ Active (${pPct(nn.persona.activeVsReflective)}%)</div>
+          <div class="bar" style="margin:3px 0 7px"><i style="width:${pPct(nn.persona.activeVsReflective)}%"></i></div>
+          <div class="m" style="font-size:12px">Challenge Appetite (${pPct(nn.persona.challengeAppetite)}%)</div>
+          <div class="bar" style="margin:3px 0 0"><i style="width:${pPct(nn.persona.challengeAppetite)}%"></i></div>
+        </div>
+        <div class="sq-tile">
+          <div class="m" style="margin-bottom:6px"><b>Section Affinities</b> · Loss ${nn.lossEma}</div>
+          ${(nn.ranked||[]).slice(0,4).map(r=>`<div class="row" style="padding:4px 0"><div class="row-body"><b>${esc(r.label)}</b></div><span class="m">${Math.round(r.score*100)}%</span></div>`).join('')}
+          ${wl?`<div class="m" style="font-size:12px;margin-top:8px">Workload: ${wl.cores} cores · Budget ${wl.frameBudgetMs}ms · Save ${wl.saveDebounceMs}ms · Worker ${wl.heavyWorkerRuns} · Cache ${wl.cacheHitPct}% (${wl.cacheHits}/${wl.cacheHits+wl.cacheMisses})</div>`:''}
+        </div>
+      </div>
+    </div>`:'';
     body=`<div class="grid-2">
+      ${nnCard}
       <div class="c">
         <div class="pillbar">
           <h2>Adaptive Brain Policy</h2>

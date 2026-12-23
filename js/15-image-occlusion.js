@@ -10,10 +10,9 @@ window.SFOcclusion = (() => {
     b.textContent = `Create ${masks.length} Card${masks.length === 1 ? '' : 's'}`;
   }
 
-  function editorHTML() {
-    return `<div class="c sq-card">
-      <h2>Image Occlusion</h2>
-      <div class="sf-actions">
+  function editorHTML(opts) {
+    const bare = !!(opts && opts.bare);
+    const inner = `<div class="sf-actions">
         <label class="b sm" style="cursor:pointer">Choose Image<input type="file" id="ioFile" accept="image/*" style="display:none"></label>
       </div>
       ${img ? `<div class="io-editor"><canvas id="ioCanvas" class="io-canvas io-edit"></canvas></div>
@@ -22,7 +21,11 @@ window.SFOcclusion = (() => {
           <button class="b sm" data-a="ioundo">Undo</button>
           <button class="b sm" data-a="ioclear">Clear</button>
           <button class="b pri sm" id="ioCreateBtn" data-a="iocreate"${masks.length ? '' : ' disabled'}>Create ${masks.length} Card${masks.length === 1 ? '' : 's'}</button>
-        </div>` : ''}
+        </div>` : ''}`;
+    if (bare) return inner;
+    return `<div class="c sq-card">
+      <h2>Image Occlusion</h2>
+      ${inner}
     </div>`;
   }
 
@@ -186,10 +189,10 @@ window.SFOcclusion = (() => {
       ioclear: () => { img = ''; masks = []; labels = ''; imgEl = null; render(); },
       iocreate: async () => {
         if (!img || !masks.length) return;
-        const pr = (val('progIn') || 'General').trim() || 'General';
-        const yr = (val('yearIn') || 'Year 1').trim() || 'Year 1';
-        const cr = (val('crsIn') || val('d') || 'General').trim() || 'General';
-        const un = (val('unitIn') || 'Unit 1').trim() || 'Unit 1';
+        const pr = (val('impProg') || val('progIn') || prefillProg || 'General').trim() || 'General';
+        const yr = (val('impYear') || val('yearIn') || prefillYear || 'Year 1').trim() || 'Year 1';
+        const cr = (val('impCrs') || val('crsIn') || val('d') || prefillCourse || 'General').trim() || 'General';
+        const un = (val('impUnit') || val('unitIn') || prefillUnit || 'Unit 1').trim() || 'Unit 1';
         const dk = (val('d') || cr || 'General').trim() || 'General';
         const key = 'ioimg_' + rid();
         await tput(key, img);

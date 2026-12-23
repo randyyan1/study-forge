@@ -89,7 +89,7 @@ async function def(w){
 function tip(w,t){
   tipState={w,t,lang:(S.mind.wlang==='fr'||(S.mind.wlang!=='en'&&S.uiLang==='fr'))?'fr':'en'};
   let o=$('hTip');if(!o){o=document.createElement('div');o.id='hTip';o.className='c';document.body.appendChild(o)}
-  o.innerHTML=`<div class="pillbar"><b>${esc(w)}</b><button class="b sm" style="margin:0" data-h="tipclose">✕</button></div><div class="m" style="margin-top:4px">${esc(t)}</div>${t!=='…'?`<div class="h-tip-actions"><button class="b sm pri" style="margin:0" data-h="tipword">${esc(tr('addToDb'))}</button><button class="b sm" style="margin:0" data-h="tipcard">${esc(tr('toFlashcard'))}</button></div>`:''}`;
+  o.innerHTML=`<div class="pillbar"><b>${esc(w)}</b><button class="b sm" style="margin:0" data-h="tipclose">✕</button></div><div class="m" style="margin-top:4px">${esc(t)}</div>${t!=='…'?`<div class="h-tip-actions"><button class="b sm pri" style="margin:0" data-h="tipword">${esc(tr('addToDb'))}</button></div>`:''}`;
 }
 
 async function autoCat(manual){
@@ -163,6 +163,8 @@ function merge(a,b){
   m.mind.focus=MMax(m.mind.focus,om.focus);
   m.brain=Object.assign({},o.brain||{},m.brain||{});
   m.brain.policy=Object.assign({},(o.brain&&o.brain.policy)||{},(m.brain&&m.brain.policy)||{});
+  const mNn=m.brain&&m.brain.neuralNet, oNn=o.brain&&o.brain.neuralNet;
+  if(mNn||oNn)m.brain.neuralNet=((+(mNn&&mNn.steps)||0)>=(+(oNn&&oNn.steps)||0))?(mNn||oNn):(oNn||mNn);
   m.brain.proposals=U(m.brain.proposals,o.brain&&o.brain.proposals);
   m.brain.appliedEvo=U(m.brain.appliedEvo,o.brain&&o.brain.appliedEvo);
   const np=m.problems||{}, op=o.problems||{};

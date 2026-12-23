@@ -8,110 +8,123 @@ function importPanelHTML(){
   const defYear=prefillYear||(fYear!=='All'?fYear:'Year 1');
   const defCrs=prefillCourse||(fCourse!=='All'?fCourse:'');
   const defUnit=prefillUnit||(fUnit!=='All'?fUnit:'');
+  const mode=impCardMode||'quick';
+  const folderLabel=`${defProg||'General'} › ${defYear||'Year 1'} › ${defCrs||'General'} › ${defUnit||'Unit 1'}`;
+  const recentDocs=(S.lib||[]).slice(-3).reverse();
+
+  let cardBody='';
+  if(mode==='quick'){
+    cardBody=`<div style="margin-top:8px">
+      <div class="pillbar" style="margin-bottom:4px">
+        <span class="m"><b>Front</b></span>
+        <button class="b sm" type="button" style="margin:0;min-height:28px;padding:2px 9px;font-size:12px" data-a="clozewrap">[...] Cloze</button>
+      </div>
+      <textarea id="f" style="min-height:76px" placeholder="Question or prompt"></textarea>
+      <label class="m"><b>Back</b>
+        <textarea id="b" style="min-height:72px" placeholder="Answer"></textarea>
+      </label>
+      <div class="sf-actions-tight" style="margin-top:6px">
+        <select id="fAlign" class="compact-sel" aria-label="Alignment"><option value="center">Center</option><option value="left">Left</option></select>
+        <button class="b pri" data-a="add">Add Card</button>
+      </div>
+    </div>`;
+  }else if(mode==='note'){
+    cardBody=`<div style="margin-top:8px">
+      <select id="ntcNoteSel" style="margin-bottom:8px">
+        <option value="">Choose a note</option>
+        ${(S.lib||[]).map(d=>`<option value="lib:${esc(d.id)}"${ntcNoteId==='lib:'+d.id?' selected':''}>${esc(d.title)} (${esc(d.ext||'TXT')})</option>`).join('')}
+        ${(S.docs||[]).filter(d=>d.body).map(d=>`<option value="doc:${esc(d.id)}"${ntcNoteId==='doc:'+d.id?' selected':''}>${esc(d.title)}</option>`).join('')}
+      </select>
+      <textarea id="ntcText" style="min-height:92px" placeholder="Or paste note text">${esc(ntcTextDraft)}</textarea>
+      <div class="sf-actions" style="margin-top:6px">
+        <button class="b pri" style="margin:0" data-a="ntcgen"${genBusy?' disabled':''}>${genBusy?'Generating…':'Generate Cards'}</button>
+      </div>
+    </div>`;
+  }else if(mode==='bulk'){
+    cardBody=`<div style="margin-top:8px">
+      <div class="sf-actions" style="margin-bottom:8px">
+        <label class="b sm" style="cursor:pointer">Choose File<input type="file" id="impFile" accept=".csv,.tsv,.txt" style="display:none"></label>
+      </div>
+      <textarea id="impTxt" style="min-height:108px" placeholder="Front, Back (one per line)"></textarea>
+      <div class="sf-actions" style="margin-top:6px">
+        <button class="b pri" data-a="impcsv">Import Cards</button>
+      </div>
+    </div>`;
+  }else if(mode==='io'){
+    cardBody=`<div style="margin-top:8px">${window.SFOcclusion?SFOcclusion.editorHTML({bare:true}):''}</div>`;
+  }
+
   return `<div class="sf-narrow">
     <div class="c sq-card">
-      <div class="pillbar" style="margin-bottom:8px">
-        <h2>Import Notes &amp; Slides</h2>
-        <button class="b sm" style="margin:0" data-a="navgo" data-g="study" data-s="notes">Open Notes Reader →</button>
+      <div class="pillbar">
+        <div class="m"><b>Folder:</b> ${esc(folderLabel)}</div>
+        <button class="b sm" style="margin:0" data-a="togimpdest">${impDestOpen?'Done':'Change'}</button>
       </div>
-      <div class="grid-2 sf-gap-6" style="margin-bottom:6px">
-        <input id="impNoteProg" list="impProgList" placeholder="Program" value="${esc(defProg)}">
-        <input id="impNoteYear" list="impYearList" placeholder="Year" value="${esc(defYear)}">
-        <input id="impNoteCrs" list="impCrsList" placeholder="Class" value="${esc(defCrs)}">
-        <input id="impNoteUnit" list="impUnitList" placeholder="Unit / Module" value="${esc(defUnit)}">
-      </div>
-      <input id="impNoteTitle" placeholder="Note title (optional, for multi-picture notes)" style="margin-bottom:6px">
+      ${impDestOpen?`<div class="grid-2 sf-gap-6" style="margin-top:10px">
+        <input id="impProg" list="impProgList" placeholder="Program" value="${esc(defProg)}">
+        <input id="impYear" list="impYearList" placeholder="Year" value="${esc(defYear)}">
+        <input id="impCrs" list="impCrsList" placeholder="Class" value="${esc(defCrs)}">
+        <input id="impUnit" list="impUnitList" placeholder="Unit / Module" value="${esc(defUnit)}">
+      </div>`:''}
+    </div>
+    <div class="c sq-card">
+      <h2>Import Docs</h2>
+      <input id="impNoteTitle" placeholder="Title (optional)" style="margin-bottom:8px">
       <div class="sf-actions">
-        <label class="b pri sm" style="cursor:pointer">+ Import Note / Slide Deck<input type="file" id="noteReaderFile" accept=".pdf,.pptx,.docx,.txt,.md,image/*" style="display:none"></label>
-        <label class="b sm" style="cursor:pointer">+ Picture(s) to Note (OCR)<input type="file" id="notePicFile" accept="image/*" multiple style="display:none"></label>
+        <label class="b pri sm" style="cursor:pointer">+ Upload File<input type="file" id="noteReaderFile" accept=".pdf,.pptx,.docx,.txt,.md,image/*" style="display:none"></label>
+        <label class="b sm" style="cursor:pointer">+ Scan Picture<input type="file" id="notePicFile" accept="image/*" multiple style="display:none"></label>
       </div>
       ${rMsg?`<div class="m" style="margin-top:8px">${esc(rMsg)}</div>`:''}
-      ${(S.lib||[]).length?`<div style="margin-top:10px">${(S.lib||[]).slice(-4).reverse().map(d=>`<div class="row">
-        <div class="row-body">
-          <b>${esc(d.title)}</b> <span class="m">· ${esc(d.ext||(d.isPdf?'PDF':'TXT'))} · ${d.n} page${d.n===1?'':'s'}</span>
-          ${(d.program||d.course||d.unit)?`<div class="m">${esc(d.program||'General')} › ${esc(d.year||'Year 1')} › ${esc(d.course||'General')}${d.unit?' › '+esc(d.unit):''}</div>`:''}
-        </div>
-        <button class="b sm pri" data-a="libopenote" data-id="${esc(d.id)}">Open in Reader</button>
+      ${recentDocs.length?`<div style="margin-top:10px">${recentDocs.map(d=>`<div class="row" style="padding:5px 0">
+        <div class="row-body"><b>${esc(d.title)}</b> <span class="m">· ${esc(d.ext||(d.isPdf?'PDF':'TXT'))} · ${d.n}p</span></div>
+        <button class="b sm" style="margin:0" data-a="libopenote" data-id="${esc(d.id)}">Open</button>
       </div>`).join('')}</div>`:''}
     </div>
     <div class="c sq-card">
-      <h2>Add &amp; Import Flashcards</h2>
-      <div class="grid-2 sf-gap-6">
-        <input id="progIn" list="impProgList" placeholder="Program" value="${esc(defProg)}">
-        <input id="yearIn" list="impYearList" placeholder="Year" value="${esc(defYear)}">
-        <input id="crsIn" list="impCrsList" placeholder="Class" value="${esc(defCrs)}">
-        <input id="unitIn" list="impUnitList" placeholder="Unit / Module" value="${esc(defUnit)}">
-      </div>
-      <input id="d" list="impCrsList" placeholder="Deck" value="${esc(defCrs||(deck!=='All'?deck:''))}">
-      <div style="margin-top:8px">
-        <div class="pillbar" style="margin-bottom:2px">
-          <span class="m"><b>Front</b></span>
-          <button class="b sm" type="button" style="margin:0;min-height:28px;padding:2px 9px;font-size:12px" data-a="clozewrap">[...] Cloze</button>
-        </div>
-        <textarea id="f" style="min-height:76px" placeholder="Front"></textarea>
-        <label class="m"><b>Back</b>
-          <textarea id="b" style="min-height:72px" placeholder="Back"></textarea>
-        </label>
-        <div class="sf-actions-tight" style="margin-top:4px">
-          <select id="fAlign" class="compact-sel" aria-label="Alignment"><option value="center">Center</option><option value="left">Left</option></select>
-          <button class="b pri" data-a="add">Add Card</button>
+      <div class="pillbar" style="margin-bottom:6px">
+        <h2>Import Cards</h2>
+        <div class="sf-actions-tight" role="tablist" aria-label="Card import mode">
+          <button class="b sm${mode==='quick'?' pri':''}" style="margin:0" role="tab" aria-selected="${mode==='quick'}" data-a="impcardmode" data-v="quick">Quick Card</button>
+          <button class="b sm${mode==='note'?' pri':''}" style="margin:0" role="tab" aria-selected="${mode==='note'}" data-a="impcardmode" data-v="note">From Note</button>
+          <button class="b sm${mode==='bulk'?' pri':''}" style="margin:0" role="tab" aria-selected="${mode==='bulk'}" data-a="impcardmode" data-v="bulk">Bulk File</button>
+          <button class="b sm${mode==='io'?' pri':''}" style="margin:0" role="tab" aria-selected="${mode==='io'}" data-a="impcardmode" data-v="io">Image Cloze</button>
         </div>
       </div>
-      <div style="border-top:1px solid var(--bd);margin:16px 0 12px;padding-top:12px">
-        <h3 style="margin-bottom:6px">Note to Cards</h3>
-        <div class="grid-2 sf-gap-6" style="margin-bottom:8px">
-          <select id="ntcNoteSel" style="margin:0">
-            <option value="">Choose a note</option>
-            ${(S.lib||[]).map(d=>`<option value="lib:${esc(d.id)}"${ntcNoteId==='lib:'+d.id?' selected':''}>${esc(d.title)} (${esc(d.ext||'TXT')})</option>`).join('')}
-            ${(S.docs||[]).filter(d=>d.body).map(d=>`<option value="doc:${esc(d.id)}"${ntcNoteId==='doc:'+d.id?' selected':''}>${esc(d.title)}</option>`).join('')}
-          </select>
-          <button class="b pri sm" style="width:100%;margin:0" data-a="ntcgen"${genBusy?' disabled':''}>${genBusy?'Generating Cards…':'Generate Cards from Note'}</button>
+      ${cardBody}
+      ${addMsg?`<div class="m" style="margin-top:8px">${esc(addMsg)}</div>`:''}
+    </div>
+    <div class="c sq-card">
+      <div class="pillbar">
+        <h2 style="margin:0">Other Imports</h2>
+        <button class="b sm" style="margin:0" data-a="togimpother">${impOtherOpen?'Hide ▴':'Show ▾'}</button>
+      </div>
+      ${impOtherOpen?`<div style="margin-top:10px">
+        <div class="row">
+          <div class="row-body"><b>Reader Book</b> <span class="m">· .pdf / .txt / .md</span></div>
+          <label class="b sm" style="margin:0;cursor:pointer">Upload Book<input type="file" id="rf" accept=".pdf,.txt,.md" style="display:none"></label>
         </div>
-        <textarea id="ntcText" style="min-height:80px" placeholder="Note text">${esc(ntcTextDraft)}</textarea>
-      </div>
-      <div style="border-top:1px solid var(--bd);margin:16px 0 12px;padding-top:12px">
-        <h3 style="margin-bottom:6px">Bulk Import (.csv / .tsv / .txt)</h3>
-        <div class="sf-actions" style="margin-bottom:8px">
-          <label class="b sm">Choose .csv / .tsv / .txt File<input type="file" id="impFile" accept=".csv,.tsv,.txt" style="display:none"></label>
+        <div class="row" style="flex-wrap:wrap;gap:6px">
+          <div class="row-body"><b>3D Model</b> <span class="m">· .glb / .gltf</span></div>
+          <input id="v3Name" placeholder="Model name" style="max-width:170px;margin:0">
+          <label class="b sm" style="margin:0;cursor:pointer">Upload Model<input type="file" id="v3File" accept=".glb,.gltf" style="display:none"></label>
         </div>
-        <textarea id="impTxt" style="min-height:110px" placeholder="Front, Back"></textarea>
-        <button class="b pri" data-a="impcsv">Import Cards</button>
-        ${addMsg?`<div class="m" style="margin-top:8px">${esc(addMsg)}</div>`:''}
-      </div>
-    </div>
-    ${window.SFOcclusion?SFOcclusion.editorHTML():''}
-    <div class="c sq-card">
-      <div class="pillbar" style="margin-bottom:8px">
-        <h2>Reader Books</h2>
-        <button class="b sm" style="margin:0" data-a="navgo" data-g="read" data-s="reader">Open Reader Shelf →</button>
-      </div>
-      <input type="file" id="rf" accept=".pdf,.txt,.md">
-      ${rMsg?`<div class="m" style="margin-top:8px">${esc(rMsg)}</div>`:''}
-    </div>
-    <div class="c sq-card">
-      <h2>Import Custom 3D Models (.glb / .gltf)</h2>
-      <input id="v3Name" placeholder="Model name">
-      <input type="file" id="v3File" accept=".glb,.gltf">
-      <div id="v3Msg" class="m"></div>
-      ${(S.models3d||[]).length?`<div style="margin-top:8px">${S.models3d.map(m=>`<div class="row"><div class="row-body"><b>${esc(m.name)}</b></div><div class="sf-actions-tight"><button class="b sm pri" data-a="v3open" data-v="custom:${esc(m.id)}">Open in Models</button><button class="b sm" data-a="v3del" data-id="${esc(m.id)}">✕</button></div></div>`).join('')}</div>`:''}
-    </div>
-    <div class="c sq-card">
-      <div class="pillbar" style="margin-bottom:8px">
-        <h2>Finance Statements</h2>
-        <button class="b sm" style="margin:0" data-a="navgo" data-g="finance" data-s="budget">Open Budget &amp; Cash →</button>
-      </div>
-      <div class="sf-actions">
-        <label class="b sm" style="cursor:pointer">Import CSV<input type="file" id="finCsv" accept=".csv,.txt" style="display:none"></label>
-      </div>
-    </div>
-    <div class="c sq-card">
-      <div class="pillbar" style="margin-bottom:8px">
-        <h2>Lab Patient Charts</h2>
-        <button class="b sm" style="margin:0" data-a="navgo" data-g="study" data-s="labs">Open Labs →</button>
-      </div>
-      <div class="sf-actions">
-        <label class="b sm" style="cursor:pointer">Upload Patient Chart<input type="file" id="labChartIn" accept=".json,.txt,.md,.pdf,image/*" style="display:none"></label>
-      </div>
+        <div id="v3Msg" class="m"></div>
+        ${(S.models3d||[]).length?`<div style="margin:4px 0 8px">${S.models3d.map(m=>`<div class="row" style="padding:4px 0"><div class="row-body"><b>${esc(m.name)}</b></div><div class="sf-actions-tight"><button class="b sm pri" data-a="v3open" data-v="custom:${esc(m.id)}">Open</button><button class="b sm" data-a="v3del" data-id="${esc(m.id)}">✕</button></div></div>`).join('')}</div>`:''}
+        <div class="row">
+          <div class="row-body"><b>Finance CSV</b></div>
+          <label class="b sm" style="margin:0;cursor:pointer">Import CSV<input type="file" id="finCsv" accept=".csv,.txt" style="display:none"></label>
+        </div>
+        <div class="row">
+          <div class="row-body"><b>Lab Patient Chart</b></div>
+          <label class="b sm" style="margin:0;cursor:pointer">Upload Chart<input type="file" id="labChartIn" accept=".json,.txt,.md,.pdf,image/*" style="display:none"></label>
+        </div>
+        <div class="row" style="border-bottom:0">
+          <div class="row-body"><b>Journal Paper</b></div>
+          <label class="b sm" style="margin:0;cursor:pointer">Upload Page<input type="file" id="jPaperIn" accept="image/*" capture="environment" style="display:none"></label>
+        </div>
+        ${jPaperBusy?'<div class="notice info">Reading handwriting…</div>':''}
+        ${jPaperRes?`<div class="notice ok sf-pre sf-note-body">${esc(jPaperRes)}</div>`:''}
+      </div>`:''}
     </div>
     <datalist id="impProgList">${progOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
     <datalist id="impYearList">${yearOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
@@ -196,7 +209,7 @@ function renderStudy(v){
           ${labFrames.length?`<div class="c sq-card"><h3>Captured Checkpoints</h3><div class="frame-strip">${labFrames.map(f=>`<div><img src="data:image/jpeg;base64,${f.data||f}"><div class="m" style="font-size:11px;text-align:center">${esc(f.ts||'')}</div></div>`).join('')}</div></div>`:''}
           <div class="grid-2" style="margin-top:12px">
             <div class="c sq-card">
-              <div class="pillbar"><h3>Post-Blind Self-Audit (Kinetic Steps)</h3>${missedCount?`<button class="b sm pri" data-a="labcards" style="margin:0">+ ${missedCount} Missed → Cards</button>`:''}</div>
+              <div class="pillbar"><h3>Post-Blind Self-Audit (Kinetic Steps)</h3></div>
               ${L.steps.map((s,i)=>{const st=labAudit[i]||'';return `<div class="audit-row">
                 <div class="row-body"><b>${i+1}.</b> ${esc(s)}</div>
                 <div class="audit-btns">
@@ -227,7 +240,6 @@ function renderStudy(v){
         <div class="pillbar" style="margin-bottom:8px">
           <h2>Labs &amp; Patient Charts</h2>
           <div class="sf-actions-tight">
-            <button class="b sm" data-a="libimport">Import in Settings →</button>
             <button class="b sm pri" style="margin:0" data-a="labnew">+ Custom Case</button>
           </div>
         </div>
@@ -254,119 +266,7 @@ function renderStudy(v){
     return;
   }
   if(sub=='qm'){
-    const allMods=allTestModules();
-    const uniq=a=>[...new Set(a)].sort((x,y)=>x.localeCompare(y));
-    const progs=uniq(allMods.map(d=>d.program));
-    const years=uniq(allMods.filter(d=>fProg==='All'||d.program===fProg).map(d=>d.year));
-    const crs=uniq(allMods.filter(d=>(fProg==='All'||d.program===fProg)&&(fYear==='All'||d.year===fYear)).map(d=>d.course));
-    const units=uniq(allMods.filter(d=>(fProg==='All'||d.program===fProg)&&(fYear==='All'||d.year===fYear)&&(fCourse==='All'||d.course===fCourse)).map(d=>d.unit));
-    qmSelectedDeckKeys=qmSelectedDeckKeys.filter(k=>allMods.some(d=>d.key===k));
-    const selMods=allMods.filter(d=>qmSelectedDeckKeys.includes(d.key));
-    const selItemCount=selMods.reduce((n,d)=>n+(d.items||[]).length,0);
-    const hasFilter=(fProg!=='All'||fYear!=='All'||fCourse!=='All');
-    const filteredMods=hasFilter?allMods.filter(d=>(fProg==='All'||d.program===fProg)&&(fYear==='All'||d.year===fYear)&&(fCourse==='All'||d.course===fCourse)):[];
-    const visibleMods=[...selMods,...filteredMods.filter(d=>!qmSelectedDeckKeys.includes(d.key))];
-
-    if(!qmActive){
-      v.innerHTML=`<div class="study-flat-lobby">
-        <div class="pillbar" style="margin-bottom:14px">
-          <h2 style="margin:0">${esc(tr('qm'))}</h2>
-          <div class="sf-actions-tight">
-            <button class="b sm${qmTab=='quiz'?' pri':''}" style="margin:0" data-a="qmtab" data-v="quiz">Quiz</button>
-            <button class="b sm${qmTab=='match'?' pri':''}" style="margin:0" data-a="qmtab" data-v="match">Match</button>
-            <button class="b pri" style="margin:0" data-a="qmstart"${!selItemCount?' disabled':''}>Start ${esc(tr('qm'))}</button>
-          </div>
-        </div>
-        <div class="study-flat-bar" aria-label="Select test hierarchy">
-          <select data-qmfilt="prog" aria-label="Program">
-            <option value="All"${fProg==='All'?' selected':''}>Program: All</option>
-            ${progs.map(x=>`<option value="${esc(x)}"${x===fProg?' selected':''}>${esc(x)}</option>`).join('')}
-          </select>
-          <select data-qmfilt="year" aria-label="Year">
-            <option value="All"${fYear==='All'?' selected':''}>Year: All</option>
-            ${years.map(x=>`<option value="${esc(x)}"${x===fYear?' selected':''}>${esc(x)}</option>`).join('')}
-          </select>
-          <select data-qmfilt="course" aria-label="Class">
-            <option value="All"${fCourse==='All'?' selected':''}>Class: All</option>
-            ${crs.map(x=>`<option value="${esc(x)}"${x===fCourse?' selected':''}>${esc(x)}</option>`).join('')}
-          </select>
-          <select data-qmfilt="unit" aria-label="Unit or Module">
-            <option value="All" selected>Unit / Module: Select…</option>
-            ${units.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('')}
-          </select>
-          <button class="b sm" style="margin:0" data-a="openqminterleave">${esc(tr('interleave'))}</button>
-        </div>
-        ${visibleMods.length?`<div class="sq-preview-grid">${visibleMods.map(dkObj=>{
-          const isSel=qmSelectedDeckKeys.includes(dkObj.key);
-          const cnt=(dkObj.items||[]).length;
-          return `<div class="study-flat-tile deck-row${isSel?' is-sel':''}" data-a="qmpreviewdeck" data-dk="${esc(dkObj.key)}">
-            <button type="button" class="deck-check${isSel?' on':''}" data-a="qmtogdeck" data-dk="${esc(dkObj.key)}" aria-label="Select module">${isSel?'✓':''}</button>
-            <div class="deck-row-body">
-              <div class="sq-preview-front">${esc(dkObj.course)} · ${esc(dkObj.unit)}</div>
-              <div class="m" style="font-size:12px">${esc(dkObj.program)} › ${esc(dkObj.year)}</div>
-            </div>
-            <div class="sq-preview-meta">${cnt} item${cnt===1?'':'s'}</div>
-          </div>`;
-        }).join('')}</div>`:''}
-      </div>`;
-      return;
-    }
-
-    const qmTitle=(activeSession&&activeSession.title)||tr('qm');
-    let qmStage='', qmBot='', qmStat='', hideTopFinish=false;
-    if(qmTab=='quiz'){
-      if(!qz)nextQ();
-      if(!qz){
-        qmStage=`<div class="rv-card al-center"><h2>No items in selection</h2></div>`;
-        qmBot=`<div class="study-review-fs-bot"><button class="b pri rv-show" data-a="qmfinish">Finish ${esc(tr('qm'))}</button></div>`;
-        hideTopFinish=true;
-      }else{
-        const q=qz;
-        qmStat=`Score ${q.ok}/${q.n}`;
-        qmStage=`<div class="rv-card al-center sf-study-card">
-          <div class="rv-q">${esc(q.c.front)}</div>
-          <div class="qm-opt-list">${q.o.map((x,i)=>`<button class="b opt${q.pick!=null?(x==q.c.back?' ok':i==q.pick?' no':''):''}" data-a="pick" data-i="${i}">${esc(x)}</button>`).join('')}</div>
-          ${q.pick!=null&&q.c.detail?`<div class="sq-tile sf-pre" style="max-width:680px;margin:14px auto 0;text-align:left">${esc(q.c.detail)}</div>`:''}
-        </div>`;
-        if(q.pick!=null){
-          qmBot=`<div class="study-review-fs-bot"><button class="b pri rv-show" data-a="nq">Next</button></div>`;
-        }
-      }
-    }else{
-      if(!mt)matchStart();
-      if(!mt){
-        qmStage=`<div class="rv-card al-center"><h2>No items in selection</h2></div>`;
-        qmBot=`<div class="study-review-fs-bot"><button class="b pri rv-show" data-a="qmfinish">Finish ${esc(tr('qm'))}</button></div>`;
-        hideTopFinish=true;
-      }else if(mt.end){
-        const secs=((mt.end-mt.t0)/1e3).toFixed(1);
-        qmStat=`Done in ${secs}s`;
-        qmStage=`<div class="rv-card al-center sf-study-card"><h2>Matched in ${secs}s</h2></div>`;
-        qmBot=`<div class="study-review-fs-bot"><div class="sf-actions-tight"><button class="b" style="margin:0" data-a="mn2">Play Again</button><button class="b pri" style="margin:0" data-a="qmfinish">Finish ${esc(tr('qm'))}</button></div></div>`;
-        hideTopFinish=true;
-      }else{
-        qmStat=`${mt.done.size}/${mt.t.length/2} pairs`;
-        qmStage=`<div class="qm-match-stage"><div class="match-grid">${mt.t.map((x,i)=>`<button class="b match-tile${mt.sel===i?' pri':''}"${mt.done.has(x.k)?' style="visibility:hidden"':''} data-a="mp" data-i="${i}">${esc(x.x)}</button>`).join('')}</div></div>`;
-      }
-    }
-
-    v.innerHTML=`<div class="study-review-fs">
-      <div class="study-review-fs-top">
-        <div class="sf-actions-tight">
-          <b>${esc(qmTitle)}</b>
-          ${qmStat?`<span class="m">${esc(qmStat)}</span>`:''}
-        </div>
-        <div class="sf-actions-tight">
-          <button class="b sm${qmTab=='quiz'?' pri':''}" style="margin:0" data-a="qmtab" data-v="quiz">Quiz</button>
-          <button class="b sm${qmTab=='match'?' pri':''}" style="margin:0" data-a="qmtab" data-v="match">Match</button>
-          <button class="b sm" style="margin:0" data-a="rnatfs">${esc(tr('fullscreen'))}</button>
-          ${hideTopFinish?'':`<button class="b sm pri" style="margin:0" data-a="qmfinish">Finish</button>`}
-        </div>
-      </div>
-      <div class="study-review-fs-stage">${qmStage}</div>
-      ${qmBot}
-    </div>`;
-    return;
+    if(typeof renderTestView==='function'){renderTestView(v);return}
   }
   if(sub=='problems'){
     if(window.SFProblems){SFProblems.render(v);return}
@@ -377,31 +277,7 @@ function renderStudy(v){
     return;
   }
   if(sub=='library'||sub=='lib'){
-    const all=libraryDecks();
-    const q=libQuery.trim().toLowerCase();
-    const uniq=a=>[...new Set(a)].sort((x,y)=>x.localeCompare(y));
-    const progs=uniq(all.map(d=>d.program));
-    const years=uniq(all.filter(d=>fProg==='All'||d.program===fProg).map(d=>d.year));
-    const crs=uniq(all.filter(d=>(fProg==='All'||d.program===fProg)&&(fYear==='All'||d.year===fYear)).map(d=>d.course));
-    const units=uniq(all.filter(d=>(fProg==='All'||d.program===fProg)&&(fYear==='All'||d.year===fYear)&&(fCourse==='All'||d.course===fCourse)).map(d=>d.unit));
-    const hasF=fProg!=='All'||fYear!=='All'||fCourse!=='All';
-    let rows=hasF?all.filter(d=>(fProg==='All'||d.program===fProg)&&(fYear==='All'||d.year===fYear)&&(fCourse==='All'||d.course===fCourse)):[];
-    if(q)rows=(hasF?rows:all).filter(d=>`${d.title} ${d.sub}`.toLowerCase().includes(q)||d.cards.some(c=>`${c.front} ${c.back}`.toLowerCase().includes(q))||d.notes.some(n=>String(n.doc.title||'').toLowerCase().includes(q)));
-    v.innerHTML=`<div class="study-flat-lobby">
-      <div class="pillbar" style="margin-bottom:14px"><h2 style="margin:0">Library</h2></div>
-      <div class="study-flat-bar lib-bar">
-        <select data-libfilt="prog" aria-label="Program"><option value="All">Program: All</option>${progs.map(x=>`<option value="${esc(x)}"${x===fProg?' selected':''}>${esc(x)}</option>`).join('')}</select>
-        <select data-libfilt="year" aria-label="Year"><option value="All">Year: All</option>${years.map(x=>`<option value="${esc(x)}"${x===fYear?' selected':''}>${esc(x)}</option>`).join('')}</select>
-        <select data-libfilt="course" aria-label="Class"><option value="All">Class: All</option>${crs.map(x=>`<option value="${esc(x)}"${x===fCourse?' selected':''}>${esc(x)}</option>`).join('')}</select>
-        <select data-libfilt="unit" aria-label="Unit or Module"><option value="All" selected>Unit / Module: Select…</option>${units.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('')}</select>
-        <input id="libSearch" placeholder="Search" value="${esc(libQuery)}" style="margin:0">
-      </div>
-      ${rows.length?`<div class="sq-preview-grid">${rows.map(d=>`<div class="study-flat-tile" data-a="libpreviewdeck" data-dk="${esc(d.key)}">
-        <div class="deck-row-body"><div class="sq-preview-front">${esc(d.title)}</div><div class="m" style="font-size:12px">${esc(d.sub)}</div></div>
-        <div class="sq-preview-meta">${d.cards.length} card${d.cards.length===1?'':'s'} · ${d.notes.length} note${d.notes.length===1?'':'s'}</div>
-      </div>`).join('')}</div>`:''}
-    </div>`;
-    return;
+    if(typeof renderLibraryView==='function'){renderLibraryView(v);return}
   }
   // Default Study: Multi-deck selector lobby + Scrollable deck preview + Interleave modal
   const selProgOpts=progList();

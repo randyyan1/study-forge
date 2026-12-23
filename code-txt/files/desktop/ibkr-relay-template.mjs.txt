@@ -41,11 +41,9 @@ const ALLOWED_TICKERS = new Set(
 
 const NONCE_TTL_MS = 5 * 60 * 1000;
 const MAX_NONCES = 10000;
+export const MAX_SKEW_MS = 45 * 1000;
 const IDEMPOTENCY_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
-
-// TTL-evicting nonce Map<nonce, expiresAtMs> (never flushes valid nonces on burst)
-const seenNonces = new Map();
 
 function ensureSafeLogPath(filePath) {
   const resolved = path.resolve(filePath);
@@ -81,10 +79,12 @@ function loadState() {
     const parsed = JSON.parse(raw);
     return {
       idempotency: (parsed && parsed.idempotency && typeof parsed.idempotency === 'object') ? parsed.idempotency : {},
-      spendLedger: (parsed && Array.isArray(parsed.spendLedger)) ? parsed.spendLedger : []
+      spendLedger: (parsed && Array.isArray(parsed.spendLedger)) ? parsed.spendLedger : [],
+      nonces: (parsed && parsed.nonces && typeof parsed.nonces === 'object') ? parsed.nonces : {},
+      lastSeq: (parsed && parsed.lastSeq && typeof parsed.lastSeq === 'object') ? parsed.lastSeq : {}
     };
   } catch (_) {
-    return { idempotency: {}, spendLedger: [] };
+    return { idempotency: {}, spendLedger: [], nonces: {}, lastSeq: {} };
   }
 }
 
@@ -92,9 +92,17 @@ const relayState = loadState();
 
 function pruneState(now = Date.now()) {
   let dirty = false;
+  if (!relayState.nonces || typeof relayState.nonces !== 'object') relayState.nonces = {};
+  if (!relayState.lastSeq || typeof relayState.lastSeq !== 'object') relayState.lastSeq = {};
   for (const [k, v] of Object.entries(relayState.idempotency)) {
     if (!v || !Number.isFinite(v.ts) || now - v.ts > IDEMPOTENCY_TTL_MS) {
       delete relayState.idempotency[k];
+      dirty = true;
+    }
+  }
+  for (const [n, exp] of Object.entries(relayState.nonces)) {
+    if (!Number.isFinite(+exp) || +exp <= now) {
+      delete relayState.nonces[n];
       dirty = true;
     }
   }
@@ -104,6 +112,92 @@ function pruneState(now = Date.now()) {
   );
   if (relayState.spendLedger.length !== before) dirty = true;
   return dirty;
+}
+
+export function computeRolling24hSpend(spendLedger, now = Date.now()) {
+  const sum = (Array.isArray(spendLedger) ? spendLedger : [])
+    .filter(x => x && Number.isFinite(x.ts) && Number.isFinite(x.amount) && now - x.ts < DAY_MS)
+    .reduce((acc, x) => acc + Math.max(0, +x.amount || 0), 0);
+  return Math.round(sum * 100) / 100;
+}
+
+export function validateSignedOrderEnvelope({
+  body,
+  hmacSecret,
+  state,
+  now = Date.now(),
+  allowedTickers = ALLOWED_TICKERS,
+  maxOrderCad = MAX_ORDER_CAD,
+  maxDailyCad = MAX_DAILY_CAD,
+  maxSkewMs = MAX_SKEW_MS
+}) {
+  if (!hmacSecret || !body || typeof body.payload !== 'string' || typeof body.signature !== 'string') {
+    return { ok: false, status: 401, reason: 'MISSING_HMAC_AUTH', error: 'Missing HMAC auth' };
+  }
+  const expectedSig = crypto.createHmac('sha256', hmacSecret).update(body.payload).digest('hex');
+  if (!timingSafeHexEqual(expectedSig, body.signature)) {
+    return { ok: false, status: 403, reason: 'INVALID_HMAC_SIGNATURE', error: 'Invalid HMAC signature' };
+  }
+  let env;
+  try { env = JSON.parse(body.payload); } catch (_) {
+    return { ok: false, status: 400, reason: 'BAD_ENVELOPE', error: 'Bad envelope' };
+  }
+  if (!env || typeof env !== 'object') {
+    return { ok: false, status: 400, reason: 'BAD_ENVELOPE', error: 'Bad envelope' };
+  }
+  const ord = env.order || {};
+  const ticker = String(ord.ticker || '').toUpperCase();
+  const side = String(ord.side || 'BUY').toUpperCase();
+  const estAmt = Math.round((+ord.estAmount || 0) * 100) / 100;
+  const nonce = String(env.nonce || '').trim();
+  const idempotencyKey = String(env.idempotencyKey || '').trim();
+  const dev = String(env.dev || '').trim();
+  const seq = env.seq != null ? Number(env.seq) : null;
+
+  const nonces = state.nonces || (state.nonces = {});
+  const lastSeq = state.lastSeq || (state.lastSeq = {});
+  for (const [k, exp] of Object.entries(nonces)) {
+    if (!Number.isFinite(+exp) || +exp <= now) delete nonces[k];
+  }
+
+  const parsedTs = typeof env.ts === 'string' ? Date.parse(env.ts) : NaN;
+  const ageMs = Number.isFinite(parsedTs) ? Math.abs(now - parsedTs) : NaN;
+  if (!nonce || !Number.isFinite(ageMs) || ageMs > maxSkewMs || Object.prototype.hasOwnProperty.call(nonces, nonce)) {
+    return { ok: false, status: 409, reason: 'STALE_OR_REPLAYED_NONCE', error: 'Stale or replayed nonce', idempotencyKey, ticker, side, estAmt };
+  }
+  if (dev && seq !== null) {
+    if (!Number.isInteger(seq) || seq <= (+lastSeq[dev] || 0)) {
+      return { ok: false, status: 409, reason: 'NON_MONOTONIC_SEQ', error: 'Sequence counter rejected (replay or out-of-order)', idempotencyKey, ticker, side, estAmt };
+    }
+  }
+  if (Object.keys(nonces).length >= MAX_NONCES) {
+    return { ok: false, status: 429, reason: 'NONCE_CACHE_FULL', error: 'Rate limit: nonce window full', idempotencyKey, ticker, side, estAmt };
+  }
+  if (!/^[A-Za-z0-9_.:-]{6,128}$/.test(idempotencyKey)) {
+    return { ok: false, status: 400, reason: 'INVALID_IDEMPOTENCY_KEY', error: 'Missing or invalid idempotencyKey', idempotencyKey, ticker, side, estAmt };
+  }
+  const existing = state.idempotency && state.idempotency[idempotencyKey];
+  if (existing && existing.response) {
+    nonces[nonce] = now + NONCE_TTL_MS;
+    if (dev && seq !== null) lastSeq[dev] = seq;
+    return { ok: true, status: existing.status || 200, deduplicated: true, response: Object.assign({}, existing.response, { deduplicated: true }), idempotencyKey, ticker, side, estAmt };
+  }
+  if (!allowedTickers.has(ticker) || !Number.isFinite(estAmt) || estAmt <= 0 || estAmt > maxOrderCad) {
+    return { ok: false, status: 422, reason: 'ALLOWLIST_OR_ORDER_CAP', error: 'Order blocked by server-side allowlist or max order cap', idempotencyKey, ticker, side, estAmt };
+  }
+  const used24h = computeRolling24hSpend(state.spendLedger, now);
+  if (used24h + estAmt > maxDailyCad) {
+    return {
+      ok: false,
+      status: 422,
+      reason: 'DAILY_CAP_EXCEEDED',
+      error: `Order blocked by rolling 24h CAD cap ($${used24h.toFixed(2)} + $${estAmt.toFixed(2)} > $${maxDailyCad.toFixed(2)})`,
+      idempotencyKey, ticker, side, estAmt
+    };
+  }
+  nonces[nonce] = now + NONCE_TTL_MS;
+  if (dev && seq !== null) lastSeq[dev] = seq;
+  return { ok: true, status: 200, deduplicated: false, used24h, idempotencyKey, ticker, side, estAmt };
 }
 
 function saveState() {
@@ -117,8 +211,7 @@ function saveState() {
 
 function rolling24hSpend(now = Date.now()) {
   pruneState(now);
-  const sum = relayState.spendLedger.reduce((acc, x) => acc + Math.max(0, +x.amount || 0), 0);
-  return Math.round(sum * 100) / 100;
+  return computeRolling24hSpend(relayState.spendLedger, now);
 }
 
 // Structured, redaction-safe JSONL audit log (never logs HMAC secrets, signatures, tokens, or auth headers)
@@ -137,12 +230,6 @@ function appendAudit(entry) {
     };
     fs.appendFileSync(SAFE_AUDIT_LOG, JSON.stringify(clean) + '\n', { encoding: 'utf8', mode: 0o600 });
   } catch (_) {}
-}
-
-function evictExpiredNonces(now = Date.now()) {
-  for (const [nonce, exp] of seenNonces.entries()) {
-    if (exp <= now) seenNonces.delete(nonce);
-  }
 }
 
 function timingSafeHexEqual(a, b) {
@@ -242,79 +329,32 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  // 2. Verify HMAC-SHA256 envelope & TTL-evicting replay protection
-  if (!HMAC_SECRET || !body.payload || !body.signature) {
-    appendAudit({ event: 'order_rejected', httpStatus: 401, blockedReason: 'MISSING_HMAC_AUTH' });
-    sendJson(res, 401, { ok: false, error: 'Missing HMAC auth' });
-    return;
-  }
-  const expectedSig = crypto.createHmac('sha256', HMAC_SECRET).update(body.payload).digest('hex');
-  if (!timingSafeHexEqual(expectedSig, body.signature)) {
-    appendAudit({ event: 'order_rejected', httpStatus: 403, blockedReason: 'INVALID_HMAC_SIGNATURE' });
-    sendJson(res, 403, { ok: false, error: 'Invalid HMAC signature' });
-    return;
-  }
-
-  let env;
-  try { env = JSON.parse(body.payload); } catch (_) {
-    appendAudit({ event: 'order_rejected', httpStatus: 400, blockedReason: 'BAD_ENVELOPE' });
-    sendJson(res, 400, { ok: false, error: 'Bad envelope' });
-    return;
-  }
-
+  // 2-4. Verify HMAC-SHA256 envelope, persisted nonce + monotonic sequence, idempotency, allowlist, and caps
   const now = Date.now();
-  evictExpiredNonces(now);
-
-  const ord = env.order || {};
-  const ticker = String(ord.ticker || '').toUpperCase();
-  const side = String(ord.side || 'BUY').toUpperCase();
-  const estAmt = Math.round((+ord.estAmount || 0) * 100) / 100;
-  const nonce = String(env.nonce || '').trim();
-  const idempotencyKey = String(env.idempotencyKey || '').trim();
-
-  const ageMs = Math.abs(now - Date.parse(env.ts || 0));
-  if (!nonce || !Number.isFinite(ageMs) || ageMs > 120000 || seenNonces.has(nonce)) {
-    appendAudit({ event: 'order_rejected', idempotencyKey, ticker, side, amount: estAmt, httpStatus: 409, blockedReason: 'STALE_OR_REPLAYED_NONCE' });
-    sendJson(res, 409, { ok: false, error: 'Stale or replayed nonce' });
-    return;
-  }
-  if (seenNonces.size >= MAX_NONCES) {
-    appendAudit({ event: 'order_rejected', idempotencyKey, ticker, side, amount: estAmt, httpStatus: 429, blockedReason: 'NONCE_CACHE_FULL' });
-    sendJson(res, 429, { ok: false, error: 'Rate limit: nonce window full' });
-    return;
-  }
-  seenNonces.set(nonce, now + NONCE_TTL_MS);
-
-  // 3. Validate & check persistent idempotency store across restarts
-  if (!/^[A-Za-z0-9_.:-]{6,128}$/.test(idempotencyKey)) {
-    appendAudit({ event: 'order_rejected', idempotencyKey, ticker, side, amount: estAmt, httpStatus: 400, blockedReason: 'INVALID_IDEMPOTENCY_KEY' });
-    sendJson(res, 400, { ok: false, error: 'Missing or invalid idempotencyKey' });
-    return;
-  }
   pruneState(now);
-  const existing = relayState.idempotency[idempotencyKey];
-  if (existing && existing.response) {
-    appendAudit({ event: 'order_deduplicated', idempotencyKey, ticker, side, amount: estAmt, httpStatus: existing.status || 200 });
-    sendJson(res, existing.status || 200, Object.assign({}, existing.response, { deduplicated: true }));
+  const check = validateSignedOrderEnvelope({
+    body,
+    hmacSecret: HMAC_SECRET,
+    state: relayState,
+    now,
+    allowedTickers: ALLOWED_TICKERS,
+    maxOrderCad: MAX_ORDER_CAD,
+    maxDailyCad: MAX_DAILY_CAD,
+    maxSkewMs: MAX_SKEW_MS
+  });
+  if (!check.ok) {
+    appendAudit({ event: check.status === 422 ? 'order_blocked' : 'order_rejected', idempotencyKey: check.idempotencyKey, ticker: check.ticker, side: check.side, amount: check.estAmt, httpStatus: check.status, blockedReason: check.reason });
+    sendJson(res, check.status, { ok: false, error: check.error });
     return;
   }
-
-  // 4. Server-side hard risk validation: allowlist, per-order cap, and rolling 24h CAD notional cap
-  if (!ALLOWED_TICKERS.has(ticker) || !Number.isFinite(estAmt) || estAmt <= 0 || estAmt > MAX_ORDER_CAD) {
-    appendAudit({ event: 'order_blocked', idempotencyKey, ticker, side, amount: estAmt, httpStatus: 422, blockedReason: 'ALLOWLIST_OR_ORDER_CAP' });
-    sendJson(res, 422, { ok: false, error: 'Order blocked by server-side allowlist or max order cap' });
+  const { idempotencyKey, ticker, side, estAmt } = check;
+  if (check.deduplicated) {
+    saveState();
+    appendAudit({ event: 'order_deduplicated', idempotencyKey, ticker, side, amount: estAmt, httpStatus: check.status });
+    sendJson(res, check.status, check.response);
     return;
   }
-
-  const used24h = rolling24hSpend(now);
-  if (used24h + estAmt > MAX_DAILY_CAD) {
-    appendAudit({ event: 'order_blocked', idempotencyKey, ticker, side, amount: estAmt, httpStatus: 422, blockedReason: 'DAILY_CAP_EXCEEDED' });
-    sendJson(res, 422, {
-      ok: false,
-      error: `Order blocked by rolling 24h CAD cap ($${used24h.toFixed(2)} + $${estAmt.toFixed(2)} > $${MAX_DAILY_CAD.toFixed(2)})`
-    });
-    return;
-  }
+  const used24h = check.used24h;
 
   // 5. Forward validated order to local IBKR Client Portal Gateway:
   // Map ticker -> contract conid cleanly before turning on real capital.
@@ -343,6 +383,8 @@ server.requestTimeout = 15000;
 server.keepAliveTimeout = 5000;
 server.maxHeadersCount = 64;
 
-server.listen(PORT, '127.0.0.1', () => {
-  console.log(`IBKR relay listening on 127.0.0.1:${PORT} (maxOrder=$${MAX_ORDER_CAD}, maxDaily24h=$${MAX_DAILY_CAD})`);
-});
+if (!process.env.SF_TEST_IMPORT) {
+  server.listen(PORT, '127.0.0.1', () => {
+    console.log(`IBKR relay listening on 127.0.0.1:${PORT} (maxOrder=$${MAX_ORDER_CAD}, maxDaily24h=$${MAX_DAILY_CAD}, skew=±${MAX_SKEW_MS / 1000}s)`);
+  });
+}
