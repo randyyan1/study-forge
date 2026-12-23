@@ -246,9 +246,9 @@ test('SFNeuralNet v3 anti-forgetting replay, unrounded Float64, held-out validat
   vm.runInContext(nnSrc, ctx);
   const nn = ctx.window.SFNeuralNet;
   const enc = nn.encodeContext(state, 10);
-  assert.equal(enc.flat.length, 32, 'Expected 8 sections x 4 sensory neurons = 32 inputs');
+  assert.equal(enc.flat.length, 64, 'Expected 8 sections x 8 sensory neurons = 64 inputs');
   const before = nn.predict(state, 10);
-  assert.deepEqual([...before.layerSizes], [32, 24, 16, 6, 8]);
+  assert.deepEqual([...before.layerSizes], [64, 48, 32, 6, 8]);
   assert.equal(Object.keys(before.genBottleneck).length, 6);
   assert.ok(before.expectedRecall > 0 && before.expectedRecall < 1);
   assert.ok(before.expectedLatencySec >= 1 && before.expectedLatencySec <= 45);
@@ -289,7 +289,7 @@ test('SFNeuralNet v3 anti-forgetting replay, unrounded Float64, held-out validat
   assert.equal(nn.getPrevX(), null, 'Expected _prevX to start null before any observe()');
   const realCountBeforeObs = net.realSampleCount;
   nn.observe('card:reviewed', { q: 4, sec: 6, course: 'Physio', hour: 11 });
-  assert.equal(nn.getPrevX().length, 32);
+  assert.equal(nn.getPrevX().length, 64);
   assert.equal(net.realSampleCount, realCountBeforeObs, 'First observe() should only prime _prevX');
   nn.observe('problem:solved', { ok: true, sec: 9, track: 'Math', hour: 11 });
   assert.equal(net.realSampleCount, realCountBeforeObs + 1, 'Second observe() should pair earlier _prevX with new action');

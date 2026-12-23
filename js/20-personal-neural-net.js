@@ -1,10 +1,10 @@
 // ==================== ANTI-FORGETTING MULTI-HEAD NEURAL NETWORK & BOUNDED SELF-UPGRADER ====================
-// Architecture (ver: 3):
-//   L0: 32 normalized, staleness/drift-aware section neurons (8 sections x 4 neurons each)
-//   L1: 24 tanh feature extraction neurons (section-gain weighted)
-//   L2: 16 LeakyReLU cross-section synthesis neurons
+// Architecture (ver: 4):
+//   L0: 64 normalized, staleness/drift-aware section neurons (8 sections x 8 neurons each)
+//   L1: 48 tanh feature extraction neurons (section-gain weighted)
+//   L2: 32 LeakyReLU cross-section synthesis neurons
 //   L3:  6 sigmoid Generation Matrix bottleneck neurons (gated by live S.brain.cardGenMatrix)
-//   L4:  3 task-specific heads consuming L3 (6) + L2 skip (16) = 22 dims:
+//   L4:  3 task-specific heads consuming L3 (6) + L2 skip (32) = 38 dims:
 //        - Head A: Next-best-activity (8 softmax, calibration-temperature scaled)
 //        - Head B: Recall / success probability (1 sigmoid, BCE loss)
 //        - Head C: Expected response latency (1 sigmoid -> 1..45s, smooth Huber loss)
@@ -30,14 +30,14 @@ window.SFNeuralNet = (() => {
     plan: 'Plan & Finance'
   };
   const SECTION_NEURONS = {
-    study: ['Due Pressure', 'Recall Speed', 'Stability Index', 'Cloze / Visual'],
-    notes: ['Doc Volume', 'Highlights', 'Bookmark / Ink', 'Page Velocity'],
-    problems: ['Accuracy', 'Daily Quota', 'Rating Tier', 'Track Breadth'],
-    test: ['Quiz / Match', 'Cadence', 'Concept Cover', 'Speed / Prec.'],
-    read: ['Book Progress', 'Trophies', 'WPM Calib.', 'Consistency'],
-    journal: ['Recency', '7d Cadence', 'Depth', 'Echo Link'],
-    mind: ['Focus Sprint', 'Word Mastery', 'Coach Acc.', 'Eye Training'],
-    plan: ['Goal Urgency', 'Course Health', 'Budget Disc.', 'Circadian']
+    study: ['Due Pressure', 'Recall Speed', 'Stability Index', 'Cloze / Visual', 'Leech Load', 'Pair Feedback', 'Deck Breadth', 'Recent Miss'],
+    notes: ['Doc Volume', 'Highlights', 'Bookmark / Ink', 'Page Velocity', 'Literature Saved', 'Import Freshness', 'Unit Cover', 'Ink Recency'],
+    problems: ['Accuracy', 'Daily Quota', 'Rating Tier', 'Track Breadth', 'Weak Track', 'Concept Saves', 'Streak', 'Hint Use'],
+    test: ['Quiz / Match', 'Cadence', 'Concept Cover', 'Speed / Prec.', 'Recent Acc.', 'Miss Cluster', 'Timed Pace', 'Review Debt'],
+    read: ['Book Progress', 'Trophies', 'WPM Calib.', 'Consistency', 'Pages Today', 'Open Books', 'Lookup Rate', 'Finish Pace'],
+    journal: ['Recency', '7d Cadence', 'Depth', 'Echo Link', 'Entry Volume', 'Tag Spread', 'Chat Use', 'Tracking Touch'],
+    mind: ['Focus Sprint', 'Word Mastery', 'Coach Acc.', 'Eye Training', 'Span Best', 'Word Due', 'Session Recency', 'Drill Mix'],
+    plan: ['Goal Urgency', 'Course Health', 'Budget Disc.', 'Circadian', 'Job Urgency', 'Income Gap', 'Calendar Load', 'Clarify Gap']
   };
   const GEN_CHANNELS = ['if_cond', 'if_not', 'before_if', 'after_if', 'visual_cloze', 'connection'];
   const GEN_LABELS = {
@@ -58,12 +58,13 @@ window.SFNeuralNet = (() => {
     busCoalesceScale: [0.75, 1.35]
   };
 
-  const NEURONS_PER_SEC = 4;
-  const IN_DIM = SECTIONS.length * NEURONS_PER_SEC; // 32
-  const H1_DIM = 24;
-  const H2_DIM = 16;
+  const NEURONS_PER_SEC = 8;
+  const IN_DIM = SECTIONS.length * NEURONS_PER_SEC; // 64
+  const H1_DIM = 48;
+  const H2_DIM = 32;
   const GM_DIM = GEN_CHANNELS.length; // 6
-  const L4_IN_DIM = GM_DIM + H2_DIM; // 22
+  const L4_IN_DIM = GM_DIM + H2_DIM; // 38
+  const GROWN_MAX = 48;
   const OUT_DIM = SECTIONS.length; // 8
   const LRELU_A = 0.1;
   const REPLAY_MAX = 96;
@@ -263,7 +264,7 @@ window.SFNeuralNet = (() => {
     SECTIONS.forEach(s => { sectionCounts[s] = 0; sectionGains[s] = 1.0; sectionLastTs[s] = 0; });
     const net = {
       enabled: true,
-      ver: 3,
+      ver: 4,
       modelVer: 0,
       updatedAt: 0,
       steps: 0,
@@ -363,7 +364,9 @@ window.SFNeuralNet = (() => {
       { name: 'due-cards', w: sectionHot(0, 0.45), bias: 0.35, out: outHot(0, 0.7) },
       { name: 'weak-recall', w: sectionHot(0, 0.3), bias: 0.15, out: outHot(2, 0.55) },
       { name: 'reading', w: sectionHot(4, 0.4), bias: 0.2, out: outHot(4, 0.65) },
-      { name: 'deadline', w: sectionHot(7, 0.4), bias: 0.25, out: outHot(7, 0.7) }
+      { name: 'deadline', w: sectionHot(7, 0.4), bias: 0.25, out: outHot(7, 0.7) },
+      { name: 'journal-depth', w: sectionHot(5, 0.48), bias: 0.28, out: outHot(5, 0.72) },
+      { name: 'journal-echo', w: sectionHot(5, 0.34), bias: 0.18, out: outHot(6, 0.5) }
     ];
   }
   function ensureGrownNodes(net) {
@@ -373,6 +376,18 @@ window.SFNeuralNet = (() => {
       net.telemetry = net.telemetry || {};
       net.telemetry.nodesGrown = net.grownNodes.length;
       net.telemetry.lastGrowReason = 'seeded specialist nodes';
+    } else {
+      seedGrownNodes().forEach(seed => {
+        if (!net.grownNodes.some(n => n && n.name === seed.name)) net.grownNodes.push(seed);
+      });
+      net.grownNodes.forEach(node => {
+        if (!node) return;
+        if (!Array.isArray(node.w) || node.w.length !== IN_DIM) {
+          const w = new Array(IN_DIM).fill(0);
+          (node.w || []).forEach((v, i) => { if (i < IN_DIM) w[i] = +v || 0; });
+          node.w = w;
+        }
+      });
     }
     return net;
   }
@@ -424,16 +439,18 @@ window.SFNeuralNet = (() => {
   function maybeGrowNode(net, section, reason) {
     if (!net) return null;
     ensureGrownNodes(net);
-    if (net.grownNodes.length >= 12) return null;
+    if (net.grownNodes.length >= GROWN_MAX) return null;
     const idx = SECTIONS.indexOf(section);
     if (idx < 0) return null;
     const covers = net.grownNodes.some(n => n && Array.isArray(n.out) && (n.out[idx] || 0) >= 0.5);
+    const journalCount = net.grownNodes.filter(n => n && n.section === 'journal').length;
+    const journalRoom = section === 'journal' && journalCount < 16;
     const loss = Number(net.lossEma) || 0;
     const prev = net._growLoss;
     net._growLoss = loss;
-    const stalled = prev != null && Math.abs(prev - loss) <= 0.03 && (net.realSampleCount || 0) > 0 && (net.realSampleCount % 8 === 0);
-    if (covers && !stalled && reason !== 'feedback') return null;
-    if (covers && reason === 'feedback' && net.grownNodes.length >= 8) return null;
+    const stalled = prev != null && Math.abs(prev - loss) <= 0.03 && (net.realSampleCount || 0) > 0 && (net.realSampleCount % 6 === 0);
+    if (covers && !stalled && reason !== 'feedback' && !journalRoom) return null;
+    if (covers && reason === 'feedback' && net.grownNodes.length >= 24 && !journalRoom) return null;
     const node = { name: (reason || 'train') + '-' + section + '-' + net.grownNodes.length, w: sectionHot(idx, 0.36), bias: 0.1, out: outHot(idx, 0.55), bornAt: Date.now(), section };
     net.grownNodes.push(node);
     net.telemetry = net.telemetry || {};
@@ -448,7 +465,7 @@ window.SFNeuralNet = (() => {
     S.brain = S.brain && typeof S.brain === 'object' ? S.brain : {};
     const cur = S.brain.neuralNet;
     const valid = cur &&
-      cur.ver === 3 &&
+      cur.ver === 4 &&
       isValidMat(cur.W1, H1_DIM, IN_DIM) &&
       isValidMat(cur.W2, H2_DIM, H1_DIM) &&
       isValidMat(cur.W3, GM_DIM, H2_DIM) &&
@@ -462,6 +479,39 @@ window.SFNeuralNet = (() => {
 
     if (!valid) {
       const fresh = createFreshNet();
+      if (cur && isValidMat(cur.W1, 24, 32) && isValidMat(cur.W2, 16, 24) && isValidMat(cur.W3, 6, 16)) {
+        const copyMat = (dst, src) => {
+          if (!Array.isArray(src)) return dst;
+          for (let i = 0; i < Math.min(dst.length, src.length); i++) {
+            const row = src[i] || [];
+            for (let j = 0; j < Math.min(dst[i].length, row.length); j++) dst[i][j] = row[j];
+          }
+          return dst;
+        };
+        fresh.W1 = copyMat(fresh.W1, cur.W1);
+        fresh.W2 = copyMat(fresh.W2, cur.W2);
+        fresh.W3 = copyMat(fresh.W3, cur.W3);
+        if (Array.isArray(cur.b1)) fresh.b1 = fresh.b1.map((v, i) => Number.isFinite(+cur.b1[i]) ? +cur.b1[i] : v);
+        if (Array.isArray(cur.b2)) fresh.b2 = fresh.b2.map((v, i) => Number.isFinite(+cur.b2[i]) ? +cur.b2[i] : v);
+        if (Array.isArray(cur.b3)) fresh.b3 = cur.b3.slice(0, GM_DIM);
+        if (Array.isArray(cur.b4)) fresh.b4 = cur.b4.slice(0, OUT_DIM);
+        fresh.steps = Math.max(0, Number(cur.steps) || 0);
+        fresh.realSampleCount = Math.max(0, Number(cur.realSampleCount) || 0);
+        fresh.startupPretrained = !!cur.startupPretrained;
+        fresh.modelVer = Math.max(0, Number(cur.modelVer) || 0);
+        fresh.lossEma = Number.isFinite(+cur.lossEma) ? +cur.lossEma : fresh.lossEma;
+        if (Array.isArray(cur.grownNodes)) {
+          fresh.grownNodes = cur.grownNodes.map(node => {
+            const w = new Array(IN_DIM).fill(0);
+            const old = Array.isArray(node && node.w) ? node.w : [];
+            for (let s = 0; s < SECTIONS.length; s++) for (let n = 0; n < 4; n++) w[s * NEURONS_PER_SEC + n] = +old[s * 4 + n] || 0;
+            return Object.assign({}, node, { w });
+          });
+        }
+        S.brain.neuralNet = fresh;
+        ensureHeavyStructures(fresh);
+        return pretrainIfNeeded(ensureGrownNodes(fresh));
+      }
       if (cur && typeof cur === 'object') {
         fresh.enabled = cur.enabled !== false;
         fresh.modelVer = Math.max(0, Number(cur.modelVer) || 0);
@@ -664,15 +714,24 @@ window.SFNeuralNet = (() => {
     const budgetDisc = clamp(1 - ((+fin.spent || 0) / bud), 0, 1);
     const circadianPhase = (Math.sin((2 * Math.PI * (hr % 24)) / 24) + 1) * 0.5;
 
+    const decks = new Set(cards.map(c => c && (c.deck || c.course)).filter(Boolean)).size;
+    const recentMiss = cards.length ? clamp(cards.filter(c => (+c.lapses || 0) > 0).length / cards.length, 0, 1) : 0;
+    const litSaved = clamp(lib.filter(d => /literature/i.test(String(d && d.program || ''))).length / 8, 0, 1);
+    const tags = new Set(journals.map(j => j && j.tag).filter(Boolean)).size;
+    const brief = st.briefing || {};
+    const dailyJobs = brief.daily && Array.isArray(brief.daily.items) ? brief.daily.items.length : 0;
+    const clarify = st.clarify || {};
+    const clarifyGap = ['area', 'job', 'pay', 'role', 'goal'].filter(k => !clarify[k]).length / 5;
+
     const bySection = {
-      study: [duePressure, recallSpeed, stabilityIdx, clozeIo],
-      notes: [docVol, hlDensity, bmInkEngage, pageVel],
-      problems: [probAcc, probQuota, ratingTier, trackBreadth],
-      test: [testAcc, testCadence, conceptCov, testSpeed],
-      read: [activeBookProg, trophies, wpmCal, readConsist],
-      journal: [journalToday, cadence7d, jDepth, echoLink],
-      mind: [focusNorm, wordMastery, coachAcc, eyeNorm],
-      plan: [goalUrg, courseHealth, budgetDisc, circadianPhase]
+      study: [duePressure, recallSpeed, stabilityIdx, clozeIo, clamp(lapses / Math.max(4, cards.length), 0, 1), clamp(cards.filter(c => c && c.pairReview).length / Math.max(4, cards.length), 0, 1), clamp(decks / 8, 0, 1), recentMiss],
+      notes: [docVol, hlDensity, bmInkEngage, pageVel, litSaved, secRecency(net, 'notes', now), clamp(new Set(lib.map(d => d && d.unit).filter(Boolean)).size / 10, 0, 1), bmInkEngage],
+      problems: [probAcc, probQuota, ratingTier, trackBreadth, clamp(tracks.filter(t => (+t.rating || 1050) < 1100).length / Math.max(1, tracks.length), 0, 1), clamp(savedConc / 20, 0, 1), probQuota, clamp(pHist.filter(x => x && x.hint).length / Math.max(1, pHist.length), 0, 1)],
+      test: [testAcc, testCadence, conceptCov, testSpeed, testAcc, clamp(rs.filter(r => (+r.acc || 0) < 70).length / Math.max(1, rs.length), 0, 1), testSpeed, clamp(dueCards / Math.max(8, cards.length), 0, 1)],
+      read: [activeBookProg, trophies, wpmCal, readConsist, clamp(((st.mind && st.mind.readMin && +st.mind.readMin[dToday]) || 0) / 40, 0, 1), clamp(activeBooks.length / 4, 0, 1), wpmCal, trophies],
+      journal: [journalToday, cadence7d, jDepth, echoLink, clamp(journals.length / 30, 0, 1), clamp(tags / 8, 0, 1), clamp(((st.mind && st.mind.chat && st.mind.chat.length) || 0) / 12, 0, 1), clamp(((st.plan && st.plan.events) || []).length / 10, 0, 1)],
+      mind: [focusNorm, wordMastery, coachAcc, eyeNorm, clamp(((st.mind && +st.mind.best) || 3) / 9, 0, 1), words.length ? clamp(words.filter(w => (+w.due || 0) <= now).length / words.length, 0, 1) : 0, secRecency(net, 'mind', now), coachAcc],
+      plan: [goalUrg, courseHealth, budgetDisc, circadianPhase, clamp(dailyJobs / 5, 0, 1), clamp((+(brief.preferences && brief.preferences.currentPay) || 0) / 40, 0, 1), clamp(((st.plan && st.plan.events) || []).length / 8, 0, 1), clarifyGap]
     };
     // Gently blend normalized SFBehavior telemetry into section sensory neurons
     if (typeof window !== 'undefined' && window.SFBehavior && SFBehavior.getFeatureVector) {
@@ -688,7 +747,7 @@ window.SFNeuralNet = (() => {
     const flat = [];
     SECTIONS.forEach(sec => {
       const gain = clamp(Number(net.sectionGains[sec]) || 1.0, 0.2, 2.5);
-      const vals = bySection[sec] || [0, 0, 0, 0];
+      const vals = bySection[sec] || [0, 0, 0, 0, 0, 0, 0, 0];
       for (let i = 0; i < NEURONS_PER_SEC; i++) {
         flat.push(clamp((vals[i] || 0) * gain, 0, 2.5));
       }
