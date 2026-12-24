@@ -404,6 +404,7 @@ const idb=()=>{
   return _idbConn;
 };
 const tget=async k=>{try{const d=await idb();return await new Promise(ok=>{const q=d.transaction('t').objectStore('t').get(k);q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(null)})}catch(e){return null}};
+const tgetChecked=async k=>{try{const d=await idb();return await new Promise(ok=>{const q=d.transaction('t').objectStore('t').get(k);q.onsuccess=()=>ok({ok:true,value:q.result});q.onerror=()=>ok({ok:false,value:null})})}catch(e){return {ok:false,value:null}}};
 const tput=async(k,v)=>{try{const d=await idb();return await new Promise((ok,no)=>{const q=d.transaction('t','readwrite').objectStore('t').put(v,k);q.onsuccess=ok;q.onerror=()=>no(q.error)})}catch(e){}};
 const tdel=async k=>{try{const d=await idb();return await new Promise(ok=>{const q=d.transaction('t','readwrite').objectStore('t').delete(k);q.onsuccess=ok;q.onerror=ok})}catch(e){}};
 
@@ -535,7 +536,7 @@ window.SFStorage={PAGE_CHUNK_SIZE,CARD_SHARD_SIZE,tputPages,tgetPages,tgetPageCh
 // Saves are coalesced (~400 ms, and always on hide/close).
 // Full 10,000+ cards, 500+ books (250,000+ pages), 10,000+ note pages, journal, sessions & passages live in IndexedDB
 // so localStorage['studyforge-v1'] stays well under ~1.8 MB regardless of library size.
-let _sv=0, _idbHydrated=false;
+let _sv=0, _idbHydrated=false, _idbHydrateFailed=false;
 
 function persistHeavyToIdb(){
   const doPersist=async()=>{
@@ -689,13 +690,17 @@ async function hydrateHeavyFromIdb(){
       }
     }catch(_){}
   }
-  const hv=await tget('__sf_heavy');
+  const hvRead=await tgetChecked('__sf_heavy');
+  if(!hvRead.ok)_idbHydrateFailed=true;
+  const hv=hvRead.ok?hvRead.value:null;
   if(hv&&typeof hv==='object'){
     if((+hv.cardShards||0)>0){
       const cur=Array.isArray(S.cards)?S.cards:[];
       const byId=new Map();
       for(let si=0;si<hv.cardShards;si++){
-        const sh=await tget(`__sf_cards_s${si}`);
+        const shRead=await tgetChecked(`__sf_cards_s${si}`);
+        if(!shRead.ok)_idbHydrateFailed=true;
+        const sh=shRead.ok?shRead.value:null;
         if(Array.isArray(sh))sh.forEach(c=>{if(c&&c.id)byId.set(c.id,c)});
       }
       cur.forEach(c=>{if(c&&c.id)byId.set(c.id,Object.assign({},byId.get(c.id)||{},c))});
@@ -773,7 +778,8 @@ async function hydrateHeavyFromIdb(){
   if(navigator.storage&&navigator.storage.persist){navigator.storage.persist().catch(()=>{})}
   // A save before hydration skips IndexedDB and clears the pending flush.
   // Write the merged heavy state now, including any startup neural queue.
-  persistHeavyToIdb();
+  // A failed IndexedDB read must not overwrite unread cards, books, notes, or neural history.
+  if(!_idbHydrateFailed)persistHeavyToIdb();
   if(changed&&typeof save==='function')save();
   if(changed&&typeof renderBg==='function')renderBg();
 }

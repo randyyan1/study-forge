@@ -1723,7 +1723,9 @@ test('card generation stays grounded across a large physiology sample', () => {
     'When plasma volume expands, atrial stretch increases.',
     'The cerebellum receives input from the vestibular system.',
     'The diaphragm relaxes and thoracic volume decreases.',
-    'The SA node fires when its pacemaker potential reaches threshold.'
+    'The SA node fires when its pacemaker potential reaches threshold.',
+    'The lens changes shape to focus light on the retina.',
+    'Glucagon raises blood glucose between meals.'
   ];
   let cards = 0;
   notes.forEach(note => {
@@ -1757,6 +1759,9 @@ test('card generation stays grounded across a large physiology sample', () => {
       if (/\breceives input\b/i.test(note)) assert.ok(made.cards.every(item => !/receives input from the vestibular\?/i.test(item.front)), note);
       if (/\brelaxes and thoracic\b/i.test(note)) assert.ok(made.cards.some(item => /What does the diaphragm do\?/i.test(item.front)), note);
       if (/\bpacemaker potential reaches threshold\b/i.test(note)) assert.ok(made.cards.some(item => /SA node pacemaker potential reaches threshold/i.test(item.front)), note);
+      if (/\blens changes shape\b/i.test(note)) assert.ok(made.cards.some(item => /What does the lens do\?/i.test(item.front)), note);
+      if (/\bglucagon raises\b/i.test(note)) assert.ok(made.cards.some(item => /What does Glucagon do\?/i.test(item.front)), note);
+      if (/\bvenous return\b/i.test(note)) assert.ok(made.cards.some(item => /venous return/i.test(item.front)), note);
       assert.doesNotMatch(card.front, /\bif\s+if\b|\bdoes\b.+\b(?:and|causes)\b.+\bdo\?/i);
       assert.doesNotMatch(card.front, /\{\{c\d+::[^}]+\}\}[A-Za-z]/);
       const sourceWords = new Set(note.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean));
@@ -1827,6 +1832,22 @@ test('unseen journal lines get a specific reflection and stay local', () => {
   })();
   assert.ok(colon.cards.some(card => /What are Baroreceptors/i.test(card.front)));
   assert.ok(colon.cards.every(card => !/pressure sensors in the aortic\?/i.test(card.front)));
+  const cardFix = (() => {
+    const cardSrc = fs.readFileSync(path.join(root, 'js/16-notes-to-cards-engine.js'), 'utf8');
+    const cardState = { cards: [], studyUnits: [], brain: {} };
+    const cardCtx = makeBrowserCtx({ window: {}, S: cardState, addCard: (f, b, d) => cardState.cards.push({ front: f, back: b, deck: d }), rid: () => 'r1', save: () => {} });
+    vm.runInContext(cardSrc, cardCtx);
+    return {
+      sphincter: cardCtx.window.SFNoteEngine.generateFromText('The lower esophageal sphincter prevents reflux.', { maxCards: 4 }),
+      hormone: cardCtx.window.SFNoteEngine.generateFromText('Thyroid hormone is released by the thyroid gland.', { maxCards: 4 }),
+      membrane: cardCtx.window.SFNoteEngine.generateFromText('When its membrane potential falls, the neuron depolarizes.', { maxCards: 4 }),
+      diagram: cardCtx.window.SFNoteEngine.generateFromText('Figure 1: left ventricle, right ventricle, aorta', { maxCards: 6 })
+    };
+  })();
+  assert.ok(cardFix.sphincter.cards.some(card => /lower esophageal sphincter/i.test(card.front)));
+  assert.ok(cardFix.hormone.cards.some(card => /thyroid hormone/i.test(card.front)));
+  assert.ok(cardFix.membrane.cards.every(card => !/membrane potential membrane potential/i.test(card.front)));
+  assert.ok(cardFix.diagram.cards.some(card => /left ventricle|right ventricle/i.test(`${card.front} ${card.back}`)));
   const trailing = (() => {
     const cardSrc = fs.readFileSync(path.join(root, 'js/16-notes-to-cards-engine.js'), 'utf8');
     const cardState = { cards: [], studyUnits: [], brain: {} };
@@ -2296,6 +2317,38 @@ test('real study events become neural samples and predictions feed matrix and ca
   const afterHydrate = nn.exportHeavyState();
   assert.ok(afterHydrate.replayBuffer.some(s => s.id === 'saved_replay'), 'Hydration should restore saved replay after early training');
   if (earlyReplayId) assert.ok(afterHydrate.replayBuffer.concat(afterHydrate.validationSet).some(s => s.id === earlyReplayId), 'Hydration should keep samples trained before IndexedDB returned');
+  const eventsSrc = fs.readFileSync(path.join(root, 'js/08a-events.js'), 'utf8');
+  assert.doesNotMatch(eventsSrc, /emitLight\('test:item-hit'/);
+  assert.match(eventsSrc, /SFBus\.emit\('test:item-hit'/);
+  const coreHydrate = fs.readFileSync(path.join(root, 'js/01a-core-ai.js'), 'utf8');
+  assert.match(coreHydrate, /tgetChecked\('__sf_heavy'\)/);
+  assert.match(coreHydrate, /if\(!_idbHydrateFailed\)persistHeavyToIdb\(\)/);
+  const prevBeforeSim = nn.getPrevX();
+  ctx._sfSimActive = true;
+  nn.primePrevState(state, 14);
+  ctx._sfSimActive = false;
+  assert.deepEqual(nn.getPrevX(), prevBeforeSim, 'Simulation priming must not replace the live causal context');
+  const wiringSnap = { spacingMod: 1.2, defaultFocusMin: 25 };
+  nn.hydrateHeavyState({
+    modelVer: Math.max(0, (nn.ensureNet().modelVer || 1) - 1),
+    replayBuffer: nn.exportHeavyState().replayBuffer,
+    validationSet: nn.exportHeavyState().validationSet,
+    ingestQueue: [],
+    lastWiringSnap: wiringSnap,
+    upgradeLog: [{ ver: 1, ts: 1, changes: ['saved'] }],
+    anchorWeights: nn.exportHeavyState().anchorWeights,
+    fisherDiag: nn.exportHeavyState().fisherDiag,
+    moments: nn.exportHeavyState().moments
+  });
+  assert.equal(nn.exportHeavyState().lastWiringSnap && nn.exportHeavyState().lastWiringSnap.spacingMod, 1.2, 'Hydration merge should restore the rollback snapshot');
+  nn.observe('card:reviewed', { q: 4, sec: 5, course: 'Physio', hour: 11 });
+  const filled = [];
+  for (let i = 0; i < 96; i++) filled.push(Object.assign({}, queued, { id: `saved_fill_${i}`, ts: Date.now() - i }));
+  const liveNow = nn.exportHeavyState();
+  const liveIds = liveNow.replayBuffer.concat(liveNow.validationSet).map(s => s && s.id).filter(id => id && !String(id).startsWith('saved_'));
+  nn.hydrateHeavyState({ modelVer: nn.ensureNet().modelVer, replayBuffer: filled, validationSet: [], ingestQueue: [] });
+  const afterFill = nn.exportHeavyState();
+  assert.ok(liveIds.some(id => afterFill.replayBuffer.concat(afterFill.validationSet).some(s => s.id === id)), 'A full saved replay must not evict samples trained before hydration');
 
   const pred = nn.predict(state, 11);
   assert.ok(pred.affinityWeight > 0, 'Real samples should give matrix a neural affinity weight');
