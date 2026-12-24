@@ -45,7 +45,8 @@ const requiredSymbols = [
   { name: 'SFWorkload', re: /window\.SFWorkload\s*=/ },
   { name: 'SFNeuralNet', re: /window\.SFNeuralNet\s*=/ },
   { name: 'SFBehavior', re: /window\.SFBehavior\s*=/ },
-  { name: 'SFCatalog', re: /window\.SFCatalog\s*=/ }
+  { name: 'SFCatalog', re: /window\.SFCatalog\s*=/ },
+  { name: 'SFCloud', re: /window\.SFCloud\s*=/ }
 ];
 for (const sym of requiredSymbols) {
   if (!sym.re.test(combined)) throw new Error(`Missing required symbol definition: ${sym.name}`);
@@ -148,6 +149,26 @@ for (const field of ['matrix_context', 'search_context', 'outcome_delta', 'expor
 const viewRouterSrc = fs.readFileSync(path.join(root, 'js/05-views-journal-mind-read.js'), 'utf8');
 if (!viewRouterSrc.includes('t3&&t3.ren') || viewRouterSrc.includes('t3&&t3.r)')) {
   throw new Error('js/05-views-journal-mind-read.js must guard 3D live canvas with t3&&t3.ren');
+}
+
+// 8. Apps Script deployment path must stay out of the live app
+const liveJs = jsFiles.map(f => fs.readFileSync(path.join(jsDir, f), 'utf8')).join('\n');
+if (/script\.google\.com\/macros/.test(liveJs) || /macros\/s\/.+\/exec/.test(liveJs)) {
+  throw new Error('Live JS must not call a script.google.com /exec deployment');
+}
+const settingsSrc = fs.readFileSync(path.join(root, 'js/06b-views-plan-settings.js'), 'utf8');
+if (/script\.google\.com/.test(settingsSrc) || /\/exec/.test(settingsSrc)) {
+  throw new Error('Settings must not ask for a script.google.com /exec link');
+}
+if (canonicalCsp.includes('script.google.com') || canonicalCsp.includes('script.googleusercontent.com')) {
+  throw new Error('CSP must not allow Apps Script hosts');
+}
+if (!canonicalCsp.includes('https://www.googleapis.com')) {
+  throw new Error('CSP must allow Google Drive API hosts');
+}
+const ttsSrc = fs.readFileSync(path.join(root, 'js/01b-tts-words-i18n.js'), 'utf8');
+if (/b64=u=>btoa\(String\.fromCharCode\(\.\.\.u\)\)/.test(ttsSrc)) {
+  throw new Error('encryptBackup must encode large ciphertexts without spreading the byte array');
 }
 
 console.log(`Module & Security Verification Passed: ${jsFiles.length} JS modules, ${requiredSymbols.length} contracts, CSP synced.`);

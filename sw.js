@@ -50,7 +50,8 @@ const APP_SHELL = [
   './js/17-picture-to-notes.js',
   './js/18-apple-pencil-reader.js',
   './js/14-autonomous-fund-security.js',
-  './js/13-worker-sim.js'
+  './js/13-worker-sim.js',
+  './js/28-drive-cloud.js'
 ];
 const CDN_PREWARM = [
   'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
@@ -107,7 +108,7 @@ self.addEventListener('fetch', event => {
   const url = new URL(req.url);
 
   // Skip Electron desktop loopback bridge endpoints
-  if (url.pathname.startsWith('/__desktop/')) return;
+  if (url.pathname.startsWith('/__desktop/') || url.pathname === '/sf-cloud' || url.pathname === '/job-proxy') return;
 
   // Cache Three.js, PDF.js, Fonts, and EN/FR Scrabble dictionaries once fetched so offline launches work 100%
   if (url.origin !== self.location.origin) {

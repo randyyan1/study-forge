@@ -389,14 +389,15 @@ function renderSettings(v){
       <div class="c">
         <h2>Hub &amp; Cloud Sync (Personal Account)</h2>
         <label class="m"><b>Day rolls over at (hour 0–11)</b><input id="hRoll" type="number" min="0" max="11" value="${H?H.roll():4}"></label>
-        <label class="m"><b>Secret code (SF_TOKEN for Apps Script Properties)</b>
+        <label class="m"><b>Secret code</b>
           <div class="sf-inline-pair"><input id="hStk" value="${esc(H?H.stk():'')}"><button class="b sm" data-h="cptok">Copy</button></div>
         </label>
-        <label class="m"><b>Web app link (/exec)</b><input id="hUrl" value="${esc(H?H.surl():'')}" placeholder="https://script.google.com/macros/s/…/exec"></label>
+        <label class="m"><b>Google Drive folder link</b><input id="hUrl" value="${esc(H?H.surl():'')}" placeholder="https://drive.google.com/drive/folders/…"></label>
+        <label class="m"><b>Drive client ID</b><input id="hDriveCid" value="${esc((typeof localStorage!=='undefined'&&localStorage.getItem('sf-drive-cid'))||'')}" placeholder="Google OAuth client ID"></label>
         <label class="m"><b>Passphrase (encrypts sync file on this device only)</b><input id="hGpw" type="password" value="${esc(H?H.gpw():'')}"></label>
         <div class="sf-actions" style="margin-top:8px">
           <button class="b pri sm" data-h="sync">Save &amp; Sync Now</button>
-          <button class="b sm" data-a="copydrivescript">Copy Drive Apps Script</button>
+          <button class="b sm" data-a="driveconnect">Connect Drive</button>
           <button class="b sm" data-a="runsynth"${SFBrain.isBusy()?' disabled':''}>${SFBrain.isBusy()?'Synthesizing…':'Run Overnight Brief Now'}</button>
         </div>
         <label class="m" style="display:flex;align-items:center;gap:8px;margin-top:10px;cursor:pointer">

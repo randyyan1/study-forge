@@ -144,22 +144,31 @@ window.SFSecurity = (() => {
     if (!hit) return false;
     const fullFreeze = !!(res.fullFreeze || res.err === 'DEVICE_REVOKED');
     const wipeSecrets = !!(res.wipeSecrets || res.err === 'DEVICE_REVOKED');
-    engageEmergencyKillSwitch('Apps Script Remote', res.reason || res.err || 'Remote Kill Switch active', { fullFreeze, wipeSecrets })
+    engageEmergencyKillSwitch('Remote Kill Switch', res.reason || res.err || 'Remote Kill Switch active', { fullFreeze, wipeSecrets })
       .then(() => { if (typeof render === 'function') render(); })
       .catch(err => { if (window.sfLogBgError) sfLogBgError('killswitch', err); });
     return true;
   }
 
-  function getAppsScriptKillSwitchSnippet() {
-    return `// Paste desktop/apps-script-killswitch.gs into Google Apps Script (Code.gs)
-// Required Script Properties: SF_TOKEN, SF_PANIC_KEY, optional SF_UNFREEZE_KEY
-// Status poll URL (read-only): https://script.google.com/macros/s/<ID>/exec?mode=status
-// Panic (PREFERRED - POST JSON, zero query-string secrets):
-//   POST https://script.google.com/macros/s/<ID>/exec  {"op":"panic","panicKey":"<SF_PANIC_KEY>","revoke":"<DEV_ID>","actor":"phone"}
-// Panic (1-tap GET using short-lived HMAC token, 60s expiry + replay check):
-//   GET  https://script.google.com/macros/s/<ID>/exec?mode=panic&ts=<EPOCH_MS>&revoke=<DEV_ID>&actor=phone&sig=<HMAC_SHA256(SF_PANIC_KEY,"panic|ts|revoke|actor")>
-// Uses LockService.getScriptLock(), constant-time HMAC equality, normalized UPPERCASE SF_REVOKED_DEVICES,
-// and redacted SF_LAST_PANIC_AT / SF_PANIC_ACTOR audit properties.`;
+  async function pollRemoteKillSwitch() {
+    try {
+      if (window.SFCloud && SFCloud.pollStatus) {
+        const res = await SFCloud.pollStatus();
+        if (res) applyRemoteSyncSecurityFlags(res);
+        return res;
+      }
+    } catch (err) {
+      if (window.sfLogBgError) sfLogBgError('killswitch', err);
+    }
+    return null;
+  }
+
+  function getRemoteKillSwitchSnippet() {
+    return `Study Forge remote kill switch (local / GitHub setup)
+Status poll URL (read-only): http://127.0.0.1:8766/sf-cloud?mode=status
+VPS: set KILL_SWITCH_STATUS_URL to that same path on the Study Forge host.
+Panic (POST JSON): POST /sf-cloud  {"op":"panic","panicKey":"<SF_PANIC_KEY>","revoke":"<DEV_ID>","actor":"phone"}
+Required env: SF_PANIC_KEY, optional SF_UNFREEZE_KEY, optional SF_TOKEN`;
   }
 
   async function sha256Hex(str) {
@@ -492,7 +501,8 @@ window.SFSecurity = (() => {
     engageEmergencyKillSwitch,
     disengageLockdown,
     applyRemoteSyncSecurityFlags,
-    getAppsScriptKillSwitchSnippet
+    pollRemoteKillSwitch,
+    getRemoteKillSwitchSnippet
   };
 })();
 

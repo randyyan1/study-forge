@@ -55,13 +55,19 @@ fi
 
 cp /opt/studyforge/desktop/vps/Caddyfile /etc/caddy/Caddyfile
 cp /opt/studyforge/desktop/vps/studyforge-relay.service /etc/systemd/system/
+cp /opt/studyforge/desktop/vps/studyforge-serve.service /etc/systemd/system/
 cp /opt/studyforge/desktop/vps/studyforge-sync.service /etc/systemd/system/
+if [ ! -f /etc/studyforge/cloud.env ]; then
+  cp /opt/studyforge/desktop/vps/cloud.env.example /etc/studyforge/cloud.env
+  chown root:studyforge /etc/studyforge/cloud.env
+  chmod 640 /etc/studyforge/cloud.env
+fi
 cp /opt/studyforge/desktop/vps/studyforge-sync.timer /etc/systemd/system/
 cp /opt/studyforge/desktop/vps/studyforge-relay-watch.path /etc/systemd/system/
 cp /opt/studyforge/desktop/vps/studyforge-relay-watch.service /etc/systemd/system/
 
 systemctl daemon-reload
-systemctl enable --now caddy studyforge-relay.service studyforge-sync.timer studyforge-relay-watch.path
+systemctl enable --now caddy studyforge-relay.service studyforge-serve.service studyforge-sync.timer studyforge-relay-watch.path
 
 # Lock firewall: SSH + Tailscale only (install Tailscale: curl -fsSL https://tailscale.com/install.sh | sh)
 ufw allow ssh
@@ -70,5 +76,6 @@ ufw --force enable
 echo "Done! Next steps:"
 echo "1. Install Tailscale: curl -fsSL https://tailscale.com/install.sh | sh && tailscale up"
 echo "2. Expose privately over Tailscale HTTPS: tailscale serve --bg http://127.0.0.1:8080"
-echo "3. Set APPS_SCRIPT_STATUS_URL & IBKR_ACCOUNT_ID in /etc/studyforge/relay.env"
+echo "3. Set KILL_SWITCH_STATUS_URL & IBKR_ACCOUNT_ID in /etc/studyforge/relay.env"
+echo "   Drive sync secrets, if used, go in /etc/studyforge/cloud.env"
 echo "4. Emergency kill switch over SSH: sudo touch /etc/studyforge/HOST_KILL_SWITCH"

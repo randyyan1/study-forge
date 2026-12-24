@@ -4,7 +4,7 @@ const h=()=>S.hub=Object.assign({roll:4,wotd:{},st:{},defs:{},pass:{},last:''},S
 const ld=()=>logicalDay();
 let pend=h().last!==ld(),tw={},ct=0,sm='',lastSync=0,busy=0;
 const ai=(p,json,opts)=>askGemini(p,Object.assign({json:!!json},opts||{}));
-const gpw=()=>localStorage.getItem('sf-gpw')||'',surl=()=>localStorage.getItem('sf-surl')||'',stk=()=>{let t=localStorage.getItem('sf-stok');if(!t){t=Array.from(crypto.getRandomValues(new Uint8Array(18)),b=>b.toString(36)).join('').slice(0,24);localStorage.setItem('sf-stok',t)}return t};
+const gpw=()=>localStorage.getItem('sf-gpw')||'',surl=()=>{const raw=localStorage.getItem('sf-surl')||'';if(window.SFCloud&&SFCloud.isAppsScriptUrl(raw))return '';return raw},stk=()=>{let t=localStorage.getItem('sf-stok');if(!t){t=Array.from(crypto.getRandomValues(new Uint8Array(18)),b=>b.toString(36)).join('').slice(0,24);localStorage.setItem('sf-stok',t)}return t};
 
 // Expose clean config accessor so Tabbed Settings reads Cloud Sync fields without monkey-patching renderSettings
 window.SFHub={
@@ -132,7 +132,7 @@ document.addEventListener('click',async e=>{
   else if(a=='stg')stg();
   else if(a=='sga'){const goal={id:rid(),title:H.sg,cat:'Personal',date:'',prog:0};if(typeof placeGoalOnCalendar==='function')placeGoalOnCalendar(goal);else{goal.date=addDays(d,7);S.plan.events=S.plan.events||[];S.plan.events.push({id:rid(),date:goal.date,title:goal.title,cat:'Personal',goalId:goal.id})}S.plan.goals.push(goal);H.sg='';save();if(window.SFBus)SFBus.emit('goal:updated',{});render()}
   else if(a=='cptok'){const x=$('hStk');x.select();x.setSelectionRange(0,99999);try{navigator.clipboard.writeText(x.value)}catch(_){}try{document.execCommand('copy')}catch(_){}t.textContent='Copied ✓';toast('Secret token copied')}
-  else if(a=='sync'){H.roll=Math.min(11,Math.max(0,+val('hRoll')||0));if($('hDriveSort'))H.driveSortNotes=!!$('hDriveSort').checked;localStorage.setItem('sf-surl',val('hUrl').trim());localStorage.setItem('sf-stok',val('hStk').trim());localStorage.setItem('sf-gpw',val('hGpw'));save();sync(1)}
+  else if(a=='sync'){H.roll=Math.min(11,Math.max(0,+val('hRoll')||0));if($('hDriveSort'))H.driveSortNotes=!!$('hDriveSort').checked;const link=val('hUrl').trim();if(window.SFCloud&&SFCloud.isAppsScriptUrl(link)){sm='Paste a Google Drive folder link.';return render()}localStorage.setItem('sf-surl',link);localStorage.setItem('sf-stok',val('hStk').trim());localStorage.setItem('sf-gpw',val('hGpw'));if($('hDriveCid'))localStorage.setItem('sf-drive-cid',val('hDriveCid').trim());save();sync(1)}
 });
 
 function merge(a,b){
@@ -258,8 +258,8 @@ async function rl(put,digest,driveNotes,driveShards){
   if(digest)payload.digest=digest;
   if(Array.isArray(driveNotes)&&driveNotes.length)payload.driveNotes=driveNotes;
   if(Array.isArray(driveShards)&&driveShards.length)payload.driveShards=driveShards;
-  const r=await fetch(surl(),{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(payload)});
-  const j=await r.json();
+  if(!window.SFCloud)throw new Error('Cloud module missing');
+  const j=await SFCloud.request(payload);
   if(window.SFSecurity&&SFSecurity.applyRemoteSyncSecurityFlags)SFSecurity.applyRemoteSyncSecurityFlags(j);
   if(j.err)throw new Error(j.err);
   return j;
@@ -349,7 +349,10 @@ async function buildDriveSyncPayload(){
 }
 
 async function sync(manual){
-  if(busy)return;if(!surl()||!gpw()){sm='Add the web app link and passphrase first.';return render()}
+  if(busy)return;
+  if(!gpw()){sm='Add the passphrase first.';if(manual)render();return}
+  const can=window.SFCloud?await SFCloud.canSync():false;
+  if(!can){sm=surl()?'Connect Google Drive, or open the local Study Forge server.':'Add a Drive folder link or open the local Study Forge server.';if(manual)render();return}
   let dirty=0;busy=1;
   try{
     sm='Syncing…';
@@ -505,7 +508,9 @@ document.addEventListener('click',function(ev){
 },true);
 
 window.addEventListener('DOMContentLoaded',function(){SFBrain.ensureSectionIAuto()});
-setInterval(()=>{if(surl()&&gpw()&&S.t>lastSync&&!document.hidden)sync()},45000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&surl()&&gpw())sync()});
-if(surl()&&gpw())setTimeout(sync,2500);
+setInterval(()=>{if(gpw()&&S.t>lastSync&&!document.hidden)sync()},45000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&gpw())sync()});
+if(gpw())setTimeout(sync,2500);
+setTimeout(()=>{if(window.SFSecurity&&SFSecurity.pollRemoteKillSwitch)SFSecurity.pollRemoteKillSwitch()},1800);
+setInterval(()=>{if(window.SFSecurity&&SFSecurity.pollRemoteKillSwitch)SFSecurity.pollRemoteKillSwitch()},60000);
 })();

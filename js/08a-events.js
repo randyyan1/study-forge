@@ -174,13 +174,11 @@ const ACTIONS={
     devSubTab=t.dataset.v||'stats';
     render();
   },
-  copydrivescript:async()=>{
-    try{
-      const r=await fetch('./desktop/apps-script-killswitch.gs');
-      const txt=r.ok?await r.text():'';
-      if(txt&&navigator.clipboard){await navigator.clipboard.writeText(txt);toast('Copied Apps Script with Drive folder sync')}
-      else toast('Script ready in desktop/apps-script-killswitch.gs');
-    }catch(_){toast('Open desktop/apps-script-killswitch.gs to copy')}
+  driveconnect:async()=>{
+    if($('hDriveCid'))localStorage.setItem('sf-drive-cid',val('hDriveCid').trim());
+    if($('hUrl'))localStorage.setItem('sf-surl',val('hUrl').trim());
+    if(!window.SFCloud)return toast('Drive module missing');
+    try{await SFCloud.connectDrive()}catch(e){toast(e.message||'Drive sign-in failed')}
   },
   togstudyfilt:()=>{studyFilterOpen=!studyFilterOpen;render()},
   impcardmode:t=>{impCardMode=t.dataset.v||'quick';addMsg='';render()},
@@ -1396,6 +1394,7 @@ const ACTIONS={
   secpanic:async()=>{
     if(!window.SFSecurity)return;
     await SFSecurity.engageEmergencyKillSwitch('Local PANIC Button','User triggered full host freeze & secret wipe',{fullFreeze:true,wipeSecrets:true});
+    if(window.SFCloud&&SFCloud.panic){try{await SFCloud.panic({revoke:(SFSecurity.getDeviceId&&SFSecurity.getDeviceId())||'',actor:'app'})}catch(_){}}
     toast('PANIC: Website frozen, Kill Switch engaged, keys wiped');
     render();
   },
@@ -1413,10 +1412,10 @@ const ACTIONS={
     pinErr='';toast(res.msg||'Host lockdown cleared');render();
   },
   copygskill:()=>{
-    if(!window.SFSecurity||!SFSecurity.getAppsScriptKillSwitchSnippet)return;
-    const code=SFSecurity.getAppsScriptKillSwitchSnippet();
-    try{navigator.clipboard.writeText(code);toast('Copied Apps Script Kill-Switch Code.gs')}
-    catch(_){toast('Snippet ready in desktop/apps-script-killswitch.gs')}
+    if(!window.SFSecurity||!SFSecurity.getRemoteKillSwitchSnippet)return;
+    const code=SFSecurity.getRemoteKillSwitchSnippet();
+    try{navigator.clipboard.writeText(code);toast('Copied remote kill-switch notes')}
+    catch(_){toast('Kill-switch notes are in Settings')}
   },
   afping:async()=>{
     if(!window.SFAutoFund||!SFAutoFund.checkRelayHealth)return;

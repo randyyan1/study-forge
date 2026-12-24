@@ -271,7 +271,7 @@ function renderFinance(v){
               <h3>Emergency Kill Switch &amp; Phone-Breach Defense</h3>
               <span class="m">${inLockdown?'LOCKED DOWN':hasReset?'Recovery Code Armed':'No Recovery Code'}</span>
             </div>
-            <div class="m" style="margin-bottom:8px">Device ID: <code>${esc(devId)}</code> · Asymmetric 1-way latch: any device or Apps Script <code>?panic=</code> link can trigger lockdown, while <b>only</b> your out-of-band Host Recovery Code clears it.</div>
+            <div class="m" style="margin-bottom:8px">Device ID: <code>${esc(devId)}</code> · Any device can trigger lockdown. Only the Host Recovery Code clears it.</div>
             ${inLockdown?`<div class="sq-tile" style="border-left:3px solid #dc2626;margin-bottom:8px">
               <div><b>Lockdown Active:</b> ${esc(S.sec.lockdownReason||'Kill Switch engaged')}</div>
               <div class="sf-inline-pair" style="margin-top:6px">
@@ -285,7 +285,6 @@ function renderFinance(v){
             </div>
             <div class="sf-actions">
               <button class="b sm sq-btn" style="border-color:#dc2626;color:#dc2626" data-a="secpanic">PANIC: Freeze Website &amp; Wipe Keys</button>
-              <button class="b sm sq-btn" data-a="copygskill">Copy Apps Script Kill-Switch Code.gs</button>
             </div>
           </div>
         </div>

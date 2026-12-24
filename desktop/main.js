@@ -3,6 +3,7 @@ const crypto = require('crypto');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const { pathToFileURL } = require('url');
 
 const CRASH_LOG_PATH = path.join(app.getPath('userData'), 'crash.log');
 
@@ -241,12 +242,12 @@ const DESKTOP_CSP = (() => {
       return parsed.csp.trim();
     }
   } catch (_) {}
-  return "default-src 'self'; script-src 'self' blob: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://www.jobbank.gc.ca; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; worker-src 'self' blob:; connect-src 'self' https://www.jobbank.gc.ca https://nominatim.openstreetmap.org https://ipwho.is https://get.geojs.io https://remotive.com https://api.allorigins.win https://corsproxy.org https://generativelanguage.googleapis.com https://script.google.com https://script.googleusercontent.com https://api.dictionaryapi.dev https://en.wiktionary.org https://fr.wiktionary.org https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://fonts.googleapis.com https://fonts.gstatic.com https://raw.githubusercontent.com https://*.ts.net http://127.0.0.1:11434 http://localhost:11434 http://127.0.0.1:8787 http://localhost:8787; frame-src 'self' https:; object-src 'none'; base-uri 'self'; frame-ancestors 'self';";
+  return "default-src 'self'; script-src 'self' blob: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://www.jobbank.gc.ca; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; worker-src 'self' blob:; connect-src 'self' https://www.jobbank.gc.ca https://nominatim.openstreetmap.org https://ipwho.is https://get.geojs.io https://remotive.com https://api.allorigins.win https://corsproxy.org https://generativelanguage.googleapis.com https://www.googleapis.com https://oauth2.googleapis.com https://accounts.google.com https://api.dictionaryapi.dev https://en.wiktionary.org https://fr.wiktionary.org https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://fonts.googleapis.com https://fonts.gstatic.com https://raw.githubusercontent.com https://*.ts.net http://127.0.0.1:11434 http://localhost:11434 http://127.0.0.1:8787 http://localhost:8787; frame-src 'self' https:; object-src 'none'; base-uri 'self'; frame-ancestors 'self';";
 })();
 
 function startLocalServer() {
   return new Promise((resolve) => {
-    const srv = http.createServer((req, res) => {
+    const srv = http.createServer(async (req, res) => {
       let urlPath = '/';
       try {
         urlPath = decodeURIComponent(new URL(req.url || '/', 'http://127.0.0.1').pathname);
@@ -259,6 +260,17 @@ function startLocalServer() {
       if (urlPath.startsWith('/__desktop/')) {
         res.writeHead(404);
         res.end('Not Found');
+        return;
+      }
+
+      if (urlPath === '/sf-cloud') {
+        try {
+          const cloud = await import(pathToFileURL(path.join(__dirname, 'sf-cloud.mjs')).href);
+          await cloud.handleSfCloudHttp(req, res);
+        } catch (_) {
+          res.writeHead(500);
+          res.end('Cloud handler failed');
+        }
         return;
       }
 
@@ -315,7 +327,7 @@ function startLocalServer() {
     });
 
     srv.headersTimeout = 10000;
-    srv.requestTimeout = 15000;
+    srv.requestTimeout = 60000;
     srv.keepAliveTimeout = 5000;
 
     // Stable localhost ports preserve localStorage/IndexedDB across app restarts.
