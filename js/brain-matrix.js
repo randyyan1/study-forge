@@ -780,9 +780,10 @@ window.SFBrain = (() => {
     const activeCriteria = opts && opts.previewWeights ? getCriteriaWeights(opts.previewWeights) : baseCriteria;
     const fatInfo = (window.SFBehavior && SFBehavior.getSessionFatigue) ? SFBehavior.getSessionFatigue() : { elapsedMin: 0, accRatio: 0.8, fatigueIndex: 0 };
     const nnPred = (window.SFNeuralNet && SFNeuralNet.predict) ? SFNeuralNet.predict() : null;
+    const useNnAff = !!(nnPred && nnPred.activeSource && nnPred.activeSource.activity === 'neural');
     const deepVsSprint = (nnPred && nnPred.persona) ? (+nnPred.persona.deepVsSprint || 0) : 0;
     const affMap = {};
-    if (nnPred && Array.isArray(nnPred.ranked)) nnPred.ranked.forEach(r => { affMap[r.section] = +r.score || 0; });
+    if (useNnAff && nnPred && Array.isArray(nnPred.ranked)) nnPred.ranked.forEach(r => { affMap[r.section] = +r.score || 0; });
     const avgSecAll = (() => {
       const tc = (S.cards || []).filter(c => +c.avgSec > 0);
       return tc.length ? tc.reduce((a, c) => a + (+c.avgSec || 0), 0) / tc.length : 8;
@@ -869,7 +870,7 @@ window.SFBrain = (() => {
       // Raw (manual weights, uncalibrated) vs Network-Adjusted (blended + calibrated + state + blockers)
       const rawEase = 1 - Math.min(0.95, baseEffortMin / 60);
       const calEase = 1 - Math.min(0.95, calibratedEffortMin / 60);
-      const affBoost = (affMap[secName] || 0.125) * 6;
+      const affBoost = useNnAff ? (affMap[secName] || 0.125) * 6 : 0;
       const mw = weightsObj.manual;
       const bw = weightsObj.blended;
       const rawScore = Math.round(Math.max(0, Math.min(100, (impact * mw.impact + urgency * mw.urgency + rawEase * mw.effort + riskLapse * mw.risk) * 100)));

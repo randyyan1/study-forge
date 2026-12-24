@@ -214,7 +214,7 @@ input[type=range]{min-height:28px;padding:0;accent-color:var(--ac);border:0;back
 input[type=range]:hover,input[type=range]:focus{border:0;background:transparent}
 input[type=checkbox]{width:18px;height:18px;min-height:18px;margin:0;accent-color:var(--ac);flex-shrink:0}
 input,textarea{width:100%}
-select{width:auto;max-width:100%;field-sizing:content}
+select{width:max-content;max-width:100%;field-sizing:content;padding-right:32px}
 textarea{min-height:88px;resize:vertical}
 input::placeholder,textarea::placeholder{color:color-mix(in srgb,var(--mut) 75%,transparent)}
 .chat-input{min-height:66px}
@@ -258,6 +258,7 @@ input::placeholder,textarea::placeholder{color:color-mix(in srgb,var(--mut) 75%,
 .r4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
 .r4 .b{margin:0;width:100%}
 .m{color:var(--mut);font-size:13.5px;line-height:1.5}
+label.m{display:block}
 .pillbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .pillbar h2,.pillbar h3{margin:0}
 .row{display:flex;gap:10px;align-items:flex-start;padding:11px 0;border-top:1px solid var(--bd)}
@@ -1119,7 +1120,7 @@ html.journal-chat-lock .main{max-width:none;padding:0;margin:0}
 .journal-chat-fs{
   position:fixed;inset:0;z-index:1100;
   display:flex;flex-direction:column;
-  width:100vw;height:100vh;height:100dvh;
+  width:100vw;height:100vh;height:100dvh;height:100svh;
   background:var(--bg);color:var(--fg);
   padding:calc(12px + env(safe-area-inset-top)) 20px calc(14px + env(safe-area-inset-bottom));
 }

@@ -1536,13 +1536,16 @@ function gradeWrittenFlashcardAnswer(card, ansTxt){
   const rawAns=String(ansTxt==null?'':ansTxt).trim();
   const cleanCloze=s=>String(s||'').replace(/\{\{c\d+::([^:}]+)(?:::[^}]+)?\}\}/gi,'$1');
   const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[’`]/g,"'").replace(/[^a-z0-9%+'\-\s/.]/g,' ').replace(/\s+/g,' ').trim();
-  const stopWords=new Set(['the','and','for','with','that','from','are','this','into','when','then','than','also','have','has','had','will','would','should','could','their','there','which','where','while','about','between','through','due','via','per','near','such','both','each','most','more','less','only','very','upon','onto','its','it','is','be','of','to','in','on','at','by','or','an','as','a']);
+  const stopWords=new Set(['the','and','for','with','that','from','are','this','into','when','then','than','also','have','has','had','will','would','should','could','their','there','which','where','while','about','between','through','due','via','per','near','such','both','each','most','more','less','only','very','upon','onto','its','it','is','be','of','to','in','on','at','by','or','an','as','a','does','did','make','makes','made','cause','causes','more','onto']);
+  const synonyms={raise:'increase',raises:'increase',raised:'increase',rising:'increase',rises:'increase',boost:'increase',boosts:'increase',elevate:'increase',elevates:'increase',lower:'decrease',lowers:'decrease',lowered:'decrease',falling:'decrease',falls:'decrease',drop:'decrease',drops:'decrease',reduce:'decrease',reduces:'decrease',retain:'reabsorption',retains:'reabsorption',reabsorb:'reabsorption',reabsorbs:'reabsorption',keep:'reabsorption',keeps:'reabsorption',hold:'reabsorption',holds:'reabsorption',excrete:'excretion',excretes:'excretion',dump:'excretion',dumps:'excretion',eliminate:'excretion',eliminates:'excretion',salt:'sodium',na:'sodium',k:'potassium',kidneys:'kidney'};
+  const canon=w=>synonyms[w]||w;
   const stem=w=>w.replace(/(?:ing|tion|sion|ment|ness|ally|ed|es|s)$/,'');
+  const phrase=s=>norm(s).replace(/\bget rid of\b/g,'excretion').replace(/\bhold onto\b/g,'reabsorption').replace(/\bhold on to\b/g,'reabsorption').replace(/\btake back\b/g,'reabsorption');
   const extractTerms=s=>{
     const seen=new Set(), list=[];
-    norm(s).split(/[^a-z0-9à-ÿ.%+-]+/).forEach(raw=>{
+    phrase(s).split(/[^a-z0-9à-ÿ.%+-]+/).forEach(raw=>{
       const keepPct=/%$/.test(raw)&&/\d/.test(raw);
-      const w=raw.replace(/^[.%+-]+|[.%+-]+$/g,'')+(keepPct?'%':'');
+      const w=canon(raw.replace(/^[.%+-]+|[.%+-]+$/g,'')+(keepPct?'%':''));
       if(!w||stopWords.has(w))return;
       if(w.length<3&&!/\d/.test(w))return;
       if(!seen.has(w)){seen.add(w);list.push(w)}
@@ -1561,7 +1564,7 @@ function gradeWrittenFlashcardAnswer(card, ansTxt){
   const normNum=n=>n.replace(/,/g,'').replace(/^\+/,'');
   const clozeBlanks=[...front.matchAll(/\{\{c\d+::([^:}]+)(?:::[^}]+)?\}\}/gi)].map(m=>String(m[1]).trim()).filter(Boolean);
   const refTxt=(clozeBlanks.length?clozeBlanks.join(' ; '):(back||cleanCloze(front))).trim();
-  const ansLow=norm(rawAns), refLow=norm(refTxt);
+  const ansLow=phrase(rawAns), refLow=phrase(refTxt);
   const refTerms=extractTerms(refTxt), ansTerms=extractTerms(rawAns);
   const ansStems=ansTerms.map(stem);
   const termInAnswer=rt=>{
@@ -1612,6 +1615,10 @@ function gradeWrittenFlashcardAnswer(card, ansTxt){
   const effHits=clozeBlanks.length?(matched.length+nearMatched.length*0.8):(matched.length+nearMatched.length*0.8);
   let pct=ansLow&&refLow&&ansLow===refLow?100:(ansLow?Math.round((effHits/denom)*100):0);
   pct=Math.max(0,Math.min(100,pct));
+  if(!clozeBlanks.length&&ansLow&&refTerms.length){
+    const covered=matched.length+nearMatched.length;
+    if(covered/refTerms.length>=0.75&&!inversions.length)pct=Math.max(pct,84);
+  }
   if(inversions.length)pct=Math.min(pct,45);
   if(missedNums.length&&pct>=82)pct=Math.min(pct,78);
   const verdict=inversions.length

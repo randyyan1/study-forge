@@ -1999,41 +1999,9 @@ window.SFNeuralNet = (() => {
     if (!validPair) return ((+a.modelVer || 0) >= (+b.modelVer || 0)) ? JSON.parse(JSON.stringify(a)) : JSON.parse(JSON.stringify(b));
     if (a.modelVer === b.modelVer && a.updatedAt === b.updatedAt) return JSON.parse(JSON.stringify(a));
 
-    const out = JSON.parse(JSON.stringify(a));
-    const wA = clamp((+a.steps || 0) + 1, 1, 5000);
-    const wB = clamp((+b.steps || 0) + 1, 1, 5000);
-    const t = wB / (wA + wB);
-    const blendArr = (x, y) => x.map((v, i) => Array.isArray(v) ? blendArr(v, y[i]) : clamp(v * (1 - t) + (Number.isFinite(+y[i]) ? +y[i] : v) * t, -4, 4));
-    out.W1 = blendArr(a.W1, b.W1); out.b1 = blendArr(a.b1, b.b1);
-    out.W2 = blendArr(a.W2, b.W2); out.b2 = blendArr(a.b2, b.b2);
-    out.W3 = blendArr(a.W3, b.W3); out.b3 = blendArr(a.b3, b.b3);
-    out.W4 = blendArr(a.W4, b.W4); out.b4 = blendArr(a.b4, b.b4);
-    if (Array.isArray(a.wRecall) && Array.isArray(b.wRecall)) {
-      out.wRecall = blendArr(a.wRecall, b.wRecall);
-      out.bRecall = (+a.bRecall || 0) * (1 - t) + (+b.bRecall || 0) * t;
-    }
-    if (Array.isArray(a.wLatency) && Array.isArray(b.wLatency)) {
-      out.wLatency = blendArr(a.wLatency, b.wLatency);
-      out.bLatency = (+a.bLatency || 0) * (1 - t) + (+b.bLatency || 0) * t;
-    }
-    out.modelVer = Math.max(+a.modelVer || 0, +b.modelVer || 0) + 1;
-    out.steps = Math.max(+a.steps || 0, +b.steps || 0);
-    out.updatedAt = Math.max(+a.updatedAt || 0, +b.updatedAt || 0, Date.now());
-    out.sectionCounts = out.sectionCounts || {};
-    SECTIONS.forEach(s => {
-      out.sectionCounts[s] = Math.max(+(a.sectionCounts && a.sectionCounts[s]) || 0, +(b.sectionCounts && b.sectionCounts[s]) || 0);
-    });
-    if (a.persona && b.persona) {
-      Object.keys(out.persona || {}).forEach(k => {
-        if (Number.isFinite(+b.persona[k])) out.persona[k] = (+a.persona[k] || 0) * (1 - t) + (+b.persona[k] || 0) * t;
-      });
-    }
-    if (a.sectionGains && b.sectionGains) {
-      SECTIONS.forEach(s => {
-        out.sectionGains[s] = clamp((+a.sectionGains[s] || 1) * (1 - t) + (+b.sectionGains[s] || 1) * t, 0.2, 2.5);
-      });
-    }
-    return out;
+    const strength = n => ((+n.steps || 0) * 1000000) + (+n.modelVer || 0);
+    const keep = strength(a) >= strength(b) ? a : b;
+    return JSON.parse(JSON.stringify(keep));
   }
 
   return {

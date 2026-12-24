@@ -40,8 +40,6 @@ function renderPlan(v){
         <select id="gpaProgramSel">${programOpts.map(p=>`<option value="${esc(p.code)}"${selectedProgram===p.code?' selected':''}>${esc(p.code+' · '+p.name)}</option>`).join('')}</select>
       </label>
       ${categoryRows.length?`<div class="sq-tile" style="margin:8px 0"><div class="m"><b>Program classification reference</b> · ${esc(refProg.name)}</div><div class="dm-pill-row" style="margin-top:6px">${categoryRows.map(([k,v])=>`<span class="dm-pill">${esc(k)} · ${esc(v)}</span>`).join('')}</div><div class="m" style="margin-top:6px">The transcript reference uses these program and category classifications when parsing courses and matching them to the matrix.</div></div>`:''}
-      <label class="b pri sm" style="display:inline-flex;align-items:center;gap:8px;cursor:pointer">Import transcript (PDF or TXT)<input type="file" id="gpaTranscriptFile" accept="application/pdf,.pdf,.txt,text/plain" style="max-width:220px"></label>
-      <div class="m" style="margin-top:6px">PDF needs selectable text; a plain-text transcript also works. Saved locally and synced with your StudyForge backup.</div>
     </div>`;
 
     v.innerHTML=`<div class="sf-wide-panel">
@@ -252,7 +250,6 @@ function renderSettings(v){
       return `<div style="margin-bottom:10px"><div class="cls-row">
         <input id="${pid}" value="${esc(P)}">
         <button class="b sm" data-a="hierrename" data-lvl="program" data-p="${esc(P)}" data-in="${pid}">Rename</button>
-        <button class="b sm" data-a="classgpa" data-prog="${esc(P)}">Import transcript</button>
       </div>${clsRows}</div>`;
     }).join('');
     body=`<div class="grid-2">

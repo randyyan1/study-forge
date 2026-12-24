@@ -326,13 +326,15 @@ test('SFNeuralNet v3 anti-forgetting replay, unrounded Float64, held-out validat
   assert.equal(nn.ensureNet().modelVer, verBeforeReset);
   assert.equal(nn.ensureNet().steps, stepsBeforeReset);
 
-  // Multi-device mergeRemote blends weights cleanly without losing learned steps
+  // Multi-device mergeRemote keeps the stronger net instead of averaging weights
   const twin = JSON.parse(JSON.stringify(net));
   twin.modelVer = net.modelVer + 2;
   twin.steps = net.steps + 10;
+  twin.W1[0][0] = (twin.W1[0][0] || 0) + 0.37;
   const merged = nn.mergeRemote(net, twin);
-  assert.ok(merged.modelVer > twin.modelVer);
-  assert.ok(merged.steps >= twin.steps);
+  assert.equal(merged.modelVer, twin.modelVer);
+  assert.equal(merged.steps, twin.steps);
+  assert.equal(merged.W1[0][0], twin.W1[0][0]);
   assert.ok(merged.W1.flat().every(Number.isFinite));
 
   // Cross-machine mergeHeavyState keeps validationSet & replayBuffer strictly disjoint and preserves Float64 precision
@@ -440,8 +442,10 @@ test('check answer grades the saved answer, not the question wording', () => {
   const fn = vm.runInNewContext(`(${src.slice(start, end).trim()})`, {});
   const card = { front: 'What does aldosterone do in the kidney?', back: 'Increases sodium reabsorption and potassium excretion.' };
   const hit = fn(card, 'It increases sodium reabsorption and potassium excretion');
+  const para = fn(card, 'Aldosterone makes the kidney retain salt and dump potassium');
   const miss = fn(card, 'It decreases sodium reabsorption');
   assert.ok(hit.pct >= 82, `expected a strong score, got ${hit.pct}`);
+  assert.ok(para.pct >= 82, `expected a paraphrase to pass, got ${para.pct}`);
   assert.match(hit.message, /Answer: Increases sodium reabsorption/);
   assert.ok(miss.pct < hit.pct);
   assert.ok(miss.inversions.length || miss.pct < 82);
@@ -517,7 +521,7 @@ test('job previews parse radius results and set apply urgency from current pay',
   assert.equal(parsed[0].org, 'Guelph General');
   assert.match(parsed[0].url, /jobposting\/50983392/);
   assert.ok(ctx.SFJobs.kmBetween(43.54, -80.25, 43.45, -80.49) < 40);
-  assert.equal(ctx.SFJobs.hourlyPay({ pay: 'Salary $26.00 to $32.00 hourly' }), 32);
+  assert.equal(ctx.SFJobs.hourlyPay({ pay: 'Salary $26.00 to $32.00 hourly' }), 26);
   assert.ok(ctx.SFJobs.hourlyPay({ pay: 'Salary $63,000.00 annually' }) > 26);
   state.briefing.preferences.currentJob = '';
   state.briefing.preferences.currentPay = '';
@@ -533,10 +537,15 @@ test('job previews parse radius results and set apply urgency from current pay',
   assert.equal(ctx.SFJobs.currentPayHour(), 0);
   const kept = ctx.SFJobs.keepStrongJobs([
     { title: 'staff nurse', org: 'Guelph General', pay: '$36.00 hourly', url: 'https://www.jobbank.gc.ca/jobsearch/jobposting/1' },
-    { title: 'customer service agent', org: 'Shop', pay: '$32.00 hourly', url: 'https://www.jobbank.gc.ca/jobsearch/jobposting/2' }
+    { title: 'customer service agent', org: 'Shop', pay: '$32.00 hourly', url: 'https://www.jobbank.gc.ca/jobsearch/jobposting/2' },
+    { title: 'registered nurse', org: 'Hospital', pay: '', url: 'https://www.jobbank.gc.ca/jobsearch/jobposting/3' },
+    { title: 'nurse aide', org: 'Clinic', pay: 'to be discussed', url: 'https://www.jobbank.gc.ca/jobsearch/jobposting/4' },
+    { title: 'staff nurse', org: 'Range', pay: 'Salary $26.00 to $32.00 hourly', url: 'https://www.jobbank.gc.ca/jobsearch/jobposting/5' }
   ]);
-  assert.equal(kept.length, 1);
+  assert.equal(kept.length, 3);
   assert.equal(kept[0].title, 'staff nurse');
+  assert.ok(kept.some(j => j.title === 'registered nurse'));
+  assert.ok(kept.some(j => j.pay === 'to be discussed'));
   const settings = ctx.window.jobSettingsHTML();
   assert.doesNotMatch(settings, /client ID|Indeed|LinkedIn|Job Bank/i);
   const home = fs.readFileSync(path.join(root, 'js/22-briefing.js'), 'utf8');
@@ -708,7 +717,8 @@ test('journal weekly and monthly analysis appear only when entries warrant them'
   assert.ok(weekly.help);
   assert.match(weekly.help, /nurse|sleep|Rest|writing|goal/i);
   assert.equal(ctx.journalCrisis('I want to die'), true);
-  assert.match(ctx.journalLocalReply('Clinical was heavy and I could not sleep.', false), /how did that make you feel/i);
+  assert.match(ctx.journalLocalReply('Clinical was heavy and I could not sleep.', false), /still open|here with what you just wrote|hear|Clinical|sleep/i);
+  assert.doesNotMatch(ctx.journalLocalReply('Clinical was heavy and I could not sleep.', false), /how did that make you feel/i);
 });
 
 test('offline journal companion grades replies and stays local', () => {
@@ -723,10 +733,26 @@ test('offline journal companion grades replies and stays local', () => {
   const graded = ctx.SFJournalChat.grade('Clinical left me tired.', 'You should just stay positive and make a checklist.');
   assert.ok(graded.pct < 70);
   const good = ctx.SFJournalChat.reply('Clinical left me tired and I could not sleep.', false);
-  assert.match(good, /how did that make you feel/i);
-  assert.doesNotMatch(good, /I hear |heaviest|most urgent/i);
+  assert.match(good, /\?/);
+  assert.doesNotMatch(good, /how did that make you feel|I hear |heaviest|most urgent/i);
   assert.ok(ctx.SFJournalChat.grade('Clinical left me tired and I could not sleep.', good).pct >= 70);
   assert.equal(ctx.SFJournalChat.mode(), 'adhd');
+  const later = ctx.SFJournalChat.reply('Sleep still feels off after that shift.', false, 'Student: Clinical left me tired.\nCompanion: ' + good);
+  assert.match(later, /stay with that|still open|say a little more|where are you/i);
+  state.me = { companion: 'study' };
+  const study = ctx.SFJournalChat.reply('Clinical left me tired and I could not sleep.', false);
+  assert.match(study, /study stretch/i);
+  state.me.companion = 'adhd';
+  const chatNav = fs.readFileSync(path.join(root, 'js/02-navigation-state.js'), 'utf8');
+  assert.match(chatNav, /visualViewport/);
+  const briefingSrc = fs.readFileSync(path.join(root, 'js/22-briefing.js'), 'utf8');
+  assert.match(briefingSrc, /location\.origin\+'\/job-proxy/);
+  assert.doesNotMatch(briefingSrc, /localhost\|127\\.0\\.0\\.1/);
+  const hub = fs.readFileSync(path.join(root, 'js/07-home-hub.js'), 'utf8');
+  assert.match(hub, /data-s="matrix"/);
+  assert.doesNotMatch(hub, /study recall/);
+  const nav = fs.readFileSync(path.join(root, 'js/02-navigation-state.js'), 'utf8');
+  assert.doesNotMatch(nav, /plan'&&s=='matrix'/);
   assert.equal(pre.span.days, 3653);
   assert.ok(pre.journalMatrix.conjunction.betterAndGood > 1000);
   assert.ok(pre.ranker.advice < 0 && pre.ranker.reflect > 1);
@@ -785,7 +811,7 @@ test('study forge data folder stays valid on Windows and macOS', async () => {
 test('selection menus size to their labels and card versions are gone', () => {
   const css = fs.readFileSync(path.join(root, 'styles/theme.css'), 'utf8');
   const home = fs.readFileSync(path.join(root, 'js/07-home-hub.js'), 'utf8');
-  assert.match(css, /select\{width:auto;max-width:100%;field-sizing:content\}/);
+  assert.match(css, /select\{width:max-content;max-width:100%;field-sizing:content;padding-right:32px\}/);
   assert.match(css, /\.study-flat-bar\{\s*display:flex/);
   assert.doesNotMatch(home, /Card versions/);
 });

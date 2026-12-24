@@ -3,7 +3,7 @@
 StudyForge v9 (`9.0.0`) stays **100% browser-accessible**, while running primarily as a standalone app on your MacBook so **Camera, Microphone, Web Crypto (PIN & `.sfenc` encryption), and offline Service Worker caching** all work without `file://` restrictions.
 
 ## Option 1 — Fastest: Safari "Add to Dock" (macOS Sonoma+)
-1. Run `python3 -m http.server 4173 --bind 127.0.0.1` in the `studyforge-v8-modular` folder (or host on your private Linux VPS / HTTPS URL).
+1. From the Study Forge repo root, run `node desktop/sf-serve.mjs`, then open `http://127.0.0.1:8766/index.html`. Python 3 can serve a static session with `python3 -m http.server 4173 --bind 127.0.0.1` if Node is unavailable; Job Bank fetch needs the Node server or the Mac launcher.
 2. Open it in **Safari**.
 3. Click **File → Add to Dock…** and name it **StudyForge**.
 4. You now have a real Dock icon (`icons/icon-192.png` / `icon-512.png`) and standalone app window.
@@ -22,7 +22,7 @@ StudyForge v9 (`9.0.0`) stays **100% browser-accessible**, while running primari
    ```bash
    node desktop/sf-serve.mjs
    ```
-   Open `http://127.0.0.1:8766/index.html`. Training archives go to the Mac OneDrive Documents folder when OneDrive is installed, otherwise `~/Documents/StudyForge Data`. Override with `SF_DATA_DIR`.
+   Open `http://127.0.0.1:8766/index.html`. The server binds loopback by default. For an iPad on the same Wi-Fi, run `SF_HOST=0.0.0.0 node desktop/sf-serve.mjs` and open the Mac’s LAN address. Training archives go to the Mac OneDrive Documents folder when OneDrive is installed, otherwise `~/Documents/StudyForge Data`. Override with `SF_DATA_DIR`.
 
 ## Option 2 — Zero-Install Desktop Launcher (`.command`)
 1. On your MacBook, open Terminal once and run:
