@@ -449,6 +449,11 @@ test('check answer grades the saved answer, not the question wording', () => {
   const later = fn(card, 'It reduces potassium excretion and sodium reabsorption');
   const passive = fn(card, 'Sodium reabsorption is decreased by aldosterone');
   const reducedK = fn(card, 'Potassium excretion is reduced');
+  const reordered = fn(card, 'It reduces reabsorption of sodium and excretion of potassium');
+  const adh = { front: 'What does ADH do?', back: 'ADH increases water reabsorption in the kidney.' };
+  const adhPara = fn(adh, 'ADH reduces water loss from the kidney.');
+  const insulin = { front: 'What does insulin do to blood glucose?', back: 'Insulin lowers blood glucose.' };
+  const insulinPara = fn(insulin, 'Insulin increases glucose uptake into cells.');
   assert.ok(hit.pct >= 82, `expected a strong score, got ${hit.pct}`);
   assert.ok(para.pct >= 82, `expected a paraphrase to pass, got ${para.pct}`);
   assert.equal(lowerK.inversions.length, 0, `expected lowering potassium to stay a paraphrase, got ${lowerK.inversions}`);
@@ -460,6 +465,9 @@ test('check answer grades the saved answer, not the question wording', () => {
   assert.ok(later.inversions.length && later.pct < 82, `expected a later-clause reversal to fail, got ${later.pct}`);
   assert.ok(passive.inversions.length && passive.pct < 82, `expected a passive reversal to fail, got ${passive.pct}`);
   assert.ok(reducedK.inversions.length && reducedK.pct < 82, `expected reduced excretion to fail, got ${reducedK.pct}`);
+  assert.ok(reordered.inversions.length && reordered.pct < 82, `expected a reordered reversal to fail, got ${reordered.pct}`);
+  assert.equal(adhPara.inversions.length, 0, `expected an ADH paraphrase not to invert, got ${adhPara.inversions}`);
+  assert.equal(insulinPara.inversions.length, 0, `expected an insulin paraphrase not to invert, got ${insulinPara.inversions}`);
 });
 
 test('review queue matches ids even when the type differs and Again returns the card', () => {

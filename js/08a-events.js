@@ -1621,14 +1621,25 @@ function gradeWrittenFlashcardAnswer(card, ansTxt){
       return groups.filter(g=>g.length);
     };
     const phrases=[];
+    const hasProcess=ps=>ps.some(p=>p.some(w=>/(?:tion|sion|sis|ment)$/.test(w)||/^(loss|uptake|volume|pressure|rate|output|flow|level|levels)$/.test(w)));
     toks.forEach((w,i)=>{
       if(!re.test(w))return;
-      collect(i+1,1).concat(collect(i-1,-1)).forEach(p=>phrases.push(p));
+      const after=collect(i+1,1), before=collect(i-1,-1);
+      const use=hasProcess(after)?after:(hasProcess(before)?before:(after.length?after:before));
+      use.forEach(p=>phrases.push(p));
     });
     return phrases;
   };
   const phraseHead=p=>p[p.length-1];
-  const phrasesAlign=(refP,ansP)=>ansP.some(ap=>refP.some(rp=>phraseHead(ap)===phraseHead(rp)||ap.join(' ')===rp.join(' ')));
+  const phraseKey=p=>[...p].sort().join(' ');
+  const processWords=p=>p.filter(w=>/(?:tion|sion|sis|ment)$/.test(w)||/^(loss|uptake|volume|pressure|rate|output|flow|level|levels)$/.test(w));
+  const phrasesAlign=(refP,ansP)=>ansP.some(ap=>refP.some(rp=>{
+    if(phraseKey(ap)===phraseKey(rp))return true;
+    const aps=processWords(ap), rps=processWords(rp);
+    if(aps.length&&rps.length)return aps.some(w=>rps.includes(w));
+    const short=ap.length<=rp.length?ap:rp, long=ap.length<=rp.length?rp:ap;
+    return short.includes(phraseHead(long));
+  }));
   const inversions=[];
   polarPairs.forEach(([reA,reB,lbl])=>{
     const refA=reA.test(refTxt), refB=reB.test(refTxt), ansA=reA.test(rawAns), ansB=reB.test(rawAns);
