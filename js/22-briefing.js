@@ -136,7 +136,8 @@
     return 0;
   };
   const jobFitsProfile=job=>{
-    const text=profileText().toLowerCase();
+    const ctx=collectJobContext();
+    const text=(profileText()+' '+(ctx.shared||[]).join(' ')+' '+(ctx.connected||[]).join(' ')).toLowerCase();
     const hay=String((job&&job.title)||'')+' '+String((job&&job.org)||'');
     const role=String(data().query||'').trim().toLowerCase();
     if(role){
@@ -212,11 +213,12 @@
     const weak=((S.problems&&S.problems.matrixPointers)||[]).slice(-8).map(x=>x&&(x.unit||x.track)).filter(Boolean);
     const events=((S.plan&&S.plan.events)||[]).slice(0,8).map(e=>e&&(e.title||e.name)).filter(Boolean);
     const shared=Object.values(b.accounts).map(a=>a&&a.summary||'').filter(Boolean);
+    const connected=['instagram','linkedin','indeed'].filter(k=>b.accounts[k]&&b.accounts[k].connected);
     return {
       resume:p.resume||'',
       skills:p.skills||'',
       background:(S.me&&S.me.bg)||'',
-      courses,programs,weak,events,shared,
+      courses,programs,weak,events,shared,connected,
       gpa:latest&&latest.gpa!=null?latest.gpa:null,
       program:latest?(latest.programName||latest.programCode||''):'',
       query:b.query||'',
@@ -253,7 +255,7 @@
     const ctx=collectJobContext();
     const journal=((S.mind&&S.mind.journal)||[]).slice(-16).map(j=>j&&j.txt).filter(Boolean).join(' ');
     const units=(Array.isArray(S.studyUnits)?S.studyUnits:[]).map(u=>[u&&u.program,u&&u.course,u&&u.unit].filter(Boolean).join(' ')).join(' ');
-    return [profileText(),ctx.currentJob,journal,units].join('\n').toLowerCase();
+    return [profileText(),ctx.currentJob,journal,units,(ctx.shared||[]).join(' ')].join('\n').toLowerCase();
   };
   const jobFactors=job=>{
     const hay=(String((job&&job.title)||'')+' '+String((job&&job.org)||'')).toLowerCase();
@@ -453,15 +455,16 @@
     const emptyDue=b.daily&&b.daily.d===todayKey()&&b.daily.v===2&&!(b.daily.items||[]).length&&(!b.daily.at||Date.now()-b.daily.at>15*60*1000);
     if((!b.daily||b.daily.d!==todayKey()||b.daily.v!==2||emptyDue)&&!seekBusy)setTimeout(()=>seekDailyJobs(false),30);
     const area=b.place||'Finding your area…';
-    if(min){
+    const canMin=jobs.length>0;
+    if(min&&canMin){
       const top=jobs[0];
       return `<section class="c sq-card home-briefing job-min">
         <div class="pillbar"><h2>Briefing</h2><button class="b sm" data-a="briefmin">Show</button></div>
-        <div class="m">${top?esc(top.title):seekBusy?'Looking…':''}</div>
+        <div class="m">${top?esc(top.title):''}</div>
       </section>`;
     }
     return `<section class="c sq-card home-briefing">
-      <div class="pillbar"><h2>Briefing</h2><button class="b sm" data-a="briefmin">Minimize</button></div>
+      <div class="pillbar"><h2>Briefing</h2>${canMin?`<button class="b sm" data-a="briefmin">Minimize</button>`:''}</div>
       <div class="home-briefing-block">
         ${jobs.length?jobs.slice(0,4).map(j=>{
           const pay=j.payHour?`$${Number(j.payHour).toFixed(2).replace(/\.00$/,'')}/hour`:(j.pay||'');
@@ -500,7 +503,7 @@
       <label class="m">Upload<input type="file" id="bresume" accept=".txt,.md,text/plain"></label>
     </div>
     <div class="c">
-      ${['instagram'].map(k=>{const acc=b.accounts[k]||{};return `<div class="row"><div class="row-body"><b>${SITES[k]}</b><div class="m">${acc.connected?('Connected'+(acc.name?' as '+esc(acc.name):'')):'Not connected'}</div></div>
+      ${['instagram','linkedin','indeed'].map(k=>{const acc=b.accounts[k]||{};return `<div class="row"><div class="row-body"><b>${SITES[k]}</b><div class="m">${acc.connected?('Connected'+(acc.name?' as '+esc(acc.name):'')):'Not connected'}</div></div>
         ${acc.connected?`<button class="b sm" data-a="briefdisconnect" data-site="${k}">Disconnect</button>`:`<button class="b sm pri" data-a="briefconnect" data-site="${k}">Sign in</button>`}</div>`}).join('')}
     </div>`;
   };
@@ -540,7 +543,9 @@
         ?`https://www.facebook.com/v19.0/dialog/oauth?client_id=${encodeURIComponent(c.id)}&redirect_uri=${redir}&state=${encodeURIComponent(state)}&scope=${encodeURIComponent('public_profile')}&response_type=code`
         :`https://secure.indeed.com/oauth/v2/authorize?client_id=${encodeURIComponent(c.id)}&redirect_uri=${redir}&response_type=code&state=${encodeURIComponent(state)}`):LOGIN[site];
       window.open(auth,'sf-signin-'+site,'popup=yes,width=520,height=740');
-      if(!c.id&&typeof toast==='function')toast('Sign-in opened. Job previews do not need an account.');
+      if(!c.id&&typeof toast==='function'){
+        toast(SITES[site]+' sign-in cannot finish until developer credentials (client ID and secret) are added for this app.');
+      }
     },
     briefdisconnect:t=>{const site=t.dataset.site,b=data();if(b.accounts[site])b.accounts[site]={connected:false};done()},
     briefdeep:async()=>{

@@ -69,6 +69,8 @@ async function runImport(files,pasted){
   rMsg=[done.length?'Imported '+done.join(' and ')+'.':'Nothing imported.',...errors].join(' ');
   if(done.length&&!errors.length&&pasted&&$('impTxt'))$('impTxt').value='';
   importBusy=false;render();
+  if(notes.length)toast('Imported '+notes.length+' note'+(notes.length===1?'':'s'),{g:'study',s:'notes',openId:notes[notes.length-1].id});
+  else if(cards)toast('Imported '+cards+' card'+(cards===1?'':'s'),{g:'study',s:'library'});
 }
 
 $('menuToggle').addEventListener('click',()=>{drawerOpen=!drawerOpen;renderDrawer()});
@@ -87,7 +89,7 @@ async function generateReadingPractice({sourceTitle,course,unit,excerpt,mode,bus
           text:sample||sourceTitle,program:'General',year:'Year 1',course:cleanCourse,unit:cleanUnit,maxCards:12
         });
         save();if(window.SFBus)SFBus.emit('cards:changed',{source:sourceTitle,count:res.created.length});
-        toast(`Generated ${res.created.length} card(s) in ${cleanCourse}`);
+        toast(`Generated ${res.created.length} card(s) in ${cleanCourse}`,{g:'study',s:'library'});
       }else if(hasAI()){
         const r=await askGemini(`Create 4 concise, high-yield active-recall flashcards from this reading source.\nSource: "${sourceTitle}" (${cleanUnit})\nExcerpt/Notes:\n${sample||sourceTitle}\nReturn ONLY JSON array: [{"front":"","back":""}]`,{json:true,bg:false,maxOut:700});
         const items=Array.isArray(r.data)?r.data.filter(x=>x&&x.front&&x.back):[];
@@ -185,6 +187,16 @@ const ACTIONS={
   impcardmode:t=>{impCardMode=t.dataset.v||'quick';addMsg='';render()},
   togimpdest:()=>{impDestOpen=!impDestOpen;render()},
   togimpother:()=>{impOtherOpen=!impOtherOpen;render()},
+  togimprecent:()=>{impRecentOpen=!impRecentOpen;render()},
+  rshelfmenu:t=>{window._shelfMenuId=window._shelfMenuId===t.dataset.id?'':t.dataset.id;render()},
+  rshelfclass:t=>{
+    const d=(S.lib||[]).find(x=>x.id===t.dataset.id);if(!d)return;
+    d.program=val('shProg'+d.id).trim();
+    d.year=val('shYear'+d.id).trim();
+    d.course=val('shCrs'+d.id).trim();
+    d.unit=val('shUnit'+d.id).trim();
+    save();toast('Classified “'+d.title+'”',{g:'read',s:'reader'});render();
+  },
   nntog:()=>{if(window.SFNeuralNet){SFNeuralNet.setEnabled(!SFNeuralNet.isEnabled());toast(SFNeuralNet.isEnabled()?'Neural Network active':'Neural Network paused');render()}},
   nntrain:()=>{if(window.SFNeuralNet){const s=SFNeuralNet.getSummary();const order=['study','notes','problems','test','read','journal','mind','plan'];const target=order[s.steps%order.length];SFNeuralNet.trainStep(target,0.85,undefined,{source:'manual'});toast('Neural step updated');render()}},
   nnconsolidate:async()=>{
@@ -280,6 +292,7 @@ const ACTIONS={
     const ap=(o,isCard)=>{
       const op=o.program||'General',oy=o.year||'Year 1',oc=(isCard?(o.course||o.deck):o.course)||'General',ou=o.unit||'Unit 1';
       if(lvl==='program'&&op===P)o.program=nv;
+      else if(lvl==='year'&&op===P&&oy===Y)o.year=nv;
       else if(lvl==='course'&&op===P&&oy===Y&&oc===C){o.course=nv;if(isCard&&o.deck===C)o.deck=nv}
       else if(lvl==='unit'&&op===P&&oy===Y&&oc===C&&ou===U)o.unit=nv;
     };
@@ -324,6 +337,7 @@ const ACTIONS={
   },
   libopenote:async t=>{
     const doc=(S.lib||[]).find(x=>x.id==t.dataset.id);if(!doc)return;
+    doc.opened=true;save();
     noteActiveId=doc.id;
     setRoute('study','notes');
     openGoalGate('Notes',doc.title,async(goal,min)=>{
@@ -373,7 +387,7 @@ const ACTIONS={
       save();emitCardChange({source:'note_to_cards',count:madeCount,deck:cr});
       if(window.SFBrain&&SFBrain.preloadDeckOptions)SFBrain.preloadDeckOptions(cr);
       addMsg=`Created ${madeCount} card${madeCount===1?'':'s'} in ${pr} › ${yr} › ${cr} › ${un}.${detail}`;
-      toast(`Created ${madeCount} cards`);
+      toast(`Created ${madeCount} cards`,{g:'study',s:'library'});
     }catch(x){
       addMsg='Generation failed: '+(x.message||x);
     }
@@ -403,13 +417,14 @@ const ACTIONS={
   jtab:t=>{
     const mode=t.dataset.v||'paper';
     window._jTab=mode;
-    if(mode==='chat'){chat={m:S.mind.chat||[],busy:false,err:'',draft:''};render();setTimeout(()=>{const i=$('chatIn');if(i)i.focus()},0)}
+    if(mode==='chat'){chat=restoreChat();render();setTimeout(()=>{const i=$('chatIn');if(i)i.focus()},0)}
     else{chat=null;render()}
   },
   jsave:()=>{
     const x=val('jt').trim();if(!x)return;
     const day=logicalDay();
-    const en={id:rid(),d:day,txt:x};S.mind.journal.push(en);jDraft='';lastJournalId=en.id;
+    const en={id:rid(),d:day,txt:x,summary:(window.SFJournal&&SFJournal.journalLocalSummary)?SFJournal.journalLocalSummary(x):x.replace(/\s+/g,' ').slice(0,160)};S.mind.journal.push(en);jDraft='';lastJournalId=en.id;
+    if(window.SFJournal&&SFJournal.journalFillSummary)SFJournal.journalFillSummary(en);
     if(typeof placeJournalOnCalendar==='function')placeJournalOnCalendar(en);
     if(jEchoOn){
       const sched=(window.SFBrain&&SFBrain.computeEchoSchedule)?SFBrain.computeEchoSchedule(x):{days:30,trigger:'journal'};
@@ -422,6 +437,14 @@ const ACTIONS={
     if(window.SFJournal&&SFJournal.journalQuietStudy)SFJournal.journalQuietStudy();
     if(typeof syncUndatedToCalendar==='function')syncUndatedToCalendar();
     save();emitJournal({d:day});render();
+    toast(S.uiLang==='fr'?'Enregistré dans ton journal':'Saved to your Journal',{g:'journal',s:'write'});
+  },
+  jrecenttog:()=>{window._jRecentOpen=!window._jRecentOpen;render()},
+  jrecentopen:t=>{window._jRecentOpen=true;window._jRecentFocus=t.dataset.id||'';render()},
+  jsummary:t=>{
+    const j=S.mind.journal.find(x=>x.id==t.dataset.id);if(!j)return;
+    if(window.SFJournal&&SFJournal.journalFillSummary)SFJournal.journalFillSummary(j);
+    else {j.summary=(window.SFJournal&&SFJournal.journalLocalSummary)?SFJournal.journalLocalSummary(j.txt):String(j.txt||'').slice(0,160);save();render()}
   },
   jtomatrix:t=>{
     const j=S.mind.journal.find(x=>x.id==t.dataset.id);if(!j)return;
@@ -448,16 +471,44 @@ const ACTIONS={
   jqsave:()=>{
     const ti=val('jqTitle').trim(),da=val('jqDate')||today(),cat=val('jqCat')||'Personal';
     if(!ti)return;
-    if(jQuickMode=='goal'){const goal={id:rid(),title:ti,cat,date:da||'',prog:0};if(!goal.date&&typeof estimateCalendarDate==='function')goal.date=estimateCalendarDate(ti);S.plan.goals.push(goal);if(typeof placeGoalOnCalendar==='function')placeGoalOnCalendar(goal);else{S.plan.events=S.plan.events||[];S.plan.events.push({id:rid(),date:goal.date||da,title:ti,cat:cat||'Goal',goalId:goal.id})}toast('Added to Goals and Calendar');if(window.SFBus)SFBus.emit('goal:updated',{title:ti})}
-    else{S.plan.events.push({id:rid(),title:ti,cat,date:da,time:''});toast('Added to Plan → Calendar');if(window.SFBus)SFBus.emit('event:added',{title:ti})}
+    if(jQuickMode=='goal'){const goal={id:rid(),title:ti,cat,date:da||'',prog:0};if(!goal.date&&typeof estimateCalendarDate==='function')goal.date=estimateCalendarDate(ti);S.plan.goals.push(goal);if(typeof placeGoalOnCalendar==='function')placeGoalOnCalendar(goal);else{S.plan.events=S.plan.events||[];S.plan.events.push({id:rid(),date:goal.date||da,title:ti,cat:cat||'Goal',goalId:goal.id})}toast('Added to Goals and Calendar',{g:'plan',s:'goals'});if(window.SFBus)SFBus.emit('goal:updated',{title:ti})}
+    else{S.plan.events.push({id:rid(),title:ti,cat,date:da,time:''});toast('Added to Plan → Calendar',{g:'plan',s:'agenda'});if(window.SFBus)SFBus.emit('event:added',{title:ti})}
     jQuickMode='';jQuickId='';save();render();
   },
-  chaton:()=>{chat={m:S.mind.chat||[],busy:false,err:'',draft:''};window._jTab='chat';render();setTimeout(()=>{const i=$('chatIn');if(i)i.focus()},0)},
+  chaton:()=>{chat=restoreChat();window._jTab='chat';render();setTimeout(()=>{const i=$('chatIn');if(i)i.focus()},0)},
   chatsend:()=>chatSend(),
   chatdeep:()=>chatDeep(),
   chatleave:()=>chatLeave(),
   chatend:()=>chatEnd(),
-  chatx:()=>{chat=null;S.mind.chat=null;window._jTab='paper';save();render()},
+  chatx:()=>{chat=null;S.mind.chat=null;S.mind.chatPair=null;window._jTab='paper';save();render()},
+  chatrate:async t=>{
+    if(!chat)return;
+    const i=+t.dataset.i,row=chat.m[i];
+    if(!row||row.r!=='a'||row.rate)return;
+    const good=t.dataset.rating==='good';
+    row.rate=good?'good':'bad';
+    persistChat();save();
+    const prev=chat.m.slice(0,i).filter(m=>m.r==='u').slice(-1)[0];
+    if(window.SFJournalChat&&SFJournalChat.applyUserFeedback){
+      await SFJournalChat.applyUserFeedback({user:prev&&prev.t||'',reply:row.t,good,kind:'good'});
+    }
+    chatPaint();
+  },
+  chatpair:async t=>{
+    if(!chat||!chat.pair||chat.pair.picked)return;
+    const pick=t.dataset.rating==='b'?'b':'a';
+    const better=pick==='a'?chat.pair.a:chat.pair.b;
+    const worse=pick==='a'?chat.pair.b:chat.pair.a;
+    chat.pair.picked=pick;
+    chat.m.push({r:'a',t:better});
+    const user=chat.pair.user||'';
+    chat.pair=null;
+    persistChat();save();
+    if(window.SFJournalChat&&SFJournalChat.applyUserFeedback){
+      await SFJournalChat.applyUserFeedback({user,reply:better,better,worse,kind:'pair'});
+    }
+    chatPaint();
+  },
   qj:()=>setRoute('journal','write'),
   bradd:t=>{
     const list=(S.mind.brec&&S.mind.brec.items)||[];
@@ -467,12 +518,26 @@ const ACTIONS={
     const url=(it.url&&/^https?:\/\//.test(it.url))?it.url:'';
     S.lib.push({id:rid(),title:it.title,author:it.author||'',url,body:[it.author,it.why,url].filter(Boolean).join('\n'),program:'Literature',year:'Library',course:kind||'Literature',unit:it.author||'Saved',ext:'LIT',n:1,literature:true});
     if(/^book$/i.test(kind))S.books.push({id:rid(),title:it.title,author:it.author||'',pages:0,page:0,log:[],st:'read',add:today()});
-    toast('Saved “'+it.title+'” to Library · Literature');
+    toast('Saved “'+it.title+'” to Library · Literature',/^book$/i.test(kind)?{g:'read',s:'books'}:{g:'study',s:'notes'});
     save();emitJournal({d:today()});render();
   },
   echodemo:()=>{demoEcho={id:'demo',title:'Tough Clinical Day',created:addDays(today(),-32),txt:'Felt overwhelmed during clinicals today, worried I would never remember all the protocols.'};render()},
   echodemooff:()=>{demoEcho=null;render()},
-  echoseen:t=>{const e=S.mind.echoes.find(x=>x.id==t.dataset.id);if(e){e.seen=true;save();render();if(echoPeekOpen)renderModal()}},
+  echoseen:t=>{
+    const e=S.mind.echoes.find(x=>x.id==t.dataset.id);
+    if(!e)return;
+    if(window.SFBrain&&SFBrain.recordEchoFeedback)SFBrain.recordEchoFeedback(e.id,true);
+    else {e.seen=true;save()}
+    const root=$('modalRoot');if(root&&root.querySelector('.clarify-modal'))root.innerHTML='';
+    render();if(echoPeekOpen)renderModal();
+  },
+  echokeep:t=>{ACTIONS.echoseen(t)},
+  echonotuseful:t=>{
+    const id=t.dataset.id;
+    if(window.SFBrain&&SFBrain.recordEchoFeedback)SFBrain.recordEchoFeedback(id,false);
+    const root=$('modalRoot');if(root)root.innerHTML='';
+    render();
+  },
   savephotodrive:()=>{S.mind.drivePhotoUrl=val('drivePhotoUrl').trim();save();toast('Drive folder link saved');render()},
   photodel:async t=>{const id=t.dataset.id;S.mind.photos=(S.mind.photos||[]).filter(p=>p.id!=id);await tdel('photo_'+id);save();render()},
   litopen:t=>{
@@ -554,13 +619,15 @@ const ACTIONS={
     let done=false;
     const finish=()=>{if(done)return;done=true;rcRunning=false;rcRec=null;render()};
     render();
-    startSpeechRecognizer({
-      lang:rcLang=='fr'?'fr-CA':'en-US',continuous:true,interimResults:true,
-      onAssign:r=>{rcRec=r},
-      onResult:ev=>{let s='';for(let i=0;i<ev.results.length;i++)s+=ev.results[i][0].transcript+' ';rcLive=s.trim();if($('rcLiveEl'))$('rcLiveEl').textContent=rcLive},
-      onError:()=>finish(),
-      onEnd:()=>finish()
-    });
+    try{
+      startSpeechRecognizer({
+        lang:rcLang=='fr'?'fr-CA':'en-US',continuous:true,interimResults:true,
+        onAssign:r=>{rcRec=r},
+        onResult:ev=>{let s='';for(let i=0;i<ev.results.length;i++)s+=ev.results[i][0].transcript+' ';rcLive=s.trim();if($('rcLiveEl'))$('rcLiveEl').textContent=rcLive},
+        onError:()=>{rcManual=true;finish()},
+        onEnd:()=>{if(!rcLive)rcManual=true;finish()}
+      });
+    }catch(_){rcManual=true;finish()}
   },
   rcstop:async()=>{
     const secTaken=Math.max(1,(Date.now()-rcT0)/1000);
@@ -603,6 +670,7 @@ const ACTIONS={
   // Reading & Closed-Loop Cards / OSCE Labs
   ropen:t=>{
     const doc=S.lib.find(x=>x.id==t.dataset.id);if(!doc)return;
+    doc.opened=true;save();
     openGoalGate('Reading',doc.title,async(goal,min)=>{
       cd=doc;
       const getPgs=(window.SFStorage&&SFStorage.tgetPages)?SFStorage.tgetPages:tget;
@@ -622,7 +690,7 @@ const ACTIONS={
   rzoom:t=>{const z=t.dataset.v;S.rd.pdfZoom=z=='reset'?1.5:Math.max(0.8,Math.min(2.8,+(S.rd.pdfZoom||1.5)+(+z)));save();render()},
   rdel:t=>{const id=t.dataset.id;S.lib=S.lib.filter(x=>x.id!=id);if(window.SFStorage&&SFStorage.tdelPages)SFStorage.tdelPages(id);else tdel(id);tdel(id+'_raw');tdel(id+'_imgs');tdel('ink_'+id);delete noteImgsCache[id];if(cd&&cd.id==id){cd=null;noteReaderActive=false;readerFs=false}if(libViewingNoteId===id){libViewingNoteId='';libViewingNotePages=[];libViewingNoteImgs=[]}save();render()},
   rback:()=>{if(cd)recordPagePace(cd,cd.pos);stopTTS();exitNativeFs();readerFs=false;rSpk=false;cd=null;rHlOpen=false;rBmOpen=false;rToolsOpen=false;rQuickMode='';rsOpen=false;render()},
-  rfinish:()=>{if(cd)recordPagePace(cd,cd.pos);stopTTS();exitNativeFs();readerFs=false;rSpk=false;if(activeSession&&cd)activeSession.wpm=cd.wpm;cd=null;rHlOpen=false;rBmOpen=false;rToolsOpen=false;rQuickMode='';rsOpen=false;openPostReflect();render()},
+  rfinish:()=>{if(cd){recordPagePace(cd,cd.pos);cd.st='done';save()}stopTTS();exitNativeFs();readerFs=false;rSpk=false;if(activeSession&&cd)activeSession.wpm=cd.wpm;cd=null;rHlOpen=false;rBmOpen=false;rToolsOpen=false;rQuickMode='';rsOpen=false;openPostReflect();render()},
   rtogpdf:()=>{if(cd&&cd.hasImgs&&!cd.isPdf){S.rd.imgMode=S.rd.imgMode==='orig'?'text':'orig'}else{S.rd.pdfMode=(S.rd.pdfMode||'orig')=='orig'?'reflow':'orig'}save();render()},
   rtogscroll:()=>{const next=!(S.rd.contScroll!==false);S.rd.contScroll=next;if(next)S.rd.spread=false;save();render()},
   rtogspread:()=>{S.rd.spread=!S.rd.spread;if(S.rd.spread)S.rd.contScroll=false;save();render()},
@@ -686,9 +754,10 @@ const ACTIONS={
     const rawPage=isCont?rtx.slice(startIdx,startIdx+4).join('\n\n'):(rtx[startIdx]||'');
     const txt=(selNow||rawPage||'').trim();
     if(!txt){toast('No readable text on this page');return}
-    rSpk=true;render();
     const langHint=selNow?detectLang(selNow):(cd._lang||(cd._lang=detectLang(rawPage.slice(0,320))));
+    rSpk=true;
     speakText(txt,langHint,()=>{rSpk=false;render()});
+    render();
   },
   rhl:()=>{
     if(!cd)return;
@@ -739,11 +808,11 @@ const ACTIONS={
     if(rQuickMode=='journal'){
       const tx=val('rqTxt').trim(),nt=val('rqNote').trim();if(!tx)return;
       S.mind.journal.push({id:rid(),d:logicalDay(),tag:`Reading · ${cd.title} p.${cd.pos+1}`,txt:nt?`${tx}\n\nReflection: ${nt}`:tx});
-      emitJournal({d:logicalDay(),source:'reader'});toast('Takeaway saved to Journal');
+      emitJournal({d:logicalDay(),source:'reader'});toast('Takeaway saved to Journal',{g:'journal',s:'write'});
     }else if(rQuickMode=='card'){
       const fr=val('rqFront').trim(),bk=val('rqBack').trim()||`From ${cd.title} (p.${cd.pos+1})`,dk=val('rqDeck').trim()||cd.title||'Reading';if(!fr)return;
       addCard(fr,bk,dk);const c=S.cards[S.cards.length-1];c.program='General';c.course=dk;c.unit='p.'+(cd.pos+1);
-      emitCardChange({source:'reader'});toast('Flashcard added to Study → '+dk);
+      emitCardChange({source:'reader'});toast('Flashcard added to Study → '+dk,{g:'study',s:'library'});
     }
     rQuickMode='';lastSel='';save();render();
   },
@@ -1317,16 +1386,41 @@ const ACTIONS={
   },
   clarifyopen:()=>{
     const qs=(window.SFBrain&&SFBrain.clarifyQuestions)?SFBrain.clarifyQuestions():[];
+    const echo=(window.SFBrain&&SFBrain.clarifyEcho)?SFBrain.clarifyEcho():null;
+    const pending=S.brain&&S.brain.eyeDiffPending;
     const root=$('modalRoot');
-    if(!root||!qs.length)return;
+    if(!root||(!qs.length&&!echo&&!pending))return;
     S.clarify=S.clarify||{};
     S.clarify.lastAskedAt=Date.now();
     save();
-    root.innerHTML=`<div class="overlay" data-a="clarifyclose"><div class="modal sq-card clarify-modal" onclick="event.stopPropagation()">
+    const echoHtml=echo?`<div class="clarify-echo"><div class="m"><b>Remember when</b></div><div class="echo-calligraphy" style="margin:6px 0">${esc(echo.title||'Saved moment')}</div><div class="m">${esc(echo.txt||'')}</div><div class="sf-actions-tight" style="margin-top:8px"><button class="b sm pri" data-a="echokeep" data-id="${esc(echo.id)}">Keep</button><button class="b sm" data-a="echonotuseful" data-id="${esc(echo.id)}">Not useful</button></div></div>`:'';
+    const diffHtml=pending?`<div class="clarify-echo"><div class="m"><b>Eye training difficulty</b></div><div class="m">The matrix suggests a larger step: speed ${esc(String(pending.curSpeed))}x → ${esc(String(pending.speed))}x, ball size ${esc(String(pending.curSize))}px → ${esc(String(pending.size))}px. Confirm before this large jump is applied.</div><div class="sf-actions-tight" style="margin-top:8px"><button class="b sm pri" data-a="eyediffyes">Apply increase</button><button class="b sm" data-a="eyediffno">Keep current</button></div></div>`:'';
+    root.innerHTML=`<div class="overlay" data-a="clarifyclose"><div class="modal sq-card clarify-modal">
       <div class="pillbar"><h2>Clarify</h2><button class="b sm" data-a="clarifyclose">Close</button></div>
-      ${qs.map((q,i)=>`<label class="m"><b>${esc(q.q)}</b><input id="cl_${esc(q.id)}" value="${esc(q.value||'')}" placeholder="${esc(q.hint||'')}"></label>`).join('')||'<div class="m">Nothing else is needed right now.</div>'}
+      ${echoHtml}${diffHtml}
+      ${qs.map((q,i)=>`<label class="m"><b>${esc(q.q)}</b><input id="cl_${esc(q.id)}" value="${esc(q.value||'')}" placeholder="${esc(q.hint||'')}"></label>`).join('')||(!echo&&!pending?'<div class="m">Nothing else is needed right now.</div>':'')}
       ${qs.length?`<button class="b pri" data-a="clarifysave">Save answers</button>`:''}
     </div></div>`;
+  },
+  eyediffyes:()=>{
+    const p=S.brain&&S.brain.eyeDiffPending;if(!p)return;
+    S.brain.policy=S.brain.policy||{};
+    S.brain.policy.eyeSpeed=Math.max(0.5,Math.min(2.4,+p.speed||1));
+    S.brain.policy.eyeSize=Math.max(12,Math.min(34,+p.size||20));
+    eyeSpeed=S.brain.policy.eyeSpeed;eyeSize=S.brain.policy.eyeSize;
+    S.brain.eyeDiffPending=null;
+    if(window.SFNeuralNet&&SFNeuralNet.trainStep)SFNeuralNet.trainStep('mind',0.9,undefined,{source:'eye-difficulty-confirm',applied:true});
+    save();
+    const root=$('modalRoot');if(root)root.innerHTML='';
+    toast('Eye training difficulty updated');
+    render();
+  },
+  eyediffno:()=>{
+    if(S.brain)S.brain.eyeDiffPending=null;
+    if(window.SFNeuralNet&&SFNeuralNet.trainStep)SFNeuralNet.trainStep('mind',0.4,undefined,{source:'eye-difficulty-confirm',applied:false});
+    save();
+    const root=$('modalRoot');if(root)root.innerHTML='';
+    render();
   },
   clarifyclose:()=>{const root=$('modalRoot');if(root)root.innerHTML=''},
   clarifysave:()=>{
@@ -1924,22 +2018,64 @@ document.addEventListener('click',async e=>{
 });
 
 // Word Hunt fluid pointer swipe
+let wCommitT=null, wBackAt=0;
+function whTileAt(x,y){
+  const wrap=$('whWrap');if(!wrap)return null;
+  const tiles=[...wrap.querySelectorAll('.wt')];
+  let best=null,bestD=1e9;
+  tiles.forEach(t=>{
+    const r=t.getBoundingClientRect();
+    const cx=r.left+r.width/2,cy=r.top+r.height/2;
+    const d=Math.hypot(x-cx,y-cy);
+    const reach=Math.max(r.width,r.height)*0.72;
+    if(d<=reach&&d<bestD){best=t;bestD=d}
+  });
+  return best;
+}
+function flushWordHuntCommit(){
+  if(wCommitT){clearTimeout(wCommitT);wCommitT=null}
+  if(wdrag)return;
+  if(wh&&!wh.over&&wh.path&&wh.path.length&&typeof wordCommit==='function')wordCommit();
+}
 document.addEventListener('pointerdown',e=>{
-  const t=e.target.closest('.wt');if(!t||!wh||wh.over)return;
-  e.preventDefault();wdrag=true;wh.path=[+t.dataset.wi];wSync();
+  const t=e.target.closest('.wt')||whTileAt(e.clientX,e.clientY);if(!t||!wh||wh.over)return;
+  e.preventDefault();
+  flushWordHuntCommit();
+  wdrag=true;wh.path=[+t.dataset.wi];wBackAt=0;wSync();
 });
 document.addEventListener('pointermove',e=>{
   if(!wdrag||!wh||wh.over)return;
-  const el=document.elementFromPoint(e.clientX,e.clientY);
-  const t=el&&el.closest('.wt');if(!t)return;
-  const r=t.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);
-  if(Math.hypot(dx,dy)>r.width*0.44)return;
+  const t=whTileAt(e.clientX,e.clientY);if(!t)return;
   const i=+t.dataset.wi,p=wh.path,last=p[p.length-1];
   if(i===last)return;
-  if(p.length>1&&p[p.length-2]===i){p.pop();wSync();return}
+  if(p.length>1&&p[p.length-2]===i){
+    const prev=document.querySelector(`.wt[data-wi="${i}"]`),cur=document.querySelector(`.wt[data-wi="${last}"]`);
+    if(prev&&cur){
+      const pr=prev.getBoundingClientRect(),cr=cur.getBoundingClientRect();
+      const dPrev=Math.hypot(e.clientX-(pr.left+pr.width/2),e.clientY-(pr.top+pr.height/2));
+      const dCur=Math.hypot(e.clientX-(cr.left+cr.width/2),e.clientY-(cr.top+cr.height/2));
+      if(dPrev+6<dCur){
+        if(!wBackAt)wBackAt=Date.now();
+        if(Date.now()-wBackAt>140){p.pop();wBackAt=0;wSync()}
+      }else wBackAt=0;
+    }
+    return;
+  }
+  wBackAt=0;
   if(!p.includes(i)&&wAdj(last,i)){p.push(i);wSync()}
 });
-document.addEventListener('pointerup',()=>{if(!wdrag)return;wdrag=false;wordCommit()});
+document.addEventListener('pointerup',()=>{
+  if(!wdrag)return;
+  wdrag=false;
+  if(wCommitT)clearTimeout(wCommitT);
+  wCommitT=setTimeout(()=>{wCommitT=null;if(!wdrag)wordCommit()},180);
+});
+document.addEventListener('pointercancel',()=>{
+  if(!wdrag)return;
+  wdrag=false;
+  if(wCommitT)clearTimeout(wCommitT);
+  wCommitT=setTimeout(()=>{wCommitT=null;if(!wdrag)wordCommit()},180);
+});
 
 // Eye Training, Reader & Anki Add Card keyboard shortcuts
 document.addEventListener('keydown',e=>{
@@ -2106,8 +2242,8 @@ document.addEventListener('change',async e=>{
   else if(id=='wlang'){S.mind.wlang=e.target.value;save();if(wh&&!wh.over){wh.all=wSolve(wh.g,wh.planted);wh.allSet=new Set(wh.all)}render()}
   else if(id=='spLangSel'){spLang=e.target.value;pickSpellWord();render()}
   else if(id=='rcSrcSel'){rcSrc=e.target.value;rcReport=null;if(rcSrc.startsWith('builtin:')){const b=BUILTIN_PASS[+rcSrc.split(':')[1]];rcText=b.text;rcLang=b.lang}else if(rcSrc.startsWith('lib:')){const d=S.lib.find(x=>x.id==rcSrc.slice(4));if(!d)return;const pgs=(await tget(d.id))||[];rcText=(pgs[d.pos]||'').slice(0,520)}render()}
-  else if(id=='eSpdR'){eyeSpeed=+e.target.value;render()}
-  else if(id=='eSzR'){eyeSize=+e.target.value;render()}
+  else if(id=='eSpdR'){eyeSpeed=+e.target.value;if(S.brain&&S.brain.policy)S.brain.policy.eyeSpeed=eyeSpeed;save();render()}
+  else if(id=='eSzR'){eyeSize=+e.target.value;if(S.brain&&S.brain.policy)S.brain.policy.eyeSize=eyeSize;save();render()}
   else if(id=='rf'&&e.target.files[0]){
     const files=Array.from(e.target.files);e.target.value='';
     await runImport(files,'');

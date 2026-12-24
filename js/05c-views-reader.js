@@ -2,6 +2,12 @@
 function renderReading(v){
   if(sub=='books'){
     const cur=S.books.filter(b=>b.st!='done'),fin=S.books.filter(b=>b.st=='done').sort((a,b)=>(b.fin||'').localeCompare(a.fin||''));
+    const notesProg=(S.lib||[]).filter(d=>{
+      if(!d||d.literature||d.ext==='LIT'||/^literature$/i.test(String(d.program||''))||d.st==='done')return false;
+      const pages=Math.max(1,+d.n||1),pos=Math.max(0,+d.pos||0);
+      if(!d.opened&&pos<=0)return false;
+      return pos<pages-1||(pages===1&&!!d.opened);
+    });
     const card=b=>{
       const done=b.st=='done',pc=b.pages?Math.min(100,Math.round(b.page/b.pages*100)):0,mins=(b.log||[]).reduce((a,x)=>a+(x.m||0),0);
       return `<div class="c">
@@ -25,7 +31,19 @@ function renderReading(v){
         <div class="c"><h2>Add Book</h2>
           <input id="bt" placeholder="Book title"><input id="ba" placeholder="Author"><input id="bp" type="number" inputmode="numeric" placeholder="Total pages">
           <button class="b pri" data-a="badd">Add book</button></div>
-        ${cur.map(card).join('')||'<div class="c m">No book currently in progress.</div>'}
+        ${cur.map(card).join('')}
+        ${notesProg.map(d=>{
+          const pages=Math.max(1,+d.n||1),pos=Math.max(0,+d.pos||0),pc=Math.min(100,Math.round((pos+1)/pages*100));
+          return `<div class="c">
+            <div class="pillbar"><b>${esc(d.title)}</b><span class="badge info">${pc}%</span></div>
+            <div class="m">p.${pos+1}/${d.n||'?'}</div>
+            <div class="prog-bar"><div class="prog-fill" style="width:${pc}%"></div></div>
+            <div class="sf-actions-tight">
+              <button class="b pri sm" data-a="libopenote" data-id="${esc(d.id)}">Open</button>
+            </div>
+          </div>`;
+        }).join('')}
+        ${!cur.length&&!notesProg.length?'<div class="c m">No book currently in progress.</div>':''}
       </div>
       <div class="trophy-case" style="margin-top:14px">
         <div class="pillbar" style="margin-bottom:10px">
@@ -135,6 +153,7 @@ function renderReading(v){
         </div>`
       :`<div class="reader-primary-bar">
           <button class="b sm${rsOpen?' pri':''}" style="margin:0" data-a="rset">Aa</button>
+          <button class="b sm${rSpk?' pri':''}" style="margin:0" data-a="rtts" title="Listen to this page">${rSpk?'■':'▶'}</button>
           <button class="b sm${rToolsOpen?' pri':''}" style="margin:0" data-a="rtools" aria-expanded="${rToolsOpen}">${rToolsOpen?'Fewer tools ▴':'Reader tools ▾'}</button>
           <button class="b sm" style="margin:0" data-a="rfs">${esc(tr('fullscreen'))}</button>
         </div>`;
@@ -222,10 +241,32 @@ function renderReading(v){
       <h2>Reader Shelf</h2>
     </div>
     ${rMsg?`<div class="m" style="margin-top:6px">${esc(rMsg)}</div>`:''}
-  </div><div class="grid-3">${S.lib.map(d=>`<div class="c">
-    <div class="pillbar"><b>${esc(d.title)}</b><span class="m">${esc(d.ext||(d.isPdf?'PDF':'TXT'))}</span></div>
+  </div><div class="grid-3">${S.lib.map(d=>{
+    const open=window._shelfMenuId===d.id;
+    return `<div class="c">
+    <div class="pillbar"><b>${esc(d.title)}</b>
+      <div class="sf-actions-tight">
+        <span class="m">${esc(d.ext||(d.isPdf?'PDF':'TXT'))}</span>
+        <button class="b sm" style="margin:0" data-a="rshelfmenu" data-id="${esc(d.id)}" aria-label="Book menu">⋯</button>
+      </div>
+    </div>
     <div class="m" style="margin:6px 0">~${estMinutesLeft(d)} min left · Page ${(d.pos||0)+1}/${d.n}</div>
+    ${open?`<div class="shelf-menu">
+      <div class="m">Classify</div>
+      <div class="grid-2 sf-gap-6">
+        <input id="shProg${d.id}" placeholder="Program" value="${esc(d.program||'')}">
+        <input id="shYear${d.id}" placeholder="Year" value="${esc(d.year||'')}">
+        <input id="shCrs${d.id}" placeholder="Class" value="${esc(d.course||'')}">
+        <input id="shUnit${d.id}" placeholder="Unit" value="${esc(d.unit||'')}">
+      </div>
+      <div class="sf-actions-tight" style="margin-top:8px">
+        <button class="b sm pri" data-a="rshelfclass" data-id="${esc(d.id)}">Save class</button>
+        <button class="b sm" data-a="navgo" data-g="read" data-s="books">Book log</button>
+        <button class="b sm" data-a="bookstatsopen">Stats</button>
+      </div>
+    </div>`:''}
     <button class="b pri sm" data-a="ropen" data-id="${d.id}">Open</button>
     <button class="b sm" data-a="rdel" data-id="${d.id}">Remove</button>
-  </div>`).join('')}</div>`;
+  </div>`;
+  }).join('')}</div>`;
 }

@@ -150,7 +150,7 @@ function importFolderChoice(){
   if(found)return {program:found.program||chosen.program||'',year:found.year||chosen.year||'Year 1',course:found.course||chosen.course||'',unit:found.unit||chosen.unit||''};
   return {program:chosen.program||'',year:chosen.year||'Year 1',course:chosen.course||'',unit:chosen.unit||''};
 }
-let impCardMode='quick', impDestOpen=false, impOtherOpen=false;
+let impCardMode='quick', impDestOpen=false, impOtherOpen=false, impRecentOpen=false;
 let selectedDeckKeys=[], previewDeckKey='', previewMode='review', interleaveModalOpen=false, interleaveScope='all', interleaveDeckKeys=[], reviewQueue=[], reviewSessionTotal=0, reviewAnsweredCount=0;
 let cardCheckOpen=false, cardCheckResult=null, bookStatsPeek=false, echoPeekOpen=false;
 let qmSelectedDeckKeys=[], qmActive=false, qmPool=[], qmIdx=0, interleaveTarget='review', lastSelPage=1, noteImgsCache={}, rBmOpen=false;
@@ -161,7 +161,7 @@ let wFilter='all', wAiBusy=false, wDrill=null;
 let wh=null, wti=null, wdrag=false, wStreak=0, wBestStreak=0, wFloat={text:'',cls:''};
 let coachTab='spell', spCur=null, spLang=S.uiLang||'en', spListening=false, spStep='say', spRec=null, spRes='';
 let rcSrc='builtin:0', rcText='', rcLang='en', rcRunning=false, rcT0=0, rcLive='', rcReport=null, rcManual=false, rcRec=null;
-let eyeMode='pursuit', eyeRunning=false, eyeRaf=null, eyeDur=30, eyeSpeed=+(S.brain&&S.brain.policy&&S.brain.policy.eyeSpeed)||1.0, eyeSize=20;
+let eyeMode='pursuit', eyeRunning=false, eyeRaf=null, eyeDur=30, eyeSpeed=+(S.brain&&S.brain.policy&&S.brain.policy.eyeSpeed)||1.0, eyeSize=+(S.brain&&S.brain.policy&&S.brain.policy.eyeSize)||20;
 let eyeElapsed=0, eyeLast=0, eyeFlashes=0, eyeHits=0, eyeFlashUntil=0, eyeFlashHit=false, eyeNextFlash=0, eyeNextJump=0, eyeSweepIdx=0, eyeSweepWord='FOCUS', eyeTgt={x:.5,y:.5,z:.5}, eyeTrail=[], eyeCombo=0, eyeUnityOpen=false;
 let ft=null, fti=null, dr=null;
 let cd=null, rtx=[], pdfDocObj=null, readerFs=false, readerChrome=true, rsOpen=false, rHlOpen=false, rToolsOpen=false, rQuickMode='', rQuickText='', rQuickBack='', rQuickNote='', rQuickDeck='', rLastDocKey='', rSpk=false, lastSel='', pageActiveMs=0, pageStartTs=0, pageLastActTs=0, rMsg='', bookGenBusyId='';
@@ -632,15 +632,21 @@ function chatHTML(){
   return `<div class="journal-chat-fs" role="dialog" aria-modal="true" aria-label="${fr?'Chat en direct':'Live Chat'}">
     <div class="journal-chat-top">
       <button class="b sm" data-a="chatleave">${fr?'Quitter':'Leave'}</button>
-      <div class="journal-chat-title">${fr?'Chat en direct':'Live Chat'}</div>
-      <button class="b sm pri" data-a="chatend"${chat.m.length?'':' disabled'}>${fr?'Fin et enregistrer':'End &amp; Save'}</button>
+      <div class="journal-chat-title">${fr?'Chat en direct':'Live Chat'}${chat.deeper?`<span class="m"> · ${fr?'plus loin ensuite':'deeper next'}</span>`:''}</div>
+      <button class="b sm pri" data-a="chatend">${fr?'Fin et enregistrer':'End &amp; Save'}</button>
     </div>
-    <div class="chat-log" id="chatLog">${chat.m.map(x=>`<div class="msg ${x.r}">${esc(x.t)}</div>`).join('')||`<div class="m journal-chat-idle">${fr?'Écris quand tu es prêt.':'Write whenever you are ready.'}</div>`}${chat.busy?`<div class="msg a m">${fr?'…':'…'}</div>`:''}</div>
+    <div class="chat-log" id="chatLog">${chat.m.map((x,i)=>{
+      const body=`<div class="msg ${x.r}">${esc(x.t)}</div>`;
+      if(x.r!=='a')return body;
+      const rated=x.rate?`<div class="m">${x.rate==='good'?(fr?'Noté comme bon':'Marked good'):(fr?'Noté à revoir':'Marked not good')}</div>`
+        :`<div class="chat-rate"><span class="m">${fr?'Cette réponse était-elle bonne ?':'Was this response good?'}</span><button class="b sm" data-a="chatrate" data-i="${i}" data-rating="good">${fr?'Bonne':'Good'}</button><button class="b sm" data-a="chatrate" data-i="${i}" data-rating="bad">${fr?'Pas bonne':'Not good'}</button></div>`;
+      return body+rated;
+    }).join('')||`<div class="m journal-chat-idle">${fr?'Écris quand tu es prêt.':'Write whenever you are ready.'}</div>`}${chat.pair&&!chat.pair.picked?`<div class="chat-pair"><button type="button" class="sq-tile" data-a="chatpair" data-rating="a"><div class="m"><b>${fr?'Réponse A':'Response A'}</b></div><div>${esc(chat.pair.a)}</div></button><button type="button" class="sq-tile" data-a="chatpair" data-rating="b"><div class="m"><b>${fr?'Réponse B':'Response B'}</b></div><div>${esc(chat.pair.b)}</div></button></div><div class="m">${fr?'Laquelle de ces deux réponses est meilleure ?':'Which of these two is better?'}</div>`:''}${chat.busy?`<div class="msg a m">${fr?'…':'…'}</div>`:''}</div>
     ${chat.err?`<div class="notice err">${esc(chat.err)}</div>`:''}
     <textarea id="chatIn" class="chat-input" placeholder="${fr?'Écris ici':'Write here'}">${esc(chat.draft||'')}</textarea>
     <div class="sf-actions journal-chat-actions">
-      <button class="b pri" data-a="chatsend"${chat.busy?' disabled':''}>${fr?'Envoyer':'Send'}</button>
-      <button class="b" data-a="chatdeep"${chat.busy||!chat.m.some(m=>m.r=='u')?' disabled':''}>${fr?'Aller plus loin':'Go deeper'}</button>
+      <button class="b pri" data-a="chatsend"${chat.busy||(chat.pair&&!chat.pair.picked)?' disabled':''}>${fr?'Envoyer':'Send'}</button>
+      <button class="b${chat.deeper?' pri':''}" data-a="chatdeep"${chat.busy?' disabled':''}>${chat.deeper?(fr?'Plus loin activé':'Deeper on'):(fr?'Aller plus loin':'Go deeper')}</button>
       <button class="b sm" data-a="chatx">${fr?'Effacer':'Discard'}</button>
     </div>
   </div>`;
@@ -653,11 +659,48 @@ function fitJournalChat(){
   el.style.top=Math.round(vv.offsetTop)+'px';
   el.style.bottom='auto';
 }
+function fitAppViewport(){
+  const vv=window.visualViewport;
+  if(!vv)return;
+  const h=Math.round(vv.height);
+  const top=Math.round(vv.offsetTop);
+  const ae=document.activeElement;
+  const typing=!!(ae&&(/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)||ae.isContentEditable));
+  const kb=typing&&window.innerHeight-h>80;
+  const root=document.documentElement;
+  root.style.setProperty('--vvh',h+'px');
+  root.style.setProperty('--vvt',top+'px');
+  root.classList.toggle('kb-open',kb);
+  if(kb){
+    root.style.height=h+'px';
+    document.body.style.height=h+'px';
+    document.body.style.top=top+'px';
+  }else{
+    root.style.height='';
+    document.body.style.height='';
+    document.body.style.top='';
+  }
+  const fs=document.querySelector('.journal-chat-fs,.wordhunt-fs,.focus-fs');
+  if(fs){
+    fs.style.height=h+'px';
+    fs.style.top=top+'px';
+    fs.style.bottom='auto';
+  }else fitJournalChat();
+  if(kb&&ae&&(/^(INPUT|TEXTAREA)$/.test(ae.tagName)||ae.isContentEditable)){
+    try{ae.scrollIntoView({block:'nearest',inline:'nearest'})}catch(_){}
+  }
+}
 function bindJournalChatViewport(){
-  if(window._sfChatVv||!window.visualViewport)return;
-  window._sfChatVv=true;
-  visualViewport.addEventListener('resize',fitJournalChat);
-  visualViewport.addEventListener('scroll',fitJournalChat);
+  bindAppViewport();
+  fitAppViewport();
+}
+function bindAppViewport(){
+  if(window._sfAppVv||!window.visualViewport)return;
+  window._sfAppVv=true;
+  visualViewport.addEventListener('resize',fitAppViewport);
+  visualViewport.addEventListener('scroll',fitAppViewport);
+  window.addEventListener('focusin',()=>setTimeout(fitAppViewport,40));
+  window.addEventListener('focusout',()=>setTimeout(fitAppViewport,80));
 }
 function chatPaint(){const b=$('chatBox');if(!b)return;b.innerHTML=chatHTML();const l=$('chatLog');if(l)l.scrollTop=l.scrollHeight;const i=$('chatIn');if(i&&chat&&!chat.busy)i.focus();bindJournalChatViewport();fitJournalChat()}
 async function chatReply(c,hist,deeper){
@@ -666,44 +709,81 @@ async function chatReply(c,hist,deeper){
   if(window.SFJournal&&SFJournal.journalLocalReply)return SFJournal.journalLocalReply(last,!!deeper,hist);
   return S.uiLang==='fr'?'Je suis là. Dis-m’en plus.':'I am here. Tell me more?';
 }
+function persistChat(){
+  if(!chat)return;
+  S.mind.chat=chat.m;
+  S.mind.chatPair=chat.pair&&!chat.pair.picked?chat.pair:null;
+}
+function restoreChat(){
+  return {m:S.mind.chat||[],busy:false,err:'',draft:'',deeper:false,pair:S.mind.chatPair||null};
+}
 async function chatSend(){
-  const c=chat,i=$('chatIn'),x=(i?i.value:c&&c.draft||'').trim();if(!c||!x||c.busy)return;
-  c.m.push({r:'u',t:x});c.draft='';c.busy=true;c.err='';S.mind.chat=c.m;save();
+  const c=chat,i=$('chatIn'),x=(i?i.value:c&&c.draft||'').trim();
+  if(!c||!x||c.busy||(c.pair&&!c.pair.picked))return;
+  c.m.push({r:'u',t:x});c.draft='';c.busy=true;c.err='';persistChat();save();
   if(window.SFBrain&&SFBrain.observeWriting)SFBrain.observeWriting(x,'Live Chat');
   chatPaint();
   const hist=c.m.slice(-12).map(m=>(m.r=='u'?'Student: ':'Companion: ')+m.t).join('\n');
-  const reply=await chatReply(c,hist,false);
+  const last=c.m.filter(m=>m.r=='u').slice(-1)[0];
+  const userText=last&&last.t||'';
+  let reply='',ranked=[];
+  if(window.SFJournalChat&&SFJournalChat.choose){
+    const picked=SFJournalChat.choose(userText,!!c.deeper,hist);
+    reply=picked.chosen.reply;
+    ranked=picked.ranked||[];
+  }else reply=await chatReply(c,hist,!!c.deeper);
   if(chat!==c)return;
-  c.m.push({r:'a',t:reply});
-  c.busy=false;S.mind.chat=c.m;save();chatPaint();
+  const intent=window.SFJournalChat&&SFJournalChat.intentOf?SFJournalChat.intentOf(userText):'';
+  const companionN=c.m.filter(m=>m.r==='a').length;
+  let alt=ranked.find(x=>x&&x.reply&&x.reply!==reply&&x.grade&&x.grade.pct>=55&&!/heaviest|most urgent|checklist|you should just stay positive|tu devrais/i.test(x.reply));
+  if(!alt&&reply){
+    const fr=S.uiLang==='fr';
+    const asks=fr?['Qu’est-ce qui est encore ouvert là-dedans ?','Tu veux en dire un peu plus ?','Où en es-tu avec ça maintenant ?']:['What is still open there?','Do you want to say a little more?','Where are you with that now?','What is still open in what you just wrote?','What from what you just wrote is still on your mind?'];
+    const cur=asks.find(q=>reply.includes(q));
+    const next=asks.find(q=>q!==cur);
+    if(cur&&next)alt={reply:reply.replace(cur,next)};
+  }
+  if(intent!=='crisis'&&alt&&alt.reply&&alt.reply!==reply&&companionN%2===1){
+    c.pair={a:reply,b:alt.reply,user:userText,picked:''};
+  }else{
+    c.m.push({r:'a',t:reply});
+    c.pair=null;
+  }
+  c.busy=false;persistChat();save();chatPaint();
 }
-async function chatDeep(){
+function chatDeep(){
   const c=chat;if(!c||c.busy)return;
-  const last=c.m.filter(m=>m.r=='u').slice(-1)[0];if(!last)return;
-  c.busy=true;c.err='';chatPaint();
-  const hist=c.m.slice(-12).map(m=>(m.r=='u'?'Student: ':'Companion: ')+m.t).join('\n');
-  const reply=await chatReply(c,hist,true);
-  if(chat!==c)return;
-  c.m.push({r:'a',t:reply});
-  c.busy=false;S.mind.chat=c.m;save();chatPaint();
+  c.deeper=true;
+  persistChat();save();chatPaint();
 }
 function chatLeave(){
-  if(chat){S.mind.chat=chat.m;save()}
+  if(chat){persistChat();save()}
   chat=null;window._jTab='paper';render();
 }
 function chatEnd(){
-  if(!chat||!chat.m.length)return;
-  const txt=chat.m.map(m=>(m.r=='u'?'Me: ':'Companion: ')+m.t).join('\n');
+  if(!chat)return;
+  const draft=String(chat.draft||(($('chatIn')&&$('chatIn').value)||'')).trim();
+  if(draft)chat.m.push({r:'u',t:draft});
+  if(chat.pair&&!chat.pair.picked){
+    chat.m.push({r:'a',t:chat.pair.a});
+    chat.m.push({r:'a',t:chat.pair.b});
+    chat.pair=null;
+  }
+  const txt=chat.m.map(m=>(m.r=='u'?'Me: ':'Companion: ')+m.t).join('\n').trim();
   const day=logicalDay();
-  const en={id:rid(),d:day,tag:'Live chat',txt};
-  S.mind.journal.push(en);
-  lastJournalId=en.id;
-  if(typeof placeJournalOnCalendar==='function')placeJournalOnCalendar(en);
-  if(window.SFBrain&&SFBrain.observeWriting)SFBrain.observeWriting(txt,'Journal');
-  if(window.SFJournal&&SFJournal.journalQuietStudy)SFJournal.journalQuietStudy();
-  chat=null;S.mind.chat=null;window._jTab='paper';save();
-  if(window.SFBus)SFBus.emit('journal:saved',{d:day,tag:'Live chat'});
-  render();toast(S.uiLang==='fr'?'Enregistré dans ton journal':'Saved to your Journal');
+  if(txt){
+    const en={id:rid(),d:day,tag:'Live chat',txt,summary:(window.SFJournal&&SFJournal.journalLocalSummary)?SFJournal.journalLocalSummary(txt):txt.replace(/\s+/g,' ').slice(0,160)};
+    S.mind.journal.push(en);
+    lastJournalId=en.id;
+    if(typeof placeJournalOnCalendar==='function')placeJournalOnCalendar(en);
+    if(window.SFBrain&&SFBrain.observeWriting)SFBrain.observeWriting(txt,'Journal');
+    if(window.SFJournal&&SFJournal.journalQuietStudy)SFJournal.journalQuietStudy();
+    if(window.SFJournal&&SFJournal.journalFillSummary)SFJournal.journalFillSummary(en);
+    if(window.SFBus)SFBus.emit('journal:saved',{d:day,tag:'Live chat'});
+  }
+  chat=null;S.mind.chat=null;S.mind.chatPair=null;window._jTab='paper';save();
+  render();
+  if(txt)toast(S.uiLang==='fr'?'Enregistré dans ton journal':'Saved to your Journal',{g:'journal',s:'write'});
 }
 document.addEventListener('input',e=>{const i=e.target.id;if(i=='jt')jDraft=e.target.value;else if(i=='chatIn'&&chat)chat.draft=e.target.value;else if(i=='bgTxt'){S.me.bg=e.target.value.slice(0,1200);clearTimeout(window._bgSaveT);window._bgSaveT=setTimeout(save,900)}},{passive:true});
 document.addEventListener('keydown',e=>{

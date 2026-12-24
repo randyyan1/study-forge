@@ -27,7 +27,11 @@
     try{
       if(window.SFBrain&&SFBrain.topAction){
         const act=SFBrain.topAction();
-        if(act&&act.title&&!/all clear/i.test(act.title))cands.push({kind:'matrix',title:String(act.title),body:'',score:60*weightOf('matrix'),route:['plan','cal']});
+        if(act&&act.title&&!/all clear/i.test(act.title)){
+          const action=act.action||{type:'route',g:'plan',s:'cal'};
+          const route=action.type==='route'?[action.g,action.s||'']:['plan','cal'];
+          cands.push({kind:'matrix',title:String(act.title),body:String(act.detail||''),score:60*weightOf('matrix'),route,action,docId:action.docId||''});
+        }
       }
     }catch(_){}
     cands.sort((a,b)=>b.score-a.score);
@@ -36,7 +40,7 @@
   const canNotify=()=>typeof Notification!=='undefined'&&Notification.permission==='granted';
   const show=item=>{
     if(!item||!canNotify())return;
-    const payload={kind:item.kind,title:item.title,body:item.body,at:Date.now(),route:item.route};
+    const payload={kind:item.kind,title:item.title,body:item.body,at:Date.now(),route:item.route,action:item.action||null,docId:item.docId||''};
     data().pending=payload;
     data().lastAt=Date.now();
     save();
@@ -63,8 +67,24 @@
     save();
     root.innerHTML=`<div class="overlay"><div class="modal sq-card" onclick="event.stopPropagation()">
       <div class="pillbar"><h2>${esc(n.pending.title||'Notification')}</h2></div>
-      <div class="sf-actions"><button class="b pri" data-a="notifyyes">Useful</button><button class="b" data-a="notifyno">Not useful</button></div>
+      <div class="sf-actions"><button class="b pri" data-a="notifyresume">Resume</button><button class="b" data-a="notifyyes">Useful</button><button class="b" data-a="notifyno">Not useful</button></div>
     </div></div>`;
+  };
+  const openPending=()=>{
+    const p=(data().pending)||{};
+    const action=p.action||null;
+    const route=Array.isArray(p.route)?p.route:null;
+    try{
+      if(action&&window.SFBrain&&SFBrain.executeAction)SFBrain.executeAction(action);
+      else if(route&&route[0]&&typeof setRoute==='function')setRoute(route[0],route[1]||'');
+    }catch(_){}
+    const readerDest=(action&&action.g==='read'&&(!action.s||action.s==='reader'))||(route&&route[0]==='read'&&(!route[1]||route[1]==='reader'));
+    if(readerDest){
+      const docs=S.lib||[];
+      const id=p.docId||(action&&action.docId)||'';
+      const doc=id?docs.find(d=>d.id===id):null;
+      if(doc&&typeof ACTIONS!=='undefined'&&ACTIONS.ropen)setTimeout(()=>ACTIONS.ropen({dataset:{id:doc.id}}),40);
+    }
   };
   const applyFeedback=useful=>{
     const n=data();
@@ -95,6 +115,14 @@
       if(perm==='granted'){toast('Notifications on');maybeSend()}
       else toast('Notifications off');
       render();
+    },
+    notifyresume:()=>{
+      const pending=Object.assign({},data().pending||{});
+      applyFeedback(true);
+      data().pending=pending;
+      openPending();
+      data().pending=null;
+      save();
     },
     notifyyes:()=>applyFeedback(true),
     notifyno:()=>applyFeedback(false)

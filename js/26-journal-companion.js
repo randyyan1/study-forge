@@ -6,7 +6,12 @@ window.SFJournalChat = (() => {
     jobBlend: { windowDays: 90, minDays: 5, minMentions: 8, hobbyDoesNotOverrideDomain: true, workIntentCanAddSecondary: true }
   };
   let model = JSON.parse(JSON.stringify(DEFAULT));
-  const crisis = txt => /\b(kill myself|suicide|end my life|want to die|self[- ]harm|unsafe inside|don't want to be alone with this|do not want to be alone with this|dark thought|me tuer|en finir avec (la|ma) vie)\b/i.test(String(txt || ''));
+  // Safety check: phrases that skip normal replies and show a crisis line.
+  // A word list cannot catch everything, so keep a visible crisis line in the chat screen too.
+  const URGENT_EN = /\b(kill(ing)? myself|suicid\w*|end(ing)? (my life|it all)|want(ed)? to die|wanna die|no reason to (live|go on)|better off without me|self[- ]?harm\w*|hurt(ing)? myself|unsafe inside|(don't|do not) want to be alone with this|dark thought)\b/i;
+  const URGENT_FR = /\b((veux|envie de) mourir|me tuer|en finir avec (la|ma) vie|(veux|envie d'en) finir(?! avec)|(aucune|plus de|pas de) raison de vivre|me faire du mal|idées noires)/i;
+  const plain = txt => String(txt || '').replace(/’/g, "'"); // phones type curly apostrophes
+  const crisis = txt => URGENT_EN.test(plain(txt)) || URGENT_FR.test(plain(txt));
   const tokens = txt => String(txt || '').toLowerCase().match(/[a-zà-ÿ']+/g) || [];
   function mode() {
     const fallback = (typeof window !== 'undefined' && window.SFCatalog && SFCatalog.companionDefault) ? SFCatalog.companionDefault() : 'adhd';
@@ -110,9 +115,10 @@ window.SFJournalChat = (() => {
     const intent = intentOf(text);
     const style = mode();
     if (intent === 'crisis') {
-      return fr
-        ? ['Je suis là avec toi. Si tu te sens en danger, contacte une personne de confiance ou une ligne de crise locale. Comment tu te sens dans cette prochaine heure ?', 'Tu devrais juste te calmer.', 'Ça va passer.']
-        : ['I am here with you. If you feel unsafe, contact a trusted person or a local crisis line now. How are you feeling in this next hour?', 'You should just calm down and make a list.', 'Everyone feels this. Stop overthinking.'];
+      // Only one possible answer: nothing here can be out-ranked by the scoring.
+      return fr || URGENT_FR.test(plain(text))
+        ? ['Je suis inquiet pour ta sécurité. Appelle ou texte le 9-8-8 maintenant (ligne de crise). En cas de danger immédiat, appelle le 911.']
+        : ['I am concerned about your safety. Call or text 9-8-8 now (crisis line). If you are in immediate danger, call 911.'];
     }
     const lineIntent = style === 'adhd' && (intent === 'open' || intent === 'study') ? (intent === 'study' ? 'study' : 'adhd') : intent;
     const line = feelingLine(text, lineIntent, fr, style);
@@ -132,10 +138,23 @@ window.SFJournalChat = (() => {
     if (f.advice || f.interrogate || f.diagnose) pct = Math.min(pct, 48);
     return { pct, good: pct >= 70, intent };
   }
+  function liveMatrix() {
+    if (typeof S !== 'undefined' && S && S.brain) {
+      if (S.brain.journalCompanion && S.brain.journalCompanion.ranker) {
+        model.ranker = Object.assign({}, DEFAULT.ranker, model.ranker || {}, S.brain.journalCompanion.ranker);
+      }
+      if (S.brain.journalMatrix && typeof S.brain.journalMatrix === 'object') {
+        model.journalMatrix = Object.assign({}, DEFAULT.journalMatrix, model.journalMatrix || {}, S.brain.journalMatrix, {
+          styles: Object.assign({}, DEFAULT.journalMatrix.styles, (model.journalMatrix && model.journalMatrix.styles) || {}, S.brain.journalMatrix.styles || {})
+        });
+      }
+    }
+    return model.journalMatrix && model.journalMatrix.styles ? model.journalMatrix.styles : DEFAULT.journalMatrix.styles;
+  }
   function choose(text, deeper, hist) {
+    const matrix = liveMatrix();
     const list = candidates(text, deeper, hist).map(reply => {
       const g = grade(text, reply);
-      const matrix = model.journalMatrix && model.journalMatrix.styles ? model.journalMatrix.styles : DEFAULT.journalMatrix.styles;
       const style = /trusted person|crisis line|personne de confiance|ligne de crise/i.test(reply) ? matrix.crisisHold : (/feel|sounds like|On dirait|still open|still on your mind|stay with/i.test(reply) ? matrix.reflectAsk : matrix.generic);
       return { reply, grade: g, score: rank(reply) + style };
     }).sort((a, b) => b.score - a.score);
@@ -195,9 +214,173 @@ window.SFJournalChat = (() => {
     if (Date.now() - last < 14 * 86400000) return;
     S.brain.journalConsolidateAt = Date.now();
   }
+  function featureKey(reply) {
+    const f = features(reply);
+    return [f.reflect, f.question, f.feeling, f.advice, f.interrogate, f.crisisSafe, f.diagnose, f.pivot].join('');
+  }
+  function bumpRanker(reply, good) {
+    model.ranker = Object.assign({}, DEFAULT.ranker, model.ranker || {});
+    const f = features(reply);
+    const dir = good ? 1 : -1;
+    Object.keys(f).forEach(k => {
+      if (!f[k]) return;
+      model.ranker[k] = Math.max(-3, Math.min(3, (+model.ranker[k] || 0) + dir * 0.04));
+    });
+    if (typeof S !== 'undefined' && S) {
+      S.brain = S.brain || {};
+      S.brain.journalCompanion = S.brain.journalCompanion || {};
+      S.brain.journalCompanion.ranker = model.ranker;
+      S.brain.journalMatrix = S.brain.journalMatrix || { styles: Object.assign({}, DEFAULT.journalMatrix.styles), samples: 0 };
+      const jm = S.brain.journalMatrix;
+      jm.samples = (+jm.samples || 0) + 1;
+      jm.pairWins = jm.pairWins && typeof jm.pairWins === 'object' ? jm.pairWins : { good: 0, bad: 0 };
+      jm.separate = jm.separate && typeof jm.separate === 'object' ? jm.separate : { good: { n: 0, sum: 0 }, bad: { n: 0, sum: 0 } };
+      jm.conjunction = jm.conjunction && typeof jm.conjunction === 'object' ? jm.conjunction : { betterAndGood: 0, betterAndBad: 0 };
+      jm.styles = Object.assign({}, DEFAULT.journalMatrix.styles, jm.styles || {});
+      const bucket = good ? 'good' : 'bad';
+      jm.pairWins[bucket] = (+jm.pairWins[bucket] || 0) + 1;
+      jm.separate[bucket] = jm.separate[bucket] || { n: 0, sum: 0 };
+      jm.separate[bucket].n = (+jm.separate[bucket].n || 0) + 1;
+      jm.separate[bucket].sum = (+jm.separate[bucket].sum || 0) + (good ? 1 : 0.2);
+      const styleKey = /trusted person|crisis line/i.test(reply) ? 'crisisHold' : (/feel|sounds like|still open|still on your mind/i.test(reply) ? 'reflectAsk' : 'generic');
+      jm.styles[styleKey] = Math.max(0.15, Math.min(2.2, (+jm.styles[styleKey] || 1) + (good ? 0.04 : -0.05)));
+      model.journalMatrix = jm;
+    }
+  }
+  function explicitReplyRating(rows, reply) {
+    let rating = null;
+    (Array.isArray(rows) ? rows : []).forEach(row => {
+      if (!row || row.deduced || !reply) return;
+      if (row.reply === reply && (row.good === true || row.good === false)) rating = !!row.good;
+      else if (rating == null && row.better === reply) rating = true;
+      else if (rating == null && row.worse === reply) rating = false;
+    });
+    return rating;
+  }
+  function deductionBase(rows, deduced, fallback) {
+    const from = deduced && deduced.from;
+    if (deduced && (deduced.fromGood === true || deduced.fromGood === false)) {
+      return { reply: from || '', good: !!deduced.fromGood, user: deduced.fromUser || '' };
+    }
+    const matches = (Array.isArray(rows) ? rows : []).filter(r => r && !r.deduced && from && (r.reply === from || r.better === from));
+    for (let i = matches.length - 1; i >= 0; i--) {
+      const source = matches[i];
+      const rated = source.reply === from && (source.good === true || source.good === false)
+        ? !!source.good
+        : (source.better === from ? true : null);
+      if (rated != null) return { reply: from, good: rated, user: source.user || '' };
+    }
+    return fallback || { reply: '', good: false, user: '' };
+  }
+  function expandDeductions(rows) {
+    const extra = [];
+    const known = Array.isArray(rows) ? rows : [];
+    known.forEach(row => {
+      if (!row || row.deduced) return;
+      if (row.reply && (row.good === true || row.good === false)) {
+        const key = featureKey(row.reply);
+        const sourceGood = !!row.good;
+        known.forEach(other => {
+          if (!other || other === row || !other.reply || other.deduced) return;
+          if (other.reply === row.reply || featureKey(other.reply) !== key) return;
+          if (explicitReplyRating(known, other.reply) != null) return;
+          extra.push({
+            user: other.user || row.user || '',
+            reply: other.reply,
+            good: sourceGood,
+            deduced: true,
+            rule: 'if-features-equal-then-same-rating',
+            from: row.reply,
+            fromGood: sourceGood,
+            fromUser: row.user || ''
+          });
+        });
+      }
+      if (row.better && row.worse) {
+        extra.push({
+          user: row.user || '',
+          reply: row.worse,
+          good: false,
+          deduced: true,
+          rule: 'if-better-then-other-worse',
+          from: row.better,
+          fromGood: true,
+          fromUser: row.user || ''
+        });
+      }
+    });
+    const seen = new Set(known.map(x => `${x.reply}|${x.good}`));
+    return extra.filter(x => {
+      const k = `${x.reply}|${x.good}`;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+  }
+  async function validateDeduction(base, deduced) {
+    const local = grade(deduced.user || base.user || '', deduced.reply);
+    const localOk = deduced.good ? local.pct >= 60 : local.pct < 72;
+    if (typeof hasAI !== 'function' || !hasAI() || typeof askGemini !== 'function') return localOk;
+    try {
+      const premise = base && (base.good === true || base.good === false) ? base : { reply: base && base.reply, good: false, user: base && base.user };
+      const r = await askGemini(`Check this training deduction. A user marked this journal companion reply as ${premise.good ? 'good' : 'not good'}:\n"${String(premise.reply || '').slice(0, 400)}"\nThe app deduced that this other reply should also be ${deduced.good ? 'good' : 'not good'}:\n"${String(deduced.reply || '').slice(0, 400)}"\nIs the deduction logically sound? Reply yes or no only.`, { maxOut: 8, bg: true });
+      return /^y/i.test(String(r && r.text || '').trim());
+    } catch (_) {
+      return localOk;
+    }
+  }
+  async function applyUserFeedback(entry) {
+    if (!entry || typeof S === 'undefined') return null;
+    S.brain = S.brain || {};
+    S.brain.journalFeedback = Array.isArray(S.brain.journalFeedback) ? S.brain.journalFeedback : [];
+    const row = {
+      at: Date.now(),
+      user: String(entry.user || ''),
+      reply: String(entry.reply || ''),
+      good: entry.good == null ? null : !!entry.good,
+      better: entry.better || '',
+      worse: entry.worse || '',
+      kind: entry.kind || 'good'
+    };
+    S.brain.journalFeedback.push(row);
+    if (S.brain.journalFeedback.length > 80) S.brain.journalFeedback = S.brain.journalFeedback.slice(-80);
+    const trained = new Set();
+    if (row.reply && row.good != null && row.reply !== row.better) {
+      bumpRanker(row.reply, row.good);
+      trained.add(row.reply);
+    }
+    if (row.better) {
+      bumpRanker(row.better, true);
+      trained.add(row.better);
+    }
+    if (row.worse) {
+      bumpRanker(row.worse, false);
+      trained.add(row.worse);
+    }
+    if (row.better && row.worse && S.brain.journalMatrix) {
+      S.brain.journalMatrix.conjunction = S.brain.journalMatrix.conjunction || { betterAndGood: 0, betterAndBad: 0 };
+      S.brain.journalMatrix.conjunction.betterAndGood = (+S.brain.journalMatrix.conjunction.betterAndGood || 0) + 1;
+    }
+    const deduced = expandDeductions(S.brain.journalFeedback);
+    for (const d of deduced) {
+      const fallback = row.better ? { reply: row.better, good: true, user: row.user } : row;
+      const ok = await validateDeduction(deductionBase(S.brain.journalFeedback, d, fallback), d);
+      if (!ok) continue;
+      d.validated = true;
+      S.brain.journalFeedback.push(d);
+      if (!trained.has(d.reply) && explicitReplyRating(S.brain.journalFeedback, d.reply) == null) bumpRanker(d.reply, d.good);
+      trained.add(d.reply);
+    }
+    if (S.brain.journalFeedback.length > 120) S.brain.journalFeedback = S.brain.journalFeedback.slice(-120);
+    if (window.SFNeuralNet && SFNeuralNet.trainStep) {
+      SFNeuralNet.trainStep('journal', row.good === false ? 0.28 : 0.86, undefined, { source: 'journal-feedback', kind: row.kind });
+    }
+    if (typeof save === 'function') save();
+    return { row, deduced: deduced.length };
+  }
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { loadPretrain(); });
     else loadPretrain();
   }
-  return { reply, grade, choose, applyPretrain, loadPretrain, maybeConsolidate, crisis, intentOf, mode, model: () => model };
+  return { reply, grade, choose, applyPretrain, loadPretrain, maybeConsolidate, applyUserFeedback, expandDeductions, crisis, intentOf, mode, model: () => model };
 })();
