@@ -46,7 +46,10 @@ async function passage(forceLive){
     </div>
   </div>`;
   document.body.appendChild(o);
-  const close=()=>o.remove();
+  const close=()=>{
+    o.remove();
+    try{if(window.SFNotify&&SFNotify.maybeSend)SFNotify.maybeSend()}catch(_){}
+  };
   o.addEventListener('click',e=>{if(e.target===o)close()});
   $('pGo').onclick=close;
   $('pLit').onclick=()=>{close();setRoute('journal','daily')};
@@ -496,7 +499,7 @@ else if(hash[0]==='finance'){sec='finance';sub=['budget','invest','research','au
 else if(hash[0]==='study'&&(hash[1]==='import'||hash[1]==='add'||hash[1]==='lib')){const canon=canonicalRoute('study',hash[1]);sec=canon.g;sub=canon.s;openNavGrp=sec}
 else if(validG){sec=validG.id;sub=(validG.subs.some(x=>x[0]===hash[1])?hash[1]:(validG.subs[0]?validG.subs[0][0]:''));openNavGrp=sec}
 else{sec='plan';sub='cal';openNavGrp='plan'}
-try{if(history&&history.replaceState)history.replaceState({sf:1,sec,sub,settingsTab:typeof settingsTab!=='undefined'?settingsTab:'app',n:0},'',`#${sec}${sub?'/'+sub:''}`)}catch(e){}
+try{if(history&&history.replaceState){const keepNotify=/[?&]sfNotify=1\b/.test(location.search||'');history.replaceState({sf:1,sec,sub,settingsTab:typeof settingsTab!=='undefined'?settingsTab:'app',n:0},'',(keepNotify?(location.search||''):'')+`#${sec}${sub?'/'+sub:''}`)}}catch(e){}
 SFBrain.seedDefaultMatrixGoals();
 render();
 if(typeof hydrateHeavyFromIdb==='function')hydrateHeavyFromIdb();

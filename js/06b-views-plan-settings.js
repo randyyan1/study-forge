@@ -167,8 +167,7 @@ function renderSettings(v){
   if(activeTab==='app'){
     body=`<div class="settings-general">
       <div class="c settings-notify">
-        <h2>Notifications</h2>
-        <button class="b sm pri" data-a="notifyallow">${(typeof Notification!=='undefined'&&Notification.permission==='granted')?'Notifications on':'Allow notifications'}</button>
+        ${(window.SFNotify&&SFNotify.notifySettingsHTML)?SFNotify.notifySettingsHTML():'<h2>Notifications</h2><p class="m">Once a day, Study Forge can ask about the next useful step.</p>'}
       </div>
       <div class="c settings-appear">
         <h2>Appearance &amp; Typography</h2>
