@@ -443,10 +443,13 @@ test('check answer grades the saved answer, not the question wording', () => {
   const card = { front: 'What does aldosterone do in the kidney?', back: 'Increases sodium reabsorption and potassium excretion.' };
   const hit = fn(card, 'It increases sodium reabsorption and potassium excretion');
   const para = fn(card, 'Aldosterone makes the kidney retain salt and dump potassium');
+  const lowerK = fn(card, 'retaining sodium while lowering potassium');
   const miss = fn(card, 'It decreases sodium reabsorption');
   const lowers = fn(card, 'It lowers sodium reabsorption and potassium excretion');
   assert.ok(hit.pct >= 82, `expected a strong score, got ${hit.pct}`);
   assert.ok(para.pct >= 82, `expected a paraphrase to pass, got ${para.pct}`);
+  assert.equal(lowerK.inversions.length, 0, `expected lowering potassium to stay a paraphrase, got ${lowerK.inversions}`);
+  assert.doesNotMatch(lowerK.message, /Directional Inversion/);
   assert.match(hit.message, /Answer: Increases sodium reabsorption/);
   assert.ok(miss.pct < hit.pct);
   assert.ok(miss.inversions.length || miss.pct < 82);

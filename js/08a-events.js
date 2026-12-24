@@ -1606,10 +1606,33 @@ function gradeWrittenFlashcardAnswer(card, ansTxt){
     [/\b(before|prior|pre-?\w+)\b/i,/\b(after|following|post-?\w+)\b/i,'sequence order (before vs. after)'],
     [/\b(not|never|without|unless|absent)\b/i,/\b(always|with|present)\b/i,'negation / condition']
   ];
+  const polarNear=(text,re)=>{
+    const toks=norm(text).split(/\s+/).filter(Boolean);
+    const take=(from,step)=>{
+      const out=[];
+      for(let j=from;j>=0&&j<toks.length&&out.length<2;j+=step){
+        const c=canon(toks[j]);
+        if(c&&!stopWords.has(c)&&c.length>=3)out.push(c);
+      }
+      return out;
+    };
+    const bag=new Set();
+    toks.forEach((w,i)=>{
+      if(!re.test(w))return;
+      const after=take(i+1,1);
+      (after.length?after:take(i-1,-1)).forEach(c=>bag.add(c));
+    });
+    return bag;
+  };
+  const polarOverlap=(a,b)=>[...a].some(w=>b.has(w));
   const inversions=[];
   polarPairs.forEach(([reA,reB,lbl])=>{
     const refA=reA.test(refTxt), refB=reB.test(refTxt), ansA=reA.test(rawAns), ansB=reB.test(rawAns);
-    if((refA&&!refB&&ansB&&!ansA)||(refB&&!refA&&ansA&&!ansB))inversions.push(lbl);
+    const flipped=(refA&&!refB&&ansB&&!ansA)||(refB&&!refA&&ansA&&!ansB);
+    if(!flipped)return;
+    const refSide=refA&&!refB?polarNear(refTxt,reA):polarNear(refTxt,reB);
+    const ansSide=ansB&&!ansA?polarNear(rawAns,reB):polarNear(rawAns,reA);
+    if(!refSide.size||!ansSide.size||polarOverlap(refSide,ansSide))inversions.push(lbl);
   });
   const denom=clozeBlanks.length?clozeBlanks.length:Math.max(1,refTerms.length);
   const effHits=clozeBlanks.length?(matched.length+nearMatched.length*0.8):(matched.length+nearMatched.length*0.8);
