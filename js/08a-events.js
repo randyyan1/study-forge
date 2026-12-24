@@ -1607,7 +1607,7 @@ function gradeWrittenFlashcardAnswer(card, ansTxt){
     [/\b(not|never|without|unless|absent)\b/i,/\b(always|with|present)\b/i,'negation / condition']
   ];
   const locWord=w=>/^(kidney|kidneys|plasma|blood|body|liver|cell|cells|serum)$/.test(w);
-  const polarPhrases=(text,re)=>{
+  const polarPhrases=(text,re,rewriteLoc)=>{
     const toks=norm(text).split(/\s+/).filter(Boolean);
     const isPolar=w=>polarPairs.some(([a,b])=>a.test(w)||b.test(w));
     const clauseBreak=w=>/^(while|but|although|whereas|however|then)$/.test(w);
@@ -1623,7 +1623,7 @@ function gradeWrittenFlashcardAnswer(card, ansTxt){
       return groups.filter(g=>g.length);
     };
     const phrases=[];
-    const processWords=p=>p.filter(w=>/(?:tion|sion|sis|ment)$/.test(w)||/^(loss|uptake|volume|pressure|rate|output|flow|level|levels)$/.test(w));
+    const processWords=p=>p.filter(w=>/(?:tion|sion|sis|ment)$/.test(w)||/^(loss|uptake|volume|pressure|rate|output|flow|level|levels|release|released|releases)$/.test(w));
     const hasProcess=ps=>ps.some(p=>processWords(p).length);
     toks.forEach((w,i)=>{
       if(!re.test(w))return;
@@ -1640,14 +1640,14 @@ function gradeWrittenFlashcardAnswer(card, ansTxt){
           if(c&&!stopWords.has(c)&&c.length>=3&&!locWord(c))break;
         }
       }
-      const use=timing?(after.length?after:before):(afterOnlyLoc&&prepBeforeLoc&&beforeSubstance?before:(hasProcess(after)?after:(hasProcess(before)?before:(after.length?after:before))));
+      const use=timing?(after.length?after:before):(rewriteLoc&&afterOnlyLoc&&prepBeforeLoc&&beforeSubstance?before:(hasProcess(after)?after:(!rewriteLoc&&after.length?after:(hasProcess(before)?before:(after.length?after:before)))));
       use.forEach(p=>phrases.push(p));
     });
     return phrases;
   };
   const phraseHead=p=>p[p.length-1];
   const phraseKey=p=>[...p].sort().join(' ');
-  const processWords=p=>p.filter(w=>/(?:tion|sion|sis|ment)$/.test(w)||/^(loss|uptake|volume|pressure|rate|output|flow|level|levels)$/.test(w));
+  const processWords=p=>p.filter(w=>/(?:tion|sion|sis|ment)$/.test(w)||/^(loss|uptake|volume|pressure|rate|output|flow|level|levels|release|released|releases)$/.test(w));
   const phrasesAlign=(refP,ansP)=>ansP.some(ap=>refP.some(rp=>{
     if(phraseKey(ap)===phraseKey(rp))return true;
     const aps=processWords(ap), rps=processWords(rp);
@@ -1665,12 +1665,15 @@ function gradeWrittenFlashcardAnswer(card, ansTxt){
     const refA=reA.test(refTxt), refB=reB.test(refTxt), ansA=reA.test(rawAns), ansB=reB.test(rawAns);
     const flipped=(refA&&!refB&&ansB&&!ansA)||(refB&&!refA&&ansA&&!ansB);
     if(!flipped)return;
-    const refP=refA&&!refB?polarPhrases(refTxt,reA):polarPhrases(refTxt,reB);
-    let ansP=ansB&&!ansA?polarPhrases(rawAns,reB):polarPhrases(rawAns,reA);
+    const rewriteLoc=lbl.startsWith('increase');
+    const refP=refA&&!refB?polarPhrases(refTxt,reA,rewriteLoc):polarPhrases(refTxt,reB,rewriteLoc);
+    let ansP=ansB&&!ansA?polarPhrases(rawAns,reB,rewriteLoc):polarPhrases(rawAns,reA,rewriteLoc);
     const ansDecreases=!!(ansB&&!ansA);
     const bareInverts=(ap)=>ap.length>0&&!processWords(ap).length&&ap.some(tok=>(!locWord(tok)||ap.every(locWord))&&refP.some(rp=>{
       if(!rp.includes(tok))return false;
       const procs=processWords(rp);
+      const delivered=rp.some(w=>/^(secretion|secreted|secretes|release|released|releases)$/.test(w));
+      if(delivered)return true;
       const held=procs.some(w=>/^(reabsorption|retention|uptake|absorption)$/.test(w));
       const lost=procs.some(w=>/^(excretion|loss|secretion|elimination)$/.test(w));
       return ansDecreases?held&&!lost:lost&&!held;

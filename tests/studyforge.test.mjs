@@ -472,6 +472,31 @@ test('check answer grades the saved answer, not the question wording', () => {
   const kidneyFlip = fn({ front: 'What does ADH do?', back: 'ADH increases water reabsorption in the kidney.' }, 'ADH decreases the kidney and water reabsorption continues.');
   const cellFlip = fn({ front: 'What does insulin do?', back: 'Insulin increases glucose uptake into cells.' }, 'Insulin decreases cells while glucose uptake continues.');
   const kidneyPrep = fn({ front: 'What does aldosterone do in the kidney?', back: 'Aldosterone increases sodium reabsorption and potassium excretion in the kidney.' }, 'Potassium decreases in the kidney.');
+  const presentCard = { front: 'Where are the receptors?', back: 'Receptors are present in the cells.' };
+  const presentThey = fn(presentCard, 'they are absent in the cells');
+  const presentIt = fn(presentCard, 'It is absent in the cells.');
+  const presentNamed = fn(presentCard, 'Receptors are absent in the cells.');
+  const presentPara = fn(presentCard, 'They are present in the cells.');
+  const presentLong = fn(
+    { front: 'What does aldosterone do, and where are the receptors?', back: 'Aldosterone increases sodium reabsorption and potassium excretion. Receptors are present in the cells.' },
+    'Aldosterone increases sodium reabsorption and potassium excretion. They are absent in the cells.'
+  );
+  const activateCard = { front: 'Where does the hormone act?', back: 'The hormone activates in the cell.' };
+  const inhibitIt = fn(activateCard, 'it inhibits in the cell');
+  const inhibitNamed = fn(activateCard, 'The hormone inhibits in the cell.');
+  const activatePara = fn(activateCard, 'It activates in the cell.');
+  const activateLong = fn(
+    { front: 'What does the hormone do?', back: 'The hormone activates in the cell and increases sodium reabsorption.' },
+    'The hormone increases sodium reabsorption. It inhibits in the cell.'
+  );
+  const secreteCard = { front: 'What happens to insulin?', back: 'Hormone increases insulin secretion into the blood.' };
+  const secreteDrop = fn(secreteCard, 'Insulin decreases in the blood.');
+  const secretePara = fn(secreteCard, 'Insulin increases in the blood.');
+  const secreteOther = fn(secreteCard, 'Glucose decreases in the blood.');
+  const releaseCard = { front: 'What happens to insulin?', back: 'Hormone increases insulin release into the blood.' };
+  const releaseDrop = fn(releaseCard, 'Insulin decreases in the blood.');
+  const releaseNamed = fn(releaseCard, 'Insulin release decreases');
+  const sodiumDrop = fn({ front: 'What does aldosterone do in the kidney?', back: 'Aldosterone increases sodium reabsorption and potassium excretion in the kidney.' }, 'Sodium decreases in the kidney.');
 
   assert.ok(hit.pct >= 82, `expected a strong score, got ${hit.pct}`);
   assert.ok(para.pct >= 82, `expected a paraphrase to pass, got ${para.pct}`);
@@ -504,6 +529,21 @@ test('check answer grades the saved answer, not the question wording', () => {
   assert.ok(kidneyFlip.inversions.includes('increase vs. decrease') && kidneyFlip.pct < 82, `expected an organ-only kidney reversal to fail, got ${kidneyFlip.pct}`);
   assert.ok(cellFlip.inversions.includes('increase vs. decrease') && cellFlip.pct < 82, `expected an organ-only cell reversal to fail, got ${cellFlip.pct}`);
   assert.equal(kidneyPrep.inversions.length, 0, `expected potassium decreasing in the kidney to stay a paraphrase, got ${kidneyPrep.inversions}`);
+  assert.ok(presentThey.inversions.includes('negation / condition') && presentThey.pct < 82, `expected a pronoun absent-from-cells reversal to fail, got ${presentThey.pct} ${presentThey.inversions}`);
+  assert.ok(presentIt.inversions.includes('negation / condition') && presentIt.pct < 82, `expected an omitted-subject absent-from-cells reversal to fail, got ${presentIt.pct} ${presentIt.inversions}`);
+  assert.ok(presentNamed.inversions.includes('negation / condition') && presentNamed.pct < 82, `expected a named absent-from-cells reversal to fail, got ${presentNamed.pct} ${presentNamed.inversions}`);
+  assert.equal(presentPara.inversions.length, 0, `expected a present-in-cells paraphrase not to invert, got ${presentPara.inversions}`);
+  assert.ok(presentLong.inversions.includes('negation / condition') && presentLong.pct < 82, `expected a high-overlap absent-from-cells reversal to fail, got ${presentLong.pct} ${presentLong.inversions}`);
+  assert.ok(inhibitIt.inversions.includes('activation vs. inhibition') && inhibitIt.pct < 82, `expected a pronoun inhibit-in-cell reversal to fail, got ${inhibitIt.pct} ${inhibitIt.inversions}`);
+  assert.ok(inhibitNamed.inversions.includes('activation vs. inhibition') && inhibitNamed.pct < 82, `expected a named inhibit-in-cell reversal to fail, got ${inhibitNamed.pct} ${inhibitNamed.inversions}`);
+  assert.equal(activatePara.inversions.length, 0, `expected an activate-in-cell paraphrase not to invert, got ${activatePara.inversions}`);
+  assert.ok(activateLong.inversions.includes('activation vs. inhibition') && activateLong.pct < 82, `expected a high-overlap inhibit-in-cell reversal to fail, got ${activateLong.pct} ${activateLong.inversions}`);
+  assert.ok(secreteDrop.inversions.includes('increase vs. decrease') && secreteDrop.pct < 82, `expected insulin decreasing in the blood to invert increased secretion, got ${secreteDrop.pct} ${secreteDrop.inversions}`);
+  assert.equal(secretePara.inversions.length, 0, `expected insulin increasing in the blood to stay a secretion paraphrase, got ${secretePara.inversions}`);
+  assert.equal(secreteOther.inversions.length, 0, `expected glucose decreasing in the blood not to invert insulin secretion, got ${secreteOther.inversions}`);
+  assert.ok(releaseDrop.inversions.includes('increase vs. decrease') && releaseDrop.pct < 82, `expected insulin decreasing in the blood to invert increased release, got ${releaseDrop.pct} ${releaseDrop.inversions}`);
+  assert.ok(releaseNamed.inversions.includes('increase vs. decrease') && releaseNamed.pct < 82, `expected decreased insulin release to invert increased release, got ${releaseNamed.pct} ${releaseNamed.inversions}`);
+  assert.ok(sodiumDrop.inversions.includes('increase vs. decrease') && sodiumDrop.pct < 82, `expected sodium decreasing in the kidney to fail a sodium-reabsorption key, got ${sodiumDrop.pct} ${sodiumDrop.inversions}`);
 });
 
 test('review queue matches ids even when the type differs and Again returns the card', () => {
