@@ -962,6 +962,9 @@ test('import folder follows the latest class unit and job search keeps a saved a
   assert.match(brief, /await detectArea\(true\)/);
   assert.match(brief, /j\.distanceKm>0\?` · \$\{j\.distanceKm\} km`/);
   assert.doesNotMatch(brief, /const area=await detectArea\(\)/);
+  assert.match(events, /prefillYear=fYear!=='All'\?fYear:''/);
+  assert.doesNotMatch(events, /prefillYear=fYear!=='All'\?fYear:'Year 1'/);
+  assert.match(nav, /if\(complete\)return chosen/);
 });
 
 test('saved job role keeps matching postings when the study profile is still empty', () => {
@@ -980,6 +983,21 @@ test('saved job role keeps matching postings when the study profile is still emp
   assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'Registered Nurse', org: 'Clinic' }), true);
   assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'staff nurse', org: 'Hospital' }), true);
   assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'delivery driver', org: 'Courier' }), false);
+  assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'nursery assistant', org: 'Daycare' }), false);
+  state.briefing.query = 'nurses';
+  assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'Registered Nurse', org: 'Clinic' }), true);
+  assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'nursery assistant', org: 'Daycare' }), false);
+  state.briefing.query = 'nursery';
+  assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'nursery assistant', org: 'Daycare' }), true);
+  assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'staff nurse', org: 'Hospital' }), false);
+  assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'RN (registered nurse)', org: 'Ottawa Hospital' }), false);
+  state.briefing.query = 'server';
+  assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'server', org: 'Cafe' }), true);
+  assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'customer service', org: 'Call centre' }), false);
+  state.briefing.query = 'cashier';
+  assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'cashier', org: 'Market' }), true);
+  assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'cash office', org: 'Bank' }), false);
+  state.briefing.query = 'nurse';
   const kept = ctx.SFJobs.keepStrongJobs([
     { title: 'staff nurse', org: 'Clinic', pay: '$36.00 hourly', url: 'https://www.jobbank.gc.ca/jobsearch/jobposting/1' },
     { title: 'delivery driver', org: 'Courier', pay: '$28.00 hourly', url: 'https://www.jobbank.gc.ca/jobsearch/jobposting/2' }

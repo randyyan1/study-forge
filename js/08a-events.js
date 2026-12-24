@@ -243,7 +243,7 @@ const ACTIONS={
   togaddtags:()=>{addTagsOpen=!addTagsOpen;render()},
   togaddai:()=>{addAiOpen=!addAiOpen;render()},
   libtab:t=>{libTab=t.dataset.v||'cards';addMsg='';render()},
-  libaddopen:()=>{prefillProg=fProg!=='All'?fProg:'';prefillYear=fYear!=='All'?fYear:'Year 1';prefillCourse=fCourse!=='All'?fCourse:'';prefillUnit=fUnit!=='All'?fUnit:'';addMsg='';impOtherOpen=true;impCardMode='quick';settingsTab='import';setRoute('settings','');setTimeout(()=>{const el=$('f');if(el)el.focus()},20)},
+  libaddopen:()=>{prefillProg=fProg!=='All'?fProg:'';prefillYear=fYear!=='All'?fYear:'';prefillCourse=fCourse!=='All'?fCourse:'';prefillUnit=fUnit!=='All'?fUnit:'';addMsg='';impOtherOpen=true;impCardMode='quick';settingsTab='import';setRoute('settings','');setTimeout(()=>{const el=$('f');if(el)el.focus()},20)},
   libimport:()=>{addMsg='';settingsTab='import';setRoute('settings','')},
   tognewunit:()=>{newUnitOpen=!newUnitOpen;render()},
   tognotecards:()=>{noteToCardsOpen=!noteToCardsOpen;render()},

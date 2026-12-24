@@ -143,12 +143,10 @@
       const hayLow=hay.toLowerCase();
       const words=role.replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(w=>w.length>=2);
       const roleWordHits=word=>{
-        if(word.length<=2)return new RegExp('\\b'+word.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b').test(hayLow);
-        if(hayLow.includes(word))return true;
-        const stem=word.replace(/(ings|ing|ers|er|ies|es|s)$/,'');
-        if(stem.length>=4&&hayLow.includes(stem))return true;
-        if(/^nurs/.test(word)&&(/\bnurs/.test(hayLow)||/\brn\b|\brpn\b/.test(hayLow)))return true;
-        return false;
+        const token=word.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+        if(word.length<=2)return new RegExp('\\b'+token+'\\b').test(hayLow);
+        if(/^(nurse|nurses|nursing)$/.test(word))return /\b(nurse|nurses|nursing|rn|rpn)\b/.test(hayLow);
+        return new RegExp('\\b'+token+'\\b').test(hayLow);
       };
       if(words.length&&words.every(roleWordHits))return true;
     }

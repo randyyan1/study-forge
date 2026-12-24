@@ -133,17 +133,22 @@ let newUnitOpen=false, noteToCardsOpen=false, newCardOpen=false, revScopeChosen=
 let prefillProg='', prefillYear='', prefillCourse='', prefillUnit='', ntcTextDraft='', ntcNoteId='', revPracticeAll=false;
 function importFolderChoice(){
   const units=Array.isArray(S&&S.studyUnits)?S.studyUnits:[];
-  let latest=null;
-  for(let i=units.length-1;i>=0;i--){
-    const u=units[i];
-    if(u&&(u.course||u.unit||u.program)){latest=u;break}
-  }
-  return {
-    program:prefillProg||(typeof fProg!=='undefined'&&fProg!=='All'?fProg:'')||(latest&&latest.program)||'',
-    year:prefillYear||(typeof fYear!=='undefined'&&fYear!=='All'?fYear:'')||(latest&&latest.year)||'Year 1',
-    course:prefillCourse||(typeof fCourse!=='undefined'&&fCourse!=='All'?fCourse:'')||(latest&&latest.course)||'',
-    unit:prefillUnit||(typeof fUnit!=='undefined'&&fUnit!=='All'?fUnit:'')||(latest&&latest.unit)||''
+  const chosen={
+    program:prefillProg||(typeof fProg!=='undefined'&&fProg!=='All'?fProg:''),
+    year:prefillYear||(typeof fYear!=='undefined'&&fYear!=='All'?fYear:''),
+    course:prefillCourse||(typeof fCourse!=='undefined'&&fCourse!=='All'?fCourse:''),
+    unit:prefillUnit||(typeof fUnit!=='undefined'&&fUnit!=='All'?fUnit:'')
   };
+  const complete=chosen.program&&chosen.year&&chosen.course&&chosen.unit;
+  if(complete)return chosen;
+  const matches=u=>u&&(!chosen.program||u.program===chosen.program)&&(!chosen.year||u.year===chosen.year)&&(!chosen.course||u.course===chosen.course)&&(!chosen.unit||u.unit===chosen.unit)&&(u.course||u.unit||u.program);
+  let found=null;
+  for(let i=units.length-1;i>=0;i--){if(matches(units[i])){found=units[i];break}}
+  if(!found&&!(chosen.program||chosen.year||chosen.course||chosen.unit)){
+    for(let i=units.length-1;i>=0;i--){const u=units[i];if(u&&(u.course||u.unit||u.program)){found=u;break}}
+  }
+  if(found)return {program:found.program||chosen.program||'',year:found.year||chosen.year||'Year 1',course:found.course||chosen.course||'',unit:found.unit||chosen.unit||''};
+  return {program:chosen.program||'',year:chosen.year||'Year 1',course:chosen.course||'',unit:chosen.unit||''};
 }
 let impCardMode='quick', impDestOpen=false, impOtherOpen=false;
 let selectedDeckKeys=[], previewDeckKey='', previewMode='review', interleaveModalOpen=false, interleaveScope='all', interleaveDeckKeys=[], reviewQueue=[], reviewSessionTotal=0, reviewAnsweredCount=0;
