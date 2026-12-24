@@ -2288,6 +2288,14 @@ test('real study events become neural samples and predictions feed matrix and ca
   assert.ok(nn.exportHeavyState().ingestQueue.some(s => s.id === 'queued_local'), 'Hydration should keep a saved ingest sample when memory already has queued rows');
   assert.equal(nn.mergeHeavyState({ modelVer: nn.ensureNet().modelVer, ingestQueue: [remoteQ] }), true);
   assert.ok(nn.exportHeavyState().ingestQueue.some(s => s.id === 'queued_remote'), 'Sync merge should keep a remote ingest sample');
+  const early = nn.exportHeavyState();
+  const earlyReplayId = (early.replayBuffer[0] && early.replayBuffer[0].id) || (early.validationSet[0] && early.validationSet[0].id);
+  const savedReplay = Object.assign({}, queued, { id: 'saved_replay' });
+  nn.ensureNet().modelVer = (nn.ensureNet().modelVer || 0) + 1;
+  assert.equal(nn.hydrateHeavyState({ modelVer: Math.max(0, (nn.ensureNet().modelVer || 1) - 1), replayBuffer: [savedReplay], validationSet: [], ingestQueue: [] }), true);
+  const afterHydrate = nn.exportHeavyState();
+  assert.ok(afterHydrate.replayBuffer.some(s => s.id === 'saved_replay'), 'Hydration should restore saved replay after early training');
+  if (earlyReplayId) assert.ok(afterHydrate.replayBuffer.concat(afterHydrate.validationSet).some(s => s.id === earlyReplayId), 'Hydration should keep samples trained before IndexedDB returned');
 
   const pred = nn.predict(state, 11);
   assert.ok(pred.affinityWeight > 0, 'Real samples should give matrix a neural affinity weight');

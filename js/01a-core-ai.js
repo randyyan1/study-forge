@@ -771,6 +771,9 @@ async function hydrateHeavyFromIdb(){
   _idbHydrated=true;
   if(typeof syncUndatedToCalendar==='function'&&syncUndatedToCalendar())changed=true;
   if(navigator.storage&&navigator.storage.persist){navigator.storage.persist().catch(()=>{})}
+  // A save before hydration skips IndexedDB and clears the pending flush.
+  // Write the merged heavy state now, including any startup neural queue.
+  persistHeavyToIdb();
   if(changed&&typeof save==='function')save();
   if(changed&&typeof renderBg==='function')renderBg();
 }

@@ -2085,11 +2085,54 @@ window.SFNeuralNet = (() => {
     };
   }
 
+  function mergeSavedSamples(hv) {
+    if (Array.isArray(hv.validationSet)) {
+      hv.validationSet.forEach(s => {
+        if (!s || !s.id || s.synthetic) return;
+        if (_heavy.validationSet.some(v => v && v.id === s.id)) return;
+        if (_heavy.replayBuffer.some(r => r && r.id === s.id)) return;
+        pushValidation(s, _heavy);
+      });
+    }
+    if (Array.isArray(hv.replayBuffer)) {
+      hv.replayBuffer.forEach(s => {
+        if (!s || !s.id || s.synthetic) return;
+        if (_heavy.replayBuffer.some(r => r && r.id === s.id)) return;
+        pushReplay(s, _heavy);
+      });
+    }
+    if (Array.isArray(hv.ingestQueue)) mergeIngestSamples(hv.ingestQueue);
+    persistIngestQueue();
+  }
+
   function hydrateHeavyState(hv, force) {
     if (!hv || typeof hv !== 'object') return false;
     const net = ensureNet();
-    if (!force && (+hv.modelVer || 0) < (net.modelVer || 0)) return false;
-    _heavy.modelVer = +hv.modelVer || 0;
+    const savedVer = +hv.modelVer || 0;
+    const liveVer = net.modelVer || 0;
+    // Boot can train before IndexedDB returns. Keep those samples and the newer weights,
+    // and still take the durable replay that was saved before this session.
+    if (!force && savedVer < liveVer) {
+      mergeSavedSamples(hv);
+      _heavy.modelVer = Math.max(_heavy.modelVer || 0, liveVer);
+      net.telemetry.replaySize = _heavy.replayBuffer.length;
+      net.telemetry.validationSize = _heavy.validationSet.length;
+      return true;
+    }
+    if (!force && (_heavy.replayBuffer.length || _heavy.validationSet.length || _ingestQueue.length)) {
+      mergeSavedSamples(hv);
+      _heavy.modelVer = Math.max(savedVer, liveVer);
+      if (savedVer >= liveVer) {
+        if (hv.anchorWeights && isValidMat(hv.anchorWeights.W1, H1_DIM, IN_DIM)) _heavy.anchorWeights = hv.anchorWeights;
+        if (hv.fisherDiag && isValidMat(hv.fisherDiag.W1, H1_DIM, IN_DIM)) _heavy.fisherDiag = hv.fisherDiag;
+        if (hv.moments && hv.moments.m && isValidMat(hv.moments.m.W1, H1_DIM, IN_DIM)) _heavy.moments = hv.moments;
+      }
+      if (Array.isArray(hv.upgradeLog) && !(_heavy.upgradeLog && _heavy.upgradeLog.length)) _heavy.upgradeLog = hv.upgradeLog.slice(0, UPGRADE_LOG_MAX);
+      net.telemetry.replaySize = _heavy.replayBuffer.length;
+      net.telemetry.validationSize = _heavy.validationSet.length;
+      return true;
+    }
+    _heavy.modelVer = savedVer;
     if (Array.isArray(hv.replayBuffer)) _heavy.replayBuffer = hv.replayBuffer.slice(-REPLAY_MAX);
     if (Array.isArray(hv.validationSet)) _heavy.validationSet = hv.validationSet.slice(-VAL_MAX);
     if (Array.isArray(hv.ingestQueue)) {
