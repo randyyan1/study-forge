@@ -1609,6 +1609,539 @@ test('Drive folder sync, overnight brief, kill switch, and job relay run without
   }
 });
 
+function loadNotifyCtx(extra = {}) {
+  const host = {
+    id: 'sfNotifyHost',
+    className: '',
+    hidden: true,
+    innerHTML: '',
+    isConnected: true,
+    setAttribute() {},
+    querySelector() {
+      return {
+        classList: { add() {}, remove() {} },
+        addEventListener() {},
+        style: {}
+      };
+    }
+  };
+  const document = extra.document || {
+    hidden: false,
+    body: { appendChild() {} },
+    getElementById: id => (id === 'sfNotifyHost' ? host : null),
+    createElement: () => host,
+    addEventListener() {}
+  };
+  const state = extra.S || { notify: { firstAt: Date.now(), inApp: true, weights: {}, log: [] }, cards: [], plan: { events: [] }, lib: [], finance: {} };
+  const ctx = makeBrowserCtx({
+    S: state,
+    save: () => {},
+    render: () => {},
+    toast: extra.toast || (() => {}),
+    ACTIONS: extra.ACTIONS || {},
+    $: () => null,
+    esc: s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
+    logicalDay: extra.logicalDay || (() => '2026-12-23'),
+    document,
+    navigator: extra.navigator || {},
+    Notification: extra.Notification,
+    location: extra.location || { search: '', hash: '', pathname: '/index.html' },
+    history: extra.history || { state: {}, replaceState() {} },
+    locked: extra.locked === true,
+    matchCardsForEvent: extra.matchCardsForEvent,
+    decodeURIComponent,
+    encodeURIComponent,
+    requestAnimationFrame: fn => fn(),
+    setTimeout: extra.setTimeout || (() => 1),
+    clearTimeout: () => {},
+    cd: extra.cd === undefined ? { id: 'leftover', title: 'Wrong doc' } : extra.cd,
+    setRoute: extra.setRoute || (() => {}),
+    tget: async () => [],
+    SFLink: extra.SFLink,
+    SFBrain: extra.SFBrain,
+    SFJobs: extra.SFJobs,
+    sec: extra.sec,
+    sub: extra.sub,
+    render: extra.render || (() => {})
+  });
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/25-notify.js'), 'utf8'), ctx);
+  return { ctx, state, host };
+}
+
+test('notifications follow the decision matrix and skip noisy daily items', () => {
+  const { ctx } = loadNotifyCtx({
+    SFBrain: {
+      topAction: () => ({
+        id: 'auto-exam-today',
+        title: 'Anatomy review (Today)',
+        detail: 'A little prep now makes the day lighter.',
+        action: { type: 'route', g: 'plan', s: 'agenda' }
+      })
+    }
+  });
+  const item = ctx.SFNotify.matrixPick();
+  assert.equal(item.kind, 'event');
+  assert.equal(item.title, 'Anatomy review (Today)');
+  assert.equal(item.route[0], 'plan');
+  assert.equal(item.route[1], 'agenda');
+
+  const quiet = loadNotifyCtx({
+    SFBrain: { topAction: () => ({ id: 'auto-daily', title: 'Today’s Read & Literature', action: { type: 'route', g: 'journal', s: 'daily' } }) }
+  });
+  assert.equal(quiet.ctx.SFNotify.matrixPick(), null);
+});
+
+test('matrix book and remember inquiries stay encouraging', () => {
+  const book = loadNotifyCtx({
+    SFBrain: {
+      topAction: () => ({
+        id: 'auto-book-b1',
+        title: 'Continue “Braunwald”',
+        detail: '40% · p.80/200',
+        action: { type: 'route', g: 'read', s: 'books' }
+      })
+    }
+  });
+  const bookItem = book.ctx.SFNotify.matrixPick();
+  assert.equal(bookItem.kind, 'book');
+  assert.match(bookItem.title, /You could read a little of/);
+  assert.match(bookItem.body, /short stretch/);
+
+  const echo = loadNotifyCtx({
+    S: {
+      notify: { firstAt: Date.now(), inApp: true, weights: {}, log: [] },
+      cards: [],
+      plan: { events: [] },
+      lib: [],
+      finance: {},
+      mind: { echoes: [{ id: 'e1', title: 'Clinical win', txt: 'I stayed with the hard protocol until it clicked.', seen: false }] }
+    },
+    SFBrain: {
+      topAction: () => ({ id: 'auto-echo', title: '1 Memory Echo surfaced', detail: 'Clinical win', action: { type: 'route', g: 'journal', s: 'recaps' } }),
+      pickPertinentEcho: () => ({ id: 'e1', txt: 'I stayed with the hard protocol until it clicked.' })
+    }
+  });
+  const echoItem = echo.ctx.SFNotify.matrixPick();
+  assert.equal(echoItem.kind, 'echo');
+  assert.equal(echoItem.title, 'Remember when…');
+  assert.match(echoItem.body, /hard protocol/);
+});
+
+test('in-app banners show without notification permission', () => {
+  const { ctx, host, state } = loadNotifyCtx({
+    S: {
+      notify: { firstAt: Date.now() - 20 * 864e5, inApp: true, weights: {}, log: [], lastAt: 0 },
+      cards: [{ id: 'c1', due: 0 }],
+      plan: { events: [] },
+      lib: [],
+      finance: {}
+    },
+    SFBrain: {
+      topAction: () => ({
+        id: 'auto-due',
+        title: 'Clear 1 due flashcard',
+        detail: 'Protect your daily retention rhythm',
+        action: { type: 'route', g: 'study', s: 'review' }
+      })
+    }
+  });
+  ctx.SFNotify.maybeSend();
+  assert.equal(state.notify.pending.kind, 'review');
+  assert.equal(host.hidden, false);
+  assert.match(host.innerHTML, /sf-ios-notify/);
+  assert.match(host.innerHTML, /One card is ready when you are/);
+  ctx.SFNotify.maybeSend();
+  assert.equal(state.notify.lastDay, '2026-12-23');
+});
+
+test('notification resume opens the named document and ignores a leftover reader doc', async () => {
+  const opened = [];
+  const routes = [];
+  const leftover = { id: 'leftover', title: 'Wrong doc' };
+  const { ctx } = loadNotifyCtx({
+    cd: leftover,
+    S: {
+      notify: { firstAt: Date.now(), inApp: true, weights: {}, log: [], pending: {
+        kind: 'matrix', title: 'Resume “Cardiac notes”', body: 'Page 2/8',
+        route: ['read', 'reader'], docId: 'doc-right'
+      } },
+      cards: [],
+      plan: { events: [] },
+      lib: [
+        { id: 'leftover', title: 'Wrong doc' },
+        { id: 'doc-right', title: 'Cardiac notes' }
+      ],
+      finance: {}
+    },
+    SFLink: { openDocInReader: async id => { opened.push(id); return true; } },
+    setRoute: (g, s) => routes.push([g, s])
+  });
+  await ctx.SFNotify.openPending(ctx.S.notify.pending);
+  assert.equal(opened.join(','), 'doc-right');
+  assert.equal(routes.length, 0);
+});
+
+test('notification resume with a read route and missing docId does not keep the leftover document', async () => {
+  const opened = [];
+  const routes = [];
+  const { ctx } = loadNotifyCtx({
+    cd: { id: 'leftover', title: 'Wrong doc' },
+    S: {
+      notify: { firstAt: Date.now(), inApp: true, weights: {}, log: [] },
+      cards: [],
+      plan: { events: [] },
+      lib: [{ id: 'leftover', title: 'Wrong doc' }],
+      finance: {}
+    },
+    SFLink: { openDocInReader: async id => { opened.push(id); return true; } },
+    setRoute: (g, s) => routes.push([g, s])
+  });
+  await ctx.SFNotify.openPending({ kind: 'matrix', title: 'Resume reading', route: ['read', 'reader'] });
+  assert.equal(opened.length, 0);
+  assert.equal(routes.length, 1);
+  assert.equal(routes[0][0], 'read');
+  assert.equal(routes[0][1], 'reader');
+  assert.equal(ctx.cd, null);
+});
+
+test('notification settings explain blocked background alerts', () => {
+  const { ctx } = loadNotifyCtx({
+    Notification: { permission: 'denied', requestPermission: async () => 'denied' }
+  });
+  const html = ctx.SFNotify.notifySettingsHTML();
+  assert.match(html, /Background alerts are blocked/);
+  assert.match(html, /In-app banners on/);
+  assert.doesNotMatch(html, /Allow background alerts/);
+});
+
+test('hidden launch without permission does not consume the study-day banner', () => {
+  const document = {
+    hidden: true,
+    visibilityState: 'hidden',
+    body: { appendChild() {} },
+    getElementById: id => (id === 'sfNotifyHost' ? { id, hidden: true, innerHTML: '', isConnected: true, setAttribute() {}, querySelector() { return null; } } : null),
+    createElement: () => ({ id: 'sfNotifyHost' }),
+    addEventListener() {}
+  };
+  const { ctx, state } = loadNotifyCtx({
+    document,
+    S: {
+      notify: { firstAt: Date.now() - 20 * 864e5, inApp: true, weights: {}, log: [], lastAt: 0 },
+      cards: [{ id: 'c1', due: 0 }],
+      plan: { events: [] },
+      lib: [],
+      finance: {}
+    },
+    SFBrain: {
+      topAction: () => ({
+        id: 'auto-due',
+        title: 'Clear 1 due flashcard',
+        detail: 'Protect your daily retention rhythm',
+        action: { type: 'route', g: 'study', s: 'review' }
+      })
+    }
+  });
+  ctx.SFNotify.maybeSend();
+  assert.equal(state.notify.lastAt || 0, 0);
+  assert.equal(state.notify.lastDay, undefined);
+});
+
+test('turning in-app banners off does not consume the study day while the app is open', () => {
+  const { ctx, state, host } = loadNotifyCtx({
+    Notification: { permission: 'granted' },
+    S: {
+      notify: { firstAt: Date.now() - 20 * 864e5, inApp: false, weights: {}, log: [], lastAt: 0 },
+      cards: [{ id: 'c1', due: 0 }],
+      plan: { events: [] },
+      lib: [],
+      finance: {}
+    },
+    SFBrain: {
+      topAction: () => ({
+        id: 'auto-due',
+        title: 'Clear 1 due flashcard',
+        action: { type: 'route', g: 'study', s: 'review' }
+      })
+    }
+  });
+  ctx.SFNotify.maybeSend();
+  assert.equal(state.notify.lastAt || 0, 0);
+  assert.equal(host.hidden, true);
+});
+
+test('locked PIN screen does not show a banner or consume the study day', () => {
+  const { ctx, state, host } = loadNotifyCtx({
+    locked: true,
+    S: {
+      notify: { firstAt: Date.now() - 20 * 864e5, inApp: true, weights: {}, log: [], lastAt: 0 },
+      cards: [{ id: 'c1', due: 0 }],
+      plan: { events: [] },
+      lib: [],
+      finance: {},
+      sec: { pinHash: 'x' }
+    },
+    SFBrain: {
+      topAction: () => ({
+        id: 'auto-due',
+        title: 'Clear 1 due flashcard',
+        action: { type: 'route', g: 'study', s: 'review' }
+      })
+    }
+  });
+  ctx.SFNotify.maybeSend();
+  assert.equal(state.notify.lastAt || 0, 0);
+  assert.equal(host.hidden, true);
+});
+
+test('daily read modal keeps the banner waiting instead of dropping it', () => {
+  const host = {
+    id: 'sfNotifyHost',
+    hidden: true,
+    innerHTML: '',
+    isConnected: true,
+    setAttribute() {},
+    querySelector() {
+      return { classList: { add() {}, remove() {} }, addEventListener() {}, style: {} };
+    }
+  };
+  let waits = 0;
+  const document = {
+    hidden: false,
+    body: { appendChild() {} },
+    getElementById: id => (id === 'sfNotifyHost' ? host : id === 'pGo' ? { id: 'pGo' } : null),
+    createElement: () => host,
+    addEventListener() {}
+  };
+  const { ctx, state } = loadNotifyCtx({
+    document,
+    setTimeout: () => { waits += 1; return waits; },
+    S: {
+      notify: { firstAt: Date.now() - 20 * 864e5, inApp: true, weights: {}, log: [], lastAt: 0 },
+      cards: [{ id: 'c1', due: 0 }],
+      plan: { events: [] },
+      lib: [],
+      finance: {}
+    },
+    SFBrain: {
+      topAction: () => ({
+        id: 'auto-due',
+        title: 'Clear 1 due flashcard',
+        action: { type: 'route', g: 'study', s: 'review' }
+      })
+    }
+  });
+  const waitsAfterBoot = waits;
+  ctx.SFNotify.maybeSend();
+  ctx.SFNotify.maybeSend();
+  assert.equal(waits, waitsAfterBoot + 1);
+  assert.equal(state.notify.lastAt || 0, 0);
+});
+
+test('cold notification click opens the clicked payload, not an older pending item', async () => {
+  const opened = [];
+  const clicked = {
+    kind: 'resume',
+    title: 'Pick up “Cardiac notes” where you left off?',
+    route: ['read', 'reader'],
+    docId: 'doc-right',
+    at: 2
+  };
+  const { ctx, state } = loadNotifyCtx({
+    location: {
+      search: '?sfNotify=1&n=' + encodeURIComponent(JSON.stringify(clicked)),
+      hash: '#read/reader',
+      pathname: '/index.html'
+    },
+    S: {
+      notify: {
+        firstAt: Date.now(),
+        inApp: true,
+        weights: {},
+        log: [],
+        pending: { kind: 'book', title: 'You could read a little of “Braunwald”', route: ['read', 'books'], at: 1 }
+      },
+      cards: [],
+      plan: { events: [] },
+      lib: [
+        { id: 'leftover', title: 'Wrong doc' },
+        { id: 'doc-right', title: 'Cardiac notes' }
+      ],
+      finance: {}
+    },
+    SFLink: { openDocInReader: async id => { opened.push(id); return true; } }
+  });
+  ctx.SFNotify.bootNotify();
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(opened.join(','), 'doc-right');
+  assert.equal(state.notify.pending.docId, 'doc-right');
+});
+
+test('notification settings re-render after the notify module loads', () => {
+  let renders = 0;
+  loadNotifyCtx({
+    sec: 'settings',
+    render: () => { renders += 1; }
+  });
+  assert.ok(renders >= 1);
+});
+
+test('exam prep banners still show while study review is open', () => {
+  const { ctx, state, host } = loadNotifyCtx({
+    sec: 'study',
+    sub: 'review',
+    matchCardsForEvent: () => [{ id: 'c1', course: 'Anatomy' }],
+    S: {
+      notify: { firstAt: Date.now() - 20 * 864e5, inApp: true, weights: {}, log: [], lastAt: 0 },
+      cards: [{ id: 'c1', course: 'Anatomy', due: 0 }],
+      plan: { events: [{ id: 'ex1', title: 'Anatomy exam' }] },
+      lib: [],
+      finance: {}
+    },
+    SFBrain: {
+      topAction: () => ({
+        id: 'auto-exam-ex1',
+        title: 'Anatomy exam (Today)',
+        action: { type: 'examPrep', id: 'ex1' }
+      })
+    }
+  });
+  ctx.SFNotify.maybeSend();
+  assert.equal(state.notify.pending.kind, 'event');
+  assert.equal(host.hidden, false);
+});
+
+test('locked notification click survives a reload before unlock', async () => {
+  const clicked = {
+    kind: 'resume',
+    title: 'Pick up “Cardiac notes” where you left off?',
+    route: ['read', 'reader'],
+    docId: 'doc-right',
+    at: 2
+  };
+  const first = loadNotifyCtx({
+    locked: true,
+    location: {
+      search: '?sfNotify=1&n=' + encodeURIComponent(JSON.stringify(clicked)),
+      hash: '#read/reader',
+      pathname: '/index.html'
+    },
+    S: {
+      notify: { firstAt: Date.now(), inApp: true, weights: {}, log: [] },
+      cards: [],
+      plan: { events: [] },
+      lib: [{ id: 'doc-right', title: 'Cardiac notes' }],
+      finance: {}
+    }
+  });
+  first.ctx.SFNotify.bootNotify();
+  assert.equal(first.state.notify.openAfterUnlock, true);
+  assert.equal(first.state.notify.pending.docId, 'doc-right');
+
+  const opened = [];
+  const second = loadNotifyCtx({
+    S: first.state,
+    SFLink: { openDocInReader: async id => { opened.push(id); return true; } }
+  });
+  second.ctx.SFNotify.bootNotify();
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(opened.join(','), 'doc-right');
+  assert.equal(second.state.notify.openAfterUnlock, false);
+});
+
+test('turning in-app banners back on sends the daily banner', () => {
+  const actions = {};
+  const { ctx, state, host } = loadNotifyCtx({
+    ACTIONS: actions,
+    S: {
+      notify: { firstAt: Date.now() - 20 * 864e5, inApp: false, weights: {}, log: [], lastAt: 0 },
+      cards: [{ id: 'c1', due: 0 }],
+      plan: { events: [] },
+      lib: [],
+      finance: {}
+    },
+    SFBrain: {
+      topAction: () => ({
+        id: 'auto-due',
+        title: 'Clear 1 due flashcard',
+        action: { type: 'route', g: 'study', s: 'review' }
+      })
+    }
+  });
+  ctx.SFNotify.maybeSend();
+  assert.equal(state.notify.lastAt || 0, 0);
+  actions.notifyinapp();
+  assert.equal(state.notify.inApp, true);
+  assert.equal(host.hidden, false);
+  assert.ok(state.notify.lastAt);
+});
+
+test('an open overlay does not consume the study-day banner', () => {
+  const host = {
+    id: 'sfNotifyHost',
+    hidden: true,
+    innerHTML: '',
+    isConnected: true,
+    setAttribute() {},
+    querySelector() {
+      return { classList: { add() {}, remove() {} }, addEventListener() {}, style: {} };
+    }
+  };
+  const document = {
+    hidden: false,
+    body: { appendChild() {} },
+    getElementById: id => (id === 'sfNotifyHost' ? host : null),
+    querySelector: sel => (String(sel).includes('overlay') ? { className: 'overlay' } : null),
+    createElement: () => host,
+    addEventListener() {}
+  };
+  const { ctx, state } = loadNotifyCtx({
+    document,
+    S: {
+      notify: { firstAt: Date.now() - 20 * 864e5, inApp: true, weights: {}, log: [], lastAt: 0 },
+      cards: [{ id: 'c1', due: 0 }],
+      plan: { events: [] },
+      lib: [],
+      finance: {}
+    },
+    SFBrain: {
+      topAction: () => ({
+        id: 'auto-due',
+        title: 'Clear 1 due flashcard',
+        action: { type: 'route', g: 'study', s: 'review' }
+      })
+    }
+  });
+  ctx.SFNotify.maybeSend();
+  assert.equal(state.notify.lastAt || 0, 0);
+  assert.equal(host.hidden, true);
+});
+
+test('exam prep banners use the review destination instead of the agenda', () => {
+  const { ctx } = loadNotifyCtx({
+    matchCardsForEvent: () => [{ id: 'c1', course: 'Anatomy' }],
+    S: {
+      notify: { firstAt: Date.now(), inApp: true, weights: {}, log: [] },
+      cards: [{ id: 'c1', course: 'Anatomy', due: 0 }],
+      plan: { events: [{ id: 'ex1', title: 'Anatomy exam' }] },
+      lib: [],
+      finance: {}
+    },
+    SFBrain: {
+      topAction: () => ({
+        id: 'auto-exam-ex1',
+        title: 'Anatomy exam (Today)',
+        detail: 'A little prep now makes the day lighter.',
+        action: { type: 'examPrep', id: 'ex1' }
+      })
+    }
+  });
+  const item = ctx.SFNotify.matrixPick();
+  assert.equal(item.route[0], 'study');
+  assert.equal(item.route[1], 'review');
+});
+
 test('journal deductions keep pair ratings, explicit ratings, and the original premise', async () => {
   const src = fs.readFileSync(path.join(root, 'js/26-journal-companion.js'), 'utf8');
   const preferred = 'That sounds hard. What is still open?';
@@ -1686,8 +2219,7 @@ test('clarify shows a due memory echo even when a later echo scores higher', () 
   const picked = ctx.SFBrain.pickPertinentEcho({ kind: 'clarify' });
   assert.equal(picked && picked.id, 'later');
   const echo = ctx.SFBrain.clarifyEcho();
-  assert.equal(echo && echo.id, 'due');
-});
+  assert.equal(echo && echo.id, 'due');});
 
 test('optional IBKR poll fails closed and never calls Apps Script', async () => {
   const prevKill = process.env.HOST_KILL_FILE;
