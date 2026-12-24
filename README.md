@@ -66,14 +66,14 @@ On macOS or Linux, also make the hook executable if needed:
 chmod +x .githooks/pre-push
 ```
 
-After that, every `git push` runs the same checks as StudyForge CI Quality Gate and pushes only if they pass:
+After that, every `git push` checks each commit being pushed, not uncommitted working-tree files, with the same checks as StudyForge CI Quality Gate. The push proceeds only if they pass:
 
 1. `node --check` on `js/*.js`, desktop modules, tests, and scripts
 2. `node tests/verify-modules.mjs`
 3. `SF_TEST_IMPORT=1 node --test tests/studyforge.test.mjs`
 4. `node scripts/ci-audit.mjs` (the CI file check)
 
-If any check fails, the hook exits non-zero and Git cancels the push. To run the gate without pushing:
+If any check fails, the hook exits non-zero and Git cancels the push. To run the same checks against the current working tree without pushing:
 
 ```bash
 node scripts/pre-push-gate.mjs
