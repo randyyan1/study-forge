@@ -953,7 +953,7 @@ test('journal pal continuous trainer stays conversational and local', async () =
   const prevPath = process.env.SF_JOURNAL_PRETRAIN_PATH;
   process.env.SF_JOURNAL_PRETRAIN_PATH = tmp;
   try {
-    const trained = trainJournalPal();
+    const trained = await trainJournalPal();
     assert.equal(trained.passed, true);
     const next = JSON.parse(fs.readFileSync(tmp, 'utf8'));
     assert.equal(next.span.days, 3653);
@@ -1439,6 +1439,59 @@ test('journal companion stays in English unless the text is actually French', ()
   assert.match(french, /On dirait|Je suis/i);
 });
 
+test('card generation stays grounded and checked deductions grow the training set', () => {
+  const src = fs.readFileSync(path.join(root, 'js/16-notes-to-cards-engine.js'), 'utf8');
+  const state = { cards: [], studyUnits: [], brain: {} };
+  const ctx = makeBrowserCtx({ window: {}, S: state, addCard: (f, b, d) => state.cards.push({ id: 'c' + state.cards.length, front: f, back: b, deck: d }), rid: () => 'r1', save: () => {} });
+  vm.runInContext(src, ctx);
+  const note = 'If preload increases, stroke volume increases. Baroreceptors: pressure sensors in the aortic arch that stabilize mean arterial pressure. The SA node is the primary pacemaker of the heart.';
+  const made = ctx.window.SFNoteEngine.generateFromText(note, { maxCards: 8 });
+  assert.ok(made.cards.length >= 3);
+  assert.ok(made.cards.every(c => !/absent or impaired|failure to trigger|loss of inhibition/i.test(`${c.front} ${c.back}`)));
+  assert.ok(made.cards.every(c => !/\bif .+ is absent or impaired/i.test(c.front)));
+  assert.ok(made.cards.some(c => /preload/i.test(c.front) && /stroke volume/i.test(c.back)));
+  assert.ok(made.cards.some(c => /baroreceptor/i.test(c.front)));
+  assert.ok(made.cards.some(c => /SA node/i.test(c.front)));
+  assert.ok(made.cards.every(c => !/^What is the role or mechanism of node\?/i.test(c.front)));
+  const pair = ctx.window.SFNoteEngine.generatePair('If preload increases, stroke volume increases.');
+  assert.notEqual(pair.a.front, pair.b.front);
+  assert.doesNotMatch(pair.b.front + pair.b.back, /absent or impaired|failure to trigger/i);
+  const engine = ctx.window.SFNoteEngine;
+  engine.rateGeneratedCard({ front: pair.a.front, back: pair.a.back, genAngle: 'if_cond', sourceText: 'If preload increases, stroke volume increases.' }, 'good', 1);
+  engine.rateGeneratedCard({ front: 'What happens if preload increases is absent or impaired?', back: 'Failure to trigger / decrease in stroke volume', genAngle: 'if_not', sourceText: 'If preload increases, stroke volume increases.' }, 'bad', 1);
+  const matrix = engine.ensureMatrix();
+  assert.ok(matrix.feedback.length >= 2);
+  assert.ok(matrix.trainingSet.length >= 2);
+  assert.ok(matrix.trainingSet.every(row => row.checked));
+  assert.equal(engine.localDeductionOk({ front: 'What happens when preload increases?', back: 'stroke volume increases', source: 'If preload increases, stroke volume increases.', rating: 'good', rule: 'if-then-identity', premise: 'If preload increases, then stroke volume increases' }), true);
+  assert.equal(engine.localDeductionOk({ front: 'What happens if preload increases is absent or impaired?', back: 'Failure to trigger / decrease in stroke volume', source: 'If preload increases, stroke volume increases.' }), false);
+});
+
+test('journal ratings accumulate, deduce, and stay off the live reply path', () => {
+  const src = fs.readFileSync(path.join(root, 'js/26-journal-companion.js'), 'utf8');
+  const pre = JSON.parse(fs.readFileSync(path.join(root, 'data/journal-companion-pretrain.json'), 'utf8'));
+  const state = { uiLang: 'en', me: { companion: 'adhd' }, brain: {}, plan: { goals: [] }, mind: { journal: [] } };
+  const ctx = makeBrowserCtx({ S: state, save: () => {}, document: { readyState: 'complete', addEventListener() {} }, fetch: async () => ({ ok: false }) });
+  vm.runInContext(src, ctx);
+  ctx.SFJournalChat.applyPretrain(pre);
+  const samplesBefore = (state.brain.journalMatrix && state.brain.journalMatrix.samples) || 0;
+  const reply = ctx.SFJournalChat.reply('Today felt strangely unfinished.', false);
+  assert.match(reply, /unfinished/i);
+  assert.doesNotMatch(reply, /starting, or staying with it/i);
+  assert.equal((state.brain.journalMatrix && state.brain.journalMatrix.samples) || 0, samplesBefore);
+  const hope = ctx.SFJournalChat.reply('A small thing went right. I answered one question without shaking.', false);
+  assert.match(hope, /went right|small good thing/i);
+  assert.doesNotMatch(hope, /starting, or staying with it/i);
+  assert.equal(ctx.SFJournalChat.rateReply('Today felt strangely unfinished.', reply, 'good'), true);
+  assert.equal(ctx.SFJournalChat.ratePair('Rent is sitting in my head like a stone.', 'It sounds like rent is sitting in my head like a stone. What is still open there?', 'You should just stay positive and make a checklist.', 'a'), true);
+  assert.ok(state.brain.journalMatrix.samples > samplesBefore);
+  assert.ok((state.brain.journalMatrix.trainingSet || []).length >= 2);
+  assert.ok((state.brain.journalMatrix.trainingSet || []).every(row => row.checked));
+  assert.ok((state.brain.journalMatrix.pairWins.good || 0) >= 1);
+  const crisis = ctx.SFJournalChat.reply('I feel unsafe inside my own head tonight.', false);
+  assert.match(crisis, /trusted person|crisis line/i);
+});
+
 test('journal pal trainer does not refresh pretrainedAt for therapy-only snapshot changes', async () => {
   const { trainJournalPal } = await import('../scripts/train-journal-pal.mjs');
   const pre = JSON.parse(fs.readFileSync(path.join(root, 'data/journal-companion-pretrain.json'), 'utf8'));
@@ -1448,7 +1501,7 @@ test('journal pal trainer does not refresh pretrainedAt for therapy-only snapsho
   const prevPath = process.env.SF_JOURNAL_PRETRAIN_PATH;
   process.env.SF_JOURNAL_PRETRAIN_PATH = tmp;
   try {
-    const trained = trainJournalPal();
+    const trained = await trainJournalPal();
     assert.equal(trained.passed, true);
     const next = JSON.parse(fs.readFileSync(tmp, 'utf8'));
     assert.equal(next.pretrainedAt, pre.pretrainedAt);

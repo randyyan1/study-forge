@@ -5,7 +5,7 @@
  */
 import { trainJournalPal } from './train-journal-pal.mjs';
 
-const result = trainJournalPal();
+const result = await trainJournalPal();
 console.log(JSON.stringify({
   rounds: result.rounds,
   passed: result.passed,

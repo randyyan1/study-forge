@@ -33,7 +33,13 @@ window.SFNoteEngine = (() => {
       alignCounts: { center: 1, left: 0 },
       angleWeights: Object.assign({}, DEFAULT_ANGLES),
       stemCounts: {},
-      termFreq: {}
+      termFreq: {},
+      feedback: [],
+      pendingDeductions: [],
+      trainingSet: [],
+      deductionsChecked: 0,
+      deductionsRejected: 0,
+      rules: { groundedOnly: true, specificAnchor: true, noInventedCounterfactual: true }
     };
   }
 
@@ -51,6 +57,12 @@ window.SFNoteEngine = (() => {
     m.alignCounts = Object.assign({ center: 1, left: 0 }, m.alignCounts || {});
     m.stemCounts = m.stemCounts && typeof m.stemCounts === 'object' ? m.stemCounts : {};
     m.termFreq = m.termFreq && typeof m.termFreq === 'object' ? m.termFreq : {};
+    m.feedback = Array.isArray(m.feedback) ? m.feedback : [];
+    m.pendingDeductions = Array.isArray(m.pendingDeductions) ? m.pendingDeductions : [];
+    m.trainingSet = Array.isArray(m.trainingSet) ? m.trainingSet : [];
+    if (!Number.isFinite(+m.deductionsChecked)) m.deductionsChecked = 0;
+    if (!Number.isFinite(+m.deductionsRejected)) m.deductionsRejected = 0;
+    m.rules = Object.assign({ groundedOnly: true, specificAnchor: true, noInventedCounterfactual: true }, m.rules || {});
     if (!Number.isFinite(+m.samples)) m.samples = 0;
     if (!Number.isFinite(+m.clozeRatio)) m.clozeRatio = 0.25;
     if (!Number.isFinite(+m.ioRatio)) m.ioRatio = 0.08;
@@ -67,18 +79,75 @@ window.SFNoteEngine = (() => {
 
   function extractEntities(text, limit = 6) {
     const raw = String(text || '').replace(/\{\{c\d+::([^:}]+)(?:::[^}]+)?\}\}/gi, '$1');
-    const toks = raw.match(/[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9\-]{2,}/g) || [];
+    const toks = raw.match(/[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9\-]{1,}/g) || [];
     const seen = new Set();
     const out = [];
     for (let i = 0; i < toks.length; i++) {
       const w = toks[i];
       const lw = w.toLowerCase();
+      if (w.length < 2) continue;
+      if (w.length === 2 && w !== w.toUpperCase()) continue;
       if (STOP.has(lw) || seen.has(lw)) continue;
       seen.add(lw);
       out.push(w);
       if (out.length >= limit) break;
     }
     return out;
+  }
+
+  function contentTokens(text) {
+    return (String(text || '').toLowerCase().match(/[a-zà-ÿ0-9]{3,}/g) || []).filter(w => !STOP.has(w));
+  }
+
+  function subjectOf(sentence) {
+    const raw = String(sentence || '').replace(/[.]+$/, '').trim();
+    const stripped = raw.replace(/^(?:the|a|an)\s+/i, '');
+    const verb = stripped.match(/^([A-Za-zÀ-ÿ][\w\-]*(?:\s+[A-Za-zÀ-ÿ0-9][\w\-]*){0,4}?)\s+(?:is|are|was|were|increases?|decreases?|reduces?|lowers?|raises?|blocks?|inhibits?|prevents?|stimulates?|allows?|causes?|stabilizes?|moves?)\b/i);
+    if (verb) return verb[1].trim();
+    const colon = raw.match(/^([^:]{2,60}):\s+/);
+    if (colon) return colon[1].replace(/^(?:the|a|an)\s+/i, '').trim();
+    return '';
+  }
+
+  function groundedIn(text, source) {
+    const need = contentTokens(text);
+    if (!need.length) return false;
+    const hay = String(source || '').toLowerCase();
+    const hits = need.filter(tok => hay.includes(tok)).length;
+    return hits / need.length >= 0.6;
+  }
+
+  function inventedCounterfactual(card) {
+    const blob = `${card && card.front || ''} ${card && card.back || ''}`;
+    return /absent or impaired|failure to trigger|loss of inhibition|unopposed/i.test(blob);
+  }
+
+  function ungrammaticalFront(front) {
+    return /\bif\s+.+\b(?:increases?|falls?|decreases?|reduces?)\s+is absent/i.test(String(front || ''));
+  }
+
+  function weakAnchorFront(front, source) {
+    const f = String(front || '');
+    const src = String(source || '');
+    if (/\b(?:sa|av) node\b/i.test(src) && /\bnode\b/i.test(f) && !/\b(?:sa|av) node\b/i.test(f)) return true;
+    if (/\bheart failure\b/i.test(src) && /\bheart\b/i.test(f) && !/\bheart failure\b/i.test(f)) return true;
+    if (/\bace inhibitors\b/i.test(src) && /\bace\b/i.test(f) && !/\bace inhibitors\b/i.test(f)) return true;
+    if (/\bHow do node and node\b/i.test(f)) return true;
+    return false;
+  }
+
+  function cardQuality(card, source) {
+    const front = String(card && card.front || '');
+    const back = String(card && card.back || '');
+    if (!front || !back) return 0;
+    let score = 1;
+    if (source && !groundedIn(back.replace(/\{\{c\d+::([^:}]+)(?:::[^}]+)?\}\}/gi, '$1'), source) && !/\{\{c\d+::/.test(front)) score -= 0.7;
+    if (inventedCounterfactual(card) && source && !/\b(?:absent|impaired|unless|without|if not|deficien)/i.test(source)) score -= 0.8;
+    if (ungrammaticalFront(front)) score -= 0.8;
+    if (source && weakAnchorFront(front, source)) score -= 0.6;
+    if (/\b(?:role or mechanism of)\b/i.test(front) && subjectOf(source || back)) score -= 0.15;
+    if (front.split(/\s+/).length >= 4) score += 0.1;
+    return score;
   }
 
   function clamp(v, lo, hi) {
@@ -169,8 +238,214 @@ window.SFNoteEngine = (() => {
     }
     if (rating === 'good') for (let i=0;i<n;i++) observeUserCard(card, 'matrix-feedback', true);
     else m.negativeFeedback = (m.negativeFeedback || 0) + n;
+    accumulateCardFeedback(card, rating, card.sourceText || card.raw || '');
     if (window.SFBus && SFBus.emitLight) SFBus.emitLight('genmatrix:updated', { angle: ang, rating, feedbackCount:n, samples: m.samples });
     return true;
+  }
+
+  function trainingKey(row) {
+    return `${String(row.front || '').toLowerCase()}::${String(row.back || '').toLowerCase()}::${row.rating || ''}`;
+  }
+
+  function pushTrainingRow(row) {
+    const m = ensureMatrix();
+    const key = trainingKey(row);
+    if (m.trainingSet.some(item => trainingKey(item) === key)) return false;
+    m.trainingSet.push(row);
+    if (m.trainingSet.length > 240) m.trainingSet = m.trainingSet.slice(-240);
+    return true;
+  }
+
+  function localDeductionOk(deduction) {
+    if (!deduction || !deduction.front || !deduction.back) return false;
+    if (ungrammaticalFront(deduction.front) || inventedCounterfactual(deduction)) return false;
+    if (deduction.source && !groundedIn(deduction.back, deduction.source) && deduction.kind !== 'rule') return false;
+    if (deduction.fromRating === 'good' && deduction.rating === 'good' && deduction.source && cardQuality(deduction, deduction.source) < 0.7) return false;
+    if (deduction.rule === 'same-if-form' && deduction.premise && deduction.source) {
+      const premiseIf = /\bif\b|\bwhen\b|\bwhat happens when\b/i.test(deduction.premise);
+      const nextIf = /\bif\b|\bwhen\b|\bwhat happens when\b/i.test(`${deduction.source} ${deduction.front}`);
+      if (premiseIf && !nextIf) return false;
+    }
+    return true;
+  }
+
+  async function confirmDeductionWithAI(deduction) {
+    if (typeof hasAI !== 'function' || !hasAI() || typeof askGemini !== 'function') {
+      return { ok: localDeductionOk(deduction), source: 'local' };
+    }
+    try {
+      const prompt = [
+        'Check this study-card deduction. Answer yes or no only.',
+        'A deduction is valid only if the new card follows from the note and from the earlier rated card.',
+        `Earlier card: ${deduction.premise || ''}`,
+        `Note: ${deduction.source || ''}`,
+        `Deduced card front: ${deduction.front}`,
+        `Deduced card back: ${deduction.back}`,
+        `Claimed rating: ${deduction.rating}`
+      ].join('\n');
+      const ans = await askGemini(prompt, { maxOut: 8, bg: true });
+      const yes = /^\s*yes\b/i.test(String(ans || ''));
+      return { ok: yes && localDeductionOk(deduction), source: 'ai' };
+    } catch (_) {
+      return { ok: localDeductionOk(deduction), source: 'local' };
+    }
+  }
+
+  function expandCardDeductions(seed) {
+    const m = ensureMatrix();
+    const out = [];
+    const rating = seed.rating;
+    const front = String(seed.front || '');
+    const back = String(seed.back || '');
+    const source = String(seed.source || '');
+    if (rating === 'bad' && (inventedCounterfactual(seed) || ungrammaticalFront(front))) {
+      out.push({
+        kind: 'rule',
+        rule: 'reject-invented-counterfactual',
+        front: 'What happens if the stated change is absent or impaired?',
+        back: 'Do not invent a counterfactual the note does not state.',
+        rating: 'bad',
+        source: source || back,
+        premise: `${front} → ${back}`,
+        fromRating: 'bad'
+      });
+    }
+    if (rating === 'good' && /\bwhat happens when\b|\bif\b|\bwhen\b/i.test(`${front} ${source}`)) {
+      m.feedback.filter(row => row.rating !== 'bad' && row.source && row.source !== source).slice(-12).forEach(row => {
+        if (!/\bif\b|\bwhen\b/i.test(row.source)) return;
+        const deduced = {
+          kind: 'card',
+          rule: 'same-if-form',
+          front: row.front,
+          back: row.back,
+          rating: 'good',
+          source: row.source,
+          premise: `${front} → ${back}`,
+          fromRating: 'good',
+          angle: row.angle || 'if_cond'
+        };
+        out.push(deduced);
+      });
+      const implication = source.match(/\b(?:if|when)\s+([^,;]+)[,;]\s*(.+)/i);
+      if (implication) {
+        out.push({
+          kind: 'card',
+          rule: 'if-then-identity',
+          front: `What happens when ${implication[1].trim()}?`,
+          back: implication[2].trim().replace(/\.$/, ''),
+          rating: 'good',
+          source,
+          premise: `If ${implication[1].trim()}, then ${implication[2].trim()}`,
+          fromRating: 'good',
+          angle: 'if_cond'
+        });
+      }
+    }
+    if (rating === 'good' && /\bwhat (?:is|are|does)\b/i.test(front) && source) {
+      out.push({
+        kind: 'rule',
+        rule: 'prefer-specific-subject',
+        front: front,
+        back: back,
+        rating: 'good',
+        source,
+        premise: `${front} → ${back}`,
+        fromRating: 'good'
+      });
+    }
+    return out;
+  }
+
+  function queueCardDeductions(seed) {
+    const m = ensureMatrix();
+    expandCardDeductions(seed).forEach(deduction => {
+      const key = trainingKey(deduction) + '::' + (deduction.rule || '');
+      if (m.pendingDeductions.some(item => (trainingKey(item) + '::' + (item.rule || '')) === key)) return;
+      if (m.trainingSet.some(item => trainingKey(item) === trainingKey(deduction) && item.checked)) return;
+      m.pendingDeductions.push(Object.assign({ at: Date.now(), checked: false }, deduction));
+    });
+    if (m.pendingDeductions.length > 80) m.pendingDeductions = m.pendingDeductions.slice(-80);
+  }
+
+  function storeCheckedDeduction(deduction, check) {
+    const m = ensureMatrix();
+    if (!check || !check.ok) {
+      m.deductionsRejected = (m.deductionsRejected || 0) + 1;
+      return false;
+    }
+    m.deductionsChecked = (m.deductionsChecked || 0) + 1;
+    pushTrainingRow({
+      front: deduction.front,
+      back: deduction.back,
+      rating: deduction.rating,
+      angle: deduction.angle || '',
+      source: deduction.source || '',
+      rule: deduction.rule || '',
+      checked: true,
+      checkSource: check.source || 'local',
+      deduced: true
+    });
+    if (deduction.rule === 'reject-invented-counterfactual') m.rules.noInventedCounterfactual = true;
+    if (deduction.rule === 'prefer-specific-subject') m.rules.specificAnchor = true;
+    if (deduction.rule === 'if-then-identity' || deduction.rule === 'same-if-form') m.rules.groundedOnly = true;
+    return true;
+  }
+
+  function promoteLocalDeductions() {
+    const m = ensureMatrix();
+    const remain = [];
+    m.pendingDeductions.forEach(deduction => {
+      if (typeof hasAI === 'function' && hasAI() && typeof askGemini === 'function') {
+        remain.push(deduction);
+        return;
+      }
+      storeCheckedDeduction(deduction, { ok: localDeductionOk(deduction), source: 'local' });
+    });
+    m.pendingDeductions = remain;
+  }
+
+  async function checkPendingCardDeductions() {
+    const m = ensureMatrix();
+    const pending = m.pendingDeductions.slice();
+    m.pendingDeductions = [];
+    for (let i = 0; i < pending.length; i++) {
+      const check = await confirmDeductionWithAI(pending[i]);
+      storeCheckedDeduction(pending[i], check);
+    }
+    if (typeof save === 'function') save();
+    return { checked: m.deductionsChecked, rejected: m.deductionsRejected, training: m.trainingSet.length };
+  }
+
+  function accumulateCardFeedback(card, rating, source) {
+    const m = ensureMatrix();
+    const row = {
+      at: Date.now(),
+      front: String(card.front || ''),
+      back: String(card.back || ''),
+      angle: card.genAngle || card.angle || '',
+      rating,
+      source: String(source || card.sourceText || '')
+    };
+    m.feedback.push(row);
+    if (m.feedback.length > 200) m.feedback = m.feedback.slice(-200);
+    pushTrainingRow(Object.assign({ checked: true, checkSource: 'rating', deduced: false }, row));
+    queueCardDeductions(row);
+    promoteLocalDeductions();
+    if (typeof hasAI === 'function' && hasAI()) Promise.resolve(checkPendingCardDeductions()).catch(() => {});
+  }
+
+  function trainingBoost(card) {
+    const m = ensureMatrix();
+    let boost = 0;
+    (m.trainingSet || []).forEach(row => {
+      if (!row || !row.checked) return;
+      const sameAngle = row.angle && (card.angle === row.angle || card.genAngle === row.angle);
+      const similarFront = row.front && card.front && (card.front.slice(0, 18).toLowerCase() === String(row.front).slice(0, 18).toLowerCase());
+      if (row.rating === 'good' && (sameAngle || similarFront)) boost += row.deduced ? 0.08 : 0.12;
+      if (row.rating === 'bad' && (sameAngle || similarFront || (row.rule === 'reject-invented-counterfactual' && inventedCounterfactual(card)))) boost -= row.deduced ? 0.1 : 0.16;
+    });
+    if (m.rules && m.rules.noInventedCounterfactual && inventedCounterfactual(card)) boost -= 0.5;
+    return boost;
   }
 
   function shorten(s, maxWords) {
@@ -271,29 +546,28 @@ window.SFNoteEngine = (() => {
         condClause = anchor;
         mechanism = mColon[2].trim().replace(/\.$/, '');
       } else {
+        const subject = subjectOf(raw);
         const ents = extractEntities(raw, 4);
-        anchor = ents[0] || shorten(raw, 5);
+        anchor = subject || ents[0] || shorten(raw, 5);
         condClause = anchor;
         mechanism = raw.replace(/\.$/, '');
       }
 
-      if (!negOutcome) {
-        if (/\b(?:inhibits?|blocks?|prevents?|decreases?|reduces?|suppresses?|lowers?)\b/i.test(mechanism)) {
-          negOutcome = `Loss of inhibition / unopposed ${shorten(mechanism.replace(/\b(?:inhibits?|blocks?|prevents?|decreases?|reduces?|suppresses?|lowers?)\b/i, '').trim() || anchor, 10)}`;
-        } else if (/\b(?:increases?|activates?|promotes?|stimulates?|elevates?|drives?|triggers?)\b/i.test(mechanism)) {
-          negOutcome = `Failure to trigger / decrease in ${shorten(mechanism.replace(/\b(?:increases?|activates?|promotes?|stimulates?|elevates?|drives?|triggers?)\b/i, '').trim() || anchor, 10)}`;
-        } else {
-          negOutcome = `Absent or impaired: ${shorten(mechanism, 12)}`;
-        }
+      const statedNegation = /\b(?:unless|except when|without|if not|absent|impaired|deficien)/i.test(raw);
+      if (!negOutcome && statedNegation) {
+        negOutcome = mechanism || raw.replace(/\.$/, '');
       }
 
+      const subject = subjectOf(raw) || anchor;
       props.push({
         topic,
         raw,
-        anchor: shorten(anchor, 10),
+        subject: shorten(subject, 10),
+        anchor: shorten(subject || anchor, 10),
         mechanism: mechanism || raw,
-        condClause: shorten(condClause || anchor, 12),
-        negOutcome,
+        condClause: shorten(condClause || subject || anchor, 12),
+        negOutcome: statedNegation ? (negOutcome || '') : '',
+        statedNegation,
         beforeClause: beforeClause ? shorten(beforeClause, 14) : '',
         afterClause: afterClause ? shorten(afterClause, 14) : '',
         entities: extractEntities(raw, 6),
@@ -301,16 +575,6 @@ window.SFNoteEngine = (() => {
         visualLabels,
         imgSrc
       });
-    }
-
-    // Link sequential propositions to fill missing upstream (BEFORE IF) and downstream (AFTER IF) context
-    for (let i = 0; i < props.length; i++) {
-      if (!props[i].beforeClause && i > 0) {
-        props[i].beforeClause = shorten(props[i - 1].anchor + ' (' + props[i - 1].mechanism + ')', 14);
-      }
-      if (!props[i].afterClause && i < props.length - 1) {
-        props[i].afterClause = shorten(props[i + 1].anchor + ' → ' + props[i + 1].mechanism, 14);
-      }
     }
     return props;
   }
@@ -512,33 +776,42 @@ window.SFNoteEngine = (() => {
 
     props.forEach((p, idx) => {
       const label = p.condClause || p.anchor;
-      const isColonDef = /^[^:]{3,60}:\s+.+/.test(p.raw);
+      const subject = p.subject || p.anchor;
+      const isColonDef = /^[^:]{2,60}:\s+.+/.test(p.raw);
       const hasExplicitIf = /\b(?:if|when|whenever|assuming|suppose|given that)\b/i.test(p.raw);
+      const plural = /\b(?:receptors|inhibitors|baroreceptors|cells|organs)\b/i.test(subject) || (/s$/i.test(subject) && !/(ss|us|is)$/i.test(subject));
+      const article = /^(sa|av)\b/i.test(subject) ? 'the ' : '';
 
-      // 1. Direct condition / definition / natural cloze
-      if (effClozeRatio >= 0.35 && p.entities.length >= 2 && idx % 2 === 0) {
-        const cz = buildClozeText(p.raw, p.entities[p.entities.length - 1]);
-        if (cz) pushCand(cz, p.entities[p.entities.length - 1], 'if_cond');
-        else pushCand(hasExplicitIf ? `What happens when ${label}?` : `What is ${p.anchor}?`, p.mechanism, 'if_cond');
-      } else if (isColonDef) {
-        pushCand(`What is ${p.anchor}?`, p.mechanism, 'if_cond');
+      // 1. Direct condition / definition / grounded mechanism
+      if (isColonDef) {
+        pushCand(`${plural ? 'What are' : 'What is'} ${article}${subject}?`, p.mechanism, 'if_cond', { sourceText: p.raw });
       } else if (hasExplicitIf) {
-        pushCand(`What happens when ${label}?`, p.mechanism, 'if_cond');
+        pushCand(`What happens when ${label}?`, p.mechanism, 'if_cond', { sourceText: p.raw });
+      } else if (subject && /\b(?:increases?|decreases?|reduces?|lowers?|raises?|blocks?|inhibits?|stimulates?|allows?|causes?)\b/i.test(p.raw)) {
+        pushCand(`What ${plural ? 'do' : 'does'} ${subject} do?`, p.mechanism, 'if_cond', { sourceText: p.raw });
       } else {
-        pushCand(`What is the role or mechanism of ${p.anchor}?`, p.mechanism, 'if_cond');
+        pushCand(`${plural ? 'What are' : 'What is'} ${article}${subject}?`, p.mechanism, 'if_cond', { sourceText: p.raw });
       }
 
-      // 2. Counterfactual / negation / consequence of loss
-      pushCand(`What happens if ${label} is absent or impaired?`, p.negOutcome, 'if_not');
+      if (effClozeRatio >= 0.2 && p.entities.length >= 2) {
+        const target = [...p.entities].reverse().find(ent => ent.length >= 5 && !/^(heart|node|ace|does|increases|decreases|reduces)$/i.test(ent))
+          || p.entities.find(ent => ent.length >= 5)
+          || p.entities[p.entities.length - 1];
+        const cz = buildClozeText(p.raw.replace(/\.$/, ''), target);
+        if (cz) pushCand(cz, target, 'if_cond', { sourceText: p.raw });
+      }
 
-      // 3. Upstream prerequisite
+      // 2. Counterfactual only when the note itself states the negation
+      if (p.statedNegation && p.negOutcome) {
+        pushCand(`What happens if ${subject} is absent?`, p.negOutcome, 'if_not', { sourceText: p.raw });
+      }
+
+      // 3. Upstream / downstream only from markers in this sentence
       if (p.beforeClause) {
-        pushCand(`What precedes or triggers ${p.anchor}?`, p.beforeClause, 'before_if');
+        pushCand(`What precedes or triggers ${subject}?`, p.beforeClause, 'before_if', { sourceText: p.raw });
       }
-
-      // 4. Downstream consequence
       if (p.afterClause) {
-        pushCand(`What does ${p.anchor} lead to downstream?`, p.afterClause, 'after_if');
+        pushCand(`What does ${subject} lead to?`, p.afterClause, 'after_if', { sourceText: p.raw });
       }
 
       // 5. Visual / diagram cloze
@@ -549,52 +822,75 @@ window.SFNoteEngine = (() => {
             `${p.topic}: {{c1::${vl}::label ${li + 1}}}${others ? ' (' + others + ')' : ''}`,
             vl,
             'visual_cloze',
-            p.imgSrc ? { imgSrc: p.imgSrc, maskIdx: li, maskCount: Math.min(4, p.visualLabels.length) } : null
+            p.imgSrc ? { imgSrc: p.imgSrc, maskIdx: li, maskCount: Math.min(4, p.visualLabels.length), sourceText: p.raw } : { sourceText: p.raw }
           );
         });
       }
 
-      // 6. Connections (cross-proposition & cross-deck entity links)
+      // 6. Connections only when two propositions share a distinctive term
       const linkedIdx = [];
       p.entities.forEach(ent => {
+        if (String(ent).length < 5) return;
         const hits = entityMap[ent.toLowerCase()] || [];
         hits.forEach(h => { if (h !== idx && !linkedIdx.includes(h)) linkedIdx.push(h); });
       });
       if (linkedIdx.length) {
         const other = props[linkedIdx[0]];
-        const shared = p.entities.find(e => other.entities.some(o => o.toLowerCase() === e.toLowerCase())) || p.anchor;
-        pushCand(
-          `How do ${p.anchor} and ${other.anchor} relate (${shared})?`,
-          `${p.mechanism} — ${other.mechanism}`,
-          'connection'
-        );
+        const shared = p.entities.find(e => String(e).length >= 5 && other.entities.some(o => o.toLowerCase() === e.toLowerCase()));
+        const otherSubject = other.subject || other.anchor;
+        const pairKey = [String(subject).toLowerCase(), String(otherSubject).toLowerCase()].sort().join('|');
+        if (shared && String(subject).toLowerCase() !== String(otherSubject).toLowerCase() && !seen.has('conn:' + pairKey)) {
+          seen.add('conn:' + pairKey);
+          pushCand(
+            `How do ${subject} and ${otherSubject} relate?`,
+            `${p.mechanism} — ${other.mechanism}`,
+            'connection',
+            { sourceText: `${p.raw} ${other.raw}` }
+          );
+        }
       } else {
-        const ex = existingTerms.find(ec => ec.entities.some(e => p.entities.some(pe => pe.toLowerCase() === e.toLowerCase())) && !/^if\b.*what follows\??$/i.test(String(ec.front || '').trim()));
+        const ex = existingTerms.find(ec => ec.entities.some(e => String(e).length >= 5 && p.entities.some(pe => pe.toLowerCase() === e.toLowerCase())) && !/^if\b.*what follows\??$/i.test(String(ec.front || '').trim()));
         if (ex) {
           const cleanRef = shorten(String(ex.front || '').replace(/[?!.]+$/g, '').trim(), 8);
-          if (cleanRef && cleanRef.toLowerCase() !== String(p.anchor || '').toLowerCase()) {
+          if (cleanRef && cleanRef.toLowerCase() !== String(subject || '').toLowerCase()) {
             pushCand(
-              `How does ${p.anchor} relate to “${cleanRef}”?`,
+              `How does ${subject} relate to “${cleanRef}”?`,
               p.mechanism,
-              'connection'
+              'connection',
+              { sourceText: p.raw }
             );
           }
         }
       }
     });
 
-    // Prioritize highest-weight angles while ensuring broad angle coverage across the note
-    const byAngle = {};
-    candidates.forEach(c => { (byAngle[c.angle] = byAngle[c.angle] || []).push(c); });
-    const angleOrder = Object.keys(byAngle).sort((a, b) => effAngleW(b) - effAngleW(a));
+    const sourceAll = String(rawText || '');
+    const ranked = candidates
+      .map(c => Object.assign({}, c, {
+        quality: cardQuality(c, c.sourceText || sourceAll),
+        score: (c.score || 1) + cardQuality(c, c.sourceText || sourceAll) + trainingBoost(c)
+      }))
+      .filter(c => c.quality >= 0.55)
+      .sort((a, b) => b.score - a.score);
     const selected = [];
-    let round = 0;
-    while (selected.length < maxCards && angleOrder.some(a => byAngle[a][round])) {
-      for (let i = 0; i < angleOrder.length && selected.length < maxCards; i++) {
-        const item = byAngle[angleOrder[i]][round];
-        if (item) selected.push(item);
-      }
-      round++;
+    const usedFront = new Set();
+    const take = item => {
+      if (!item || selected.length >= maxCards) return;
+      const key = String(item.front || '').toLowerCase();
+      if (usedFront.has(key)) return;
+      usedFront.add(key);
+      selected.push(item);
+    };
+    const seenSource = new Set();
+    ranked.forEach(item => {
+      const src = String(item.sourceText || '');
+      if (!src || seenSource.has(src) || /\{\{c\d+::/.test(item.front)) return;
+      seenSource.add(src);
+      take(item);
+    });
+    ranked.forEach(take);
+    if (!selected.length) {
+      candidates.filter(c => groundedIn(c.back, sourceAll) || /\{\{c\d+::/.test(c.front)).slice(0, maxCards).forEach(c => selected.push(c));
     }
 
     const angleCounts = {};
@@ -621,21 +917,33 @@ window.SFNoteEngine = (() => {
   function rewriteVersion(card, sentence) {
     const back = String((card && card.back) || sentence || '').trim();
     const front = String((card && card.front) || '').trim();
-    const term = extractEntities(back || sentence, 1)[0] || 'this idea';
+    const subject = subjectOf(sentence) || extractEntities(back || sentence, 1)[0] || 'this idea';
+    const implication = String(sentence || '').match(/\b(?:if|when)\s+([^,;]+)[,;]\s*(.+)/i);
+    if (implication) {
+      return {
+        front: `What follows if ${implication[1].trim()}?`,
+        back: implication[2].trim().replace(/\.$/, ''),
+        angle: 'if_cond',
+        genAngle: 'if_cond'
+      };
+    }
     return {
-      front: front ? `Why is this true: ${front.replace(/[?]+$/, '')}?` : `Why does ${term} matter here?`,
+      front: front && !/^what does /i.test(front) ? `What does ${subject} do?` : `What is ${subject}?`,
       back: back || sentence,
-      angle: 'connection',
-      genAngle: 'connection'
+      angle: 'if_cond',
+      genAngle: 'if_cond'
     };
   }
 
   function generatePair(rawText, opts = {}) {
     const sentence = String(rawText || '').trim();
-    const made = cardList(generateFromText(sentence, Object.assign({ maxCards: 6 }, opts)));
-    const a = made[0] ? Object.assign({ genAngle: made[0].angle }, made[0]) : rewriteVersion(null, sentence);
-    const other = made.find(c => c && a && c.front !== a.front && c.angle !== a.angle) || made[1];
-    const b = other ? Object.assign({ genAngle: other.angle }, other) : rewriteVersion(a, sentence);
+    const made = cardList(generateFromText(sentence, Object.assign({ maxCards: 6 }, opts)))
+      .filter(c => cardQuality(c, c.sourceText || sentence) >= 0.55);
+    const a = made[0] ? Object.assign({ genAngle: made[0].angle, sourceText: sentence }, made[0]) : rewriteVersion(null, sentence);
+    const other = made.find(c => c && a && c.front !== a.front && String(c.back || '') !== String(a.back || ''))
+      || made.find(c => c && a && c.front !== a.front)
+      || made[1];
+    const b = other ? Object.assign({ genAngle: other.angle, sourceText: sentence }, other) : rewriteVersion(a, sentence);
     if (a && b && a.front === b.front) Object.assign(b, rewriteVersion(a, sentence));
     return { sentence, a, b };
   }
@@ -695,7 +1003,7 @@ window.SFNoteEngine = (() => {
       if (!opts.allowDupes && hasDuplicateFingerprint(fp, cr)) { skippedDupes++; continue; }
       addCard(it.front, it.back, cr);
       const nc = S.cards[S.cards.length - 1];
-      Object.assign(nc, { program: pr, year: yr, course: cr, unit: un, align: it.align, genAngle: it.angle, promptFp: fp });
+      Object.assign(nc, { program: pr, year: yr, course: cr, unit: un, align: it.align, genAngle: it.angle, promptFp: fp, sourceText: String(opts.text || '').slice(0, 400) });
       if (opts.sourceDocId) nc.sourceDocId = String(opts.sourceDocId);
       if (opts.sourcePage != null) nc.sourcePage = +opts.sourcePage || 1;
       nc.aiWhyQ = (window.SFBrain && SFBrain.buildOfflineCardWhyQ) ? SFBrain.buildOfflineCardWhyQ(nc) : '';
@@ -771,6 +1079,9 @@ window.SFNoteEngine = (() => {
     observeUserCard,
     observeReviewOutcome,
     rateGeneratedCard,
+    accumulateCardFeedback,
+    checkPendingCardDeductions,
+    localDeductionOk,
     parsePropositions,
     generateFromText,
     generatePair,
