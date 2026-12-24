@@ -307,6 +307,7 @@ function renderStudy(v){
   }else{
     stageHtml=`
       ${isLeech?`<div class="sq-tile" style="max-width:760px;width:100%;margin:0 auto 12px"><div class="pillbar"><span><b>Tricky card (${curCard.lapses||0} lapses)</b></span><button class="b sm" style="margin:0" data-a="leechreset" data-id="${curCard.id}">${esc(tr('resetLeech'))}</button></div></div>`:''}
+      ${!cardShown?`<div class="rv-conf-wrap"><div class="rv-conf-lbl">${esc(tr('confMeter'))}</div><div class="rv-conf">${[['low','low'],['med','med'],['high','high']].map(([k,lbl])=>`<button class="b sm conf-btn${curConf==k?' sel':''}" data-a="conf" data-v="${k}">${esc(tr(lbl))}</button>`).join('')}</div></div>`:''}
       <div class="rv-card sf-card-ink-surface ${al}${animCls}">
         ${isIo?`<canvas class="io-canvas io-review" data-io-card="${esc(curCard.id)}" data-io-shown="${cardShown?1:0}"></canvas>`:`<div class="rv-q">${typeof renderClozeHTML==='function'?renderClozeHTML(curCard.front,cardShown):esc(curCard.front)}</div>`}
         ${!cardShown&&!isIo?`<textarea id="ans" class="rv-ans" placeholder="Type answer">${esc(cardAns)}</textarea>`:''}
@@ -320,7 +321,10 @@ function renderStudy(v){
       </div>
       <div class="rv-opts">
         <button class="b sm" data-a="gr">Check Answer</button>
+        <button class="b sm" data-a="ex">Explain</button>
+        <button class="b sm" data-a="mn">Mnemonic</button>
         ${window.SFInk?`<button class="b sm rv-ink-toggle" data-ink-act="tog">✎ ${(curCard.important||curCard.genAngle)?'Add by hand':(window.SFInk.isOpen()?'Ink tools':'Write with stylus')}</button>${SFInk.toolbarHTML(curCard,1,{card:true,hand:!!(curCard.important||curCard.genAngle)})}`:''}
+        <button class="b sm" data-a="cardimp" data-id="${esc(curCard.id)}">${curCard.important?'☆ Unmark important':'★ Mark important'}</button>
       </div>
       ${cardFb&&!cardCheckOpen?`<div class="sq-tile rv-fb sf-pre">${esc(cardFb)}</div>`:''}`;
   }
