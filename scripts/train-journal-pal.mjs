@@ -659,10 +659,46 @@ export function evaluateJournalPal(bundle, ranker) {
   return { passed: rows.every(row => row.ok), samples: rows };
 }
 
+function expandFeedbackDeductions(rows) {
+  const extra = [];
+  const known = Array.isArray(rows) ? rows : [];
+  const keyOf = reply => String(reply || '').toLowerCase().replace(/[^a-zà-ÿ?]+/g, ' ').trim();
+  known.forEach(row => {
+    if (!row || !row.reply) return;
+    known.forEach(other => {
+      if (!other || other === row || !other.reply || other.deduced) return;
+      if (keyOf(other.reply) !== keyOf(row.reply) && !( /sounds like|still open|I am here/i.test(row.reply) && /sounds like|still open|I am here/i.test(other.reply))) return;
+      extra.push({ reply: other.reply, good: !!row.good, deduced: true, rule: 'if-equal-then-equal' });
+    });
+    if (row.better && row.worse) extra.push({ reply: row.worse, good: false, deduced: true, rule: 'if-better-then-worse' });
+  });
+  return extra;
+}
+
+function applyFeedbackToRanker(ranker, rows) {
+  (rows || []).forEach(row => {
+    if (!row || row.good == null) return;
+    if (row.good) {
+      ranker.feeling += 0.03;
+      ranker.reflect += 0.02;
+    } else {
+      ranker.advice -= 0.03;
+      ranker.interrogate -= 0.02;
+    }
+  });
+}
+
 export async function trainJournalPal(opts = {}) {
   const pretrainPath = pretrainFile();
   const prev = JSON.parse(fs.readFileSync(pretrainPath, 'utf8'));
   const ranker = cloneRanker(prev.ranker);
+  const feedbackPath = process.env.SF_JOURNAL_FEEDBACK_PATH;
+  if (feedbackPath && fs.existsSync(feedbackPath)) {
+    const raw = JSON.parse(fs.readFileSync(feedbackPath, 'utf8'));
+    const rows = Array.isArray(raw) ? raw : (raw.journalFeedback || []);
+    const deduced = expandFeedbackDeductions(rows).filter(d => d.good ? /sounds like|here with|still open|\?/i.test(d.reply) : true);
+    applyFeedbackToRanker(ranker, rows.concat(deduced));
+  }
   let rounds = 0;
   let evalResult = evaluateJournalPal(prev, ranker);
   while (rounds < 8 && !evalResult.passed) {

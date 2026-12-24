@@ -700,6 +700,19 @@ window.SFJournalChat = (() => {
     if (/waiting on a result/i.test(said) && /left it for later|subject line|did not send the email/i.test(user) && !/result|grade|scholarship/i.test(user)) return true;
     return false;
   }
+  function liveMatrix() {
+    if (typeof S !== 'undefined' && S && S.brain) {
+      if (S.brain.journalCompanion && S.brain.journalCompanion.ranker) {
+        model.ranker = Object.assign({}, DEFAULT.ranker, model.ranker || {}, S.brain.journalCompanion.ranker);
+      }
+      if (S.brain.journalMatrix && typeof S.brain.journalMatrix === 'object') {
+        model.journalMatrix = Object.assign({}, DEFAULT.journalMatrix, model.journalMatrix || {}, S.brain.journalMatrix, {
+          styles: Object.assign({}, DEFAULT.journalMatrix.styles, (model.journalMatrix && model.journalMatrix.styles) || {}, S.brain.journalMatrix.styles || {})
+        });
+      }
+    }
+    return model.journalMatrix && model.journalMatrix.styles ? model.journalMatrix.styles : DEFAULT.journalMatrix.styles;
+  }
   function choose(text, deeper, hist) {
     if (intentOf(text) === 'crisis') {
       const only = candidates(text, deeper, hist)[0];
@@ -709,9 +722,9 @@ window.SFJournalChat = (() => {
     const trainedHit = findTrainedReply(text);
     const pool = candidates(text, deeper, hist);
     if (trainedHit && !pool.includes(trainedHit)) pool.unshift(trainedHit);
+    const matrix = liveMatrix();
     const list = pool.map(reply => {
       const g = grade(text, reply);
-      const matrix = model.journalMatrix && model.journalMatrix.styles ? model.journalMatrix.styles : DEFAULT.journalMatrix.styles;
       const style = /trusted person|crisis line|personne de confiance|ligne de crise/i.test(reply) ? matrix.crisisHold : (/feel|sounds like|On dirait|still open|still on your mind|stay with/i.test(reply) ? matrix.reflectAsk : matrix.generic);
       const trained = trainingBoost(text, reply);
       const echo = echoOverlap(text, reply);
@@ -806,9 +819,173 @@ window.SFJournalChat = (() => {
     if (typeof hasAI === 'function' && hasAI()) Promise.resolve(checkPendingJournalDeductions()).catch(() => {});
     else promoteLocalJournalDeductions();
   }
+  function featureKey(reply) {
+    const f = features(reply);
+    return [f.reflect, f.question, f.feeling, f.advice, f.interrogate, f.crisisSafe, f.diagnose, f.pivot].join('');
+  }
+  function bumpRanker(reply, good) {
+    model.ranker = Object.assign({}, DEFAULT.ranker, model.ranker || {});
+    const f = features(reply);
+    const dir = good ? 1 : -1;
+    Object.keys(f).forEach(k => {
+      if (!f[k]) return;
+      model.ranker[k] = Math.max(-3, Math.min(3, (+model.ranker[k] || 0) + dir * 0.04));
+    });
+    if (typeof S !== 'undefined' && S) {
+      S.brain = S.brain || {};
+      S.brain.journalCompanion = S.brain.journalCompanion || {};
+      S.brain.journalCompanion.ranker = model.ranker;
+      S.brain.journalMatrix = S.brain.journalMatrix || { styles: Object.assign({}, DEFAULT.journalMatrix.styles), samples: 0 };
+      const jm = S.brain.journalMatrix;
+      jm.samples = (+jm.samples || 0) + 1;
+      jm.pairWins = jm.pairWins && typeof jm.pairWins === 'object' ? jm.pairWins : { good: 0, bad: 0 };
+      jm.separate = jm.separate && typeof jm.separate === 'object' ? jm.separate : { good: { n: 0, sum: 0 }, bad: { n: 0, sum: 0 } };
+      jm.conjunction = jm.conjunction && typeof jm.conjunction === 'object' ? jm.conjunction : { betterAndGood: 0, betterAndBad: 0 };
+      jm.styles = Object.assign({}, DEFAULT.journalMatrix.styles, jm.styles || {});
+      const bucket = good ? 'good' : 'bad';
+      jm.pairWins[bucket] = (+jm.pairWins[bucket] || 0) + 1;
+      jm.separate[bucket] = jm.separate[bucket] || { n: 0, sum: 0 };
+      jm.separate[bucket].n = (+jm.separate[bucket].n || 0) + 1;
+      jm.separate[bucket].sum = (+jm.separate[bucket].sum || 0) + (good ? 1 : 0.2);
+      const styleKey = /trusted person|crisis line/i.test(reply) ? 'crisisHold' : (/feel|sounds like|still open|still on your mind/i.test(reply) ? 'reflectAsk' : 'generic');
+      jm.styles[styleKey] = Math.max(0.15, Math.min(2.2, (+jm.styles[styleKey] || 1) + (good ? 0.04 : -0.05)));
+      model.journalMatrix = jm;
+    }
+  }
+  function explicitReplyRating(rows, reply) {
+    let rating = null;
+    (Array.isArray(rows) ? rows : []).forEach(row => {
+      if (!row || row.deduced || !reply) return;
+      if (row.reply === reply && (row.good === true || row.good === false)) rating = !!row.good;
+      else if (rating == null && row.better === reply) rating = true;
+      else if (rating == null && row.worse === reply) rating = false;
+    });
+    return rating;
+  }
+  function deductionBase(rows, deduced, fallback) {
+    const from = deduced && deduced.from;
+    if (deduced && (deduced.fromGood === true || deduced.fromGood === false)) {
+      return { reply: from || '', good: !!deduced.fromGood, user: deduced.fromUser || '' };
+    }
+    const matches = (Array.isArray(rows) ? rows : []).filter(r => r && !r.deduced && from && (r.reply === from || r.better === from));
+    for (let i = matches.length - 1; i >= 0; i--) {
+      const source = matches[i];
+      const rated = source.reply === from && (source.good === true || source.good === false)
+        ? !!source.good
+        : (source.better === from ? true : null);
+      if (rated != null) return { reply: from, good: rated, user: source.user || '' };
+    }
+    return fallback || { reply: '', good: false, user: '' };
+  }
+  function expandDeductions(rows) {
+    const extra = [];
+    const known = Array.isArray(rows) ? rows : [];
+    known.forEach(row => {
+      if (!row || row.deduced) return;
+      if (row.reply && (row.good === true || row.good === false)) {
+        const key = featureKey(row.reply);
+        const sourceGood = !!row.good;
+        known.forEach(other => {
+          if (!other || other === row || !other.reply || other.deduced) return;
+          if (other.reply === row.reply || featureKey(other.reply) !== key) return;
+          if (explicitReplyRating(known, other.reply) != null) return;
+          extra.push({
+            user: other.user || row.user || '',
+            reply: other.reply,
+            good: sourceGood,
+            deduced: true,
+            rule: 'if-features-equal-then-same-rating',
+            from: row.reply,
+            fromGood: sourceGood,
+            fromUser: row.user || ''
+          });
+        });
+      }
+      if (row.better && row.worse) {
+        extra.push({
+          user: row.user || '',
+          reply: row.worse,
+          good: false,
+          deduced: true,
+          rule: 'if-better-then-other-worse',
+          from: row.better,
+          fromGood: true,
+          fromUser: row.user || ''
+        });
+      }
+    });
+    const seen = new Set(known.map(x => `${x.reply}|${x.good}`));
+    return extra.filter(x => {
+      const k = `${x.reply}|${x.good}`;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+  }
+  async function validateDeduction(base, deduced) {
+    const local = grade(deduced.user || base.user || '', deduced.reply);
+    const localOk = deduced.good ? local.pct >= 60 : local.pct < 72;
+    if (typeof hasAI !== 'function' || !hasAI() || typeof askGemini !== 'function') return localOk;
+    try {
+      const premise = base && (base.good === true || base.good === false) ? base : { reply: base && base.reply, good: false, user: base && base.user };
+      const r = await askGemini(`Check this training deduction. A user marked this journal companion reply as ${premise.good ? 'good' : 'not good'}:\n"${String(premise.reply || '').slice(0, 400)}"\nThe app deduced that this other reply should also be ${deduced.good ? 'good' : 'not good'}:\n"${String(deduced.reply || '').slice(0, 400)}"\nIs the deduction logically sound? Reply yes or no only.`, { maxOut: 8, bg: true });
+      return /^y/i.test(String(r && r.text || '').trim());
+    } catch (_) {
+      return localOk;
+    }
+  }
+  async function applyUserFeedback(entry) {
+    if (!entry || typeof S === 'undefined') return null;
+    S.brain = S.brain || {};
+    S.brain.journalFeedback = Array.isArray(S.brain.journalFeedback) ? S.brain.journalFeedback : [];
+    const row = {
+      at: Date.now(),
+      user: String(entry.user || ''),
+      reply: String(entry.reply || ''),
+      good: entry.good == null ? null : !!entry.good,
+      better: entry.better || '',
+      worse: entry.worse || '',
+      kind: entry.kind || 'good'
+    };
+    S.brain.journalFeedback.push(row);
+    if (S.brain.journalFeedback.length > 80) S.brain.journalFeedback = S.brain.journalFeedback.slice(-80);
+    const trained = new Set();
+    if (row.reply && row.good != null && row.reply !== row.better) {
+      bumpRanker(row.reply, row.good);
+      trained.add(row.reply);
+    }
+    if (row.better) {
+      bumpRanker(row.better, true);
+      trained.add(row.better);
+    }
+    if (row.worse) {
+      bumpRanker(row.worse, false);
+      trained.add(row.worse);
+    }
+    if (row.better && row.worse && S.brain.journalMatrix) {
+      S.brain.journalMatrix.conjunction = S.brain.journalMatrix.conjunction || { betterAndGood: 0, betterAndBad: 0 };
+      S.brain.journalMatrix.conjunction.betterAndGood = (+S.brain.journalMatrix.conjunction.betterAndGood || 0) + 1;
+    }
+    const deduced = expandDeductions(S.brain.journalFeedback);
+    for (const d of deduced) {
+      const fallback = row.better ? { reply: row.better, good: true, user: row.user } : row;
+      const ok = await validateDeduction(deductionBase(S.brain.journalFeedback, d, fallback), d);
+      if (!ok) continue;
+      d.validated = true;
+      S.brain.journalFeedback.push(d);
+      if (!trained.has(d.reply) && explicitReplyRating(S.brain.journalFeedback, d.reply) == null) bumpRanker(d.reply, d.good);
+      trained.add(d.reply);
+    }
+    if (S.brain.journalFeedback.length > 120) S.brain.journalFeedback = S.brain.journalFeedback.slice(-120);
+    if (window.SFNeuralNet && SFNeuralNet.trainStep) {
+      SFNeuralNet.trainStep('journal', row.good === false ? 0.28 : 0.86, undefined, { source: 'journal-feedback', kind: row.kind });
+    }
+    if (typeof save === 'function') save();
+    return { row, deduced: deduced.length };
+  }
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { loadPretrain(); });
     else loadPretrain();
   }
-  return { reply, grade, choose, applyPretrain, loadPretrain, maybeConsolidate, crisis, intentOf, mode, rateReply, ratePair, checkPendingJournalDeductions, model: () => model };
+  return { reply, grade, choose, applyPretrain, loadPretrain, maybeConsolidate, applyUserFeedback, expandDeductions, crisis, intentOf, mode, rateReply, ratePair, checkPendingJournalDeductions, model: () => model };
 })();
