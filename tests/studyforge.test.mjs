@@ -1530,7 +1530,14 @@ test('card generation stays grounded across a large physiology sample', () => {
     'The cerebellum coordinates movement but does not initiate it.',
     'The juxtaglomerular apparatus releases renin when renal perfusion falls.',
     'Type 1 diabetes is caused by autoimmune destruction of beta cells.',
-    'The blood-brain barrier limits which substances enter brain tissue.'
+    'The blood-brain barrier limits which substances enter brain tissue.',
+    'The medulla oblongata controls breathing rate.',
+    'The small intestine absorbs amino acids.',
+    'Secretin is released when acid enters the duodenum.',
+    'When plasma volume expands, atrial stretch increases.',
+    'The cerebellum receives input from the vestibular system.',
+    'The diaphragm relaxes and thoracic volume decreases.',
+    'The SA node fires when its pacemaker potential reaches threshold.'
   ];
   let cards = 0;
   notes.forEach(note => {
@@ -1539,17 +1546,18 @@ test('card generation stays grounded across a large physiology sample', () => {
     made.cards.forEach(card => {
       cards += 1;
       const blob = `${card.front} ${card.back}`;
+      const plainFront = String(card.front || '').replace(/\{\{c\d+::([^:}]+)(?:::[^}]+)?\}\}/gi, '$1');
       assert.doesNotMatch(blob, /absent or impaired|failure to trigger|loss of inhibition|unopposed/i);
       assert.doesNotMatch(card.front, /role or mechanism of node/i);
-      if (/^(?:the )?(?:sa|av|sinoatrial) node\b/i.test(note)) assert.match(card.front, /SA node|AV node|sinoatrial/i);
+      if (/^(?:the )?(?:sa|av|sinoatrial) node\b/i.test(note)) assert.match(plainFront, /SA node|AV node|sinoatrial/i);
       if (/\b(?:sa|av) node\b/i.test(note)) assert.ok(made.cards.some(item => /SA node|AV node|sinoatrial/i.test(item.front)), note);
-      if (/\bheart failure\b/i.test(note)) assert.match(card.front, /heart failure/i);
-      if (/\bace inhibitors\b/i.test(note)) assert.match(card.front, /ACE inhibitors/i);
-      if (/\bbile salts\b/i.test(note)) assert.match(card.front, /bile salts/i);
-      if (/\bvitamin k\b/i.test(note)) assert.match(card.front, /vitamin k/i);
-      if (/\bcerebellum\b/i.test(note)) assert.match(card.front, /the cerebellum|cerebellum coordinates/i);
-      if (/\bmacula densa\b/i.test(note)) assert.match(card.front, /macula densa/i);
-      if (/\bcarbonic anhydrase\b/i.test(note)) assert.match(card.front, /carbonic anhydrase/i);
+      if (/\bheart failure\b/i.test(note)) assert.match(plainFront, /heart failure/i);
+      if (/\bace inhibitors\b/i.test(note)) assert.match(plainFront, /ACE inhibitors/i);
+      if (/\bbile salts\b/i.test(note)) assert.match(plainFront, /bile salts/i);
+      if (/\bvitamin k\b/i.test(note)) assert.match(plainFront, /vitamin k/i);
+      if (/\bcerebellum\b/i.test(note)) assert.match(plainFront, /the cerebellum|cerebellum coordinates/i);
+      if (/\bmacula densa\b/i.test(note)) assert.match(plainFront, /macula densa/i);
+      if (/\bcarbonic anhydrase\b/i.test(note)) assert.match(plainFront, /carbonic anhydrase/i);
       if (/\bjuxtaglomerular apparatus\b/i.test(note) && /\bwhen\b/i.test(note)) assert.ok(made.cards.some(item => /renal perfusion falls/i.test(item.front)), note);
       if (/\btype 1 diabetes\b/i.test(note)) assert.match(card.front, /What is Type 1 diabetes|diabetes is caused|Type 1/i);
       if (/\bblood-brain barrier\b/i.test(note)) assert.doesNotMatch(card.front, /blood-\{\{c\d+::brain\}\}/i);
@@ -1558,6 +1566,11 @@ test('card generation stays grounded across a large physiology sample', () => {
         assert.ok(made.cards.some(item => /^What happens when /i.test(item.front)), note);
       }
       if (/\bunless\b/i.test(note)) assert.ok(made.cards.every(item => !/\bis absent\?/i.test(item.front)), note);
+      if (/\bmedulla oblongata\b/i.test(note)) assert.ok(made.cards.some(item => /medulla oblongata/i.test(item.front)), note);
+      if (/\bsmall intestine\b/i.test(note) && /^The small intestine\b/i.test(note)) assert.ok(made.cards.some(item => /small intestine/i.test(item.front)), note);
+      if (/\breceives input\b/i.test(note)) assert.ok(made.cards.every(item => !/receives input from the vestibular\?/i.test(item.front)), note);
+      if (/\brelaxes and thoracic\b/i.test(note)) assert.ok(made.cards.some(item => /What does the diaphragm do\?/i.test(item.front)), note);
+      if (/\bpacemaker potential reaches threshold\b/i.test(note)) assert.ok(made.cards.some(item => /SA node pacemaker potential reaches threshold/i.test(item.front)), note);
       assert.doesNotMatch(card.front, /\bif\s+if\b|\bdoes\b.+\b(?:and|causes)\b.+\bdo\?/i);
       assert.doesNotMatch(card.front, /\{\{c\d+::[^}]+\}\}[A-Za-z]/);
       const sourceWords = new Set(note.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean));
@@ -1662,6 +1675,13 @@ test('unseen journal lines get a specific reflection and stay local', () => {
   assert.doesNotMatch(exampleReply, /the exam is still/i);
   const moodReply = ctx.SFJournalChat.reply('A mood shift hit before dinner.', false);
   assert.doesNotMatch(moodReply, /clinical left|from that shift/i);
+  const speech = ctx.SFJournalChat.reply('I practiced the speech in the shower and lost it in the hallway.', false);
+  assert.doesNotMatch(speech, /clinical moment|left the floor|from that shift/i);
+  assert.match(speech, /practice|words|hall/i);
+  const watched = ctx.SFJournalChat.reply('The group chat kept going and I watched without typing.', false);
+  assert.doesNotMatch(watched, /reaching out and getting no return/i);
+  assert.match(watched, /chat|typing|outside/i);
+  assert.doesNotMatch(ctx.SFJournalChat.reply('J’ai dit que je comprenais et je n’ai rien compris.', false), /ce que tu viens d’écrire est encore là/i);
   const rated = Array.from({ length: 80 }, (_, i) => ({ user: `user rated line ${i}`, reply: `It sounds like rated row ${i} stayed specific. Do you want to say a little more?`, rating: 'good', checked: true, checkSource: 'user' }));
   state.brain.journalMatrix.trainingSet = rated.slice();
   ctx.SFJournalChat.applyPretrain(pre);

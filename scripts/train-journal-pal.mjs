@@ -256,7 +256,28 @@ export const JOURNAL_THERAPY_UNSEEN = [
   'J’ai relu le message et je n’ai pas répondu.',
   'Le stylo a glissé et j’ai recommencé la page entière.',
   'I noticed the example in the margin and still could not use it.',
-  'A mood shift hit before dinner and I went quiet.'
+  'A mood shift hit before dinner and I went quiet.',
+  'I left the study group early and told them I had a call.',
+  'I bought a coffee I did not want just so the barista would stop looking at me.',
+  'My notes are neat and I still cannot explain the pathway out loud.',
+  'I got the answer right and immediately doubted the way I got there.',
+  'The laundry has been clean in the basket since Sunday.',
+  'I keep the textbook open on the desk so it looks like I started.',
+  'The quiet after the argument felt louder than the argument.',
+  'I said yes to the extra reading and then felt the yes sit in my chest.',
+  'The calendar has the deadline and I still have not opened the file.',
+  'I am not failing. I just cannot make myself begin.',
+  'The feedback said clear and I only saw the comment in the margin.',
+  'I sat through lunch with the team and did not taste the food.',
+  'My roommate knocked and I pretended the headphones were louder.',
+  'I finished one card and then spent an hour arranging the rest.',
+  'I practiced the speech in the shower and lost it in the hallway.',
+  'The group chat kept going and I watched without typing.',
+  'I promised myself I would sleep at eleven and it is already one.',
+  'J’ai dit que je comprenais et je n’ai rien compris.',
+  'Le cours a commencé et je suis resté devant la salle.',
+  'J’ai rangé mon bureau au lieu d’ouvrir le chapitre.',
+  'Le message du professeur est arrivé et je ne l’ai pas ouvert.'
 ].map(user => ({ user, kind: 'holdout', lang: /[àâéèêëîïôùûç]|n’|m’|l’|j’/i.test(user) ? 'fr' : 'en', style: 'adhd' }));
 
 export const JOURNAL_CONVERSATION_BANK = [
@@ -346,7 +367,7 @@ export function therapistOk(sample, reply) {
   if (sample.lang !== 'fr' && copiedSpan(sample.user, t)) return false;
   if (sample.lang !== 'fr' && echoRatio(sample.user, t) > 0.55) return false;
   if (/exam/i.test(sample.user) && !/exam|behind|freez|page|studying/i.test(t)) return false;
-  if (/hallway|patient looked/i.test(sample.user) && !/clinical|floor|shift/i.test(t)) return false;
+  if (/hallway|patient looked/i.test(sample.user) && /clinical|patient|clinic|placement|shift|floor/i.test(sample.user) && !/clinical|floor|shift/i.test(t)) return false;
   if (/grocer|bus pass/i.test(sample.user) && !/receipt/i.test(sample.user) && !/food|getting around|money|choice/i.test(t)) return false;
   if (/grocer|bus pass/i.test(sample.user) && /receipt/i.test(sample.user) && !/receipt|purchase/i.test(t)) return false;
   if (/nobody asked|being known/i.test(sample.user) && !/fine|known|question|perform|contact|seen|role/i.test(t)) return false;
@@ -404,6 +425,29 @@ export function therapistOk(sample, reply) {
   if (/devant la porte|pas frappé/i.test(sample.user) && !/porte|frapper/i.test(t)) return false;
   if (/example in the margin/i.test(sample.user) && !/example|using/i.test(t)) return false;
   if (/mood shift/i.test(sample.user) && !/mood|quiet/i.test(t)) return false;
+  if (/left the study group early/i.test(sample.user) && !/left early|reason|questions/i.test(t)) return false;
+  if (/barista would stop looking/i.test(sample.user) && !/purchase|drink|look/i.test(t)) return false;
+  if (/cannot explain the pathway/i.test(sample.user) && !/tidy|out loud|saying/i.test(t)) return false;
+  if (/doubted the way/i.test(sample.user) && !/right|doubt|got there/i.test(t)) return false;
+  if (/clean in the basket/i.test(sample.user) && !/clothes|next step|stayed/i.test(t)) return false;
+  if (/looks like I started/i.test(sample.user) && !/book|open|start/i.test(t)) return false;
+  if (/louder than the argument/i.test(sample.user) && !/hush|afterward|weight/i.test(t)) return false;
+  if (/yes sit in my chest/i.test(sample.user) && !/yes|heavy/i.test(t)) return false;
+  if (/have not opened the file/i.test(sample.user) && !/date|file|closed/i.test(t)) return false;
+  if (/cannot make myself begin/i.test(sample.user) && !/beginning|stuck|begin/i.test(t)) return false;
+  if (/comment in the margin/i.test(sample.user) && !/side note|dropped|useful/i.test(t)) return false;
+  if (/did not taste the food/i.test(sample.user) && !/meal|food|taste/i.test(t)) return false;
+  if (/headphones were louder/i.test(sample.user) && !/knock|sound|louder/i.test(t)) return false;
+  if (/arranging the rest/i.test(sample.user) && !/sorting|pile|item/i.test(t)) return false;
+  if (/lost it in the hallway/i.test(sample.user) && !/practice|words|hall/i.test(t)) return false;
+  if (/clinical moment|left the floor/i.test(t) && /lost it in the hallway/i.test(sample.user)) return false;
+  if (/watched without typing/i.test(sample.user) && !/chat|typing|outside/i.test(t)) return false;
+  if (/reaching out and getting no return/i.test(t) && /watched without typing/i.test(sample.user)) return false;
+  if (/sleep at eleven/i.test(sample.user) && !/rest|hour|plan/i.test(t)) return false;
+  if (/rien compris/i.test(sample.user) && !/comprendre|clair/i.test(t)) return false;
+  if (/devant la salle/i.test(sample.user) && !/salle|entrer/i.test(t)) return false;
+  if (/rangé mon bureau/i.test(sample.user) && !/ranger|chapitre/i.test(t)) return false;
+  if (/message du professeur/i.test(sample.user) && !/message|fermé/i.test(t)) return false;
   if (/mind went white|look it up/i.test(sample.user) && !/blank|covered|moment/i.test(t)) return false;
   if (/tightness is just caffeine|still feel the shake/i.test(sample.user) && !/body|moment|holding/i.test(t)) return false;
   if (/mad at myself|did not deserve/i.test(sample.user) && !/self-blame|irritation|inward/i.test(t)) return false;

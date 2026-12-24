@@ -99,7 +99,8 @@ window.SFNoteEngine = (() => {
     return (String(text || '').toLowerCase().match(/[a-zà-ÿ0-9]{3,}/g) || []).filter(w => !STOP.has(w));
   }
 
-  const SUBJECT_VERB = /^(?:is|are|was|were|increases?|decreases?|reduces?|lowers?|raises?|falls?|blocks?|inhibits?|prevents?|stimulates?|allows?|causes?|caused|stabilizes?|moves?|initiates?|delays?|sets?|creates?|produces?|begins?|releases?|binds?|limits?|forms?|buffers?|reabsorbs?|contracts?|depends?|emulsif(?:y|ies)|coordinates?|slows?|depolarizes?|requires?|stays?|occurs?|converts?|constricts?|opens?|catalyz(?:e|es)|senses?|keeps?)$/i;
+  const SUBJECT_VERB = /^(?:is|are|was|were|increases?|decreases?|reduces?|lowers?|raises?|falls?|blocks?|inhibits?|prevents?|stimulates?|allows?|causes?|caused|stabilizes?|moves?|initiates?|delays?|sets?|creates?|produces?|begins?|releases?|binds?|limits?|forms?|buffers?|reabsorbs?|contracts?|depends?|emulsif(?:y|ies)|coordinates?|slows?|depolarizes?|requires?|stays?|occurs?|converts?|constricts?|opens?|catalyz(?:e|es)|senses?|keeps?|controls?|secretes?|receives?|ejects?|conducts?|stores?|filters?|breaks?|absorbs?|maintains?|refracts?|acts?|returns?|relax(?:es)?|fires?|enters?|reaches?|expands?)$/i;
+  const ACTION_VERB = /\b(?:increases?|decreases?|reduces?|lowers?|raises?|blocks?|inhibits?|stimulates?|allows?|causes?|slows?|emulsif(?:y|ies)|coordinates?|releases?|initiates?|converts?|constricts?|opens?|catalyz(?:e|es)|senses?|delays?|reabsorbs?|begins?|buffers?|produces?|limits?|keeps?|creates?|forms?|depends?|binds?|contracts?|controls?|secretes?|receives?|ejects?|conducts?|stores?|filters?|breaks?|absorbs?|maintains?|refracts?|acts?|returns?|relax(?:es)?|fires?)\b/i;
 
   function subjectOf(sentence) {
     const raw = String(sentence || '').replace(/[.]+$/, '').trim();
@@ -110,7 +111,7 @@ window.SFNoteEngine = (() => {
     if (colonHead) return colonHead;
     const words = stripped.split(/\s+/).filter(Boolean);
     let cut = 0;
-    while (cut < words.length && cut < 6 && !SUBJECT_VERB.test(words[cut].replace(/[^A-Za-zÀ-ÿ0-9-]/g, ''))) cut += 1;
+    while (cut < words.length && cut < 8 && !SUBJECT_VERB.test(words[cut].replace(/[^A-Za-zÀ-ÿ0-9-]/g, ''))) cut += 1;
     if (cut > 0 && cut < words.length) {
       const subject = words.slice(0, cut).join(' ').replace(/[,:;]+$/, '');
       if (/^(?:sa|av|sinoatrial|atrioventricular)$/i.test(subject) && /\bnode\b/i.test(raw)) return `${subject} node`;
@@ -167,17 +168,18 @@ window.SFNoteEngine = (() => {
       || /\bdoes\b.+\b(?:and|causes|constricts|converts)\b.+\bdo\?/i.test(f)
       || /\bto do\?/i.test(f)
       || /\bwhat are type 1 diabetes\b/i.test(f)
+      || /^(?:what is|what are)\b.+\b(?:receives?|ejects?|conducts?|controls?|secretes?|stores?|filters?|breaks?|absorbs?|maintains?|refracts?|acts?|returns?|relax(?:es|ed)?|fires?|increases?|decreases?|raises?|lowers?|contracts?)\b/i.test(f)
       || whenClauseLacksVerb(f);
   }
 
   function whenClauseLacksVerb(front) {
     const clause = String(front || '').match(/\bwhen\s+(.+)\?/i);
     if (!clause) return false;
-    return !/\b(?:is|are|was|were|falls?|rises?|increases?|decreases?|releases?|released|opens?|opened|closes?|closed|narrows?|widens?|contracts?|relaxes?|depolarizes?|drops?|dropped|fails?|failed|begins?|stops?|occurs?|occurred|changes?|changed|absent|impaired|stretch(?:es|ed)?|binds?|bound|exceeds?|exceeded|becomes?|became|stays?|stayed|sets?|moves?|moved|lowers?|raises?|blocks?|slows?|limits?|converts?|requires?|required)\b/i.test(clause[1]);
+    return !/\b(?:is|are|was|were|falls?|rises?|increases?|decreases?|releases?|released|opens?|opened|closes?|closed|narrows?|widens?|contracts?|relaxes?|depolarizes?|drops?|dropped|fails?|failed|begins?|stops?|occurs?|occurred|changes?|changed|absent|impaired|stretch(?:es|ed)?|binds?|bound|exceeds?|exceeded|becomes?|became|stays?|stayed|sets?|moves?|moved|lowers?|raises?|blocks?|slows?|limits?|converts?|requires?|required|enters?|entered|reaches?|reached|expands?|expanded|constricts?|constricted|fires?|fired|conducts?|conducted|controls?|controlled|secretes?|secreted|stores?|stored|absorbs?|absorbed|receives?|received|maintains?|maintained|filters?|filtered|breaks?|acts?|acted|returns?|returned|ejects?|ejected|refracts?|refracted)\b/i.test(clause[1]);
   }
 
   function weakAnchorFront(front, source) {
-    const f = String(front || '');
+    const f = String(front || '').replace(/\{\{c\d+::([^:}]+)(?:::[^}]+)?\}\}/gi, '$1');
     const src = String(source || '');
     if (/\b(?:sa|av) node\b/i.test(src) && /\b(?:sa|av|node)\b/i.test(f) && !/\b(?:sa|av) node\b/i.test(f)) return true;
     if (/\bsinoatrial node\b/i.test(src) && /\bsinoatrial\b/i.test(f) && !/\bsinoatrial node\b/i.test(f)) return true;
@@ -189,6 +191,11 @@ window.SFNoteEngine = (() => {
     if (/\bcerebellum\b/i.test(src) && /\bcerebellum\b/i.test(f) && !/\bthe cerebellum\b/i.test(f) && !/\bcerebellum coordinates\b/i.test(f)) return true;
     if (/\bmacula densa\b/i.test(src) && /\bmacula\b/i.test(f) && !/\bmacula densa\b/i.test(f)) return true;
     if (/\bcarbonic anhydrase\b/i.test(src) && /\bcarbonic\b/i.test(f) && !/\bcarbonic anhydrase\b/i.test(f)) return true;
+    if (/\bmedulla oblongata\b/i.test(src) && /\bmedulla\b/i.test(f) && !/\bmedulla oblongata\b/i.test(f)) return true;
+    if (/\bthyroid gland\b/i.test(src) && /\bthyroid\b/i.test(f) && !/\bthyroid gland\b/i.test(f)) return true;
+    if (/\bsmall intestine\b/i.test(src) && /\bsmall\b/i.test(f) && !/\bsmall intestine\b/i.test(f)) return true;
+    if (/\bleft ventricle\b/i.test(src) && /\bventricle\b/i.test(f) && !/\bleft ventricle\b/i.test(f)) return true;
+    if (/\bbundle of His\b/i.test(src) && /\bbundle\b/i.test(f) && !/\bbundle of His\b/i.test(f)) return true;
     return false;
   }
 
@@ -883,8 +890,9 @@ window.SFNoteEngine = (() => {
     });
 
     props.forEach((p, idx) => {
-      const label = p.condClause || p.anchor;
       const subject = p.subject || p.anchor;
+      let label = p.condClause || p.anchor;
+      if (/^its\b/i.test(label) && subject) label = label.replace(/^its\b/i, /^(?:the)\s+/i.test(p.raw) ? `the ${subject}` : subject);
       const isColonDef = /^[^:]{2,60}:\s+.+/.test(p.raw);
       const hasExplicitIf = /\b(?:if|whenever|assuming|suppose|given that)\b/i.test(p.raw) || /\bwhen\b/i.test(p.raw);
       const plural = pluralSubject(subject);
@@ -895,14 +903,14 @@ window.SFNoteEngine = (() => {
         pushCand(`${plural ? 'What are' : 'What is'} ${article}${subject}?`, p.mechanism, 'if_cond', { sourceText: p.raw });
       } else if (hasExplicitIf) {
         pushCand(`What happens when ${label}?`, p.mechanism, 'if_cond', { sourceText: p.raw });
-      } else if (subject && /\b(?:increases?|decreases?|reduces?|lowers?|raises?|blocks?|inhibits?|stimulates?|allows?|causes?|slows?|emulsif(?:y|ies)|coordinates?|releases?|initiates?|converts?|constricts?|opens?|catalyz(?:e|es)|senses?|delays?|reabsorbs?|begins?|buffers?|produces?|limits?|keeps?|creates?|forms?|depends?|binds?|contracts?)\b/i.test(p.raw)) {
+      } else if (subject && ACTION_VERB.test(p.raw)) {
         pushCand(`What ${plural ? 'do' : 'does'} ${article}${subject} do?`, p.mechanism, 'if_cond', { sourceText: p.raw });
       } else {
         pushCand(`${plural ? 'What are' : 'What is'} ${article}${subject}?`, p.mechanism, 'if_cond', { sourceText: p.raw });
       }
 
       if (effClozeRatio >= 0.2 && p.entities.length >= 2) {
-        const weakCloze = /^(heart|node|ace|does|increases|decreases|reduces|along|during|into|after|before|which|their|toward|mainly|collecting|return|volume|pressure|impulse|fastest|threshold|output)$/i;
+        const weakCloze = /^(heart|node|ace|does|increases|decreases|reduces|along|during|into|after|before|which|their|toward|mainly|collecting|return|returns|volume|pressure|impulse|fastest|threshold|output|relaxes|expands|constricts|enters|reaches|absorbs)$/i;
         const targets = [...p.entities].filter(ent => ent.length >= 5 && !weakCloze.test(ent) && !new RegExp(`${ent.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-|-${ent.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i').test(p.raw)).sort((a, b) => b.length - a.length);
         if (!targets.length && p.entities.length) targets.push(p.entities[p.entities.length - 1]);
         for (const target of targets) {

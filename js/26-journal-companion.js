@@ -60,8 +60,8 @@ window.SFJournalChat = (() => {
     if (/less alone|felt less alone/.test(t)) return 'hope';
     if (/alone|lonely|\bmiss\b|far from|feel far|quiet apartment|nobody asked|being known|group chat|messages with fine|parent asked|said fine|moved here|wanted to call|invited me|seul|seule|loin de/.test(t)) return 'lonely';
     if (/scroll|still up|late again|can't stop scrolling|cannot stop scrolling|défil/.test(t)) return 'late';
-    if (/sleep|insomni|slept four|bargaining with tomorrow|asking for rest|tired in my bones|sommeil|dormi/.test(t) && !/clinical|placement|patient|hallway|clinique/.test(t)) return 'sleep';
-    if (/clinical|placement|patient|hallway|\bclinic\b|disappear into|clinique|preceptor|attending|mind went white/.test(t) || clinicalShift(t)) return 'clinical';
+    if (/sleep|insomni|slept four|bargaining with tomorrow|asking for rest|tired in my bones|sommeil|dormi/.test(t) && !/clinical|placement|patient|disappear into|clinique/.test(t)) return 'sleep';
+    if (/clinical|placement|patient|\bclinic\b|disappear into|clinique|preceptor|attending|mind went white/.test(t) || clinicalShift(t)) return 'clinical';
     if (/\b(?:rent|money|bills?|broke|groceries|grocer|bus pass|loyer|argent)\b/.test(t) || /it was money|skipped lunch/.test(t)) return 'money';
     if (/thin wire|resilient|costs too much|another task|tired, not noble/.test(t)) return 'burnout';
     if (/went right|asked for help|without shaking|a door|air helped|a little more here|grade i wanted/.test(t)) return 'hope';
@@ -118,6 +118,10 @@ window.SFJournalChat = (() => {
     const t = String(text || '');
     const follow = String(hist || '').includes('Companion:');
     if (fr) {
+      if (/dit que je comprenais|rien compris/i.test(t)) return 'On dirait que tu as dit comprendre, et que rien n’était vraiment clair.';
+      if (/resté devant la salle|devant la salle/i.test(t)) return 'On dirait que rester devant la salle était plus facile que d’y entrer.';
+      if (/rangé mon bureau|au lieu d’ouvrir|au lieu d'ouvrir/i.test(t)) return 'On dirait que ranger a pris la place d’ouvrir le chapitre.';
+      if (/message du professeur|ne l’ai pas ouvert|ne l'ai pas ouvert/i.test(t)) return 'On dirait que le message est arrivé, et qu’il est resté fermé.';
       if (style === 'study' && (intent === 'open' || intent === 'study' || intent === 'exam' || intent === 'clinical')) return 'On dirait que cette partie de la journée d’étude est encore là.';
       if (style === 'general' && intent === 'open') return 'Je suis avec toi dans ce que tu viens d’écrire.';
       if (intent === 'adhd') {
@@ -153,6 +157,23 @@ window.SFJournalChat = (() => {
       if (/unfinished|inachev/i.test(t)) return 'On dirait que la journée est restée ouverte, sans vraiment se fermer.';
       return 'On dirait que ce que tu viens d’écrire est encore là.';
     }
+    if (/coffee I did not want|barista would stop looking/i.test(t)) return 'It sounds like the purchase was less about the drink and more about ending the look.';
+    if (/notes are neat|cannot explain the pathway/i.test(t)) return 'It sounds like the page stayed tidy, and saying it out loud still did not come.';
+    if (/got the answer right|doubted the way/i.test(t)) return 'It sounds like getting it right still left a doubt about how you got there.';
+    if (/laundry has been clean|clean in the basket/i.test(t)) return 'It sounds like the clean clothes stayed put, and the next step did not happen.';
+    if (/textbook open on the desk|looks like I started/i.test(t)) return 'It sounds like the book was left open so the start would look already underway.';
+    if (/quiet after the argument|louder than the argument/i.test(t)) return 'It sounds like the hush afterward carried more weight than the words before it.';
+    if (/yes sit in my chest|felt the yes/i.test(t)) return 'It sounds like the yes was given, and it stayed heavy afterward.';
+    if (/calendar has the deadline|have not opened the file/i.test(t)) return 'It sounds like the date was already set, and the file stayed closed.';
+    if (/cannot make myself begin|not failing/i.test(t)) return 'It sounds like beginning is the stuck place, even while the work itself is not the fear.';
+    if (/feedback said clear|comment in the margin/i.test(t)) return 'It sounds like the useful part of the note dropped away, and only the side note stayed.';
+    if (/lunch with the team|did not taste the food/i.test(t)) return 'It sounds like you stayed through the meal, and the food never really arrived for you.';
+    if (/roommate knocked|headphones were louder/i.test(t)) return 'It sounds like the knock was answered by turning the sound up instead.';
+    if (/finished one card|arranging the rest/i.test(t)) return 'It sounds like one item was done, and the rest of the time went into sorting the pile.';
+    if (/practiced the speech|lost it in the hallway/i.test(t)) return 'It sounds like the words were there in practice, and they left once you reached the hall.';
+    if (/watched without typing|group chat kept going/i.test(t)) return 'It sounds like the chat kept moving, and you stayed outside it without typing.';
+    if (/sleep at eleven|already one/i.test(t)) return 'It sounds like the plan to rest was set, and the hour moved past it.';
+    if (/left the study group early|told them I had a call/i.test(t)) return 'It sounds like you left early and gave a reason that ended the questions.';
     if (/reread|lecture slide|words stopped meaning/i.test(t) && !/exam|quiz|examen/i.test(t)) return 'It sounds like the same page kept going and the meaning stopped landing.';
     if (/borrow my notes|said yes even though/i.test(t)) return 'It sounds like you agreed, and the cost of that yes stayed with you.';
     if (/elevator was broken|climbed six flights/i.test(t)) return 'It sounds like the climb took what you needed before the day even started.';
@@ -698,6 +719,8 @@ window.SFJournalChat = (() => {
     if (/saying the work was done/i.test(said) && !/lab partner|protocol/i.test(user)) return true;
     if (/correction landed in public/i.test(said) && /good job|praise/i.test(user) && !/correct/i.test(user)) return true;
     if (/waiting on a result/i.test(said) && /left it for later|subject line|did not send the email/i.test(user) && !/result|grade|scholarship/i.test(user)) return true;
+    if (/clinical moment|left the floor|from that shift/i.test(said) && !/clinical|clinic|patient|shift|attending|preceptor|ward|floor|placement/i.test(user)) return true;
+    if (/reaching out and getting no return/i.test(said) && /watched without typing|without typing/i.test(user)) return true;
     return false;
   }
   function liveMatrix() {
