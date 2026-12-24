@@ -1304,6 +1304,13 @@ test('undated goals and journal plans land on the calendar without duplicates', 
   assert.match(brainSrc, /namedCalendarDate/);
 });
 
+test('word hunt best keeps the word count and points from the same round', () => {
+  const hunt = fs.readFileSync(path.join(root, 'js/03-wordhunt-eye-coach.js'), 'utf8');
+  assert.match(hunt, /if\(pts>\(S\.mind\.ws\|\|0\)\|\|\(pts===\(S\.mind\.ws\|\|0\)&&wh\.got\.length>\(S\.mind\.wb\|\|0\)\)\)\{S\.mind\.wb=wh\.got\.length;S\.mind\.ws=pts\}/);
+  assert.doesNotMatch(hunt, /if\(wh\.got\.length>\(S\.mind\.wb\|\|0\)\)S\.mind\.wb=wh\.got\.length/);
+  assert.match(hunt, /mask=DICT\.full\?\(wMask\(\)&DICT\.have\|\|4\):4/);
+});
+
 test('matrix and neural study-day signals follow logical day before rollover', () => {
   const state = {
     hub: { matrixGoals: [], st: {} },
