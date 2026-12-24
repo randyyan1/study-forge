@@ -2423,7 +2423,7 @@ document.addEventListener('change',async e=>{
       }
       if(!o||!Array.isArray(o.cards))throw new Error('Invalid backup structure');
       if(window.SFStorage&&SFStorage.restoreBackupObject){await SFStorage.restoreBackupObject(o)}
-      else{S=o;normState();await persistHeavyToIdb();save()}
+      else{S=o;normState();await persistHeavyToIdb(true);save()}
       render();
       if($('bkMsg'))$('bkMsg').innerHTML='<div class="notice ok">Backup restored!'+verifiedMsg+'</div>';
     }catch(x){if($('bkMsg'))$('bkMsg').innerHTML='<div class="notice err">Restore failed: '+esc((x&&x.message)||'Check password if encrypted.')+'</div>'}

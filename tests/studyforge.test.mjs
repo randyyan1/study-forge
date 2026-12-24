@@ -2323,6 +2323,26 @@ test('real study events become neural samples and predictions feed matrix and ca
   const coreHydrate = fs.readFileSync(path.join(root, 'js/01a-core-ai.js'), 'utf8');
   assert.match(coreHydrate, /tgetChecked\('__sf_heavy'\)/);
   assert.match(coreHydrate, /if\(!_idbHydrateFailed\)persistHeavyToIdb\(\)/);
+  assert.match(coreHydrate, /if\(_idbHydrateFailed&&!force\)return _persistChain/);
+  assert.match(coreHydrate, /if\(_idbHydrated&&!_idbHydrateFailed\)/);
+  const liveOpt = nn.exportHeavyState();
+  const liveAnchor = liveOpt.anchorWeights.W1[0][0];
+  const liveFisher = liveOpt.fisherDiag.W1[0][0];
+  const liveMoment = liveOpt.moments.m.W1[0][0];
+  const staleOpt = JSON.parse(JSON.stringify(liveOpt));
+  staleOpt.modelVer = Math.max(0, (nn.ensureNet().modelVer || 1) - 1);
+  staleOpt.anchorWeights.W1[0][0] = liveAnchor + 3.5;
+  staleOpt.fisherDiag.W1[0][0] = liveFisher + 2;
+  staleOpt.moments.m.W1[0][0] = liveMoment + 1.25;
+  staleOpt.replayBuffer = [Object.assign({}, queued, { id: 'saved_stale_optimizer' })];
+  staleOpt.validationSet = [];
+  staleOpt.ingestQueue = [];
+  nn.hydrateHeavyState(staleOpt);
+  const afterStale = nn.exportHeavyState();
+  assert.equal(afterStale.anchorWeights.W1[0][0], liveAnchor, 'Older saved anchors must not replace live training');
+  assert.equal(afterStale.fisherDiag.W1[0][0], liveFisher, 'Older saved fisher state must not replace live training');
+  assert.equal(afterStale.moments.m.W1[0][0], liveMoment, 'Older saved moments must not replace live training');
+  assert.ok(afterStale.replayBuffer.concat(afterStale.validationSet).some(s => s.id === 'saved_stale_optimizer'), 'Older saved samples should still merge when the live model is newer');
   const prevBeforeSim = nn.getPrevX();
   ctx._sfSimActive = true;
   nn.primePrevState(state, 14);
@@ -2376,6 +2396,100 @@ test('real study events become neural samples and predictions feed matrix and ca
   const beforeReload = reloaded.SFNeuralNet.ensureNet().realSampleCount;
   reloaded.SFNeuralNet.observe('card:reviewed', { q: 2, sec: 5, course: 'Physio', hour: 12 });
   assert.equal(reloaded.SFNeuralNet.ensureNet().realSampleCount, beforeReload + 1, 'First event after reload should count once causal context is restored');
+});
+
+test('failed IndexedDB hydrate does not let a later save overwrite durable cards', async () => {
+  const core = fs.readFileSync(path.join(root, 'js/01a-core-ai.js'), 'utf8');
+  const start = core.indexOf('let _idbConn=null;');
+  const end = core.indexOf('function prune()');
+  assert.ok(start > 0 && end > start);
+  const store = new Map([
+    ['__sf_heavy', { cardShards: 1, books: [{ id: 'durable-book' }], neuralHeavy: { modelVer: 4 } }],
+    ['__sf_cards_s0', [{ id: 'durable-card', front: 'Kept', back: 'Safe' }]]
+  ]);
+  const failKeys = new Set(['__sf_heavy']);
+  const indexedDB = {
+    open() {
+      const req = {};
+      queueMicrotask(() => {
+        const db = {
+          createObjectStore() {},
+          close() {},
+          transaction() {
+            const tx = {
+              objectStore() {
+                return {
+                  get(key) {
+                    const q = {};
+                    queueMicrotask(() => {
+                      if (failKeys.has(key)) {
+                        q.error = new Error('read failed');
+                        if (q.onerror) q.onerror();
+                      } else {
+                        q.result = store.get(key);
+                        if (q.onsuccess) q.onsuccess();
+                      }
+                    });
+                    return q;
+                  },
+                  put(value, key) {
+                    const q = {};
+                    queueMicrotask(() => {
+                      store.set(key, value);
+                      if (q.onsuccess) q.onsuccess();
+                      if (tx.oncomplete) tx.oncomplete();
+                    });
+                    return q;
+                  }
+                };
+              }
+            };
+            return tx;
+          }
+        };
+        req.result = db;
+        if (req.onupgradeneeded) req.onupgradeneeded();
+        if (req.onsuccess) req.onsuccess();
+      });
+      return req;
+    }
+  };
+  const state = {
+    cards: [{ id: 'partial-card', front: 'Partial', back: 'Memory' }],
+    books: [],
+    lib: [],
+    docs: [],
+    sessions: [],
+    mind: { journal: [] },
+    problems: { hist: [], qaDb: [] },
+    hub: { pass: {}, defs: {} },
+    brain: {},
+    t: 1
+  };
+  const ctx = makeBrowserCtx({
+    S: state,
+    K: 'studyforge-v1',
+    _sfHadLocalState: true,
+    indexedDB,
+    navigator: {},
+    localStorage: { getItem: () => null, setItem() {} },
+    document: { addEventListener() {}, hidden: false },
+    addEventListener() {},
+    logicalDay: () => '2026-12-24',
+    normState() {},
+    checkAch() {},
+    save() {},
+    renderBg() {}
+  });
+  vm.runInContext(core.slice(start, end), ctx);
+  await ctx.hydrateHeavyFromIdb();
+  assert.equal(vm.runInContext('_idbHydrateFailed', ctx), true);
+  assert.equal(state.cards[0].id, 'partial-card');
+  ctx.flush();
+  await ctx.persistHeavyToIdb();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(store.get('__sf_cards_s0')[0].id, 'durable-card', 'A failed hydrate must not let flush or persist replace durable cards');
+  assert.equal(store.get('__sf_heavy').books[0].id, 'durable-book');
 });
 
 function loadNotifyCtx(extra = {}) {

@@ -528,7 +528,7 @@ async function restoreBackupObject(rawObj){
     for(const [k,im] of Object.entries(bundle.ioImgs||{})){if(im)await tput(k,im)}
     for(const [pid,ph] of Object.entries(bundle.photos||{})){if(ph)await tput('photo_'+pid,ph)}
   }
-  await persistHeavyToIdb();save();
+  await persistHeavyToIdb(true);save();
   return {restoredHeavy:!!nh,docPagesCount:bundle?Object.keys(bundle.docPages||{}).length:0};
 }
 window.SFStorage={PAGE_CHUNK_SIZE,CARD_SHARD_SIZE,tputPages,tgetPages,tgetPageChunk,tdelPages,markCardsDirty,markHeavyDirty,exportBackupObject,restoreBackupObject,flushPromise:()=>_persistChain};
@@ -538,7 +538,10 @@ window.SFStorage={PAGE_CHUNK_SIZE,CARD_SHARD_SIZE,tputPages,tgetPages,tgetPageCh
 // so localStorage['studyforge-v1'] stays well under ~1.8 MB regardless of library size.
 let _sv=0, _idbHydrated=false, _idbHydrateFailed=false;
 
-function persistHeavyToIdb(){
+function persistHeavyToIdb(force){
+  // A failed IndexedDB read leaves durable cards, books, and neural history unloaded.
+  // Later saves must not replace that unread store with partial memory.
+  if(_idbHydrateFailed&&!force)return _persistChain;
   const doPersist=async()=>{
     try{
       const d=await idb();
@@ -788,7 +791,7 @@ function flush(){
   clearTimeout(_sv);_sv=0;if(typeof checkAch==='function')checkAch(true);
   // Heavy neural history lives in IndexedDB. Do not write it until hydration finishes,
   // or an early save replaces replay, validation, anchors, and the ingest queue with empty memory.
-  if(_idbHydrated){
+  if(_idbHydrated&&!_idbHydrateFailed){
     persistHeavyToIdb();
   }
   let packed='';

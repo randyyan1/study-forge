@@ -2148,7 +2148,11 @@ window.SFNeuralNet = (() => {
     // and still take the durable replay that was saved before this session.
     if (!force && savedVer < liveVer) {
       mergeSavedSamples(hv);
-      restoreSavedOptimizer(hv);
+      // Boot training already advanced the live optimizer. Keep those anchors, fisher, and moments.
+      if (Array.isArray(hv.upgradeLog) && hv.upgradeLog.length && !(_heavy.upgradeLog && _heavy.upgradeLog.length)) {
+        _heavy.upgradeLog = hv.upgradeLog.slice(0, UPGRADE_LOG_MAX);
+      }
+      if (!_heavy.lastWiringSnap && hv.lastWiringSnap) _heavy.lastWiringSnap = hv.lastWiringSnap;
       _heavy.modelVer = Math.max(_heavy.modelVer || 0, liveVer);
       net.telemetry.replaySize = _heavy.replayBuffer.length;
       net.telemetry.validationSize = _heavy.validationSet.length;
