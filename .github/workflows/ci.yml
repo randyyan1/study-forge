@@ -51,6 +51,7 @@ jobs:
             const pkg = JSON.parse(fs.readFileSync("desktop/package.json", "utf8"));
             const filter = pkg.build.files.find(x => x && Array.isArray(x.filter)).filter;
             if (!filter.includes("models/**/*")) throw new Error("desktop/package.json missing models/**/*");
+            if (!filter.includes("data/**/*")) throw new Error("desktop/package.json missing data/**/*");
             if (!pkg.build.files.includes("preload.js")) throw new Error("desktop/package.json missing preload.js");
             if (!pkg.build.files.includes("entitlements.mac.plist")) throw new Error("desktop/package.json missing entitlements.mac.plist");
             if (!fs.existsSync("desktop/entitlements.mac.plist")) throw new Error("Missing desktop/entitlements.mac.plist");

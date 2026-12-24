@@ -35,7 +35,10 @@ if lsof -iTCP:$PORT -sTCP:LISTEN -t >/dev/null 2>&1; then
   fi
 else
   cd "$APP_DIR" || exit 1
-  nohup python3 - "$APP_DIR" "$PORT" "$SCRIPT_DIR/csp-policy.json" >>"$LOG_FILE" 2>&1 <<'PY' &
+  if command -v node >/dev/null 2>&1; then
+    nohup env SF_PORT="$PORT" node "$APP_DIR/desktop/sf-serve.mjs" >>"$LOG_FILE" 2>&1 &
+  else
+    nohup python3 - "$APP_DIR" "$PORT" "$SCRIPT_DIR/csp-policy.json" >>"$LOG_FILE" 2>&1 <<'PY' &
 import http.server, json, os, socketserver, sys
 app_dir, port, csp_file = sys.argv[1], int(sys.argv[2]), sys.argv[3]
 with open(csp_file, 'r', encoding='utf-8') as f:
@@ -72,6 +75,7 @@ class ReusableTCPServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
 
 ReusableTCPServer(('127.0.0.1', port), SFHandler).serve_forever()
 PY
+  fi
   STARTED=0
   for _ in 1 2 3 4 5 6 7 8 9 10; do
     if is_studyforge_up; then

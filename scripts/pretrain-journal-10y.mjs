@@ -6,9 +6,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { studyForgeJournalDir } from './sf-paths.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const driveDir = path.join(process.env.USERPROFILE || process.env.HOME || root, 'OneDrive', 'Documents', 'StudyForge Data', 'journal-10y');
+const driveDir = studyForgeJournalDir();
 const repoData = path.join(root, 'data');
 
 function mulberry32(seed) {

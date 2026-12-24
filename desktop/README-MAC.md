@@ -10,6 +10,20 @@ StudyForge v9 (`9.0.0`) stays **100% browser-accessible**, while running primari
 
 *(Same works in Chrome/Edge via the **Install StudyForge** button inside the app or the address-bar install icon.)*
 
+## Mac development checkout
+1. Install Node.js 22+ and, if you want the static launcher, Python 3 (`python3` on macOS).
+2. Clone the repo and open Terminal in the repo root.
+3. Run tests:
+   ```bash
+   node tests/verify-modules.mjs
+   node --test tests/studyforge.test.mjs
+   ```
+4. Serve the app, including the local Job Bank proxy:
+   ```bash
+   node desktop/sf-serve.mjs
+   ```
+   Open `http://127.0.0.1:8766/index.html`. Training archives go to the Mac OneDrive Documents folder when OneDrive is installed, otherwise `~/Documents/StudyForge Data`. Override with `SF_DATA_DIR`.
+
 ## Option 2 — Zero-Install Desktop Launcher (`.command`)
 1. On your MacBook, open Terminal once and run:
    ```bash

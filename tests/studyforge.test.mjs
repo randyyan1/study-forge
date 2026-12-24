@@ -769,6 +769,19 @@ test('job query stays with domain unless driving work is recurrent and no domain
   assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'delivery driver' }), true);
 });
 
+test('study forge data folder stays valid on Windows and macOS', async () => {
+  const { studyForgeDataRoot, studyForgeJournalDir } = await import('../scripts/sf-paths.mjs');
+  const rootDir = studyForgeDataRoot();
+  const journalDir = studyForgeJournalDir();
+  assert.ok(rootDir);
+  assert.match(journalDir.replace(/\\/g, '/'), /StudyForge Data\/journal-10y$/);
+  if (process.platform === 'win32') {
+    assert.match(rootDir.replace(/\\/g, '/'), /OneDrive\/Documents\/StudyForge Data$/);
+  } else {
+    assert.match(rootDir.replace(/\\/g, '/'), /(OneDrive.*Documents\/StudyForge Data|Documents\/StudyForge Data)$/);
+  }
+});
+
 test('selection menus size to their labels and card versions are gone', () => {
   const css = fs.readFileSync(path.join(root, 'styles/theme.css'), 'utf8');
   const home = fs.readFileSync(path.join(root, 'js/07-home-hub.js'), 'utf8');

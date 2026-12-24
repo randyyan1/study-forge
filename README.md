@@ -26,8 +26,28 @@ An offline-first, connected study, reading, journaling, and decision matrix work
 
 ## Running Locally
 
+Install [Node.js 22+](https://nodejs.org/) for tests and the local job-proxy server. Python 3 is enough for a static browser session.
+
 ```bash
+# macOS / Linux
+node desktop/sf-serve.mjs
+# then open http://127.0.0.1:8766/index.html
+
+# static fallback
 python3 -m http.server 4173 --bind 127.0.0.1
 ```
 
-Open `http://127.0.0.1:4173` — or see [desktop/README-MAC.md](desktop/README-MAC.md) for MacBook app setup options.
+```powershell
+# Windows
+node desktop/sf-serve.mjs
+python -m http.server 4173 --bind 127.0.0.1
+```
+
+Tests, from the repo root:
+
+```bash
+node tests/verify-modules.mjs
+node --test tests/studyforge.test.mjs
+```
+
+On macOS you can also double-click `desktop/Start-StudyForge-Mac.command` after `chmod +x desktop/Start-StudyForge-Mac.command`. See [desktop/README-MAC.md](desktop/README-MAC.md).
