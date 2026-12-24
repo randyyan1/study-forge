@@ -420,6 +420,20 @@ test('offline flashcard mnemonics build a meaning-linked visual cue, not random 
   assert.ok(src.includes('never use random initials, acronyms, or acrostics'));
 });
 
+test('study day labels and journal dates follow the logical day rollover', () => {
+  const home = fs.readFileSync(path.join(root, 'js/07-home-hub.js'), 'utf8');
+  const journal = fs.readFileSync(path.join(root, 'js/08a-events.js'), 'utf8');
+  const nav = fs.readFileSync(path.join(root, 'js/02-navigation-state.js'), 'utf8');
+  const views = fs.readFileSync(path.join(root, 'js/05-views-journal-mind-read.js'), 'utf8');
+  const cal = fs.readFileSync(path.join(root, 'js/05b-views-journal-tracking.js'), 'utf8');
+  assert.match(home, /const dayKey = typeof logicalDay === 'function' \? logicalDay\(\) : today\(\)/);
+  assert.match(journal, /const en=\{id:rid\(\),d:day,txt:x\}/);
+  assert.match(nav, /function bumpRev\(\)\{const d=logicalDay\(\)/);
+  assert.match(nav, /const en=\{id:rid\(\),d:day,tag:'Live chat',txt\}/);
+  assert.match(views, /S\.mind\.focus\[logicalDay\(\)\]/);
+  assert.match(cal, /timedHours\.length \? Math\.min\(\.\.\.timedHours\) : 8/);
+});
+
 test('home keeps briefing beside today and literature underneath', () => {
   const home = fs.readFileSync(path.join(root, 'js/07-home-hub.js'), 'utf8');
   const css = fs.readFileSync(path.join(root, 'styles/theme.css'), 'utf8');
@@ -935,6 +949,23 @@ test('job query stays with domain unless driving work is recurrent and no domain
   for (let i = 0; i < 8; i++) state.mind.journal.push({ d: ctx.addDays('2026-12-23', -i), txt: 'I want a driving job and evening delivery routes.' });
   assert.equal(ctx.SFJobs.deriveJobQuery(), 'driver');
   assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'delivery driver' }), true);
+});
+
+test('saved job role keeps matching postings when the study profile is still empty', () => {
+  const state = { briefing: { query: 'nurse', preferences: {}, accounts: {}, jobs: [], results: [] }, me: { bg: '' }, cards: [], studyUnits: [], plan: { courses: [], events: [], transcripts: [] }, problems: { matrixPointers: [] }, mind: { journal: [] } };
+  const ctx = makeBrowserCtx({
+    S: state, esc: s => String(s || ''), save: () => {}, render: () => {}, toast: () => {}, ACTIONS: {}, val: () => '',
+    document: { addEventListener() {} }
+  });
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/22-briefing.js'), 'utf8'), ctx);
+  assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'RN (registered nurse)', org: 'Ottawa Hospital' }), true);
+  assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'delivery driver', org: 'Courier' }), false);
+  const kept = ctx.SFJobs.keepStrongJobs([
+    { title: 'staff nurse', org: 'Clinic', pay: '$36.00 hourly', url: 'https://www.jobbank.gc.ca/jobsearch/jobposting/1' },
+    { title: 'delivery driver', org: 'Courier', pay: '$28.00 hourly', url: 'https://www.jobbank.gc.ca/jobsearch/jobposting/2' }
+  ]);
+  assert.equal(kept.length, 1);
+  assert.equal(kept[0].title, 'staff nurse');
 });
 
 test('journal pal continuous trainer stays conversational and local', async () => {

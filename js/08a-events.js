@@ -138,7 +138,7 @@ async function generateReadingPractice({sourceTitle,course,unit,excerpt,mode,bus
 }
 
 const emitCardChange=(meta)=>{if(window.SFBus)SFBus.emit('cards:changed',meta||{})};
-const emitJournal=(meta)=>{if(window.SFBus)SFBus.emit('journal:saved',meta||{d:today()})};
+const emitJournal=(meta)=>{if(window.SFBus)SFBus.emit('journal:saved',meta||{d:logicalDay()})};
 
 // Phone and browser Back follow the in-app history
 if(window.addEventListener)window.addEventListener('popstate',ev=>{
@@ -389,8 +389,8 @@ const ACTIONS={
   rsave:()=>{
     if(!pendingReflect)return;
     const txt=val('rTxt').trim(),r=pendingReflect;
-    S.sessions.push({d:today(),kind:r.kind,title:r.title,min:r.mins});
-    if(txt){S.mind.journal.push({id:rid(),d:today(),tag:`${r.kind} · ${r.title} (${r.mins}m)`,txt});emitJournal({d:today()})}
+    S.sessions.push({d:logicalDay(),kind:r.kind,title:r.title,min:r.mins});
+    if(txt){S.mind.journal.push({id:rid(),d:logicalDay(),tag:`${r.kind} · ${r.title} (${r.mins}m)`,txt});emitJournal({d:logicalDay()})}
     save();pendingReflect=null;renderModal();render();
   },
   rskip:()=>{pendingReflect=null;renderModal()},
@@ -405,19 +405,20 @@ const ACTIONS={
   },
   jsave:()=>{
     const x=val('jt').trim();if(!x)return;
-    const en={id:rid(),d:today(),txt:x};S.mind.journal.push(en);jDraft='';lastJournalId=en.id;
+    const day=logicalDay();
+    const en={id:rid(),d:day,txt:x};S.mind.journal.push(en);jDraft='';lastJournalId=en.id;
     if(typeof placeJournalOnCalendar==='function')placeJournalOnCalendar(en);
     if(jEchoOn){
       const sched=(window.SFBrain&&SFBrain.computeEchoSchedule)?SFBrain.computeEchoSchedule(x):{days:30,trigger:'journal'};
-      S.mind.echoes.push({id:rid(),title:val('jEchoTitle').trim()||'Saved Moment',txt:x.slice(0,300),created:today(),resurfaceDate:addDays(today(),sched.days),trigger:sched.trigger,seen:false});
+      S.mind.echoes.push({id:rid(),title:val('jEchoTitle').trim()||'Saved Moment',txt:x.slice(0,300),created:day,resurfaceDate:addDays(day,sched.days),trigger:sched.trigger,seen:false});
       jEchoOn=false;
     }
     if(window.SFBrain&&SFBrain.observeWriting)SFBrain.observeWriting(x,'Journal');
     if(window.SFBrain&&SFBrain.extractRemindersFromText)SFBrain.extractRemindersFromText(x,'Journal');
-    if(window.SFBrain&&SFBrain.recordMilestone)SFBrain.recordMilestone('journal','Journal reflection saved',{d:today()});
+    if(window.SFBrain&&SFBrain.recordMilestone)SFBrain.recordMilestone('journal','Journal reflection saved',{d:day});
     if(window.SFJournal&&SFJournal.journalQuietStudy)SFJournal.journalQuietStudy();
     if(typeof syncUndatedToCalendar==='function')syncUndatedToCalendar();
-    save();emitJournal({d:today()});render();
+    save();emitJournal({d:day});render();
   },
   jtomatrix:t=>{
     const j=S.mind.journal.find(x=>x.id==t.dataset.id);if(!j)return;
@@ -583,7 +584,7 @@ const ACTIONS={
       if($('ftc'))$('ftc').textContent=Math.floor(r/6e4)+':'+String(Math.floor(r/1e3)%60).padStart(2,'0');
       if(!r){
         const mins=ft.m;
-        S.mind.focus[today()]=(S.mind.focus[today()]||0)+mins;
+        S.mind.focus[logicalDay()]=(S.mind.focus[logicalDay()]||0)+mins;
         ft=null;clearInterval(fti);save();
         if(window.SFBus)SFBus.emit('focus:completed',{minutes:mins});
         toast(`Focus sprint complete (+${mins}m)`);
@@ -734,8 +735,8 @@ const ACTIONS={
     if(!cd)return;
     if(rQuickMode=='journal'){
       const tx=val('rqTxt').trim(),nt=val('rqNote').trim();if(!tx)return;
-      S.mind.journal.push({id:rid(),d:today(),tag:`Reading · ${cd.title} p.${cd.pos+1}`,txt:nt?`${tx}\n\nReflection: ${nt}`:tx});
-      emitJournal({d:today(),source:'reader'});toast('Takeaway saved to Journal');
+      S.mind.journal.push({id:rid(),d:logicalDay(),tag:`Reading · ${cd.title} p.${cd.pos+1}`,txt:nt?`${tx}\n\nReflection: ${nt}`:tx});
+      emitJournal({d:logicalDay(),source:'reader'});toast('Takeaway saved to Journal');
     }else if(rQuickMode=='card'){
       const fr=val('rqFront').trim(),bk=val('rqBack').trim()||`From ${cd.title} (p.${cd.pos+1})`,dk=val('rqDeck').trim()||cd.title||'Reading';if(!fr)return;
       addCard(fr,bk,dk);const c=S.cards[S.cards.length-1];c.program='General';c.course=dk;c.unit='p.'+(cd.pos+1);
@@ -2092,8 +2093,8 @@ document.addEventListener('change',async e=>{
     if(hasGeminiKey()){
       try{
         jPaperRes=(await askGemini(`Transcribe this handwritten journal page briefly, then offer a warm, grounded Second Opinion (<100 words) connecting it to the user's growth.`,{partsExtra:[{inlineData:{mimeType:'image/jpeg',data:b64}}]})).text;
-        S.mind.journal.push({id:rid(),d:today(),tag:'Paper Upload',txt:'[Handwritten Journal Page]',ai:jPaperRes});
-        save();emitJournal({d:today(),tag:'Paper Upload'});
+        S.mind.journal.push({id:rid(),d:logicalDay(),tag:'Paper Upload',txt:'[Handwritten Journal Page]',ai:jPaperRes});
+        save();emitJournal({d:logicalDay(),tag:'Paper Upload'});
       }catch(x){jPaperRes='Vision error: '+x.message}
     }else jPaperRes='Add your Gemini API key in Settings → AI & Voice to transcribe & get a Second Opinion on handwritten pages.';
     jPaperBusy=false;render();

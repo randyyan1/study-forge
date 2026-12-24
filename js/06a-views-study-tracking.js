@@ -360,7 +360,7 @@ function renderStudy(v){
 
 // ==================== RENDER: TRACKING ====================
 function renderTracking(v){
-  const tStr=today();
+  const tStr=logicalDay();
   const rev7=Object.entries(S.mind.rev).filter(([d])=>d>=addDays(tStr,-7)).reduce((a,[,n])=>a+n,0);
   const foc7=Object.entries(S.mind.focus).filter(([d])=>d>=addDays(tStr,-7)).reduce((a,[,n])=>a+n,0);
   const B=bookStats(), rows=ACH();

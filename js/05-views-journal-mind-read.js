@@ -94,7 +94,7 @@ function journalPlain(j){return String((j&&j.txt)||'').replace(/\s+/g,' ').trim(
 function journalTokens(txt){return String(txt||'').toLowerCase().match(/[a-zà-ÿ0-9']+/g)||[]}
 function journalWordCount(entries){return (entries||[]).reduce((a,j)=>a+journalTokens(journalPlain(j)).length,0)}
 function journalInDays(days){
-  const end=(typeof today==='function')?today():new Date().toISOString().slice(0,10);
+  const end=(typeof logicalDay==='function')?logicalDay():((typeof today==='function')?today():new Date().toISOString().slice(0,10));
   const start=(typeof addDays==='function')?addDays(end,-(Math.max(1,days)-1)):end;
   const list=(typeof S!=='undefined'&&S&&S.mind&&Array.isArray(S.mind.journal))?S.mind.journal:[];
   return list.filter(j=>j&&j.d&&j.d>=start&&j.d<=end);
@@ -258,7 +258,7 @@ function renderJournal(v){
     return;
   }
   if(sub=='recaps'){
-    const tStr=today();
+    const tStr=logicalDay();
     const dueEchoes=S.mind.echoes.filter(e=>!e.seen&&e.resurfaceDate<=tStr);
     const rev7=Object.entries(S.mind.rev).filter(([d])=>d>=addDays(tStr,-7)).reduce((a,[,n])=>a+n,0);
     const foc7=Object.entries(S.mind.focus).filter(([d])=>d>=addDays(tStr,-7)).reduce((a,[,n])=>a+n,0);
@@ -313,7 +313,7 @@ function renderJournal(v){
     <div class="settings-tabs journal-tabs" role="tablist">
       <button class="b sm pri" data-a="jtab" data-v="paper">${journalL('Journal Entry','Entrée')}</button>
       <button class="b sm" data-a="jtab" data-v="chat">${resume?journalL('Resume live chat','Reprendre le chat'):journalL('Live Chat','Chat en direct')}</button>
-      ${(S.mind.echoes||[]).some(e=>!e.seen&&e.resurfaceDate<=today())?`<button type="button" class="b sm peek-bulb" data-a="echoopen" title="Remember when" aria-label="Remember when">💡</button>`:''}
+      ${(S.mind.echoes||[]).some(e=>!e.seen&&e.resurfaceDate<=logicalDay())?`<button type="button" class="b sm peek-bulb" data-a="echoopen" title="Remember when" aria-label="Remember when">💡</button>`:''}
     </div>
     ${journalAnalysisHTML('week')}
     ${journalAnalysisHTML('month')}
@@ -484,7 +484,7 @@ function renderMind(v){
   }
   // Focus & Memory
   v.innerHTML=`<div class="grid-2">
-    <div class="c"><h2>Focus Timer</h2><div class="m">${S.mind.focus[today()]||0} min today</div>
+    <div class="c"><h2>Focus Timer</h2><div class="m">${S.mind.focus[logicalDay()]||0} min today</div>
       ${ft?'<div class="q sf-big-val" id="ftc"></div><button class="b" data-a="fx">Cancel</button>':`<div class="sf-actions"><button class="b pri" data-a="fs" data-m="${(S.brain&&S.brain.policy&&S.brain.policy.defaultFocusMin)||25}">${(S.brain&&S.brain.policy&&S.brain.policy.defaultFocusMin)||25} min</button><button class="b" data-a="fs" data-m="50">50 min</button><button class="b" data-a="fs" data-m="10">10 min</button></div>`}
     </div>
     <div class="c"><h2>Adaptive Digit Span</h2><div class="m">Current: ${S.mind.span||3} · Best: ${S.mind.best||0}</div>

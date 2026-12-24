@@ -150,7 +150,7 @@ let settingsTab='app', devSubTab='stats';
 let anatModel='body', anatSubject='anat', anatPathSys='cardio', anatPathId='none', anatMol='H2O', anatAtom='Na', anatChemMode='mol', anatPhysSim='pendulum', engSubModel='rocket', anatSelected=null, anatPlaying=true, anatSpeed=1.0, anatArr='nsr', anatLayerVis={skeletal:true,musculo:true,cardio:true,resp:true,endo:true,nervous:true,visceral:true,digestive:true,urogenital:true,lymphatic:true,sensory:true}, anatUnityOpen=false, anatFs=false, anatMorph=0, anatScale=1.0, anatWire=false, anatTint='', anatSpecOpen=false, anatAddSubOpen=false;
 let labIdx=0, labVerifyOpen=false, labSubmitted=false, labFrames=[], labSpoken='', labPaperB64='', labTyped='', labGradeRes='', labAudit={}, labDebrief=[], labBusy=false, labListening=false, labVRec=null, labCamOn=false, labCamInt=null, labStream=null, labCreateOpen=false, labDebriefBusy=false, labStartedTs=0;
 let labKinetic={sterile:true,cadence:true,overlay:true,lastZone:'sterile',steers:0,pauses:0,breaches:0,samples:0,steadyPct:100,lastMoveTs:0,prevGray:null};
-let goalFilter='all', calSel=today(), calYear=+today().slice(0,4), calMonth=+today().slice(5,7)-1;
+let goalFilter='all', calSel=logicalDay(), calYear=+logicalDay().slice(0,4), calMonth=+logicalDay().slice(5,7)-1;
 let tipState={w:'',t:'',lang:'en'};
 let pendingGoal=null, pendingReflect=null, activeSession=null;
 
@@ -216,7 +216,7 @@ function renderModal(){
     return;
   }
   if(echoPeekOpen){
-    const tStr=today();
+    const tStr=logicalDay();
     const due=(S.mind&&S.mind.echoes||[]).filter(e=>!e.seen&&e.resurfaceDate<=tStr);
     mr.innerHTML=`<div class="overlay" data-a="echoclose"><div class="modal sq-card clarify-modal peek-modal" onclick="event.stopPropagation()">
       <div class="pillbar"><h2>Remember when…</h2><button class="b sm" data-a="echoclose">Close</button></div>
@@ -337,7 +337,7 @@ function stopAllRec(){
   if(typeof abortHDEar==='function')abortHDEar();
   if(typeof stopLabCam==='function')stopLabCam();
 }
-function bumpRev(){const d=today();S.mind.rev[d]=(S.mind.rev[d]||0)+1}
+function bumpRev(){const d=logicalDay();S.mind.rev[d]=(S.mind.rev[d]||0)+1}
 
 document.addEventListener('selectionchange',()=>{
   if((sec=='read'||(sec=='study'&&sub=='notes'))&&cd){
@@ -675,14 +675,15 @@ function chatLeave(){
 function chatEnd(){
   if(!chat||!chat.m.length)return;
   const txt=chat.m.map(m=>(m.r=='u'?'Me: ':'Companion: ')+m.t).join('\n');
-  const en={id:rid(),d:today(),tag:'Live chat',txt};
+  const day=logicalDay();
+  const en={id:rid(),d:day,tag:'Live chat',txt};
   S.mind.journal.push(en);
   lastJournalId=en.id;
   if(typeof placeJournalOnCalendar==='function')placeJournalOnCalendar(en);
   if(window.SFBrain&&SFBrain.observeWriting)SFBrain.observeWriting(txt,'Journal');
   if(window.SFJournal&&SFJournal.journalQuietStudy)SFJournal.journalQuietStudy();
   chat=null;S.mind.chat=null;window._jTab='paper';save();
-  if(window.SFBus)SFBus.emit('journal:saved',{d:today(),tag:'Live chat'});
+  if(window.SFBus)SFBus.emit('journal:saved',{d:day,tag:'Live chat'});
   render();toast(S.uiLang==='fr'?'Enregistré dans ton journal':'Saved to your Journal');
 }
 document.addEventListener('input',e=>{const i=e.target.id;if(i=='jt')jDraft=e.target.value;else if(i=='chatIn'&&chat)chat.draft=e.target.value;else if(i=='bgTxt'){S.me.bg=e.target.value.slice(0,1200);clearTimeout(window._bgSaveT);window._bgSaveT=setTimeout(save,900)}},{passive:true});

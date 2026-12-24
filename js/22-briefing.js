@@ -138,6 +138,11 @@
   const jobFitsProfile=job=>{
     const text=profileText().toLowerCase();
     const hay=String((job&&job.title)||'')+' '+String((job&&job.org)||'');
+    const role=String(data().query||'').trim().toLowerCase();
+    if(role){
+      const words=role.replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(w=>w.length>2);
+      if(words.length&&words.every(w=>hay.toLowerCase().includes(w)))return true;
+    }
     const sig=resumeSignals(text);
     if(sig.nursing&&/nurs|infirm|clinical|patient|hospital|care|\brn\b|\brpn\b/i.test(hay))return true;
     if(sig.psw&&/support|psw|aide|care|resident/i.test(hay))return true;
