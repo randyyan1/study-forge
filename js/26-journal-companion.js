@@ -49,16 +49,19 @@ window.SFJournalChat = (() => {
       + f.advice * (r.advice || 0) + f.diagnose * (r.diagnose || 0) + f.pivot * (r.pivot || 0)
       + f.feeling * (r.feeling || 0) + f.interrogate * (r.interrogate || 0);
   }
+  function clinicalShift(text) {
+    return /\b(?:night|day|evening|clinical|work) shifts?\b|\b(?:my|the|that|this) shift\b|\b(?:after|through|during|before) (?:the |my |that |this )?shift\b|\bshift (?:starts|ended|ends|left)\b/i.test(String(text || ''));
+  }
   function intentOf(text) {
     const t = String(text || '').toLowerCase();
     if (crisis(t)) return 'crisis';
-    if (/exam|quiz|freeze tomorrow|looks ready|examen/.test(t)) return 'exam';
+    if (/\bexams?\b|\bquiz(?:zes)?\b|freeze tomorrow|looks ready|\bexamen\b/.test(t)) return 'exam';
     if (/old kitchen/.test(t)) return 'grief';
     if (/less alone|felt less alone/.test(t)) return 'hope';
     if (/alone|lonely|\bmiss\b|far from|feel far|quiet apartment|nobody asked|being known|group chat|messages with fine|parent asked|said fine|moved here|wanted to call|invited me|seul|seule|loin de/.test(t)) return 'lonely';
     if (/scroll|still up|late again|can't stop scrolling|cannot stop scrolling|défil/.test(t)) return 'late';
     if (/sleep|insomni|slept four|bargaining with tomorrow|asking for rest|tired in my bones|sommeil|dormi/.test(t) && !/clinical|placement|patient|hallway|clinique/.test(t)) return 'sleep';
-    if (/clinical|placement|patient|hallway|\bclinic\b|\bshift\b|disappear into|clinique|preceptor|attending|mind went white/.test(t)) return 'clinical';
+    if (/clinical|placement|patient|hallway|\bclinic\b|disappear into|clinique|preceptor|attending|mind went white/.test(t) || clinicalShift(t)) return 'clinical';
     if (/\b(?:rent|money|bills?|broke|groceries|grocer|bus pass|loyer|argent)\b/.test(t) || /it was money|skipped lunch/.test(t)) return 'money';
     if (/thin wire|resilient|costs too much|another task|tired, not noble/.test(t)) return 'burnout';
     if (/went right|asked for help|without shaking|a door|air helped|a little more here|grade i wanted/.test(t)) return 'hope';
@@ -729,16 +732,19 @@ window.SFJournalChat = (() => {
         : (Array.isArray(bundle.trainingSet) ? bundle.trainingSet : []);
       if (shippedRows.length) {
         S.brain.journalMatrix = S.brain.journalMatrix && typeof S.brain.journalMatrix === 'object' ? S.brain.journalMatrix : Object.assign({}, DEFAULT.journalMatrix);
-        const have = Array.isArray(S.brain.journalMatrix.trainingSet) ? S.brain.journalMatrix.trainingSet : [];
+        const have = Array.isArray(S.brain.journalMatrix.trainingSet) ? S.brain.journalMatrix.trainingSet.slice() : [];
         const seenRows = new Set(have.map(row => `${String(row && row.user || '').toLowerCase()}::${String(row && row.reply || '').toLowerCase()}::${row && row.rating || ''}`));
+        const additions = [];
         shippedRows.forEach(row => {
           if (!row) return;
           const key = `${String(row.user || '').toLowerCase()}::${String(row.reply || '').toLowerCase()}::${row.rating || ''}`;
           if (seenRows.has(key)) return;
-          have.push(row);
+          additions.push(row);
           seenRows.add(key);
         });
-        S.brain.journalMatrix.trainingSet = have.slice(-240);
+        const keptUser = have.length > 240 ? have.slice(-240) : have;
+        const room = Math.max(0, 240 - keptUser.length);
+        S.brain.journalMatrix.trainingSet = keptUser.concat(additions.slice(0, room));
         model.journalMatrix = Object.assign({}, model.journalMatrix || DEFAULT.journalMatrix, { trainingSet: S.brain.journalMatrix.trainingSet });
       }
       const ver = +(bundle.ver || 1);

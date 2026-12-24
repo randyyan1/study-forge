@@ -1627,6 +1627,37 @@ test('unseen journal lines get a specific reflection and stay local', () => {
     return cardCtx.window.SFNoteEngine.generateFromText('Sodium channels open when the membrane depolarizes to threshold.', { maxCards: 4 });
   })();
   assert.ok(trailing.cards.some(card => /membrane depolarizes to threshold/i.test(card.front) && /sodium channels open/i.test(card.back)));
+  const pluralPair = (() => {
+    const cardSrc = fs.readFileSync(path.join(root, 'js/16-notes-to-cards-engine.js'), 'utf8');
+    const cardState = { cards: [], studyUnits: [], brain: { cardGenMatrix: { clozeRatio: 0.05 } } };
+    const cardCtx = makeBrowserCtx({ window: {}, S: cardState, addCard: (f, b, d) => cardState.cards.push({ front: f, back: b, deck: d }), rid: () => 'r1', save: () => {} });
+    vm.runInContext(cardSrc, cardCtx);
+    return cardCtx.window.SFNoteEngine.generatePair('Bile salts emulsify fats in the small intestine.');
+  })();
+  assert.doesNotMatch(`${pluralPair.a.front} ${pluralPair.b.front}`, /What does (?:the )?bile salts do\?/i);
+  assert.match(pluralPair.a.front, /What do (?:the )?Bile salts do\?/i);
+  assert.match(pluralPair.b.front, /What are (?:the )?Bile salts\?/i);
+  const plateletPair = (() => {
+    const cardSrc = fs.readFileSync(path.join(root, 'js/16-notes-to-cards-engine.js'), 'utf8');
+    const cardState = { cards: [], studyUnits: [], brain: { cardGenMatrix: { clozeRatio: 0.05 } } };
+    const cardCtx = makeBrowserCtx({ window: {}, S: cardState, addCard: (f, b, d) => cardState.cards.push({ front: f, back: b, deck: d }), rid: () => 'r1', save: () => {} });
+    vm.runInContext(cardSrc, cardCtx);
+    return cardCtx.window.SFNoteEngine.generatePair('Platelets form a plug at the site of vessel injury.');
+  })();
+  assert.doesNotMatch(`${plateletPair.a.front} ${plateletPair.b.front}`, /What does Platelets do\?/i);
+  assert.match(plateletPair.b.front, /What are Platelets\?/i);
+  assert.equal(ctx.SFJournalChat.intentOf('This example finally made the pathway click.'), 'open');
+  assert.notEqual(ctx.SFJournalChat.intentOf('A mood shift hit before dinner.'), 'clinical');
+  assert.equal(ctx.SFJournalChat.intentOf('Night shift starts in an hour and I already want the night to be over.'), 'clinical');
+  const exampleReply = ctx.SFJournalChat.reply('This example finally made the pathway click.', false);
+  assert.doesNotMatch(exampleReply, /the exam is still/i);
+  const moodReply = ctx.SFJournalChat.reply('A mood shift hit before dinner.', false);
+  assert.doesNotMatch(moodReply, /clinical left|from that shift/i);
+  const rated = Array.from({ length: 80 }, (_, i) => ({ user: `user rated line ${i}`, reply: `It sounds like rated row ${i} stayed specific. Do you want to say a little more?`, rating: 'good', checked: true, checkSource: 'user' }));
+  state.brain.journalMatrix.trainingSet = rated.slice();
+  ctx.SFJournalChat.applyPretrain(pre);
+  assert.ok(rated.every(row => (state.brain.journalMatrix.trainingSet || []).some(item => item && item.user === row.user && item.reply === row.reply)));
+  assert.ok((state.brain.journalMatrix.trainingSet || []).length <= 240);
 });
 
 test('card quality rejects invented claims and split cloze blanks', () => {

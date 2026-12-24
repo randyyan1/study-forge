@@ -126,6 +126,11 @@ window.SFNoteEngine = (() => {
     return colon ? colon[1].replace(/^(?:the|a|an)\s+/i, '').trim() : '';
   }
 
+  function pluralSubject(subject) {
+    const value = String(subject || '');
+    return /\b(?:receptors|inhibitors|baroreceptors|cells|organs|salts|platelets)\b/i.test(value) || (/s$/i.test(value) && !/(ss|us|is|sis|tes|diabetes)$/i.test(value));
+  }
+
   function sourceHasWord(source, token) {
     const word = String(token || '').toLowerCase().replace(/[^a-z0-9à-ÿ]+/g, '');
     if (!word) return false;
@@ -882,7 +887,7 @@ window.SFNoteEngine = (() => {
       const subject = p.subject || p.anchor;
       const isColonDef = /^[^:]{2,60}:\s+.+/.test(p.raw);
       const hasExplicitIf = /\b(?:if|whenever|assuming|suppose|given that)\b/i.test(p.raw) || /\bwhen\b/i.test(p.raw);
-      const plural = /\b(?:receptors|inhibitors|baroreceptors|cells|organs|salts|platelets)\b/i.test(subject) || (/s$/i.test(subject) && !/(ss|us|is|sis|tes|diabetes)$/i.test(subject));
+      const plural = pluralSubject(subject);
       const article = /^(?:the)\s+/i.test(String(p.raw || '').replace(/^(?:if|when)\s+/i, '')) || /^(sa|av)\b/i.test(subject) ? 'the ' : '';
 
       // 1. Direct condition / definition / grounded mechanism
@@ -1036,8 +1041,12 @@ window.SFNoteEngine = (() => {
         genAngle: 'if_cond'
       };
     }
+    const plural = pluralSubject(subject);
+    const alreadyDo = /^what (?:does|do) /i.test(front);
     return {
-      front: front && !/^what does /i.test(front) ? `What does ${subject} do?` : `What is ${subject}?`,
+      front: front && !alreadyDo
+        ? `What ${plural ? 'do' : 'does'} ${subject} do?`
+        : `${plural ? 'What are' : 'What is'} ${subject}?`,
       back: back || sentence,
       angle: 'if_cond',
       genAngle: 'if_cond'
