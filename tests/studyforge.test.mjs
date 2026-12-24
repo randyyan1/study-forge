@@ -460,6 +460,8 @@ test('check answer grades the saved answer, not the question wording', () => {
   const seqFlip = fn(seqCard, 'Take the medication after meals');
   const laterPara = fn(card, 'It lowers potassium and sodium reabsorption');
   const seqTrail = fn({ front: 'When is the drug given?', back: 'Give the drug before surgery.' }, 'Give the drug after surgery in the operating room');
+  const reversedShape = fn({ front: 'What does aldosterone do in the kidney?', back: 'Aldosterone increases sodium reabsorption and potassium excretion in the kidney.' }, 'Aldosterone lowers sodium and potassium excretion in the kidney during reabsorption');
+  const seqPara = fn(seqCard, 'Take the medication after waking, meals can wait');
 
   assert.ok(hit.pct >= 82, `expected a strong score, got ${hit.pct}`);
   assert.ok(para.pct >= 82, `expected a paraphrase to pass, got ${para.pct}`);
@@ -481,6 +483,8 @@ test('check answer grades the saved answer, not the question wording', () => {
   assert.ok(seqFlip.pct < 82, `expected a before/after flip to stay below strong recall, got ${seqFlip.pct}`);
   assert.equal(laterPara.inversions.length, 0, `expected a later paraphrase clause not to invert, got ${laterPara.inversions}`);
   assert.ok(seqTrail.inversions.includes('sequence order (before vs. after)') && seqTrail.pct < 82, `expected a trailing-word schedule flip to fail, got ${seqTrail.pct}`);
+  assert.ok(reversedShape.inversions.length && reversedShape.pct < 82, `expected a coordinated reversal to fail, got ${reversedShape.pct}`);
+  assert.equal(seqPara.inversions.length, 0, `expected a later mention of meals not to invert, got ${seqPara.inversions}`);
 });
 
 test('review queue matches ids even when the type differs and Again returns the card', () => {

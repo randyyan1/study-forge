@@ -1623,15 +1623,11 @@ function gradeWrittenFlashcardAnswer(card, ansTxt){
     const phrases=[];
     const processWords=p=>p.filter(w=>/(?:tion|sion|sis|ment)$/.test(w)||/^(loss|uptake|volume|pressure|rate|output|flow|level|levels)$/.test(w));
     const hasProcess=ps=>ps.some(p=>processWords(p).length);
-    const sameShape=(groups)=>{
-      if(groups.length<2)return groups;
-      const first=processWords(groups[0]).length>0;
-      return groups.filter((p,idx)=>idx===0||(processWords(p).length>0)===first);
-    };
     toks.forEach((w,i)=>{
       if(!re.test(w))return;
-      const after=sameShape(collect(i+1,1)), before=collect(i-1,-1);
-      const use=hasProcess(after)?after:(hasProcess(before)?before:(after.length?after:before));
+      const after=collect(i+1,1), before=collect(i-1,-1);
+      const timing=/^(before|after|prior|following)$/.test(w)||/^pre-?/.test(w)||/^post/.test(w);
+      const use=timing?(after.length?after:before):(hasProcess(after)?after:(hasProcess(before)?before:(after.length?after:before)));
       use.forEach(p=>phrases.push(p));
     });
     return phrases;
@@ -1646,15 +1642,24 @@ function gradeWrittenFlashcardAnswer(card, ansTxt){
     const short=ap.length<=rp.length?ap:rp, long=ap.length<=rp.length?rp:ap;
     return short.includes(phraseHead(long));
   }));
-  const phrasesShare=(refP,ansP)=>ansP.some(ap=>refP.some(rp=>ap.some(w=>rp.includes(w))));
+  const phrasesShare=(refP,ansP)=>ansP.some(ap=>refP.some(rp=>ap[0]&&rp[0]&&ap[0]===rp[0]));
   const inversions=[];
   polarPairs.forEach(([reA,reB,lbl])=>{
     const refA=reA.test(refTxt), refB=reB.test(refTxt), ansA=reA.test(rawAns), ansB=reB.test(rawAns);
     const flipped=(refA&&!refB&&ansB&&!ansA)||(refB&&!refA&&ansA&&!ansB);
     if(!flipped)return;
     const refP=refA&&!refB?polarPhrases(refTxt,reA):polarPhrases(refTxt,reB);
-    const ansP=ansB&&!ansA?polarPhrases(rawAns,reB):polarPhrases(rawAns,reA);
-    const aligned=lbl.startsWith('sequence')?phrasesShare(refP,ansP):phrasesAlign(refP,ansP);
+    let ansP=ansB&&!ansA?polarPhrases(rawAns,reB):polarPhrases(rawAns,reA);
+    const ansDecreases=!!(ansB&&!ansA);
+    const bareInverts=(ap)=>ap.length===1&&refP.some(rp=>{
+      if(!rp.includes(ap[0]))return false;
+      const procs=processWords(rp);
+      const held=procs.some(w=>/^(reabsorption|retention|uptake|absorption)$/.test(w));
+      const lost=procs.some(w=>/^(excretion|loss|secretion|elimination)$/.test(w));
+      return ansDecreases?held&&!lost:lost&&!held;
+    });
+    if(ansP[0]&&ansP[0].length===1&&!bareInverts(ansP[0])&&!phrasesAlign(refP,[ansP[0]]))ansP=[ansP[0]];
+    const aligned=lbl.startsWith('sequence')?phrasesShare(refP,ansP):ansP.some(ap=>bareInverts(ap))||phrasesAlign(refP,ansP);
     if(!refP.length||!ansP.length||aligned)inversions.push(lbl);
   });
   const denom=clozeBlanks.length?clozeBlanks.length:Math.max(1,refTerms.length);
