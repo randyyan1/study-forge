@@ -1868,15 +1868,76 @@ test('unseen journal lines get a specific reflection and stay local', () => {
   assert.doesNotMatch(watched, /reaching out and getting no return/i);
   assert.match(watched, /chat|typing|outside/i);
   assert.doesNotMatch(ctx.SFJournalChat.reply('J’ai dit que je comprenais et je n’ai rien compris.', false), /ce que tu viens d’écrire est encore là/i);
-  const underlined = ctx.SFJournalChat.reply('I underlined the whole page and still could not say what the paragraph meant.', false);
-  assert.doesNotMatch(underlined, /what you just wrote is still with you/i);
-  assert.match(underlined, /marked|meaning|page/i);
-  const notebook = ctx.SFJournalChat.reply('I packed my bag the night before and still left the notebook on the desk.', false);
-  assert.doesNotMatch(notebook, /what you just wrote is still with you/i);
-  assert.match(notebook, /bag|notebook|behind/i);
-  const frenchPage = ctx.SFJournalChat.reply('J’ai souligné toute la page et je n’ai rien retenu.', false);
-  assert.doesNotMatch(frenchPage, /ce que tu viens d’écrire est encore là/i);
-  assert.match(frenchPage, /page|sens|marquée/i);
+  const leftoverHoldouts = [
+    ['I underlined the whole page and still could not say what the paragraph meant.', /marked|meaning|page/i],
+    ['The tutor smiled and I assumed the smile meant I had missed something.', /smile|miss|word/i],
+    ['I packed my bag the night before and still left the notebook on the desk.', /bag|notebook|behind/i],
+    ['I drafted the apology and then deleted it before it could be sent.', /apology|written|back/i],
+    ['I stayed after lab to wash the glassware that was not mine.', /task|yours|stayed/i],
+    ['My name was on the list and I still checked it twice.', /list|checking|settle/i],
+    ['The recording played and I realized I had been staring at the wall.', /recording|attention|wall/i],
+    ['My shoes were by the door and I still had not gone in.', /door|going in|ready/i],
+    ['The group decided without me and I said that was fine.', /decision|without|fine/i],
+    ['I rewrote the subject line and never opened a new message.', /heading|message|started/i],
+    ['Someone asked what I thought and I repeated their sentence back.', /words|unsaid|back/i],
+    ['The bus was early and I still felt late.', /ride|ahead|behind/i],
+    ['I put the graded paper face down and did not turn it over.', /sheet|turned away|reading/i],
+    ['My friend said proud and I changed the topic to the weather.', /kind words|subject|safer/i],
+    ['The highlighter ran dry and I took that as a reason to stop.', /marker|stop|reason/i],
+    ['I opened the calendar, saw tomorrow, and closed the laptop.', /next day|computer|closed/i],
+    ['I said I was fine before anyone asked.', /easy answer|question|first/i]
+  ];
+  leftoverHoldouts.forEach(([line, expect]) => {
+    const reply = ctx.SFJournalChat.reply(line, false);
+    assert.doesNotMatch(reply, /what you just wrote is still with you/i, line);
+    assert.match(reply, expect, line);
+  });
+  const frenchHoldouts = [
+    ['J’ai souligné toute la page et je n’ai rien retenu.', /page|sens|marquée/i],
+    ['Le tuteur a souri et j’ai cru que j’avais raté quelque chose.', /sourire|manque|mot/i],
+    ['J’ai préparé mon sac et j’ai oublié le cahier.', /sac|cahier/i],
+    ['On m’a gardé une place et je me suis assis derrière.', /place|rang/i],
+    ['J’ai écrit des excuses et je les ai effacées.', /mot|écrit|retiré/i]
+  ];
+  frenchHoldouts.forEach(([line, expect]) => {
+    const reply = ctx.SFJournalChat.reply(line, false);
+    assert.doesNotMatch(reply, /ce que tu viens d’écrire est encore là/i, line);
+    assert.match(reply, expect, line);
+  });
+  const laptopAway = ctx.SFJournalChat.reply('I closed the laptop without looking.', false);
+  assert.match(laptopAway, /result was there|stepped away|reading/i);
+  assert.doesNotMatch(laptopAway, /next day was on the screen|computer closed on it/i);
+  const gradeAway = ctx.SFJournalChat.reply('I saw the grade and closed the laptop without looking.', false);
+  assert.match(gradeAway, /result was there|stepped away|reading/i);
+  assert.doesNotMatch(gradeAway, /next day was on the screen|computer closed on it/i);
+  const checkedTwice = ctx.SFJournalChat.reply('I already checked it twice.', false);
+  assert.match(checkedTwice, /checking|settled/i);
+  assert.doesNotMatch(checkedTwice, /list already had you/i);
+  const doorLocked = ctx.SFJournalChat.reply('I already checked it twice and the door still did not feel locked.', false);
+  assert.match(doorLocked, /checking|settled/i);
+  assert.doesNotMatch(doorLocked, /list already had you/i);
+  const askedFine = ctx.SFJournalChat.reply('They asked if I was okay and I said that was fine.', false);
+  assert.match(askedFine, /question landed|moved away|answer/i);
+  assert.doesNotMatch(askedFine, /decision happened without you/i);
+  const parentFine = ctx.SFJournalChat.reply('My parent asked and I said that was fine.', false);
+  assert.match(parentFine, /saying fine|call easy|alone with the rest/i);
+  assert.doesNotMatch(parentFine, /decision happened without you/i);
+  const stopScroll = ctx.SFJournalChat.reply('I needed a reason to stop scrolling.', false);
+  assert.match(stopScroll, /scroll|stopping felt harder/i);
+  assert.doesNotMatch(stopScroll, /marker stopping/i);
+  const clinicalBag = ctx.SFJournalChat.reply('I packed my bag and left for clinical.', false);
+  assert.match(clinicalBag, /clinical left/i);
+  assert.doesNotMatch(clinicalBag, /notebook stayed behind/i);
+  const patientIn = ctx.SFJournalChat.reply('The patient had not gone in.', false);
+  assert.match(patientIn, /clinical moment|left the floor/i);
+  assert.doesNotMatch(patientIn, /ready at the door|going in still did not happen/i);
+  const frenchClinicalBag = ctx.SFJournalChat.reply('J’ai préparé mon sac pour aller en clinique.', false);
+  assert.match(frenchClinicalBag, /moment clinique/i);
+  assert.doesNotMatch(frenchClinicalBag, /cahier est resté derrière/i);
+  const frenchMiss = ctx.SFJournalChat.reply('On m’a dit que j’avais raté quelque chose.', false);
+  assert.doesNotMatch(frenchMiss, /sourire a été lu comme un manque/i);
+  const frenchNotes = ctx.SFJournalChat.reply('J’ai les ai effacées, les notes.', false);
+  assert.doesNotMatch(frenchNotes, /mot a été écrit/i);
   const rated = Array.from({ length: 80 }, (_, i) => ({ user: `user rated line ${i}`, reply: `It sounds like rated row ${i} stayed specific. Do you want to say a little more?`, rating: 'good', checked: true, checkSource: 'user' }));
   state.brain.journalMatrix.trainingSet = rated.slice();
   ctx.SFJournalChat.applyPretrain(pre);
