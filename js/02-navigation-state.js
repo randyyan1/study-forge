@@ -54,6 +54,7 @@ function setRoute(g,s,isBack){
   if(g!='study')studyPregameDone=false;
   if(g=='plan'&&s=='goals'){g='journal';s='tracking';journalTrackTab='goals'}
   if(g=='plan'&&s=='agenda'){g='journal';s='tracking';journalTrackTab='calendar'}
+  if(g=='plan'&&s=='matrix'){s='cal'}
   if(g=='tracking'&&s=='finance'){g='finance';s='budget'}
   else if(g=='tracking'){journalTrackTab=s||'goals';g='journal';s='tracking'}
   if(g=='study'&&(s=='add'||s=='import')){g='settings';s='';settingsTab='import'}
@@ -76,7 +77,6 @@ function activeTitle(){
 }
 function renderDrawer(){
   if($('activeSecLabel'))$('activeSecLabel').textContent=activeTitle();
-  const bb=$('navBackBtn');if(bb){bb.disabled=!routeHist.length;bb.hidden=!routeHist.length}
   $('drawerBg').classList.toggle('open',drawerOpen);
   $('drawer').classList.toggle('open',drawerOpen);
   $('drawer').innerHTML=`

@@ -1,12 +1,12 @@
 # StudyForge v9 — Modular App Build (Desktop 9.0.0)
 
-An offline-first, connected study, reading, journaling, and decision matrix workspace built to run **primarily as an app** (MacBook standalone PWA / Electron `.dmg` / iPad Home Screen) while remaining **fully accessible in any browser**.
+An offline-first, connected study, reading, and journaling workspace built to run **primarily as an app** (MacBook standalone PWA / Electron `.dmg` / iPad Home Screen) while remaining **fully accessible in any browser**.
 
 ## File Structure
 
 - `index.html` — App shell, top bar (`⌘K` quick jump), drawer, manifest/icon links, and script load order.
 - `manifest.webmanifest`, `sw.js`, `icons/` (`icon.svg`, `icon-192.png`, `icon-512.png`) — Installable PWA metadata, offline-first app-shell + CDN pre-warm Service Worker, and vector/PNG icons.
-- `styles/theme.css` — High-contrast light/dark theme tokens, simplistic Home Hub, Decision Matrix board, Command Palette, Tabbed Settings, responsive mobile layout.
+- `styles/theme.css` — High-contrast light/dark theme tokens, simplistic Home Hub, Command Palette, Tabbed Settings, responsive mobile layout.
 - `styles/reader.css` — Full-screen reader mode, overlays, and matrix/clinical panel styles.
 - `js/27-app-catalog.js` — Internal rules, skills, commands, and shortcuts. Loaded first so later modules can read the same set. The lists are not shown in the app.
 - `js/01a-core-ai.js` — Core utilities, compact `localStorage` + IndexedDB (`__sf_heavy`) persistence, theme, Gemini Cloud + local **Ollama** AI provider routing.
@@ -19,7 +19,7 @@ An offline-first, connected study, reading, journaling, and decision matrix work
 - `js/05-views-journal-mind-read.js` — Input-preserving `render()` router and views for Journal, Mind, and Reading (with closed-loop Cards / OSCE Lab actions).
 - `js/06a-views-study-tracking.js` — Views for Study (collapsible hierarchy filter, exam pacing banners) and Tracking.
 - `js/06b-views-plan-settings.js` — Weighted GPA view (`renderPlan`) and 4-tab Settings (`General & App`, `AI & Voice`, `Sync & Backup`, `Brain`).
-- `js/07-home-hub.js` — Simplistic `Today` Home Hub, full `Decision Matrix` board, and `Calendar` Agenda view.
+- `js/07-home-hub.js` — Simplistic `Today` Home Hub and `Calendar` Agenda view. Decision Matrix scoring stays in the background.
 - `js/08a-events.js` — Declarative `ACTIONS` map delegation, closed-loop Reading → Cards/Lab generator, full `SFBus` mutator wiring, pointer/keyboard handlers.
 - `js/08b-sync-boot.js` — `SFHub` Cloud Sync, Electron weekly auto-backup bridge, PWA install / SW registration, IndexedDB hydration, and boot.
 - `js/09-palette-shortcuts.js` — `⌘K` / `Ctrl+K` Command Palette, `⌘⇧F` / `Ctrl+Shift+F` Quick card, and flashcard/word-drill shortcuts (`Space`, `1–4`).

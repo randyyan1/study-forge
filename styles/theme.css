@@ -100,9 +100,6 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.88em;bac
   display:flex;align-items:center;gap:10px;flex-wrap:nowrap;
   flex:1 1 auto;min-width:0;overflow:hidden;
 }
-.topbar-back{
-  margin:0;padding:4px 10px;min-height:30px;font-size:13px;white-space:nowrap;flex-shrink:0;
-}
 .brand-name{
   font:600 17px/1.2 var(--app-font);color:var(--fg);letter-spacing:-.02em;
   cursor:pointer;white-space:nowrap;
@@ -434,7 +431,7 @@ button,.b,label.b,select,summary,[data-a],[data-h],.nav-sub,.nav-grp-btn,.cal-da
 }
 @media(max-width:640px){
   .topbar{padding:8px 10px;gap:6px;flex-wrap:wrap}
-  .topbar-home,.topbar-back{padding:4px 8px;min-height:30px;font-size:12.5px}
+  .topbar-home{padding:4px 8px;min-height:30px;font-size:12.5px}
   .menu-btn{width:34px;height:34px;border-radius:var(--r-sm)}
   .menu-btn span{width:15px}
   .logo{width:24px;height:24px;border-radius:8px}
@@ -453,7 +450,7 @@ button,.b,label.b,select,summary,[data-a],[data-h],.nav-sub,.nav-grp-btn,.cal-da
   .cal-day{min-height:48px;padding:4px;border-radius:var(--r-sm);font-size:13px}
 }
 @media(max-width:480px){
-  .topbar-home,.topbar-back{padding:4px 7px;min-height:28px;font-size:12px}
+  .topbar-home{padding:4px 7px;min-height:28px;font-size:12px}
   .r4{grid-template-columns:repeat(2,minmax(0,1fr))}
   .mgrid.m4{grid-template-columns:repeat(2,minmax(0,1fr))}
   .audit-row{flex-direction:column;align-items:flex-start}

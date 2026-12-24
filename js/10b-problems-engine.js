@@ -192,7 +192,7 @@ window.SFProblems = (() => {
       parts.push(`Break the prompt into known inputs, governing equation/rule for ${prob.unit}, and target output units.`);
     }
     if (!graded) {
-      parts.push(`Ask again after checking your answer for the full worked derivation. (Saved to Q&A DB → Decision Matrix.)`);
+      parts.push(`Ask again after checking your answer for the full worked derivation.`);
     }
     return parts.join(' ');
   }

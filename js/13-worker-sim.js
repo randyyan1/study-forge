@@ -611,7 +611,7 @@ window.SFSimulator = (() => {
       { name: 'Compact localStorage quota (< 5 MB at 10.5k cards)', pass: compactBytes > 0 && compactBytes < 2.5 * 1024 * 1024, detail: `${(compactBytes / 1024).toFixed(1)} KB (${quotaPct}% of 5 MB)` },
       { name: 'Personal Neural Network & Workload Optimizer', pass: !!(window._lastSimNnWl && window._lastSimNnWl.nnOk && window._lastSimNnWl.wlOk), detail: window._lastSimNnWl ? `${window._lastSimNnWl.nnDetail}; cacheHits+${window._lastSimNnWl.wlHitsGain} (${window._lastSimNnWl.wlTier})` : 'Not run' },
       { name: 'SFBehavior, Permanent NN & Dedup Fingerprints', pass: !!(window._lastSimBh && window._lastSimBh.bhOk), detail: window._lastSimBh ? window._lastSimBh.bhDetail : 'Not run' },
-      { name: 'Decision Matrix, Search Synthesis & JSONL Loop', pass: !!(window._lastSimDm && window._lastSimDm.dmOk), detail: window._lastSimDm ? window._lastSimDm.dmDetail : 'Not run' },
+      { name: 'Search synthesis and JSONL loop', pass: !!(window._lastSimDm && window._lastSimDm.dmOk), detail: window._lastSimDm ? window._lastSimDm.dmDetail : 'Not run' },
       { name: 'Live state restored cleanly', pass: restoredCleanly, detail: restoredCleanly ? '0 residual mutations' : 'Mismatch detected' }
     ];
     const checksPassed = checks.filter(c => c.pass).length;

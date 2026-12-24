@@ -55,7 +55,7 @@
       ['classes','Classes'],
       ['ai','AI & Voice (Ollama / Gemini)'],
       ['sync','Sync & Backup'],
-      ['developer','Developer (Stats, Matrix, Tweaks & Tools)']
+      ['developer','Developer (Stats, Tweaks & Tools)']
     ].forEach(([tk,lbl])=>{
       items.push({
         group:'Settings',
@@ -215,21 +215,7 @@
     const root=rootEl();if(!root)return;
     if(!qcOpen){if(!palOpen)root.innerHTML='';return}
     const modeTabs=[['card','Flashcard'],['journal','Journal Note']];
-    const body=qcMode==='matrix'
-      ?`<input id="qcTitle" placeholder="Task or focus item…">
-        <div class="grid-2 sf-gap-8">
-          <select id="qcQuad">
-            <option value="do">Do Now</option>
-            <option value="schedule">Schedule</option>
-            <option value="quick">Quick Win</option>
-            <option value="reflect">Reflect / Later</option>
-          </select>
-          <select id="qcLane">
-            <option value="academic">Academic</option>
-            <option value="personal">Personal</option>
-          </select>
-        </div>`
-      :qcMode==='card'
+    const body=qcMode==='card'
       ?`<input id="qcDeck" placeholder="Course / Deck (e.g. Pathophysiology)" value="${esc(fCourse!=='All'?fCourse:(deck!=='All'?deck:'General'))}">
         <textarea id="qcFront" style="min-height:66px" placeholder="Front (question or term)…"></textarea>
         <textarea id="qcBack" style="min-height:66px" placeholder="Back (answer or rationale)…"></textarea>`
@@ -257,22 +243,15 @@
     if(first)setTimeout(()=>first.focus(),0);
   }
 
-  function openQC(mode='matrix'){
+  function openQC(mode='card'){
     if(locked)return;
-    palOpen=false;qcOpen=true;qcMode=['matrix','card','journal'].includes(mode)?mode:'matrix';renderQC();
+    palOpen=false;qcOpen=true;qcMode=['card','journal'].includes(mode)?mode:'card';renderQC();
   }
   function closeQC(){
     qcOpen=false;renderQC();
   }
   function saveQC(){
-    if(qcMode==='matrix'){
-      const title=val('qcTitle').trim();
-      if(!title)return;
-      SFBrain.addGoal(title,val('qcQuad')||'do',val('qcLane')||'academic');
-      toast('Captured to Decision Matrix');
-      closeQC();
-      if(sec==='plan')renderBg();
-    }else if(qcMode==='card'){
+    if(qcMode==='card'){
       const fr=val('qcFront').trim(), bk=val('qcBack').trim(), dk=val('qcDeck').trim()||'General';
       if(!fr||!bk)return;
       addCard(fr,bk,dk);

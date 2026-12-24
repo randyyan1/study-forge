@@ -488,7 +488,7 @@ const hash=(location.hash||'').replace(/^#/,'').split('/');
 const validG=NAV.find(x=>x.id===hash[0]);
 if(hash[0]==='brief'&&hash[1]==='jobs'){sec='brief';sub='jobs';openNavGrp='plan'}
 else if(hash[0]==='brief'){sec='plan';sub='cal';openNavGrp='plan'}
-else if(hash[0]==='plan'){sec='plan';sub=['cal','grades','matrix','agenda'].includes(hash[1])?hash[1]:'cal';openNavGrp='plan'}
+else if(hash[0]==='plan'){sec='plan';sub=['cal','grades','agenda'].includes(hash[1])?hash[1]:'cal';openNavGrp='plan'}
 else if(validG){sec=validG.id;sub=(validG.subs.some(x=>x[0]===hash[1])?hash[1]:(validG.subs[0]?validG.subs[0][0]:''));openNavGrp=sec}
 else{sec='plan';sub='cal';openNavGrp='plan'}
 SFBrain.seedDefaultMatrixGoals();

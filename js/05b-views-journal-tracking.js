@@ -216,7 +216,7 @@ function renderJournalTracking(v) {
       <b>Tracking</b>
       ${sideItems.map(([k, lbl]) => `<button class="b sm models-nav-btn${jt === k ? ' pri' : ''}" data-a="jtrack" data-v="${k}">${esc(lbl)}</button>`).join('')}
       <div style="border-top:1px solid var(--bd);margin:8px 0 4px;padding-top:8px" class="m"><b>Data Pathways</b></div>
-      <div class="m" style="font-size:11.5px;line-height:1.45">Journal → Temporality → Goals → Decision Matrix · Pinned Reminders → Home</div>
+      <div class="m" style="font-size:11.5px;line-height:1.45">Journal → Temporality → Goals · Pinned Reminders → Home</div>
     </aside>
     <div>${mainHtml}</div>
   </div>`;

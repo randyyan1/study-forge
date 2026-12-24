@@ -117,12 +117,23 @@ for (const forbidden of ['data-a="nnreset"', 'data-a="nnepoch"', 'data-a="nncons
 if (!settingsView.includes('data-a="dljsonl"')) {
   throw new Error('Settings -> Developer -> Stats must expose Export JSONL button (data-a="dljsonl")');
 }
-if (!settingsView.includes("['developer','Developer']") || !settingsView.includes('sfDecisionMatrixOverviewHTML')) {
-  throw new Error('Settings must expose Developer section containing Decision Matrix Overview under Stats');
+if (!settingsView.includes("['developer','Developer']")) {
+  throw new Error('Settings must expose the Developer section');
+}
+if (settingsView.includes('sfDecisionMatrixOverviewHTML')) {
+  throw new Error('Decision Matrix board must not be displayed in Settings');
 }
 const navSrc = fs.readFileSync(path.join(root, 'js/02-navigation-state.js'), 'utf8');
 if (navSrc.includes("['matrix','matrix']")) {
   throw new Error('Standalone Decision Matrix page must not be exposed in NAV');
+}
+const hubSrc = fs.readFileSync(path.join(root, 'js/07-home-hub.js'), 'utf8');
+if (hubSrc.includes('data-s="matrix"')) {
+  throw new Error('Decision Matrix must not appear as a Home tab');
+}
+const indexSrc = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+if (indexSrc.includes('navBackBtn') || indexSrc.includes('topbar-back')) {
+  throw new Error('The header Back button must stay hidden');
 }
 
 // 7. Verify Decision Matrix / Search closed-loop contract, JSONL exporter, and t3.ren guard

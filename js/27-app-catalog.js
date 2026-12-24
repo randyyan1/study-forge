@@ -120,8 +120,12 @@ window.SFCatalog = (() => {
     if (cmd.run === 'qc-journal' && window.SFQuickCapture) { SFQuickCapture.open('journal'); return true; }
     if (cmd.run === 'home' && typeof setRoute === 'function') { setRoute('plan', ''); return true; }
     if (cmd.run === 'back') {
-      const btn = typeof $ === 'function' ? $('navBackBtn') : null;
-      if (btn && !btn.disabled) { btn.click(); return true; }
+      if (typeof routeHist !== 'undefined' && routeHist.length && typeof setRoute === 'function') {
+        const prev = routeHist.pop();
+        if (prev.sec === 'settings' && prev.settingsTab && typeof settingsTab !== 'undefined') settingsTab = prev.settingsTab;
+        setRoute(prev.sec, prev.sub, true);
+        return true;
+      }
       if (typeof setRoute === 'function') { setRoute('plan', ''); return true; }
     }
     if (cmd.run === 'theme') {

@@ -875,10 +875,15 @@ test('offline journal companion grades replies and stays local', () => {
   assert.match(briefingSrc, /location\.origin\+'\/job-proxy/);
   assert.doesNotMatch(briefingSrc, /localhost\|127\\.0\\.0\\.1/);
   const hub = fs.readFileSync(path.join(root, 'js/07-home-hub.js'), 'utf8');
-  assert.match(hub, /data-s="matrix"/);
+  assert.doesNotMatch(hub, /data-s="matrix"/);
   assert.doesNotMatch(hub, /study recall/);
   const nav = fs.readFileSync(path.join(root, 'js/02-navigation-state.js'), 'utf8');
-  assert.doesNotMatch(nav, /plan'&&s=='matrix'/);
+  assert.match(nav, /g=='plan'&&s=='matrix'\)\{s='cal'\}/);
+  assert.doesNotMatch(nav, /\['matrix','matrix'\]/);
+  const idxHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  assert.doesNotMatch(idxHtml, /navBackBtn|topbar-back/);
+  const settingsView = fs.readFileSync(path.join(root, 'js/06b-views-plan-settings.js'), 'utf8');
+  assert.doesNotMatch(settingsView, /sfDecisionMatrixOverviewHTML/);
   assert.equal(pre.span.days, 3653);
   assert.ok(pre.journalMatrix.conjunction.betterAndGood > 1000);
   assert.ok(pre.ranker.advice < 0 && pre.ranker.reflect > 1);

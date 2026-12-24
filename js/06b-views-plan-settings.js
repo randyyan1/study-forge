@@ -39,7 +39,7 @@ function renderPlan(v){
       <label class="m"><b>Program for this transcript</b>
         <select id="gpaProgramSel">${programOpts.map(p=>`<option value="${esc(p.code)}"${selectedProgram===p.code?' selected':''}>${esc(p.code+' · '+p.name)}</option>`).join('')}</select>
       </label>
-      ${categoryRows.length?`<div class="sq-tile" style="margin:8px 0"><div class="m"><b>Program classification reference</b> · ${esc(refProg.name)}</div><div class="dm-pill-row" style="margin-top:6px">${categoryRows.map(([k,v])=>`<span class="dm-pill">${esc(k)} · ${esc(v)}</span>`).join('')}</div><div class="m" style="margin-top:6px">The transcript reference uses these program and category classifications when parsing courses and matching them to the matrix.</div></div>`:''}
+      ${categoryRows.length?`<div class="sq-tile" style="margin:8px 0"><div class="m"><b>Program classification reference</b> · ${esc(refProg.name)}</div><div class="dm-pill-row" style="margin-top:6px">${categoryRows.map(([k,v])=>`<span class="dm-pill">${esc(k)} · ${esc(v)}</span>`).join('')}</div></div>`:''}
     </div>`;
 
     v.innerHTML=`<div class="sf-wide-panel">
@@ -457,8 +457,6 @@ function renderSettings(v){
         </div>
       </div>`:'';
 
-      const dmHtml=typeof window.sfDecisionMatrixOverviewHTML==='function'?window.sfDecisionMatrixOverviewHTML():'';
-
       const cards=S.cards||[];
       const timed=cards.filter(c=>+c.avgSec>0);
       const avgCardSec=timed.length?(timed.reduce((a,c)=>a+(+c.avgSec||0),0)/timed.length).toFixed(1)+'s':'—';
@@ -471,7 +469,7 @@ function renderSettings(v){
       const modCount=(window.SFModules?SFModules.tabs.length+SFModules.models.length+SFModules.problems.length:0);
 
       const B=typeof bookStats==='function'?bookStats():{n:0,pages:0,min:0,streak:0};
-      devBody=nnHtml+dmHtml+`<div class="c sq-card" style="margin-bottom:12px">
+      devBody=nnHtml+`<div class="c sq-card" style="margin-bottom:12px">
         <div class="pillbar" style="margin-bottom:8px"><h2>Book stats</h2></div>
         <div class="mgrid m4">
           <div class="mbox"><b>${B.n}</b><span>Books finished</span></div>
@@ -598,7 +596,7 @@ function renderSettings(v){
             <h2 style="margin:0">10-Year Stress Simulator</h2>
             <button class="b pri sm sq-btn" style="margin:0" data-a="runsim10y">Run 10-Year Stress &amp; Bottleneck Test</button>
           </div>
-          <div id="sim10yOut">${simHtml||'<div class="m">Run to verify 10k+ cards, 260k book pages, sync merges, and Decision/Search/JSONL loop.</div>'}</div>
+          <div id="sim10yOut">${simHtml||'<div class="m">Run to verify 10k+ cards, 260k book pages, sync merges, and search/JSONL loop.</div>'}</div>
         </div>
       </div>`;
     }

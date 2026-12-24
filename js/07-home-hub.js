@@ -12,7 +12,6 @@ let matrixSearchResult = null;
 
 function hubTabsHTML() {
   const isToday=sec==='plan'&&(!sub||sub==='cal');
-  const isMatrix=sec==='plan'&&sub==='matrix';
   const isAgenda=(sec==='plan'&&sub==='agenda')||(sec==='journal'&&sub==='tracking'&&journalTrackTab==='calendar');
   const isGoals=(sec==='journal'&&sub==='tracking'&&journalTrackTab==='goals')||(sec==='tracking'&&sub==='goals');
   const isGPA=sec==='plan'&&sub==='grades';
@@ -24,7 +23,6 @@ function hubTabsHTML() {
     <h2 class="hub-date-title">${esc(dateLabel)}</h2>
     <div class="hub-tab-strip">
       <button class="b sm${isToday?' pri':''}" data-a="navgo" data-g="plan" data-s="cal">${esc(tr('today'))}</button>
-      <button class="b sm${isMatrix?' pri':''}" data-a="navgo" data-g="plan" data-s="matrix">${esc(tr('matrix'))}</button>
       <button class="b sm${isAgenda?' pri':''}" data-a="navgo" data-g="plan" data-s="agenda">${esc(tr('calendar'))}</button>
       <button class="b sm${isGoals?' pri':''}" data-a="navgo" data-g="tracking" data-s="goals">${esc(tr('goals'))}</button>
       <button class="b sm${isGPA?' pri':''}" data-a="navgo" data-g="plan" data-s="grades">GPA</button>
@@ -142,7 +140,6 @@ function decisionMatrixOverviewHTML() {
     }).join('')}
   </div>`;
 }
-window.sfDecisionMatrixOverviewHTML = decisionMatrixOverviewHTML;
 
 function renderTodayHomeView(v) {
   const dKey = logicalDay();
@@ -255,7 +252,6 @@ function renderAgendaCalendarView(v) {
 window.sfRenderHub = function (v) {
   if (sub === 'grades') { renderPlan(v); v.insertAdjacentHTML('afterbegin', hubTabsHTML()); return; }
   if (sub === 'agenda') return renderAgendaCalendarView(v);
-  if (sub === 'matrix') { v.innerHTML = hubTabsHTML() + decisionMatrixOverviewHTML(); return; }
   return renderTodayHomeView(v);
 };
 

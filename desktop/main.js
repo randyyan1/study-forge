@@ -442,23 +442,18 @@ function buildAppMenu() {
           click: () => sendCmd('route:plan:cal')
         },
         {
-          label: 'Decision Matrix',
-          accelerator: 'CmdOrCtrl+2',
-          click: () => sendCmd('route:plan:matrix')
-        },
-        {
           label: 'Flashcard Review',
-          accelerator: 'CmdOrCtrl+3',
+          accelerator: 'CmdOrCtrl+2',
           click: () => sendCmd('route:study:review')
         },
         {
           label: 'Reader',
-          accelerator: 'CmdOrCtrl+4',
+          accelerator: 'CmdOrCtrl+3',
           click: () => sendCmd('route:read:reader')
         },
         {
           label: 'Journal',
-          accelerator: 'CmdOrCtrl+5',
+          accelerator: 'CmdOrCtrl+4',
           click: () => sendCmd('route:journal:write')
         }
       ]
