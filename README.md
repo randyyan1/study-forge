@@ -52,6 +52,35 @@ node tests/verify-modules.mjs
 node --test tests/studyforge.test.mjs
 ```
 
+## Pre-push gate
+
+Git does not enable repository hooks automatically. After clone, run this once from the repo root:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+On macOS or Linux, also make the hook executable if needed:
+
+```bash
+chmod +x .githooks/pre-push
+```
+
+After that, every `git push` runs the same checks as StudyForge CI Quality Gate and pushes only if they pass:
+
+1. `node --check` on `js/*.js`, desktop modules, tests, and scripts
+2. `node tests/verify-modules.mjs`
+3. `SF_TEST_IMPORT=1 node --test tests/studyforge.test.mjs`
+4. `node scripts/ci-audit.mjs` (the CI file check)
+
+If any check fails, the hook exits non-zero and Git cancels the push. To run the gate without pushing:
+
+```bash
+node scripts/pre-push-gate.mjs
+```
+
+Skip the hook for one push only when you intend to, with `git push --no-verify`.
+
 Journal Pal continuous training, separate from overnight Study Forge jobs:
 
 ```bash

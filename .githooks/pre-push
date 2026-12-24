@@ -1,0 +1,6 @@
+#!/bin/sh
+# Study Forge pre-push gate. Enable with: git config core.hooksPath .githooks
+set -e
+ROOT="$(git rev-parse --show-toplevel)"
+cd "$ROOT"
+exec node scripts/pre-push-gate.mjs
