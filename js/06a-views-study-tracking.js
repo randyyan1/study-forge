@@ -43,10 +43,13 @@ function importPanelHTML(){
         <button class="b" style="margin:0" data-a="impcsv">Import pasted text</button>
       </div>
       ${rMsg?`<div class="m" role="status" style="margin-top:8px">${esc(rMsg)}</div>`:''}
-      ${recentDocs.length?`<div style="margin-top:10px">${recentDocs.map(d=>`<div class="row" style="padding:5px 0">
-        <div class="row-body"><b>${esc(d.title)}</b> <span class="m">· ${esc(d.ext||(d.isPdf?'PDF':'TXT'))} · ${d.n}p</span></div>
+      ${recentDocs.length?`<div style="margin-top:10px">
+        <div class="pillbar"><span class="m">Recent</span><button class="b sm" style="margin:0" data-a="togimprecent">${impRecentOpen?'Hide ▴':'Show ▾'}</button></div>
+        ${recentDocs.map(d=>`<div class="row" style="padding:5px 0">
+        <div class="row-body"><b>${esc(d.title)}</b>${impRecentOpen?` <span class="m">· ${esc(d.ext||(d.isPdf?'PDF':'TXT'))} · ${d.n}p</span>`:''}</div>
         <button class="b sm" style="margin:0" data-a="libopenote" data-id="${esc(d.id)}">Open</button>
-      </div>`).join('')}</div>`:''}
+      </div>`).join('')}
+      </div>`:''}
     </div>
     <div class="c sq-card">
       <h2>Generate cards</h2>

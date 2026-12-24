@@ -648,7 +648,10 @@ test('job previews parse radius results and set apply urgency from current pay',
   assert.ok(kept.some(j => j.title === 'registered nurse'));
   assert.ok(kept.some(j => j.pay === 'to be discussed'));
   const settings = ctx.window.jobSettingsHTML();
-  assert.doesNotMatch(settings, /client ID|Indeed|LinkedIn|Job Bank/i);
+  assert.match(settings, /Instagram/);
+  assert.match(settings, /LinkedIn/);
+  assert.match(settings, /Indeed/);
+  assert.doesNotMatch(settings, /client ID|Job Bank/i);
   const home = fs.readFileSync(path.join(root, 'js/22-briefing.js'), 'utf8');
   assert.doesNotMatch(home, /Connect AI in settings/);
   assert.match(home, /seekDailyJobs/);

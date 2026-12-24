@@ -43,6 +43,8 @@ function render(preserveAll=false){
   const isFsRead=((sec=='read'||(sec=='study'&&sub=='notes'))&&!!cd&&readerFs);
   document.documentElement.classList.toggle('reader-lock',isFsRead);
   document.documentElement.classList.toggle('journal-chat-lock',!!(chat&&sec=='journal'));
+  document.documentElement.classList.toggle('wordhunt-lock',!!(sec=='mind'&&sub=='wordhunt'&&wh&&!wh.over));
+  document.documentElement.classList.toggle('focus-lock',!!(sec=='mind'&&sub=='focus'&&ft));
   v.classList.toggle('wide-read',sec=='read'&&!cd);
   if(sec=='brief')renderBriefing(v);
   else if(sec=='journal')renderJournal(v);
@@ -72,7 +74,9 @@ function render(preserveAll=false){
       try{nel.focus({preventScroll:true});if(keepFocus.s!=null&&typeof nel.setSelectionRange==='function')nel.setSelectionRange(keepFocus.s,keepFocus.e)}catch(_){}
     }
   }
-  if(typeof fitJournalChat==='function'){if(typeof bindJournalChatViewport==='function')bindJournalChatViewport();fitJournalChat()}
+  if(typeof bindAppViewport==='function')bindAppViewport();
+  if(typeof fitAppViewport==='function')fitAppViewport();
+  else if(typeof fitJournalChat==='function'){if(typeof bindJournalChatViewport==='function')bindJournalChatViewport();fitJournalChat()}
   if(typeof sfSizeSelects==='function')sfSizeSelects();
 }
 window.renderBg=()=>render(true);
@@ -193,7 +197,27 @@ function journalQuietStudy(){
   S.mind.journalHelp=study.help;
   if(study.help&&window.SFBrain&&SFBrain.recordMilestone)SFBrain.recordMilestone('journal',study.help,{span});
 }
-window.SFJournal={journalShouldShow,journalStudy,journalLocalReply,journalCrisis,journalQuietStudy,journalSparkPrompt};
+function journalLocalSummary(txt){
+  const plain=String(txt||'').replace(/\s+/g,' ').trim();
+  if(!plain)return '';
+  const first=(plain.match(/^[^.!?]+[.!?]?/)||[plain])[0].trim();
+  const clip=first.length>160?first.slice(0,157).trim()+'…':first;
+  return clip||plain.slice(0,160);
+}
+async function journalFillSummary(en){
+  if(!en)return;
+  if(!en.summary)en.summary=journalLocalSummary(en.txt);
+  if(typeof hasAI==='function'&&hasAI()&&typeof askGemini==='function'){
+    try{
+      const r=await askGemini(`Write a 1-2 sentence summary of this journal entry. Keep the writer's meaning. Do not add advice. Return only the summary.\n\n${String(en.txt||'').slice(0,1800)}`,{maxOut:120,bg:true});
+      const t=String(r&&r.text||'').replace(/\s+/g,' ').trim();
+      if(t)en.summary=t.slice(0,280);
+    }catch(_){}
+  }
+  if(typeof save==='function')save();
+  if(typeof renderBg==='function')renderBg();
+}
+window.SFJournal={journalShouldShow,journalStudy,journalLocalReply,journalCrisis,journalQuietStudy,journalSparkPrompt,journalLocalSummary,journalFillSummary};
 
 // ==================== RENDER: JOURNAL (CONNECTED GROWTH HUB) ====================
 function renderJournal(v){
@@ -317,6 +341,7 @@ function renderJournal(v){
     </div>
     ${journalAnalysisHTML('week')}
     ${journalAnalysisHTML('month')}
+    ${typeof trackingRemindersHTML==='function'?trackingRemindersHTML():''}
     <div class="c journal-write">
       <div class="pillbar"><h2>${journalL('Entry','Entrée')}</h2>
         <button class="b sm" data-a="jspark" style="margin:0">${jSparkOpen?journalL('Hide Spark','Masquer'):'Spark'}</button>
@@ -328,12 +353,22 @@ function renderJournal(v){
       <button class="b pri" data-a="jsave">${journalL('Save','Enregistrer')}</button>
     </div>
     <div class="journal-recent">
-      <h2>${journalL('Recent Entries','Entrées récentes')} (${S.mind.journal.length})</h2>
-      ${S.mind.journal.slice().sort((a,b)=>String(b.d||'').localeCompare(String(a.d||''))).slice(0,12).map(j=>`<article class="journal-entry">
+      <div class="pillbar">
+        <h2>${journalL('Recent Entries','Entrées récentes')} (${S.mind.journal.length})</h2>
+        ${S.mind.journal.length?`<button class="b sm" data-a="jrecenttog" style="margin:0">${window._jRecentOpen?journalL('Hide','Masquer'):journalL('Show','Afficher')}</button>`:''}
+      </div>
+      ${!S.mind.journal.length?`<div class="m journal-empty">${journalL('No journal entries yet.','Aucune entrée pour le moment.')}</div>`
+        :!window._jRecentOpen?`<div class="journal-recent-mini">${S.mind.journal.slice().sort((a,b)=>String(b.d||'').localeCompare(String(a.d||''))).slice(0,8).map(j=>`<button type="button" class="journal-recent-row" data-a="jrecentopen" data-id="${esc(j.id||'')}">
+          <span class="journal-entry-meta"><b>${esc(j.d)}</b>${j.tag?` · ${esc(j.tag)}`:''}</span>
+          <span class="journal-recent-sum">${esc(j.summary||journalLocalSummary(j.txt))}</span>
+        </button>`).join('')}</div>`
+        :S.mind.journal.slice().sort((a,b)=>String(b.d||'').localeCompare(String(a.d||''))).slice(0,12).map(j=>`<article class="journal-entry">
         <div class="journal-entry-meta"><b>${esc(j.d)}</b>${j.tag?`<span class="m"> · ${esc(j.tag)}</span>`:''}</div>
+        ${j.summary||journalLocalSummary(j.txt)?`<div class="m journal-entry-sum">${esc(j.summary||journalLocalSummary(j.txt))}</div>`:''}
         <div class="sf-pre">${esc(j.txt)}</div>
         ${j.ai?`<div class="notice info sf-note-body">${esc(j.ai)}</div>`:''}
-      </article>`).join('')||`<div class="m journal-empty">${journalL('No journal entries yet.','Aucune entrée pour le moment.')}</div>`}
+        <button class="b sm" data-a="jsummary" data-id="${esc(j.id||'')}">${journalL('Refresh summary','Actualiser le résumé')}</button>
+      </article>`).join('')}
     </div>
   </div>`;
 }
@@ -394,16 +429,11 @@ function renderMind(v){
   if(sub=='wordhunt'){
     ensureDicts();
     const pts=wh?wh.got.reduce((a,w)=>a+wPts(w,wh.twSet.has(w)),0):0;
-    v.innerHTML=`<div class="c sf-compact">
-      <div class="pillbar"><h2>Word Hunt</h2>
-        <select id="wlang" class="compact-sel"><option value="both"${S.mind.wlang=='both'?' selected':''}>EN + FR</option><option value="en"${S.mind.wlang=='en'?' selected':''}>English</option><option value="fr"${S.mind.wlang=='fr'?' selected':''}>Français</option></select>
-      </div>
-      <div class="sf-meta"><span id="wdm">${esc(DICT.msg)}</span> · Best: <b>${S.mind.wb||0} words · ${S.mind.ws||0} pts</b></div>
-      ${!wh?`<p>Swipe smoothly across adjacent letters (including diagonals). Zero typing—lifting your finger submits automatically. Due Word Database words are planted for bonus points.</p><button class="b pri" data-a="ws">Start 3:00 Round</button>`
-      :!wh.over?`
-        <div class="pillbar" style="margin-top:8px">
-          <span>Words <b>${wh.got.length}</b>/${wh.all.length} · <b>${pts}</b> pts</span>
-          <span class="badge ${wStreak>=2?'warn':'info'}">🔥 Streak ${wStreak}</span>
+    if(wh&&!wh.over){
+      v.innerHTML=`<div class="wordhunt-fs" role="dialog" aria-modal="true" aria-label="Word Hunt">
+        <div class="pillbar">
+          <span>Words <b>${wh.got.length}</b> · <b>${pts}</b> pts</span>
+          <span class="badge ${wStreak>=2?'warn':'info'}">🔥 ${wStreak}</span>
           <span id="wtc" class="badge ok">3:00</span>
           <button class="b sm" data-a="we" style="margin:0">End</button>
         </div>
@@ -414,9 +444,17 @@ function renderMind(v){
             <div class="wg">${wh.g.map((ch,idx)=>`<div class="wt${wh.path.includes(idx)?' on':''}" data-wi="${idx}">${ch}</div>`).join('')}</div>
           </div>
         </div>
-        <div style="margin-top:8px">${wh.got.slice().reverse().map(w=>`<span class="wchip ${wh.twSet.has(w)?'tw':'ok'}">${w}${wh.twSet.has(w)?' ★':''}</span>`).join('')}</div>`
-      :`<div class="notice ok">Round Over! ${wh.got.length}/${wh.all.length} words · ${pts} pts · Best Streak 🔥 ${wBestStreak}</div>
-        <div style="max-height:180px;overflow:auto;margin:8px 0">${wh.all.slice(0,90).map(w=>`<span class="wchip ${wh.got.includes(w)?'ok':wh.twSet.has(w)?'tw':''}">${w}${wh.twSet.has(w)?' ★':''}</span>`).join('')}</div>
+        <div class="wh-got">${wh.got.slice().reverse().map(w=>`<span class="wchip ${wh.twSet.has(w)?'tw':'ok'}">${w}${wh.twSet.has(w)?' ★':''}</span>`).join('')}</div>
+      </div>`;
+      return;
+    }
+    v.innerHTML=`<div class="c sf-compact">
+      <div class="pillbar"><h2>Word Hunt</h2>
+        <select id="wlang" class="compact-sel"><option value="both"${S.mind.wlang=='both'?' selected':''}>EN + FR</option><option value="en"${S.mind.wlang=='en'?' selected':''}>English</option><option value="fr"${S.mind.wlang=='fr'?' selected':''}>Français</option></select>
+      </div>
+      ${!wh?`<p class="m">Swipe adjacent letters, including diagonals.</p><button class="b pri" data-a="ws">Start 3:00 Round</button>`
+      :`<div class="notice ok">Round Over! ${wh.got.length} words · ${pts} pts · Best: <b>${S.mind.wb||0} words · ${S.mind.ws||0} pts</b> · Best Streak 🔥 ${wBestStreak}</div>
+        <div class="wh-end-list">${wh.all.slice(0,90).map(w=>`<span class="wchip ${wh.got.includes(w)?'ok':wh.twSet.has(w)?'tw':''}">${w}${wh.twSet.has(w)?' ★':''}</span>`).join('')}</div>
         <button class="b pri" data-a="ws">Play Again</button>`}
     </div>`;
     return;
@@ -483,9 +521,17 @@ function renderMind(v){
     return;
   }
   // Focus & Memory
+  if(ft){
+    v.innerHTML=`<div class="focus-fs" role="dialog" aria-modal="true" aria-label="Focus timer">
+      <div class="m">${S.mind.focus[today()]||0} min today</div>
+      <div class="q sf-big-val" id="ftc"></div>
+      <button class="b" data-a="fx">Cancel</button>
+    </div>`;
+    return;
+  }
   v.innerHTML=`<div class="grid-2">
     <div class="c"><h2>Focus Timer</h2><div class="m">${S.mind.focus[today()]||0} min today</div>
-      ${ft?'<div class="q sf-big-val" id="ftc"></div><button class="b" data-a="fx">Cancel</button>':`<div class="sf-actions"><button class="b pri" data-a="fs" data-m="${(S.brain&&S.brain.policy&&S.brain.policy.defaultFocusMin)||25}">${(S.brain&&S.brain.policy&&S.brain.policy.defaultFocusMin)||25} min</button><button class="b" data-a="fs" data-m="50">50 min</button><button class="b" data-a="fs" data-m="10">10 min</button></div>`}
+      <div class="sf-actions"><button class="b pri" data-a="fs" data-m="${(S.brain&&S.brain.policy&&S.brain.policy.defaultFocusMin)||25}">${(S.brain&&S.brain.policy&&S.brain.policy.defaultFocusMin)||25} min</button><button class="b" data-a="fs" data-m="50">50 min</button><button class="b" data-a="fs" data-m="10">10 min</button></div>
     </div>
     <div class="c"><h2>Adaptive Digit Span</h2><div class="m">Current: ${S.mind.span||3} · Best: ${S.mind.best||0}</div>
       ${!dr?'<div class="sf-actions"><button class="b pri" data-a="ds">Start Drill</button></div>':dr.ph=='show'?`<div class="q sf-big-val" style="letter-spacing:6px">${dr.s}</div>`:dr.ph=='ask'?'<input id="da" inputmode="numeric" placeholder="Type digits"><button class="b pri" data-a="dc">Check</button>':`<div class="notice ${dr.ok?'ok':'err'}">${dr.ok?'Correct!':'It was '+dr.s}</div><button class="b pri" data-a="ds">Next</button>`}
