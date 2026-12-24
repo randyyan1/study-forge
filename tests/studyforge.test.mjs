@@ -834,6 +834,15 @@ test('offline journal companion grades replies and stays local', () => {
   assert.equal(ctx.SFJournalChat.mode(), 'adhd');
   const later = ctx.SFJournalChat.reply('Sleep still feels off after that shift.', false, 'Student: Clinical left me tired.\nCompanion: ' + good);
   assert.match(later, /stay with that|still open|say a little more|where are you/i);
+  assert.match(later, /Earlier you wrote: Clinical left me tired\./);
+  assert.doesNotMatch(later, /tired\.\./);
+  const reviewSrc = fs.readFileSync(path.join(root, 'js/06a-views-study-tracking.js'), 'utf8');
+  assert.match(reviewSrc, /id="whyIn"/);
+  assert.match(reviewSrc, /whyQ/);
+  const libSrc = fs.readFileSync(path.join(root, 'js/06f-views-test-library.js'), 'utf8');
+  assert.match(libSrc, /Important/);
+  const companionSrc = fs.readFileSync(path.join(root, 'js/26-journal-companion.js'), 'utf8');
+  assert.doesNotMatch(companionSrc, /journal-pretrain-apply/);
   state.me = { companion: 'study' };
   const study = ctx.SFJournalChat.reply('Clinical left me tired and I could not sleep.', false);
   assert.match(study, /study stretch/i);

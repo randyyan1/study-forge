@@ -68,11 +68,20 @@ window.SFJournalChat = (() => {
     if (intent === 'drive') return 'It sounds like the road gave you a little quiet when the rest of the day did not.';
     return 'I am here with what you just wrote.';
   }
+  function priorStudentLine(hist, text) {
+    const student = String(hist || '').split('\n').filter(line => /^Student:\s*/.test(line)).map(line => line.replace(/^Student:\s*/, '').trim()).filter(Boolean);
+    if (student.length && student[student.length - 1] === String(text || '').trim()) student.pop();
+    const prior = student[student.length - 1] || '';
+    if (!prior || crisis(prior)) return '';
+    return prior.replace(/\s+/g, ' ').replace(/[?？]/g, '').replace(/[.!]+$/, '').slice(0, 72);
+  }
   function followUp(text, deeper, fr, style, hist) {
     const priorReplies = (String(hist || '').match(/Companion:/g) || []).length;
+    const earlier = priorStudentLine(hist, text);
+    const earlierBit = earlier ? (fr ? ` Plus tôt, tu as écrit : ${earlier}.` : ` Earlier you wrote: ${earlier}.`) : '';
     if (deeper) return fr ? 'Qu’est-ce qui reste avec toi maintenant ?' : 'What is still with you now?';
     if (style === 'study') return fr ? 'Qu’est-ce qui, dans cette journée d’étude, te revient encore ?' : 'What from that study stretch is still on your mind?';
-    if (priorReplies >= 1) return fr ? 'Tu veux rester un peu avec ça ?' : 'Do you want to stay with that a little longer?';
+    if (priorReplies >= 1) return (fr ? 'Tu veux rester un peu avec ça ?' : 'Do you want to stay with that a little longer?') + earlierBit;
     const asks = fr
       ? ['Qu’est-ce qui est encore ouvert là-dedans ?', 'Tu veux en dire un peu plus ?', 'Où en es-tu avec ça maintenant ?']
       : ['What is still open there?', 'Do you want to say a little more?', 'Where are you with that now?'];
@@ -155,12 +164,7 @@ window.SFJournalChat = (() => {
         if (window.SFNeuralNet && SFNeuralNet.ensureNet && bundle.neural) {
           const net = SFNeuralNet.ensureNet();
           (bundle.neural.grownNodes || []).forEach(name => {
-            if (name && !net.grownNodes.some(n => n && n.name === name)) {
-              SFNeuralNet.trainStep(/job/.test(name) ? 'plan' : 'journal', 0.86, undefined, { source: 'journal-pretrain-apply' });
-              const grown = SFNeuralNet.ensureNet();
-              const last = grown.grownNodes[grown.grownNodes.length - 1];
-              if (last) last.name = name;
-            }
+            if (name && SFNeuralNet.ensureNamedNode) SFNeuralNet.ensureNamedNode(name, /job/.test(name) ? 'plan' : 'journal');
           });
           if (SFNeuralNet.setSectionGain) SFNeuralNet.setSectionGain('journal', Math.max(1.15, +(bundle.neural.journalGain || 1.15)));
         }

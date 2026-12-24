@@ -2020,6 +2020,20 @@ window.SFNeuralNet = (() => {
     forward,
     predict,
     evaluateAgainstBaselines,
+    ensureNamedNode: (name, section) => {
+      const net = ensureNet();
+      ensureGrownNodes(net);
+      const clean = String(name || '').trim();
+      if (!clean || net.grownNodes.some(n => n && n.name === clean)) return null;
+      if (net.grownNodes.length >= GROWN_MAX) return null;
+      const sec = SECTIONS.includes(section) ? section : 'journal';
+      const idx = SECTIONS.indexOf(sec);
+      const node = { name: clean, w: sectionHot(idx, 0.36), bias: 0.1, out: outHot(idx, 0.55), bornAt: Date.now(), section: sec };
+      net.grownNodes.push(node);
+      net.telemetry = net.telemetry || {};
+      net.telemetry.nodesGrown = net.grownNodes.length;
+      return node;
+    },
     trainStep,
     trainEpoch,
     consolidateNow,

@@ -1316,7 +1316,8 @@ Return ONLY valid JSON:
     const f = String(card.front || '').replace(/\{\{c\d+::([^:}]+)(?:::[^}]+)?\}\}/gi, '$1').replace(/\s+/g, ' ').trim().slice(0, 90);
     const topic = card.unit || card.course || card.deck || 'this topic';
     if (!f) return `Why does this matter in ${topic}?`;
-    return /\?$/.test(f) ? `Why is that the answer to “${f}”?` : `Why is “${f}” true in ${topic}?`;
+    const stem = f.replace(/\?+$/, '');
+    return /\?$/.test(f) ? `Why is that the answer to “${stem}”?` : `Why is “${stem}” true in ${topic}?`;
   }
   async function runPreloadWorker() {
     if (_preloadRunning) return;

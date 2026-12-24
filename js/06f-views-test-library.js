@@ -111,8 +111,10 @@ function renderLibraryBody(v){
         <h3 style="margin-bottom:8px">QCards (${d.cards.length})</h3>
         <div class="sq-preview-grid">${d.cards.map(c=>`<div class="study-flat-tile" style="cursor:default;align-items:flex-start">
           <div class="deck-row-body">
-            <div style="font-weight:600;margin-bottom:4px;white-space:pre-wrap">${esc(c.front)}</div>
+            <div style="font-weight:600;margin-bottom:4px;white-space:pre-wrap">${c.important?'★ ':''}${esc(c.front)}</div>
             <div class="m" style="white-space:pre-wrap">${esc(c.back)}</div>
+            ${c.important?`<div class="sf-actions-tight" style="margin-top:6px"><span class="badge info">Important</span><button class="b sm" data-a="cardimp" data-id="${esc(c.id)}">Unmark important</button></div>`:''}
+            ${c.whyNote?`<div class="m" style="margin-top:6px;white-space:pre-wrap">${esc(c.whyNote)}</div>`:''}
             ${c.genAngle?`<div class="sf-actions-tight" style="margin-top:6px"><span class="badge info">Matrix generated</span>${c.matrixRating?`<span class="badge ${c.matrixRating==='good'?'ok':'warn'}">${c.matrixRating==='good'?'Rated good':'Needs correction'}</span>`:`<button class="b sm" data-a="genrate" data-id="${esc(c.id)}" data-rating="good">Useful</button><button class="b sm" data-a="genrate" data-id="${esc(c.id)}" data-rating="bad">Needs correction</button>`}</div>`:''}
           </div>
           <button class="b sm" style="margin:0;flex-shrink:0" data-a="del" data-id="${c.id}" aria-label="Delete card">✕</button>

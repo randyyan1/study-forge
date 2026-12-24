@@ -1878,6 +1878,7 @@ document.addEventListener('click',async e=>{
   }
   const t=e.target.closest('[data-a]');if(!t||t.disabled)return;
   const a=t.dataset.a,an=$('ans');if(an)cardAns=an.value;
+  if($('whyIn'))whyNote=$('whyIn').value;
   if(t.dataset.closepv)previewDeckKey='';
   const fn=ACTIONS[a];
   if(fn)await fn(t,e);

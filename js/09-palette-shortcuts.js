@@ -370,7 +370,7 @@
         const secSpent=cardStartedTs?(Date.now()-cardStartedTs)/1000:0;
         bumpRev();
         if($('whyIn'))whyNote=$('whyIn').value.trim();
-        if(whyNote)curCard.whyNote=whyNote;
+        if(whyNote){curCard.whyNote=whyNote;if(window.SFBrain&&SFBrain.observeWriting)SFBrain.observeWriting(whyNote,'Why Recall')}
         const rc=curCard;
         const whyWords=whyNote?whyNote.split(/\s+/).filter(Boolean).length:0;
         rateCard(rc,q,curConf,secSpent);save();
