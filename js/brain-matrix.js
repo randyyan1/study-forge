@@ -1480,8 +1480,8 @@ Return ONLY valid JSON:
     return { days, trigger: isHeavy ? 'support' : 'growth' };
   }
 
-  function pickPertinentEcho({ kind = 'chat', sessionMinutes = 0, query = '' } = {}) {
-    const echoes = ((S.mind && S.mind.echoes) || []).filter(e => !e.seen);
+  function pickPertinentEcho({ kind = 'chat', sessionMinutes = 0, query = '', dueOnly = false } = {}) {
+    const echoes = ((S.mind && S.mind.echoes) || []).filter(e => !e.seen && (!dueOnly || !e.resurfaceDate || e.resurfaceDate <= today()));
     if (!echoes.length) return null;
     const tStr = today();
     const journals = (S.mind && S.mind.journal) || [];
@@ -1521,7 +1521,7 @@ Return ONLY valid JSON:
   }
 
   function clarifyEcho() {
-    const echo = pickPertinentEcho({ kind: 'clarify' });
+    const echo = pickPertinentEcho({ kind: 'clarify', dueOnly: true });
     if (!echo || echo.seen) return null;
     const due = !echo.resurfaceDate || echo.resurfaceDate <= today();
     if (!due) return null;

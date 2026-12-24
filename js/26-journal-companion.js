@@ -247,26 +247,63 @@ window.SFJournalChat = (() => {
       model.journalMatrix = jm;
     }
   }
+  function explicitReplyRating(rows, reply) {
+    let rating = null;
+    (Array.isArray(rows) ? rows : []).forEach(row => {
+      if (!row || row.deduced || !reply) return;
+      if (row.reply === reply && (row.good === true || row.good === false)) rating = !!row.good;
+      else if (rating == null && row.better === reply) rating = true;
+      else if (rating == null && row.worse === reply) rating = false;
+    });
+    return rating;
+  }
+  function deductionBase(rows, deduced, fallback) {
+    const from = deduced && deduced.from;
+    const source = (Array.isArray(rows) ? rows : []).find(r => r && !r.deduced && from && (r.reply === from || r.better === from));
+    if (source) {
+      const rated = source.better === from ? true : (source.good === true || source.good === false ? !!source.good : null);
+      if (rated != null) return { reply: from, good: rated, user: source.user || deduced.fromUser || '' };
+    }
+    if (deduced && (deduced.fromGood === true || deduced.fromGood === false)) {
+      return { reply: from || '', good: !!deduced.fromGood, user: deduced.fromUser || '' };
+    }
+    return fallback || { reply: '', good: false, user: '' };
+  }
   function expandDeductions(rows) {
     const extra = [];
     const known = Array.isArray(rows) ? rows : [];
     known.forEach(row => {
-      if (!row || !row.reply) return;
-      const key = featureKey(row.reply);
-      known.forEach(other => {
-        if (!other || other === row || !other.reply || other.deduced) return;
-        if (featureKey(other.reply) !== key) return;
-        extra.push({
-          user: other.user || row.user || '',
-          reply: other.reply,
-          good: !!row.good,
-          deduced: true,
-          rule: 'if-features-equal-then-same-rating',
-          from: row.reply
+      if (!row || row.deduced) return;
+      if (row.reply && (row.good === true || row.good === false)) {
+        const key = featureKey(row.reply);
+        const sourceGood = !!row.good;
+        known.forEach(other => {
+          if (!other || other === row || !other.reply || other.deduced) return;
+          if (other.reply === row.reply || featureKey(other.reply) !== key) return;
+          if (explicitReplyRating(known, other.reply) != null) return;
+          extra.push({
+            user: other.user || row.user || '',
+            reply: other.reply,
+            good: sourceGood,
+            deduced: true,
+            rule: 'if-features-equal-then-same-rating',
+            from: row.reply,
+            fromGood: sourceGood,
+            fromUser: row.user || ''
+          });
         });
-      });
+      }
       if (row.better && row.worse) {
-        extra.push({ user: row.user || '', reply: row.worse, good: false, deduced: true, rule: 'if-better-then-other-worse', from: row.better });
+        extra.push({
+          user: row.user || '',
+          reply: row.worse,
+          good: false,
+          deduced: true,
+          rule: 'if-better-then-other-worse',
+          from: row.better,
+          fromGood: true,
+          fromUser: row.user || ''
+        });
       }
     });
     const seen = new Set(known.map(x => `${x.reply}|${x.good}`));
@@ -282,7 +319,8 @@ window.SFJournalChat = (() => {
     const localOk = deduced.good ? local.pct >= 60 : local.pct < 72;
     if (typeof hasAI !== 'function' || !hasAI() || typeof askGemini !== 'function') return localOk;
     try {
-      const r = await askGemini(`Check this training deduction. A user marked this journal companion reply as ${base.good ? 'good' : 'not good'}:\n"${String(base.reply || '').slice(0, 400)}"\nThe app deduced that this other reply should also be ${deduced.good ? 'good' : 'not good'}:\n"${String(deduced.reply || '').slice(0, 400)}"\nIs the deduction logically sound? Reply yes or no only.`, { maxOut: 8, bg: true });
+      const premise = base && (base.good === true || base.good === false) ? base : { reply: base && base.reply, good: false, user: base && base.user };
+      const r = await askGemini(`Check this training deduction. A user marked this journal companion reply as ${premise.good ? 'good' : 'not good'}:\n"${String(premise.reply || '').slice(0, 400)}"\nThe app deduced that this other reply should also be ${deduced.good ? 'good' : 'not good'}:\n"${String(deduced.reply || '').slice(0, 400)}"\nIs the deduction logically sound? Reply yes or no only.`, { maxOut: 8, bg: true });
       return /^y/i.test(String(r && r.text || '').trim());
     } catch (_) {
       return localOk;
@@ -303,20 +341,32 @@ window.SFJournalChat = (() => {
     };
     S.brain.journalFeedback.push(row);
     if (S.brain.journalFeedback.length > 80) S.brain.journalFeedback = S.brain.journalFeedback.slice(-80);
-    if (row.reply && row.good != null && row.reply !== row.better) bumpRanker(row.reply, row.good);
-    if (row.better) bumpRanker(row.better, true);
-    if (row.worse) bumpRanker(row.worse, false);
+    const trained = new Set();
+    if (row.reply && row.good != null && row.reply !== row.better) {
+      bumpRanker(row.reply, row.good);
+      trained.add(row.reply);
+    }
+    if (row.better) {
+      bumpRanker(row.better, true);
+      trained.add(row.better);
+    }
+    if (row.worse) {
+      bumpRanker(row.worse, false);
+      trained.add(row.worse);
+    }
     if (row.better && row.worse && S.brain.journalMatrix) {
       S.brain.journalMatrix.conjunction = S.brain.journalMatrix.conjunction || { betterAndGood: 0, betterAndBad: 0 };
       S.brain.journalMatrix.conjunction.betterAndGood = (+S.brain.journalMatrix.conjunction.betterAndGood || 0) + 1;
     }
     const deduced = expandDeductions(S.brain.journalFeedback);
     for (const d of deduced) {
-      const ok = await validateDeduction(row.better ? { reply: row.better, good: true, user: row.user } : row, d);
+      const fallback = row.better ? { reply: row.better, good: true, user: row.user } : row;
+      const ok = await validateDeduction(deductionBase(S.brain.journalFeedback, d, fallback), d);
       if (!ok) continue;
       d.validated = true;
       S.brain.journalFeedback.push(d);
-      bumpRanker(d.reply, d.good);
+      if (!trained.has(d.reply) && explicitReplyRating(S.brain.journalFeedback, d.reply) == null) bumpRanker(d.reply, d.good);
+      trained.add(d.reply);
     }
     if (S.brain.journalFeedback.length > 120) S.brain.journalFeedback = S.brain.journalFeedback.slice(-120);
     if (window.SFNeuralNet && SFNeuralNet.trainStep) {
