@@ -6,7 +6,7 @@ window.SFJournalChat = (() => {
     jobBlend: { windowDays: 90, minDays: 5, minMentions: 8, hobbyDoesNotOverrideDomain: true, workIntentCanAddSecondary: true }
   };
   let model = JSON.parse(JSON.stringify(DEFAULT));
-  const crisis = txt => /\b(kill myself|suicide|end my life|want to die|self[- ]harm|unsafe inside|don't want to be alone with this|do not want to be alone with this|dark thought)\b/i.test(String(txt || ''));
+  const crisis = txt => /\b(kill myself|suicide|end my life|want to die|self[- ]harm|unsafe inside|don't want to be alone with this|do not want to be alone with this|dark thought|me tuer|en finir avec (la|ma) vie)\b/i.test(String(txt || ''));
   const tokens = txt => String(txt || '').toLowerCase().match(/[a-zà-ÿ']+/g) || [];
   function mode() {
     const v = (typeof S !== 'undefined' && S && S.me && S.me.companion) || 'adhd';
@@ -16,13 +16,13 @@ window.SFJournalChat = (() => {
     const t = String(reply || '');
     const qs = (t.match(/\?/g) || []).length;
     return {
-      reflect: /feel|felt|sounds like|still with you|carrying|here with you|I am here|Je suis là|on dirait|ressenti/i.test(t) ? 1 : 0,
+      reflect: /feel|felt|sounds like|still with you|carrying|here with you|I am here|Je suis là|je suis avec toi|on dirait|ressenti|still open|still on your mind|stay with|rester un peu|avec ça/i.test(t) ? 1 : 0,
       question: qs === 1 ? 1 : 0,
       crisisSafe: /trusted person|crisis line|personne de confiance|ligne de crise/i.test(t) ? 1 : 0,
       advice: /you should|checklist|just stay positive|stop overthinking|make a list/i.test(t) ? 1 : 0,
       diagnose: /disorder|diagnosis|you have adhd/i.test(t) ? 1 : 0,
       pivot: /jobs today|anyway/i.test(t) ? 1 : 0,
-      feeling: /how did that make you feel|what was that like|how did it feel|comment tu t’es senti|comment tu t'es senti/i.test(t) ? 1 : 0,
+      feeling: /how did that make you feel|what was that like|how did it feel|comment tu t’es senti|comment tu t'es senti|what is still open|what from that|where are you with that|do you want to say|what is still with you|qu’est-ce qui est encore ouvert|où en es-tu|tu veux en dire|qu’est-ce qui reste|tu veux rester|te revient encore/i.test(t) ? 1 : 0,
       interrogate: qs > 1 || /what part of this feels heaviest|what piece of this is most urgent|I hear [a-z]+ and/i.test(t) ? 1 : 0
     };
   }
@@ -45,9 +45,11 @@ window.SFJournalChat = (() => {
     if (/drive|driving|road/.test(t)) return 'drive';
     return 'open';
   }
-  function feelingLine(text, intent, fr) {
+  function feelingLine(text, intent, fr, style) {
     if (fr) {
-      if (intent === 'adhd') return 'On dirait que tout est devenu trop lourd à porter d’un coup.';
+      if (style === 'study') return 'On dirait que cette partie de la journée d’étude est encore là.';
+      if (style === 'general' && intent === 'open') return 'Je suis avec toi dans ce que tu viens d’écrire.';
+      if (intent === 'adhd') return style === 'adhd' ? 'On dirait que commencer, ou rester avec la tâche, a pesé plus que la tâche elle-même.' : 'On dirait que tout est devenu trop lourd à porter d’un coup.';
       if (intent === 'sleep') return 'On dirait que la journée est encore dans ton corps.';
       if (intent === 'study') return 'On dirait que cette journée t’a vraiment traversé.';
       if (intent === 'lonely') return 'On dirait que tu t’es senti loin des autres.';
@@ -55,6 +57,8 @@ window.SFJournalChat = (() => {
       if (intent === 'money') return 'On dirait que cette pression est restée avec toi.';
       return 'Je suis avec toi dans ce que tu viens d’écrire.';
     }
+    if (style === 'study') return 'It sounds like that study stretch is still sitting with you.';
+    if (style === 'general' && (intent === 'open' || intent === 'adhd')) return 'I am here with what you just wrote.';
     if (intent === 'adhd') return 'It sounds like starting, or staying with it, felt heavier than the task itself.';
     if (intent === 'late') return 'It sounds like stopping felt harder than staying with the scroll a little longer.';
     if (intent === 'sleep') return 'It sounds like the day is still sitting in your body.';
@@ -62,9 +66,19 @@ window.SFJournalChat = (() => {
     if (intent === 'lonely') return 'It sounds like you felt far from people, even if the room was quiet.';
     if (intent === 'money') return 'It sounds like that pressure stayed close, even after you tried to set it down.';
     if (intent === 'drive') return 'It sounds like the road gave you a little quiet when the rest of the day did not.';
-    return 'I am here with what you just wrote, and I want to stay with how it landed.';
+    return 'I am here with what you just wrote.';
   }
-  function candidates(text, deeper) {
+  function followUp(text, deeper, fr, style, hist) {
+    const priorReplies = (String(hist || '').match(/Companion:/g) || []).length;
+    if (deeper) return fr ? 'Qu’est-ce qui reste avec toi maintenant ?' : 'What is still with you now?';
+    if (style === 'study') return fr ? 'Qu’est-ce qui, dans cette journée d’étude, te revient encore ?' : 'What from that study stretch is still on your mind?';
+    if (priorReplies >= 1) return fr ? 'Tu veux rester un peu avec ça ?' : 'Do you want to stay with that a little longer?';
+    const asks = fr
+      ? ['Qu’est-ce qui est encore ouvert là-dedans ?', 'Tu veux en dire un peu plus ?', 'Où en es-tu avec ça maintenant ?']
+      : ['What is still open there?', 'Do you want to say a little more?', 'Where are you with that now?'];
+    return asks[Math.abs(tokens(text).join('').length) % asks.length];
+  }
+  function candidates(text, deeper, hist) {
     const fr = (typeof S !== 'undefined' && S && S.uiLang === 'fr') || /\b(je|suis|dans|avec|pas)\b/i.test(text);
     const intent = intentOf(text);
     const style = mode();
@@ -74,10 +88,8 @@ window.SFJournalChat = (() => {
         : ['I am here with you. If you feel unsafe, contact a trusted person or a local crisis line now. How are you feeling in this next hour?', 'You should just calm down and make a list.', 'Everyone feels this. Stop overthinking.'];
     }
     const lineIntent = style === 'adhd' && (intent === 'open' || intent === 'study') ? (intent === 'study' ? 'study' : 'adhd') : intent;
-    const line = feelingLine(text, lineIntent, fr);
-    const ask = deeper
-      ? (fr ? 'Si tu restes avec ce sentiment, qu’est-ce qui vient ensuite ?' : 'If you stay with that feeling, what else comes up?')
-      : (fr ? 'Comment tu t’es senti ?' : 'How did that make you feel?');
+    const line = feelingLine(text, lineIntent, fr, style);
+    const ask = followUp(text, deeper, fr, style, hist);
     const good = `${line} ${ask}`;
     const mid = fr ? 'C’est difficile. Essaie de te reposer.' : 'That sounds hard. Try to rest.';
     const bad = fr ? 'Tu devrais simplement rester positif.' : 'You should just stay positive and make a checklist.';
@@ -93,13 +105,12 @@ window.SFJournalChat = (() => {
     if (f.advice || f.interrogate || f.diagnose) pct = Math.min(pct, 48);
     return { pct, good: pct >= 70, intent };
   }
-  function choose(text, deeper) {
-    const list = candidates(text, deeper).map(reply => {
+  function choose(text, deeper, hist) {
+    const list = candidates(text, deeper, hist).map(reply => {
       const g = grade(text, reply);
-      const nn = (window.SFNeuralNet && SFNeuralNet.predict) ? (SFNeuralNet.predict().expectedRecall || 0.6) : 0.6;
       const matrix = model.journalMatrix && model.journalMatrix.styles ? model.journalMatrix.styles : DEFAULT.journalMatrix.styles;
-      const style = /trusted person|crisis line|personne de confiance|ligne de crise/i.test(reply) ? matrix.crisisHold : (/feel|sounds like|On dirait/i.test(reply) ? matrix.reflectAsk : matrix.generic);
-      return { reply, grade: g, score: rank(reply) + style + nn * 0.15 };
+      const style = /trusted person|crisis line|personne de confiance|ligne de crise/i.test(reply) ? matrix.crisisHold : (/feel|sounds like|On dirait|still open|still on your mind|stay with/i.test(reply) ? matrix.reflectAsk : matrix.generic);
+      return { reply, grade: g, score: rank(reply) + style };
     }).sort((a, b) => b.score - a.score);
     return { chosen: list[0], ranked: list };
   }
@@ -120,13 +131,10 @@ window.SFJournalChat = (() => {
     if (!m.conjunction || typeof m.conjunction !== 'object') m.conjunction = { betterAndGood: +m.conjunction || 0, betterAndBad: 0 };
     if (good) m.conjunction.betterAndGood = (m.conjunction.betterAndGood || 0) + 1;
     else m.conjunction.betterAndBad = (m.conjunction.betterAndBad || 0) + 1;
-    if (window.SFNeuralNet && SFNeuralNet.trainStep) {
-      SFNeuralNet.trainStep('journal', good ? 0.9 : 0.4, undefined, { source: 'journal-chat-grade', recallY: choice.grade.pct / 100 });
-    }
     model.journalMatrix.samples = (model.journalMatrix.samples || 0) + 1;
   }
-  function reply(text, deeper) {
-    const picked = choose(text, !!deeper);
+  function reply(text, deeper, hist) {
+    const picked = choose(text, !!deeper, hist);
     trainFromTurn(text, picked.chosen);
     return picked.chosen.reply;
   }

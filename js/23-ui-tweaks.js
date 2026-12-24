@@ -33,6 +33,22 @@
   .sf-peek{position:fixed;inset:0;z-index:999;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px}
   .sf-peek>div{width:100%;max-width:480px;max-height:80vh;overflow:auto;white-space:pre-wrap}`;
   document.head.appendChild(css);
+  window.sfSizeSelects=()=>{
+    document.querySelectorAll('select').forEach(sel=>{
+      const opt=sel.options[sel.selectedIndex];
+      if(!opt)return;
+      const probe=document.createElement('span');
+      const cs=getComputedStyle(sel);
+      probe.style.cssText='position:absolute;visibility:hidden;white-space:nowrap;font-family:'+cs.fontFamily+';font-size:'+cs.fontSize+';font-weight:'+cs.fontWeight+';font-style:'+cs.fontStyle+';letter-spacing:'+cs.letterSpacing;
+      probe.textContent=opt.textContent||'';
+      document.body.appendChild(probe);
+      const w=Math.ceil(probe.getBoundingClientRect().width)+parseFloat(cs.paddingLeft||0)+parseFloat(cs.paddingRight||0)+36;
+      probe.remove();
+      sel.style.width=Math.max(w,48)+'px';
+    });
+  };
+  document.addEventListener('change',e=>{if(e.target&&e.target.tagName==='SELECT'&&window.sfSizeSelects)sfSizeSelects()});
+  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{if(window.sfSizeSelects)sfSizeSelects()});
 
   // Finger swipe turns reader pages
   let x0=null,y0=0;

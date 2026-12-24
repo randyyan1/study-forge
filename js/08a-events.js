@@ -1536,13 +1536,16 @@ function gradeWrittenFlashcardAnswer(card, ansTxt){
   const rawAns=String(ansTxt==null?'':ansTxt).trim();
   const cleanCloze=s=>String(s||'').replace(/\{\{c\d+::([^:}]+)(?:::[^}]+)?\}\}/gi,'$1');
   const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[’`]/g,"'").replace(/[^a-z0-9%+'\-\s/.]/g,' ').replace(/\s+/g,' ').trim();
-  const stopWords=new Set(['the','and','for','with','that','from','are','this','into','when','then','than','also','have','has','had','will','would','should','could','their','there','which','where','while','about','between','through','due','via','per','near','such','both','each','most','more','less','only','very','upon','onto','its','it','is','be','of','to','in','on','at','by','or','an','as','a']);
+  const stopWords=new Set(['the','and','for','with','that','from','are','this','into','when','then','than','also','have','has','had','will','would','should','could','their','there','which','where','while','about','between','through','due','via','per','near','such','both','each','most','more','less','only','very','upon','onto','its','it','is','be','of','to','in','on','at','by','or','an','as','a','does','did','make','makes','made','cause','causes','more','onto']);
+  const synonyms={raise:'increase',raises:'increase',raised:'increase',rising:'increase',rises:'increase',boost:'increase',boosts:'increase',elevate:'increase',elevates:'increase',lower:'decrease',lowers:'decrease',lowered:'decrease',falling:'decrease',falls:'decrease',drop:'decrease',drops:'decrease',reduce:'decrease',reduces:'decrease',retain:'reabsorption',retains:'reabsorption',reabsorb:'reabsorption',reabsorbs:'reabsorption',keep:'reabsorption',keeps:'reabsorption',hold:'reabsorption',holds:'reabsorption',excrete:'excretion',excretes:'excretion',dump:'excretion',dumps:'excretion',eliminate:'excretion',eliminates:'excretion',salt:'sodium',na:'sodium',k:'potassium',kidneys:'kidney'};
+  const canon=w=>synonyms[w]||w;
   const stem=w=>w.replace(/(?:ing|tion|sion|ment|ness|ally|ed|es|s)$/,'');
+  const phrase=s=>norm(s).replace(/\bget rid of\b/g,'excretion').replace(/\bhold onto\b/g,'reabsorption').replace(/\bhold on to\b/g,'reabsorption').replace(/\btake back\b/g,'reabsorption');
   const extractTerms=s=>{
     const seen=new Set(), list=[];
-    norm(s).split(/[^a-z0-9à-ÿ.%+-]+/).forEach(raw=>{
+    phrase(s).split(/[^a-z0-9à-ÿ.%+-]+/).forEach(raw=>{
       const keepPct=/%$/.test(raw)&&/\d/.test(raw);
-      const w=raw.replace(/^[.%+-]+|[.%+-]+$/g,'')+(keepPct?'%':'');
+      const w=canon(raw.replace(/^[.%+-]+|[.%+-]+$/g,'')+(keepPct?'%':''));
       if(!w||stopWords.has(w))return;
       if(w.length<3&&!/\d/.test(w))return;
       if(!seen.has(w)){seen.add(w);list.push(w)}
@@ -1561,7 +1564,7 @@ function gradeWrittenFlashcardAnswer(card, ansTxt){
   const normNum=n=>n.replace(/,/g,'').replace(/^\+/,'');
   const clozeBlanks=[...front.matchAll(/\{\{c\d+::([^:}]+)(?:::[^}]+)?\}\}/gi)].map(m=>String(m[1]).trim()).filter(Boolean);
   const refTxt=(clozeBlanks.length?clozeBlanks.join(' ; '):(back||cleanCloze(front))).trim();
-  const ansLow=norm(rawAns), refLow=norm(refTxt);
+  const ansLow=phrase(rawAns), refLow=phrase(refTxt);
   const refTerms=extractTerms(refTxt), ansTerms=extractTerms(rawAns);
   const ansStems=ansTerms.map(stem);
   const termInAnswer=rt=>{
@@ -1598,20 +1601,93 @@ function gradeWrittenFlashcardAnswer(card, ansTxt){
     return ![...ansNums].some(x=>{const b=parseFloat(x);return Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<1e-9&&hasPct===x.endsWith('%')});
   }))];
   const polarPairs=[
-    [/\b(increase[sd]?|rising|rises|elevate[sd]?|higher|up|hyper\w*)\b/i,/\b(decrease[sd]?|falling|falls|drop[sd]?|lower|down|hypo\w*)\b/i,'increase vs. decrease'],
+    [/\b(increase[sd]?|rising|rises|raise[sd]?|raising|elevate[sd]?|higher|up|hyper\w*)\b/i,/\b(decrease[sd]?|falling|falls|drop[sd]?|lower(?:s|ed|ing)?|reduc(?:e|es|ed|ing)|down|hypo\w*)\b/i,'increase vs. decrease'],
     [/\b(inhibit[sd]?|block[sd]?|suppress(?:es|ed)?|prevent[sd]?)\b/i,/\b(activate[sd]?|stimulate[sd]?|promote[sd]?|trigger[sd]?)\b/i,'activation vs. inhibition'],
     [/\b(before|prior|pre-?\w+)\b/i,/\b(after|following|post-?\w+)\b/i,'sequence order (before vs. after)'],
     [/\b(not|never|without|unless|absent)\b/i,/\b(always|with|present)\b/i,'negation / condition']
   ];
+  const locWord=w=>/^(kidney|kidneys|plasma|blood|body|liver|cell|cells|serum)$/.test(w);
+  const polarPhrases=(text,re)=>{
+    const toks=norm(text).split(/\s+/).filter(Boolean);
+    const isPolar=w=>polarPairs.some(([a,b])=>a.test(w)||b.test(w));
+    const clauseBreak=w=>/^(while|but|although|whereas|however|then)$/.test(w);
+    const prepWord=w=>/^(in|into|from|at|within|inside)$/.test(w);
+    const collect=(start,step)=>{
+      const groups=[[]];
+      for(let j=start;j>=0&&j<toks.length;j+=step){
+        if(clauseBreak(toks[j])||isPolar(toks[j]))break;
+        if(toks[j]==='and'||toks[j]==='or'){if(step<0)break;if(groups[groups.length-1].length)groups.push([]);continue}
+        const c=canon(toks[j].replace(/^[.%+\-]+|[.%+\-]+$/g,''));
+        if(c&&!stopWords.has(c)&&c.length>=3)groups[groups.length-1][step<0?'unshift':'push'](c);
+      }
+      return groups.filter(g=>g.length);
+    };
+    const phrases=[];
+    const processWords=p=>p.filter(w=>/(?:tion|sion|sis|ment)$/.test(w)||/^(loss|uptake|volume|pressure|rate|output|flow|level|levels)$/.test(w));
+    const hasProcess=ps=>ps.some(p=>processWords(p).length);
+    toks.forEach((w,i)=>{
+      if(!re.test(w))return;
+      const after=collect(i+1,1), before=collect(i-1,-1);
+      const timing=/^(before|after|prior|following)$/.test(w)||/^pre-?/.test(w)||/^post/.test(w);
+      const afterOnlyLoc=after.length>0&&after.every(p=>p.every(locWord));
+      const beforeSubstance=before.some(p=>p.some(tok=>!locWord(tok)));
+      let prepBeforeLoc=false;
+      if(afterOnlyLoc){
+        for(let j=i+1;j<toks.length;j++){
+          if(clauseBreak(toks[j])||isPolar(toks[j]))break;
+          if(prepWord(toks[j])){prepBeforeLoc=true;break}
+          const c=canon(toks[j].replace(/^[.%+\-]+|[.%+\-]+$/g,''));
+          if(c&&!stopWords.has(c)&&c.length>=3&&!locWord(c))break;
+        }
+      }
+      const use=timing?(after.length?after:before):(afterOnlyLoc&&prepBeforeLoc&&beforeSubstance?before:(hasProcess(after)?after:(hasProcess(before)?before:(after.length?after:before))));
+      use.forEach(p=>phrases.push(p));
+    });
+    return phrases;
+  };
+  const phraseHead=p=>p[p.length-1];
+  const phraseKey=p=>[...p].sort().join(' ');
+  const processWords=p=>p.filter(w=>/(?:tion|sion|sis|ment)$/.test(w)||/^(loss|uptake|volume|pressure|rate|output|flow|level|levels)$/.test(w));
+  const phrasesAlign=(refP,ansP)=>ansP.some(ap=>refP.some(rp=>{
+    if(phraseKey(ap)===phraseKey(rp))return true;
+    const aps=processWords(ap), rps=processWords(rp);
+    if(aps.length&&rps.length)return aps.some(w=>rps.includes(w));
+    const short=ap.length<=rp.length?ap:rp, long=ap.length<=rp.length?rp:ap;
+    const head=phraseHead(long);
+    return !!head&&(!locWord(head)||short.every(locWord))&&short.includes(head);
+  }));
+  const phrasesShare=(refP,ansP)=>ansP.some(ap=>refP.some(rp=>{
+    const head=rp[rp.length-1];
+    return !!head&&(ap[0]===head||ap[ap.length-1]===head);
+  }));
   const inversions=[];
   polarPairs.forEach(([reA,reB,lbl])=>{
     const refA=reA.test(refTxt), refB=reB.test(refTxt), ansA=reA.test(rawAns), ansB=reB.test(rawAns);
-    if((refA&&!refB&&ansB&&!ansA)||(refB&&!refA&&ansA&&!ansB))inversions.push(lbl);
+    const flipped=(refA&&!refB&&ansB&&!ansA)||(refB&&!refA&&ansA&&!ansB);
+    if(!flipped)return;
+    const refP=refA&&!refB?polarPhrases(refTxt,reA):polarPhrases(refTxt,reB);
+    let ansP=ansB&&!ansA?polarPhrases(rawAns,reB):polarPhrases(rawAns,reA);
+    const ansDecreases=!!(ansB&&!ansA);
+    const bareInverts=(ap)=>ap.length>0&&!processWords(ap).length&&ap.some(tok=>(!locWord(tok)||ap.every(locWord))&&refP.some(rp=>{
+      if(!rp.includes(tok))return false;
+      const procs=processWords(rp);
+      const held=procs.some(w=>/^(reabsorption|retention|uptake|absorption)$/.test(w));
+      const lost=procs.some(w=>/^(excretion|loss|secretion|elimination)$/.test(w));
+      return ansDecreases?held&&!lost:lost&&!held;
+    }));
+    if(lbl.startsWith('increase')&&ansP[0]&&!processWords(ansP[0]).length&&!bareInverts(ansP[0])&&!phrasesAlign(refP,[ansP[0]]))ansP=[ansP[0]];
+    const seqP=lbl.startsWith('sequence')?ansP.filter((p,i)=>i===0||!p.some(w=>/^(follows|later|then|afterward|afterwards)$/.test(w))):ansP;
+    const aligned=lbl.startsWith('sequence')?phrasesShare(refP,seqP):ansP.some(ap=>bareInverts(ap))||phrasesAlign(refP,ansP);
+    if(!refP.length||!ansP.length||aligned)inversions.push(lbl);
   });
   const denom=clozeBlanks.length?clozeBlanks.length:Math.max(1,refTerms.length);
   const effHits=clozeBlanks.length?(matched.length+nearMatched.length*0.8):(matched.length+nearMatched.length*0.8);
   let pct=ansLow&&refLow&&ansLow===refLow?100:(ansLow?Math.round((effHits/denom)*100):0);
   pct=Math.max(0,Math.min(100,pct));
+  if(!clozeBlanks.length&&ansLow&&refTerms.length){
+    const covered=matched.length+nearMatched.length;
+    if(covered/refTerms.length>=0.75&&!inversions.length)pct=Math.max(pct,84);
+  }
   if(inversions.length)pct=Math.min(pct,45);
   if(missedNums.length&&pct>=82)pct=Math.min(pct,78);
   const verdict=inversions.length

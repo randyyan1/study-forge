@@ -305,8 +305,8 @@ Return ONLY a JSON array: [{"type":"Research Paper","title":"","author":"","sour
       const snippet = String(item.snippet || '').trim().slice(0, 220);
       const hay = `${title} ${snippet} ${item.topic || ''}`.toLowerCase();
       let overlap = qToks.length ? qToks.filter(t => hay.includes(t)).length / qToks.length : 0.35;
-      if (!qToks.length && !item.alwaysInclude) return;
-      if (qToks.length && overlap === 0 && !item.alwaysInclude) return;
+      if (!qToks.length) return;
+      if (overlap === 0 && !item.alwaysInclude) return;
 
       const fp = (typeof window !== 'undefined' && window.SFNoteEngine && SFNoteEngine.fingerprint)
         ? SFNoteEngine.fingerprint(title, snippet, item.sourceType)
@@ -351,7 +351,7 @@ Return ONLY a JSON array: [{"type":"Research Paper","title":"","author":"","sour
         topic: `${c.course || ''} ${c.unit || ''}`,
         sourceType: 'Card',
         isWeak,
-        polarity: isWeak ? 'con' : 'pro',
+        polarity: isWeak && /\b(fail\w*|wrong|miss(?:es|ed|ing)?|trap\w*|leech\w*|error\w*)\b/.test(String(expansion.query || '').toLowerCase()) ? 'con' : 'pro',
         ts: c.due || 0
       });
     });
@@ -384,7 +384,7 @@ Return ONLY a JSON array: [{"type":"Research Paper","title":"","author":"","sour
         topic: `${qa.track || ''} ${qa.unit || ''}`,
         sourceType: 'Problems',
         isWeak: true,
-        polarity: 'con',
+        polarity: /\b(fail\w*|wrong|miss(?:es|ed|ing)?|trap\w*|leech\w*|error\w*)\b/.test(String(expansion.query || '').toLowerCase()) ? 'con' : 'pro',
         ts: qa.ts || Date.now()
       });
     });
@@ -405,9 +405,11 @@ Return ONLY a JSON array: [{"type":"Research Paper","title":"","author":"","sour
       if (!v) return;
       pushHit({ title: `Cached Research: ${k}`, snippet: String(v.query || k), sourceType: 'Cache', ts: v.ts || 0, polarity: 'pro' });
     });
-    PUBLIC_FINANCE_PAPERS.forEach(p => {
-      pushHit({ title: p.title, snippet: p.why, sourceType: 'Literature', url: p.url, polarity: 'pro', ts: Date.now() });
-    });
+    if (/\b(financ\w*|invest\w*|budget\w*|portfolio\w*|etf|saving\w*|money|markets?)\b/i.test(expansion.query || '')) {
+      PUBLIC_FINANCE_PAPERS.forEach(p => {
+        pushHit({ title: p.title, snippet: p.why, sourceType: 'Literature', url: p.url, polarity: 'pro', ts: Date.now() });
+      });
+    }
     if (typeof window !== 'undefined' && window.SFContentBank && Array.isArray(SFContentBank.LITERATURE)) {
       SFContentBank.LITERATURE.forEach(l => {
         pushHit({ title: l.title, snippet: l.why, topic: l.field, sourceType: 'Literature', url: l.url, polarity: 'pro', ts: Date.now() });

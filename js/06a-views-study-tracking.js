@@ -316,10 +316,6 @@ function renderStudy(v){
           ${(isIo||!hasCloze(curCard.front)||(curCard.back&&curCard.back!==extractClozeAnswers(curCard.front)))?`<div class="rv-a">${esc(curCard.back)}</div>`:''}
           ${curCard.whyNote?`<div class="sq-tile sf-note-body" style="max-width:640px;margin:14px auto 0">${esc(curCard.whyNote)}</div>`:''}
           ${curCard.pairReview&&!curCard.pairReview.picked?`<div class="matrix-pair" style="margin-top:12px"><div class="sq-tile"><div class="m"><b>Version A</b></div><b>${esc(curCard.pairReview.a.front)}</b><div class="m">${esc(curCard.pairReview.a.back)}</div></div><div class="sq-tile"><div class="m"><b>Version B</b></div><b>${esc(curCard.pairReview.b.front)}</b><div class="m">${esc(curCard.pairReview.b.back)}</div></div></div><div class="sf-actions-tight" style="justify-content:center;margin-top:8px"><button class="b sm pri" data-a="reviewpair" data-rating="a">A is better</button><button class="b sm pri" data-a="reviewpair" data-rating="b">B is better</button><button class="b sm" data-a="reviewpair" data-rating="neither">Neither</button></div>`:(curCard.genAngle&&!curCard.matrixRating?`<div class="sf-actions-tight" style="justify-content:center;margin-top:10px"><span class="m">Was this generated card useful?</span><button class="b sm" data-a="genrate" data-id="${esc(curCard.id)}" data-rating="good">Yes</button><button class="b sm" data-a="genrate" data-id="${esc(curCard.id)}" data-rating="bad">Needs correction</button></div>`:'')}
-          <div class="rv-why">
-            <div class="rv-why-q">${esc(whyQ)}</div>
-            <input id="whyIn" value="${esc(whyNote||curCard.whyNote||'')}">
-          </div>
         </div>`:''}
         ${window.SFInk?SFInk.layerHTML(curCard.id,1):''}
       </div>

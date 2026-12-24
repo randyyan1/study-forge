@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const port = +process.env.SF_PORT || 8766;
+const host = process.env.SF_HOST || '127.0.0.1';
 const mime = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
@@ -69,6 +70,7 @@ const server = http.createServer(async (req, res) => {
   });
 });
 
-server.listen(port, '0.0.0.0', () => {
+server.listen(port, host, () => {
   console.log('Study Forge http://127.0.0.1:' + port);
+  if (host !== '127.0.0.1' && host !== 'localhost') console.log('LAN bind ' + host + ':' + port);
 });

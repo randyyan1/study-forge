@@ -33,7 +33,7 @@
     document.head.appendChild(s);
   });
   const fetchText=async url=>{
-    const local=/^(localhost|127\.0\.0\.1)$/i.test(location.hostname)?[location.origin+'/job-proxy?url='+encodeURIComponent(url)]:[];
+    const local=(location.protocol!=='file:'&&location.origin)?[location.origin+'/job-proxy?url='+encodeURIComponent(url)]:[];
     const script=(typeof localStorage!=='undefined'&&localStorage.getItem('sf-surl'))||'';
     const token=(typeof localStorage!=='undefined'&&localStorage.getItem('sf-stok'))||'';
     const relay=script&&/^https:\/\/script\.google\.com\//.test(script)?[script+(script.includes('?')?'&':'?')+'mode=jobproxy&t='+encodeURIComponent(token)+'&url='+encodeURIComponent(url)]:[];
@@ -140,10 +140,11 @@
     const text=profileText().toLowerCase();
     const hay=String((job&&job.title)||'')+' '+String((job&&job.org)||'');
     const sig=resumeSignals(text);
-    if(sig.nursing&&/nurs|infirm|clinical|patient|hospital|care/i.test(hay))return true;
+    if(sig.nursing&&/nurs|infirm|clinical|patient|hospital|care|\brn\b|\brpn\b/i.test(hay))return true;
     if(sig.psw&&/support|psw|aide|care|resident/i.test(hay))return true;
-    if((sig.care||sig.hospital)&&/care|aide|hospital|clinic|health|patient/i.test(hay))return true;
+    if((sig.care||sig.hospital)&&/care|aide|hospital|clinic|health|patient|nurs/i.test(hay))return true;
     const domain=jobDomain();
+    if(domain==='care'&&/nurs|infirm|clinical|patient|hospital|care|aide|psw|\brn\b|\brpn\b/i.test(hay))return true;
     const life=lifeSignals();
     if(life.work&&life.work.workReady&&life.work.job.test(hay)){
       if(!domain)return true;
@@ -155,7 +156,7 @@
   };
   const keepStrongJobs=items=>{
     const list=(items||[]).filter(j=>j&&j.title);
-    const paid=list.filter(j=>{const p=hourlyPay(j);return p!=null&&p>PAY_FLOOR});
+    const paid=list.filter(j=>{const p=hourlyPay(j);return p==null||p>PAY_FLOOR});
     const fit=paid.filter(jobFitsProfile);
     return fit;
   };
@@ -264,7 +265,7 @@
   const hourlyPay=job=>{
     const raw=job&& (job.payHour!=null?job.payHour:job.pay);
     const nums=[...String(raw==null?'':raw).replace(/,/g,'').matchAll(/(\d+(?:\.\d+)?)/g)].map(m=>+m[1]).filter(n=>n>0);
-    const n=nums.length?Math.max(...nums):NaN;
+    const n=nums.length?Math.min(...nums):NaN;
     if(!Number.isFinite(n)||n<=0)return null;
     if(/year|annual|yr/i.test(String(job.payUnit||job.pay||''))||n>200)return Math.round((n/2080)*100)/100;
     return n;
@@ -358,7 +359,8 @@
     const cachedStrong=keepStrongJobs(b.daily&&b.daily.items||[]);
     const unscoped=b.daily&&b.daily.v!==2;
     const verifiedCached=keepStrongJobs((b.daily&&b.daily.items||[]).filter(j=>j&&j.verified));
-    if(!force&&!stale&&!unscoped&&b.daily&&b.daily.d===day&&verifiedCached.length>=1)return;
+    const emptyRetry=b.daily&&b.daily.d===day&&b.daily.v===2&&!(b.daily.items||[]).length&&(!b.daily.at||Date.now()-b.daily.at>15*60*1000);
+    if(!force&&!stale&&!unscoped&&b.daily&&b.daily.d===day&&!emptyRetry)return;
     seekBusy=true;
     try{
       const area=await detectArea();
@@ -392,11 +394,14 @@
         if(!a.length&&r.text){const m=r.text.match(/\[[\s\S]*\]/);if(m)a=JSON.parse(m[0])}
         found=a.filter(x=>x&&x.title&&/^https:\/\//i.test(x.url||''));
       }
-      let items=rankFound(found);
+      let items=rankFound(found).sort((a,c)=>{
+        const ap=a.payHour!=null?1:0,cp=c.payHour!=null?1:0;
+        if(ap!==cp)return cp-ap;
+        return 0;
+      });
       if(items.length)items=await verifyPostings(items);
       if(!items.length&&b.daily&&(b.daily.items||[]).some(j=>j&&j.verified))items=keepStrongJobs((b.daily.items||[]).filter(j=>j&&j.verified));
       b.daily={d:day,items,at:Date.now(),place:area.place,query,v:2,radiusKm:searchedKm};
-      if(window.SFNeuralNet&&SFNeuralNet.trainStep)SFNeuralNet.trainStep('plan',items.length?0.9:0.35,undefined,{source:'job-seek',recallY:items.length?0.8:0.25});
       save();
       if(typeof renderBg==='function')renderBg();
     }catch(_){}
@@ -405,7 +410,8 @@
   window.SFJobs={resumeSignals,localOpportunities,scoreOpportunity,profileText,collectJobContext,hourlyPay,PAY_FLOOR,parseJobSearchHtml,kmBetween,urgencyForJob,deriveJobQuery,currentPayHour,keepStrongJobs,postingLooksReal,seekDailyJobs,lifeSignals,jobDomain,jobFitsProfile};
   window.briefingHomeHTML=()=>{
     const b=data(),jobs=dailyJobs(),min=!!b.minimized;
-    if((!b.daily||b.daily.d!==todayKey()||!jobs.length)&&!seekBusy)setTimeout(()=>seekDailyJobs(false),30);
+    const emptyDue=b.daily&&b.daily.d===todayKey()&&b.daily.v===2&&!(b.daily.items||[]).length&&(!b.daily.at||Date.now()-b.daily.at>15*60*1000);
+    if((!b.daily||b.daily.d!==todayKey()||b.daily.v!==2||emptyDue)&&!seekBusy)setTimeout(()=>seekDailyJobs(false),30);
     const area=b.place||'Finding your area…';
     if(min){
       const top=jobs[0];
@@ -509,7 +515,6 @@
         if(!a.length&&r.text){const m=r.text.match(/\[[\s\S]*\]/);if(m)a=JSON.parse(m[0])}
         b.results=a.filter(x=>x&&x.title).map((x,i)=>({id:'job_'+Date.now().toString(36)+'_'+i,title:String(x.title),org:String(x.org||''),location:String(x.location||b.place),url:safe(x.url),reason:String(x.reason||''),fit:+x.fit||3,schedule:+x.schedule||3,pay:+x.pay||3,commute:+x.commute||3}));
         b.results.sort((x,y)=>score(y)-score(x));
-        if(window.SFNeuralNet&&SFNeuralNet.trainStep)SFNeuralNet.trainStep('plan',0.85,undefined,{source:'job-search'});
         done();
       }catch(e){toast(e.message||'Job search failed')}
     },

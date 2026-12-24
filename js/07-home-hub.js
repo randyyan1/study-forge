@@ -11,7 +11,8 @@ let matrixSearchOptionTitle = '';
 let matrixSearchResult = null;
 
 function hubTabsHTML() {
-  const isToday=sec==='plan'&&(!sub||sub==='cal'||sub==='matrix');
+  const isToday=sec==='plan'&&(!sub||sub==='cal');
+  const isMatrix=sec==='plan'&&sub==='matrix';
   const isAgenda=(sec==='plan'&&sub==='agenda')||(sec==='journal'&&sub==='tracking'&&journalTrackTab==='calendar');
   const isGoals=(sec==='journal'&&sub==='tracking'&&journalTrackTab==='goals')||(sec==='tracking'&&sub==='goals');
   const isGPA=sec==='plan'&&sub==='grades';
@@ -23,6 +24,7 @@ function hubTabsHTML() {
     <h2 class="hub-date-title">${esc(dateLabel)}</h2>
     <div class="hub-tab-strip">
       <button class="b sm${isToday?' pri':''}" data-a="navgo" data-g="plan" data-s="cal">${esc(tr('today'))}</button>
+      <button class="b sm${isMatrix?' pri':''}" data-a="navgo" data-g="plan" data-s="matrix">${esc(tr('matrix'))}</button>
       <button class="b sm${isAgenda?' pri':''}" data-a="navgo" data-g="plan" data-s="agenda">${esc(tr('calendar'))}</button>
       <button class="b sm${isGoals?' pri':''}" data-a="navgo" data-g="tracking" data-s="goals">${esc(tr('goals'))}</button>
       <button class="b sm${isGPA?' pri':''}" data-a="navgo" data-g="plan" data-s="grades">GPA</button>
@@ -31,50 +33,18 @@ function hubTabsHTML() {
   </div>`;
 }
 
-function renderMatrixBadges(item) {
-  const pills = [];
-  if (item.scoreDelta) {
-    const cls = item.scoreDelta > 0 ? 'ok' : 'warn';
-    pills.push(`<span class="dm-pill ${cls}">Δ${item.scoreDelta > 0 ? '+' : ''}${item.scoreDelta}</span>`);
-  }
-  if (item.rankShift) {
-    pills.push(`<span class="dm-pill info">${item.rankShift > 0 ? '↑' + item.rankShift : '↓' + Math.abs(item.rankShift)}</span>`);
-  }
-  const confCls = item.confidence === 'High' ? 'ok' : item.confidence === 'Low' ? 'warn' : 'info';
-  pills.push(`<span class="dm-pill ${confCls}">${esc(item.confidence || 'Med')}</span>`);
-  pills.push(`<span class="dm-pill">${item.calibratedEffortMin || item.estEffortMin || 15}m${item.effortMult > 1.05 ? ` (${item.effortMult}x)` : ''}</span>`);
-  if (item.bottleneck && item.bottleneck !== 'clear') {
-    pills.push(`<span class="dm-pill warn">${esc(item.bottleneck)}</span>`);
-  }
-  if (item.gatingTag) {
-    pills.push(`<span class="dm-pill ${item.gatingPct < 0 ? 'warn' : 'ok'}">${esc(item.gatingTag)}</span>`);
-  }
-  if (item.dominated) {
-    pills.push(`<span class="dm-pill err" title="Strictly dominated by ${esc(item.dominatedBy || 'another option')}">Dominated</span>`);
-  }
-  if (item.hasEvidence) {
-    pills.push(`<span class="dm-pill ok">Ev ${Math.round((item.evidenceCoverage || 0) * 100)}%</span>`);
-  }
-  return pills.join('');
-}
-
 function renderMatrixCardItem(item, quadKey) {
-  const scoreTxt = item.manualOverride
-    ? `Raw ${item.rawScore}`
-    : `Adj ${item.adjScore} · Raw ${item.rawScore}`;
   if (item.auto) {
     return `<div class="dm-item dm-auto${item.dominated ? ' is-dominated' : ''}">
       <div class="dm-item-main">
         <div class="dm-item-meta">
           <span class="m">${esc(item.source)}</span>
-          <span class="m"><b>${scoreTxt}</b></span>
         </div>
         <div class="dm-item-title">${esc(item.title)}</div>
         ${item.detail ? `<div class="m">${esc(item.detail)}</div>` : ''}
-        <div class="dm-pill-row">${renderMatrixBadges(item)}</div>
       </div>
       <div class="sf-actions-tight" style="flex-shrink:0">
-        <button class="b sm" style="margin:0" data-dm="research" data-q="${quadKey}" data-id="${esc(item.id)}" data-title="${esc(item.title)}">Evidence</button>
+        <button class="b sm" style="margin:0" data-dm="research" data-q="${quadKey}" data-id="${esc(item.id)}" data-title="${esc(item.title)}">Search</button>
         <button class="b sm pri" style="margin:0" data-dm="exec" data-q="${quadKey}" data-id="${esc(item.id)}">${esc(item.cta || 'Open')}</button>
       </div>
     </div>`;
@@ -83,13 +53,12 @@ function renderMatrixCardItem(item, quadKey) {
     <label class="dm-check">
       <input type="checkbox" data-dm-toggle="${esc(item.id)}"${item.done ? ' checked' : ''}>
       <span class="dm-item-main">
-        <span class="dm-item-title">${esc(item.title)} <span class="m" style="font-size:12px;font-weight:600">${scoreTxt}</span></span>
+        <span class="dm-item-title">${esc(item.title)}</span>
         ${item.detail ? `<span class="m dm-item-sub">${esc(item.detail)}</span>` : ''}
-        <span class="dm-pill-row">${renderMatrixBadges(item)}</span>
       </span>
     </label>
     <div class="dm-item-tools">
-      <button class="b sm" data-dm="research" data-q="${quadKey}" data-id="${esc(item.id)}" data-title="${esc(item.title)}">Evidence</button>
+      <button class="b sm" data-dm="research" data-q="${quadKey}" data-id="${esc(item.id)}" data-title="${esc(item.title)}">Search</button>
       <button class="b sm" data-dm="del" data-id="${esc(item.id)}" aria-label="Remove">✕</button>
     </div>
   </div>`;
@@ -122,16 +91,7 @@ function renderMatrixSearchPanel() {
       <input id="dmSearchIn" placeholder="Topic, deck, or decision…" value="${esc(matrixSearchQuery)}" style="margin:0">
       <button class="b pri sm" style="margin:0" data-dm="runsearch">Search</button>
     </div>
-    ${r ? `<div style="margin-bottom:10px">
-      <div class="dm-pill-row">
-        <span class="dm-pill info">${esc(r.expansion.intentTag)}</span>
-        <span class="dm-pill ok">Coverage ${Math.round((r.evidenceCoverage || 0) * 100)}%</span>
-        <span class="dm-pill${r.conflictsCount ? ' err' : ' ok'}">${r.conflictsCount} conflict${r.conflictsCount === 1 ? '' : 's'}</span>
-        ${(r.expansion.failureTagsUsed || []).map(t => `<span class="dm-pill warn">gap: ${esc(t)}</span>`).join('')}
-      </div>
-      <div class="m" style="font-size:12px;margin-top:4px">${esc(r.expansion.expandedQuery)}</div>
-    </div>
-    <div class="grid-3 sf-gap-8">
+    ${r ? `<div class="grid-3 sf-gap-8">
       ${colHtml('Pros', r.pros || [], 'dm-col-ok')}
       ${colHtml('Cons / Failure Modes', r.cons || [], 'dm-col-warn')}
       ${colHtml('Unknowns', r.unknowns || [], 'dm-col-err')}
@@ -144,9 +104,8 @@ function renderMatrixSearchPanel() {
 }
 
 function decisionMatrixOverviewHTML() {
-  const { signals, quads, criteria, stateContext, rankFlips } = SFBrain.getMatrix({ previewWeights: matrixPreviewWeights });
+  const { quads } = SFBrain.getMatrix({ previewWeights: matrixPreviewWeights });
   const mc = SFBrain.ensureMatrixCriteria();
-  const activeW = matrixPreviewWeights || mc.manual;
   const defs = [
     ['do', 'Do Now', 'Urgent · Important'],
     ['schedule', 'Schedule', 'Important · Plan'],
@@ -159,37 +118,15 @@ function decisionMatrixOverviewHTML() {
     if (matrixLaneFilter === 'auto') return !!it.auto;
     return !it.auto && it.lane === matrixLaneFilter;
   };
-  const pct = x => Math.round((Number(x) || 0) * 100);
-  const cRow = (k, lbl) => {
-    const div = criteria && criteria.divergence ? criteria.divergence[k] : 0;
-    return `<span class="dm-pill">${lbl} <b>${pct(criteria.blended[k])}%</b> <span class="m">(M ${pct(criteria.manual[k])} · E ${pct(criteria.empirical[k])}${Math.abs(div) >= 4 ? ` · ${div > 0 ? '+' : ''}${div}` : ''})</span></span>`;
-  };
   return `<div class="c dm-hero" style="margin-top:12px">
     <div class="pillbar" style="flex-wrap:wrap;gap:8px">
       <div>
-        <h2 style="margin:0">Decision Matrix Overview</h2>
-        <div class="m">${signals.dueCardsCount} due · ${signals.weakWords.length} weak words · Fatigue ${Math.round(((stateContext && stateContext.fatigueIndex) || 0) * 100)}%</div>
+        <h2 style="margin:0">${esc(tr('matrix'))}</h2>
       </div>
       <div class="sf-actions-tight" style="flex-wrap:wrap">
-        <button class="b sm${mc.manualOverride ? ' pri' : ''}" style="margin:0" data-dm="override">${mc.manualOverride ? 'Manual Override ✓' : 'Manual Override'}</button>
-        <button class="b sm${matrixWhatIfOpen ? ' pri' : ''}" style="margin:0" data-dm="whatif">What-If</button>
         <button class="b sm${matrixSearchOpen ? ' pri' : ''}" style="margin:0" data-dm="opensearch">Search</button>
       </div>
     </div>
-    ${criteria ? `<div class="dm-pill-row" style="margin-top:10px">${cRow('impact','Impact')}${cRow('urgency','Urgency')}${cRow('effort','Effort')}${cRow('risk','Risk')}</div>` : ''}
-    ${matrixWhatIfOpen ? `<div class="sq-tile" style="margin-top:10px">
-      <div class="grid-2 sf-gap-8">
-        ${[['impact','Impact'],['urgency','Urgency'],['effort','Effort'],['risk','Risk']].map(([k, lbl]) => `
-          <label class="m"><b>${lbl}: ${Math.round((activeW[k] || 0.25) * 100)}%</b>
-            <input type="range" min="5" max="70" step="1" data-dm-slider="${k}" value="${Math.round((activeW[k] || 0.25) * 100)}">
-          </label>`).join('')}
-      </div>
-      <div class="sf-actions-tight" style="margin-top:8px">
-        <span class="m">${rankFlips ? `${rankFlips} rank flip${rankFlips === 1 ? '' : 's'} previewed` : 'Drag sliders to preview rank flips'}</span>
-        <button class="b pri sm" style="margin:0" data-dm="commitw">Commit Weights</button>
-        <button class="b sm" style="margin:0" data-dm="resetw">Reset</button>
-      </div>
-    </div>` : ''}
   </div>
   ${renderMatrixSearchPanel()}
   <div class="matrix-board" style="margin-bottom:12px">
@@ -318,6 +255,7 @@ function renderAgendaCalendarView(v) {
 window.sfRenderHub = function (v) {
   if (sub === 'grades') { renderPlan(v); v.insertAdjacentHTML('afterbegin', hubTabsHTML()); return; }
   if (sub === 'agenda') return renderAgendaCalendarView(v);
+  if (sub === 'matrix') { v.innerHTML = hubTabsHTML() + decisionMatrixOverviewHTML(); return; }
   return renderTodayHomeView(v);
 };
 
@@ -367,8 +305,8 @@ document.addEventListener('click', e => {
     matrixSearchOpen = !matrixSearchOpen;
     if (matrixSearchOpen && !matrixSearchOptionId) {
       matrixSearchOptionTitle = '';
-      if (!matrixSearchResult && window.SFResearch && SFResearch.runDecisionSearch) {
-        matrixSearchResult = SFResearch.runDecisionSearch(matrixSearchQuery || 'study recall');
+      if (!matrixSearchResult && matrixSearchQuery && window.SFResearch && SFResearch.runDecisionSearch) {
+        matrixSearchResult = SFResearch.runDecisionSearch(matrixSearchQuery);
       }
     }
     render();

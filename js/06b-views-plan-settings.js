@@ -40,8 +40,6 @@ function renderPlan(v){
         <select id="gpaProgramSel">${programOpts.map(p=>`<option value="${esc(p.code)}"${selectedProgram===p.code?' selected':''}>${esc(p.code+' · '+p.name)}</option>`).join('')}</select>
       </label>
       ${categoryRows.length?`<div class="sq-tile" style="margin:8px 0"><div class="m"><b>Program classification reference</b> · ${esc(refProg.name)}</div><div class="dm-pill-row" style="margin-top:6px">${categoryRows.map(([k,v])=>`<span class="dm-pill">${esc(k)} · ${esc(v)}</span>`).join('')}</div><div class="m" style="margin-top:6px">The transcript reference uses these program and category classifications when parsing courses and matching them to the matrix.</div></div>`:''}
-      <label class="b pri sm" style="display:inline-flex;align-items:center;gap:8px;cursor:pointer">Import transcript (PDF or TXT)<input type="file" id="gpaTranscriptFile" accept="application/pdf,.pdf,.txt,text/plain" style="max-width:220px"></label>
-      <div class="m" style="margin-top:6px">PDF needs selectable text; a plain-text transcript also works. Saved locally and synced with your StudyForge backup.</div>
     </div>`;
 
     v.innerHTML=`<div class="sf-wide-panel">
@@ -215,7 +213,8 @@ function renderSettings(v){
     body=window.jobSettingsHTML?window.jobSettingsHTML():'';
   }else if(activeTab==='import'){
     const pending=(S.plan&&Array.isArray(S.plan.transcripts)?S.plan.transcripts:[]).flatMap(tr=>(tr.suggestions||[]).map((c,i)=>({tr,c,i})));
-    const draft=window.gpaProgramDraft||'';
+    const transcripts=S.plan&&Array.isArray(S.plan.transcripts)?S.plan.transcripts:[];
+    const draft=window.gpaProgramDraft||(transcripts.length?transcripts[transcripts.length-1].programCode:'')||'';
     body=((typeof importPanelHTML==='function')?importPanelHTML():'')+`<div class="c"><h2>Transcript</h2><label class="m">Program<select id="gpaProgramSel">${(window.SFProgramReference&&SFProgramReference.programs||[]).map(p=>`<option value="${esc(p.code)}"${draft===p.code?' selected':''}>${esc(p.name)}</option>`).join('')}</select></label><label class="b pri sm" style="display:inline-flex;align-items:center;gap:8px;cursor:pointer">Import transcript<input type="file" id="gpaTranscriptFile" accept=".pdf,.txt,text/plain,application/pdf" style="display:none"></label>${pending.length?pending.map(x=>`<div class="row"><div class="row-body"><b>${esc(x.c.code||'')} ${esc(x.c.name)}</b></div><button class="b sm pri" data-a="gpaapproveclass" data-ti="${esc(x.tr.id)}" data-ci="${x.i}">Add class</button><button class="b sm" data-a="gpaskipclass" data-ti="${esc(x.tr.id)}" data-ci="${x.i}">Skip</button></div>`).join(''):''}</div>`;
   }else if(activeTab==='classes'){
     const progOpts=progList();
@@ -252,7 +251,6 @@ function renderSettings(v){
       return `<div style="margin-bottom:10px"><div class="cls-row">
         <input id="${pid}" value="${esc(P)}">
         <button class="b sm" data-a="hierrename" data-lvl="program" data-p="${esc(P)}" data-in="${pid}">Rename</button>
-        <button class="b sm" data-a="classgpa" data-prog="${esc(P)}">Import transcript</button>
       </div>${clsRows}</div>`;
     }).join('');
     body=`<div class="grid-2">

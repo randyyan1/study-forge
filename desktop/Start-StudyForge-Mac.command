@@ -46,6 +46,32 @@ with open(csp_file, 'r', encoding='utf-8') as f:
 os.chdir(app_dir)
 
 class SFHandler(http.server.SimpleHTTPRequestHandler):
+    def do_GET(self):
+        parsed = self.path.split('?', 1)
+        if parsed[0] == '/job-proxy':
+            from urllib.parse import parse_qs, urlparse
+            import urllib.request
+            target = parse_qs(parsed[1] if len(parsed) > 1 else '').get('url', [''])[0]
+            try:
+                u = urlparse(target)
+                ok = u.scheme == 'https' and (u.hostname or '').lower().endswith('jobbank.gc.ca')
+            except Exception:
+                ok = False
+            if not ok:
+                self.send_response(400); self.end_headers(); self.wfile.write(b'Bad job URL'); return
+            try:
+                req = urllib.request.Request(target, headers={'User-Agent': 'StudyForge/1.0'})
+                with urllib.request.urlopen(req, timeout=12) as r:
+                    body = r.read()
+                    self.send_response(r.status)
+                    self.send_header('Content-Type', 'text/html; charset=utf-8')
+                    self.send_header('Cache-Control', 'no-store')
+                    self.end_headers()
+                    self.wfile.write(body)
+            except Exception as err:
+                self.send_response(502); self.end_headers(); self.wfile.write(str(err).encode('utf-8', 'replace'))
+            return
+        return super().do_GET()
     extensions_map = {
         **http.server.SimpleHTTPRequestHandler.extensions_map,
         '.js': 'application/javascript; charset=utf-8',
