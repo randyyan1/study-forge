@@ -444,6 +444,7 @@ test('check answer grades the saved answer, not the question wording', () => {
   const hit = fn(card, 'It increases sodium reabsorption and potassium excretion');
   const para = fn(card, 'Aldosterone makes the kidney retain salt and dump potassium');
   const lowerK = fn(card, 'retaining sodium while lowering potassium');
+  const reducesK = fn(card, 'It retains sodium and reduces potassium');
   const miss = fn(card, 'It decreases sodium reabsorption');
   const lowers = fn(card, 'It lowers sodium reabsorption and potassium excretion');
   const later = fn(card, 'It reduces potassium excretion and sodium reabsorption');
@@ -454,10 +455,15 @@ test('check answer grades the saved answer, not the question wording', () => {
   const adhPara = fn(adh, 'ADH reduces water loss from the kidney.');
   const insulin = { front: 'What does insulin do to blood glucose?', back: 'Insulin lowers blood glucose.' };
   const insulinPara = fn(insulin, 'Insulin increases glucose uptake into cells.');
+  const reducesNa = fn(card, 'It reduces sodium reabsorption');
+  const seqCard = { front: 'When should the medication be taken?', back: 'Take the medication before meals.' };
+  const seqFlip = fn(seqCard, 'Take the medication after meals');
+
   assert.ok(hit.pct >= 82, `expected a strong score, got ${hit.pct}`);
   assert.ok(para.pct >= 82, `expected a paraphrase to pass, got ${para.pct}`);
   assert.equal(lowerK.inversions.length, 0, `expected lowering potassium to stay a paraphrase, got ${lowerK.inversions}`);
   assert.doesNotMatch(lowerK.message, /Directional Inversion/);
+  assert.equal(reducesK.inversions.length, 0, `expected reducing potassium to stay a paraphrase, got ${reducesK.inversions}`);
   assert.match(hit.message, /Answer: Increases sodium reabsorption/);
   assert.ok(miss.pct < hit.pct);
   assert.ok(miss.inversions.length || miss.pct < 82);
@@ -468,6 +474,9 @@ test('check answer grades the saved answer, not the question wording', () => {
   assert.ok(reordered.inversions.length && reordered.pct < 82, `expected a reordered reversal to fail, got ${reordered.pct}`);
   assert.equal(adhPara.inversions.length, 0, `expected an ADH paraphrase not to invert, got ${adhPara.inversions}`);
   assert.equal(insulinPara.inversions.length, 0, `expected an insulin paraphrase not to invert, got ${insulinPara.inversions}`);
+  assert.ok(reducesNa.inversions.length, `expected reduced sodium reabsorption to invert, got ${reducesNa.pct}`);
+  assert.ok(seqFlip.inversions.includes('sequence order (before vs. after)'), `expected before/after to invert, got ${seqFlip.inversions}`);
+  assert.ok(seqFlip.pct < 82, `expected a before/after flip to stay below strong recall, got ${seqFlip.pct}`);
 });
 
 test('review queue matches ids even when the type differs and Again returns the card', () => {

@@ -1614,7 +1614,7 @@ function gradeWrittenFlashcardAnswer(card, ansTxt){
       const groups=[[]];
       for(let j=start;j>=0&&j<toks.length;j+=step){
         if(clauseBreak(toks[j])||isPolar(toks[j]))break;
-        if(toks[j]==='and'||toks[j]==='or'){if(groups[groups.length-1].length)groups.push([]);continue}
+        if(toks[j]==='and'||toks[j]==='or'){if(step<0)break;if(groups[groups.length-1].length)groups.push([]);continue}
         const c=canon(toks[j].replace(/^[.%+\-]+|[.%+\-]+$/g,''));
         if(c&&!stopWords.has(c)&&c.length>=3)groups[groups.length-1][step<0?'unshift':'push'](c);
       }
