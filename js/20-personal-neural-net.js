@@ -73,8 +73,9 @@ window.SFNeuralNet = (() => {
   const HUBER_DELTA = 0.15;
   const MIN_REAL_DATA_STEPS = 30;
   const MIN_REAL_OUTCOMES = 12;
-  const MIN_VAL_ACTIVITY = 8;
-  const MIN_VAL_HEAD = 5;
+  const MIN_VAL_ACTIVITY = 5;
+  const MIN_VAL_HEAD = 4;
+  const OUTCOME_EVENTS = new Set(['card:reviewed', 'problem:solved', 'test:completed', 'lab:completed', 'card:diagnostic', 'test:item-missed']);
 
   const customSections = new Map();
   let _busWired = false;
@@ -91,6 +92,7 @@ window.SFNeuralNet = (() => {
     modelVer: 0,
     replayBuffer: [],
     validationSet: [],
+    ingestQueue: [],
     anchorWeights: null,
     fisherDiag: null,
     moments: null,
@@ -160,7 +162,11 @@ window.SFNeuralNet = (() => {
     }
     if (!Array.isArray(_heavy.replayBuffer)) _heavy.replayBuffer = [];
     if (!Array.isArray(_heavy.validationSet)) _heavy.validationSet = [];
+    if (!Array.isArray(_heavy.ingestQueue)) _heavy.ingestQueue = [];
     if (!Array.isArray(_heavy.upgradeLog)) _heavy.upgradeLog = [];
+    if (!_ingestQueue.length && _heavy.ingestQueue.length) {
+      _heavy.ingestQueue.forEach(s => { if (s && !s.synthetic) _ingestQueue.push(s); });
+    }
     _heavy.modelVer = Math.max(_heavy.modelVer || 0, net.modelVer || 0);
   }
 
@@ -339,6 +345,7 @@ window.SFNeuralNet = (() => {
       modelVer: 0,
       replayBuffer: [],
       validationSet: [],
+      ingestQueue: [],
       anchorWeights: extractWeights(net),
       fisherDiag: makeZeroStats(),
       moments: makeEmptyMoments(),
@@ -558,6 +565,7 @@ window.SFNeuralNet = (() => {
         }
         S.brain.neuralNet = fresh;
         ensureHeavyStructures(fresh);
+        restoreCausalContext(fresh);
         return pretrainIfNeeded(ensureGrownNodes(fresh));
       }
       if (cur && typeof cur === 'object') {
@@ -586,6 +594,7 @@ window.SFNeuralNet = (() => {
       }
       S.brain.neuralNet = fresh;
       ensureHeavyStructures(fresh);
+      restoreCausalContext(fresh);
       return pretrainIfNeeded(ensureGrownNodes(fresh));
     }
 
@@ -644,7 +653,26 @@ window.SFNeuralNet = (() => {
       evening: { sum: 0, n: 0 }, night: { sum: 0, n: 0 }
     }, cur.circadianAcc || {});
     ensureHeavyStructures(cur);
+    restoreCausalContext(cur);
     return pretrainIfNeeded(ensureGrownNodes(cur));
+  }
+
+  function persistCausalContext(net, x, hour) {
+    if (!net || !Array.isArray(x) || x.length !== IN_DIM) return;
+    net.lastContextX = x.slice();
+    net.lastContextHour = Number.isFinite(hour) ? hour : new Date().getHours();
+  }
+
+  function restoreCausalContext(net) {
+    if (_prevX && _prevX.length === IN_DIM) return;
+    if (net && Array.isArray(net.lastContextX) && net.lastContextX.length === IN_DIM && net.lastContextX.every(Number.isFinite)) {
+      _prevX = net.lastContextX.slice();
+      _prevHour = Number.isFinite(net.lastContextHour) ? net.lastContextHour : new Date().getHours();
+    }
+  }
+
+  function persistIngestQueue() {
+    _heavy.ingestQueue = _ingestQueue.slice(-REPLAY_MAX);
   }
 
   function getGenMatrixGates() {
@@ -676,7 +704,7 @@ window.SFNeuralNet = (() => {
     const st = stateOverride || (typeof S !== 'undefined' && S ? S : {});
     const now = Date.now();
     const hr = Number.isFinite(hourOverride) ? hourOverride : new Date().getHours();
-    const dToday = typeof today === 'function' ? today() : new Date().toLocaleDateString('en-CA');
+    const dToday = typeof logicalDay === 'function' ? logicalDay() : (typeof today === 'function' ? today() : new Date().toLocaleDateString('en-CA'));
     const net = ensureNet();
 
     // 1. study (4 standardized neurons with log-clamped latency & stability)
@@ -990,8 +1018,14 @@ window.SFNeuralNet = (() => {
     if (!buf.length) return [];
     const desired = Math.min(buf.length, Math.max(2, Math.round(freshCount * (replayRatio / Math.max(0.1, 1 - replayRatio)))));
     const replay = [];
-    const step = Math.max(1, Math.floor(buf.length / desired));
-    for (let i = 0; i < buf.length && replay.length < desired; i += step) replay.push(buf[i]);
+    const hard = buf.filter(s => s && s.isHard);
+    const rest = buf.filter(s => s && !s.isHard);
+    hard.forEach(s => { if (replay.length < Math.max(1, Math.ceil(desired / 2))) replay.push(s); });
+    const pool = rest.length ? rest : buf;
+    const step = Math.max(1, Math.floor(pool.length / Math.max(1, desired - replay.length)));
+    for (let i = 0; i < pool.length && replay.length < desired; i += step) {
+      if (!replay.includes(pool[i])) replay.push(pool[i]);
+    }
     return replay;
   }
 
@@ -1323,6 +1357,7 @@ window.SFNeuralNet = (() => {
 
     // Strictly real samples only — never seed synthetic data on automatic or manual real consolidation
     const fresh = _ingestQueue.splice(0, _ingestQueue.length).filter(s => s && !s.synthetic);
+    persistIngestQueue();
     if (!fresh.length && !_heavy.replayBuffer.length) {
       return { ok: false, promoted: false, reason: 'empty_queue' };
     }
@@ -1428,18 +1463,28 @@ window.SFNeuralNet = (() => {
     const countReal = opts.countReal !== false;
     if (countReal) net.realSampleCount = (net.realSampleCount || 0) + 1;
     const trainTotal = _heavy.replayBuffer.length + _ingestQueue.length;
-    // Hold out every 5th real sample (after initial 4 training samples) into disjoint validationSet
-    const sendToVal = countReal && trainTotal >= 4 && (net.realSampleCount % 5 === 0);
+    const valForSection = _heavy.validationSet.filter(v => v && v.section === sample.section).length;
+    const trainedSection = (net.sectionCounts && net.sectionCounts[sample.section]) || 0;
+    // Hold out every 5th real sample after the first 4. Extra section holdout waits until that section already trained.
+    const sendToVal = countReal && trainTotal >= 4 && (
+      net.realSampleCount % 5 === 0 ||
+      (valForSection < 1 && trainedSection >= 1 && trainTotal >= 8 && _heavy.validationSet.length < 12)
+    );
     if (sendToVal) {
       pushValidation(sample, _heavy);
+      net.sectionCounts[sample.section] = (net.sectionCounts[sample.section] || 0) + 1;
+      net.sectionLastTs[sample.section] = sample.ts;
       net.telemetry.validationSize = _heavy.validationSet.length;
+      persistIngestQueue();
       if (typeof save === 'function') save();
       return { split: 'validation', sample };
     }
     updateBaselines(net, sample);
     applyFastUpdate(net, sample);
     _ingestQueue.push(sample);
+    persistIngestQueue();
     net.fastState.pendingCount = _ingestQueue.length;
+    if (typeof save === 'function') save();
     return { split: 'train', sample };
   }
 
@@ -1721,18 +1766,43 @@ window.SFNeuralNet = (() => {
 
   function mapEventToTarget(event, payload) {
     const ev = String(event || '');
-    if (ev === 'genmatrix:updated') return { section: 'study', reward: payload && payload.rating === 'good' ? 1.15 : payload && payload.rating === 'bad' ? 0.35 : 0.8, meta: payload };
-    if (ev === 'decision:outcome') return { section: (payload && SECTIONS.includes(payload.section)) ? payload.section : 'plan', reward: clamp(Number(payload && payload.actualOutcome) || 0.7, 0.25, 1.35), meta: payload };
-    if (ev === 'card:reviewed') return { section: 'study', reward: (payload && payload.q >= 2) ? 1.0 : 0.55, meta: payload };
-    if (ev === 'cards:changed') return { section: 'study', reward: 0.75, meta: payload };
-    if (ev === 'notes:imported' || ev === 'ink:stroke') return { section: 'notes', reward: 0.9, meta: Object.assign({ source: ev === 'ink:stroke' ? 'ink' : 'note' }, payload) };
-    if (ev === 'problem:solved') return { section: 'problems', reward: (payload && payload.ok === false) ? 0.5 : 1.05, meta: payload };
-    if (ev === 'test:completed') return { section: 'test', reward: Math.max(0.4, (Number(payload && payload.acc) || 70) / 100), meta: payload };
-    if (ev === 'book:updated' || ev === 'reader:page') return { section: 'read', reward: 0.85, meta: payload };
-    if (ev === 'journal:saved') return { section: 'journal', reward: 0.95, meta: payload };
-    if (ev === 'focus:completed' || ev === 'coach:graded' || ev === 'words:changed' || ev === 'eye:completed') return { section: 'mind', reward: 0.9, meta: payload };
-    if (ev === 'goal:updated' || ev === 'event:added' || ev === 'finance:updated' || ev === 'screentime:logged') return { section: 'plan', reward: 0.8, meta: payload };
-    if (ev === 'lab:added') return { section: 'study', reward: 0.85, meta: payload };
+    const p = payload && typeof payload === 'object' ? payload : {};
+    if (ev === 'genmatrix:updated') return { section: 'study', reward: p.rating === 'good' ? 1.15 : p.rating === 'bad' ? 0.35 : 0.8, meta: p };
+    if (ev === 'decision:outcome') return { section: SECTIONS.includes(p.section) ? p.section : 'plan', reward: clamp(Number(p.actualOutcome) || 0.7, 0.25, 1.35), meta: p };
+    if (ev === 'card:reviewed') {
+      const q = Number(p.q);
+      const reward = q >= 3 ? 1.08 : q >= 2 ? 1.0 : q === 1 ? 0.62 : 0.38;
+      return { section: 'study', reward, meta: p };
+    }
+    if (ev === 'card:diagnostic') {
+      const missed = (Array.isArray(p.inversions) && p.inversions.length) || (Array.isArray(p.missedNums) && p.missedNums.length) || Number(p.missingCount) > 0;
+      return { section: 'study', reward: missed ? 0.42 : 0.78, meta: Object.assign({ source: 'diagnostic', recallY: missed ? 0.22 : 0.72 }, p) };
+    }
+    if (ev === 'card:edited' || ev === 'cards:changed') return { section: 'study', reward: ev === 'card:edited' ? 0.72 : 0.75, meta: p };
+    if (ev === 'notes:imported' || ev === 'ink:stroke') return { section: 'notes', reward: 0.9, meta: Object.assign({ source: ev === 'ink:stroke' ? 'ink' : 'note' }, p) };
+    if (ev === 'problem:solved') return { section: 'problems', reward: p.ok === false ? 0.5 : 1.05, meta: p };
+    if (ev === 'test:completed') return { section: 'test', reward: Math.max(0.4, (Number(p.acc) || 70) / 100), meta: p };
+    if (ev === 'test:item-missed') return { section: 'test', reward: 0.4, meta: Object.assign({ ok: false, recallY: 0.15, source: 'test-miss' }, p) };
+    if (ev === 'test:item-hit') return { section: 'test', reward: 0.95, meta: Object.assign({ ok: true, recallY: 0.9, source: 'test-hit' }, p) };
+    if (ev === 'book:updated' || ev === 'reader:page' || ev === 'reader:dwell') {
+      const meta = Object.assign({}, p);
+      if (!Number.isFinite(Number(meta.sec)) && Number.isFinite(Number(p.dwellSec))) meta.sec = Number(p.dwellSec);
+      return { section: 'read', reward: ev === 'reader:dwell' ? 0.82 : 0.85, meta };
+    }
+    if (ev === 'journal:saved' || ev === 'echo:kept' || ev === 'reminder:pinned') {
+      return { section: 'journal', reward: ev === 'echo:kept' ? 0.88 : ev === 'reminder:pinned' ? 0.8 : 0.95, meta: Object.assign({ source: ev }, p) };
+    }
+    if (ev === 'eye:completed') {
+      const acc = Number(p.acc);
+      return { section: 'mind', reward: Number.isFinite(acc) ? clamp(0.4 + acc / 160, 0.4, 1.1) : 0.9, meta: Object.assign({ source: 'eye', recallY: Number.isFinite(acc) ? clamp(acc / 100, 0, 1) : 0.8 }, p) };
+    }
+    if (ev === 'focus:completed' || ev === 'coach:graded' || ev === 'words:changed') return { section: 'mind', reward: 0.9, meta: p };
+    if (ev === 'goal:updated' || ev === 'event:added' || ev === 'finance:updated' || ev === 'screentime:logged' || ev === 'grade:updated') return { section: 'plan', reward: 0.8, meta: p };
+    if (ev === 'lab:added') return { section: 'study', reward: 0.85, meta: p };
+    if (ev === 'lab:completed') {
+      const acc = Number(p.total) > 0 ? (Number(p.matched) || 0) / Number(p.total) : 0.7;
+      return { section: 'study', reward: clamp(0.45 + acc * 0.6, 0.4, 1.1), meta: Object.assign({ acc: acc * 100, recallY: acc, source: 'lab' }, p) };
+    }
     return null;
   }
 
@@ -1754,7 +1824,23 @@ window.SFNeuralNet = (() => {
     const enc = encodeContext(stateOverride, hourOverride);
     _prevX = enc.flat.slice();
     _prevHour = Number.isFinite(hourOverride) ? hourOverride : new Date().getHours();
+    persistCausalContext(ensureNet(), _prevX, _prevHour);
     return _prevX.slice();
+  }
+
+  function flushTrainQueue(force) {
+    if (!_ingestQueue.length) return;
+    const run = () => { consolidateNow({ async: true }); };
+    if (force || _ingestQueue.length >= 3) {
+      clearTimeout(_flushTimer); _flushTimer = 0;
+      if (typeof window !== 'undefined' && window.SFWorkload && SFWorkload.scheduleHeavyIdle) {
+        SFWorkload.scheduleHeavyIdle('nn:consolidate', run);
+      } else {
+        consolidateNow({ async: false });
+      }
+    } else {
+      scheduleQueueFlush();
+    }
   }
 
   function observe(event, payload) {
@@ -1762,6 +1848,7 @@ window.SFNeuralNet = (() => {
     if (typeof window !== 'undefined' && window._sfSimActive) return;
     const net = ensureNet();
     if (!net.enabled || net.hyper.autoTrain === false) return;
+    restoreCausalContext(net);
 
     const postEnc = encodeContext();
     const nowHr = (payload && Number.isFinite(payload.hour)) ? payload.hour : new Date().getHours();
@@ -1769,15 +1856,21 @@ window.SFNeuralNet = (() => {
     if (!_prevX || _prevX.length !== IN_DIM) {
       _prevX = postEnc.flat.slice();
       _prevHour = nowHr;
+      persistCausalContext(net, _prevX, _prevHour);
+      if (typeof save === 'function') save();
       return;
     }
     const xEarlier = _prevX.slice();
     const hrEarlier = Number.isFinite(_prevHour) ? _prevHour : nowHr;
     _prevX = postEnc.flat.slice();
     _prevHour = nowHr;
+    persistCausalContext(net, _prevX, _prevHour);
 
     const mapped = mapEventToTarget(event, payload);
-    if (!mapped) return;
+    if (!mapped) {
+      if (typeof save === 'function') save();
+      return;
+    }
     const metaWithHour = Object.assign({ hour: hrEarlier }, mapped.meta || {});
     const sample = sanitizeSample(mapped.section, mapped.reward, xEarlier, metaWithHour, { allowSynthetic: false });
     if (!sample) return;
@@ -1785,16 +1878,7 @@ window.SFNeuralNet = (() => {
     if (routed.split === 'validation') return;
     learnGrownNodes(net, sample.section, sample.reward);
     maybeGrowNode(net, sample.section, 'study');
-    if (_ingestQueue.length >= 5) {
-      clearTimeout(_flushTimer); _flushTimer = 0;
-      if (typeof window !== 'undefined' && window.SFWorkload && SFWorkload.scheduleHeavyIdle) {
-        SFWorkload.scheduleHeavyIdle('nn:consolidate', () => { consolidateNow({ async: true }); });
-      } else {
-        consolidateNow({ async: true });
-      }
-    } else {
-      scheduleQueueFlush();
-    }
+    flushTrainQueue(OUTCOME_EVENTS.has(String(event || '')));
   }
 
   function meanAbs(arr) {
@@ -1816,9 +1900,17 @@ window.SFNeuralNet = (() => {
     const useNnAct = !!valComp.nnBeatsActivity;
     const useNnRec = !!valComp.nnBeatsRecall;
     const useNnLat = !!valComp.nnBeatsLatency;
-    const activeProbs = useNnAct ? fw.probs : baseProbs;
-    const activeRecall = useNnRec ? fw.recallProb : baseRec;
-    const activeLatSec = useNnLat ? fw.expectedLatencySec : denormLatencySec(baseLatNorm);
+    const realN = net.realSampleCount || 0;
+    const valN = valComp.valCount || 0;
+    const affinityWeight = useNnAct ? 1 : (realN >= 8 && valN >= 3 ? 0.45 : realN >= 4 ? 0.22 : 0);
+    const recallWeight = useNnRec ? 1 : (realN >= 8 && (valComp.recallValCount || 0) >= 2 ? 0.4 : 0);
+    const latencyWeight = useNnLat ? 1 : (realN >= 8 && (valComp.latencyValCount || 0) >= 2 ? 0.35 : 0);
+    const blend = (nnVal, baseVal, w) => nnVal * w + baseVal * (1 - w);
+    const activeProbs = useNnAct ? fw.probs : (affinityWeight > 0
+      ? fw.probs.map((p, i) => blend(p, baseProbs[i], affinityWeight))
+      : baseProbs);
+    const activeRecall = blend(fw.recallProb, baseRec, recallWeight);
+    const activeLatSec = blend(fw.expectedLatencySec, denormLatencySec(baseLatNorm), latencyWeight);
 
     const ranked = SECTIONS.map((s, i) => ({
       section: s,
@@ -1849,6 +1941,9 @@ window.SFNeuralNet = (() => {
       baselineRecall: baseRec,
       expectedLatencySec: activeLatSec,
       baselineLatencySec: denormLatencySec(baseLatNorm),
+      affinityWeight,
+      recallWeight,
+      latencyWeight,
       activeSource: {
         activity: useNnAct ? 'neural' : 'hourly-baseline',
         recall: useNnRec ? 'neural' : 'avg-baseline',
@@ -1895,15 +1990,28 @@ window.SFNeuralNet = (() => {
   function getGenMatrixModulation() {
     const net = ensureNet();
     const pred = predict();
+    const realN = net.realSampleCount || 0;
+    const mix = clamp((realN - 3) / 12, 0, 1);
     const angleMultipliers = {};
     GEN_CHANNELS.forEach(ch => {
-      angleMultipliers[ch] = pred.genBottleneck[ch] ? pred.genBottleneck[ch].multiplier : 1.0;
+      const raw = pred.genBottleneck[ch] ? pred.genBottleneck[ch].multiplier : 1.0;
+      angleMultipliers[ch] = 1 + mix * (raw - 1);
     });
+    if (mix > 0) {
+      if (pred.expectedRecall < 0.72) {
+        angleMultipliers.if_cond = clamp(angleMultipliers.if_cond * 1.06, 0.55, 1.55);
+        angleMultipliers.visual_cloze = clamp(angleMultipliers.visual_cloze * 1.05, 0.55, 1.55);
+      } else if (pred.expectedRecall > 0.86 && pred.expectedLatencySec < 9) {
+        angleMultipliers.connection = clamp(angleMultipliers.connection * 1.05, 0.55, 1.55);
+        angleMultipliers.after_if = clamp(angleMultipliers.after_if * 1.04, 0.55, 1.55);
+      }
+    }
     return {
       angleMultipliers,
-      targetClozeShift: (net.persona.visualVsVerbal || 0) * 0.12,
-      targetBackScale: clamp(1 - (net.persona.deepVsSprint || 0) * 0.12, 0.8, 1.25),
-      coupling: net.hyper.genCoupling
+      targetClozeShift: mix * (net.persona.visualVsVerbal || 0) * 0.12,
+      targetBackScale: mix ? clamp(1 - (net.persona.deepVsSprint || 0) * 0.12, 0.8, 1.25) : 1,
+      coupling: net.hyper.genCoupling,
+      mix
     };
   }
 
@@ -1939,6 +2047,7 @@ window.SFNeuralNet = (() => {
       modelVer: net.modelVer,
       replayBuffer: _heavy.replayBuffer.slice(-REPLAY_MAX),
       validationSet: _heavy.validationSet.slice(-VAL_MAX),
+      ingestQueue: (_heavy.ingestQueue || _ingestQueue).slice(-REPLAY_MAX),
       anchorWeights: _heavy.anchorWeights,
       fisherDiag: _heavy.fisherDiag,
       moments: _heavy.moments,
@@ -1954,6 +2063,10 @@ window.SFNeuralNet = (() => {
     _heavy.modelVer = +hv.modelVer || 0;
     if (Array.isArray(hv.replayBuffer)) _heavy.replayBuffer = hv.replayBuffer.slice(-REPLAY_MAX);
     if (Array.isArray(hv.validationSet)) _heavy.validationSet = hv.validationSet.slice(-VAL_MAX);
+    if (Array.isArray(hv.ingestQueue)) {
+      _heavy.ingestQueue = hv.ingestQueue.filter(s => s && !s.synthetic).slice(-REPLAY_MAX);
+      if (!_ingestQueue.length) _heavy.ingestQueue.forEach(s => _ingestQueue.push(s));
+    }
     if (hv.anchorWeights && isValidMat(hv.anchorWeights.W1, H1_DIM, IN_DIM)) _heavy.anchorWeights = hv.anchorWeights;
     if (hv.fisherDiag && isValidMat(hv.fisherDiag.W1, H1_DIM, IN_DIM)) _heavy.fisherDiag = hv.fisherDiag;
     if (hv.moments && hv.moments.m && isValidMat(hv.moments.m.W1, H1_DIM, IN_DIM)) _heavy.moments = hv.moments;
@@ -2062,7 +2175,10 @@ window.SFNeuralNet = (() => {
     ensureNet,
     encodeContext,
     primePrevState,
-    getPrevX: () => (_prevX ? _prevX.slice() : null),
+    getPrevX: () => {
+      restoreCausalContext(ensureNet());
+      return _prevX ? _prevX.slice() : null;
+    },
     forward,
     predict,
     evaluateAgainstBaselines,

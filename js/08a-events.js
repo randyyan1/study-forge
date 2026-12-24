@@ -468,7 +468,7 @@ const ACTIONS={
   },
   echodemo:()=>{demoEcho={id:'demo',title:'Tough Clinical Day',created:addDays(today(),-32),txt:'Felt overwhelmed during clinicals today, worried I would never remember all the protocols.'};render()},
   echodemooff:()=>{demoEcho=null;render()},
-  echoseen:t=>{const e=S.mind.echoes.find(x=>x.id==t.dataset.id);if(e){e.seen=true;save();render();if(echoPeekOpen)renderModal()}},
+  echoseen:t=>{const e=S.mind.echoes.find(x=>x.id==t.dataset.id);if(e){e.seen=true;save();if(window.SFBus)SFBus.emit('echo:kept',{id:e.id,trigger:e.trigger||''});render();if(echoPeekOpen)renderModal()}},
   savephotodrive:()=>{S.mind.drivePhotoUrl=val('drivePhotoUrl').trim();save();toast('Drive folder link saved');render()},
   photodel:async t=>{const id=t.dataset.id;S.mind.photos=(S.mind.photos||[]).filter(p=>p.id!=id);await tdel('photo_'+id);save();render()},
   litopen:t=>{
