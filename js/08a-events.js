@@ -527,7 +527,10 @@ const ACTIONS={
     const e=S.mind.echoes.find(x=>x.id==t.dataset.id);
     if(!e)return;
     if(window.SFBrain&&SFBrain.recordEchoFeedback)SFBrain.recordEchoFeedback(e.id,true);
-    else {e.seen=true;save()}
+    else {
+      e.seen=true;save();
+      if(window.SFBus)SFBus.emit('echo:kept',{id:e.id,trigger:e.trigger||''});
+    }
     const root=$('modalRoot');if(root&&root.querySelector('.clarify-modal'))root.innerHTML='';
     render();if(echoPeekOpen)renderModal();
   },

@@ -2203,6 +2203,128 @@ test('Drive folder sync, overnight brief, kill switch, and job relay run without
   }
 });
 
+test('real study events become neural samples and predictions feed matrix and cards', () => {
+  const nnSrc = fs.readFileSync(path.join(root, 'js/20-personal-neural-net.js'), 'utf8');
+  const matrixSrc = fs.readFileSync(path.join(root, 'js/brain-matrix.js'), 'utf8');
+  const noteSrc = fs.readFileSync(path.join(root, 'js/16-notes-to-cards-engine.js'), 'utf8');
+  const state = {
+    cards: [{ id: 'c1', front: 'If preload rises?', back: 'Stroke volume rises', course: 'Physio', deck: 'Physio', due: 0, avgSec: 7, lapses: 1 }],
+    books: [], lib: [{ id: 'd1', title: 'Notes', n: 4, pos: 1, hl: [], bm: [] }], docs: [], words: [],
+    plan: { courses: [], events: [], goals: [] },
+    mind: { journal: [], rev: {}, focus: {}, echoes: [], chat: [] },
+    problems: { tracks: {}, hist: [], daily: {} },
+    brain: { policy: {}, cardGenMatrix: { angleWeights: { if_cond: 1, if_not: 1, before_if: 1, after_if: 1, visual_cloze: 1, connection: 1 }, clozeRatio: 0.25, avgBackWords: 14 } },
+    hub: { st: {}, matrixGoals: [] },
+    sessions: [], finance: {}
+  };
+  const ctx = makeBrowserCtx({
+    S: state,
+    document: { addEventListener() {} },
+    localStorage: { getItem: () => null, setItem() {} },
+    save: () => {},
+    today: () => '2026-12-24',
+    logicalDay: () => '2026-12-24',
+    upcomingExamAlerts: () => [],
+    courseStats: () => ({ curAvg: null }),
+    addCard: (f, b, d) => state.cards.push({ id: 'c' + state.cards.length, front: f, back: b, deck: d }),
+    rid: () => 'r' + Math.random().toString(36).slice(2, 8)
+  });
+  const core = fs.readFileSync(path.join(root, 'js/01a-core-ai.js'), 'utf8');
+  vm.runInContext(core.slice(core.indexOf('const addDays='), core.indexOf('const normWord=')), ctx);
+  vm.runInContext(nnSrc, ctx);
+  vm.runInContext(matrixSrc, ctx);
+  vm.runInContext(noteSrc, ctx);
+  const nn = ctx.SFNeuralNet;
+  const beforeMod = nn.getGenMatrixModulation();
+  assert.equal(beforeMod.mix, 0);
+  assert.ok(Object.values(beforeMod.angleMultipliers).every(v => v === 1), 'Untrained generation must stay neutral');
+
+  const events = [
+    ['card:reviewed', { q: 3, sec: 6, course: 'Physio', hour: 11 }],
+    ['reader:dwell', { docId: 'd1', page: 2, dwellSec: 18, hour: 11 }],
+    ['card:diagnostic', { inversions: ['negation / condition'], missedNums: [], missingCount: 0, hour: 11 }],
+    ['card:reviewed', { q: 0, sec: 14, course: 'Physio', hour: 11, leech: true }],
+    ['problem:solved', { ok: false, sec: 22, track: 'math', hour: 11 }],
+    ['test:item-missed', { cardId: 'c1', mode: 'quiz', sec: 9, hour: 11 }],
+    ['journal:saved', { d: '2026-12-24', hour: 11 }],
+    ['focus:completed', { minutes: 25, hour: 11 }],
+    ['book:updated', { title: 'Note', hour: 11 }],
+    ['lab:completed', { matched: 4, total: 5, hour: 11 }],
+    ['grade:updated', { course: 'Physio', hour: 11 }],
+    ['cards:changed', { id: 'c1', course: 'Physio', hour: 11 }],
+    ['echo:kept', { id: 'e1', hour: 11 }],
+    ['eye:completed', { acc: 80, sec: 40, hour: 11 }]
+  ];
+  events.forEach(([ev, payload]) => nn.observe(ev, payload));
+  const net = nn.ensureNet();
+  assert.ok(net.realSampleCount >= 12, `Expected mapped study events to train, got ${net.realSampleCount}`);
+  assert.ok((net.sectionCounts.read || 0) >= 1, 'Reader dwell should train the reading head');
+  assert.ok((net.sectionCounts.test || 0) >= 1, 'Missed quiz items should train the test head');
+  assert.ok((net.sectionCounts.plan || 0) >= 1, 'Grade updates should train the plan head');
+  const hv = nn.exportHeavyState();
+  const seenSections = new Set(hv.replayBuffer.concat(hv.validationSet, hv.ingestQueue || []).map(s => s.section));
+  assert.ok(seenSections.has('read') && seenSections.has('test') && seenSections.has('plan'));
+  assert.ok((hv.replayBuffer.length + hv.validationSet.length + (hv.ingestQueue || []).length) >= 8);
+  const valIds = new Set(hv.validationSet.map(x => x.id));
+  assert.ok(hv.replayBuffer.every(x => !valIds.has(x.id)));
+  const labeled = hv.replayBuffer.concat(hv.validationSet, hv.ingestQueue || []);
+  const dwell = labeled.find(s => s.meta && s.meta.dwellSec === 18);
+  const eye = labeled.find(s => s.meta && s.meta.source === 'eye');
+  assert.ok(dwell && dwell.latY == null, 'Reader dwell must not become a latency label');
+  assert.ok(eye && eye.latY == null, 'Eye session length must not become a latency label');
+  const beforeEditPair = nn.ensureNet().realSampleCount;
+  nn.observe('card:edited', { course: 'Physio', hour: 11 });
+  nn.observe('cards:changed', { id: 'c1', course: 'Physio', hour: 11 });
+  assert.equal(nn.ensureNet().realSampleCount, beforeEditPair + 1, 'One card edit should create one sample');
+  const beforeBlind = nn.ensureNet().realSampleCount;
+  nn.observe('eye:completed', { acc: null, mode: 'pursuit', sec: 30, hour: 11 });
+  assert.equal(nn.ensureNet().realSampleCount, beforeBlind + 1);
+  const blind = nn.exportHeavyState();
+  const blindEye = blind.replayBuffer.concat(blind.validationSet, blind.ingestQueue || []).find(s => s.meta && s.meta.mode === 'pursuit');
+  assert.ok(blindEye && blindEye.recallY == null, 'Missing eye accuracy must not train as failed recall');
+  const queued = { id: 'queued_local', section: 'study', targetIdx: 0, x: nn.encodeContext(state, 11).flat.slice(), hour: 11, reward: 0.8, recallY: null, latY: null, stratum: 'study:general', isHard: false, ts: Date.now(), synthetic: false, meta: {} };
+  const remoteQ = Object.assign({}, queued, { id: 'queued_remote' });
+  nn.hydrateHeavyState({ modelVer: nn.ensureNet().modelVer, replayBuffer: blind.replayBuffer, validationSet: blind.validationSet, ingestQueue: [queued] }, true);
+  assert.ok(nn.exportHeavyState().ingestQueue.some(s => s.id === 'queued_local'), 'Hydration should keep a saved ingest sample when memory already has queued rows');
+  assert.equal(nn.mergeHeavyState({ modelVer: nn.ensureNet().modelVer, ingestQueue: [remoteQ] }), true);
+  assert.ok(nn.exportHeavyState().ingestQueue.some(s => s.id === 'queued_remote'), 'Sync merge should keep a remote ingest sample');
+  const early = nn.exportHeavyState();
+  const earlyReplayId = (early.replayBuffer[0] && early.replayBuffer[0].id) || (early.validationSet[0] && early.validationSet[0].id);
+  const savedReplay = Object.assign({}, queued, { id: 'saved_replay' });
+  nn.ensureNet().modelVer = (nn.ensureNet().modelVer || 0) + 1;
+  assert.equal(nn.hydrateHeavyState({ modelVer: Math.max(0, (nn.ensureNet().modelVer || 1) - 1), replayBuffer: [savedReplay], validationSet: [], ingestQueue: [] }), true);
+  const afterHydrate = nn.exportHeavyState();
+  assert.ok(afterHydrate.replayBuffer.some(s => s.id === 'saved_replay'), 'Hydration should restore saved replay after early training');
+  if (earlyReplayId) assert.ok(afterHydrate.replayBuffer.concat(afterHydrate.validationSet).some(s => s.id === earlyReplayId), 'Hydration should keep samples trained before IndexedDB returned');
+
+  const pred = nn.predict(state, 11);
+  assert.ok(pred.affinityWeight > 0, 'Real samples should give matrix a neural affinity weight');
+  const mat = ctx.SFBrain.getMatrix();
+  const scored = ['do', 'schedule', 'quick', 'reflect'].flatMap(k => mat.quads[k] || []);
+  assert.ok(scored.some(it => Number.isFinite(it.activeScore)), 'Decision matrix should score with neural affinity available');
+
+  for (let i = 0; i < 16; i++) nn.trainStep(i % 2 ? 'study' : 'read', 1, undefined, { source: 'card-feedback', recallY: 0.85, sec: 6, hour: 11 });
+  const afterMod = nn.getGenMatrixModulation();
+  assert.ok(afterMod.mix > 0, 'Card generation should start using neural modulation after real samples');
+  const made = ctx.SFNoteEngine.generateFromText('If preload increases, stroke volume increases.', { course: 'Physio', unit: 'Cardiac' });
+  assert.ok(made.cards.length >= 1);
+
+  const savedX = nn.getPrevX();
+  const reloaded = makeBrowserCtx({
+    S: state,
+    document: { addEventListener() {} },
+    localStorage: { getItem: () => null, setItem() {} },
+    save: () => {},
+    today: () => '2026-12-24',
+    logicalDay: () => '2026-12-24'
+  });
+  vm.runInContext(nnSrc, reloaded);
+  assert.equal(reloaded.SFNeuralNet.getPrevX().length, savedX.length, 'Reloaded net should restore causal context');
+  const beforeReload = reloaded.SFNeuralNet.ensureNet().realSampleCount;
+  reloaded.SFNeuralNet.observe('card:reviewed', { q: 2, sec: 5, course: 'Physio', hour: 12 });
+  assert.equal(reloaded.SFNeuralNet.ensureNet().realSampleCount, beforeReload + 1, 'First event after reload should count once causal context is restored');
+});
+
 function loadNotifyCtx(extra = {}) {
   const host = {
     id: 'sfNotifyHost',

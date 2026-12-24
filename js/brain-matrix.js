@@ -823,9 +823,14 @@ window.SFBrain = (() => {
     const fatInfo = (window.SFBehavior && SFBehavior.getSessionFatigue) ? SFBehavior.getSessionFatigue() : { elapsedMin: 0, accRatio: 0.8, fatigueIndex: 0 };
     const nnPred = (window.SFNeuralNet && SFNeuralNet.predict) ? SFNeuralNet.predict() : null;
     const useNnAff = !!(nnPred && nnPred.activeSource && nnPred.activeSource.activity === 'neural');
+    const nnAffW = nnPred ? (Number(nnPred.affinityWeight) || (useNnAff ? 1 : 0)) : 0;
     const deepVsSprint = (nnPred && nnPred.persona) ? (+nnPred.persona.deepVsSprint || 0) : 0;
     const affMap = {};
-    if (useNnAff && nnPred && Array.isArray(nnPred.ranked)) nnPred.ranked.forEach(r => { affMap[r.section] = +r.score || 0; });
+    if (nnAffW > 0 && nnPred) {
+      const src = Array.isArray(nnPred.nnProbs) ? nnPred.nnProbs : (Array.isArray(nnPred.probs) ? nnPred.probs : []);
+      ['study', 'notes', 'problems', 'test', 'read', 'journal', 'mind', 'plan'].forEach((sec, i) => { affMap[sec] = +src[i] || 0; });
+      if (Array.isArray(nnPred.ranked) && !src.length) nnPred.ranked.forEach(r => { affMap[r.section] = +r.score || 0; });
+    }
     const avgSecAll = (() => {
       const tc = (S.cards || []).filter(c => +c.avgSec > 0);
       return tc.length ? tc.reduce((a, c) => a + (+c.avgSec || 0), 0) / tc.length : 8;
@@ -856,7 +861,10 @@ window.SFBrain = (() => {
       const impact = clamp01(jobFactors ? jobFactors.income * 0.5 + jobFactors.relevance * 0.5 : isExam ? 0.96 : isLeech ? 0.88 : isDue ? 0.78 : isProb ? 0.74 : isFatigueGuard ? 0.72 : it.quadrant === 'do' ? 0.8 : it.quadrant === 'schedule' ? 0.65 : isQuick ? 0.45 : 0.38);
       const urgency = clamp01(jobFactors ? jobFactors.location : isExam ? (hasUrgentExam ? 0.98 : 0.84) : isFatigueGuard ? 0.86 : isDue ? 0.8 : isLeech ? 0.76 : it.quadrant === 'do' ? 0.78 : isQuick ? 0.62 : it.quadrant === 'schedule' ? 0.5 : 0.28);
       const baseEffortMin = jobFactors ? Math.round(10 + (1 - jobFactors.location) * 18) : isFatigueGuard ? 10 : isExam ? 35 : isLeech ? 18 : isDue ? 20 : isProb ? 22 : isQuick ? 8 : it.quadrant === 'reflect' ? 12 : 25;
-      const riskLapse = clamp01(isLeech ? 0.92 : isExam ? 0.82 : isProb ? (0.45 + probFailRate * 0.5) : isDue ? Math.min(0.85, 0.35 + leechCount * 0.08) : 0.25);
+      let riskLapse = clamp01(isLeech ? 0.92 : isExam ? 0.82 : isProb ? (0.45 + probFailRate * 0.5) : isDue ? Math.min(0.85, 0.35 + leechCount * 0.08) : 0.25);
+      if (nnAffW > 0 && nnPred && Number.isFinite(+nnPred.expectedRecall)) {
+        riskLapse = clamp01(riskLapse * 0.82 + (1 - clamp01(+nnPred.expectedRecall)) * 0.18);
+      }
 
       // Historical effort & risk calibration
       const topicDiff = (window.SFBehavior && SFBehavior.getTopicDifficulty) ? SFBehavior.getTopicDifficulty(secName === 'problems' ? 'math' : secName, it.title || 'Unit 1') : 0;
@@ -914,7 +922,7 @@ window.SFBrain = (() => {
       // Raw (manual weights, uncalibrated) vs Network-Adjusted (blended + calibrated + state + blockers)
       const rawEase = 1 - Math.min(0.95, baseEffortMin / 60);
       const calEase = 1 - Math.min(0.95, calibratedEffortMin / 60);
-      const affBoost = useNnAff ? (affMap[secName] || 0.125) * 6 : 0;
+      const affBoost = nnAffW > 0 ? (affMap[secName] || 0.125) * 6 * nnAffW : 0;
       const mw = weightsObj.manual;
       const bw = weightsObj.blended;
       const rawScore = Math.round(Math.max(0, Math.min(100, (impact * mw.impact + urgency * mw.urgency + rawEase * mw.effort + riskLapse * mw.risk) * 100)));
