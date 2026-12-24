@@ -1537,7 +1537,9 @@ test('card generation stays grounded across a large physiology sample', () => {
     'When plasma volume expands, atrial stretch increases.',
     'The cerebellum receives input from the vestibular system.',
     'The diaphragm relaxes and thoracic volume decreases.',
-    'The SA node fires when its pacemaker potential reaches threshold.'
+    'The SA node fires when its pacemaker potential reaches threshold.',
+    'The lens changes shape to focus light on the retina.',
+    'Glucagon raises blood glucose between meals.'
   ];
   let cards = 0;
   notes.forEach(note => {
@@ -1571,6 +1573,8 @@ test('card generation stays grounded across a large physiology sample', () => {
       if (/\breceives input\b/i.test(note)) assert.ok(made.cards.every(item => !/receives input from the vestibular\?/i.test(item.front)), note);
       if (/\brelaxes and thoracic\b/i.test(note)) assert.ok(made.cards.some(item => /What does the diaphragm do\?/i.test(item.front)), note);
       if (/\bpacemaker potential reaches threshold\b/i.test(note)) assert.ok(made.cards.some(item => /SA node pacemaker potential reaches threshold/i.test(item.front)), note);
+      if (/\blens changes shape\b/i.test(note)) assert.ok(made.cards.some(item => /What does the lens do\?/i.test(item.front)), note);
+      if (/\bglucagon raises\b/i.test(note)) assert.ok(made.cards.some(item => /What does Glucagon do\?/i.test(item.front)), note);
       assert.doesNotMatch(card.front, /\bif\s+if\b|\bdoes\b.+\b(?:and|causes)\b.+\bdo\?/i);
       assert.doesNotMatch(card.front, /\{\{c\d+::[^}]+\}\}[A-Za-z]/);
       const sourceWords = new Set(note.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean));
@@ -1682,6 +1686,9 @@ test('unseen journal lines get a specific reflection and stay local', () => {
   assert.doesNotMatch(watched, /reaching out and getting no return/i);
   assert.match(watched, /chat|typing|outside/i);
   assert.doesNotMatch(ctx.SFJournalChat.reply('J’ai dit que je comprenais et je n’ai rien compris.', false), /ce que tu viens d’écrire est encore là/i);
+  const underlined = ctx.SFJournalChat.reply('I underlined the whole page and still could not say what the paragraph meant.', false);
+  assert.doesNotMatch(underlined, /what you just wrote is still with you/i);
+  assert.match(underlined, /marked|meaning|page/i);
   const rated = Array.from({ length: 80 }, (_, i) => ({ user: `user rated line ${i}`, reply: `It sounds like rated row ${i} stayed specific. Do you want to say a little more?`, rating: 'good', checked: true, checkSource: 'user' }));
   state.brain.journalMatrix.trainingSet = rated.slice();
   ctx.SFJournalChat.applyPretrain(pre);

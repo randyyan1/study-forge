@@ -122,6 +122,11 @@ window.SFJournalChat = (() => {
       if (/resté devant la salle|devant la salle/i.test(t)) return 'On dirait que rester devant la salle était plus facile que d’y entrer.';
       if (/rangé mon bureau|au lieu d’ouvrir|au lieu d'ouvrir/i.test(t)) return 'On dirait que ranger a pris la place d’ouvrir le chapitre.';
       if (/message du professeur|ne l’ai pas ouvert|ne l'ai pas ouvert/i.test(t)) return 'On dirait que le message est arrivé, et qu’il est resté fermé.';
+      if (/souligné toute la page|rien retenu/i.test(t)) return 'On dirait que la page a été marquée, et que le sens n’est pas resté.';
+      if (/tuteur a souri|raté quelque chose/i.test(t)) return 'On dirait que le sourire a été lu comme un manque, même sans un mot.';
+      if (/préparé mon sac|oublié le cahier/i.test(t)) return 'On dirait que le sac était prêt, et que le cahier est resté derrière.';
+      if (/gardé une place|assis derrière/i.test(t)) return 'On dirait qu’une place était là, et que tu t’es mis un rang plus loin.';
+      if (/écrit des excuses|les ai effacées/i.test(t)) return 'On dirait que le mot a été écrit, puis retiré avant de partir.';
       if (style === 'study' && (intent === 'open' || intent === 'study' || intent === 'exam' || intent === 'clinical')) return 'On dirait que cette partie de la journée d’étude est encore là.';
       if (style === 'general' && intent === 'open') return 'Je suis avec toi dans ce que tu viens d’écrire.';
       if (intent === 'adhd') {
@@ -174,6 +179,23 @@ window.SFJournalChat = (() => {
     if (/watched without typing|group chat kept going/i.test(t)) return 'It sounds like the chat kept moving, and you stayed outside it without typing.';
     if (/sleep at eleven|already one/i.test(t)) return 'It sounds like the plan to rest was set, and the hour moved past it.';
     if (/left the study group early|told them I had a call/i.test(t)) return 'It sounds like you left early and gave a reason that ended the questions.';
+    if (/underlined the whole page|could not say what the paragraph meant/i.test(t)) return 'It sounds like the page was marked, and the meaning still did not stay.';
+    if (/tutor smiled|smile meant I had missed/i.test(t)) return 'It sounds like the smile was read as a miss, even without a word.';
+    if (/packed my bag|left the notebook on the desk/i.test(t)) return 'It sounds like the bag was ready, and the notebook stayed behind.';
+    if (/drafted the apology|deleted it before/i.test(t)) return 'It sounds like the apology was written, then taken back before it could go.';
+    if (/wash the glassware that was not mine/i.test(t)) return 'It sounds like you stayed to finish a task that was not yours.';
+    if (/name was on the list|checked it twice/i.test(t)) return 'It sounds like the list already had you, and checking it still did not settle that.';
+    if (/recording played|staring at the wall/i.test(t)) return 'It sounds like the recording ran, and your attention was somewhere else.';
+    if (/shoes were by the door|had not gone in/i.test(t)) return 'It sounds like you were ready at the door, and going in still did not happen.';
+    if (/group decided without me|said that was fine/i.test(t)) return 'It sounds like the decision happened without you, and you called that fine.';
+    if (/rewrote the subject line|never opened a new message/i.test(t)) return 'It sounds like the heading kept changing, and the message itself was never started.';
+    if (/repeated their sentence back/i.test(t)) return 'It sounds like their words came back out, and yours stayed unsaid.';
+    if (/bus was early|still felt late/i.test(t)) return 'It sounds like the ride arrived ahead of time, and you still felt behind.';
+    if (/graded paper face down|did not turn it over/i.test(t)) return 'It sounds like the sheet stayed turned away, and reading it waited.';
+    if (/friend said proud|changed the topic to the weather/i.test(t)) return 'It sounds like the kind words landed, and the subject moved somewhere safer.';
+    if (/highlighter ran dry|reason to stop/i.test(t)) return 'It sounds like the marker stopping became a reason to stop too.';
+    if (/opened the calendar, saw tomorrow|closed the laptop/i.test(t)) return 'It sounds like the next day was on the screen, and the computer closed on it.';
+    if (/said I was fine before anyone asked/i.test(t)) return 'It sounds like the easy answer came out first, with no question yet.';
     if (/reread|lecture slide|words stopped meaning/i.test(t) && !/exam|quiz|examen/i.test(t)) return 'It sounds like the same page kept going and the meaning stopped landing.';
     if (/borrow my notes|said yes even though/i.test(t)) return 'It sounds like you agreed, and the cost of that yes stayed with you.';
     if (/elevator was broken|climbed six flights/i.test(t)) return 'It sounds like the climb took what you needed before the day even started.';
