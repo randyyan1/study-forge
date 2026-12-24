@@ -467,6 +467,8 @@ test('check answer grades the saved answer, not the question wording', () => {
   const withFood = fn(foodCard, 'Take the tablet with water and food');
   const plasmaPara = fn(card, 'It lowers plasma potassium and sodium reabsorption');
   const seqLater = fn({ front: 'When is the drug given?', back: 'Give the drug before surgery.' }, 'Give the drug after consent and surgery follows');
+  const seqThen = fn({ front: 'When is the drug given?', back: 'Give the drug before surgery.' }, 'Give the drug after consent and then surgery');
+  const kidneyPara = fn({ front: 'What does aldosterone do in the kidney?', back: 'Aldosterone increases sodium reabsorption and potassium excretion in the kidney.' }, 'Aldosterone lowers plasma potassium in the kidney');
 
   assert.ok(hit.pct >= 82, `expected a strong score, got ${hit.pct}`);
   assert.ok(para.pct >= 82, `expected a paraphrase to pass, got ${para.pct}`);
@@ -494,6 +496,8 @@ test('check answer grades the saved answer, not the question wording', () => {
   assert.ok(withFood.inversions.includes('negation / condition') && withFood.pct < 82, `expected with food to invert a without-food key, got ${withFood.pct}`);
   assert.equal(plasmaPara.inversions.length, 0, `expected a modified potassium paraphrase not to invert, got ${plasmaPara.inversions}`);
   assert.equal(seqLater.inversions.length, 0, `expected a later surgery mention not to invert, got ${seqLater.inversions}`);
+  assert.equal(seqThen.inversions.length, 0, `expected then-surgery not to invert, got ${seqThen.inversions}`);
+  assert.equal(kidneyPara.inversions.length, 0, `expected a kidney location not to invert a potassium paraphrase, got ${kidneyPara.inversions}`);
 });
 
 test('review queue matches ids even when the type differs and Again returns the card', () => {
