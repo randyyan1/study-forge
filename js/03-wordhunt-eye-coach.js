@@ -158,8 +158,7 @@ function wordEnd(){
   wh.over=true;wh.path=[];if(wti){clearInterval(wti);wti=null}if(whTimerRaf){cancelAnimationFrame(whTimerRaf);whTimerRaf=null}
   const pts=wh.got.reduce((a,w)=>a+wPts(w,wh.twSet.has(w)),0);
   wh.planted.forEach(pw=>{if(!wh.got.includes(pw))updateWordMetric(pw,'w',25)});
-  if(wh.got.length>(S.mind.wb||0))S.mind.wb=wh.got.length;
-  if(pts>(S.mind.ws||0))S.mind.ws=pts;
+  if(pts>(S.mind.ws||0)||(pts===(S.mind.ws||0)&&wh.got.length>(S.mind.wb||0))){S.mind.wb=wh.got.length;S.mind.ws=pts}
   save();render();
 }
 function getWhTileCenters(wrap){

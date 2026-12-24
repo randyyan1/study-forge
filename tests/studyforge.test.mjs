@@ -68,6 +68,7 @@ test('SM-2 rateCard spacing intervals, latency modifier, lapses & leech threshol
     S: { brain: { policy: { spacingMod: 1.0 } } },
     reviewQueue: ['c1', 'c2'],
     today: () => '2026-12-22',
+    logicalDay: () => '2026-12-21',
     window: {}
   });
   vm.runInContext(`${stepSrc}\n${rateSrc}`, ctx);
@@ -94,6 +95,8 @@ test('SM-2 rateCard spacing intervals, latency modifier, lapses & leech threshol
   }
   assert.equal(card.lapses, 4);
   assert.equal(card.leech, true);
+  assert.equal(card.confHist.at(-1).d, '2026-12-21');
+  assert.equal(card.timeHist.at(-1).d, '2026-12-21');
 });
 
 test('gradeReading DP alignment calculates exact accuracy, sub/omi/ins, and missed words', () => {
@@ -418,6 +421,21 @@ test('offline flashcard mnemonics build a meaning-linked visual cue, not random 
   assert.match(cue, /causing|cause/i);
   assert.doesNotMatch(cue, /Hook \[/);
   assert.ok(src.includes('never use random initials, acronyms, or acrostics'));
+});
+
+test('study day labels and journal dates follow the logical day rollover', () => {
+  const home = fs.readFileSync(path.join(root, 'js/07-home-hub.js'), 'utf8');
+  const journal = fs.readFileSync(path.join(root, 'js/08a-events.js'), 'utf8');
+  const nav = fs.readFileSync(path.join(root, 'js/02-navigation-state.js'), 'utf8');
+  const views = fs.readFileSync(path.join(root, 'js/05-views-journal-mind-read.js'), 'utf8');
+  const cal = fs.readFileSync(path.join(root, 'js/05b-views-journal-tracking.js'), 'utf8');
+  assert.match(home, /const dayKey = typeof logicalDay === 'function' \? logicalDay\(\) : today\(\)/);
+  assert.match(journal, /const en=\{id:rid\(\),d:day,txt:x/);
+  assert.match(nav, /function bumpRev\(\)\{const d=logicalDay\(\)/);
+  assert.match(nav, /const en=\{id:rid\(\),d:day,tag:'Live chat',txt/);
+  assert.match(views, /S\.mind\.focus\[logicalDay\(\)\]/);
+  assert.doesNotMatch(views, /S\.mind\.focus\[today\(\)\]/);
+  assert.match(cal, /timedHours\.length \? Math\.min\(\.\.\.timedHours\) : 8/);
 });
 
 test('home keeps briefing beside today and literature underneath', () => {
@@ -940,6 +958,132 @@ test('job query stays with domain unless driving work is recurrent and no domain
   assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'delivery driver' }), true);
 });
 
+test('import folder follows the latest class unit and job search keeps a saved area', () => {
+  const nav = fs.readFileSync(path.join(root, 'js/02-navigation-state.js'), 'utf8');
+  const events = fs.readFileSync(path.join(root, 'js/08a-events.js'), 'utf8');
+  const brief = fs.readFileSync(path.join(root, 'js/22-briefing.js'), 'utf8');
+  assert.match(nav, /function importFolderChoice\(/);
+  assert.match(events, /prefillProg=pr;prefillYear=yr;prefillCourse=cr;prefillUnit=un;\n\s+toast\(`Created \$\{pr\}/);
+  assert.match(brief, /const detectArea=async\(force\)=>/);
+  assert.match(brief, /if\(!force\)return \{place:b\.place/);
+  assert.match(brief, /await detectArea\(true\)/);
+  assert.match(brief, /j\.distanceKm>0\?` · \$\{j\.distanceKm\} km`/);
+  assert.doesNotMatch(brief, /const area=await detectArea\(\)/);
+  assert.match(events, /prefillYear=fYear!=='All'\?fYear:''/);
+  assert.doesNotMatch(events, /prefillYear=fYear!=='All'\?fYear:'Year 1'/);
+  assert.match(nav, /if\(complete\)return chosen/);
+});
+
+test('decision matrix ranks jobs by income, grown relevance, and location', () => {
+  const brief = fs.readFileSync(path.join(root, 'js/22-briefing.js'), 'utf8');
+  const notify = fs.readFileSync(path.join(root, 'js/25-notify.js'), 'utf8');
+  const matrixSrc = fs.readFileSync(path.join(root, 'js/brain-matrix.js'), 'utf8');
+  assert.doesNotMatch(brief, /Apply now/);
+  assert.doesNotMatch(notify, /Apply now/);
+  assert.doesNotMatch(notify, /Near your saved area/);
+  assert.match(matrixSrc, /auto-job-/);
+  assert.match(brief, /SFBrain\.getMatrix/);
+  const state = {
+    hub: { matrixGoals: [], st: {} },
+    briefing: {
+      query: 'nursing', place: 'Ottawa, ON', radiusKm: 40, preferences: {}, accounts: {}, jobs: [], results: [],
+      daily: { d: '2026-12-24', v: 2, items: [
+        { id: 'far', title: 'nurse aide', org: 'Clinic', location: 'Kanata (ON)', payHour: 28, distanceKm: 28, url: 'https://www.jobbank.gc.ca/jobsearch/jobposting/1', verified: true },
+        { id: 'close', title: 'anatomy nurse', org: 'Ottawa Hospital', location: 'Ottawa (ON)', payHour: 42, distanceKm: 2, url: 'https://www.jobbank.gc.ca/jobsearch/jobposting/2', verified: true },
+        { id: 'role', title: 'staff nurse', org: 'Hospital', location: 'Ottawa (ON)', payHour: 34, distanceKm: 4, url: 'https://www.jobbank.gc.ca/jobsearch/jobposting/3', verified: true }
+      ] }
+    },
+    me: { bg: '' },
+    cards: [], books: [], lib: [], words: [],
+    studyUnits: [{ program: 'Health Sciences', course: 'BIOL 201 Anatomy', year: 'Year 2', unit: 'Cardiovascular' }],
+    plan: { courses: [{ name: 'BIOL 201 Anatomy' }], events: [], transcripts: [], goals: [] },
+    problems: { matrixPointers: [], tracks: {}, hist: [], daily: {} },
+    mind: { journal: [{ d: '2026-12-23', txt: 'Reviewed anatomy and the cardiac cycle after lab.' }], reminders: [], rev: {}, focus: {}, echoes: [] },
+    brain: { policy: {} }
+  };
+  const ctx = makeBrowserCtx({
+    S: state, esc: s => String(s || ''), save: () => {}, render: () => {}, toast: () => {}, ACTIONS: {}, val: () => '',
+    today: () => '2026-12-24', logicalDay: () => '2026-12-24',
+    courseStats: () => ({ curAvg: null }), upcomingExamAlerts: () => [],
+    document: { addEventListener() {} }, localStorage: { getItem: () => null, setItem() {} }
+  });
+  const core = fs.readFileSync(path.join(root, 'js/01a-core-ai.js'), 'utf8');
+  vm.runInContext(core.slice(core.indexOf('const addDays='), core.indexOf('const normWord=')), ctx);
+  vm.runInContext(brief, ctx);
+  vm.runInContext(matrixSrc, ctx);
+  const closePaid = ctx.SFJobs.scoreOpportunity({ title: 'anatomy nurse', org: 'Ottawa Hospital', payHour: 42, distanceKm: 2 });
+  const farThin = ctx.SFJobs.scoreOpportunity({ title: 'nurse aide', org: 'Clinic', payHour: 28, distanceKm: 28 });
+  assert.ok(closePaid > farThin);
+  const grown = ctx.SFJobs.scoreOpportunity({ title: 'anatomy nurse', org: 'Hospital', payHour: 34, distanceKm: 4 });
+  const roleOnly = ctx.SFJobs.scoreOpportunity({ title: 'staff nurse', org: 'Hospital', payHour: 34, distanceKm: 4 });
+  assert.ok(grown > roleOnly);
+  state.me.bg = Array.from({ length: 60 }, (_, i) => 'profiletoken' + i).join(' ');
+  const grownAfterProfile = ctx.SFJobs.scoreOpportunity({ title: 'anatomy nurse', org: 'Hospital', payHour: 34, distanceKm: 4 });
+  const roleAfterProfile = ctx.SFJobs.scoreOpportunity({ title: 'staff nurse', org: 'Hospital', payHour: 34, distanceKm: 4 });
+  assert.ok(grownAfterProfile > roleAfterProfile);
+  state.me.bg = '';
+  const mat = ctx.SFBrain.getMatrix();
+  const jobs = (mat.quads.schedule || []).filter(it => /^auto-job-/.test(it.id));
+  assert.equal(jobs.length, 3);
+  assert.equal(jobs[0].title, 'anatomy nurse');
+  assert.ok(jobs[0].activeScore > jobs.find(it => it.title === 'nurse aide').activeScore);
+  assert.ok(jobs.find(it => it.title === 'anatomy nurse').activeScore >= jobs.find(it => it.title === 'staff nurse').activeScore);
+  state.briefing.preferences.resume = 'Hospital clinical placement and patient care.';
+  state.briefing.daily.items.push(
+    { id: 'late', title: 'anatomy clinical aide', org: 'Ottawa Hospital', location: 'Ottawa (ON)', payHour: 44, distanceKm: 1, url: 'https://www.jobbank.gc.ca/jobsearch/jobposting/4', verified: true },
+    { id: 'fifth', title: 'staff nurse', org: 'Annex', location: 'Ottawa (ON)', payHour: 30, distanceKm: 6, url: 'https://www.jobbank.gc.ca/jobsearch/jobposting/5', verified: true }
+  );
+  const again = ctx.SFBrain.getMatrix();
+  const shown = (again.quads.schedule || []).filter(it => /^auto-job-/.test(it.id));
+  assert.equal(shown.length, 4);
+  assert.equal(shown[0].title, 'anatomy clinical aide');
+  assert.ok(shown.some(it => it.title === 'anatomy clinical aide'));
+  assert.equal(ctx.SFJobs.localOpportunities()[0].title, 'anatomy clinical aide');
+});
+
+test('saved job role keeps matching postings when the study profile is still empty', () => {
+  const state = { briefing: { query: 'nurse', preferences: {}, accounts: {}, jobs: [], results: [] }, me: { bg: '' }, cards: [], studyUnits: [], plan: { courses: [], events: [], transcripts: [] }, problems: { matrixPointers: [] }, mind: { journal: [] } };
+  const ctx = makeBrowserCtx({
+    S: state, esc: s => String(s || ''), save: () => {}, render: () => {}, toast: () => {}, ACTIONS: {}, val: () => '',
+    document: { addEventListener() {} }
+  });
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/22-briefing.js'), 'utf8'), ctx);
+  assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'RN (registered nurse)', org: 'Ottawa Hospital' }), true);
+  assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'delivery driver', org: 'Courier' }), false);
+  state.briefing.query = 'RN';
+  assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'RN (registered nurse)', org: 'Ottawa Hospital' }), true);
+  assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'delivery driver', org: 'Courier' }), false);
+  state.briefing.query = 'nursing';
+  assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'Registered Nurse', org: 'Clinic' }), true);
+  assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'staff nurse', org: 'Hospital' }), true);
+  assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'delivery driver', org: 'Courier' }), false);
+  assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'nursery assistant', org: 'Daycare' }), false);
+  state.briefing.query = 'nurses';
+  assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'Registered Nurse', org: 'Clinic' }), true);
+  assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'nursery assistant', org: 'Daycare' }), false);
+  state.briefing.query = 'nursery';
+  assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'nursery assistant', org: 'Daycare' }), true);
+  assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'staff nurse', org: 'Hospital' }), false);
+  assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'RN (registered nurse)', org: 'Ottawa Hospital' }), false);
+  state.briefing.query = 'server';
+  assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'server', org: 'Cafe' }), true);
+  assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'customer service', org: 'Call centre' }), false);
+  state.briefing.query = 'cashier';
+  assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'cashier', org: 'Market' }), true);
+  assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'cashiers', org: 'Market' }), true);
+  assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'cash office', org: 'Bank' }), false);
+  state.briefing.query = 'drivers';
+  assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'delivery driver', org: 'Courier' }), true);
+  assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'cashier', org: 'Market' }), false);
+  state.briefing.query = 'nurse';
+  const kept = ctx.SFJobs.keepStrongJobs([
+    { title: 'staff nurse', org: 'Clinic', pay: '$36.00 hourly', url: 'https://www.jobbank.gc.ca/jobsearch/jobposting/1' },
+    { title: 'delivery driver', org: 'Courier', pay: '$28.00 hourly', url: 'https://www.jobbank.gc.ca/jobsearch/jobposting/2' }
+  ]);
+  assert.equal(kept.length, 1);
+  assert.equal(kept[0].title, 'staff nurse');
+});
+
 test('journal pal continuous trainer stays conversational and local', async () => {
   const { evaluateJournalPal, trainJournalPal, JOURNAL_PAL_SAMPLES } = await import('../scripts/train-journal-pal.mjs');
   const pre = JSON.parse(fs.readFileSync(path.join(root, 'data/journal-companion-pretrain.json'), 'utf8'));
@@ -1254,6 +1398,48 @@ test('undated goals and journal plans land on the calendar without duplicates', 
   assert.equal(tpCtx.parseTemporality('March 31', '2026-12-24').date, '2027-03-31');
   assert.equal(tpCtx.parseTemporality('March 31', '2026-03-01').date, '2026-03-31');
   assert.match(brainSrc, /namedCalendarDate/);
+});
+
+test('word hunt best keeps the word count and points from the same round', () => {
+  const hunt = fs.readFileSync(path.join(root, 'js/03-wordhunt-eye-coach.js'), 'utf8');
+  assert.match(hunt, /if\(pts>\(S\.mind\.ws\|\|0\)\|\|\(pts===\(S\.mind\.ws\|\|0\)&&wh\.got\.length>\(S\.mind\.wb\|\|0\)\)\)\{S\.mind\.wb=wh\.got\.length;S\.mind\.ws=pts\}/);
+  assert.doesNotMatch(hunt, /if\(wh\.got\.length>\(S\.mind\.wb\|\|0\)\)S\.mind\.wb=wh\.got\.length/);
+  assert.match(hunt, /mask=DICT\.full\?\(wMask\(\)&DICT\.have\|\|4\):4/);
+});
+
+test('matrix and neural study-day signals follow logical day before rollover', () => {
+  const state = {
+    hub: { matrixGoals: [], st: {} },
+    plan: { courses: [], goals: [], events: [], transcripts: [] },
+    mind: {
+      journal: [{ id: 'j1', d: '2026-12-23', txt: 'Reviewed systole after lab.' }],
+      reminders: [],
+      rev: { '2026-12-23': 2 },
+      focus: { '2026-12-23': 25 },
+      echoes: [{ id: 'e1', title: 'Night review', resurfaceDate: '2026-12-24', seen: false }]
+    },
+    cards: [{ id: 'c1', confHist: [{ d: '2026-12-23', q: 0 }, { d: '2026-12-24', q: 0 }] }], books: [], lib: [], words: [],
+    brain: { policy: {} },
+    problems: { tracks: {}, hist: [], daily: {} }
+  };
+  const ctx = makeBrowserCtx({
+    S: state, save: () => {}, today: () => '2026-12-24', logicalDay: () => '2026-12-23',
+    courseStats: () => ({ curAvg: null }), upcomingExamAlerts: () => [],
+    document: { addEventListener() {} }, localStorage: { getItem: () => null, setItem() {} }
+  });
+  const core = fs.readFileSync(path.join(root, 'js/01a-core-ai.js'), 'utf8');
+  vm.runInContext(core.slice(core.indexOf('const addDays='), core.indexOf('const normWord=')), ctx);
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/brain-matrix.js'), 'utf8'), ctx);
+  const sig = ctx.SFBrain.computeSignals();
+  assert.equal(sig.revToday, 2);
+  assert.equal(sig.focusToday, 25);
+  assert.equal(sig.dueEchoes.length, 0);
+  assert.equal(sig.todayLapses, 1);
+  assert.equal(ctx.SFBrain.clarifyEcho(), null);
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/20-personal-neural-net.js'), 'utf8'), ctx);
+  const enc = ctx.SFNeuralNet.encodeContext(state, 10);
+  assert.equal(enc.bySection.journal[0], 1);
+  assert.ok(enc.bySection.mind[0] > 0);
 });
 
 test('matrix goal urgency uses the repaired calendar date when temporality is not a date', () => {
@@ -2627,7 +2813,20 @@ test('clarify shows a due memory echo even when a later echo scores higher', () 
   const picked = ctx.SFBrain.pickPertinentEcho({ kind: 'clarify' });
   assert.equal(picked && picked.id, 'later');
   const echo = ctx.SFBrain.clarifyEcho();
-  assert.equal(echo && echo.id, 'due');});
+  assert.equal(echo && echo.id, 'due');
+  const laterCtx = makeBrowserCtx({
+    S: state,
+    save: () => {},
+    today: () => '2026-12-24',
+    logicalDay: () => '2026-12-23',
+    addDays: day => day,
+    upcomingExamAlerts: () => [],
+    courseStats: () => ({ curAvg: null })
+  });
+  state.mind.echoes = [{ id: 'wall', title: 'Wall day memory', txt: 'Saved for the calendar day.', resurfaceDate: '2026-12-24', trigger: 'growth', seen: false }];
+  vm.runInContext(src, laterCtx);
+  assert.equal(laterCtx.SFBrain.clarifyEcho(), null);
+});
 
 test('optional IBKR poll fails closed and never calls Apps Script', async () => {
   const prevKill = process.env.HOST_KILL_FILE;

@@ -298,16 +298,16 @@ window.SFBrain = (() => {
     const primaryDoc = readerDocs[readerDocs.length - 1] || null;
 
     const journals = (S.mind && S.mind.journal) || [];
-    const journaledToday = journals.some(j => j.d === d || j.d === today());
+    const journaledToday = journals.some(j => j.d === d);
     const lastJournal = journals.length ? journals[journals.length - 1] : null;
-    const daysSinceJournal = lastJournal ? Math.max(0, daysBetween(lastJournal.d, today())) : null;
-    const dueEchoes = ((S.mind && S.mind.echoes) || []).filter(e => !e.seen && e.resurfaceDate <= today());
+    const daysSinceJournal = lastJournal ? Math.max(0, daysBetween(lastJournal.d, d)) : null;
+    const dueEchoes = ((S.mind && S.mind.echoes) || []).filter(e => !e.seen && e.resurfaceDate <= d);
     const jobAccounts = (S.briefing && S.briefing.accounts && typeof S.briefing.accounts === 'object') ? S.briefing.accounts : {};
     const connectedJobAccounts = ['instagram', 'linkedin', 'indeed'].filter(k => jobAccounts[k] && jobAccounts[k].connected);
     const jobAccountText = connectedJobAccounts.map(k => [k, jobAccounts[k].name, jobAccounts[k].summary].filter(Boolean).join(' ')).join('\n');
 
-    const focusToday = ((S.mind && S.mind.focus) || {})[today()] || 0;
-    const revToday = ((S.mind && S.mind.rev) || {})[today()] || 0;
+    const focusToday = ((S.mind && S.mind.focus) || {})[d] || 0;
+    const revToday = ((S.mind && S.mind.rev) || {})[d] || 0;
     const probSum = (window.SFProblems && SFProblems.getSummary)
       ? SFProblems.getSummary()
       : { today: 0, goal: +(S.brain && S.brain.policy && S.brain.policy.dailyProblemGoal) || 3, remaining: 3, weak: [], summary: '0/3 solved today' };
@@ -351,8 +351,7 @@ window.SFBrain = (() => {
     const timedCards = cards.filter(c => +c.avgSec > 0);
     const avgCardSec = timedCards.length ? Math.round((timedCards.reduce((a, c) => a + (+c.avgSec || 0), 0) / timedCards.length) * 10) / 10 : 0;
     const slowCards = timedCards.filter(c => (+c.avgSec || 0) >= 18).length;
-    const tToday = today();
-    const todayLapses = cards.reduce((acc, c) => acc + (c.confHist || []).filter(x => x.d === tToday && x.q === 0).length, 0);
+    const todayLapses = cards.reduce((acc, c) => acc + (c.confHist || []).filter(x => x.d === d && x.q === 0).length, 0);
     const highLapses = cards.filter(c => (c.lapses || 0) >= 3).length;
     const isLateNight = (hr >= 22 || hr < 4);
     const screenSpike = (stToday >= 90 && isLateNight) || (stToday > 0 && stAvg > 0 && stToday > stAvg * 1.25);
@@ -418,11 +417,14 @@ window.SFBrain = (() => {
     const nnSteps = (S.brain && S.brain.neuralNet && S.brain.neuralNet.steps) || 0;
     const nnOn = (window.SFNeuralNet && SFNeuralNet.isEnabled && SFNeuralNet.isEnabled()) ? 1 : 0;
     const latestTr = (S.plan && Array.isArray(S.plan.transcripts) && S.plan.transcripts.length) ? S.plan.transcripts[S.plan.transcripts.length - 1] : null;
+    const daily = S.briefing && S.briefing.daily;
+    const jobRev = daily ? `${daily.d || ''}|${(daily.items || []).map(j => j && (j.url || '') + ':' + (j.payHour || j.pay || '') + ':' + (j.distanceKm == null ? '' : j.distanceKm)).join(',')}` : '';
     const accSig = ['instagram', 'linkedin', 'indeed'].map(k => {
       const a = S.briefing && S.briefing.accounts && S.briefing.accounts[k];
       return a && a.connected ? (k + ':' + (a.summary || a.name || '1')) : '';
     }).join(',');
-    const rev = `${S.t || 0}|${logicalDay()}|${(S.cards || []).length}|${(S.problems && S.problems.hist || []).length}|${nnOn}|${nnSteps}|${mc.manualOverride ? 1 : 0}|${evCount}|${(S.plan && S.plan.transcripts || []).length}|${latestTr ? (latestTr.gpa || '') + ':' + (latestTr.id || '') : ''}|${accSig}|${pw}`;
+    const rev = `${S.t || 0}|${logicalDay()}|${(S.cards || []).length}|${(S.problems && S.problems.hist || []).length}|${nnOn}|${nnSteps}|${mc.manualOverride ? 1 : 0}|${evCount}|${(S.plan && S.plan.transcripts || []).length}|${latestTr ? (latestTr.gpa || '') + ':' + (latestTr.id || '') : ''}|${jobRev}|${accSig}|${pw}`;
+    if (window.__sfMatrixBuilding) return { signals: {}, quads: { do: [], schedule: [], quick: [], reflect: [] }, criteria: null, stateContext: null, rankFlips: [] };
     if (!pw && window.SFWorkload && SFWorkload.memo) {
       return SFWorkload.memo('brain:matrix', rev, () => getMatrixUncached(opts));
     }
@@ -430,6 +432,15 @@ window.SFBrain = (() => {
   }
 
   function getMatrixUncached(opts = {}) {
+    window.__sfMatrixBuilding = true;
+    try {
+    return buildMatrix(opts);
+    } finally {
+      window.__sfMatrixBuilding = false;
+    }
+  }
+
+  function buildMatrix(opts = {}) {
     const sig = computeSignals();
     const quads = { do: [], schedule: [], quick: [], reflect: [] };
 
@@ -676,6 +687,26 @@ window.SFBrain = (() => {
       action: { type: 'route', g: 'journal', s: 'daily' }
     });
 
+    const brief = S.briefing || {};
+    const day = typeof logicalDay === 'function' ? logicalDay() : '';
+    const raw = brief.daily && brief.daily.d === day ? (brief.daily.items || []) : [];
+    const kept = window.SFJobs && SFJobs.keepStrongJobs ? SFJobs.keepStrongJobs(raw.filter(j => j && j.verified)) : [];
+    kept.forEach((job, i) => {
+      const pay = job.payHour ? `$${Number(job.payHour).toFixed(2).replace(/\.00$/, '')}/hour` : (job.pay || '');
+      const dist = job.distanceKm > 0 ? `${job.distanceKm} km` : '';
+      quads.schedule.push({
+        id: 'auto-job-' + (job.id || i),
+        auto: true,
+        source: 'Job Search',
+        title: String(job.title || ''),
+        detail: [job.org, job.location, dist, pay].filter(Boolean).join(' · '),
+        cta: 'Open',
+        jobUrl: job.url || '',
+        job,
+        action: job.url ? { type: 'openUrl', url: job.url } : { type: 'route', g: 'settings', s: '' }
+      });
+    });
+
     // === USER CUSTOM MATRIX TASKS ===
     ensureMatrix().forEach(item => {
       const q = quads[item.quadrant] ? item.quadrant : 'schedule';
@@ -711,6 +742,11 @@ window.SFBrain = (() => {
     quads.schedule = sortByScore(quads.schedule);
     quads.quick = sortByScore(quads.quick);
     quads.reflect = sortByScore(quads.reflect);
+    const rankedJobs = quads.schedule.filter(it => /^auto-job-/.test(it.id) && it.job);
+    if (rankedJobs.length > 4) {
+      const keep = new Set(rankedJobs.slice(0, 4).map(it => it.id));
+      quads.schedule = quads.schedule.filter(it => !it.job || keep.has(it.id));
+    }
 
     return { signals: sig, quads, criteria: scored.criteria, stateContext: scored.stateContext, rankFlips: scored.rankFlips };
   }
@@ -776,7 +812,7 @@ window.SFBrain = (() => {
     if (/read|book/.test(src)) return 'read';
     if (/journal|echo/.test(src)) return 'journal';
     if (/mind|word|focus/.test(src)) return 'mind';
-    if (/grade|plan|track|screen/.test(src)) return 'plan';
+    if (/grade|plan|track|screen|job/.test(src)) return 'plan';
     return 'study';
   }
 
@@ -812,12 +848,14 @@ window.SFBrain = (() => {
       const isProb = /^auto-prob/.test(id);
       const isFatigueGuard = id === 'auto-fatigue';
       const isQuick = it.quadrant === 'quick';
+      const isJob = /^auto-job-/.test(id) && !!it.job;
+      const jobFactors = isJob && window.SFJobs && SFJobs.jobFactors ? SFJobs.jobFactors(it.job || {}) : null;
       const isHeavy = isExam || isProb || it.quadrant === 'schedule' || (secName === 'problems');
 
-      // Base 4 criteria
-      const impact = clamp01(isExam ? 0.96 : isLeech ? 0.88 : isDue ? 0.78 : isProb ? 0.74 : isFatigueGuard ? 0.72 : it.quadrant === 'do' ? 0.8 : it.quadrant === 'schedule' ? 0.65 : isQuick ? 0.45 : 0.38);
-      const urgency = clamp01(isExam ? (hasUrgentExam ? 0.98 : 0.84) : isFatigueGuard ? 0.86 : isDue ? 0.8 : isLeech ? 0.76 : it.quadrant === 'do' ? 0.78 : isQuick ? 0.62 : it.quadrant === 'schedule' ? 0.5 : 0.28);
-      const baseEffortMin = isFatigueGuard ? 10 : isExam ? 35 : isLeech ? 18 : isDue ? 20 : isProb ? 22 : isQuick ? 8 : it.quadrant === 'reflect' ? 12 : 25;
+      // Base 4 criteria. Jobs use income and grown relevance for impact, and location for urgency.
+      const impact = clamp01(jobFactors ? jobFactors.income * 0.5 + jobFactors.relevance * 0.5 : isExam ? 0.96 : isLeech ? 0.88 : isDue ? 0.78 : isProb ? 0.74 : isFatigueGuard ? 0.72 : it.quadrant === 'do' ? 0.8 : it.quadrant === 'schedule' ? 0.65 : isQuick ? 0.45 : 0.38);
+      const urgency = clamp01(jobFactors ? jobFactors.location : isExam ? (hasUrgentExam ? 0.98 : 0.84) : isFatigueGuard ? 0.86 : isDue ? 0.8 : isLeech ? 0.76 : it.quadrant === 'do' ? 0.78 : isQuick ? 0.62 : it.quadrant === 'schedule' ? 0.5 : 0.28);
+      const baseEffortMin = jobFactors ? Math.round(10 + (1 - jobFactors.location) * 18) : isFatigueGuard ? 10 : isExam ? 35 : isLeech ? 18 : isDue ? 20 : isProb ? 22 : isQuick ? 8 : it.quadrant === 'reflect' ? 12 : 25;
       const riskLapse = clamp01(isLeech ? 0.92 : isExam ? 0.82 : isProb ? (0.45 + probFailRate * 0.5) : isDue ? Math.min(0.85, 0.35 + leechCount * 0.08) : 0.25);
 
       // Historical effort & risk calibration
@@ -1129,6 +1167,10 @@ window.SFBrain = (() => {
         SFProblems.selectTrack(action.track || 'math', action.unit || 'all');
       }
       setRoute('study', 'problems');
+      return;
+    }
+    if (action.type === 'openUrl' && /^https:\/\//i.test(action.url || '')) {
+      window.open(action.url, '_blank', 'noopener,noreferrer');
       return;
     }
     if (action.type === 'route') {
@@ -1485,9 +1527,9 @@ Return ONLY valid JSON:
   }
 
   function pickPertinentEcho({ kind = 'chat', sessionMinutes = 0, query = '', dueOnly = false } = {}) {
-    const echoes = ((S.mind && S.mind.echoes) || []).filter(e => !e.seen && (!dueOnly || !e.resurfaceDate || e.resurfaceDate <= today()));
+    const tStr = logicalDay();
+    const echoes = ((S.mind && S.mind.echoes) || []).filter(e => !e.seen && (!dueOnly || !e.resurfaceDate || e.resurfaceDate <= tStr));
     if (!echoes.length) return null;
-    const tStr = today();
     const journals = (S.mind && S.mind.journal) || [];
     const recentText = journals.slice(-3).map(j => String(j.txt || '')).join(' ') + ' ' + String(query || '');
     const isBadDay = /\b(bad day|rough|hard|tired|exhausted|overwhelmed|anxious|stressed|failed|burnout|struggling|sad|difficile|fatigué)\b/i.test(recentText);
@@ -1527,7 +1569,7 @@ Return ONLY valid JSON:
   function clarifyEcho() {
     const echo = pickPertinentEcho({ kind: 'clarify', dueOnly: true });
     if (!echo || echo.seen) return null;
-    const due = !echo.resurfaceDate || echo.resurfaceDate <= today();
+    const due = !echo.resurfaceDate || echo.resurfaceDate <= logicalDay();
     if (!due) return null;
     return echo;
   }

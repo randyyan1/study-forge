@@ -4,10 +4,11 @@ function importPanelHTML(){
   const yearOpts=[...new Set(['Year 1','Year 2','Year 3','Year 4',...yearList()])];
   const crsOpts=courseList();
   const unitOpts=unitList();
-  const defProg=prefillProg||(fProg!=='All'?fProg:'');
-  const defYear=prefillYear||(fYear!=='All'?fYear:'Year 1');
-  const defCrs=prefillCourse||(fCourse!=='All'?fCourse:'');
-  const defUnit=prefillUnit||(fUnit!=='All'?fUnit:'');
+  const folder=typeof importFolderChoice==='function'?importFolderChoice():{program:prefillProg,year:prefillYear,course:prefillCourse,unit:prefillUnit};
+  const defProg=folder.program||'';
+  const defYear=folder.year||'Year 1';
+  const defCrs=folder.course||'';
+  const defUnit=folder.unit||'';
   const mode=impCardMode==='io'?'io':'quick';
   const folderLabel=`${defProg||'General'} › ${defYear||'Year 1'} › ${defCrs||'General'} › ${defUnit||'Unit 1'}`;
   const recentDocs=(S.lib||[]).slice(-3).reverse();
@@ -363,7 +364,7 @@ function renderStudy(v){
 
 // ==================== RENDER: TRACKING ====================
 function renderTracking(v){
-  const tStr=today();
+  const tStr=logicalDay();
   const rev7=Object.entries(S.mind.rev).filter(([d])=>d>=addDays(tStr,-7)).reduce((a,[,n])=>a+n,0);
   const foc7=Object.entries(S.mind.focus).filter(([d])=>d>=addDays(tStr,-7)).reduce((a,[,n])=>a+n,0);
   const B=bookStats(), rows=ACH();

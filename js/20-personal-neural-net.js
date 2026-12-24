@@ -678,6 +678,7 @@ window.SFNeuralNet = (() => {
     const now = Date.now();
     const hr = Number.isFinite(hourOverride) ? hourOverride : new Date().getHours();
     const dToday = typeof today === 'function' ? today() : new Date().toLocaleDateString('en-CA');
+    const dStudy = typeof logicalDay === 'function' ? logicalDay() : dToday;
     const net = ensureNet();
 
     // 1. study (4 standardized neurons with log-clamped latency & stability)
@@ -729,7 +730,7 @@ window.SFNeuralNet = (() => {
 
     // 6. journal (4 neurons)
     const journals = (st.mind && Array.isArray(st.mind.journal)) ? st.mind.journal : [];
-    const journalToday = journals.some(j => j && j.d === dToday) ? 1 : secRecency(net, 'journal', now) * 0.6;
+    const journalToday = journals.some(j => j && j.d === dStudy) ? 1 : secRecency(net, 'journal', now) * 0.6;
     const cadence7d = clamp(journals.slice(-7).length / 7, 0, 1);
     const lastJ = journals.length ? journals[journals.length - 1] : null;
     const jDepth = lastJ ? clamp(String(lastJ.txt || '').length / 400, 0, 1) : 0;
@@ -737,7 +738,7 @@ window.SFNeuralNet = (() => {
     const echoLink = clamp(echoes / 12, 0, 1);
 
     // 7. mind (4 neurons, incorporating language categorical flag)
-    const focusMin = ((st.mind && st.mind.focus && +st.mind.focus[dToday]) || 0);
+    const focusMin = ((st.mind && st.mind.focus && +st.mind.focus[dStudy]) || 0);
     const focusNorm = clamp(focusMin / 60, 0, 1);
     const words = Array.isArray(st.words) ? st.words : [];
     const wordMastery = words.length ? clamp(words.reduce((a, w) => a + (+w.lvl || 1), 0) / (words.length * 4), 0, 1) : 0.5;
