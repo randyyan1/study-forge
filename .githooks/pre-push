@@ -1,0 +1,7 @@
+#!/bin/sh
+# Study Forge pre-push gate. Enable with: git config core.hooksPath .githooks
+# Git supplies the refs being pushed on stdin; the gate checks those commits.
+set -e
+ROOT="$(git rev-parse --show-toplevel)"
+cd "$ROOT"
+exec node scripts/pre-push-gate.mjs --pre-push
