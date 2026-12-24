@@ -7,13 +7,13 @@ const NAV=[
   ]},
   {id:'read',labelKey:'read',subs:[['reader','reader'],['books','books']]},
   {id:'journal',labelKey:'journal',subs:[
-    ['write','write'],['daily','daily'],['recaps','recaps'],['tracking','tracking']
+    ['write','write'],['daily','daily'],['recaps','recaps']
   ]},
   {id:'mind',labelKey:'mind',subs:[
     ['words','words'],['wordhunt','wordhunt'],['coach','coach'],
     ['eye','eye'],['focus','focus']
   ]},
-  {id:'finance',labelKey:'finance',subs:[['budget','finBudget'],['invest','finInvest'],['research','finResearch'],['auto','finAuto']]},
+  {id:'finance',labelKey:'finance',subs:[]},
   {id:'settings',labelKey:'settings',subs:[]}
 ];
 let sec='plan', sub='cal', drawerOpen=false, openNavGrp='plan';
@@ -37,6 +37,33 @@ function toggleNativeFs(){
     else toast(tr('fsFallback'));
   }catch(e){toast(tr('fsFallback'))}
 }
+const PLAN_PAGES=['cal','agenda','goals','grades','screentime'];
+const FINANCE_PAGES=['budget','invest','research','auto'];
+function canonicalRoute(g,s){
+  g=g||'plan';
+  s=s||'';
+  if(g==='plan'&&(s==='matrix'||s==='hub'||!s))s='cal';
+  if(g==='plan'&&s==='calendar')s='agenda';
+  if(g==='tracking'&&s==='finance'){g='finance';s='budget'}
+  else if(g==='tracking'){
+    if(s==='goals'){g='plan';s='goals'}
+    else if(s==='screentime'){g='plan';s='screentime'}
+    else if(s==='calendar'||s==='agenda'){g='plan';s='agenda'}
+    else {g='plan';s='cal'}
+  }
+  if(g==='journal'&&s==='tracking'){g='plan';s='cal'}
+  if(g==='study'&&(s==='add'||s==='import')){
+    if(typeof settingsTab!=='undefined')settingsTab='import';
+    g='settings';s='';
+  }
+  if(g==='study'&&s==='lib')s='library';
+  if(g==='finance'){
+    if(!s)s=(typeof S!=='undefined'&&S.finance&&FINANCE_PAGES.includes(S.finance.tab))?S.finance.tab:'budget';
+    if(!FINANCE_PAGES.includes(s))s='budget';
+  }
+  if(g==='plan'&&!PLAN_PAGES.includes(s))s='cal';
+  return {g,s};
+}
 function setRoute(g,s,isBack){
   const prevSnap={sec,sub,settingsTab:typeof settingsTab!=='undefined'?settingsTab:'app'};
   stopEye();stopTTS();stopAllRec();
@@ -45,6 +72,8 @@ function setRoute(g,s,isBack){
   const ht=$('hTip');if(ht)ht.remove();
   if((sec=='read'||(sec=='study'&&sub=='notes'))&&(g!=sec||s!=sub)){exitNativeFs();readerFs=false;rToolsOpen=false}
   if(sec=='study'&&sub=='anat')unmount3D();
+  const canon=canonicalRoute(g,s);
+  g=canon.g;s=canon.s;
   if(g!='study'||(s&&s!='review')){focusCardId=null;cardEditOpen=false;reviewActive=false;reviewFs=false;cardStartedTs=0;reviewQueue=[];reviewSessionTotal=0;reviewAnsweredCount=0;if(previewMode==='review')previewDeckKey='';if(interleaveTarget==='review')interleaveModalOpen=false;}
   if(g!='study'||s!='qm'){qmActive=false;qz=null;mt=null;if(previewMode==='qm')previewDeckKey='';if(interleaveTarget==='qm')interleaveModalOpen=false;}
   if(g!='study'||s!='problems'){if(window.SFProblems&&SFProblems.exitSession)SFProblems.exitSession();}
@@ -52,14 +81,10 @@ function setRoute(g,s,isBack){
   if(g!='study'||s!='library'){libDepositKey='';libViewingNoteId='';libViewingNotePages=[];libViewingNoteImgs=[];}
   window._sfKeepProbMode=false;
   if(g!='study')studyPregameDone=false;
-  if(g=='plan'&&s=='goals'){g='journal';s='tracking';journalTrackTab='goals'}
-  if(g=='plan'&&s=='agenda'){g='journal';s='tracking';journalTrackTab='calendar'}
-  if(g=='plan'&&s=='matrix'){s='cal'}
-  if(g=='tracking'&&s=='finance'){g='finance';s='budget'}
-  else if(g=='tracking'){journalTrackTab=s||'goals';g='journal';s='tracking'}
-  if(g=='study'&&(s=='add'||s=='import')){g='settings';s='';settingsTab='import'}
+  if(g==='plan'&&s==='goals')journalTrackTab='goals';
+  if(g==='plan'&&s==='agenda')journalTrackTab='calendar';
+  if(g==='plan'&&s==='screentime')journalTrackTab='screentime';
   if(g=='settings'&&settingsTab==='import'){s=''}
-  if(g=='study'&&s=='lib'){s='library'}
   if(!isBack&&(prevSnap.sec!==g||prevSnap.sub!==(s||'')||(g==='settings'&&prevSnap.settingsTab!==settingsTab))){
     pushRouteHist(prevSnap);
     var pushNav=true;
@@ -86,7 +111,7 @@ function renderDrawer(){
     </div>
     ${NAV.map(g=>{
       if(!g.subs.length||g.id==='plan'){
-        return `<div class="nav-grp"><button class="nav-grp-btn${sec==g.id?' active':''}" data-a="navgo" data-g="${g.id}" data-s="${g.id==='plan'?'cal':''}"><span>${tr(g.labelKey)}</span></button></div>`;
+        return `<div class="nav-grp"><button class="nav-grp-btn${sec==g.id?' active':''}" data-a="navgo" data-g="${g.id}" data-s="${g.id==='plan'?'cal':g.id==='finance'?'budget':''}"><span>${tr(g.labelKey)}</span></button></div>`;
       }
       const isOpen=openNavGrp==g.id;
       return `<div class="nav-grp">

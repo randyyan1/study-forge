@@ -111,7 +111,7 @@ async function stg(){
   for(let i=0;i<7;i++)(H.st[addDays(d,-i)]||[]).forEach(x=>u[x.a]=(u[x.a]||0)+x.m);
   if(!Object.keys(u).length)H.sg='Log a few days of app usage first.';
   else try{H.sg=(await ai(`Weekly screen time by app (minutes): ${JSON.stringify(u)}. Suggest ONE realistic, specific goal to reduce it, under 20 words. Return only the goal.`,0,{bg:false,maxOut:100})).text}catch(e){H.sg='Could not suggest goal ('+(e.message||e)+').'}
-  save();if((sec=='plan'||(sec=='journal'&&sub=='tracking'))&&typeof renderBg==='function')renderBg();
+  save();if(sec=='plan'&&typeof renderBg==='function')renderBg();
 }
 
 document.addEventListener('click',async e=>{
@@ -488,9 +488,12 @@ const hash=(location.hash||'').replace(/^#/,'').split('/');
 const validG=NAV.find(x=>x.id===hash[0]);
 if(hash[0]==='brief'&&hash[1]==='jobs'){sec='brief';sub='jobs';openNavGrp='plan'}
 else if(hash[0]==='brief'){sec='plan';sub='cal';openNavGrp='plan'}
-else if(hash[0]==='plan'){sec='plan';sub=['cal','grades','agenda'].includes(hash[1])?hash[1]:'cal';openNavGrp='plan'}
+else if(hash[0]==='plan'||hash[0]==='tracking'||(hash[0]==='journal'&&hash[1]==='tracking')){const canon=canonicalRoute(hash[0],hash[1]||'');sec=canon.g;sub=canon.s;openNavGrp=sec}
+else if(hash[0]==='finance'){sec='finance';sub=['budget','invest','research','auto'].includes(hash[1])?hash[1]:'budget';openNavGrp='finance'}
+else if(hash[0]==='study'&&(hash[1]==='import'||hash[1]==='add'||hash[1]==='lib')){const canon=canonicalRoute('study',hash[1]);sec=canon.g;sub=canon.s;openNavGrp=sec}
 else if(validG){sec=validG.id;sub=(validG.subs.some(x=>x[0]===hash[1])?hash[1]:(validG.subs[0]?validG.subs[0][0]:''));openNavGrp=sec}
 else{sec='plan';sub='cal';openNavGrp='plan'}
+try{if(history&&history.replaceState)history.replaceState({sf:1,sec,sub,settingsTab:typeof settingsTab!=='undefined'?settingsTab:'app',n:0},'',`#${sec}${sub?'/'+sub:''}`)}catch(e){}
 SFBrain.seedDefaultMatrixGoals();
 render();
 if(typeof hydrateHeavyFromIdb==='function')hydrateHeavyFromIdb();

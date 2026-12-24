@@ -118,7 +118,7 @@ window.SFCatalog = (() => {
     if (cmd.run === 'palette' && window.SFPalette) { SFPalette.open(); return true; }
     if (cmd.run === 'qc-card' && window.SFQuickCapture) { SFQuickCapture.open('card'); return true; }
     if (cmd.run === 'qc-journal' && window.SFQuickCapture) { SFQuickCapture.open('journal'); return true; }
-    if (cmd.run === 'home' && typeof setRoute === 'function') { setRoute('plan', ''); return true; }
+    if (cmd.run === 'home' && typeof setRoute === 'function') { setRoute('plan', 'cal'); return true; }
     if (cmd.run === 'back') {
       if (typeof routeHist !== 'undefined' && routeHist.length && typeof setRoute === 'function') {
         const prev = routeHist.pop();
@@ -126,7 +126,7 @@ window.SFCatalog = (() => {
         setRoute(prev.sec, prev.sub, true);
         return true;
       }
-      if (typeof setRoute === 'function') { setRoute('plan', ''); return true; }
+      if (typeof setRoute === 'function') { setRoute('plan', 'cal'); return true; }
     }
     if (cmd.run === 'theme') {
       if (typeof themeMode === 'undefined') return false;

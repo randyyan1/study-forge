@@ -555,7 +555,7 @@ window.SFBrain = (() => {
         title: `Advance: ${g0.title}`,
         detail: `${g0.prog || 0}% complete · ${g0.cat || 'Goal'}`,
         cta: 'Update Goal',
-        action: { type: 'route', g: 'tracking', s: 'goals' }
+        action: { type: 'route', g: 'plan', s: 'goals' }
       });
     }
 
@@ -659,7 +659,7 @@ window.SFBrain = (() => {
         title: `Screen time trending high (${sig.stToday}m)`,
         detail: `Above your 7-day avg (${sig.stAvg}m/day)`,
         cta: 'Review',
-        action: { type: 'route', g: 'tracking', s: 'screentime' }
+        action: { type: 'route', g: 'plan', s: 'screentime' }
       });
     }
 

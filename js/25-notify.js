@@ -20,7 +20,7 @@
     events.forEach(ev=>{
       const d=ev&&(ev.date||ev.d||ev.due);
       const ms=d?new Date(d).getTime()-now:NaN;
-      if(ms>=0&&ms<3*864e5)cands.push({kind:'event',title:ev.title||ev.name||'Event',body:String(d),score:80*weightOf('event'),route:['journal','tracking']});
+      if(ms>=0&&ms<3*864e5)cands.push({kind:'event',title:ev.title||ev.name||'Event',body:String(d),score:80*weightOf('event'),route:['plan','agenda']});
     });
     const jobs=(window.SFJobs&&SFJobs.localOpportunities)?SFJobs.localOpportunities():[];
     const top=jobs.find(j=>j&&window.SFJobs.urgencyForJob&&SFJobs.urgencyForJob(j).level==='high');

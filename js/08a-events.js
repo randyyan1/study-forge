@@ -154,7 +154,7 @@ const ACTIONS={
   setlang:t=>{S.uiLang=t.dataset.v;save();render()},
   closedrawer:()=>{drawerOpen=false;renderDrawer()},
   navgrp:t=>{openNavGrp=openNavGrp==t.dataset.g?'':t.dataset.g;renderDrawer()},
-  navgo:t=>{if(t.dataset.g==='plan'&&t.dataset.s==='grades')window.gpaView='classic';setRoute(t.dataset.g,t.dataset.s)},
+  navgo:t=>setRoute(t.dataset.g,t.dataset.s),
   navback:()=>{
     if(!routeHist.length)return;
     if(history.state&&history.state.sf&&history.state.n){history.back();return}
@@ -244,8 +244,8 @@ const ACTIONS={
   togaddtags:()=>{addTagsOpen=!addTagsOpen;render()},
   togaddai:()=>{addAiOpen=!addAiOpen;render()},
   libtab:t=>{libTab=t.dataset.v||'cards';addMsg='';render()},
-  libaddopen:()=>{prefillProg=fProg!=='All'?fProg:'';prefillYear=fYear!=='All'?fYear:'Year 1';prefillCourse=fCourse!=='All'?fCourse:'';prefillUnit=fUnit!=='All'?fUnit:'';addMsg='';impOtherOpen=true;impCardMode='quick';setRoute('study','import');setTimeout(()=>{const el=$('f');if(el)el.focus()},20)},
-  libimport:()=>{addMsg='';setRoute('study','import')},
+  libaddopen:()=>{prefillProg=fProg!=='All'?fProg:'';prefillYear=fYear!=='All'?fYear:'Year 1';prefillCourse=fCourse!=='All'?fCourse:'';prefillUnit=fUnit!=='All'?fUnit:'';addMsg='';impOtherOpen=true;impCardMode='quick';settingsTab='import';setRoute('settings','');setTimeout(()=>{const el=$('f');if(el)el.focus()},20)},
+  libimport:()=>{addMsg='';settingsTab='import';setRoute('settings','')},
   tognewunit:()=>{newUnitOpen=!newUnitOpen;render()},
   tognotecards:()=>{noteToCardsOpen=!noteToCardsOpen;render()},
   tognewcard:()=>{newCardOpen=!newCardOpen;if(newCardOpen)noteToCardsOpen=true;render()},
@@ -309,7 +309,7 @@ const ACTIONS={
     prefillYear=t.dataset.year||'Year 1';
     prefillCourse=t.dataset.crs||'General';
     prefillUnit=t.dataset.unit||'Unit 1';
-    addMsg='';impOtherOpen=true;impCardMode='quick';setRoute('study','import');
+    addMsg='';impOtherOpen=true;impCardMode='quick';settingsTab='import';setRoute('settings','');
     setTimeout(()=>{const el=$('f');if(el)el.focus()},20);
   },
   libstudyunit:t=>{
@@ -1360,7 +1360,7 @@ const ACTIONS={
   macbackup:()=>{if(window.SFDesktopBackup)window.SFDesktopBackup(true)},
   spview:()=>{window._spShowWord=!window._spShowWord;render()},
   finsave:()=>{S.finance=Object.assign({cash:0,invested:0,monthlyBudget:1500,spent:0,savingsGoal:5000,savingsSaved:0,tx:[],cats:{},holdings:[],researchNote:'',tab:'budget'},S.finance||{});S.finance.cash=+$('finCash')?.value||0;if($('finBud'))S.finance.monthlyBudget=+$('finBud').value||1500;if($('finSpent'))S.finance.spent=+$('finSpent').value||0;if($('finInv'))S.finance.invested=+$('finInv').value||0;if($('finSavNow'))S.finance.savingsSaved=+$('finSavNow').value||0;if($('finSavGoal'))S.finance.savingsGoal=+$('finSavGoal').value||5000;S.briefing=S.briefing||{};S.briefing.preferences=S.briefing.preferences||{};if($('finJob'))S.briefing.preferences.currentJob=val('finJob').trim();if($('finPay'))S.briefing.preferences.currentPay=val('finPay').trim();save();toast('Budget saved');render()},
-  fintab:t=>{S.finance=S.finance||{};S.finance.tab=t.dataset.v||'budget';if(sec==='finance')sub=S.finance.tab;save();render()},
+  fintab:t=>{S.finance=S.finance||{};S.finance.tab=t.dataset.v||'budget';save();setRoute('finance',S.finance.tab)},
   finhadd:()=>{const tk=val('hTick').trim().toUpperCase(),sh=+val('hShr'),pr=+val('hPrc');if(!tk||sh<=0||pr<=0)return;S.finance=S.finance||{holdings:[]};S.finance.holdings=S.finance.holdings||[];S.finance.holdings.push({ticker:tk,shares:sh,price:pr});save();render()},
   finhdel:t=>{if(S.finance&&Array.isArray(S.finance.holdings)){S.finance.holdings.splice(+t.dataset.i,1);save();render()}},
   finquotes:async()=>{

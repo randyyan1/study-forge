@@ -50,7 +50,7 @@ function render(preserveAll=false){
   else if(sec=='read')renderReading(v);
   else if(sec=='study')renderStudy(v);
   else if(sec=='finance'){if(typeof renderFinance==='function')renderFinance(v)}
-  else if(sec=='tracking'){if(typeof renderJournalTracking==='function')renderJournalTracking(v);else renderTracking(v)}
+  else if(sec=='tracking'){setRoute('plan', sub==='screentime'?'screentime':sub==='goals'?'goals':'cal');return}
   else if(sec=='plan'){if(window.sfRenderHub)sfRenderHub(v);else renderPlan(v)}
   else renderSettings(v);
   const routeKey=`${sec}/${sub}/${typeof settingsTab!=='undefined'?settingsTab:''}`;
@@ -198,7 +198,8 @@ window.SFJournal={journalShouldShow,journalStudy,journalLocalReply,journalCrisis
 // ==================== RENDER: JOURNAL (CONNECTED GROWTH HUB) ====================
 function renderJournal(v){
   if(sub=='tracking'){
-    if(typeof renderJournalTracking==='function'){renderJournalTracking(v);return}
+    setRoute('plan','cal');
+    return;
   }
   if(sub=='daily'){
     const dKey=logicalDay();

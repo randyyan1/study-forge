@@ -29,17 +29,74 @@ function normalizeTimeHHMM(raw) {
   return '';
 }
 
-function renderJournalTracking(v) {
+function trackingRemindersHTML() {
+  const rems = (S.mind.reminders || []).slice().sort((a, b) => Number(!!a.done) - Number(!!b.done) || String(a.dueDate || '').localeCompare(String(b.dueDate || '')));
+  return `<div class="c sq-card" style="margin-bottom:14px">
+    <div class="pillbar" style="margin-bottom:8px">
+      <h2>Pinned Reminders</h2>
+      <span class="m">${rems.filter(r => !r.done).length} active</span>
+    </div>
+    <div class="grid-2 sf-gap-8" style="margin-bottom:8px">
+      <input id="remTxt" placeholder="Something said or noted to remember…">
+      <input id="remTemp" placeholder="tomorrow, next week, next month, YYYY-MM-DD" value="next week">
+    </div>
+    <button class="b pri sm" data-a="remadd">+ Pin Reminder</button>
+    <div style="margin-top:12px">
+      ${rems.map(r => `<div class="row" style="${r.done ? 'opacity:.55' : ''}">
+        <div class="row-body">
+          <b>${esc(r.text)}</b>
+          <div class="m">${esc(r.source || 'Pinned')} · ${esc(r.temporality || '')} (${esc(r.dueDate || '')})</div>
+        </div>
+        <div class="sf-actions-tight">
+          ${!r.done ? `<button class="b sm" data-a="remsnooze" data-id="${r.id}" data-v="tomorrow">Tomorrow</button><button class="b sm" data-a="remsnooze" data-id="${r.id}" data-v="next week">+1w</button><button class="b sm pri" data-a="remdone" data-id="${r.id}">Done</button>` : ''}
+          <button class="b sm" data-a="remdel" data-id="${r.id}">✕</button>
+        </div>
+      </div>`).join('') || '<div class="m">No pinned reminders yet.</div>'}
+    </div>
+  </div>`;
+}
+
+function trackingWinsHTML() {
+  return `<div class="c sq-card" style="margin-bottom:14px">
+    <h2>Deliberate Record</h2>
+    <div class="sf-inline-pair" style="margin-bottom:10px">
+      <input id="winTxt" placeholder="Meaningful moment, breakthrough, or lesson" style="margin:0">
+      <button class="b pri sm" data-a="winadd">+ Record</button>
+    </div>
+    ${(S.mind.wins || []).slice().reverse().map(w => `<div class="row"><div style="flex:1"><b>${esc(w.txt)}</b> <span class="m">· ${esc(w.d)}</span></div><button class="b sm" data-a="windel" data-id="${w.id}">✕</button></div>`).join('') || '<div class="m">Nothing recorded yet.</div>'}
+  </div>`;
+}
+
+function trackingConsistencyHTML() {
   const tStr = logicalDay();
-  const jt = ['goals', 'calendar', 'reminders', 'wins', 'screentime', 'consistency'].includes(journalTrackTab) ? journalTrackTab : 'goals';
-  const sideItems = [
-    ['goals', 'Goals'],
-    ['calendar', 'Calendar'],
-    ['reminders', 'Pinned Reminders'],
-    ['wins', 'Deliberate Record'],
-    ['screentime', 'Screen Time'],
-    ['consistency', 'Consistency']
-  ];
+  const rev7 = Object.entries(S.mind.rev || {}).filter(([d]) => d >= addDays(tStr, -7)).reduce((a, [, n]) => a + n, 0);
+  const foc7 = Object.entries(S.mind.focus || {}).filter(([d]) => d >= addDays(tStr, -7)).reduce((a, [, n]) => a + n, 0);
+  const B = bookStats();
+  const timedC = (S.cards || []).filter(c => +c.avgSec > 0);
+  const avgPace = timedC.length ? (timedC.reduce((a, c) => a + (+c.avgSec || 0), 0) / timedC.length).toFixed(1) + 's' : '—';
+  const leeches = (S.cards || []).filter(c => c.leech || (c.lapses || 0) >= 4);
+  return `<div class="grid-2" style="margin-bottom:14px">
+    <div class="c sq-card">
+      <h2>Consistency</h2>
+      <div class="mgrid m4">
+        <div class="mbox"><b>${rev7}</b><span>7d Reviews</span></div>
+        <div class="mbox"><b>${foc7}m</b><span>7d Focus</span></div>
+        <div class="mbox"><b>${B.streak}d</b><span>Read Streak</span></div>
+        <div class="mbox"><b>${avgPace}</b><span>Avg Latency</span></div>
+      </div>
+      <div class="m">Mastered words: <b>${(S.words || []).filter(w => w.lvl === 4).length}/${(S.words || []).length}</b></div>
+    </div>
+    <div class="c sq-card">
+      <h2>Tricky Cards (${leeches.length})</h2>
+      ${leeches.slice(0, 12).map(c => `<div class="row"><div class="row-body"><b>${esc(c.front)}</b><div class="m">${esc(c.course || c.deck)} · ${c.lapses || 0} lapses</div></div><button class="b sm" data-a="leechreset" data-id="${c.id}">Reset</button></div>`).join('') || '<div class="m">No tricky cards flagged.</div>'}
+    </div>
+  </div>`;
+}
+
+function renderJournalTracking(v, tab) {
+  const tStr = logicalDay();
+  const wanted = tab || journalTrackTab;
+  const jt = ['goals', 'calendar', 'screentime'].includes(wanted) ? wanted : 'goals';
 
   let mainHtml = '';
   if (jt === 'goals') {
@@ -140,40 +197,6 @@ function renderJournalTracking(v) {
       </div>
     </div>`;
     setTimeout(() => { const q = $('hrs'); if (q) q.scrollTop = 8 * 34; }, 0);
-  } else if (jt === 'reminders') {
-    const rems = (S.mind.reminders || []).slice().sort((a, b) => Number(!!a.done) - Number(!!b.done) || String(a.dueDate || '').localeCompare(String(b.dueDate || '')));
-    mainHtml = `<div class="c sq-card">
-      <div class="pillbar" style="margin-bottom:8px">
-        <h2>Pinned Reminders</h2>
-        <span class="m">${rems.filter(r => !r.done).length} active · Major Pin</span>
-      </div>
-      <div class="grid-2 sf-gap-8" style="margin-bottom:8px">
-        <input id="remTxt" placeholder="Something said or noted to remember…">
-        <input id="remTemp" placeholder="tomorrow, next week, next month, YYYY-MM-DD" value="next week">
-      </div>
-      <button class="b pri sm" data-a="remadd">+ Pin Reminder</button>
-      <div style="margin-top:12px">
-        ${rems.map(r => `<div class="row" style="${r.done ? 'opacity:.55' : ''}">
-          <div class="row-body">
-            <b>${esc(r.text)}</b>
-            <div class="m">${esc(r.source || 'Pinned')} · ${esc(r.temporality || '')} (${esc(r.dueDate || '')})</div>
-          </div>
-          <div class="sf-actions-tight">
-            ${!r.done ? `<button class="b sm" data-a="remsnooze" data-id="${r.id}" data-v="tomorrow">Tomorrow</button><button class="b sm" data-a="remsnooze" data-id="${r.id}" data-v="next week">+1w</button><button class="b sm pri" data-a="remdone" data-id="${r.id}">Done</button>` : ''}
-            <button class="b sm" data-a="remdel" data-id="${r.id}">✕</button>
-          </div>
-        </div>`).join('') || '<div class="m">No pinned reminders yet. Mention “remember to…” in Journal or pin above.</div>'}
-      </div>
-    </div>`;
-  } else if (jt === 'wins') {
-    mainHtml = `<div class="c sq-card">
-      <h2>Deliberate Record</h2>
-      <div class="sf-inline-pair" style="margin-bottom:10px">
-        <input id="winTxt" placeholder="Meaningful moment, breakthrough, or lesson" style="margin:0">
-        <button class="b pri sm" data-a="winadd">+ Record</button>
-      </div>
-      ${(S.mind.wins || []).slice().reverse().map(w => `<div class="row"><div style="flex:1"><b>${esc(w.txt)}</b> <span class="m">· ${esc(w.d)}</span></div><button class="b sm" data-a="windel" data-id="${w.id}">✕</button></div>`).join('') || '<div class="m">Nothing recorded yet.</div>'}
-    </div>`;
   } else if (jt === 'screentime') {
     const H = (S.hub && S.hub.st) || {};
     const sx = H[tStr] || [];
@@ -186,38 +209,7 @@ function renderJournalTracking(v) {
       <div style="margin-top:10px"><button class="b sm" data-h="stg">Suggest Goal</button></div>
       ${S.hub && S.hub.sg ? `<div class="row" style="margin-top:8px"><span class="row-body">${esc(S.hub.sg)}</span><button class="b sm pri" data-h="sga">+ Goals</button></div>` : ''}
     </div>`;
-  } else {
-    const rev7 = Object.entries(S.mind.rev || {}).filter(([d]) => d >= addDays(tStr, -7)).reduce((a, [, n]) => a + n, 0);
-    const foc7 = Object.entries(S.mind.focus || {}).filter(([d]) => d >= addDays(tStr, -7)).reduce((a, [, n]) => a + n, 0);
-    const B = bookStats();
-    const timedC = (S.cards || []).filter(c => +c.avgSec > 0);
-    const avgPace = timedC.length ? (timedC.reduce((a, c) => a + (+c.avgSec || 0), 0) / timedC.length).toFixed(1) + 's' : '—';
-    const leeches = (S.cards || []).filter(c => c.leech || (c.lapses || 0) >= 4);
-    mainHtml = `<div class="grid-2">
-      <div class="c sq-card">
-        <h2>Consistency</h2>
-        <div class="mgrid m4">
-          <div class="mbox"><b>${rev7}</b><span>7d Reviews</span></div>
-          <div class="mbox"><b>${foc7}m</b><span>7d Focus</span></div>
-          <div class="mbox"><b>${B.streak}d</b><span>Read Streak</span></div>
-          <div class="mbox"><b>${avgPace}</b><span>Avg Latency</span></div>
-        </div>
-        <div class="m">Mastered words: <b>${(S.words || []).filter(w => w.lvl === 4).length}/${(S.words || []).length}</b></div>
-      </div>
-      <div class="c sq-card">
-        <h2>Tricky Cards (${leeches.length})</h2>
-        ${leeches.slice(0, 12).map(c => `<div class="row"><div class="row-body"><b>${esc(c.front)}</b><div class="m">${esc(c.course || c.deck)} · ${c.lapses || 0} lapses</div></div><button class="b sm" data-a="leechreset" data-id="${c.id}">Reset</button></div>`).join('') || '<div class="m">No tricky cards flagged.</div>'}
-      </div>
-    </div>`;
   }
 
-  v.innerHTML = `${typeof hubTabsHTML==='function'?hubTabsHTML():''}<div class="models-shell">
-    <aside class="models-sidebar">
-      <b>Tracking</b>
-      ${sideItems.map(([k, lbl]) => `<button class="b sm models-nav-btn${jt === k ? ' pri' : ''}" data-a="jtrack" data-v="${k}">${esc(lbl)}</button>`).join('')}
-      <div style="border-top:1px solid var(--bd);margin:8px 0 4px;padding-top:8px" class="m"><b>Data Pathways</b></div>
-      <div class="m" style="font-size:11.5px;line-height:1.45">Journal → Temporality → Goals · Pinned Reminders → Home</div>
-    </aside>
-    <div>${mainHtml}</div>
-  </div>`;
+  v.innerHTML = `${typeof hubTabsHTML==='function'?hubTabsHTML():''}${mainHtml}`;
 }

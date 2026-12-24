@@ -10,13 +10,7 @@
     items.push(
       {group:'Quick Capture',label:'+ Quick Capture: Flashcard',hint:'⌘⇧F',run:()=>openQC('card')},
       {group:'Quick Capture',label:'+ Quick Capture: Journal Note',hint:'',run:()=>openQC('journal')},
-      {group:'Study',label:'Study → Import: Add Card',hint:'Add Card',run:()=>{impOtherOpen=true;impCardMode='quick';setRoute('study','import');setTimeout(()=>{const el=$('f');if(el)el.focus()},20)}},
-      {group:'Study',label:'Study → Library',hint:'Browse',run:()=>setRoute('study','library')},
-      {group:'Study',label:'Study → Import',hint:'Import',run:()=>setRoute('study','import')},
-      {group:'Study',label:'Study → Notes Reader',hint:'Notes',run:()=>setRoute('study','notes')},
-      {group:'Journal',label:'Journal → Tracking',hint:'Goals/Cal',run:()=>setRoute('journal','tracking')},
-      {group:'Finance',label:'Finance → Research & Recommendations',hint:'Finance',run:()=>setRoute('finance','research')},
-      {group:'Finance',label:'Finance → Autonomous Fund & Security',hint:'Auto/Sec',run:()=>setRoute('finance','auto')},
+      {group:'Study',label:'Study → Import: Add Card',hint:'Add Card',run:()=>{impOtherOpen=true;impCardMode='quick';settingsTab='import';setRoute('settings','');setTimeout(()=>{const el=$('f');if(el)el.focus()},20)}},
       {group:'Problems',label:'Problems: Code Sandbox (roadmap.sh)',hint:'Code',run:()=>{if(window.SFProblems)SFProblems.selectTrack('code','all');setRoute('study','problems')}}
     );
 

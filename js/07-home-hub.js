@@ -12,10 +12,10 @@ let matrixSearchResult = null;
 
 function hubTabsHTML() {
   const isToday=sec==='plan'&&(!sub||sub==='cal');
-  const isAgenda=(sec==='plan'&&sub==='agenda')||(sec==='journal'&&sub==='tracking'&&journalTrackTab==='calendar');
-  const isGoals=(sec==='journal'&&sub==='tracking'&&journalTrackTab==='goals')||(sec==='tracking'&&sub==='goals');
+  const isAgenda=sec==='plan'&&sub==='agenda';
+  const isGoals=sec==='plan'&&sub==='goals';
   const isGPA=sec==='plan'&&sub==='grades';
-  const isST=(sec==='journal'&&sub==='tracking'&&journalTrackTab==='screentime')||(sec==='tracking'&&sub==='screentime');
+  const isST=sec==='plan'&&sub==='screentime';
   const dateLabel = new Date().toLocaleDateString((S.uiLang === 'fr' ? 'fr-CA' : 'en-US'), {
     weekday: 'long', month: 'short', day: 'numeric'
   });
@@ -24,9 +24,9 @@ function hubTabsHTML() {
     <div class="hub-tab-strip">
       <button class="b sm${isToday?' pri':''}" data-a="navgo" data-g="plan" data-s="cal">${esc(tr('today'))}</button>
       <button class="b sm${isAgenda?' pri':''}" data-a="navgo" data-g="plan" data-s="agenda">${esc(tr('calendar'))}</button>
-      <button class="b sm${isGoals?' pri':''}" data-a="navgo" data-g="tracking" data-s="goals">${esc(tr('goals'))}</button>
+      <button class="b sm${isGoals?' pri':''}" data-a="navgo" data-g="plan" data-s="goals">${esc(tr('goals'))}</button>
       <button class="b sm${isGPA?' pri':''}" data-a="navgo" data-g="plan" data-s="grades">GPA</button>
-      <button class="b sm${isST?' pri':''}" data-a="navgo" data-g="tracking" data-s="screentime">${esc(tr('screentime'))}</button>
+      <button class="b sm${isST?' pri':''}" data-a="navgo" data-g="plan" data-s="screentime">${esc(tr('screentime'))}</button>
     </div>
   </div>`;
 }
@@ -167,24 +167,9 @@ function renderTodayHomeView(v) {
   const weakMatchRe = probWeak.length ? new RegExp(probWeak.map(w => String(w.label || w.track || '').replace(/[^a-z]/gi, '')).filter(Boolean).join('|'), 'i') : null;
   const picks = weakMatchRe ? basePicks.slice().sort((a, b) => (weakMatchRe.test(`${b.field || ''} ${b.title || ''} ${b.why || ''}`) ? 1 : 0) - (weakMatchRe.test(`${a.field || ''} ${a.title || ''} ${a.why || ''}`) ? 1 : 0)) : basePicks;
   const qDisplay = (S.mind && S.mind.qai && S.mind.qai.q) ? S.mind.qai : (bank ? bank.aphorism : { q: 'Small, steady steps outlast frantic sprints.', a: 'Study Forge' });
-  const dueRems = (window.SFBrain && SFBrain.dueReminders) ? SFBrain.dueReminders(dKey) : [];
   const rBusy = window.SFResearch && SFResearch.isBusy();
 
   v.innerHTML = hubTabsHTML() + `
-    ${dueRems.length ? `<section class="c sq-card" style="margin-bottom:14px">
-      <div class="pillbar" style="margin-bottom:6px">
-        <h3>Pinned Reminders (${dueRems.length})</h3>
-        <button class="b sm" data-a="navgo" data-g="journal" data-s="tracking">Open Tracking</button>
-      </div>
-      ${dueRems.slice(0, 4).map(r => `<div class="row">
-        <div class="row-body">
-          <b>${esc(r.text)}</b>
-          <div class="m">${esc(r.source || 'Pinned')} · ${esc(r.temporality || r.dueDate || '')}</div>
-        </div>
-        <button class="b sm" data-a="remdone" data-id="${esc(r.id)}">Done</button>
-      </div>`).join('')}
-    </section>` : ''}
-
     <div class="home-top-grid">
       ${window.briefingHomeHTML ? window.briefingHomeHTML() : '<section class="c sq-card home-briefing"><h2>Briefing</h2></section>'}
       <div class="home-feature-stack">
@@ -238,20 +223,25 @@ function renderTodayHomeView(v) {
           </div>`;
         }).join('')}
       </div>
-    </section>`;
+    </section>
+    ${typeof trackingRemindersHTML==='function'?trackingRemindersHTML():''}
+    ${typeof trackingWinsHTML==='function'?trackingWinsHTML():''}
+    ${typeof trackingConsistencyHTML==='function'?trackingConsistencyHTML():''}`;
 }
 
 // Legacy alias kept safe for callers
 function renderAgendaCalendarView(v) {
   if (typeof renderJournalTracking === 'function') {
     journalTrackTab = 'calendar';
-    renderJournalTracking(v);
+    renderJournalTracking(v, 'calendar');
   }
 }
 
 window.sfRenderHub = function (v) {
   if (sub === 'grades') { renderPlan(v); v.insertAdjacentHTML('afterbegin', hubTabsHTML()); return; }
   if (sub === 'agenda') return renderAgendaCalendarView(v);
+  if (sub === 'goals' && typeof renderJournalTracking === 'function') { journalTrackTab = 'goals'; return renderJournalTracking(v, 'goals'); }
+  if (sub === 'screentime' && typeof renderJournalTracking === 'function') { journalTrackTab = 'screentime'; return renderJournalTracking(v, 'screentime'); }
   return renderTodayHomeView(v);
 };
 
