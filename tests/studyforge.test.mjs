@@ -1364,6 +1364,8 @@ test('student card guidelines control one-fact filtering and French fronts', () 
   state.cardRules = 'Ask in French';
   const fr = ctx.SFCatalog.applyCardRules([{ front: 'What happens when arterial pressure falls?', back: 'Perfusion decreases.' }]);
   assert.equal(fr[0].front, 'Que se passe-t-il lorsque arterial pressure falls ?');
+  const lead = ctx.SFCatalog.applyCardRules([{ front: 'What does aldosterone lead to?', back: 'sodium reabsorption' }]);
+  assert.equal(lead[0].front, 'À quoi aldosterone mène-t-il ensuite ?');
   state.cardRules = '';
   const defaults = ctx.SFCatalog.applyCardRules(cards);
   assert.equal(defaults.length, 1);
@@ -1486,6 +1488,9 @@ test('card generation stays grounded across a large physiology sample', () => {
     'The Loop of Henle creates the medullary osmotic gradient.',
     'Aldosterone increases sodium reabsorption in the distal nephron.',
     'If afterload increases, stroke volume decreases.',
+    'If afterload rises, stroke volume falls unless contractility increases.',
+    'Atrial natriuretic peptide is released when atrial walls stretch.',
+    'The collecting duct becomes permeable to water when ADH binds.',
     'Coronary blood flow occurs mainly during diastole.',
     'Hemoglobin binds oxygen in the lungs and releases it in tissues.',
     'The diaphragm contracts and thoracic volume increases.',
@@ -1549,6 +1554,7 @@ test('card generation stays grounded across a large physiology sample', () => {
       if (/\bwhen\b/i.test(note) && !/^(?:if|when)\b/i.test(note)) {
         assert.ok(made.cards.some(item => /^What happens when /i.test(item.front)), note);
       }
+      if (/\bunless\b/i.test(note)) assert.ok(made.cards.every(item => !/\bis absent\?/i.test(item.front)), note);
       assert.doesNotMatch(card.front, /\bif\s+if\b|\bdoes\b.+\b(?:and|causes)\b.+\bdo\?/i);
       assert.doesNotMatch(card.front, /\{\{c\d+::[^}]+\}\}[A-Za-z]/);
       const sourceWords = new Set(note.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean));

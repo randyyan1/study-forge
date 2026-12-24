@@ -173,7 +173,7 @@ window.SFNoteEngine = (() => {
   function whenClauseLacksVerb(front) {
     const clause = String(front || '').match(/\bwhen\s+(.+)\?/i);
     if (!clause) return false;
-    return !/\b(?:is|are|was|were|falls?|rises?|increases?|decreases?|releases?|released|opens?|opened|closes?|closed|narrows?|widens?|contracts?|relaxes?|depolarizes?|drops?|dropped|fails?|failed|begins?|stops?|occurs?|occurred|changes?|changed|absent|impaired)\b/i.test(clause[1]);
+    return !/\b(?:is|are|was|were|falls?|rises?|increases?|decreases?|releases?|released|opens?|opened|closes?|closed|narrows?|widens?|contracts?|relaxes?|depolarizes?|drops?|dropped|fails?|failed|begins?|stops?|occurs?|occurred|changes?|changed|absent|impaired|stretch(?:es|ed)?|binds?|bound|exceeds?|exceeded|becomes?|became|stays?|stayed|sets?|moves?|moved|lowers?|raises?|blocks?|slows?|limits?|converts?|requires?|required)\b/i.test(clause[1]);
   }
 
   function weakAnchorFront(front, source) {
@@ -915,7 +915,7 @@ window.SFNoteEngine = (() => {
       }
 
       // 2. Counterfactual only when the note itself states the negation
-      if (p.statedNegation && p.negOutcome && !/\b(?:if|when)\b.+\b(?:absent|impaired)\b/i.test(p.raw)) {
+      if (p.statedNegation && p.negOutcome && /\b(?:absent|impaired|without)\b/i.test(p.raw) && !/\b(?:if|when)\b.+\b(?:absent|impaired)\b/i.test(p.raw)) {
         const absentSubject = String(subject || '').replace(/^(?:if|when)\s+/i, '');
         pushCand(`What happens if ${absentSubject} is absent?`, p.negOutcome, 'if_not', { sourceText: p.raw });
       }
@@ -1004,7 +1004,7 @@ window.SFNoteEngine = (() => {
     });
     ranked.forEach(take);
     if (!selected.length) {
-      candidates.filter(c => groundedIn(c.back, sourceAll) || /\{\{c\d+::/.test(c.front)).slice(0, maxCards).forEach(c => selected.push(c));
+      candidates.filter(c => (groundedIn(c.back, sourceAll) || /\{\{c\d+::/.test(c.front)) && !ungrammaticalFront(c.front) && !weakAnchorFront(c.front, c.sourceText || sourceAll) && !inventedClaim(c, c.sourceText || sourceAll)).slice(0, maxCards).forEach(c => selected.push(c));
     }
 
     const angleCounts = {};

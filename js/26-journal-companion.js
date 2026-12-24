@@ -147,6 +147,9 @@ window.SFJournalChat = (() => {
       if (/dans le couloir|entrer me semblait/i.test(t)) return 'On dirait que rester dans le couloir était plus facile que d’entrer.';
       if (/raccroché tout de suite|dit que ça allait/i.test(t)) return 'On dirait que l’appel s’est fermé juste après avoir dit que ça allait.';
       if (/café était froid|bu quand même/i.test(t)) return 'On dirait que tu as bu le café même s’il n’était plus comme tu le voulais.';
+      if (/devant la porte|pas frappé/i.test(t)) return 'On dirait que rester devant la porte était plus facile que de frapper.';
+      if (/relu le message|pas répondu/i.test(t)) return 'On dirait que le message a été relu, et que la réponse est restée en attente.';
+      if (/stylo a glissé|recommencé la page/i.test(t)) return 'On dirait qu’un trait de trop a fait recommencer toute la page.';
       if (/unfinished|inachev/i.test(t)) return 'On dirait que la journée est restée ouverte, sans vraiment se fermer.';
       return 'On dirait que ce que tu viens d’écrire est encore là.';
     }
@@ -194,6 +197,17 @@ window.SFJournalChat = (() => {
     if (/reading was short|whole evening to start/i.test(t)) return 'It sounds like beginning the pages took most of the available time.';
     if (/smiled when they cancelled|felt bad for the smile/i.test(t)) return 'It sounds like the smile came first, and a harder feeling followed it.';
     if (/preceptor said good job|finding the mistake/i.test(t)) return 'It sounds like the praise did not stop you from searching for the mistake afterward.';
+    if (/rewrote the same sentence|did not send the email/i.test(t)) return 'It sounds like the sentence kept being rewritten, and sending it stayed unfinished.';
+    if (/seminar ended|stayed in my seat/i.test(t)) return 'It sounds like you stayed in the seat until the room had emptied.';
+    if (/cheap notebook|caring about the cover/i.test(t)) return 'It sounds like the small purchase stayed with you longer than the notebook itself.';
+    if (/draft was a start|only heard the word draft/i.test(t)) return 'It sounds like the useful part of the comment dropped away, and only the unfinished word remained.';
+    if (/walked past the group table|nobody would ask me to join/i.test(t)) return 'It sounds like you chose the place where joining would not be asked of you.';
+    if (/kettle clicked off|water was cold/i.test(t)) return 'It sounds like the pause ended, and the mug stayed where it was until it cooled.';
+    if (/review tonight|opened a different tab/i.test(t)) return 'It sounds like the plan to review was set, and another tab took the evening.';
+    if (/held the door|thanked them twice/i.test(t)) return 'It sounds like a small courtesy was answered twice, and that extra thanks stayed awkward.';
+    if (/folded the scrubs|took them out again/i.test(t)) return 'It sounds like putting the clothes away and taking them out again happened in the same stretch.';
+    if (/mood shift hit before dinner/i.test(t)) return 'It sounds like the quiet arrived with the change in mood, before the meal.';
+    if (/example in the margin|could not use it/i.test(t)) return 'It sounds like the worked example was there, and using it still did not come.';
     if (style === 'study' && (intent === 'open' || intent === 'study' || intent === 'exam' || intent === 'clinical')) return 'It sounds like that study stretch is still sitting with you.';
     if (style === 'general' && (intent === 'open' || intent === 'adhd')) {
       return /unfinished/i.test(t)
@@ -298,7 +312,7 @@ window.SFJournalChat = (() => {
     if (/unfinished/i.test(t)) return 'It sounds like the day still feels unfinished.';
     if (/cancelled plans|being responsible/i.test(t)) return 'It sounds like pulling back was named as responsibility, and it still cost you something.';
     if (/fraud|good work/i.test(t)) return 'It sounds like the praise did not reach the part of you that still doubts it belongs.';
-    if (/email|result and then closing/i.test(t)) return 'It sounds like waiting on a result is keeping you in a narrow loop.';
+    if (/scholarship|result and then closing|checking my email for the result/i.test(t)) return 'It sounds like waiting on a result is keeping you in a narrow loop.';
     if (/angry|anger/i.test(t)) return 'It sounds like the anger is present, even without a clear place to put it.';
     if (/felt nothing|just gone/i.test(t)) return 'It sounds like you went quiet inside, past tired and past bored.';
     if (/disappointed someone/i.test(t)) return 'It sounds like you are carrying a doubt about letting someone down, without a clear answer yet.';
@@ -318,7 +332,7 @@ window.SFJournalChat = (() => {
     if (/cheated|checked one answer|practice set/i.test(t)) return 'It sounds like one checked answer made the whole effort feel less honest than it was.';
     if (/checking whether|already checked|door is locked/i.test(t)) return 'It sounds like the checking is trying to settle something that still does not feel settled.';
     if (/felt awful for being light|laughed, then felt/i.test(t)) return 'It sounds like a light moment was followed by guilt, as if ease needed permission.';
-    if (/nobody noticed|I noticed/i.test(t)) return 'It sounds like you got through it, and the part no one saw is still with you.';
+    if (/nobody noticed|noticed my hands/i.test(t)) return 'It sounds like you got through it, and the part no one saw is still with you.';
     if (/thumbs up|proud of them/i.test(t)) return 'It sounds like the fuller thing you wanted to say stayed behind the smaller gesture.';
     if (/not taken a single note|lecture ended/i.test(t)) return 'It sounds like the hour passed and you came out of it without the notes you meant to take.';
     if (/tired of pretending|week is fine/i.test(t)) return 'It sounds like keeping the week looking fine is taking more than you have left.';
@@ -683,7 +697,7 @@ window.SFJournalChat = (() => {
     if (/empty place beside you/i.test(said) && !/seat/i.test(user)) return true;
     if (/saying the work was done/i.test(said) && !/lab partner|protocol/i.test(user)) return true;
     if (/correction landed in public/i.test(said) && /good job|praise/i.test(user) && !/correct/i.test(user)) return true;
-    if (/waiting on a result/i.test(said) && /left it for later|subject line/i.test(user) && !/result|grade|scholarship/i.test(user)) return true;
+    if (/waiting on a result/i.test(said) && /left it for later|subject line|did not send the email/i.test(user) && !/result|grade|scholarship/i.test(user)) return true;
     return false;
   }
   function choose(text, deeper, hist) {

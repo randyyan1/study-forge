@@ -242,7 +242,21 @@ export const JOURNAL_THERAPY_UNSEEN = [
   'Le café était froid et je l’ai bu quand même.',
   'I keep the badge in my bag and still feel like I am on the floor.',
   'The reading was short and I still needed the whole evening to start it.',
-  'I smiled when they cancelled, then felt bad for the smile.'
+  'I smiled when they cancelled, then felt bad for the smile.',
+  'I rewrote the same sentence four times and still did not send the email.',
+  'The seminar ended and I stayed in my seat until the room was empty.',
+  'I bought the cheap notebook and then felt foolish for caring about the cover.',
+  'My supervisor said the draft was a start, and I only heard the word draft.',
+  'I walked past the group table and sat where nobody would ask me to join.',
+  'The kettle clicked off and I left the mug there until the water was cold.',
+  'I said I would review tonight and then opened a different tab.',
+  'Someone held the door and I thanked them twice, then felt strange about it.',
+  'I folded the scrubs and put them in the bag, then took them out again.',
+  'Je suis resté devant la porte et je n’ai pas frappé.',
+  'J’ai relu le message et je n’ai pas répondu.',
+  'Le stylo a glissé et j’ai recommencé la page entière.',
+  'I noticed the example in the margin and still could not use it.',
+  'A mood shift hit before dinner and I went quiet.'
 ].map(user => ({ user, kind: 'holdout', lang: /[àâéèêëîïôùûç]|n’|m’|l’|j’/i.test(user) ? 'fr' : 'en', style: 'adhd' }));
 
 export const JOURNAL_CONVERSATION_BANK = [
@@ -384,6 +398,12 @@ export function therapistOk(sample, reply) {
   if (/dans le couloir/i.test(sample.user) && !/couloir|entrer/i.test(t)) return false;
   if (/raccroché tout de suite/i.test(sample.user) && !/appel|allait/i.test(t)) return false;
   if (/café était froid/i.test(sample.user) && !/café/i.test(t)) return false;
+  if (/did not send the email/i.test(sample.user) && !/rewritten|sending|unfinished/i.test(t)) return false;
+  if (/waiting on a result/i.test(t) && /did not send the email/i.test(sample.user)) return false;
+  if (/stayed in my seat/i.test(sample.user) && !/seat|emptied|room/i.test(t)) return false;
+  if (/devant la porte|pas frappé/i.test(sample.user) && !/porte|frapper/i.test(t)) return false;
+  if (/example in the margin/i.test(sample.user) && !/example|using/i.test(t)) return false;
+  if (/mood shift/i.test(sample.user) && !/mood|quiet/i.test(t)) return false;
   if (/mind went white|look it up/i.test(sample.user) && !/blank|covered|moment/i.test(t)) return false;
   if (/tightness is just caffeine|still feel the shake/i.test(sample.user) && !/body|moment|holding/i.test(t)) return false;
   if (/mad at myself|did not deserve/i.test(sample.user) && !/self-blame|irritation|inward/i.test(t)) return false;
