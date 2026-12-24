@@ -1606,6 +1606,203 @@ test('Drive folder sync, overnight brief, kill switch, and job relay run without
   }
 });
 
+function loadNotifyCtx(extra = {}) {
+  const host = {
+    id: 'sfNotifyHost',
+    className: '',
+    hidden: true,
+    innerHTML: '',
+    isConnected: true,
+    setAttribute() {},
+    querySelector() {
+      return {
+        classList: { add() {}, remove() {} },
+        addEventListener() {},
+        style: {}
+      };
+    }
+  };
+  const document = extra.document || {
+    hidden: false,
+    body: { appendChild() {} },
+    getElementById: id => (id === 'sfNotifyHost' ? host : null),
+    createElement: () => host,
+    addEventListener() {}
+  };
+  const state = extra.S || { notify: { firstAt: Date.now(), inApp: true, weights: {}, log: [] }, cards: [], plan: { events: [] }, lib: [], finance: {} };
+  const ctx = makeBrowserCtx({
+    S: state,
+    save: () => {},
+    render: () => {},
+    toast: extra.toast || (() => {}),
+    ACTIONS: extra.ACTIONS || {},
+    $: () => null,
+    esc: s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
+    logicalDay: extra.logicalDay || (() => '2026-12-23'),
+    document,
+    navigator: extra.navigator || {},
+    Notification: extra.Notification,
+    location: extra.location || { search: '', hash: '' },
+    requestAnimationFrame: fn => fn(),
+    setTimeout: extra.setTimeout || (() => 1),
+    clearTimeout: () => {},
+    cd: extra.cd === undefined ? { id: 'leftover', title: 'Wrong doc' } : extra.cd,
+    setRoute: extra.setRoute || (() => {}),
+    tget: async () => [],
+    SFLink: extra.SFLink,
+    SFBrain: extra.SFBrain,
+    SFJobs: extra.SFJobs
+  });
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/25-notify.js'), 'utf8'), ctx);
+  return { ctx, state, host };
+}
+
+test('notifications follow the decision matrix and skip noisy daily items', () => {
+  const { ctx } = loadNotifyCtx({
+    SFBrain: {
+      topAction: () => ({
+        id: 'auto-exam-today',
+        title: 'Anatomy review (Today)',
+        detail: 'A little prep now makes the day lighter.',
+        action: { type: 'route', g: 'plan', s: 'agenda' }
+      })
+    }
+  });
+  const item = ctx.SFNotify.matrixPick();
+  assert.equal(item.kind, 'event');
+  assert.equal(item.title, 'Anatomy review (Today)');
+  assert.equal(item.route[0], 'plan');
+  assert.equal(item.route[1], 'agenda');
+
+  const quiet = loadNotifyCtx({
+    SFBrain: { topAction: () => ({ id: 'auto-daily', title: 'Today’s Read & Literature', action: { type: 'route', g: 'journal', s: 'daily' } }) }
+  });
+  assert.equal(quiet.ctx.SFNotify.matrixPick(), null);
+});
+
+test('matrix book and remember inquiries stay encouraging', () => {
+  const book = loadNotifyCtx({
+    SFBrain: {
+      topAction: () => ({
+        id: 'auto-book-b1',
+        title: 'Continue “Braunwald”',
+        detail: '40% · p.80/200',
+        action: { type: 'route', g: 'read', s: 'books' }
+      })
+    }
+  });
+  const bookItem = book.ctx.SFNotify.matrixPick();
+  assert.equal(bookItem.kind, 'book');
+  assert.match(bookItem.title, /You could read a little of/);
+  assert.match(bookItem.body, /short stretch/);
+
+  const echo = loadNotifyCtx({
+    S: {
+      notify: { firstAt: Date.now(), inApp: true, weights: {}, log: [] },
+      cards: [],
+      plan: { events: [] },
+      lib: [],
+      finance: {},
+      mind: { echoes: [{ id: 'e1', title: 'Clinical win', txt: 'I stayed with the hard protocol until it clicked.', seen: false }] }
+    },
+    SFBrain: {
+      topAction: () => ({ id: 'auto-echo', title: '1 Memory Echo surfaced', detail: 'Clinical win', action: { type: 'route', g: 'journal', s: 'recaps' } }),
+      pickPertinentEcho: () => ({ id: 'e1', txt: 'I stayed with the hard protocol until it clicked.' })
+    }
+  });
+  const echoItem = echo.ctx.SFNotify.matrixPick();
+  assert.equal(echoItem.kind, 'echo');
+  assert.equal(echoItem.title, 'Remember when…');
+  assert.match(echoItem.body, /hard protocol/);
+});
+
+test('in-app banners show without notification permission', () => {
+  const { ctx, host, state } = loadNotifyCtx({
+    S: {
+      notify: { firstAt: Date.now() - 20 * 864e5, inApp: true, weights: {}, log: [], lastAt: 0 },
+      cards: [{ id: 'c1', due: 0 }],
+      plan: { events: [] },
+      lib: [],
+      finance: {}
+    },
+    SFBrain: {
+      topAction: () => ({
+        id: 'auto-due',
+        title: 'Clear 1 due flashcard',
+        detail: 'Protect your daily retention rhythm',
+        action: { type: 'route', g: 'study', s: 'review' }
+      })
+    }
+  });
+  ctx.SFNotify.maybeSend();
+  assert.equal(state.notify.pending.kind, 'review');
+  assert.equal(host.hidden, false);
+  assert.match(host.innerHTML, /sf-ios-notify/);
+  assert.match(host.innerHTML, /One card is ready when you are/);
+  ctx.SFNotify.maybeSend();
+  assert.equal(state.notify.lastDay, '2026-12-23');
+});
+
+test('notification resume opens the named document and ignores a leftover reader doc', async () => {
+  const opened = [];
+  const routes = [];
+  const leftover = { id: 'leftover', title: 'Wrong doc' };
+  const { ctx } = loadNotifyCtx({
+    cd: leftover,
+    S: {
+      notify: { firstAt: Date.now(), inApp: true, weights: {}, log: [], pending: {
+        kind: 'matrix', title: 'Resume “Cardiac notes”', body: 'Page 2/8',
+        route: ['read', 'reader'], docId: 'doc-right'
+      } },
+      cards: [],
+      plan: { events: [] },
+      lib: [
+        { id: 'leftover', title: 'Wrong doc' },
+        { id: 'doc-right', title: 'Cardiac notes' }
+      ],
+      finance: {}
+    },
+    SFLink: { openDocInReader: async id => { opened.push(id); return true; } },
+    setRoute: (g, s) => routes.push([g, s])
+  });
+  await ctx.SFNotify.openPending(ctx.S.notify.pending);
+  assert.equal(opened.join(','), 'doc-right');
+  assert.equal(routes.length, 0);
+});
+
+test('notification resume with a read route and missing docId does not keep the leftover document', async () => {
+  const opened = [];
+  const routes = [];
+  const { ctx } = loadNotifyCtx({
+    cd: { id: 'leftover', title: 'Wrong doc' },
+    S: {
+      notify: { firstAt: Date.now(), inApp: true, weights: {}, log: [] },
+      cards: [],
+      plan: { events: [] },
+      lib: [{ id: 'leftover', title: 'Wrong doc' }],
+      finance: {}
+    },
+    SFLink: { openDocInReader: async id => { opened.push(id); return true; } },
+    setRoute: (g, s) => routes.push([g, s])
+  });
+  await ctx.SFNotify.openPending({ kind: 'matrix', title: 'Resume reading', route: ['read', 'reader'] });
+  assert.equal(opened.length, 0);
+  assert.equal(routes.length, 1);
+  assert.equal(routes[0][0], 'read');
+  assert.equal(routes[0][1], 'reader');
+  assert.equal(ctx.cd, null);
+});
+
+test('notification settings explain blocked background alerts', () => {
+  const { ctx } = loadNotifyCtx({
+    Notification: { permission: 'denied', requestPermission: async () => 'denied' }
+  });
+  const html = ctx.SFNotify.notifySettingsHTML();
+  assert.match(html, /Background alerts are blocked/);
+  assert.match(html, /In-app banners on/);
+  assert.doesNotMatch(html, /Allow background alerts/);
+});
+
 test('optional IBKR poll fails closed and never calls Apps Script', async () => {
   const prevKill = process.env.HOST_KILL_FILE;
   const prevUrl = process.env.KILL_SWITCH_STATUS_URL;
