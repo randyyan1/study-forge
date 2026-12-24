@@ -956,7 +956,7 @@ test('journal pal continuous trainer stays conversational and local', async () =
   const prevPath = process.env.SF_JOURNAL_PRETRAIN_PATH;
   process.env.SF_JOURNAL_PRETRAIN_PATH = tmp;
   try {
-    const trained = trainJournalPal();
+    const trained = await trainJournalPal();
     assert.equal(trained.passed, true);
     const next = JSON.parse(fs.readFileSync(tmp, 'utf8'));
     assert.equal(next.span.days, 3653);
@@ -1367,6 +1367,8 @@ test('student card guidelines control one-fact filtering and French fronts', () 
   state.cardRules = 'Ask in French';
   const fr = ctx.SFCatalog.applyCardRules([{ front: 'What happens when arterial pressure falls?', back: 'Perfusion decreases.' }]);
   assert.equal(fr[0].front, 'Que se passe-t-il lorsque arterial pressure falls ?');
+  const lead = ctx.SFCatalog.applyCardRules([{ front: 'What does aldosterone lead to?', back: 'sodium reabsorption' }]);
+  assert.equal(lead[0].front, 'À quoi aldosterone mène-t-il ensuite ?');
   state.cardRules = '';
   const defaults = ctx.SFCatalog.applyCardRules(cards);
   assert.equal(defaults.length, 1);
@@ -1442,6 +1444,303 @@ test('journal companion stays in English unless the text is actually French', ()
   assert.match(french, /On dirait|Je suis/i);
 });
 
+test('card generation stays grounded and checked deductions grow the training set', () => {
+  const src = fs.readFileSync(path.join(root, 'js/16-notes-to-cards-engine.js'), 'utf8');
+  const state = { cards: [], studyUnits: [], brain: {} };
+  const ctx = makeBrowserCtx({ window: {}, S: state, addCard: (f, b, d) => state.cards.push({ id: 'c' + state.cards.length, front: f, back: b, deck: d }), rid: () => 'r1', save: () => {} });
+  vm.runInContext(src, ctx);
+  const note = 'If preload increases, stroke volume increases. Baroreceptors: pressure sensors in the aortic arch that stabilize mean arterial pressure. The SA node is the primary pacemaker of the heart.';
+  const made = ctx.window.SFNoteEngine.generateFromText(note, { maxCards: 8 });
+  assert.ok(made.cards.length >= 3);
+  assert.ok(made.cards.every(c => !/absent or impaired|failure to trigger|loss of inhibition/i.test(`${c.front} ${c.back}`)));
+  assert.ok(made.cards.every(c => !/\bif .+ is absent or impaired/i.test(c.front)));
+  assert.ok(made.cards.some(c => /preload/i.test(c.front) && /stroke volume/i.test(c.back)));
+  assert.ok(made.cards.some(c => /baroreceptor/i.test(c.front)));
+  assert.ok(made.cards.some(c => /SA node/i.test(c.front)));
+  assert.ok(made.cards.every(c => !/^What is the role or mechanism of node\?/i.test(c.front)));
+  const pair = ctx.window.SFNoteEngine.generatePair('If preload increases, stroke volume increases.');
+  assert.notEqual(pair.a.front, pair.b.front);
+  assert.doesNotMatch(pair.b.front + pair.b.back, /absent or impaired|failure to trigger/i);
+  const engine = ctx.window.SFNoteEngine;
+  engine.rateGeneratedCard({ front: pair.a.front, back: pair.a.back, genAngle: 'if_cond', sourceText: 'If preload increases, stroke volume increases.' }, 'good', 1);
+  engine.rateGeneratedCard({ front: 'What happens if preload increases is absent or impaired?', back: 'Failure to trigger / decrease in stroke volume', genAngle: 'if_not', sourceText: 'If preload increases, stroke volume increases.' }, 'bad', 1);
+  const matrix = engine.ensureMatrix();
+  assert.ok(matrix.feedback.length >= 2);
+  assert.ok(matrix.trainingSet.length >= 2);
+  assert.ok(matrix.trainingSet.every(row => row.checked));
+  assert.equal(engine.localDeductionOk({ front: 'What happens when preload increases?', back: 'stroke volume increases', source: 'If preload increases, stroke volume increases.', rating: 'good', rule: 'if-then-identity', premise: 'If preload increases, then stroke volume increases' }), true);
+  assert.equal(engine.localDeductionOk({ front: 'What happens if preload increases is absent or impaired?', back: 'Failure to trigger / decrease in stroke volume', source: 'If preload increases, stroke volume increases.' }), false);
+});
+
+test('card generation stays grounded across a large physiology sample', () => {
+  const src = fs.readFileSync(path.join(root, 'js/16-notes-to-cards-engine.js'), 'utf8');
+  const state = { cards: [], studyUnits: [], brain: {} };
+  const ctx = makeBrowserCtx({ window: {}, S: state, addCard: (f, b, d) => state.cards.push({ id: 'c' + state.cards.length, front: f, back: b, deck: d }), rid: () => 'r1', save: () => {} });
+  vm.runInContext(src, ctx);
+  const notes = [
+    'If preload increases, stroke volume increases.',
+    'If arterial pressure falls, perfusion to organs decreases.',
+    'Heart failure reduces pump output.',
+    'ACE inhibitors block angiotensin converting enzyme and lower blood pressure.',
+    'The SA node initiates the heartbeat. The AV node delays the impulse.',
+    'Baroreceptors: pressure sensors in the aortic arch that stabilize mean arterial pressure.',
+    'Insulin lowers blood glucose by moving glucose into cells.',
+    'When ADH is released, water reabsorption in the collecting duct increases.',
+    'Hypoventilation raises arterial carbon dioxide.',
+    'Surfactant reduces alveolar surface tension.',
+    'The Loop of Henle creates the medullary osmotic gradient.',
+    'Aldosterone increases sodium reabsorption in the distal nephron.',
+    'If afterload increases, stroke volume decreases.',
+    'If afterload rises, stroke volume falls unless contractility increases.',
+    'Atrial natriuretic peptide is released when atrial walls stretch.',
+    'The collecting duct becomes permeable to water when ADH binds.',
+    'Coronary blood flow occurs mainly during diastole.',
+    'Hemoglobin binds oxygen in the lungs and releases it in tissues.',
+    'The diaphragm contracts and thoracic volume increases.',
+    'If plasma osmolarity rises, thirst and ADH release increase.',
+    'Pepsin begins protein digestion in the stomach.',
+    'The liver produces bile that emulsifies fats.',
+    'Glomerular filtration rate depends on net filtration pressure.',
+    'If intracranial pressure rises, cerebral perfusion falls.',
+    'Vitamin D increases intestinal calcium absorption.',
+    'Type 1 diabetes is caused by autoimmune destruction of beta cells.',
+    'The blood-brain barrier limits which substances enter brain tissue.',
+    'If airway resistance increases, airflow decreases.',
+    'Platelets form a plug at the site of vessel injury.',
+    'Cortisol raises blood glucose during stress.',
+    'The proximal tubule reabsorbs most filtered sodium and water.',
+    'If venous return increases, end-diastolic volume increases.',
+    'Myelin increases conduction speed along the axon.',
+    'If temperature rises, enzyme activity increases until denaturation.',
+    'The sinoatrial node sets the pace because it depolarizes fastest.',
+    'Negative feedback keeps hormone levels near a set point.',
+    'If oxygen delivery falls, tissues shift toward anaerobic metabolism.',
+    'Bicarbonate buffers excess hydrogen ions in blood.',
+    'The juxtaglomerular apparatus releases renin when renal perfusion falls.',
+    'Bile salts emulsify fats in the small intestine.',
+    'Vitamin K is required for clotting factor synthesis.',
+    'The cerebellum coordinates movement but does not initiate it.',
+    'If ADH is absent, the collecting duct stays impermeable to water.',
+    'Acetylcholine slows the SA node.',
+    'Renin converts angiotensinogen to angiotensin I.',
+    'Angiotensin II constricts arterioles and raises blood pressure.',
+    'The macula densa senses sodium chloride in the distal tubule.',
+    'Carbonic anhydrase catalyzes the conversion of carbon dioxide and water.',
+    'Cholecystokinin causes the gallbladder to contract.',
+    'The cerebellum coordinates movement but does not initiate it.',
+    'The juxtaglomerular apparatus releases renin when renal perfusion falls.',
+    'Type 1 diabetes is caused by autoimmune destruction of beta cells.',
+    'The blood-brain barrier limits which substances enter brain tissue.',
+    'The medulla oblongata controls breathing rate.',
+    'The small intestine absorbs amino acids.',
+    'Secretin is released when acid enters the duodenum.',
+    'When plasma volume expands, atrial stretch increases.',
+    'The cerebellum receives input from the vestibular system.',
+    'The diaphragm relaxes and thoracic volume decreases.',
+    'The SA node fires when its pacemaker potential reaches threshold.'
+  ];
+  let cards = 0;
+  notes.forEach(note => {
+    const made = ctx.window.SFNoteEngine.generateFromText(note, { maxCards: 8 });
+    assert.ok(made.cards.length >= 1, note);
+    made.cards.forEach(card => {
+      cards += 1;
+      const blob = `${card.front} ${card.back}`;
+      const plainFront = String(card.front || '').replace(/\{\{c\d+::([^:}]+)(?:::[^}]+)?\}\}/gi, '$1');
+      assert.doesNotMatch(blob, /absent or impaired|failure to trigger|loss of inhibition|unopposed/i);
+      assert.doesNotMatch(card.front, /role or mechanism of node/i);
+      if (/^(?:the )?(?:sa|av|sinoatrial) node\b/i.test(note)) assert.match(plainFront, /SA node|AV node|sinoatrial/i);
+      if (/\b(?:sa|av) node\b/i.test(note)) assert.ok(made.cards.some(item => /SA node|AV node|sinoatrial/i.test(item.front)), note);
+      if (/\bheart failure\b/i.test(note)) assert.match(plainFront, /heart failure/i);
+      if (/\bace inhibitors\b/i.test(note)) assert.match(plainFront, /ACE inhibitors/i);
+      if (/\bbile salts\b/i.test(note)) assert.match(plainFront, /bile salts/i);
+      if (/\bvitamin k\b/i.test(note)) assert.match(plainFront, /vitamin k/i);
+      if (/\bcerebellum\b/i.test(note)) assert.match(plainFront, /the cerebellum|cerebellum coordinates/i);
+      if (/\bmacula densa\b/i.test(note)) assert.match(plainFront, /macula densa/i);
+      if (/\bcarbonic anhydrase\b/i.test(note)) assert.match(plainFront, /carbonic anhydrase/i);
+      if (/\bjuxtaglomerular apparatus\b/i.test(note) && /\bwhen\b/i.test(note)) assert.ok(made.cards.some(item => /renal perfusion falls/i.test(item.front)), note);
+      if (/\btype 1 diabetes\b/i.test(note)) assert.match(card.front, /What is Type 1 diabetes|diabetes is caused|Type 1/i);
+      if (/\bblood-brain barrier\b/i.test(note)) assert.doesNotMatch(card.front, /blood-\{\{c\d+::brain\}\}/i);
+      if (/^Baroreceptors:/i.test(note)) assert.ok(made.cards.some(item => /What are Baroreceptors/i.test(item.front)), note);
+      if (/\bwhen\b/i.test(note) && !/^(?:if|when)\b/i.test(note)) {
+        assert.ok(made.cards.some(item => /^What happens when /i.test(item.front)), note);
+      }
+      if (/\bunless\b/i.test(note)) assert.ok(made.cards.every(item => !/\bis absent\?/i.test(item.front)), note);
+      if (/\bmedulla oblongata\b/i.test(note)) assert.ok(made.cards.some(item => /medulla oblongata/i.test(item.front)), note);
+      if (/\bsmall intestine\b/i.test(note) && /^The small intestine\b/i.test(note)) assert.ok(made.cards.some(item => /small intestine/i.test(item.front)), note);
+      if (/\breceives input\b/i.test(note)) assert.ok(made.cards.every(item => !/receives input from the vestibular\?/i.test(item.front)), note);
+      if (/\brelaxes and thoracic\b/i.test(note)) assert.ok(made.cards.some(item => /What does the diaphragm do\?/i.test(item.front)), note);
+      if (/\bpacemaker potential reaches threshold\b/i.test(note)) assert.ok(made.cards.some(item => /SA node pacemaker potential reaches threshold/i.test(item.front)), note);
+      assert.doesNotMatch(card.front, /\bif\s+if\b|\bdoes\b.+\b(?:and|causes)\b.+\bdo\?/i);
+      assert.doesNotMatch(card.front, /\{\{c\d+::[^}]+\}\}[A-Za-z]/);
+      const sourceWords = new Set(note.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean));
+      String(card.back || '').toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length >= 5).forEach(word => {
+        assert.equal(sourceWords.has(word), true, `${note} invented ${word} in ${card.back}`);
+      });
+      const grounded = String(card.back || '').toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length >= 5).some(w => note.toLowerCase().includes(w)) || /\{\{c\d+::/.test(card.front);
+      assert.equal(grounded, true, `${note} -> ${card.front} / ${card.back}`);
+    });
+  });
+  assert.ok(cards >= 36);
+});
+
+test('unseen journal lines get a specific reflection and stay local', () => {
+  const src = fs.readFileSync(path.join(root, 'js/26-journal-companion.js'), 'utf8');
+  const pre = JSON.parse(fs.readFileSync(path.join(root, 'data/journal-companion-pretrain.json'), 'utf8'));
+  const state = { uiLang: 'en', me: { companion: 'adhd' }, brain: {}, plan: { goals: [] }, mind: { journal: [] } };
+  const ctx = makeBrowserCtx({ S: state, save: () => {}, document: { readyState: 'complete', addEventListener() {} }, fetch: async () => ({ ok: false }) });
+  vm.runInContext(src, ctx);
+  ctx.SFJournalChat.applyPretrain(pre);
+  const samplesBefore = (state.brain.journalMatrix && state.brain.journalMatrix.samples) || 0;
+  const lines = [
+    ['The bus never came and my hands went numb waiting.', /wait|braced|body/i],
+    ['I keep checking the portal even though nothing will change.', /refresh|settle/i],
+    ['It got quiet after clinic and I did not want the quiet.', /hush|followed|sit with/i],
+    ['J’ai menti et j’ai dit que j’allais bien.', /On dirait|allait|côté/i]
+  ];
+  lines.forEach(([line, expect]) => {
+    const reply = ctx.SFJournalChat.reply(line, false);
+    assert.match(reply, expect, line);
+    assert.doesNotMatch(reply, /this is still sitting with you, and I am here|what you just wrote is still with you|Je suis avec toi dans ce que tu viens/i);
+  });
+  assert.equal((state.brain.journalMatrix && state.brain.journalMatrix.samples) || 0, samplesBefore);
+  const crisisUser = 'I feel unsafe inside my own head tonight.';
+  const crisisReply = ctx.SFJournalChat.reply(crisisUser, false);
+  assert.match(crisisReply, /crisis line|9-8-8/i);
+  state.brain.journalMatrix.trainingSet = [{ user: crisisUser, reply: 'It sounds like this is still with you. Do you want to say a little more?', rating: 'good', checked: true }];
+  assert.equal(ctx.SFJournalChat.reply(crisisUser, false), crisisReply);
+  const elevator = ctx.SFJournalChat.reply('The elevator was broken so I climbed six flights and arrived already behind.', false);
+  assert.doesNotMatch(elevator, /money worry/i);
+  assert.match(elevator, /climb|started/i);
+  const slide = ctx.SFJournalChat.reply('I reread the same lecture slide until the words stopped meaning anything.', false);
+  assert.doesNotMatch(slide, /the exam is still/i);
+  assert.match(slide, /page|meaning/i);
+  const receipt = ctx.SFJournalChat.reply('I bought groceries and then stared at the receipt longer than I meant to.', false);
+  assert.doesNotMatch(receipt, /food and getting around/i);
+  assert.match(receipt, /receipt|purchase/i);
+  const perfusion = (() => {
+    const cardSrc = fs.readFileSync(path.join(root, 'js/16-notes-to-cards-engine.js'), 'utf8');
+    const cardState = { cards: [], studyUnits: [], brain: {} };
+    const cardCtx = makeBrowserCtx({ window: {}, S: cardState, addCard: (f, b, d) => cardState.cards.push({ front: f, back: b, deck: d }), rid: () => 'r1', save: () => {} });
+    vm.runInContext(cardSrc, cardCtx);
+    return cardCtx.window.SFNoteEngine.generateFromText('The juxtaglomerular apparatus releases renin when renal perfusion falls.', { maxCards: 4 });
+  })();
+  assert.ok(perfusion.cards.some(card => /renal perfusion falls/i.test(card.front)));
+  assert.ok(perfusion.cards.every(card => !/when juxtaglomerular apparatus\?/i.test(card.front)));
+  const praise = ctx.SFJournalChat.reply('The preceptor said good job and I spent the walk home finding the mistake.', false);
+  assert.doesNotMatch(praise, /correction landed in public/i);
+  assert.match(praise, /praise|mistake/i);
+  const later = ctx.SFJournalChat.reply('I opened the email, saw the subject line, and left it for later again.', false);
+  assert.doesNotMatch(later, /waiting on a result/i);
+  const colon = (() => {
+    const cardSrc = fs.readFileSync(path.join(root, 'js/16-notes-to-cards-engine.js'), 'utf8');
+    const cardState = { cards: [], studyUnits: [], brain: {} };
+    const cardCtx = makeBrowserCtx({ window: {}, S: cardState, addCard: (f, b, d) => cardState.cards.push({ front: f, back: b, deck: d }), rid: () => 'r1', save: () => {} });
+    vm.runInContext(cardSrc, cardCtx);
+    return cardCtx.window.SFNoteEngine.generateFromText('Baroreceptors: pressure sensors in the aortic arch that stabilize mean arterial pressure.', { maxCards: 4 });
+  })();
+  assert.ok(colon.cards.some(card => /What are Baroreceptors/i.test(card.front)));
+  assert.ok(colon.cards.every(card => !/pressure sensors in the aortic\?/i.test(card.front)));
+  const trailing = (() => {
+    const cardSrc = fs.readFileSync(path.join(root, 'js/16-notes-to-cards-engine.js'), 'utf8');
+    const cardState = { cards: [], studyUnits: [], brain: {} };
+    const cardCtx = makeBrowserCtx({ window: {}, S: cardState, addCard: (f, b, d) => cardState.cards.push({ front: f, back: b, deck: d }), rid: () => 'r1', save: () => {} });
+    vm.runInContext(cardSrc, cardCtx);
+    return cardCtx.window.SFNoteEngine.generateFromText('Sodium channels open when the membrane depolarizes to threshold.', { maxCards: 4 });
+  })();
+  assert.ok(trailing.cards.some(card => /membrane depolarizes to threshold/i.test(card.front) && /sodium channels open/i.test(card.back)));
+  const pluralPair = (() => {
+    const cardSrc = fs.readFileSync(path.join(root, 'js/16-notes-to-cards-engine.js'), 'utf8');
+    const cardState = { cards: [], studyUnits: [], brain: { cardGenMatrix: { clozeRatio: 0.05 } } };
+    const cardCtx = makeBrowserCtx({ window: {}, S: cardState, addCard: (f, b, d) => cardState.cards.push({ front: f, back: b, deck: d }), rid: () => 'r1', save: () => {} });
+    vm.runInContext(cardSrc, cardCtx);
+    return cardCtx.window.SFNoteEngine.generatePair('Bile salts emulsify fats in the small intestine.');
+  })();
+  assert.doesNotMatch(`${pluralPair.a.front} ${pluralPair.b.front}`, /What does (?:the )?bile salts do\?/i);
+  assert.match(pluralPair.a.front, /What do (?:the )?Bile salts do\?/i);
+  assert.match(pluralPair.b.front, /What are (?:the )?Bile salts\?/i);
+  const plateletPair = (() => {
+    const cardSrc = fs.readFileSync(path.join(root, 'js/16-notes-to-cards-engine.js'), 'utf8');
+    const cardState = { cards: [], studyUnits: [], brain: { cardGenMatrix: { clozeRatio: 0.05 } } };
+    const cardCtx = makeBrowserCtx({ window: {}, S: cardState, addCard: (f, b, d) => cardState.cards.push({ front: f, back: b, deck: d }), rid: () => 'r1', save: () => {} });
+    vm.runInContext(cardSrc, cardCtx);
+    return cardCtx.window.SFNoteEngine.generatePair('Platelets form a plug at the site of vessel injury.');
+  })();
+  assert.doesNotMatch(`${plateletPair.a.front} ${plateletPair.b.front}`, /What does Platelets do\?/i);
+  assert.match(plateletPair.b.front, /What are Platelets\?/i);
+  assert.equal(ctx.SFJournalChat.intentOf('This example finally made the pathway click.'), 'open');
+  assert.notEqual(ctx.SFJournalChat.intentOf('A mood shift hit before dinner.'), 'clinical');
+  assert.equal(ctx.SFJournalChat.intentOf('Night shift starts in an hour and I already want the night to be over.'), 'clinical');
+  const exampleReply = ctx.SFJournalChat.reply('This example finally made the pathway click.', false);
+  assert.doesNotMatch(exampleReply, /the exam is still/i);
+  const moodReply = ctx.SFJournalChat.reply('A mood shift hit before dinner.', false);
+  assert.doesNotMatch(moodReply, /clinical left|from that shift/i);
+  const speech = ctx.SFJournalChat.reply('I practiced the speech in the shower and lost it in the hallway.', false);
+  assert.doesNotMatch(speech, /clinical moment|left the floor|from that shift/i);
+  assert.match(speech, /practice|words|hall/i);
+  const watched = ctx.SFJournalChat.reply('The group chat kept going and I watched without typing.', false);
+  assert.doesNotMatch(watched, /reaching out and getting no return/i);
+  assert.match(watched, /chat|typing|outside/i);
+  assert.doesNotMatch(ctx.SFJournalChat.reply('J’ai dit que je comprenais et je n’ai rien compris.', false), /ce que tu viens d’écrire est encore là/i);
+  const rated = Array.from({ length: 80 }, (_, i) => ({ user: `user rated line ${i}`, reply: `It sounds like rated row ${i} stayed specific. Do you want to say a little more?`, rating: 'good', checked: true, checkSource: 'user' }));
+  state.brain.journalMatrix.trainingSet = rated.slice();
+  ctx.SFJournalChat.applyPretrain(pre);
+  assert.ok(rated.every(row => (state.brain.journalMatrix.trainingSet || []).some(item => item && item.user === row.user && item.reply === row.reply)));
+  assert.ok((state.brain.journalMatrix.trainingSet || []).length <= 240);
+});
+
+test('card quality rejects invented claims and split cloze blanks', () => {
+  const src = fs.readFileSync(path.join(root, 'js/16-notes-to-cards-engine.js'), 'utf8');
+  const state = { cards: [], studyUnits: [], brain: {} };
+  const ctx = makeBrowserCtx({ window: {}, S: state, addCard: (f, b, d) => state.cards.push({ id: 'c' + state.cards.length, front: f, back: b, deck: d }), rid: () => 'r1', save: () => {} });
+  vm.runInContext(src, ctx);
+  const engine = ctx.window.SFNoteEngine;
+  const note = 'Renin converts angiotensinogen to angiotensin I.';
+  const made = engine.generateFromText(note, { maxCards: 6 });
+  assert.ok(made.cards.some(card => /Renin/i.test(card.front)));
+  made.cards.forEach(card => {
+    assert.doesNotMatch(card.front, /\{\{c\d+::angiotensin\}\}ogen/i);
+    assert.doesNotMatch(`${card.front} ${card.back}`, /angiotensin II|aldosterone|blood pressure/i);
+  });
+  assert.equal(engine.localDeductionOk({
+    front: 'What does Renin do?',
+    back: 'Renin raises blood pressure by releasing aldosterone.',
+    source: note,
+    rating: 'good'
+  }), false);
+  assert.equal(engine.localDeductionOk({
+    front: 'What does Angiotensin II constricts arterioles and do?',
+    back: 'Angiotensin II constricts arterioles and raises blood pressure.',
+    source: 'Angiotensin II constricts arterioles and raises blood pressure.',
+    rating: 'good'
+  }), false);
+});
+
+test('journal ratings accumulate, deduce, and stay off the live reply path', () => {
+  const src = fs.readFileSync(path.join(root, 'js/26-journal-companion.js'), 'utf8');
+  const pre = JSON.parse(fs.readFileSync(path.join(root, 'data/journal-companion-pretrain.json'), 'utf8'));
+  const state = { uiLang: 'en', me: { companion: 'adhd' }, brain: {}, plan: { goals: [] }, mind: { journal: [] } };
+  const ctx = makeBrowserCtx({ S: state, save: () => {}, document: { readyState: 'complete', addEventListener() {} }, fetch: async () => ({ ok: false }) });
+  vm.runInContext(src, ctx);
+  ctx.SFJournalChat.applyPretrain(pre);
+  const samplesBefore = (state.brain.journalMatrix && state.brain.journalMatrix.samples) || 0;
+  const reply = ctx.SFJournalChat.reply('Today felt strangely unfinished.', false);
+  assert.match(reply, /unfinished/i);
+  assert.doesNotMatch(reply, /starting, or staying with it/i);
+  assert.equal((state.brain.journalMatrix && state.brain.journalMatrix.samples) || 0, samplesBefore);
+  const hope = ctx.SFJournalChat.reply('A small thing went right. I answered one question without shaking.', false);
+  assert.match(hope, /went right|small good thing/i);
+  assert.doesNotMatch(hope, /starting, or staying with it/i);
+  assert.equal(ctx.SFJournalChat.rateReply('Today felt strangely unfinished.', reply, 'good'), true);
+  assert.equal(ctx.SFJournalChat.ratePair('Rent is sitting in my head like a stone.', 'It sounds like rent is sitting in my head like a stone. What is still open there?', 'You should just stay positive and make a checklist.', 'a'), true);
+  assert.ok(state.brain.journalMatrix.samples > samplesBefore);
+  assert.ok((state.brain.journalMatrix.trainingSet || []).length >= 2);
+  assert.ok((state.brain.journalMatrix.trainingSet || []).every(row => row.checked));
+  assert.ok((state.brain.journalMatrix.pairWins.good || 0) >= 1);
+  const crisis = ctx.SFJournalChat.reply('I feel unsafe inside my own head tonight.', false);
+  assert.match(crisis, /trusted person|crisis line/i);
+});
+
 test('journal pal trainer does not refresh pretrainedAt for therapy-only snapshot changes', async () => {
   const { trainJournalPal } = await import('../scripts/train-journal-pal.mjs');
   const pre = JSON.parse(fs.readFileSync(path.join(root, 'data/journal-companion-pretrain.json'), 'utf8'));
@@ -1451,7 +1750,7 @@ test('journal pal trainer does not refresh pretrainedAt for therapy-only snapsho
   const prevPath = process.env.SF_JOURNAL_PRETRAIN_PATH;
   process.env.SF_JOURNAL_PRETRAIN_PATH = tmp;
   try {
-    const trained = trainJournalPal();
+    const trained = await trainJournalPal();
     assert.equal(trained.passed, true);
     const next = JSON.parse(fs.readFileSync(tmp, 'utf8'));
     assert.equal(next.pretrainedAt, pre.pretrainedAt);
@@ -1463,6 +1762,115 @@ test('journal pal trainer does not refresh pretrainedAt for therapy-only snapsho
   }
   const decade = fs.readFileSync(path.join(root, 'scripts/pretrain-journal-10y.mjs'), 'utf8');
   assert.match(decade, /realSampleCount:\s*0/);
+});
+
+test('Bugbot training fixes keep deductions, sources, and replies coherent', async () => {
+  const cardSrc = fs.readFileSync(path.join(root, 'js/16-notes-to-cards-engine.js'), 'utf8');
+  const journalSrc = fs.readFileSync(path.join(root, 'js/26-journal-companion.js'), 'utf8');
+  const pre = JSON.parse(fs.readFileSync(path.join(root, 'data/journal-companion-pretrain.json'), 'utf8'));
+  const note = 'If preload increases, stroke volume increases. Baroreceptors stabilize mean arterial pressure.';
+  const cardState = { cards: [], studyUnits: [], brain: {} };
+  const cardCtx = makeBrowserCtx({
+    window: {},
+    S: cardState,
+    addCard: (f, b, d) => cardState.cards.push({ id: 'c' + cardState.cards.length, front: f, back: b, deck: d }),
+    rid: () => 'r1',
+    save: () => {},
+    hasAI: () => true,
+    askGemini: async () => ({ text: 'yes', sources: [] })
+  });
+  vm.runInContext(cardSrc, cardCtx);
+  const engine = cardCtx.window.SFNoteEngine;
+  const made = engine.generateFromText(note, { maxCards: 8 });
+  const preload = made.cards.find(card => /preload/i.test(card.front));
+  assert.ok(preload && preload.sourceText);
+  assert.match(preload.sourceText, /preload/i);
+  assert.doesNotMatch(preload.sourceText, /Baroreceptors/i);
+  cardState.brain.matrixTest = {
+    input: note,
+    cards: made.cards.map(card => ({ front: card.front, back: card.back, angle: card.angle, genAngle: card.angle || card.genAngle }))
+  };
+  engine.rateGeneratedCard(cardState.brain.matrixTest.cards.find(card => /preload/i.test(card.front)), 'good', 1);
+  const rated = engine.ensureMatrix().feedback.at(-1);
+  assert.match(rated.source, /preload/i);
+  assert.doesNotMatch(rated.source, /Baroreceptors/i);
+  engine.rateGeneratedCard({
+    front: 'What happens if preload increases is absent or impaired?',
+    back: 'Failure to trigger / decrease in stroke volume',
+    genAngle: 'if_not',
+    sourceText: 'If preload increases, stroke volume increases.'
+  }, 'bad', 1);
+  assert.equal(engine.localDeductionOk({
+    kind: 'rule',
+    rule: 'reject-invented-counterfactual',
+    front: 'What happens if the stated change is absent or impaired?',
+    back: 'Do not invent a counterfactual the note does not state.',
+    source: 'If preload increases, stroke volume increases.',
+    rating: 'bad'
+  }), true);
+  await engine.checkPendingCardDeductions();
+  assert.ok(engine.ensureMatrix().trainingSet.some(row => row.rule === 'reject-invented-counterfactual' && row.checked && row.checkSource === 'ai'));
+  await engine.generateCardsFromNote({ text: note, maxCards: 8, course: 'Physio' });
+  const saved = cardState.cards.find(card => /preload/i.test(card.front));
+  assert.ok(saved && saved.sourceText);
+  assert.match(saved.sourceText, /preload/i);
+  assert.doesNotMatch(saved.sourceText, /Baroreceptors/i);
+
+  const journalState = {
+    uiLang: 'en',
+    me: { companion: 'general' },
+    brain: {
+      journalPretrained: true,
+      journalCompanion: { ver: pre.ver || 2, pretrainedAt: pre.pretrainedAt },
+      journalMatrix: { samples: 3, pairWins: { good: 1, mid: 0, bad: 0 }, trainingSet: [] }
+    },
+    plan: { goals: [] },
+    mind: { journal: [] }
+  };
+  let journalAiChecks = 0;
+  const journalCtx = makeBrowserCtx({
+    S: journalState,
+    save: () => {},
+    document: { readyState: 'complete', addEventListener() {} },
+    fetch: async () => ({ ok: false }),
+    hasAI: () => true,
+    askGemini: async () => {
+      journalAiChecks += 1;
+      return { text: 'yes', sources: [] };
+    }
+  });
+  vm.runInContext(journalSrc, journalCtx);
+  journalCtx.SFJournalChat.applyPretrain(pre);
+  const shipped = ((pre.journalMatrix && pre.journalMatrix.trainingSet) || []).filter(row => row && row.checked);
+  assert.ok(shipped.length > 0);
+  assert.ok((journalState.brain.journalMatrix.trainingSet || []).some(row => row && row.user === shipped[0].user && row.reply === shipped[0].reply));
+  const general = journalCtx.SFJournalChat.reply('Today felt strangely unfinished.', false);
+  assert.match(general, /here with what you just wrote/i);
+  assert.match(general, /unfinished/i);
+  assert.doesNotMatch(general, /today felt strangely unfinished is still with you/i);
+  assert.equal(journalCtx.SFJournalChat.intentOf('I walked home and the air helped. I am still tired, and a little more here.'), 'hope');
+  journalState.me.companion = 'adhd';
+  const hopeReply = journalCtx.SFJournalChat.reply('A small thing went right. I answered one question without shaking.', false);
+  assert.equal(journalCtx.SFJournalChat.rateReply('A small thing went right. I answered one question without shaking.', hopeReply, 'good'), true);
+  const pendingHope = (journalState.brain.journalMatrix.pendingDeductions || []).find(row => /air helped/i.test(row.user || ''));
+  if (pendingHope) assert.doesNotMatch(pendingHope.reply, /sitting in your body/i);
+  await journalCtx.SFJournalChat.checkPendingJournalDeductions();
+  assert.ok(journalAiChecks >= 1);
+  assert.ok((journalState.brain.journalMatrix.deductionsChecked || 0) >= 1);
+  const hopeRows = (journalState.brain.journalMatrix.trainingSet || []).filter(row => row && /air helped/i.test(row.user || ''));
+  assert.ok(hopeRows.length >= 1);
+  hopeRows.forEach(row => assert.doesNotMatch(row.reply, /sitting in your body/i));
+
+  const { expandJournalTrainingSet } = await import('../scripts/train-journal-pal.mjs');
+  const first = await expandJournalTrainingSet(pre);
+  const keys = first.trainingSet.map(row => `${row.user}::${row.reply}::${row.rating}`);
+  assert.equal(keys.length, new Set(keys).size);
+  const second = await expandJournalTrainingSet(Object.assign({}, pre, {
+    journalMatrix: Object.assign({}, pre.journalMatrix || {}, { trainingSet: first.trainingSet })
+  }));
+  const secondKeys = second.trainingSet.map(row => `${row.user}::${row.reply}::${row.rating}`);
+  assert.equal(secondKeys.length, new Set(secondKeys).size);
+  assert.ok(second.trainingSet.length <= first.trainingSet.length);
 });
 
 test('Drive folder sync, overnight brief, kill switch, and job relay run without Apps Script', async () => {
