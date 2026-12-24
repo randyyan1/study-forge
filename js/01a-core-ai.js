@@ -574,6 +574,8 @@ function persistHeavyToIdb(force){
         }
         tx.oncomplete=ok;tx.onerror=()=>no(tx.error);
       });
+      // A forced write is the backup-restore path. Once it lands, later saves may persist again.
+      if(force){_idbHydrateFailed=false;_idbHydrated=true}
     }catch(err){if(window.sfLogBgError)sfLogBgError('idb-persist',err)}
   };
   _persistChain=_persistChain.then(doPersist,doPersist);
@@ -684,7 +686,11 @@ async function hydrateHeavyFromIdb(){
   // Restore the latest local snapshot before merging the heavy store.
   if(!_sfHadLocalState){
     try{
-      const bk=await tget('__sf_state_backup');
+      const bkRead=await tgetChecked('__sf_state_backup');
+      // tget returns null for both a missing blob and a failed read. A failed read must
+      // not look like an empty recovery slot, or a later flush replaces the unread blob.
+      if(!bkRead.ok)_idbHydrateFailed=true;
+      const bk=bkRead.ok?bkRead.value:null;
       const raw=bk&&typeof bk==='object'?(bk.json||''):(typeof bk==='string'?bk:'');
       if(raw){
         const parsed=JSON.parse(raw);
@@ -694,7 +700,7 @@ async function hydrateHeavyFromIdb(){
           if(typeof toast==='function')toast('Restored your StudyForge data from the local recovery snapshot');
         }
       }
-    }catch(_){}
+    }catch(_){_idbHydrateFailed=true}
   }
   const hvRead=await tgetChecked('__sf_heavy');
   if(!hvRead.ok)_idbHydrateFailed=true;
