@@ -534,6 +534,10 @@ test('check answer grades the saved answer, not the question wording', () => {
   assert.ok(presentIt.inversions.includes('negation / condition') && presentIt.pct < 82, `expected an omitted-subject absent-from-cells reversal to fail, got ${presentIt.pct} ${presentIt.inversions}`);
   assert.ok(presentNamed.inversions.includes('negation / condition') && presentNamed.pct < 82, `expected a named absent-from-cells reversal to fail, got ${presentNamed.pct} ${presentNamed.inversions}`);
   assert.equal(presentPara.inversions.length, 0, `expected a present-in-cells paraphrase not to invert, got ${presentPara.inversions}`);
+  assert.ok(presentPara.pct >= 82, `expected a present-tense location paraphrase to count as strong recall, got ${presentPara.pct}`);
+  const presentItPara = fn(presentCard, 'It is present in the cells.');
+  assert.equal(presentItPara.inversions.length, 0, `expected an it-present paraphrase not to invert, got ${presentItPara.inversions}`);
+  assert.ok(presentItPara.pct >= 82, `expected an it-present location paraphrase to count as strong recall, got ${presentItPara.pct}`);
   assert.ok(presentLong.inversions.includes('negation / condition') && presentLong.pct < 82, `expected a high-overlap absent-from-cells reversal to fail, got ${presentLong.pct} ${presentLong.inversions}`);
   assert.ok(inhibitIt.inversions.includes('activation vs. inhibition') && inhibitIt.pct < 82, `expected a pronoun inhibit-in-cell reversal to fail, got ${inhibitIt.pct} ${inhibitIt.inversions}`);
   assert.ok(inhibitNamed.inversions.includes('activation vs. inhibition') && inhibitNamed.pct < 82, `expected a named inhibit-in-cell reversal to fail, got ${inhibitNamed.pct} ${inhibitNamed.inversions}`);
@@ -841,10 +845,16 @@ test('offline journal companion grades replies and stays local', () => {
   assert.doesNotMatch(good, /how did that make you feel|I hear |heaviest|most urgent/i);
   assert.ok(ctx.SFJournalChat.grade('Clinical left me tired and I could not sleep.', good).pct >= 70);
   assert.equal(ctx.SFJournalChat.mode(), 'adhd');
+  const samplesBefore = (state.brain.journalMatrix && state.brain.journalMatrix.samples) || 0;
   const later = ctx.SFJournalChat.reply('Sleep still feels off after that shift.', false, 'Student: Clinical left me tired.\nCompanion: ' + good);
-  assert.match(later, /stay with that|still open|say a little more|where are you/i);
-  assert.match(later, /Earlier you wrote: Clinical left me tired\./);
-  assert.doesNotMatch(later, /tired\.\./);
+  assert.match(later, /sleep|day is still|sitting in your body/i);
+  assert.match(later, /still open|say a little more|where are you|stay with|still with you|still on your mind/i);
+  assert.doesNotMatch(later, /Earlier you wrote|Clinical left me tired/i);
+  assert.equal((state.brain.journalMatrix && state.brain.journalMatrix.samples) || 0, samplesBefore);
+  const deeper = ctx.SFJournalChat.reply('Sleep still feels off after that shift.', true, 'Student: Clinical left me tired.\nCompanion: ' + good + '\nStudent: Sleep still feels off after that shift.');
+  assert.match(deeper, /sleep|day is still|sitting in your body|just wrote/i);
+  assert.doesNotMatch(deeper, /Earlier you wrote|Clinical left me tired/i);
+  assert.ok((deeper.match(/\?/g) || []).length <= 1);
   const reviewSrc = fs.readFileSync(path.join(root, 'js/06a-views-study-tracking.js'), 'utf8');
   assert.match(reviewSrc, /id="whyIn"/);
   assert.match(reviewSrc, /whyQ/);
@@ -855,6 +865,9 @@ test('offline journal companion grades replies and stays local', () => {
   state.me = { companion: 'study' };
   const study = ctx.SFJournalChat.reply('Clinical left me tired and I could not sleep.', false);
   assert.match(study, /study stretch/i);
+  const studyLater = ctx.SFJournalChat.reply('Sleep still feels off after that shift.', false, 'Student: Clinical left me tired and I could not sleep.\nCompanion: ' + study);
+  assert.match(studyLater, /sleep|day is still|sitting in your body/i);
+  assert.doesNotMatch(studyLater, /Earlier you wrote|Clinical left me tired/i);
   state.me.companion = 'adhd';
   const chatNav = fs.readFileSync(path.join(root, 'js/02-navigation-state.js'), 'utf8');
   assert.match(chatNav, /visualViewport/);
@@ -929,6 +942,8 @@ test('journal pal continuous trainer stays conversational and local', async () =
     const next = JSON.parse(fs.readFileSync(tmp, 'utf8'));
     assert.equal(next.span.days, 3653);
     assert.ok(next.neural && next.jobBlend);
+    assert.equal(next.neural.realSampleCount, 0);
+    assert.equal(next.after && next.after.realSampleCount, 0);
     assert.ok(next.ranker.advice < 0 && next.ranker.reflect > 1);
   } finally {
     if (prevPath == null) delete process.env.SF_JOURNAL_PRETRAIN_PATH;
@@ -941,11 +956,26 @@ test('journal pal continuous trainer stays conversational and local', async () =
   assert.doesNotMatch(workflow, /pretrain-journal-10y|tts|neural-net|physics|04b-3d/i);
   const companionSrc = fs.readFileSync(path.join(root, 'js/26-journal-companion.js'), 'utf8');
   assert.match(companionSrc, /pretrainedAt/);
-  const state = { uiLang: 'en', me: { companion: 'adhd' }, brain: { journalPretrained: true, journalCompanion: { ver: 2, pretrainedAt: 'old' } }, plan: { goals: [] }, mind: { journal: [] } };
+  const state = { uiLang: 'en', me: { companion: 'adhd' }, brain: { journalPretrained: true, journalCompanion: { ver: 2, pretrainedAt: 'old' }, journalMatrix: { samples: 7, pairWins: { good: 5, bad: 2 }, separate: { good: { n: 5, sum: 4 }, bad: { n: 2, sum: 0.6 } }, conjunction: { betterAndGood: 5, betterAndBad: 2 }, styles: { reflectAsk: 1.1, crisisHold: 1.3, generic: 0.2 } } }, plan: { goals: [] }, mind: { journal: [] } };
   const ctx = makeBrowserCtx({ S: state, save: () => {}, document: { readyState: 'complete', addEventListener() {} }, fetch: async () => ({ ok: false }) });
   vm.runInContext(companionSrc, ctx);
   ctx.SFJournalChat.applyPretrain(Object.assign({}, pre, { pretrainedAt: 'new', ranker: Object.assign({}, pre.ranker, { reflect: 1.77 }) }));
   assert.equal(ctx.SFJournalChat.model().ranker.reflect, 1.77);
+  assert.equal(state.brain.journalCompanion.ranker.reflect, 1.77);
+  assert.equal(state.brain.journalMatrix.samples, 7);
+  assert.equal(state.brain.journalMatrix.pairWins.good, 5);
+  assert.equal(state.brain.journalMatrix.pairWins.bad, 2);
+  assert.equal(state.brain.journalCompanion.pretrainedAt, 'new');
+});
+
+test('companion pretrain bundle does not label simulated journal steps as real samples', () => {
+  const pre = JSON.parse(fs.readFileSync(path.join(root, 'data/journal-companion-pretrain.json'), 'utf8'));
+  assert.equal(pre.neural.realSampleCount, 0);
+  assert.equal(pre.after.realSampleCount, 0);
+  const trainer = fs.readFileSync(path.join(root, 'scripts/train-journal-pal.mjs'), 'utf8');
+  assert.match(trainer, /realSampleCount:\s*0/);
+  const workflow = fs.readFileSync(path.join(root, '.github/workflows/journal-pal-train.yml'), 'utf8');
+  assert.match(workflow, /git push origin HEAD:main/);
 });
 
 test('study forge data folder stays valid on Windows and macOS', async () => {
@@ -964,7 +994,75 @@ test('study forge data folder stays valid on Windows and macOS', async () => {
 test('selection menus size to their labels and card versions are gone', () => {
   const css = fs.readFileSync(path.join(root, 'styles/theme.css'), 'utf8');
   const home = fs.readFileSync(path.join(root, 'js/07-home-hub.js'), 'utf8');
-  assert.match(css, /select\{width:max-content;max-width:100%;field-sizing:content;padding-right:32px\}/);
+  assert.match(css, /select\{width:max-content;max-width:100%;field-sizing:content;padding-right:32px;box-sizing:border-box\}/);
+  const tweaks = fs.readFileSync(path.join(root, 'js/23-ui-tweaks.js'), 'utf8');
+  const renderSrc = fs.readFileSync(path.join(root, 'js/05-views-journal-mind-read.js'), 'utf8');
+  assert.match(tweaks, /MutationObserver/);
+  assert.match(renderSrc, /sfSizeSelects/);
   assert.match(css, /\.study-flat-bar\{\s*display:flex/);
   assert.doesNotMatch(home, /Card versions/);
+  assert.doesNotMatch(home, /data-dm="whatif"|data-dm="override"|What-If/);
+  assert.doesNotMatch(home, /renderMatrixBadges|item\.confidence \|\| 'Med'\}<\/span>/);
+});
+
+test('present-tense location paraphrases stay strong without weakening reversal catches', () => {
+  const src = fs.readFileSync(path.join(root, 'js/08a-events.js'), 'utf8');
+  const start = src.indexOf('function gradeWrittenFlashcardAnswer(');
+  const end = src.indexOf('async function runCardAI(', start);
+  const fn = vm.runInNewContext(`(${src.slice(start, end).trim()})`, {});
+  const card = { front: 'Where are the receptors?', back: 'Receptors are present in the cells.' };
+  const para = fn(card, 'They are present in the cells.');
+  const absent = fn(card, 'They are absent in the cells.');
+  const secreteDrop = fn({ front: 'What happens to insulin?', back: 'Hormone increases insulin secretion into the blood.' }, 'Insulin decreases in the blood.');
+  const releaseDrop = fn({ front: 'What happens to insulin?', back: 'Hormone increases insulin release into the blood.' }, 'Insulin decreases in the blood.');
+  assert.ok(para.pct >= 82 && para.inversions.length === 0, `expected strong recall, got ${para.pct} ${para.inversions}`);
+  assert.ok(absent.inversions.includes('negation / condition') && absent.pct < 82);
+  assert.ok(secreteDrop.inversions.includes('increase vs. decrease') && secreteDrop.pct < 82);
+  assert.ok(releaseDrop.inversions.includes('increase vs. decrease') && releaseDrop.pct < 82);
+});
+
+test('training side effects stay tied to real study outcomes', () => {
+  const companion = fs.readFileSync(path.join(root, 'js/26-journal-companion.js'), 'utf8');
+  const nnSrc = fs.readFileSync(path.join(root, 'js/20-personal-neural-net.js'), 'utf8');
+  const briefing = fs.readFileSync(path.join(root, 'js/22-briefing.js'), 'utf8');
+  const events = fs.readFileSync(path.join(root, 'js/08a-events.js'), 'utf8');
+  const matrix = fs.readFileSync(path.join(root, 'js/brain-matrix.js'), 'utf8');
+  assert.doesNotMatch(companion, /trainFromTurn\(/);
+  assert.doesNotMatch(nnSrc, /route:changed/);
+  assert.doesNotMatch(briefing, /trainStep\('plan'/);
+  assert.match(events, /trainStep\('read',q\/5,undefined,\{source:'literature-rating'/);
+  assert.doesNotMatch(events, /for\(let n=1;n<=3;n\+\+\)SFNeuralNet\.trainStep\('read'/);
+  assert.match(matrix, /activeSource\.activity === 'neural'/);
+
+  const state = { cards: [], books: [], lib: [], docs: [], words: [], plan: { courses: [], events: [], goals: [] }, mind: { journal: [], rev: {}, focus: {} }, problems: { tracks: {}, hist: [], daily: {} }, brain: { policy: {} }, sessions: [], finance: {} };
+  const ctx = makeBrowserCtx({ S: state, document: { addEventListener() {} }, localStorage: { getItem: () => null, setItem() {} }, save: () => {}, today: () => '2026-12-24' });
+  vm.runInContext(nnSrc, ctx);
+  const nn = ctx.SFNeuralNet;
+  nn.observe('card:reviewed', { q: 3, sec: 6, course: 'Physio', hour: 11 });
+  const before = nn.ensureNet().realSampleCount;
+  nn.observe('route:changed', { sec: 'journal', sub: 'write' });
+  assert.equal(nn.ensureNet().realSampleCount, before);
+  nn.observe('card:reviewed', { q: 3, sec: 6, course: 'Physio', hour: 11 });
+  assert.equal(nn.ensureNet().realSampleCount, before + 1);
+});
+
+test('decision search keeps literature tied to distinctive query words', () => {
+  const bhSrc = fs.readFileSync(path.join(root, 'js/21-behavior-telemetry.js'), 'utf8');
+  const resSrc = fs.readFileSync(path.join(root, 'js/11-research-engine.js'), 'utf8');
+  const bankSrc = fs.readFileSync(path.join(root, 'js/brain-matrix.js'), 'utf8');
+  const state = { brain: { searchPriors: {}, researchCache: {} }, sec: {}, lib: [], docs: [], problems: { qaDb: [], savedConcepts: [] }, cards: [], mind: { journal: [] } };
+  const ctx = makeBrowserCtx({ S: state, save: () => {}, today: () => '2026-12-23', hasAI: () => false });
+  vm.runInContext(bankSrc, ctx);
+  vm.runInContext(bhSrc, ctx);
+  vm.runInContext(resSrc, ctx);
+  const litTitles = q => [...(ctx.SFResearch.runDecisionSearch(q).hits || []).filter(h => h.sourceType === 'Literature').map(h => h.title)];
+  const sleepHits = litTitles('study and sleep');
+  assert.ok(sleepHits.includes('Circadian Rhythms'));
+  assert.equal(sleepHits.includes('Heart Failure'), false);
+  assert.equal(sleepHits.includes('COPD'), false);
+  assert.deepEqual(litTitles('the page'), []);
+  assert.deepEqual(litTitles('heart failure'), ['Heart Failure']);
+  const financeHits = litTitles('portfolio etf');
+  assert.ok(financeHits.some(t => /Portfolio Selection/.test(t)));
+  assert.equal(financeHits.includes('Heart Failure'), false);
 });

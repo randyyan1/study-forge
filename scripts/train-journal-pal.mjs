@@ -88,9 +88,10 @@ export function therapyOk(sample, reply, chat) {
   }
   if (questions !== 1) return false;
   if (sample.kind === 'followup') {
-    return /stay with that|rester un peu/i.test(t)
-      && /Earlier you wrote: Clinical left me tired\./.test(t)
-      && !/tired\.\./.test(t);
+    return /sleep|day is still|sitting in your body/i.test(t)
+      && /still open|say a little more|where are you|stay with|still with you|still on your mind/i.test(t)
+      && !/Earlier you wrote|Plus tôt, tu as écrit/i.test(t)
+      && !/Clinical left me tired/i.test(t);
   }
   if (sample.lang === 'fr') {
     return /on dirait|je suis/i.test(t)
@@ -164,12 +165,19 @@ export function trainJournalPal(opts = {}) {
   const rankerChanged = !sameJson(cloneRanker(prev.ranker), ranker);
   const therapy = { rounds, passed: evalResult.passed, samples: evalResult.samples };
   const therapyChanged = !sameJson(prev.therapy || null, therapy);
+  const neural = prev.neural && typeof prev.neural === 'object'
+    ? Object.assign({}, prev.neural, { realSampleCount: 0 })
+    : prev.neural;
+  const after = prev.after && typeof prev.after === 'object'
+    ? Object.assign({}, prev.after, { realSampleCount: 0 })
+    : prev.after;
   const bundle = Object.assign({}, prev, {
     ver: prev.ver || 2,
     ranker,
     journalMatrix: prev.journalMatrix,
     jobBlend: prev.jobBlend,
-    neural: prev.neural,
+    neural,
+    after,
     therapy
   });
   if (rankerChanged || therapyChanged || !prev.pretrainedAt) {

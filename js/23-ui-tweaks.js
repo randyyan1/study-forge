@@ -49,6 +49,16 @@
   };
   document.addEventListener('change',e=>{if(e.target&&e.target.tagName==='SELECT'&&window.sfSizeSelects)sfSizeSelects()});
   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{if(window.sfSizeSelects)sfSizeSelects()});
+  const sizeSelectsSoon=()=>{if(!window.sfSizeSelects)return;if(window._sfSelSizeRaf)return;window._sfSelSizeRaf=requestAnimationFrame(()=>{window._sfSelSizeRaf=0;sfSizeSelects()})};
+  const watchSelects=()=>{
+    if(!document.body||window._sfSelWatch)return;
+    window._sfSelWatch=true;
+    new MutationObserver(sizeSelectsSoon).observe(document.body,{childList:true,subtree:true});
+    sizeSelectsSoon();
+  };
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',watchSelects);else watchSelects();
+  addEventListener('resize',sizeSelectsSoon);
+  addEventListener('orientationchange',sizeSelectsSoon);
 
   // Finger swipe turns reader pages
   let x0=null,y0=0;

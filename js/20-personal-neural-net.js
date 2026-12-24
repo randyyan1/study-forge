@@ -1682,11 +1682,6 @@ window.SFNeuralNet = (() => {
     if (ev === 'focus:completed' || ev === 'coach:graded' || ev === 'words:changed' || ev === 'eye:completed') return { section: 'mind', reward: 0.9, meta: payload };
     if (ev === 'goal:updated' || ev === 'event:added' || ev === 'finance:updated' || ev === 'screentime:logged') return { section: 'plan', reward: 0.8, meta: payload };
     if (ev === 'lab:added') return { section: 'study', reward: 0.85, meta: payload };
-    if (ev === 'route:changed' && payload && payload.sec) {
-      if (payload.sec === 'study') return { section: payload.sub === 'problems' ? 'problems' : payload.sub === 'notes' ? 'notes' : payload.sub === 'qm' ? 'test' : 'study', reward: 0.25, meta: payload };
-      if (SECTIONS.includes(payload.sec)) return { section: payload.sec, reward: 0.25, meta: payload };
-      if (payload.sec === 'finance') return { section: 'plan', reward: 0.25, meta: payload };
-    }
     return null;
   }
 

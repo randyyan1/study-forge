@@ -214,7 +214,7 @@ input[type=range]{min-height:28px;padding:0;accent-color:var(--ac);border:0;back
 input[type=range]:hover,input[type=range]:focus{border:0;background:transparent}
 input[type=checkbox]{width:18px;height:18px;min-height:18px;margin:0;accent-color:var(--ac);flex-shrink:0}
 input,textarea{width:100%}
-select{width:max-content;max-width:100%;field-sizing:content;padding-right:32px}
+select{width:max-content;max-width:100%;field-sizing:content;padding-right:32px;box-sizing:border-box}
 textarea{min-height:88px;resize:vertical}
 input::placeholder,textarea::placeholder{color:color-mix(in srgb,var(--mut) 75%,transparent)}
 .chat-input{min-height:66px}

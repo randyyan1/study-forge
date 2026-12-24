@@ -172,10 +172,15 @@ function journalSparkPrompt(){
   }
   return journalL('What felt unfinished today?','Qu’est-ce qui est resté ouvert aujourd’hui ?');
 }
-function journalLocalReply(latest,deeper){
+function journalLocalReply(latest,deeper,hist){
   const fr=journalL('en','fr')==='fr'||/\b(je|tu|nous|vous|avec|dans|pour|pas|oui|suis)\b/i.test(latest);
   if(journalCrisis(latest))return fr?'Je suis là avec toi. Si tu te sens en danger, contacte une personne de confiance ou une ligne de crise locale. Comment tu te sens dans cette prochaine heure ?':'I am here with you. If you feel unsafe, contact a trusted person or a local crisis line now. How are you feeling in this next hour?';
-  const q=deeper?(fr?'Qu’est-ce qui reste avec toi maintenant ?':'What is still with you now?'):(fr?'Qu’est-ce qui est encore ouvert là-dedans ?':'What is still open there?');
+  const prior=(String(hist||'').match(/Companion:/g)||[]).length;
+  const q=deeper
+    ?(fr?'Qu’est-ce qui, dans ce que tu viens d’écrire, reste avec toi ?':'What from what you just wrote is still with you?')
+    :prior
+      ?(fr?'Qu’est-ce qui est encore ouvert dans ce que tu viens d’écrire ?':'What is still open in what you just wrote?')
+      :(fr?'Qu’est-ce qui est encore ouvert là-dedans ?':'What is still open there?');
   return fr?`Je suis avec toi dans ce que tu viens d’écrire. ${q}`:`I am here with what you just wrote. ${q}`;
 }
 function journalQuietStudy(){

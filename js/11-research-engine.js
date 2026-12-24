@@ -297,6 +297,13 @@ Return ONLY a JSON array: [{"type":"Research Paper","title":"","author":"","sour
   function runDecisionSearch(rawQuery, ctx = {}) {
     const expansion = expandDecisionQuery(rawQuery, ctx);
     const qToks = expansion.query.toLowerCase().replace(/[^a-z0-9à-ÿ\s]/g, ' ').split(/\s+/).filter(w => w.length >= 3);
+    const LIT_STOP = new Set(['the','and','for','with','from','that','this','what','when','how','why','does','are','not','into','more','less','your','you','our','about','page','opens','itself','used','where','text','full','have','has','was','were','been','should','would','could']);
+    const litToks = expansion.query.toLowerCase().replace(/[^a-z0-9à-ÿ\s]/g, ' ').split(/\s+/).filter(w => w.length >= 4 && !LIT_STOP.has(w));
+    const literatureFitsQuery = item => {
+      if (!litToks.length) return false;
+      const hay = `${item.title || ''} ${item.why || ''} ${item.field || ''}`.toLowerCase();
+      return litToks.some(t => hay.includes(t));
+    };
     const rawCandidates = [];
     const seenFp = new Set();
 
@@ -412,6 +419,7 @@ Return ONLY a JSON array: [{"type":"Research Paper","title":"","author":"","sour
     }
     if (typeof window !== 'undefined' && window.SFContentBank && Array.isArray(SFContentBank.LITERATURE)) {
       SFContentBank.LITERATURE.forEach(l => {
+        if (!literatureFitsQuery(l)) return;
         pushHit({ title: l.title, snippet: l.why, topic: l.field, sourceType: 'Literature', url: l.url, polarity: 'pro', ts: Date.now() });
       });
     }

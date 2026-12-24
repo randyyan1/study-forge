@@ -521,7 +521,7 @@
     briefsavefound:t=>{const b=data(),j=b.results.find(x=>x.id===t.dataset.id);if(j){b.jobs.push({...j,id:Date.now().toString(36)});done()}},
     briefapply:t=>{const j=data().results.find(x=>x.id===t.dataset.id);if(j&&safe(j.url)){j.applied=true;window.open(j.url,'_blank','noopener');done()}},
     briefadd:()=>{const title=val('jt').trim();if(!title)return toast('Add a job title first');const j={id:Date.now().toString(36),title,url:safe(val('ju').trim())};CRIT.forEach(([k])=>{j[k]=+val('j_'+k)});data().jobs.push(j);done()},
-    briefapplied:t=>{const j=data().jobs.find(x=>x.id===t.dataset.id);if(j){j.applied=!j.applied;if(j.applied&&window.SFNeuralNet&&SFNeuralNet.trainStep)SFNeuralNet.trainStep('plan',1,undefined,{source:'job-applied'});done()}},
+    briefapplied:t=>{const j=data().jobs.find(x=>x.id===t.dataset.id);if(j){j.applied=!j.applied;done()}},
     briefdel:t=>{const b=data();b.jobs=b.jobs.filter(x=>x.id!==t.dataset.id);done()}
   });
   document.addEventListener('change',async e=>{
@@ -549,7 +549,6 @@
     p.resumeDraft='';
     p.resumeStamp=stamp;
     data().resumeHistory.push({at:Date.now(),choice:'background'});
-    if(window.SFNeuralNet&&SFNeuralNet.trainStep)SFNeuralNet.trainStep('plan',0.75,undefined,{source:'resume-background'});
   };
   const finishOauth=async(site,code)=>{
     const c=oauthCfg()[site]||{};
@@ -570,7 +569,6 @@
         name='Indeed';summary='Indeed account connected';
       }
       data().accounts[site]={connected:true,name,summary,connectedAt:Date.now()};
-      if(window.SFNeuralNet&&SFNeuralNet.trainStep)SFNeuralNet.trainStep('plan',0.9,undefined,{source:'job-account'});
       save();render();toast(SITES[site]+' connected');
     }catch(e){toast((SITES[site]||'Provider')+' sign-in could not finish: '+(e.message||e))}
   };

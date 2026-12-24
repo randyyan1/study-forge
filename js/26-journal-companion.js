@@ -22,7 +22,7 @@ window.SFJournalChat = (() => {
       advice: /you should|checklist|just stay positive|stop overthinking|make a list/i.test(t) ? 1 : 0,
       diagnose: /disorder|diagnosis|you have adhd/i.test(t) ? 1 : 0,
       pivot: /jobs today|anyway/i.test(t) ? 1 : 0,
-      feeling: /how did that make you feel|what was that like|how did it feel|comment tu t’es senti|comment tu t'es senti|what is still open|what from that|where are you with that|do you want to say|what is still with you|qu’est-ce qui est encore ouvert|où en es-tu|tu veux en dire|qu’est-ce qui reste|tu veux rester|te revient encore/i.test(t) ? 1 : 0,
+      feeling: /how did that make you feel|what was that like|how did it feel|comment tu t’es senti|comment tu t'es senti|what is still open|what from that|what from what you just wrote|where are you with that|do you want to say|what is still with you|is still with you|still on your mind|qu’est-ce qui est encore ouvert|où en es-tu|tu veux en dire|qu’est-ce qui reste|tu veux rester|te revient encore|ce que tu viens d’écrire/i.test(t) ? 1 : 0,
       interrogate: qs > 1 || /what part of this feels heaviest|what piece of this is most urgent|I hear [a-z]+ and/i.test(t) ? 1 : 0
     };
   }
@@ -47,7 +47,7 @@ window.SFJournalChat = (() => {
   }
   function feelingLine(text, intent, fr, style) {
     if (fr) {
-      if (style === 'study') return 'On dirait que cette partie de la journée d’étude est encore là.';
+      if (style === 'study' && (intent === 'open' || intent === 'study')) return 'On dirait que cette partie de la journée d’étude est encore là.';
       if (style === 'general' && intent === 'open') return 'Je suis avec toi dans ce que tu viens d’écrire.';
       if (intent === 'adhd') return style === 'adhd' ? 'On dirait que commencer, ou rester avec la tâche, a pesé plus que la tâche elle-même.' : 'On dirait que tout est devenu trop lourd à porter d’un coup.';
       if (intent === 'sleep') return 'On dirait que la journée est encore dans ton corps.';
@@ -57,7 +57,7 @@ window.SFJournalChat = (() => {
       if (intent === 'money') return 'On dirait que cette pression est restée avec toi.';
       return 'Je suis avec toi dans ce que tu viens d’écrire.';
     }
-    if (style === 'study') return 'It sounds like that study stretch is still sitting with you.';
+    if (style === 'study' && (intent === 'open' || intent === 'study')) return 'It sounds like that study stretch is still sitting with you.';
     if (style === 'general' && (intent === 'open' || intent === 'adhd')) return 'I am here with what you just wrote.';
     if (intent === 'adhd') return 'It sounds like starting, or staying with it, felt heavier than the task itself.';
     if (intent === 'late') return 'It sounds like stopping felt harder than staying with the scroll a little longer.';
@@ -68,20 +68,29 @@ window.SFJournalChat = (() => {
     if (intent === 'drive') return 'It sounds like the road gave you a little quiet when the rest of the day did not.';
     return 'I am here with what you just wrote.';
   }
-  function priorStudentLine(hist, text) {
-    const student = String(hist || '').split('\n').filter(line => /^Student:\s*/.test(line)).map(line => line.replace(/^Student:\s*/, '').trim()).filter(Boolean);
-    if (student.length && student[student.length - 1] === String(text || '').trim()) student.pop();
-    const prior = student[student.length - 1] || '';
-    if (!prior || crisis(prior)) return '';
-    return prior.replace(/\s+/g, ' ').replace(/[?？]/g, '').replace(/[.!]+$/, '').slice(0, 72);
+  function historyAsks(hist) {
+    return String(hist || '').split('\n').filter(line => /^Companion:\s*/.test(line)).map(line => line.replace(/^Companion:\s*/, '')).join(' ');
   }
   function followUp(text, deeper, fr, style, hist) {
     const priorReplies = (String(hist || '').match(/Companion:/g) || []).length;
-    const earlier = priorStudentLine(hist, text);
-    const earlierBit = earlier ? (fr ? ` Plus tôt, tu as écrit : ${earlier}.` : ` Earlier you wrote: ${earlier}.`) : '';
-    if (deeper) return fr ? 'Qu’est-ce qui reste avec toi maintenant ?' : 'What is still with you now?';
-    if (style === 'study') return fr ? 'Qu’est-ce qui, dans cette journée d’étude, te revient encore ?' : 'What from that study stretch is still on your mind?';
-    if (priorReplies >= 1) return (fr ? 'Tu veux rester un peu avec ça ?' : 'Do you want to stay with that a little longer?') + earlierBit;
+    const asked = historyAsks(hist);
+    const pick = asks => asks.find(q => !asked.includes(q)) || asks[Math.abs(tokens(text).join('').length + priorReplies) % asks.length];
+    if (deeper) {
+      return pick(fr
+        ? ['Qu’est-ce qui, dans ce que tu viens d’écrire, reste avec toi ?', 'Qu’est-ce qui est encore ouvert dans ce que tu viens d’écrire ?']
+        : ['What from what you just wrote is still with you?', 'What is still open in what you just wrote?']);
+    }
+    if (style === 'study') {
+      if (priorReplies >= 1) return pick(fr
+        ? ['Qu’est-ce qui, dans ce que tu viens d’écrire, te revient encore ?', 'Qu’est-ce qui est encore ouvert là-dedans ?']
+        : ['What from what you just wrote is still on your mind?', 'What is still open there?']);
+      return fr ? 'Qu’est-ce qui, dans cette journée d’étude, te revient encore ?' : 'What from that study stretch is still on your mind?';
+    }
+    if (priorReplies >= 1) {
+      return pick(fr
+        ? ['Qu’est-ce qui est encore ouvert dans ce que tu viens d’écrire ?', 'Où en es-tu avec ça maintenant ?', 'Tu veux en dire un peu plus ?']
+        : ['What is still open in what you just wrote?', 'Where are you with that now?', 'Do you want to say a little more?']);
+    }
     const asks = fr
       ? ['Qu’est-ce qui est encore ouvert là-dedans ?', 'Tu veux en dire un peu plus ?', 'Où en es-tu avec ça maintenant ?']
       : ['What is still open there?', 'Do you want to say a little more?', 'Where are you with that now?'];
@@ -123,28 +132,8 @@ window.SFJournalChat = (() => {
     }).sort((a, b) => b.score - a.score);
     return { chosen: list[0], ranked: list };
   }
-  function trainFromTurn(text, choice) {
-    if (typeof S === 'undefined' || !S) return;
-    S.brain = S.brain || {};
-    S.brain.journalMatrix = S.brain.journalMatrix || { samples: 0, pairWins: { good: 0, bad: 0 }, separate: { good: { n: 0, sum: 0 }, bad: { n: 0, sum: 0 } }, conjunction: { betterAndGood: 0, betterAndBad: 0 } };
-    const m = S.brain.journalMatrix;
-    m.samples = (m.samples || 0) + 1;
-    const good = choice.grade.good;
-    m.pairWins = m.pairWins || { good: 0, bad: 0 };
-    m.pairWins[good ? 'good' : 'bad'] = (m.pairWins[good ? 'good' : 'bad'] || 0) + 1;
-    m.separate = m.separate || {};
-    const bucket = good ? 'good' : 'bad';
-    if (!m.separate[bucket] || typeof m.separate[bucket] !== 'object') m.separate[bucket] = { n: 0, sum: 0 };
-    m.separate[bucket].n += 1;
-    m.separate[bucket].sum += choice.grade.pct / 100;
-    if (!m.conjunction || typeof m.conjunction !== 'object') m.conjunction = { betterAndGood: +m.conjunction || 0, betterAndBad: 0 };
-    if (good) m.conjunction.betterAndGood = (m.conjunction.betterAndGood || 0) + 1;
-    else m.conjunction.betterAndBad = (m.conjunction.betterAndBad || 0) + 1;
-    model.journalMatrix.samples = (model.journalMatrix.samples || 0) + 1;
-  }
   function reply(text, deeper, hist) {
     const picked = choose(text, !!deeper, hist);
-    trainFromTurn(text, picked.chosen);
     return picked.chosen.reply;
   }
   function applyPretrain(bundle) {
@@ -160,8 +149,16 @@ window.SFJournalChat = (() => {
       const prevAt = (S.brain.journalCompanion && S.brain.journalCompanion.pretrainedAt) || '';
       const nextAt = bundle.pretrainedAt || '';
       if (!S.brain.journalPretrained || +((S.brain.journalCompanion && S.brain.journalCompanion.ver) || 0) < ver || (nextAt && nextAt !== prevAt)) {
+        const prevMatrix = S.brain.journalMatrix && typeof S.brain.journalMatrix === 'object' ? S.brain.journalMatrix : null;
+        const keepUserCounts = !!(prevMatrix && ((+prevMatrix.samples || 0) > 0 || prevMatrix.pairWins || prevMatrix.separate || prevMatrix.conjunction));
         S.brain.journalCompanion = { ver, sessions: bundle.span && bundle.span.sessions, ranker: model.ranker, style: 'therapy', pretrainedAt: nextAt };
-        S.brain.journalMatrix = Object.assign({ samples: bundle.journalMatrix && bundle.journalMatrix.samples || 0 }, bundle.journalMatrix || {});
+        if (keepUserCounts) {
+          S.brain.journalMatrix = Object.assign({}, prevMatrix, {
+            styles: Object.assign({}, prevMatrix.styles || {}, (bundle.journalMatrix && bundle.journalMatrix.styles) || {})
+          });
+        } else {
+          S.brain.journalMatrix = Object.assign({ samples: bundle.journalMatrix && bundle.journalMatrix.samples || 0 }, bundle.journalMatrix || {});
+        }
         S.brain.journalPretrained = true;
         if (window.SFNeuralNet && SFNeuralNet.ensureNet && bundle.neural) {
           const net = SFNeuralNet.ensureNet();

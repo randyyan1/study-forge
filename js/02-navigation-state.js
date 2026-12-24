@@ -619,7 +619,7 @@ function chatPaint(){const b=$('chatBox');if(!b)return;b.innerHTML=chatHTML();co
 async function chatReply(c,hist,deeper){
   const last=(c.m.filter(m=>m.r=='u').slice(-1)[0]||{}).t||'';
   if(window.SFJournalChat&&SFJournalChat.reply)return SFJournalChat.reply(last,!!deeper,hist);
-  if(window.SFJournal&&SFJournal.journalLocalReply)return SFJournal.journalLocalReply(last,!!deeper);
+  if(window.SFJournal&&SFJournal.journalLocalReply)return SFJournal.journalLocalReply(last,!!deeper,hist);
   return S.uiLang==='fr'?'Je suis là. Dis-m’en plus.':'I am here. Tell me more?';
 }
 async function chatSend(){

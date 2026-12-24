@@ -486,10 +486,8 @@ const ACTIONS={
     S.mind.litRatings=Array.isArray(S.mind.litRatings)?S.mind.litRatings:[];
     S.mind.litRatings.push({at:Date.now(),q,title:ask.title||'',url:ask.url||''});
     if(S.mind.litRatings.length>30)S.mind.litRatings=S.mind.litRatings.slice(-30);
-    if(window.SFNeuralNet&&SFNeuralNet.trainStep){
-      for(let n=1;n<=3;n++)SFNeuralNet.trainStep('read',q/5,undefined,{source:'literature-rating',recallY:q/5,rating:q,copy:n});
-    }
-    save();toast('Rating saved and repeated as training data');render();
+    if(window.SFNeuralNet&&SFNeuralNet.trainStep)SFNeuralNet.trainStep('read',q/5,undefined,{source:'literature-rating',recallY:q/5,rating:q});
+    save();toast('Rating saved');render();
   },
   litsearch:async()=>{
     if(!window.SFResearch||!hasAI())return;
@@ -1591,6 +1589,11 @@ function gradeWrittenFlashcardAnswer(card, ansTxt){
       else if(st==='near')nearMatched.push(rt);
       else missing.push(rt);
     });
+    const ansPronoun=/\b(they|them|their|it|its)\b/.test(norm(rawAns));
+    if(ansPronoun&&refTerms.length&&missing.length===1&&missing[0]===refTerms[0]&&(matched.length+nearMatched.length)===refTerms.length-1){
+      matched.push(missing[0]);
+      missing=[];
+    }
   }
   // Numeric details: compare as plain numbers so "40" and "40.0" are equal.
   const refNums=(refTxt.match(/-?\d+(?:[.,]\d+)?%?/g)||[]).map(normNum);
