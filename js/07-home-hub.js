@@ -16,7 +16,9 @@ function hubTabsHTML() {
   const isGoals=sec==='plan'&&sub==='goals';
   const isGPA=sec==='plan'&&sub==='grades';
   const isST=sec==='plan'&&sub==='screentime';
-  const dateLabel = new Date().toLocaleDateString((S.uiLang === 'fr' ? 'fr-CA' : 'en-US'), {
+  const dayKey = typeof logicalDay === 'function' ? logicalDay() : today();
+  const [yy, mm, dd] = String(dayKey).split('-').map(Number);
+  const dateLabel = new Date(yy, (mm || 1) - 1, dd || 1).toLocaleDateString((S.uiLang === 'fr' ? 'fr-CA' : 'en-US'), {
     weekday: 'long', month: 'short', day: 'numeric'
   });
   return `<div class="hub-tabs-bar">

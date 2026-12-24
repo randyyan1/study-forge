@@ -97,7 +97,7 @@
       if(row.ready&&!out.hobby)out.hobby=row;
     });
     const nn=window.SFNeuralNet&&SFNeuralNet.getSummary?SFNeuralNet.getSummary():null;
-    const matrix=window.SFBrain&&SFBrain.getMatrix?SFBrain.getMatrix():null;
+    const matrix=!window.__sfMatrixBuilding&&window.SFBrain&&SFBrain.getMatrix?SFBrain.getMatrix():null;
     out.blendScore=((nn&&nn.expectedRecall)||0.55)+((matrix&&matrix.quads&&matrix.quads.do&&matrix.quads.do.length)?0.08:0);
     return out;
   };
@@ -139,6 +139,19 @@
     const ctx=collectJobContext();
     const text=(profileText()+' '+(ctx.shared||[]).join(' ')+' '+(ctx.connected||[]).join(' ')).toLowerCase();
     const hay=String((job&&job.title)||'')+' '+String((job&&job.org)||'');
+    const role=String(data().query||'').trim().toLowerCase();
+    if(role){
+      const hayLow=hay.toLowerCase();
+      const words=role.replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(w=>w.length>=2);
+      const roleWordHits=word=>{
+        if(/^(nurse|nurses|nursing)$/.test(word))return /\b(nurse|nurses|nursing|rn|rpn)\b/.test(hayLow);
+        const forms=[word];
+        if(word.length>3&&/s$/.test(word)&&!/ss$/.test(word))forms.push(word.slice(0,-1));
+        else if(word.length>2)forms.push(word+'s');
+        return forms.some(form=>new RegExp('\\b'+form.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b').test(hayLow));
+      };
+      if(words.length&&words.every(roleWordHits))return true;
+    }
     const sig=resumeSignals(text);
     if(sig.nursing&&/nurs|infirm|clinical|patient|hospital|care|\brn\b|\brpn\b/i.test(hay))return true;
     if(sig.psw&&/support|psw|aide|care|resident/i.test(hay))return true;
@@ -165,7 +178,7 @@
     const cur=currentPayHour();
     const fit=jobFitsProfile(job);
     const high=fit&&pay&&pay>=Math.max(30,cur?cur*1.12:30);
-    if(high)return {level:'high',label:'Apply now',why:''};
+    if(high)return {level:'high',label:'',why:''};
     return {level:'low',label:'',why:''};
   };
   const postingLooksReal=html=>{
@@ -238,19 +251,41 @@
       return top&&/job|hospital|apply|resume|montfort|toh/i.test(String(top.title||'')+' '+String(top.detail||''))?6:0;
     }catch(_){return 0}
   };
-  const scoreOpportunity=job=>{
+  const grownJobText=()=>{
     const ctx=collectJobContext();
-    const sig=resumeSignals(profileText());
-    const need=job.need||[];
-    const hits=need.filter(k=>sig[k]).length;
-    const fit=need.length?hits/need.length:0.4;
-    const local=job.distanceKm!=null?Math.max(0.25,1-(job.distanceKm/Math.max(20,data().radiusKm||40))):(/remote/i.test(job.location||'')?0.45:0.7);
-    const courseFit=ctx.courses.some(c=>/nurs|infirm|clinical|patho|anatomy|pharma/i.test(c))?8:0;
-    const gpaFit=ctx.gpa!=null&&ctx.gpa>=3?4:0;
-    const nn=window.SFNeuralNet&&SFNeuralNet.getSummary?Math.round((SFNeuralNet.getSummary().expectedRecall||0.7)*8):4;
-    const accBoost=(ctx.connected||[]).length?Math.min(6,(ctx.connected||[]).length*2):0;
-    const sharedFit=ctx.shared&&ctx.shared.length&&resumeSignals(ctx.shared.join(' ')).care?3:0;
-    return Math.max(1,Math.min(100,Math.round(fit*62+local*18+nn+matrixBoost()+courseFit+gpaFit+accBoost+sharedFit)));
+    const journal=((S.mind&&S.mind.journal)||[]).slice(-16).map(j=>j&&j.txt).filter(Boolean).join(' ');
+    const units=(Array.isArray(S.studyUnits)?S.studyUnits:[]).map(u=>[u&&u.program,u&&u.course,u&&u.unit].filter(Boolean).join(' ')).join(' ');
+    return [profileText(),ctx.currentJob,journal,units,(ctx.courses||[]).join(' '),(ctx.shared||[]).join(' ')].join('\n').toLowerCase();
+  };
+  const jobTokens=text=>[...new Set(String(text||'').toLowerCase().replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(w=>w.length>3))];
+  const jobFactors=job=>{
+    const hay=(String((job&&job.title)||'')+' '+String((job&&job.org)||'')).toLowerCase();
+    const pay=hourlyPay(job);
+    const cur=currentPayHour();
+    const floor=(typeof PAY_FLOOR==='number'?PAY_FLOOR:26);
+    let income=0.28;
+    if(pay){
+      const span=Math.max(14,(cur||floor)*0.6);
+      income=Math.max(0,Math.min(1,(pay-floor+4)/span));
+    }
+    const ctx=collectJobContext();
+    const journal=((S.mind&&S.mind.journal)||[]).slice(-16).map(j=>j&&j.txt).filter(Boolean).join(' ');
+    const units=(Array.isArray(S.studyUnits)?S.studyUnits:[]).map(u=>[u&&u.program,u&&u.course,u&&u.unit].filter(Boolean).join(' ')).join(' ');
+    const studyToks=jobTokens([journal,units,(ctx.courses||[]).join(' '),(ctx.shared||[]).join(' ')].join(' '));
+    const profileToks=jobTokens([profileText(),ctx.currentJob].join(' ')).filter(w=>!studyToks.includes(w)).slice(0,48);
+    const tokens=[...studyToks,...profileToks];
+    const hits=tokens.filter(w=>hay.includes(w)).length;
+    const role=String(data().query||'').trim().toLowerCase();
+    const roleHit=role&&jobFitsProfile(job)?1:0;
+    const grownFit=tokens.length?Math.min(1,hits/Math.min(5,tokens.length)):0;
+    const relevance=Math.min(1,grownFit*0.72+roleHit*0.28);
+    const radius=Math.max(20,data().radiusKm||40);
+    const location=job&&job.distanceKm!=null?Math.max(0,1-(job.distanceKm/radius)):(/remote/i.test((job&&job.location)||'')?0.4:0.55);
+    return {income,relevance,location};
+  };
+  const scoreOpportunity=job=>{
+    const f=jobFactors(job);
+    return Math.max(1,Math.min(100,Math.round(f.income*40+f.relevance*40+f.location*20)));
   };
   const localOpportunities=()=>dailyJobs().map(job=>Object.assign({},job,{score:scoreOpportunity(job)})).sort((a,b)=>b.score-a.score);
   const score=j=>{
@@ -278,11 +313,20 @@
     const b=data();
     const day=todayKey();
     if(!b.daily||b.daily.d!==day)return [];
-    const items=keepStrongJobs((b.daily.items||[]).filter(j=>j&&j.verified)).slice().sort((a,c)=>scoreOpportunity(c)-scoreOpportunity(a));
-    return items;
+    const items=keepStrongJobs((b.daily.items||[]).filter(j=>j&&j.verified)).slice();
+    if(!window.__sfMatrixBuilding&&window.SFBrain&&SFBrain.getMatrix){
+      const mat=SFBrain.getMatrix();
+      const rank={};
+      ['do','schedule','quick','reflect'].forEach(k=>((mat&&mat.quads&&mat.quads[k])||[]).forEach(it=>{
+        if(it&&it.jobUrl)rank[it.jobUrl]=it.activeScore||0;
+      }));
+      if(Object.keys(rank).length)return items.filter(j=>rank[j.url]!=null).sort((a,c)=>(rank[c.url]||0)-(rank[a.url]||0)).slice(0,4);
+    }
+    return items.sort((a,c)=>scoreOpportunity(c)-scoreOpportunity(a));
   };
-  const detectArea=async()=>{
+  const detectArea=async(force)=>{
     const b=data();
+    if(!force)return {place:b.place||'',lat:b.lat!=null&&b.lat!==''?+b.lat:null,lon:b.lon!=null&&b.lon!==''?+b.lon:null,country:b.country||''};
     if(b.lat&&b.lon&&b.place)return {place:b.place,lat:+b.lat,lon:+b.lon,country:b.country||''};
     const fromGeo=()=>new Promise(resolve=>{
       if(!navigator.geolocation){resolve(null);return}
@@ -366,10 +410,10 @@
     if(!force&&!stale&&!unscoped&&b.daily&&b.daily.d===day&&!emptyRetry)return;
     seekBusy=true;
     try{
-      const area=await detectArea();
+      const area=await detectArea(false);
       const query=deriveJobQuery();
       let found=[];
-      if(!query){b.daily={d:day,items:[],at:Date.now(),place:area.place,query,v:2,radiusKm:b.radiusKm};save();seekBusy=false;if(typeof renderBg==='function')renderBg();return}
+      if(!area.place||!query){b.daily={d:day,items:[],at:Date.now(),place:area.place||'',query,v:2,radiusKm:b.radiusKm};save();seekBusy=false;if(typeof renderBg==='function')renderBg();return}
       let searchedKm=b.radiusKm;
       const city=await lookupCity(area.place);
       if(city&&city.city_id){
@@ -410,7 +454,7 @@
     }catch(_){}
     seekBusy=false;
   };
-  window.SFJobs={resumeSignals,localOpportunities,scoreOpportunity,profileText,collectJobContext,hourlyPay,PAY_FLOOR,parseJobSearchHtml,kmBetween,urgencyForJob,deriveJobQuery,currentPayHour,keepStrongJobs,postingLooksReal,seekDailyJobs,lifeSignals,jobDomain,jobFitsProfile};
+  window.SFJobs={resumeSignals,localOpportunities,scoreOpportunity,jobFactors,profileText,collectJobContext,hourlyPay,PAY_FLOOR,parseJobSearchHtml,kmBetween,urgencyForJob,deriveJobQuery,currentPayHour,keepStrongJobs,postingLooksReal,seekDailyJobs,lifeSignals,jobDomain,jobFitsProfile};
   window.briefingHomeHTML=()=>{
     const b=data(),jobs=dailyJobs(),min=!!b.minimized;
     const emptyDue=b.daily&&b.daily.d===todayKey()&&b.daily.v===2&&!(b.daily.items||[]).length&&(!b.daily.at||Date.now()-b.daily.at>15*60*1000);
@@ -428,10 +472,9 @@
       <div class="pillbar"><h2>Briefing</h2>${canMin?`<button class="b sm" data-a="briefmin">Minimize</button>`:''}</div>
       <div class="home-briefing-block">
         ${jobs.length?jobs.slice(0,4).map(j=>{
-          const urg=urgencyForJob(j);
           const pay=j.payHour?`$${Number(j.payHour).toFixed(2).replace(/\.00$/,'')}/hour`:(j.pay||'');
-          const dist=j.distanceKm!=null?` · ${j.distanceKm} km`:'';
-          return `<div class="job-card"><div class="pillbar"><b class="${urg.level==='high'?'job-apply':''}">${esc(j.title)}</b>${urg.level==='high'?'<span class="job-apply">Apply now</span>':''}</div><div class="m">${esc(j.org)} · ${esc(j.location)}${dist}${pay?' · '+esc(pay):''}</div>${safe(j.url)?link(j.url,'Open posting'):''}</div>`;
+          const dist=j.distanceKm>0?` · ${j.distanceKm} km`:'';
+          return `<div class="job-card"><div class="pillbar"><b>${esc(j.title)}</b></div><div class="m">${esc(j.org)} · ${esc(j.location)}${dist}${pay?' · '+esc(pay):''}</div>${safe(j.url)?link(j.url,'Open posting'):''}</div>`;
         }).join(''):`<div class="m" style="margin-top:8px">${seekBusy?'Looking…':''}</div>`}
       </div>
     </section>`;
@@ -481,9 +524,9 @@
 
   const done=()=>{save();render()};
   Object.assign(ACTIONS,{
-    briefsettings:()=>{const b=data(),p=b.preferences;b.query=($('bq')&&val('bq').trim())||'';b.place=($('bp')&&val('bp').trim())||b.place;b.radiusKm=Math.max(10,Math.min(120,+(($('brad')&&val('brad'))||b.radiusKm)||40));p.currentJob=($('bjob')&&val('bjob').trim())||'';p.currentPay=($('bpay')&&val('bpay').trim())||'';b.daily=null;done();seekDailyJobs(true)},
+    briefsettings:()=>{const b=data(),p=b.preferences;const nextPlace=($('bp')&&val('bp').trim())||b.place;if(nextPlace!==b.place){b.lat=null;b.lon=null;b.cityId=null}b.query=($('bq')&&val('bq').trim())||'';b.place=nextPlace;b.radiusKm=Math.max(10,Math.min(120,+(($('brad')&&val('brad'))||b.radiusKm)||40));p.currentJob=($('bjob')&&val('bjob').trim())||'';p.currentPay=($('bpay')&&val('bpay').trim())||'';b.daily=null;done();seekDailyJobs(true)},
     briefmin:()=>{const b=data();b.minimized=!b.minimized;done()},
-    briefloc:async()=>{const b=data();b.lat=null;b.lon=null;b.place='';await seekDailyJobs(true);done()},
+    briefloc:async()=>{const b=data();b.lat=null;b.lon=null;b.place='';b.cityId=null;await detectArea(true);b.daily=null;await seekDailyJobs(true);done()},
     briefsearch:()=>{const b=data();b.query=val('bq').trim();b.place=val('bp').trim();done()},
     briefsettingsgo:()=>{settingsTab='jobs';setRoute('settings','')},
     briefoauthsave:()=>{

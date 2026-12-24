@@ -197,7 +197,13 @@ function renderJournalTracking(v, tab) {
         </div>
       </div>
     </div>`;
-    setTimeout(() => { const q = $('hrs'); if (q) q.scrollTop = 8 * 34; }, 0);
+    setTimeout(() => {
+      const q = $('hrs');
+      if (!q) return;
+      const timedHours = de.filter(x => x.time).map(x => +(normalizeTimeHHMM(x.time) || '').slice(0, 2)).filter(n => Number.isFinite(n) && n >= 0 && n <= 23);
+      const hour = timedHours.length ? Math.min(...timedHours) : 8;
+      q.scrollTop = hour * 34;
+    }, 0);
   } else if (jt === 'screentime') {
     const H = (S.hub && S.hub.st) || {};
     const sx = H[tStr] || [];

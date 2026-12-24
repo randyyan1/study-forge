@@ -259,12 +259,13 @@
     }else{
       const txt=val('qcJournal').trim();
       if(!txt)return;
-      const en={id:rid(),d:today(),tag:'Quick Capture',txt};
+      const day=logicalDay();
+      const en={id:rid(),d:day,tag:'Quick Capture',txt};
       S.mind.journal.push(en);
       lastJournalId=en.id;
       if(typeof placeJournalOnCalendar==='function')placeJournalOnCalendar(en);
       save();
-      if(window.SFBus)SFBus.emit('journal:saved',{d:today(),tag:'Quick Capture'});
+      if(window.SFBus)SFBus.emit('journal:saved',{d:day,tag:'Quick Capture'});
       toast('Saved note to Journal');
       closeQC();
       if(sec==='journal'||sec==='plan')renderBg();

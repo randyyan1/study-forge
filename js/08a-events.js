@@ -26,7 +26,8 @@ async function runImport(files,pasted){
   importBusy=true;
   const field=id=>$(id)?val(id).trim():'';
   const title=field('impNoteTitle');
-  const meta={title,program:field('impProg')||prefillProg||'',year:field('impYear')||prefillYear||'',course:field('impCrs')||prefillCourse||'',unit:field('impUnit')||prefillUnit||''};
+  const folder=typeof importFolderChoice==='function'?importFolderChoice():{program:prefillProg,year:prefillYear,course:prefillCourse,unit:prefillUnit};
+  const meta={title,program:field('impProg')||folder.program||'',year:field('impYear')||folder.year||'',course:field('impCrs')||folder.course||'',unit:field('impUnit')||folder.unit||''};
   const pr=meta.program||'General',yr=meta.year||'Year 1',cr=meta.course||'Imported',un=meta.unit||'Unit 1';
   let cards=0;const notes=[],errors=[];
   const addRows=rows=>rows.forEach(r=>{
@@ -140,7 +141,7 @@ async function generateReadingPractice({sourceTitle,course,unit,excerpt,mode,bus
 }
 
 const emitCardChange=(meta)=>{if(window.SFBus)SFBus.emit('cards:changed',meta||{})};
-const emitJournal=(meta)=>{if(window.SFBus)SFBus.emit('journal:saved',meta||{d:today()})};
+const emitJournal=(meta)=>{if(window.SFBus)SFBus.emit('journal:saved',meta||{d:logicalDay()})};
 
 // Phone and browser Back follow the in-app history
 if(window.addEventListener)window.addEventListener('popstate',ev=>{
@@ -254,7 +255,7 @@ const ACTIONS={
   togaddtags:()=>{addTagsOpen=!addTagsOpen;render()},
   togaddai:()=>{addAiOpen=!addAiOpen;render()},
   libtab:t=>{libTab=t.dataset.v||'cards';addMsg='';render()},
-  libaddopen:()=>{prefillProg=fProg!=='All'?fProg:'';prefillYear=fYear!=='All'?fYear:'Year 1';prefillCourse=fCourse!=='All'?fCourse:'';prefillUnit=fUnit!=='All'?fUnit:'';addMsg='';impOtherOpen=true;impCardMode='quick';settingsTab='import';setRoute('settings','');setTimeout(()=>{const el=$('f');if(el)el.focus()},20)},
+  libaddopen:()=>{prefillProg=fProg!=='All'?fProg:'';prefillYear=fYear!=='All'?fYear:'';prefillCourse=fCourse!=='All'?fCourse:'';prefillUnit=fUnit!=='All'?fUnit:'';addMsg='';impOtherOpen=true;impCardMode='quick';settingsTab='import';setRoute('settings','');setTimeout(()=>{const el=$('f');if(el)el.focus()},20)},
   libimport:()=>{addMsg='';settingsTab='import';setRoute('settings','')},
   tognewunit:()=>{newUnitOpen=!newUnitOpen;render()},
   tognotecards:()=>{noteToCardsOpen=!noteToCardsOpen;render()},
@@ -272,6 +273,7 @@ const ACTIONS={
       save();
     }
     if(t.dataset.ctx==='settings'){
+      prefillProg=pr;prefillYear=yr;prefillCourse=cr;prefillUnit=un;
       toast(`Created ${pr} › ${yr} › ${cr} › ${un}`);
       render();
       return;
@@ -366,10 +368,11 @@ const ACTIONS={
       }
     }
     if(!sample){addMsg='Choose a note first. Import one above if the list is empty.';render();return}
-    const pr=(val('impProg')||val('progIn')||prefillProg||'General').trim()||'General';
-    const yr=(val('impYear')||val('yearIn')||prefillYear||'Year 1').trim()||'Year 1';
-    const cr=(val('impCrs')||val('crsIn')||prefillCourse||'General').trim()||'General';
-    const un=(val('impUnit')||val('unitIn')||prefillUnit||'Unit 1').trim()||'Unit 1';
+    const folder=typeof importFolderChoice==='function'?importFolderChoice():{program:prefillProg,year:prefillYear,course:prefillCourse,unit:prefillUnit};
+    const pr=(val('impProg')||val('progIn')||folder.program||'General').trim()||'General';
+    const yr=(val('impYear')||val('yearIn')||folder.year||'Year 1').trim()||'Year 1';
+    const cr=(val('impCrs')||val('crsIn')||folder.course||'General').trim()||'General';
+    const un=(val('impUnit')||val('unitIn')||folder.unit||'Unit 1').trim()||'Unit 1';
     prefillProg=pr;prefillYear=yr;prefillCourse=cr;prefillUnit=un;
     genBusy=true;addMsg='Writing cards…';render();
     try{
@@ -403,8 +406,8 @@ const ACTIONS={
   rsave:()=>{
     if(!pendingReflect)return;
     const txt=val('rTxt').trim(),r=pendingReflect;
-    S.sessions.push({d:today(),kind:r.kind,title:r.title,min:r.mins});
-    if(txt){S.mind.journal.push({id:rid(),d:today(),tag:`${r.kind} · ${r.title} (${r.mins}m)`,txt});emitJournal({d:today()})}
+    S.sessions.push({d:logicalDay(),kind:r.kind,title:r.title,min:r.mins});
+    if(txt){S.mind.journal.push({id:rid(),d:logicalDay(),tag:`${r.kind} · ${r.title} (${r.mins}m)`,txt});emitJournal({d:logicalDay()})}
     save();pendingReflect=null;renderModal();render();
   },
   rskip:()=>{pendingReflect=null;renderModal()},
@@ -419,20 +422,21 @@ const ACTIONS={
   },
   jsave:()=>{
     const x=val('jt').trim();if(!x)return;
-    const en={id:rid(),d:today(),txt:x,summary:(window.SFJournal&&SFJournal.journalLocalSummary)?SFJournal.journalLocalSummary(x):x.replace(/\s+/g,' ').slice(0,160)};S.mind.journal.push(en);jDraft='';lastJournalId=en.id;
+    const day=logicalDay();
+    const en={id:rid(),d:day,txt:x,summary:(window.SFJournal&&SFJournal.journalLocalSummary)?SFJournal.journalLocalSummary(x):x.replace(/\s+/g,' ').slice(0,160)};S.mind.journal.push(en);jDraft='';lastJournalId=en.id;
     if(window.SFJournal&&SFJournal.journalFillSummary)SFJournal.journalFillSummary(en);
     if(typeof placeJournalOnCalendar==='function')placeJournalOnCalendar(en);
     if(jEchoOn){
       const sched=(window.SFBrain&&SFBrain.computeEchoSchedule)?SFBrain.computeEchoSchedule(x):{days:30,trigger:'journal'};
-      S.mind.echoes.push({id:rid(),title:val('jEchoTitle').trim()||'Saved Moment',txt:x.slice(0,300),created:today(),resurfaceDate:addDays(today(),sched.days),trigger:sched.trigger,seen:false});
+      S.mind.echoes.push({id:rid(),title:val('jEchoTitle').trim()||'Saved Moment',txt:x.slice(0,300),created:day,resurfaceDate:addDays(day,sched.days),trigger:sched.trigger,seen:false});
       jEchoOn=false;
     }
     if(window.SFBrain&&SFBrain.observeWriting)SFBrain.observeWriting(x,'Journal');
     if(window.SFBrain&&SFBrain.extractRemindersFromText)SFBrain.extractRemindersFromText(x,'Journal');
-    if(window.SFBrain&&SFBrain.recordMilestone)SFBrain.recordMilestone('journal','Journal reflection saved',{d:today()});
+    if(window.SFBrain&&SFBrain.recordMilestone)SFBrain.recordMilestone('journal','Journal reflection saved',{d:day});
     if(window.SFJournal&&SFJournal.journalQuietStudy)SFJournal.journalQuietStudy();
     if(typeof syncUndatedToCalendar==='function')syncUndatedToCalendar();
-    save();emitJournal({d:today()});render();
+    save();emitJournal({d:day});render();
     toast(S.uiLang==='fr'?'Enregistré dans ton journal':'Saved to your Journal',{g:'journal',s:'write'});
   },
   jrecenttog:()=>{window._jRecentOpen=!window._jRecentOpen;render()},
@@ -653,7 +657,7 @@ const ACTIONS={
       if($('ftc'))$('ftc').textContent=Math.floor(r/6e4)+':'+String(Math.floor(r/1e3)%60).padStart(2,'0');
       if(!r){
         const mins=ft.m;
-        S.mind.focus[today()]=(S.mind.focus[today()]||0)+mins;
+        S.mind.focus[logicalDay()]=(S.mind.focus[logicalDay()]||0)+mins;
         ft=null;clearInterval(fti);save();
         if(window.SFBus)SFBus.emit('focus:completed',{minutes:mins});
         toast(`Focus sprint complete (+${mins}m)`);
@@ -806,8 +810,8 @@ const ACTIONS={
     if(!cd)return;
     if(rQuickMode=='journal'){
       const tx=val('rqTxt').trim(),nt=val('rqNote').trim();if(!tx)return;
-      S.mind.journal.push({id:rid(),d:today(),tag:`Reading · ${cd.title} p.${cd.pos+1}`,txt:nt?`${tx}\n\nReflection: ${nt}`:tx});
-      emitJournal({d:today(),source:'reader'});toast('Takeaway saved to Journal',{g:'journal',s:'write'});
+      S.mind.journal.push({id:rid(),d:logicalDay(),tag:`Reading · ${cd.title} p.${cd.pos+1}`,txt:nt?`${tx}\n\nReflection: ${nt}`:tx});
+      emitJournal({d:logicalDay(),source:'reader'});toast('Takeaway saved to Journal',{g:'journal',s:'write'});
     }else if(rQuickMode=='card'){
       const fr=val('rqFront').trim(),bk=val('rqBack').trim()||`From ${cd.title} (p.${cd.pos+1})`,dk=val('rqDeck').trim()||cd.title||'Reading';if(!fr)return;
       addCard(fr,bk,dk);const c=S.cards[S.cards.length-1];c.program='General';c.course=dk;c.unit='p.'+(cd.pos+1);
@@ -1093,10 +1097,11 @@ const ACTIONS={
     if(!f)return;
     if(!b&&typeof hasCloze==='function'&&hasCloze(f))b=extractClozeAnswers(f)||'Cloze';
     if(!b)return;
-    const pr=(val('impProg')||val('progIn')||prefillProg||'General').trim()||'General';
-    const yr=(val('impYear')||val('yearIn')||prefillYear||'Year 1').trim()||'Year 1';
-    const cr=(val('impCrs')||val('crsIn')||val('d')||prefillCourse||'General').trim()||'General';
-    const un=(val('impUnit')||val('unitIn')||prefillUnit||'Unit 1').trim()||'Unit 1';
+    const folder=typeof importFolderChoice==='function'?importFolderChoice():{program:prefillProg,year:prefillYear,course:prefillCourse,unit:prefillUnit};
+    const pr=(val('impProg')||val('progIn')||folder.program||'General').trim()||'General';
+    const yr=(val('impYear')||val('yearIn')||folder.year||'Year 1').trim()||'Year 1';
+    const cr=(val('impCrs')||val('crsIn')||val('d')||folder.course||'General').trim()||'General';
+    const un=(val('impUnit')||val('unitIn')||folder.unit||'Unit 1').trim()||'Unit 1';
     const dk=(val('d')||cr||'General').trim()||'General';
     addCard(f,b,dk);
     const c=S.cards[S.cards.length-1];
@@ -2231,8 +2236,8 @@ document.addEventListener('change',async e=>{
     if(hasGeminiKey()){
       try{
         jPaperRes=(await askGemini(`Transcribe this handwritten journal page briefly, then offer a warm, grounded Second Opinion (<100 words) connecting it to the user's growth.`,{partsExtra:[{inlineData:{mimeType:'image/jpeg',data:b64}}]})).text;
-        S.mind.journal.push({id:rid(),d:today(),tag:'Paper Upload',txt:'[Handwritten Journal Page]',ai:jPaperRes});
-        save();emitJournal({d:today(),tag:'Paper Upload'});
+        S.mind.journal.push({id:rid(),d:logicalDay(),tag:'Paper Upload',txt:'[Handwritten Journal Page]',ai:jPaperRes});
+        save();emitJournal({d:logicalDay(),tag:'Paper Upload'});
       }catch(x){jPaperRes='Vision error: '+x.message}
     }else jPaperRes='Add your Gemini API key in Settings → AI & Voice to transcribe & get a Second Opinion on handwritten pages.';
     jPaperBusy=false;render();

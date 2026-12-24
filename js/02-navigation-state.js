@@ -131,6 +131,25 @@ let deck='All', curCard=null, cardShown=false, cardAns='', cardFb='', cardOptOpe
 let addTagsOpen=false, addAiOpen=false, libTab='cards', libQuery='';
 let newUnitOpen=false, noteToCardsOpen=false, newCardOpen=false, revScopeChosen=false;
 let prefillProg='', prefillYear='', prefillCourse='', prefillUnit='', ntcTextDraft='', ntcNoteId='', revPracticeAll=false;
+function importFolderChoice(){
+  const units=Array.isArray(S&&S.studyUnits)?S.studyUnits:[];
+  const chosen={
+    program:prefillProg||(typeof fProg!=='undefined'&&fProg!=='All'?fProg:''),
+    year:prefillYear||(typeof fYear!=='undefined'&&fYear!=='All'?fYear:''),
+    course:prefillCourse||(typeof fCourse!=='undefined'&&fCourse!=='All'?fCourse:''),
+    unit:prefillUnit||(typeof fUnit!=='undefined'&&fUnit!=='All'?fUnit:'')
+  };
+  const complete=chosen.program&&chosen.year&&chosen.course&&chosen.unit;
+  if(complete)return chosen;
+  const matches=u=>u&&(!chosen.program||u.program===chosen.program)&&(!chosen.year||u.year===chosen.year)&&(!chosen.course||u.course===chosen.course)&&(!chosen.unit||u.unit===chosen.unit)&&(u.course||u.unit||u.program);
+  let found=null;
+  for(let i=units.length-1;i>=0;i--){if(matches(units[i])){found=units[i];break}}
+  if(!found&&!(chosen.program||chosen.year||chosen.course||chosen.unit)){
+    for(let i=units.length-1;i>=0;i--){const u=units[i];if(u&&(u.course||u.unit||u.program)){found=u;break}}
+  }
+  if(found)return {program:found.program||chosen.program||'',year:found.year||chosen.year||'Year 1',course:found.course||chosen.course||'',unit:found.unit||chosen.unit||''};
+  return {program:chosen.program||'',year:chosen.year||'Year 1',course:chosen.course||'',unit:chosen.unit||''};
+}
 let impCardMode='quick', impDestOpen=false, impOtherOpen=false, impRecentOpen=false;
 let selectedDeckKeys=[], previewDeckKey='', previewMode='review', interleaveModalOpen=false, interleaveScope='all', interleaveDeckKeys=[], reviewQueue=[], reviewSessionTotal=0, reviewAnsweredCount=0;
 let cardCheckOpen=false, cardCheckResult=null, bookStatsPeek=false, echoPeekOpen=false;
@@ -150,7 +169,7 @@ let settingsTab='app', devSubTab='stats';
 let anatModel='body', anatSubject='anat', anatPathSys='cardio', anatPathId='none', anatMol='H2O', anatAtom='Na', anatChemMode='mol', anatPhysSim='pendulum', engSubModel='rocket', anatSelected=null, anatPlaying=true, anatSpeed=1.0, anatArr='nsr', anatLayerVis={skeletal:true,musculo:true,cardio:true,resp:true,endo:true,nervous:true,visceral:true,digestive:true,urogenital:true,lymphatic:true,sensory:true}, anatUnityOpen=false, anatFs=false, anatMorph=0, anatScale=1.0, anatWire=false, anatTint='', anatSpecOpen=false, anatAddSubOpen=false;
 let labIdx=0, labVerifyOpen=false, labSubmitted=false, labFrames=[], labSpoken='', labPaperB64='', labTyped='', labGradeRes='', labAudit={}, labDebrief=[], labBusy=false, labListening=false, labVRec=null, labCamOn=false, labCamInt=null, labStream=null, labCreateOpen=false, labDebriefBusy=false, labStartedTs=0;
 let labKinetic={sterile:true,cadence:true,overlay:true,lastZone:'sterile',steers:0,pauses:0,breaches:0,samples:0,steadyPct:100,lastMoveTs:0,prevGray:null};
-let goalFilter='all', calSel=today(), calYear=+today().slice(0,4), calMonth=+today().slice(5,7)-1;
+let goalFilter='all', calSel=logicalDay(), calYear=+logicalDay().slice(0,4), calMonth=+logicalDay().slice(5,7)-1;
 let tipState={w:'',t:'',lang:'en'};
 let pendingGoal=null, pendingReflect=null, activeSession=null;
 
@@ -216,7 +235,7 @@ function renderModal(){
     return;
   }
   if(echoPeekOpen){
-    const tStr=today();
+    const tStr=logicalDay();
     const due=(S.mind&&S.mind.echoes||[]).filter(e=>!e.seen&&e.resurfaceDate<=tStr);
     mr.innerHTML=`<div class="overlay" data-a="echoclose"><div class="modal sq-card clarify-modal peek-modal" onclick="event.stopPropagation()">
       <div class="pillbar"><h2>Remember when…</h2><button class="b sm" data-a="echoclose">Close</button></div>
@@ -337,7 +356,7 @@ function stopAllRec(){
   if(typeof abortHDEar==='function')abortHDEar();
   if(typeof stopLabCam==='function')stopLabCam();
 }
-function bumpRev(){const d=today();S.mind.rev[d]=(S.mind.rev[d]||0)+1}
+function bumpRev(){const d=logicalDay();S.mind.rev[d]=(S.mind.rev[d]||0)+1}
 
 document.addEventListener('selectionchange',()=>{
   if((sec=='read'||(sec=='study'&&sub=='notes'))&&cd){
@@ -495,7 +514,7 @@ function stepReviewQueue(cardId,q){
 const decks=()=>[...new Set(S.cards.map(c=>c.deck))];
 const dueCards=()=>{const list=S.cards.filter(c=>c.due<=Date.now()&&matchHier(c)&&(interleaveMode||deck=='All'||c.deck==deck));if(!interleaveMode){if(window.SFBehavior&&SFBehavior.getSessionFatigue){const fat=SFBehavior.getSessionFatigue().fatigueIndex;return list.slice().sort((a,b)=>{const da=SFBehavior.getTopicDifficulty(a.course||a.deck,a.unit)+(a.leech?2:0)+(a.important?3:0),db=SFBehavior.getTopicDifficulty(b.course||b.deck,b.unit)+(b.leech?2:0)+(b.important?3:0);const ca=(a.genAngle==='if_cond'||a.genAngle==='if_not')?1:0,cb=(b.genAngle==='if_cond'||b.genAngle==='if_not')?1:0;const sa=da+(fat<0.35?ca:-ca),sb=db+(fat<0.35?cb:-cb);return sb-sa})}return list.slice().sort((a,b)=>(b.important?1:0)-(a.important?1:0))}const byU={};list.forEach(c=>{const k=c.unit||'Unit 1';(byU[k]=byU[k]||[]).push(c)});const keys=shuf(Object.keys(byU)),out=[];while(keys.some(k=>byU[k].length)){keys.forEach(k=>{if(byU[k].length)out.push(byU[k].shift())})}return out.sort((a,b)=>(b.important?1:0)-(a.important?1:0))};
 const addCard=(f,b,d)=>{S.cards.push({id:rid(),front:f,back:b,deck:d||'General',ease:2.5,int:0,reps:0,due:0});if(typeof window!=='undefined'&&window.SFStorage&&SFStorage.markCardsDirty)SFStorage.markCardsDirty()};
-function rateCard(c,q,conf,secSpent){const now=Date.now(),D=864e5;c.confHist=c.confHist||[];if(conf)c.confHist.push({d:today(),conf,q});const latency=Number(secSpent)>0?Math.min(180,Math.round(Number(secSpent)*10)/10):0;if(latency>0){c.timeHist=Array.isArray(c.timeHist)?c.timeHist:[];c.timeHist.push({d:today(),sec:latency,q});if(c.timeHist.length>12)c.timeHist=c.timeHist.slice(-12);c.avgSec=Math.round((c.timeHist.reduce((a,x)=>a+(+x.sec||0),0)/c.timeHist.length)*10)/10}if(window.SFStorage&&SFStorage.markCardsDirty)SFStorage.markCardsDirty();if(window.SFNoteEngine&&SFNoteEngine.observeReviewOutcome)SFNoteEngine.observeReviewOutcome(c,q,latency);if(q==0){c.lapses=(c.lapses||0)+1;if(c.lapses>=4)c.leech=true;c.reps=0;c.int=0;c.ease=Math.max(1.3,c.ease-.2);c.due=now+6e5;stepReviewQueue(c.id,0);return}const smod=Math.max(0.7,Math.min(1.4,+(S.brain&&S.brain.policy&&S.brain.policy.spacingMod)||1));const latMod=latency<=0?1:latency<=6&&q>=2?1.1:latency>=20?0.85:1.0;c.reps++;c.int=c.reps==1?(q==3?4:1):c.reps==2?(q==1?3:q==3?8:6):Math.max(1,Math.round(c.int*c.ease*smod*latMod*(q==1?.8:q==3?1.3:1)));c.ease=Math.max(1.3,c.ease+(q==3?.15:q==1?-.15:0));c.due=now+c.int*D;stepReviewQueue(c.id,q)}
+function rateCard(c,q,conf,secSpent){const now=Date.now(),D=864e5;c.confHist=c.confHist||[];if(conf)c.confHist.push({d:logicalDay(),conf,q});const latency=Number(secSpent)>0?Math.min(180,Math.round(Number(secSpent)*10)/10):0;if(latency>0){c.timeHist=Array.isArray(c.timeHist)?c.timeHist:[];c.timeHist.push({d:logicalDay(),sec:latency,q});if(c.timeHist.length>12)c.timeHist=c.timeHist.slice(-12);c.avgSec=Math.round((c.timeHist.reduce((a,x)=>a+(+x.sec||0),0)/c.timeHist.length)*10)/10}if(window.SFStorage&&SFStorage.markCardsDirty)SFStorage.markCardsDirty();if(window.SFNoteEngine&&SFNoteEngine.observeReviewOutcome)SFNoteEngine.observeReviewOutcome(c,q,latency);if(q==0){c.lapses=(c.lapses||0)+1;if(c.lapses>=4)c.leech=true;c.reps=0;c.int=0;c.ease=Math.max(1.3,c.ease-.2);c.due=now+6e5;stepReviewQueue(c.id,0);return}const smod=Math.max(0.7,Math.min(1.4,+(S.brain&&S.brain.policy&&S.brain.policy.spacingMod)||1));const latMod=latency<=0?1:latency<=6&&q>=2?1.1:latency>=20?0.85:1.0;c.reps++;c.int=c.reps==1?(q==3?4:1):c.reps==2?(q==1?3:q==3?8:6):Math.max(1,Math.round(c.int*c.ease*smod*latMod*(q==1?.8:q==3?1.3:1)));c.ease=Math.max(1.3,c.ease+(q==3?.15:q==1?-.15:0));c.due=now+c.int*D;stepReviewQueue(c.id,q)}
 const deckSel=()=>`<select class="deck-sel" data-a="deck">${['All',...decks()].map(x=>`<option${x==deck?' selected':''}>${esc(x)}</option>`).join('')}</select>`;
 const poolCards=()=>S.cards.filter(c=>matchHier(c)&&(interleaveMode||deck=='All'||c.deck==deck));
 function matchCardsForEvent(ev){
@@ -751,15 +770,16 @@ function chatEnd(){
     chat.pair=null;
   }
   const txt=chat.m.map(m=>(m.r=='u'?'Me: ':'Companion: ')+m.t).join('\n').trim();
+  const day=logicalDay();
   if(txt){
-    const en={id:rid(),d:today(),tag:'Live chat',txt,summary:(window.SFJournal&&SFJournal.journalLocalSummary)?SFJournal.journalLocalSummary(txt):txt.replace(/\s+/g,' ').slice(0,160)};
+    const en={id:rid(),d:day,tag:'Live chat',txt,summary:(window.SFJournal&&SFJournal.journalLocalSummary)?SFJournal.journalLocalSummary(txt):txt.replace(/\s+/g,' ').slice(0,160)};
     S.mind.journal.push(en);
     lastJournalId=en.id;
     if(typeof placeJournalOnCalendar==='function')placeJournalOnCalendar(en);
     if(window.SFBrain&&SFBrain.observeWriting)SFBrain.observeWriting(txt,'Journal');
     if(window.SFJournal&&SFJournal.journalQuietStudy)SFJournal.journalQuietStudy();
     if(window.SFJournal&&SFJournal.journalFillSummary)SFJournal.journalFillSummary(en);
-    if(window.SFBus)SFBus.emit('journal:saved',{d:today(),tag:'Live chat'});
+    if(window.SFBus)SFBus.emit('journal:saved',{d:day,tag:'Live chat'});
   }
   chat=null;S.mind.chat=null;S.mind.chatPair=null;window._jTab='paper';save();
   render();
