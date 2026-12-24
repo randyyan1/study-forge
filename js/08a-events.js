@@ -1635,13 +1635,14 @@ function gradeWrittenFlashcardAnswer(card, ansTxt){
   const phraseHead=p=>p[p.length-1];
   const phraseKey=p=>[...p].sort().join(' ');
   const processWords=p=>p.filter(w=>/(?:tion|sion|sis|ment)$/.test(w)||/^(loss|uptake|volume|pressure|rate|output|flow|level|levels)$/.test(w));
+  const locWord=w=>/^(kidney|kidneys|plasma|blood|body|liver|cell|cells|serum)$/.test(w);
   const phrasesAlign=(refP,ansP)=>ansP.some(ap=>refP.some(rp=>{
     if(phraseKey(ap)===phraseKey(rp))return true;
     const aps=processWords(ap), rps=processWords(rp);
     if(aps.length&&rps.length)return aps.some(w=>rps.includes(w));
     const short=ap.length<=rp.length?ap:rp, long=ap.length<=rp.length?rp:ap;
     const head=phraseHead(long);
-    return !!head&&!/^(kidney|kidneys|plasma|blood|body|liver|cell|cells|serum)$/.test(head)&&short.includes(head);
+    return !!head&&(!locWord(head)||short.every(locWord))&&short.includes(head);
   }));
   const phrasesShare=(refP,ansP)=>ansP.some(ap=>refP.some(rp=>{
     const head=rp[rp.length-1];
@@ -1655,7 +1656,7 @@ function gradeWrittenFlashcardAnswer(card, ansTxt){
     const refP=refA&&!refB?polarPhrases(refTxt,reA):polarPhrases(refTxt,reB);
     let ansP=ansB&&!ansA?polarPhrases(rawAns,reB):polarPhrases(rawAns,reA);
     const ansDecreases=!!(ansB&&!ansA);
-    const bareInverts=(ap)=>ap.length>0&&!processWords(ap).length&&ap.some(tok=>!/^(kidney|kidneys|plasma|blood|body|liver|cell|cells|serum)$/.test(tok)&&refP.some(rp=>{
+    const bareInverts=(ap)=>ap.length>0&&!processWords(ap).length&&ap.some(tok=>(!locWord(tok)||ap.every(locWord))&&refP.some(rp=>{
       if(!rp.includes(tok))return false;
       const procs=processWords(rp);
       const held=procs.some(w=>/^(reabsorption|retention|uptake|absorption)$/.test(w));
