@@ -21,7 +21,7 @@ jobs:
           node-version: "22"
       - name: Syntax-check all JS modules & relay
         run: |
-          for f in js/*.js desktop/main.js desktop/preload.js desktop/ibkr-relay-template.mjs tests/*.mjs scripts/*.mjs; do
+          for f in js/*.js desktop/main.js desktop/preload.js desktop/ibkr-relay-template.mjs desktop/sf-serve.mjs desktop/sf-cloud.mjs tests/*.mjs scripts/*.mjs; do
             node --check "$f"
           done
       - name: Verify module contracts, CSP parity & run behavioral unit tests

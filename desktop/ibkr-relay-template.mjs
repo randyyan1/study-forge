@@ -6,7 +6,7 @@
  * Environment variables (/etc/studyforge/relay.env):
  *   PORT                   = 8787
  *   RELAY_HMAC_SECRET      = shared secret sealed in Study Forge's AES-256-GCM Vault (relay_hmac_key)
- *   APPS_SCRIPT_STATUS_URL = your Apps Script GET ?mode=status endpoint to check SF_KILL_SWITCH remotely
+ *   KILL_SWITCH_STATUS_URL = optional GET ?mode=status endpoint for the Study Forge kill switch
  *   HOST_KILL_FILE         = /etc/studyforge/HOST_KILL_SWITCH
  *   IBKR_GATEWAY_URL       = https://127.0.0.1:5000/v1/api
  *   IBKR_ACCOUNT_ID        = DU... (Paper) or U... (Live)
@@ -24,7 +24,18 @@ import path from 'node:path';
 
 const PORT = +(process.env.PORT || 8787);
 const HMAC_SECRET = process.env.RELAY_HMAC_SECRET || '';
-const APPS_SCRIPT_URL = process.env.APPS_SCRIPT_STATUS_URL || '';
+function killSwitchStatusUrl() {
+  return process.env.KILL_SWITCH_STATUS_URL || process.env.APPS_SCRIPT_STATUS_URL || '';
+}
+
+function isAppsScriptHost(rawUrl) {
+  try {
+    const host = new URL(String(rawUrl || '')).hostname.toLowerCase();
+    return host === 'script.google.com' || host.endsWith('.script.google.com') || host.includes('script.googleusercontent.com');
+  } catch (_) {
+    return /script\.google(?:usercontent)?\.com/i.test(String(rawUrl || ''));
+  }
+}
 const KILL_FILE = process.env.HOST_KILL_FILE || '/etc/studyforge/HOST_KILL_SWITCH';
 const IBKR_GATEWAY_URL = (process.env.IBKR_GATEWAY_URL || 'https://127.0.0.1:5000/v1/api').replace(/\/+$/, '');
 const IBKR_ACCOUNT_ID = process.env.IBKR_ACCOUNT_ID || '';
@@ -249,9 +260,13 @@ function buildStatusPollUrl(rawUrl) {
   }
 }
 
-async function isKilledRemotely() {
-  if (fs.existsSync(KILL_FILE)) return 'HOST_SENTINEL_FILE';
-  const pollUrl = buildStatusPollUrl(APPS_SCRIPT_URL);
+export async function isKilledRemotely() {
+  const killFile = process.env.HOST_KILL_FILE || KILL_FILE;
+  if (fs.existsSync(killFile)) return 'HOST_SENTINEL_FILE';
+  const raw = killSwitchStatusUrl();
+  if (!raw) return '';
+  if (isAppsScriptHost(raw)) return 'KILL_SWITCH_UNVERIFIABLE';
+  const pollUrl = buildStatusPollUrl(raw);
   if (!pollUrl) return '';
   try {
     const res = await fetch(pollUrl, {
@@ -260,9 +275,9 @@ async function isKilledRemotely() {
       signal: AbortSignal.timeout(4000)
     });
     const j = await res.json();
-    if (j && (j.killSwitch || j.fullFreeze)) return 'APPS_SCRIPT_KILL_SWITCH';
+    if (j && (j.killSwitch || j.fullFreeze)) return 'REMOTE_KILL_SWITCH';
   } catch (_) {
-    // Fail-closed: if Apps Script status cannot be verified, block live orders
+    // Fail-closed: if the configured status poll cannot be verified, block live orders
     return 'KILL_SWITCH_UNVERIFIABLE';
   }
   return '';
@@ -321,7 +336,7 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  // 1. Fail-closed Kill Switch check (local VPS sentinel + Apps Script remote status latch)
+  // 1. Fail-closed Kill Switch check (local VPS sentinel + optional remote status latch)
   const killReason = await isKilledRemotely();
   if (killReason) {
     appendAudit({ event: 'order_blocked', httpStatus: 423, blockedReason: killReason });

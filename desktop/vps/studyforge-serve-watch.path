@@ -1,0 +1,10 @@
+[Unit]
+Description=Watch Study Forge cloud server files for changes deployed by studyforge-sync
+
+[Path]
+PathChanged=/opt/studyforge/desktop/sf-serve.mjs
+PathChanged=/opt/studyforge/desktop/sf-cloud.mjs
+Unit=studyforge-serve-watch.service
+
+[Install]
+WantedBy=multi-user.target

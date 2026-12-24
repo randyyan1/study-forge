@@ -1,0 +1,26 @@
+[Unit]
+Description=Study Forge local cloud, Drive sync, and Job Bank relay
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=studyforge
+Group=studyforge
+WorkingDirectory=/opt/studyforge
+Environment=SF_PORT=8766
+Environment=SF_HOST=127.0.0.1
+EnvironmentFile=-/etc/studyforge/cloud.env
+ExecStart=/usr/bin/node /opt/studyforge/desktop/sf-serve.mjs
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/studyforge
+StateDirectory=studyforge
+PrivateTmp=true
+MemoryMax=256M
+
+[Install]
+WantedBy=multi-user.target

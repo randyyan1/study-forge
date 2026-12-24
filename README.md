@@ -22,8 +22,9 @@ An offline-first, connected study, reading, and journaling workspace built to ru
 - `js/07-home-hub.js` — Simplistic `Today` Home Hub and `Calendar` Agenda view. Decision Matrix scoring stays in the background.
 - `js/08a-events.js` — Declarative `ACTIONS` map delegation, closed-loop Reading → Cards/Lab generator, full `SFBus` mutator wiring, pointer/keyboard handlers.
 - `js/08b-sync-boot.js` — `SFHub` Cloud Sync, Electron weekly auto-backup bridge, PWA install / SW registration, IndexedDB hydration, and boot.
+- `js/28-drive-cloud.js` — Drive folder sync, overnight brief handoff, and remote kill-switch polling. No Apps Script deployment.
 - `js/09-palette-shortcuts.js` — `⌘K` / `Ctrl+K` Command Palette, `⌘⇧F` / `Ctrl+Shift+F` Quick card, and flashcard/word-drill shortcuts (`Space`, `1–4`).
-- `desktop/` — Hardened OS launchers (`Start-StudyForge-Mac.command`, `Start-StudyForge-Windows.ps1` loopback-by-default with `-Lan` opt-in), Electron `9.0.0` wrapper (`package.json`, `main.js`, `preload.js`, `entitlements.mac.plist`, `README-MAC.md`), Apps Script Kill Switch (`apps-script-killswitch.gs`), IBKR VPS Relay (`ibkr-relay-template.mjs`), and Linux VPS scripts (`vps/`).
+- `desktop/` — Hardened OS launchers (`Start-StudyForge-Mac.command`, `Start-StudyForge-Windows.ps1` loopback-by-default with `-Lan` opt-in), Electron `9.0.0` wrapper (`package.json`, `main.js`, `preload.js`, `entitlements.mac.plist`, `README-MAC.md`), local cloud handler (`sf-cloud.mjs`, `sf-serve.mjs`), IBKR VPS Relay (`ibkr-relay-template.mjs`), and Linux VPS scripts (`vps/`).
 
 ## Running Locally
 
@@ -58,5 +59,7 @@ node scripts/train-journal-pal.mjs
 ```
 
 The GitHub workflow `Journal Pal continuous training` runs that job on a daily schedule and on demand. It trains only the journal companion ranker.
+
+Cloud sync uses a Google Drive folder link, or the local server at `/sf-cloud`. Daily study works with no Google link. Drive write needs these names when you use Drive from GitHub Actions or the VPS (do not commit values): `GOOGLE_DRIVE_CLIENT_ID`, `GOOGLE_DRIVE_CLIENT_SECRET`, `GOOGLE_DRIVE_REFRESH_TOKEN`, and `GOOGLE_DRIVE_FOLDER_ID` or a saved Drive folder link. Overnight brief also needs `GEMINI_API_KEY`. Optional kill-switch keys: `SF_TOKEN`, `SF_PANIC_KEY`, `SF_UNFREEZE_KEY`. The optional IBKR poll uses `KILL_SWITCH_STATUS_URL` and fails closed if that URL is set and the poll fails.
 
 On macOS you can also double-click `desktop/Start-StudyForge-Mac.command` after `chmod +x desktop/Start-StudyForge-Mac.command`. See [desktop/README-MAC.md](desktop/README-MAC.md).

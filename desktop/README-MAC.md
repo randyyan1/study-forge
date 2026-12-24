@@ -66,4 +66,4 @@ Then open **Settings → AI & Voice**, switch Provider to **Ollama**, and verify
 - `1`–`4` — Rate Again / Hard / Good / Easy
 - `←` / `→`, `F`, `Esc` — Reader navigation, full screen, and panel close
 
-> **Tip:** Moving data between the browser and the app? Use **Settings → Sync & Backup → Download JSON / `.sfenc` → Restore File** (supports both plain JSON and SHA-256 desktop backup envelopes), or connect your personal Google Drive Cloud Sync.
+> **Tip:** Moving data between the browser and the app? Use **Settings → Sync & Backup → Download JSON / `.sfenc` → Restore File** (supports both plain JSON and SHA-256 desktop backup envelopes), or paste a Google Drive folder link and connect Drive. The Node server also syncs through `/sf-cloud` with no Apps Script deployment.

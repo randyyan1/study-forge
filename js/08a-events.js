@@ -174,13 +174,11 @@ const ACTIONS={
     devSubTab=t.dataset.v||'stats';
     render();
   },
-  copydrivescript:async()=>{
-    try{
-      const r=await fetch('./desktop/apps-script-killswitch.gs');
-      const txt=r.ok?await r.text():'';
-      if(txt&&navigator.clipboard){await navigator.clipboard.writeText(txt);toast('Copied Apps Script with Drive folder sync')}
-      else toast('Script ready in desktop/apps-script-killswitch.gs');
-    }catch(_){toast('Open desktop/apps-script-killswitch.gs to copy')}
+  driveconnect:async()=>{
+    if($('hDriveCid'))localStorage.setItem('sf-drive-cid',val('hDriveCid').trim());
+    if($('hUrl'))localStorage.setItem('sf-surl',val('hUrl').trim());
+    if(!window.SFCloud)return toast('Drive module missing');
+    try{await SFCloud.connectDrive()}catch(e){toast(e.message||'Drive sign-in failed')}
   },
   togstudyfilt:()=>{studyFilterOpen=!studyFilterOpen;render()},
   impcardmode:t=>{impCardMode=t.dataset.v||'quick';addMsg='';render()},
@@ -1395,7 +1393,15 @@ const ACTIONS={
   },
   secpanic:async()=>{
     if(!window.SFSecurity)return;
+    if($('panicKeyIn'))localStorage.setItem('sf-panic',val('panicKeyIn').trim());
+    if($('unfreezeKeyIn'))localStorage.setItem('sf-unfreeze',val('unfreezeKeyIn').trim());
     await SFSecurity.engageEmergencyKillSwitch('Local PANIC Button','User triggered full host freeze & secret wipe',{fullFreeze:true,wipeSecrets:true});
+    if(window.SFCloud&&SFCloud.panic){
+      try{
+        const remote=await SFCloud.panic({panicKey:localStorage.getItem('sf-panic')||'',revoke:(SFSecurity.getDeviceId&&SFSecurity.getDeviceId())||'',actor:'app'});
+        if(remote&&remote.err)toast('Local lockdown on. Remote kill switch: '+remote.err);
+      }catch(_){}
+    }
     toast('PANIC: Website frozen, Kill Switch engaged, keys wiped');
     render();
   },
@@ -1408,15 +1414,35 @@ const ACTIONS={
   },
   secunlockhost:async()=>{
     if(!window.SFSecurity)return;
+    if($('unfreezeKeyIn'))localStorage.setItem('sf-unfreeze',val('unfreezeKeyIn').trim());
+    if($('panicKeyIn'))localStorage.setItem('sf-panic',val('panicKeyIn').trim());
     const res=await SFSecurity.disengageLockdown(val('hostResetIn'));
     if(!res.ok){pinErr=res.msg||'Invalid Host Recovery Code';toast(pinErr);render();return}
+    if(window.SFCloud&&SFCloud.unfreeze){
+      try{
+        const remote=await SFCloud.unfreeze({panicKey:localStorage.getItem('sf-panic')||'',unfreezeKey:localStorage.getItem('sf-unfreeze')||'',actor:'host'});
+        const remoteOff=!remote||remote.err==='NO_REMOTE'||(remote.ok&&!remote.killSwitch);
+        if(!remoteOff){
+          await SFSecurity.engageEmergencyKillSwitch('Remote Kill Switch',(remote&&remote.err)||'Remote kill switch is still on',{fullFreeze:true,wipeSecrets:false});
+          pinErr='';
+          toast('Remote kill switch is still on. Enter the unfreeze key.');
+          render();
+          return;
+        }
+      }catch(_){
+        await SFSecurity.engageEmergencyKillSwitch('Remote Kill Switch','Remote kill switch is still on',{fullFreeze:true,wipeSecrets:false});
+        toast('Remote kill switch is still on. Enter the unfreeze key.');
+        render();
+        return;
+      }
+    }
     pinErr='';toast(res.msg||'Host lockdown cleared');render();
   },
   copygskill:()=>{
-    if(!window.SFSecurity||!SFSecurity.getAppsScriptKillSwitchSnippet)return;
-    const code=SFSecurity.getAppsScriptKillSwitchSnippet();
-    try{navigator.clipboard.writeText(code);toast('Copied Apps Script Kill-Switch Code.gs')}
-    catch(_){toast('Snippet ready in desktop/apps-script-killswitch.gs')}
+    if(!window.SFSecurity||!SFSecurity.getRemoteKillSwitchSnippet)return;
+    const code=SFSecurity.getRemoteKillSwitchSnippet();
+    try{navigator.clipboard.writeText(code);toast('Copied remote kill-switch notes')}
+    catch(_){toast('Kill-switch notes are in Settings')}
   },
   afping:async()=>{
     if(!window.SFAutoFund||!SFAutoFund.checkRelayHealth)return;

@@ -34,9 +34,8 @@
   });
   const fetchText=async url=>{
     const local=(location.protocol!=='file:'&&location.origin)?[location.origin+'/job-proxy?url='+encodeURIComponent(url)]:[];
-    const script=(typeof localStorage!=='undefined'&&localStorage.getItem('sf-surl'))||'';
     const token=(typeof localStorage!=='undefined'&&localStorage.getItem('sf-stok'))||'';
-    const relay=script&&/^https:\/\/script\.google\.com\//.test(script)?[script+(script.includes('?')?'&':'?')+'mode=jobproxy&t='+encodeURIComponent(token)+'&url='+encodeURIComponent(url)]:[];
+    const relay=(location.protocol!=='file:'&&location.origin)?[location.origin+'/sf-cloud?mode=jobproxy&t='+encodeURIComponent(token)+'&url='+encodeURIComponent(url)]:[];
     const tries=[url,...local,...relay,'https://api.allorigins.win/raw?url='+encodeURIComponent(url),'https://api.allorigins.win/get?url='+encodeURIComponent(url),'https://corsproxy.org/?'+encodeURIComponent(url)];
     for(const href of tries){
       try{

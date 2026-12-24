@@ -1489,7 +1489,7 @@ Return ONLY valid JSON:
 
   // Keep a small live status string for synthesis
   let autoNightDone = '', synthBusy = 0, statusMsg = '';
-  const getSyncUrl = () => localStorage.getItem('sf-surl') || '';
+  const getSyncUrl = () => (window.SFCloud && SFCloud.driveLink) ? SFCloud.driveLink() : '';
   const getSyncTok = () => localStorage.getItem('sf-stok') || '';
 
   async function ensureSectionIAuto() {
@@ -1498,7 +1498,6 @@ Return ONLY valid JSON:
     const hasTodayQ = !!(S.mind.qai && S.mind.qai.d === d);
     const hasTodayLit = !!(S.mind.brec && S.mind.brec.d === d);
     if ((hasTodayPass && hasTodayQ && hasTodayLit) || autoNightDone === d || synthBusy || !hasAI()) return;
-    if (getSyncUrl() && !hasTodayPass) return;
     autoNightDone = d; synthBusy = 1;
     try {
       const res = (await askGemini(buildSectionIPrompt(buildNonWritingMatrix()), {
@@ -1519,16 +1518,10 @@ Return ONLY valid JSON:
     synthBusy = 1; statusMsg = 'Synthesizing nightly brief…'; SFBus.emit('brain:status', statusMsg); render();
     let cloudErr = '';
     try {
-      if (getSyncUrl()) {
+      if (window.SFCloud) {
         try {
-          const r = await fetch(getSyncUrl(), {
-            method: 'POST',
-            headers: { 'Content-Type': 'text/plain' },
-            body: JSON.stringify({ k: getSyncTok(), op: 'runNow', digest: buildDigest() })
-          });
-          const j = await r.json();
-          if (j.err) throw new Error(j.err);
-          if (j.brief) {
+          const j = await SFCloud.runNow(buildDigest());
+          if (j && j.brief) {
             applyBrief(j.brief);
             statusMsg = 'Cloud brief updated ' + new Date().toLocaleTimeString();
             toast('Daily brief ready');
@@ -1537,7 +1530,7 @@ Return ONLY valid JSON:
             render();
             return;
           }
-          cloudErr = 'No digest on Drive yet';
+          if (j && j.err) cloudErr = j.err;
         } catch (ce) {
           cloudErr = ce.message || String(ce);
         }
@@ -1557,7 +1550,7 @@ Return ONLY valid JSON:
       } else if (cloudErr) {
         statusMsg = 'Cloud brief failed (' + cloudErr + '). Add a Gemini key in AI & Voice for local fallback.';
       } else {
-        statusMsg = 'Add a Gemini API key or Cloud Sync link in Settings first.';
+        statusMsg = 'Add a Gemini API key in Settings first.';
       }
     } catch (e) {
       statusMsg = 'Synthesis failed (' + (e.message || e) + ')' + (cloudErr ? ' · Cloud: ' + cloudErr.slice(0, 60) : '');

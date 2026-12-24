@@ -23,6 +23,7 @@
     "files": [
       "main.js",
       "preload.js",
+      "sf-cloud.mjs",
       "package.json",
       "icon.icns",
       "entitlements.mac.plist",
@@ -33,6 +34,8 @@
         "to": "app",
         "filter": [
           "index.html",
+          "oauth-callback.html",
+          "oauth-callback.js",
           "manifest.webmanifest",
           "sw.js",
           "icons/**/*",
