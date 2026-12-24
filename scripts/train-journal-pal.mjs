@@ -222,7 +222,27 @@ export const JOURNAL_THERAPY_UNSEEN = [
   'I am fine. I just did not want anyone to ask a second time.',
   'Je me suis assis au fond et je n’ai rien dit.',
   'J’ai ouvert le livre et je l’ai refermé tout de suite.',
-  'Le dîner était prêt et je n’avais pas faim.'
+  'Le dîner était prêt et je n’avais pas faim.',
+  'I sat in the library until closing and still left with the same blank page.',
+  'The preceptor said good job and I spent the walk home finding the mistake.',
+  'I wore the same hoodie three days because choosing clothes felt like one more task.',
+  'My phone lit up and I turned it face down without reading the name.',
+  'The practice question was one I had seen and I still got it wrong.',
+  'I ate lunch at my desk and called the afternoon productive.',
+  'Someone asked to switch shifts and I said yes before I checked my own week.',
+  'The bus window was cold and I kept my forehead there the whole ride.',
+  'I opened the email, saw the subject line, and left it for later again.',
+  'Clinical ended early and I did not know what to do with the extra hour.',
+  'I told the group I understood the pathway and then could not redraw it.',
+  'My sister texted a photo and I replied with a heart and nothing else.',
+  'The alarm went off twice and I still negotiated five more minutes.',
+  'I walked into the exam room and my hands were already cold.',
+  'Je suis resté dans le couloir parce que entrer me semblait trop.',
+  'J’ai dit que ça allait et j’ai raccroché tout de suite.',
+  'Le café était froid et je l’ai bu quand même.',
+  'I keep the badge in my bag and still feel like I am on the floor.',
+  'The reading was short and I still needed the whole evening to start it.',
+  'I smiled when they cancelled, then felt bad for the smile.'
 ].map(user => ({ user, kind: 'holdout', lang: /[àâéèêëîïôùûç]|n’|m’|l’|j’/i.test(user) ? 'fr' : 'en', style: 'adhd' }));
 
 export const JOURNAL_CONVERSATION_BANK = [
@@ -354,6 +374,16 @@ export function therapistOk(sample, reply) {
   if (/assis au fond/i.test(sample.user) && !/fond|dire/i.test(t)) return false;
   if (/refermé/i.test(sample.user) && !/livre|refermé|ouvert/i.test(t)) return false;
   if (/pas faim/i.test(sample.user) && !/repas|appétit/i.test(t)) return false;
+  if (/same blank page/i.test(sample.user) && !/blank|page|hours/i.test(t)) return false;
+  if (/preceptor said good job/i.test(sample.user) && !/praise|mistake/i.test(t)) return false;
+  if (/correction landed in public/i.test(t) && /good job/i.test(sample.user)) return false;
+  if (/choosing clothes/i.test(sample.user) && !/dressed|task|clothes/i.test(t)) return false;
+  if (/face down/i.test(sample.user) && !/message|aside|seeing/i.test(t)) return false;
+  if (/left it for later again/i.test(sample.user) && !/put off|as far as it got|opened/i.test(t)) return false;
+  if (/waiting on a result/i.test(t) && /left it for later/i.test(sample.user)) return false;
+  if (/dans le couloir/i.test(sample.user) && !/couloir|entrer/i.test(t)) return false;
+  if (/raccroché tout de suite/i.test(sample.user) && !/appel|allait/i.test(t)) return false;
+  if (/café était froid/i.test(sample.user) && !/café/i.test(t)) return false;
   if (/mind went white|look it up/i.test(sample.user) && !/blank|covered|moment/i.test(t)) return false;
   if (/tightness is just caffeine|still feel the shake/i.test(sample.user) && !/body|moment|holding/i.test(t)) return false;
   if (/mad at myself|did not deserve/i.test(sample.user) && !/self-blame|irritation|inward/i.test(t)) return false;
@@ -374,7 +404,7 @@ export function therapistOk(sample, reply) {
   if (/felt borrowed/i.test(sample.user) && !/praise|meant for you|borrowed/i.test(t)) return false;
   if (/called it a break/i.test(sample.user) && !/rest|pause/i.test(t)) return false;
   if (/guilt for the relief/i.test(sample.user) && !/relief|guilt/i.test(t)) return false;
-  if (/email|result and then closing/i.test(sample.user) && !/result|loop|waiting/i.test(t)) return false;
+  if (/scholarship email|result and then closing|afraid it is a no/i.test(sample.user) && !/result|loop|waiting/i.test(t)) return false;
   if (/parent asked|felt like a liar/i.test(sample.user) && !/fine|call|alone|rest/i.test(t)) return false;
   if (/moved here|standing at the counter/i.test(sample.user) && !/place|sit|new/i.test(t)) return false;
   if (/preceptor corrected/i.test(sample.user) && !/correction|public|face|clinical/i.test(t)) return false;

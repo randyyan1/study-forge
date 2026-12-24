@@ -106,6 +106,8 @@ window.SFNoteEngine = (() => {
     const stripped = raw
       .replace(/^(?:if|when|whenever|assuming|suppose|given that)\s+/i, '')
       .replace(/^(?:the|a|an)\s+/i, '');
+    const colonHead = colonSubject(raw);
+    if (colonHead) return colonHead;
     const words = stripped.split(/\s+/).filter(Boolean);
     let cut = 0;
     while (cut < words.length && cut < 6 && !SUBJECT_VERB.test(words[cut].replace(/[^A-Za-zÀ-ÿ0-9-]/g, ''))) cut += 1;
@@ -117,6 +119,11 @@ window.SFNoteEngine = (() => {
     const colon = raw.match(/^([^:]{2,60}):\s+/);
     if (colon) return colon[1].replace(/^(?:the|a|an)\s+/i, '').trim();
     return '';
+  }
+
+  function colonSubject(sentence) {
+    const colon = String(sentence || '').match(/^([^:]{2,60}):\s+/);
+    return colon ? colon[1].replace(/^(?:the|a|an)\s+/i, '').trim() : '';
   }
 
   function sourceHasWord(source, token) {
@@ -155,7 +162,13 @@ window.SFNoteEngine = (() => {
       || /\bdoes\b.+\b(?:and|causes|constricts|converts)\b.+\bdo\?/i.test(f)
       || /\bto do\?/i.test(f)
       || /\bwhat are type 1 diabetes\b/i.test(f)
-      || /\bwhat happens when [a-z0-9 \-]+\?$/i.test(f) && !/\b(?:falls?|rises?|increases?|decreases?|absent|released)\b/i.test(f);
+      || whenClauseLacksVerb(f);
+  }
+
+  function whenClauseLacksVerb(front) {
+    const clause = String(front || '').match(/\bwhen\s+(.+)\?/i);
+    if (!clause) return false;
+    return !/\b(?:is|are|was|were|falls?|rises?|increases?|decreases?|releases?|released|opens?|opened|closes?|closed|narrows?|widens?|contracts?|relaxes?|depolarizes?|drops?|dropped|fails?|failed|begins?|stops?|occurs?|occurred|changes?|changed|absent|impaired)\b/i.test(clause[1]);
   }
 
   function weakAnchorFront(front, source) {
@@ -612,7 +625,7 @@ window.SFNoteEngine = (() => {
         anchor = condClause;
       } else if (mIf) {
         condClause = mIf[2].trim().replace(/\.$/, '');
-        mechanism = raw.replace(/\.$/, '');
+        mechanism = mIf[1].trim().replace(/\.$/, '');
         anchor = condClause;
       } else if (mUnless) {
         mechanism = mUnless[1].trim();
@@ -884,7 +897,8 @@ window.SFNoteEngine = (() => {
       }
 
       if (effClozeRatio >= 0.2 && p.entities.length >= 2) {
-        const targets = [...p.entities].reverse().filter(ent => ent.length >= 5 && !/^(heart|node|ace|does|increases|decreases|reduces|along|during|into|after|before|which|their)$/i.test(ent) && !new RegExp(`${ent.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-|-${ent.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i').test(p.raw));
+        const weakCloze = /^(heart|node|ace|does|increases|decreases|reduces|along|during|into|after|before|which|their|toward|mainly|collecting|return|volume|pressure|impulse|fastest|threshold|output)$/i;
+        const targets = [...p.entities].filter(ent => ent.length >= 5 && !weakCloze.test(ent) && !new RegExp(`${ent.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-|-${ent.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i').test(p.raw)).sort((a, b) => b.length - a.length);
         if (!targets.length && p.entities.length) targets.push(p.entities[p.entities.length - 1]);
         for (const target of targets) {
           const cz = buildClozeText(p.raw.replace(/\.$/, ''), target);

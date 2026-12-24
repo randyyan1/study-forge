@@ -141,6 +141,9 @@ window.SFJournalChat = (() => {
       if (/assis au fond|rien dit/i.test(t)) return 'On dirait que rester au fond t’a permis de ne rien dire.';
       if (/ouvert le livre|refermé/i.test(t)) return 'On dirait que le livre a été ouvert, puis refermé presque aussitôt.';
       if (/pas faim|dîner était prêt/i.test(t)) return 'On dirait que le repas était là, et que l’appétit n’a pas suivi.';
+      if (/dans le couloir|entrer me semblait/i.test(t)) return 'On dirait que rester dans le couloir était plus facile que d’entrer.';
+      if (/raccroché tout de suite|dit que ça allait/i.test(t)) return 'On dirait que l’appel s’est fermé juste après avoir dit que ça allait.';
+      if (/café était froid|bu quand même/i.test(t)) return 'On dirait que tu as bu le café même s’il n’était plus comme tu le voulais.';
       if (/unfinished|inachev/i.test(t)) return 'On dirait que la journée est restée ouverte, sans vraiment se fermer.';
       return 'On dirait que ce que tu viens d’écrire est encore là.';
     }
@@ -171,6 +174,23 @@ window.SFJournalChat = (() => {
     if (/closed the laptop without looking/i.test(t)) return 'It sounds like the result was there, and you stepped away before reading it.';
     if (/walked home the long way|apartment felt too quiet/i.test(t)) return 'It sounds like the longer way home kept you from walking straight into the quiet.';
     if (/did not want anyone to ask a second time/i.test(t)) return 'It sounds like saying you were fine was meant to stop the next question.';
+    if (/library until closing|same blank page/i.test(t)) return 'It sounds like the hours passed and the page stayed as blank as when you sat down.';
+    if (/same hoodie three days|choosing clothes/i.test(t)) return 'It sounds like even getting dressed became one more task than you had room for.';
+    if (/turned it face down|without reading the name/i.test(t)) return 'It sounds like the message arrived and you set it aside before seeing who it was.';
+    if (/practice question was one I had seen|still got it wrong/i.test(t)) return 'It sounds like seeing the question before did not make the miss any smaller.';
+    if (/lunch at my desk|called the afternoon productive/i.test(t)) return 'It sounds like the meal was folded into the work, and the pause never quite happened.';
+    if (/switch shifts and I said yes/i.test(t)) return 'It sounds like the yes came before you had looked at your own week.';
+    if (/bus window was cold|forehead there/i.test(t)) return 'It sounds like the ride was spent holding still against the glass.';
+    if (/left it for later again|saw the subject line/i.test(t)) return 'It sounds like opening it was as far as it got, and the rest was put off again.';
+    if (/clinical ended early|extra hour/i.test(t)) return 'It sounds like the unexpected free hour did not know where to go after the shift ended.';
+    if (/understood the pathway|could not redraw/i.test(t)) return 'It sounds like saying you understood came easier than putting the pathway back on the page.';
+    if (/texted a photo|heart and nothing else/i.test(t)) return 'It sounds like the reply stayed small, even though more could have been said.';
+    if (/alarm went off twice|five more minutes/i.test(t)) return 'It sounds like waking took a second negotiation after the first alarm.';
+    if (/walked into the exam room|hands were already cold/i.test(t)) return 'It sounds like the exam was already in your body before the questions started.';
+    if (/badge in my bag|still feel like I am on the floor/i.test(t)) return 'It sounds like the shift stayed with you even after the badge was put away.';
+    if (/reading was short|whole evening to start/i.test(t)) return 'It sounds like beginning the pages took most of the available time.';
+    if (/smiled when they cancelled|felt bad for the smile/i.test(t)) return 'It sounds like the smile came first, and a harder feeling followed it.';
+    if (/preceptor said good job|finding the mistake/i.test(t)) return 'It sounds like the praise did not stop you from searching for the mistake afterward.';
     if (style === 'study' && (intent === 'open' || intent === 'study' || intent === 'exam' || intent === 'clinical')) return 'It sounds like that study stretch is still sitting with you.';
     if (style === 'general' && (intent === 'open' || intent === 'adhd')) {
       return /unfinished/i.test(t)
@@ -191,6 +211,7 @@ window.SFJournalChat = (() => {
       if (follow && /shoes|home/i.test(t)) return 'It sounds like the shift is still on you, even after you got home.';
       if (/hallway|patient|already know/i.test(t)) return 'It sounds like that clinical moment stayed with you after you left the floor.';
       if (/\bcar\b|walk into the house/i.test(t)) return 'It sounds like you needed a pause before you could step back into the rest of the day.';
+      if (/preceptor said good job|finding the mistake/i.test(t)) return 'It sounds like the praise did not stop you from searching for the mistake afterward.';
       if (/preceptor|corrected|in front of/i.test(t)) return 'It sounds like the correction landed in public, and you had to keep your face still.';
       if (/tired|sleep/i.test(t)) return 'It sounds like clinical left you tired, and that day stayed with you after it ended.';
       if (/placement|transcript|ready as/i.test(t)) return 'It sounds like the next placement is sitting on top of a fear that you are not as ready as the record says.';
@@ -658,6 +679,8 @@ window.SFJournalChat = (() => {
     if (/the exam is still/i.test(said) && intentOf(user) !== 'exam' && !/\b(?:exam|quiz|examen)\b/i.test(user)) return true;
     if (/empty place beside you/i.test(said) && !/seat/i.test(user)) return true;
     if (/saying the work was done/i.test(said) && !/lab partner|protocol/i.test(user)) return true;
+    if (/correction landed in public/i.test(said) && /good job|praise/i.test(user) && !/correct/i.test(user)) return true;
+    if (/waiting on a result/i.test(said) && /left it for later|subject line/i.test(user) && !/result|grade|scholarship/i.test(user)) return true;
     return false;
   }
   function choose(text, deeper, hist) {

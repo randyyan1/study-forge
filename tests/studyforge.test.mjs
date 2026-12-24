@@ -1545,6 +1545,10 @@ test('card generation stays grounded across a large physiology sample', () => {
       if (/\bjuxtaglomerular apparatus\b/i.test(note) && /\bwhen\b/i.test(note)) assert.ok(made.cards.some(item => /renal perfusion falls/i.test(item.front)), note);
       if (/\btype 1 diabetes\b/i.test(note)) assert.match(card.front, /What is Type 1 diabetes|diabetes is caused|Type 1/i);
       if (/\bblood-brain barrier\b/i.test(note)) assert.doesNotMatch(card.front, /blood-\{\{c\d+::brain\}\}/i);
+      if (/^Baroreceptors:/i.test(note)) assert.ok(made.cards.some(item => /What are Baroreceptors/i.test(item.front)), note);
+      if (/\bwhen\b/i.test(note) && !/^(?:if|when)\b/i.test(note)) {
+        assert.ok(made.cards.some(item => /^What happens when /i.test(item.front)), note);
+      }
       assert.doesNotMatch(card.front, /\bif\s+if\b|\bdoes\b.+\b(?:and|causes)\b.+\bdo\?/i);
       assert.doesNotMatch(card.front, /\{\{c\d+::[^}]+\}\}[A-Za-z]/);
       const sourceWords = new Set(note.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean));
@@ -1601,6 +1605,28 @@ test('unseen journal lines get a specific reflection and stay local', () => {
   })();
   assert.ok(perfusion.cards.some(card => /renal perfusion falls/i.test(card.front)));
   assert.ok(perfusion.cards.every(card => !/when juxtaglomerular apparatus\?/i.test(card.front)));
+  const praise = ctx.SFJournalChat.reply('The preceptor said good job and I spent the walk home finding the mistake.', false);
+  assert.doesNotMatch(praise, /correction landed in public/i);
+  assert.match(praise, /praise|mistake/i);
+  const later = ctx.SFJournalChat.reply('I opened the email, saw the subject line, and left it for later again.', false);
+  assert.doesNotMatch(later, /waiting on a result/i);
+  const colon = (() => {
+    const cardSrc = fs.readFileSync(path.join(root, 'js/16-notes-to-cards-engine.js'), 'utf8');
+    const cardState = { cards: [], studyUnits: [], brain: {} };
+    const cardCtx = makeBrowserCtx({ window: {}, S: cardState, addCard: (f, b, d) => cardState.cards.push({ front: f, back: b, deck: d }), rid: () => 'r1', save: () => {} });
+    vm.runInContext(cardSrc, cardCtx);
+    return cardCtx.window.SFNoteEngine.generateFromText('Baroreceptors: pressure sensors in the aortic arch that stabilize mean arterial pressure.', { maxCards: 4 });
+  })();
+  assert.ok(colon.cards.some(card => /What are Baroreceptors/i.test(card.front)));
+  assert.ok(colon.cards.every(card => !/pressure sensors in the aortic\?/i.test(card.front)));
+  const trailing = (() => {
+    const cardSrc = fs.readFileSync(path.join(root, 'js/16-notes-to-cards-engine.js'), 'utf8');
+    const cardState = { cards: [], studyUnits: [], brain: {} };
+    const cardCtx = makeBrowserCtx({ window: {}, S: cardState, addCard: (f, b, d) => cardState.cards.push({ front: f, back: b, deck: d }), rid: () => 'r1', save: () => {} });
+    vm.runInContext(cardSrc, cardCtx);
+    return cardCtx.window.SFNoteEngine.generateFromText('Sodium channels open when the membrane depolarizes to threshold.', { maxCards: 4 });
+  })();
+  assert.ok(trailing.cards.some(card => /membrane depolarizes to threshold/i.test(card.front) && /sodium channels open/i.test(card.back)));
 });
 
 test('card quality rejects invented claims and split cloze blanks', () => {
