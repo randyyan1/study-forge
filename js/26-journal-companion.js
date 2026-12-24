@@ -303,7 +303,7 @@ window.SFJournalChat = (() => {
     };
     S.brain.journalFeedback.push(row);
     if (S.brain.journalFeedback.length > 80) S.brain.journalFeedback = S.brain.journalFeedback.slice(-80);
-    if (row.reply && row.good != null) bumpRanker(row.reply, row.good);
+    if (row.reply && row.good != null && row.reply !== row.better) bumpRanker(row.reply, row.good);
     if (row.better) bumpRanker(row.better, true);
     if (row.worse) bumpRanker(row.worse, false);
     if (row.better && row.worse && S.brain.journalMatrix) {

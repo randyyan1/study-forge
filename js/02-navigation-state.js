@@ -645,7 +645,9 @@ function fitAppViewport(){
   if(!vv)return;
   const h=Math.round(vv.height);
   const top=Math.round(vv.offsetTop);
-  const kb=window.innerHeight-h>80;
+  const ae=document.activeElement;
+  const typing=!!(ae&&(/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)||ae.isContentEditable));
+  const kb=typing&&window.innerHeight-h>80;
   const root=document.documentElement;
   root.style.setProperty('--vvh',h+'px');
   root.style.setProperty('--vvt',top+'px');
@@ -665,8 +667,7 @@ function fitAppViewport(){
     fs.style.top=top+'px';
     fs.style.bottom='auto';
   }else fitJournalChat();
-  const ae=document.activeElement;
-  if(kb&&ae&&/^(INPUT|TEXTAREA)$/.test(ae.tagName)){
+  if(kb&&ae&&(/^(INPUT|TEXTAREA)$/.test(ae.tagName)||ae.isContentEditable)){
     try{ae.scrollIntoView({block:'nearest',inline:'nearest'})}catch(_){}
   }
 }
@@ -689,9 +690,18 @@ async function chatReply(c,hist,deeper){
   if(window.SFJournal&&SFJournal.journalLocalReply)return SFJournal.journalLocalReply(last,!!deeper,hist);
   return S.uiLang==='fr'?'Je suis là. Dis-m’en plus.':'I am here. Tell me more?';
 }
+function persistChat(){
+  if(!chat)return;
+  S.mind.chat=chat.m;
+  S.mind.chatPair=chat.pair&&!chat.pair.picked?chat.pair:null;
+}
+function restoreChat(){
+  return {m:S.mind.chat||[],busy:false,err:'',draft:'',deeper:false,pair:S.mind.chatPair||null};
+}
 async function chatSend(){
-  const c=chat,i=$('chatIn'),x=(i?i.value:c&&c.draft||'').trim();if(!c||!x||c.busy)return;
-  c.m.push({r:'u',t:x});c.draft='';c.busy=true;c.err='';S.mind.chat=c.m;save();
+  const c=chat,i=$('chatIn'),x=(i?i.value:c&&c.draft||'').trim();
+  if(!c||!x||c.busy||(c.pair&&!c.pair.picked))return;
+  c.m.push({r:'u',t:x});c.draft='';c.busy=true;c.err='';persistChat();save();
   if(window.SFBrain&&SFBrain.observeWriting)SFBrain.observeWriting(x,'Live Chat');
   chatPaint();
   const hist=c.m.slice(-12).map(m=>(m.r=='u'?'Student: ':'Companion: ')+m.t).join('\n');
@@ -720,21 +730,26 @@ async function chatSend(){
     c.m.push({r:'a',t:reply});
     c.pair=null;
   }
-  c.busy=false;S.mind.chat=c.m;save();chatPaint();
+  c.busy=false;persistChat();save();chatPaint();
 }
 function chatDeep(){
   const c=chat;if(!c||c.busy)return;
   c.deeper=true;
-  S.mind.chat=c.m;save();chatPaint();
+  persistChat();save();chatPaint();
 }
 function chatLeave(){
-  if(chat){S.mind.chat=chat.m;save()}
+  if(chat){persistChat();save()}
   chat=null;window._jTab='paper';render();
 }
 function chatEnd(){
   if(!chat)return;
   const draft=String(chat.draft||(($('chatIn')&&$('chatIn').value)||'')).trim();
   if(draft)chat.m.push({r:'u',t:draft});
+  if(chat.pair&&!chat.pair.picked){
+    chat.m.push({r:'a',t:chat.pair.a});
+    chat.m.push({r:'a',t:chat.pair.b});
+    chat.pair=null;
+  }
   const txt=chat.m.map(m=>(m.r=='u'?'Me: ':'Companion: ')+m.t).join('\n').trim();
   if(txt){
     const en={id:rid(),d:today(),tag:'Live chat',txt,summary:(window.SFJournal&&SFJournal.journalLocalSummary)?SFJournal.journalLocalSummary(txt):txt.replace(/\s+/g,' ').slice(0,160)};
@@ -746,7 +761,7 @@ function chatEnd(){
     if(window.SFJournal&&SFJournal.journalFillSummary)SFJournal.journalFillSummary(en);
     if(window.SFBus)SFBus.emit('journal:saved',{d:today(),tag:'Live chat'});
   }
-  chat=null;S.mind.chat=null;window._jTab='paper';save();
+  chat=null;S.mind.chat=null;S.mind.chatPair=null;window._jTab='paper';save();
   render();
   if(txt)toast(S.uiLang==='fr'?'Enregistré dans ton journal':'Saved to your Journal',{g:'journal',s:'write'});
 }

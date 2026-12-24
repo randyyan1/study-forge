@@ -182,10 +182,11 @@ function speakBrowser(text,lang,onEnd,seq=ttsSeq){
       u.onend=()=>{if(seq===ttsSeq)next();else clearKa()};
       u.onerror=ev=>{
         const err=String((ev&&ev.error)||'');
-        if(err==='interrupted'||err==='canceled'){clearKa();return}
+        if(seq!==ttsSeq){clearKa();return}
         clearKa();
-        if(seq===ttsSeq){ttsUtter=null;if(onEnd)onEnd()}
-        if(err==='synthesis-failed'||err==='synthesis-unavailable'||err==='not-allowed'){
+        ttsUtter=null;
+        if(onEnd)onEnd();
+        if(err!=='interrupted'&&err!=='canceled'&&(err==='synthesis-failed'||err==='synthesis-unavailable'||err==='not-allowed')){
           if(typeof toast==='function')toast('Speech is unavailable on this browser right now');
         }
       };

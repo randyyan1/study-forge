@@ -1524,12 +1524,8 @@ Return ONLY valid JSON:
     const echo = pickPertinentEcho({ kind: 'clarify' });
     if (!echo || echo.seen) return null;
     const due = !echo.resurfaceDate || echo.resurfaceDate <= today();
-    const sig = computeSignals();
-    const journals = (S.mind && S.mind.journal) || [];
-    const recentText = journals.slice(-3).map(j => String(j.txt || '')).join(' ');
-    const isBadDay = /\b(bad day|rough|hard|tired|exhausted|overwhelmed|anxious|stressed|failed|burnout|struggling|sad|difficile|fatigué)\b/i.test(recentText);
-    if (due || sig.fatigueRisk || isBadDay || (sig.dueEchoes || []).some(e => e.id === echo.id)) return echo;
-    return null;
+    if (!due) return null;
+    return echo;
   }
 
   function decideEyeDifficulty(info = {}) {

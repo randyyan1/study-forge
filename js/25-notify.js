@@ -81,9 +81,11 @@
       if(action&&window.SFBrain&&SFBrain.executeAction)SFBrain.executeAction(action);
       else if(route&&route[0]&&typeof setRoute==='function')setRoute(route[0],route[1]||'');
     }catch(_){}
-    if((action&&action.g==='read'&&(!action.s||action.s==='reader'))||(route&&route[0]==='read')){
+    const readerDest=(action&&action.g==='read'&&(!action.s||action.s==='reader'))||(route&&route[0]==='read'&&(!route[1]||route[1]==='reader'));
+    if(readerDest){
       const docs=S.lib||[];
-      const doc=(p.docId&&docs.find(d=>d.id===p.docId))||docs[docs.length-1];
+      const id=p.docId||(action&&action.docId)||'';
+      const doc=id?docs.find(d=>d.id===id):null;
       if(doc&&typeof ACTIONS!=='undefined'&&ACTIONS.ropen)setTimeout(()=>ACTIONS.ropen({dataset:{id:doc.id}}),40);
     }
   };

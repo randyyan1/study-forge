@@ -2,7 +2,12 @@
 function renderReading(v){
   if(sub=='books'){
     const cur=S.books.filter(b=>b.st!='done'),fin=S.books.filter(b=>b.st=='done').sort((a,b)=>(b.fin||'').localeCompare(a.fin||''));
-    const notesProg=(S.lib||[]).filter(d=>d&&d.st!=='done');
+    const notesProg=(S.lib||[]).filter(d=>{
+      if(!d||d.literature||d.ext==='LIT'||/^literature$/i.test(String(d.program||''))||d.st==='done')return false;
+      const pages=Math.max(1,+d.n||1),pos=Math.max(0,+d.pos||0);
+      if(!d.opened&&pos<=0)return false;
+      return pos<pages-1||(pages===1&&!!d.opened);
+    });
     const card=b=>{
       const done=b.st=='done',pc=b.pages?Math.min(100,Math.round(b.page/b.pages*100)):0,mins=(b.log||[]).reduce((a,x)=>a+(x.m||0),0);
       return `<div class="c">

@@ -153,6 +153,8 @@ let whTimerRaf=null, _whLastTimerTxt='', _whTileCenters=null, _whWrapSig='', _wh
 window.addEventListener('resize',()=>{_whTileCenters=null;_whWrapSig=''},{passive:true});
 function wordEnd(){
   if(!wh||wh.over)return;
+  if(typeof flushWordHuntCommit==='function')flushWordHuntCommit();
+  if(wh.over)return;
   wh.over=true;wh.path=[];if(wti){clearInterval(wti);wti=null}if(whTimerRaf){cancelAnimationFrame(whTimerRaf);whTimerRaf=null}
   const pts=wh.got.reduce((a,w)=>a+wPts(w,wh.twSet.has(w)),0);
   wh.planted.forEach(pw=>{if(!wh.got.includes(pw))updateWordMetric(pw,'w',25)});
@@ -221,11 +223,11 @@ function eyeLoop(now){
   const dt=Math.min(0.05,(now-eyeLast)/1000);eyeLast=now;eyeElapsed+=dt;
   if(eyeElapsed>=eyeDur){
     stopEye();S.mind.eyeBest.sessions=(S.mind.eyeBest.sessions||0)+1;
-    const sessionAcc=(eyeFlashes>0)?Math.round(eyeHits/eyeFlashes*100):80;
-    if(eyeFlashes>0)S.mind.eyeBest.acc=Math.max(S.mind.eyeBest.acc||0,sessionAcc);
+    const sessionAcc=eyeFlashes>0?Math.round(eyeHits/eyeFlashes*100):null;
+    if(sessionAcc!=null)S.mind.eyeBest.acc=Math.max(S.mind.eyeBest.acc||0,sessionAcc);
     save();
     if(window.SFBus)SFBus.emit('eye:completed',{acc:sessionAcc,mode:eyeMode});
-    const diff=(window.SFBrain&&SFBrain.decideEyeDifficulty)?SFBrain.decideEyeDifficulty({acc:sessionAcc}):null;
+    const diff=(sessionAcc!=null&&window.SFBrain&&SFBrain.decideEyeDifficulty)?SFBrain.decideEyeDifficulty({acc:sessionAcc}):null;
     render();
     if(diff&&diff.confirm&&window.ACTIONS&&ACTIONS.clarifyopen)ACTIONS.clarifyopen();
     else if(diff&&diff.applied&&typeof toast==='function')toast('Eye training difficulty increased slightly');
@@ -306,10 +308,12 @@ function eyeLoop(now){
 window.addEventListener('message',e=>{
   if(e.data&&e.data.type==='STUDYFORGE_EYE_SCORE'){
     S.mind.eyeBest.sessions=(S.mind.eyeBest.sessions||0)+1;
-    if(e.data.acc)S.mind.eyeBest.acc=Math.max(S.mind.eyeBest.acc||0,Math.round(e.data.acc));
+    const unityAcc=Number(e.data.acc);
+    const sessionAcc=Number.isFinite(unityAcc)?unityAcc:null;
+    if(sessionAcc!=null)S.mind.eyeBest.acc=Math.max(S.mind.eyeBest.acc||0,Math.round(sessionAcc));
     save();
-    if(window.SFBus)SFBus.emit('eye:completed',{acc:e.data.acc||0,mode:'unity'});
-    const diff=(window.SFBrain&&SFBrain.decideEyeDifficulty)?SFBrain.decideEyeDifficulty({acc:e.data.acc||S.mind.eyeBest.acc||0}):null;
+    if(window.SFBus)SFBus.emit('eye:completed',{acc:sessionAcc==null?0:sessionAcc,mode:'unity'});
+    const diff=(sessionAcc!=null&&window.SFBrain&&SFBrain.decideEyeDifficulty)?SFBrain.decideEyeDifficulty({acc:sessionAcc}):null;
     if(sec=='mind'&&sub=='eye')render();
     if(diff&&diff.confirm&&window.ACTIONS&&ACTIONS.clarifyopen)ACTIONS.clarifyopen();
   }
