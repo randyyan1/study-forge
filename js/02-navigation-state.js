@@ -131,6 +131,20 @@ let deck='All', curCard=null, cardShown=false, cardAns='', cardFb='', cardOptOpe
 let addTagsOpen=false, addAiOpen=false, libTab='cards', libQuery='';
 let newUnitOpen=false, noteToCardsOpen=false, newCardOpen=false, revScopeChosen=false;
 let prefillProg='', prefillYear='', prefillCourse='', prefillUnit='', ntcTextDraft='', ntcNoteId='', revPracticeAll=false;
+function importFolderChoice(){
+  const units=Array.isArray(S&&S.studyUnits)?S.studyUnits:[];
+  let latest=null;
+  for(let i=units.length-1;i>=0;i--){
+    const u=units[i];
+    if(u&&(u.course||u.unit||u.program)){latest=u;break}
+  }
+  return {
+    program:prefillProg||(typeof fProg!=='undefined'&&fProg!=='All'?fProg:'')||(latest&&latest.program)||'',
+    year:prefillYear||(typeof fYear!=='undefined'&&fYear!=='All'?fYear:'')||(latest&&latest.year)||'Year 1',
+    course:prefillCourse||(typeof fCourse!=='undefined'&&fCourse!=='All'?fCourse:'')||(latest&&latest.course)||'',
+    unit:prefillUnit||(typeof fUnit!=='undefined'&&fUnit!=='All'?fUnit:'')||(latest&&latest.unit)||''
+  };
+}
 let impCardMode='quick', impDestOpen=false, impOtherOpen=false;
 let selectedDeckKeys=[], previewDeckKey='', previewMode='review', interleaveModalOpen=false, interleaveScope='all', interleaveDeckKeys=[], reviewQueue=[], reviewSessionTotal=0, reviewAnsweredCount=0;
 let cardCheckOpen=false, cardCheckResult=null, bookStatsPeek=false, echoPeekOpen=false;

@@ -26,7 +26,8 @@ async function runImport(files,pasted){
   importBusy=true;
   const field=id=>$(id)?val(id).trim():'';
   const title=field('impNoteTitle');
-  const meta={title,program:field('impProg')||prefillProg||'',year:field('impYear')||prefillYear||'',course:field('impCrs')||prefillCourse||'',unit:field('impUnit')||prefillUnit||''};
+  const folder=typeof importFolderChoice==='function'?importFolderChoice():{program:prefillProg,year:prefillYear,course:prefillCourse,unit:prefillUnit};
+  const meta={title,program:field('impProg')||folder.program||'',year:field('impYear')||folder.year||'',course:field('impCrs')||folder.course||'',unit:field('impUnit')||folder.unit||''};
   const pr=meta.program||'General',yr=meta.year||'Year 1',cr=meta.course||'Imported',un=meta.unit||'Unit 1';
   let cards=0;const notes=[],errors=[];
   const addRows=rows=>rows.forEach(r=>{
@@ -260,6 +261,7 @@ const ACTIONS={
       save();
     }
     if(t.dataset.ctx==='settings'){
+      prefillProg=pr;prefillYear=yr;prefillCourse=cr;prefillUnit=un;
       toast(`Created ${pr} › ${yr} › ${cr} › ${un}`);
       render();
       return;
@@ -352,10 +354,11 @@ const ACTIONS={
       }
     }
     if(!sample){addMsg='Choose a note first. Import one above if the list is empty.';render();return}
-    const pr=(val('impProg')||val('progIn')||prefillProg||'General').trim()||'General';
-    const yr=(val('impYear')||val('yearIn')||prefillYear||'Year 1').trim()||'Year 1';
-    const cr=(val('impCrs')||val('crsIn')||prefillCourse||'General').trim()||'General';
-    const un=(val('impUnit')||val('unitIn')||prefillUnit||'Unit 1').trim()||'Unit 1';
+    const folder=typeof importFolderChoice==='function'?importFolderChoice():{program:prefillProg,year:prefillYear,course:prefillCourse,unit:prefillUnit};
+    const pr=(val('impProg')||val('progIn')||folder.program||'General').trim()||'General';
+    const yr=(val('impYear')||val('yearIn')||folder.year||'Year 1').trim()||'Year 1';
+    const cr=(val('impCrs')||val('crsIn')||folder.course||'General').trim()||'General';
+    const un=(val('impUnit')||val('unitIn')||folder.unit||'Unit 1').trim()||'Unit 1';
     prefillProg=pr;prefillYear=yr;prefillCourse=cr;prefillUnit=un;
     genBusy=true;addMsg='Writing cards…';render();
     try{
@@ -1022,10 +1025,11 @@ const ACTIONS={
     if(!f)return;
     if(!b&&typeof hasCloze==='function'&&hasCloze(f))b=extractClozeAnswers(f)||'Cloze';
     if(!b)return;
-    const pr=(val('impProg')||val('progIn')||prefillProg||'General').trim()||'General';
-    const yr=(val('impYear')||val('yearIn')||prefillYear||'Year 1').trim()||'Year 1';
-    const cr=(val('impCrs')||val('crsIn')||val('d')||prefillCourse||'General').trim()||'General';
-    const un=(val('impUnit')||val('unitIn')||prefillUnit||'Unit 1').trim()||'Unit 1';
+    const folder=typeof importFolderChoice==='function'?importFolderChoice():{program:prefillProg,year:prefillYear,course:prefillCourse,unit:prefillUnit};
+    const pr=(val('impProg')||val('progIn')||folder.program||'General').trim()||'General';
+    const yr=(val('impYear')||val('yearIn')||folder.year||'Year 1').trim()||'Year 1';
+    const cr=(val('impCrs')||val('crsIn')||val('d')||folder.course||'General').trim()||'General';
+    const un=(val('impUnit')||val('unitIn')||folder.unit||'Unit 1').trim()||'Unit 1';
     const dk=(val('d')||cr||'General').trim()||'General';
     addCard(f,b,dk);
     const c=S.cards[S.cards.length-1];

@@ -951,6 +951,19 @@ test('job query stays with domain unless driving work is recurrent and no domain
   assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'delivery driver' }), true);
 });
 
+test('import folder follows the latest class unit and job search keeps a saved area', () => {
+  const nav = fs.readFileSync(path.join(root, 'js/02-navigation-state.js'), 'utf8');
+  const events = fs.readFileSync(path.join(root, 'js/08a-events.js'), 'utf8');
+  const brief = fs.readFileSync(path.join(root, 'js/22-briefing.js'), 'utf8');
+  assert.match(nav, /function importFolderChoice\(/);
+  assert.match(events, /prefillProg=pr;prefillYear=yr;prefillCourse=cr;prefillUnit=un;\n\s+toast\(`Created \$\{pr\}/);
+  assert.match(brief, /const detectArea=async\(force\)=>/);
+  assert.match(brief, /if\(!force\)return \{place:b\.place/);
+  assert.match(brief, /await detectArea\(true\)/);
+  assert.match(brief, /j\.distanceKm>0\?` · \$\{j\.distanceKm\} km`/);
+  assert.doesNotMatch(brief, /const area=await detectArea\(\)/);
+});
+
 test('saved job role keeps matching postings when the study profile is still empty', () => {
   const state = { briefing: { query: 'nurse', preferences: {}, accounts: {}, jobs: [], results: [] }, me: { bg: '' }, cards: [], studyUnits: [], plan: { courses: [], events: [], transcripts: [] }, problems: { matrixPointers: [] }, mind: { journal: [] } };
   const ctx = makeBrowserCtx({
@@ -959,6 +972,13 @@ test('saved job role keeps matching postings when the study profile is still emp
   });
   vm.runInContext(fs.readFileSync(path.join(root, 'js/22-briefing.js'), 'utf8'), ctx);
   assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'RN (registered nurse)', org: 'Ottawa Hospital' }), true);
+  assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'delivery driver', org: 'Courier' }), false);
+  state.briefing.query = 'RN';
+  assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'RN (registered nurse)', org: 'Ottawa Hospital' }), true);
+  assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'delivery driver', org: 'Courier' }), false);
+  state.briefing.query = 'nursing';
+  assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'Registered Nurse', org: 'Clinic' }), true);
+  assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'staff nurse', org: 'Hospital' }), true);
   assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'delivery driver', org: 'Courier' }), false);
   const kept = ctx.SFJobs.keepStrongJobs([
     { title: 'staff nurse', org: 'Clinic', pay: '$36.00 hourly', url: 'https://www.jobbank.gc.ca/jobsearch/jobposting/1' },
@@ -1282,6 +1302,39 @@ test('undated goals and journal plans land on the calendar without duplicates', 
   assert.equal(tpCtx.parseTemporality('March 31', '2026-12-24').date, '2027-03-31');
   assert.equal(tpCtx.parseTemporality('March 31', '2026-03-01').date, '2026-03-31');
   assert.match(brainSrc, /namedCalendarDate/);
+});
+
+test('matrix and neural study-day signals follow logical day before rollover', () => {
+  const state = {
+    hub: { matrixGoals: [], st: {} },
+    plan: { courses: [], goals: [], events: [], transcripts: [] },
+    mind: {
+      journal: [{ id: 'j1', d: '2026-12-23', txt: 'Reviewed systole after lab.' }],
+      reminders: [],
+      rev: { '2026-12-23': 2 },
+      focus: { '2026-12-23': 25 },
+      echoes: [{ id: 'e1', title: 'Night review', resurfaceDate: '2026-12-24', seen: false }]
+    },
+    cards: [], books: [], lib: [], words: [],
+    brain: { policy: {} },
+    problems: { tracks: {}, hist: [], daily: {} }
+  };
+  const ctx = makeBrowserCtx({
+    S: state, save: () => {}, today: () => '2026-12-24', logicalDay: () => '2026-12-23',
+    courseStats: () => ({ curAvg: null }), upcomingExamAlerts: () => [],
+    document: { addEventListener() {} }, localStorage: { getItem: () => null, setItem() {} }
+  });
+  const core = fs.readFileSync(path.join(root, 'js/01a-core-ai.js'), 'utf8');
+  vm.runInContext(core.slice(core.indexOf('const addDays='), core.indexOf('const normWord=')), ctx);
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/brain-matrix.js'), 'utf8'), ctx);
+  const sig = ctx.SFBrain.computeSignals();
+  assert.equal(sig.revToday, 2);
+  assert.equal(sig.focusToday, 25);
+  assert.equal(sig.dueEchoes.length, 0);
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/20-personal-neural-net.js'), 'utf8'), ctx);
+  const enc = ctx.SFNeuralNet.encodeContext(state, 10);
+  assert.equal(enc.bySection.journal[0], 1);
+  assert.ok(enc.bySection.mind[0] > 0);
 });
 
 test('matrix goal urgency uses the repaired calendar date when temporality is not a date', () => {

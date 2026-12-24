@@ -298,13 +298,13 @@ window.SFBrain = (() => {
     const primaryDoc = readerDocs[readerDocs.length - 1] || null;
 
     const journals = (S.mind && S.mind.journal) || [];
-    const journaledToday = journals.some(j => j.d === d || j.d === today());
+    const journaledToday = journals.some(j => j.d === d);
     const lastJournal = journals.length ? journals[journals.length - 1] : null;
-    const daysSinceJournal = lastJournal ? Math.max(0, daysBetween(lastJournal.d, today())) : null;
-    const dueEchoes = ((S.mind && S.mind.echoes) || []).filter(e => !e.seen && e.resurfaceDate <= today());
+    const daysSinceJournal = lastJournal ? Math.max(0, daysBetween(lastJournal.d, d)) : null;
+    const dueEchoes = ((S.mind && S.mind.echoes) || []).filter(e => !e.seen && e.resurfaceDate <= d);
 
-    const focusToday = ((S.mind && S.mind.focus) || {})[today()] || 0;
-    const revToday = ((S.mind && S.mind.rev) || {})[today()] || 0;
+    const focusToday = ((S.mind && S.mind.focus) || {})[d] || 0;
+    const revToday = ((S.mind && S.mind.rev) || {})[d] || 0;
     const probSum = (window.SFProblems && SFProblems.getSummary)
       ? SFProblems.getSummary()
       : { today: 0, goal: +(S.brain && S.brain.policy && S.brain.policy.dailyProblemGoal) || 3, remaining: 3, weak: [], summary: '0/3 solved today' };
@@ -1461,7 +1461,7 @@ Return ONLY valid JSON:
   function pickPertinentEcho({ kind = 'chat', sessionMinutes = 0, query = '' } = {}) {
     const echoes = ((S.mind && S.mind.echoes) || []).filter(e => !e.seen);
     if (!echoes.length) return null;
-    const tStr = today();
+    const tStr = logicalDay();
     const journals = (S.mind && S.mind.journal) || [];
     const recentText = journals.slice(-3).map(j => String(j.txt || '')).join(' ') + ' ' + String(query || '');
     const isBadDay = /\b(bad day|rough|hard|tired|exhausted|overwhelmed|anxious|stressed|failed|burnout|struggling|sad|difficile|fatigué)\b/i.test(recentText);

@@ -189,10 +189,11 @@ window.SFOcclusion = (() => {
       ioclear: () => { img = ''; masks = []; labels = ''; imgEl = null; render(); },
       iocreate: async () => {
         if (!img || !masks.length) return;
-        const pr = (val('impProg') || val('progIn') || prefillProg || 'General').trim() || 'General';
-        const yr = (val('impYear') || val('yearIn') || prefillYear || 'Year 1').trim() || 'Year 1';
-        const cr = (val('impCrs') || val('crsIn') || val('d') || prefillCourse || 'General').trim() || 'General';
-        const un = (val('impUnit') || val('unitIn') || prefillUnit || 'Unit 1').trim() || 'Unit 1';
+        const folder = typeof importFolderChoice === 'function' ? importFolderChoice() : { program: prefillProg, year: prefillYear, course: prefillCourse, unit: prefillUnit };
+        const pr = (val('impProg') || val('progIn') || folder.program || 'General').trim() || 'General';
+        const yr = (val('impYear') || val('yearIn') || folder.year || 'Year 1').trim() || 'Year 1';
+        const cr = (val('impCrs') || val('crsIn') || val('d') || folder.course || 'General').trim() || 'General';
+        const un = (val('impUnit') || val('unitIn') || folder.unit || 'Unit 1').trim() || 'Unit 1';
         const dk = (val('d') || cr || 'General').trim() || 'General';
         const key = 'ioimg_' + rid();
         await tput(key, img);
