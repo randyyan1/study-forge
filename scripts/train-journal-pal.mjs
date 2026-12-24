@@ -277,8 +277,30 @@ export const JOURNAL_THERAPY_UNSEEN = [
   'J’ai dit que je comprenais et je n’ai rien compris.',
   'Le cours a commencé et je suis resté devant la salle.',
   'J’ai rangé mon bureau au lieu d’ouvrir le chapitre.',
-  'Le message du professeur est arrivé et je ne l’ai pas ouvert.'
-].map(user => ({ user, kind: 'holdout', lang: /[àâéèêëîïôùûç]|n’|m’|l’|j’/i.test(user) ? 'fr' : 'en', style: 'adhd' }));
+  'Le message du professeur est arrivé et je ne l’ai pas ouvert.',
+  'I underlined the whole page and still could not say what the paragraph meant.',
+  'The tutor smiled and I assumed the smile meant I had missed something.',
+  'I packed my bag the night before and still left the notebook on the desk.',
+  'I drafted the apology and then deleted it before it could be sent.',
+  'I stayed after lab to wash the glassware that was not mine.',
+  'My name was on the list and I still checked it twice.',
+  'The recording played and I realized I had been staring at the wall.',
+  'My shoes were by the door and I still had not gone in.',
+  'The group decided without me and I said that was fine.',
+  'I rewrote the subject line and never opened a new message.',
+  'Someone asked what I thought and I repeated their sentence back.',
+  'The bus was early and I still felt late.',
+  'I put the graded paper face down and did not turn it over.',
+  'My friend said proud and I changed the topic to the weather.',
+  'The highlighter ran dry and I took that as a reason to stop.',
+  'I opened the calendar, saw tomorrow, and closed the laptop.',
+  'I said I was fine before anyone asked.',
+  'J’ai souligné toute la page et je n’ai rien retenu.',
+  'Le tuteur a souri et j’ai cru que j’avais raté quelque chose.',
+  'J’ai préparé mon sac et j’ai oublié le cahier.',
+  'On m’a gardé une place et je me suis assis derrière.',
+  'J’ai écrit des excuses et je les ai effacées.'
+].map(user => ({ user, kind: 'holdout', lang: /[àâéèêëîïôùûç]|n’|m’|l’|j’|souligné|tuteur|cahier|assis|excuses|effacées/i.test(user) ? 'fr' : 'en', style: 'adhd' }));
 
 export const JOURNAL_CONVERSATION_BANK = [
   {
@@ -413,7 +435,7 @@ export function therapistOk(sample, reply) {
   if (/preceptor said good job/i.test(sample.user) && !/praise|mistake/i.test(t)) return false;
   if (/correction landed in public/i.test(t) && /good job/i.test(sample.user)) return false;
   if (/choosing clothes/i.test(sample.user) && !/dressed|task|clothes/i.test(t)) return false;
-  if (/face down/i.test(sample.user) && !/message|aside|seeing/i.test(t)) return false;
+  if (/phone lit up|turned it face down without reading/i.test(sample.user) && !/message|aside|seeing/i.test(t)) return false;
   if (/left it for later again/i.test(sample.user) && !/put off|as far as it got|opened/i.test(t)) return false;
   if (/waiting on a result/i.test(t) && /left it for later/i.test(sample.user)) return false;
   if (/dans le couloir/i.test(sample.user) && !/couloir|entrer/i.test(t)) return false;
@@ -448,6 +470,28 @@ export function therapistOk(sample, reply) {
   if (/devant la salle/i.test(sample.user) && !/salle|entrer/i.test(t)) return false;
   if (/rangé mon bureau/i.test(sample.user) && !/ranger|chapitre/i.test(t)) return false;
   if (/message du professeur/i.test(sample.user) && !/message|fermé/i.test(t)) return false;
+  if (/underlined the whole page/i.test(sample.user) && !/marked|meaning|page/i.test(t)) return false;
+  if (/smile meant I had missed/i.test(sample.user) && !/smile|miss|word/i.test(t)) return false;
+  if (/left the notebook on the desk/i.test(sample.user) && !/bag|notebook|behind/i.test(t)) return false;
+  if (/drafted the apology/i.test(sample.user) && !/apology|written|back/i.test(t)) return false;
+  if (/glassware that was not mine/i.test(sample.user) && !/task|yours|stayed/i.test(t)) return false;
+  if (/checked it twice/i.test(sample.user) && !/list|checking|settle/i.test(t)) return false;
+  if (/staring at the wall/i.test(sample.user) && !/recording|attention|wall/i.test(t)) return false;
+  if (/had not gone in/i.test(sample.user) && !/door|going in|ready/i.test(t)) return false;
+  if (/group decided without me/i.test(sample.user) && !/decision|without|fine/i.test(t)) return false;
+  if (/never opened a new message/i.test(sample.user) && !/heading|message|started/i.test(t)) return false;
+  if (/repeated their sentence back/i.test(sample.user) && !/words|unsaid|back/i.test(t)) return false;
+  if (/bus was early/i.test(sample.user) && !/ride|ahead|behind/i.test(t)) return false;
+  if (/graded paper face down/i.test(sample.user) && !/sheet|turned away|reading/i.test(t)) return false;
+  if (/changed the topic to the weather/i.test(sample.user) && !/kind words|subject|safer/i.test(t)) return false;
+  if (/highlighter ran dry/i.test(sample.user) && !/marker|stop|reason/i.test(t)) return false;
+  if (/closed the laptop/i.test(sample.user) && !/next day|computer|closed/i.test(t)) return false;
+  if (/fine before anyone asked/i.test(sample.user) && !/easy answer|question|first/i.test(t)) return false;
+  if (/rien retenu/i.test(sample.user) && !/page|sens|marquée/i.test(t)) return false;
+  if (/raté quelque chose/i.test(sample.user) && !/sourire|manque|mot/i.test(t)) return false;
+  if (/oublié le cahier/i.test(sample.user) && !/sac|cahier/i.test(t)) return false;
+  if (/assis derrière/i.test(sample.user) && !/place|rang/i.test(t)) return false;
+  if (/les ai effacées/i.test(sample.user) && !/mot|écrit|retiré/i.test(t)) return false;
   if (/mind went white|look it up/i.test(sample.user) && !/blank|covered|moment/i.test(t)) return false;
   if (/tightness is just caffeine|still feel the shake/i.test(sample.user) && !/body|moment|holding/i.test(t)) return false;
   if (/mad at myself|did not deserve/i.test(sample.user) && !/self-blame|irritation|inward/i.test(t)) return false;

@@ -1868,6 +1868,15 @@ test('unseen journal lines get a specific reflection and stay local', () => {
   assert.doesNotMatch(watched, /reaching out and getting no return/i);
   assert.match(watched, /chat|typing|outside/i);
   assert.doesNotMatch(ctx.SFJournalChat.reply('J’ai dit que je comprenais et je n’ai rien compris.', false), /ce que tu viens d’écrire est encore là/i);
+  const underlined = ctx.SFJournalChat.reply('I underlined the whole page and still could not say what the paragraph meant.', false);
+  assert.doesNotMatch(underlined, /what you just wrote is still with you/i);
+  assert.match(underlined, /marked|meaning|page/i);
+  const notebook = ctx.SFJournalChat.reply('I packed my bag the night before and still left the notebook on the desk.', false);
+  assert.doesNotMatch(notebook, /what you just wrote is still with you/i);
+  assert.match(notebook, /bag|notebook|behind/i);
+  const frenchPage = ctx.SFJournalChat.reply('J’ai souligné toute la page et je n’ai rien retenu.', false);
+  assert.doesNotMatch(frenchPage, /ce que tu viens d’écrire est encore là/i);
+  assert.match(frenchPage, /page|sens|marquée/i);
   const rated = Array.from({ length: 80 }, (_, i) => ({ user: `user rated line ${i}`, reply: `It sounds like rated row ${i} stayed specific. Do you want to say a little more?`, rating: 'good', checked: true, checkSource: 'user' }));
   state.brain.journalMatrix.trainingSet = rated.slice();
   ctx.SFJournalChat.applyPretrain(pre);
