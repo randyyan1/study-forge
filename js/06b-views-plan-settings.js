@@ -231,26 +231,34 @@ function renderSettings(v){
     let n=0;
     const treeHtml=Object.keys(grouped).sort((a,b)=>a.localeCompare(b)).map(P=>{
       const pid=`hr${n++}`;
-      const clsRows=Object.values(grouped[P]).sort((a,b)=>a.year.localeCompare(b.year)||a.course.localeCompare(b.course)).map(cg=>{
-        const cid=`hr${n++}`;
-        const uRows=cg.units.map(u=>{
-          const uid=`hr${n++}`;
-          return `<div class="cls-row l3">
-            <input id="${uid}" value="${esc(u.unit)}">
-            <button class="b sm" data-a="hierrename" data-lvl="unit" data-p="${esc(P)}" data-y="${esc(cg.year)}" data-c="${esc(cg.course)}" data-u="${esc(u.unit)}" data-in="${uid}">Rename</button>
-            <button class="b sm" data-a="hierdelunit" data-p="${esc(P)}" data-y="${esc(cg.year)}" data-c="${esc(cg.course)}" data-u="${esc(u.unit)}">✕</button>
-          </div>`;
+      const years={};
+      Object.values(grouped[P]).forEach(cg=>{years[cg.year]=years[cg.year]||[];years[cg.year].push(cg)});
+      const yearRows=Object.keys(years).sort((a,b)=>a.localeCompare(b)).map(Y=>{
+        const yid=`hr${n++}`;
+        const clsRows=years[Y].sort((a,b)=>a.course.localeCompare(b.course)).map(cg=>{
+          const cid=`hr${n++}`;
+          const uRows=cg.units.map(u=>{
+            const uid=`hr${n++}`;
+            return `<div class="cls-row l3">
+              <input id="${uid}" value="${esc(u.unit)}">
+              <button class="b sm" data-a="hierrename" data-lvl="unit" data-p="${esc(P)}" data-y="${esc(cg.year)}" data-c="${esc(cg.course)}" data-u="${esc(u.unit)}" data-in="${uid}">Rename</button>
+              <button class="b sm" data-a="hierdelunit" data-p="${esc(P)}" data-y="${esc(cg.year)}" data-c="${esc(cg.course)}" data-u="${esc(u.unit)}">✕</button>
+            </div>`;
+          }).join('');
+          return `<div class="cls-row l2">
+            <input id="${cid}" value="${esc(cg.course)}">
+            <button class="b sm" data-a="hierrename" data-lvl="course" data-p="${esc(P)}" data-y="${esc(cg.year)}" data-c="${esc(cg.course)}" data-in="${cid}">Rename</button>
+          </div>${uRows}`;
         }).join('');
-        return `<div class="cls-row l2">
-          <span class="m" style="flex-shrink:0">${esc(cg.year)}</span>
-          <input id="${cid}" value="${esc(cg.course)}">
-          <button class="b sm" data-a="hierrename" data-lvl="course" data-p="${esc(P)}" data-y="${esc(cg.year)}" data-c="${esc(cg.course)}" data-in="${cid}">Rename</button>
-        </div>${uRows}`;
+        return `<div class="cls-row l1">
+          <input id="${yid}" value="${esc(Y)}">
+          <button class="b sm" data-a="hierrename" data-lvl="year" data-p="${esc(P)}" data-y="${esc(Y)}" data-in="${yid}">Rename</button>
+        </div>${clsRows}`;
       }).join('');
       return `<div style="margin-bottom:10px"><div class="cls-row">
         <input id="${pid}" value="${esc(P)}">
         <button class="b sm" data-a="hierrename" data-lvl="program" data-p="${esc(P)}" data-in="${pid}">Rename</button>
-      </div>${clsRows}</div>`;
+      </div>${yearRows}</div>`;
     }).join('');
     body=`<div class="grid-2 settings-classes">
       <div class="c">
