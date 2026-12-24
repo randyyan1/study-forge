@@ -91,6 +91,7 @@ function renderStudyNotes(v){
         </div>`
       :`<div class="reader-primary-bar">
           <button class="b sm${rsOpen?' pri':''}" style="margin:0" data-a="rset">Aa</button>
+          <button class="b sm${rSpk?' pri':''}" style="margin:0" data-a="rtts" title="Listen to this note">${rSpk?'■':'▶'}</button>
           <button class="b sm${rToolsOpen?' pri':''}" style="margin:0" data-a="rtools" aria-expanded="${rToolsOpen}">${rToolsOpen?'Fewer tools ▴':'Reader tools ▾'}</button>
           <button class="b sm" style="margin:0" data-a="rfs">${esc(tr('fullscreen'))}</button>
         </div>`;

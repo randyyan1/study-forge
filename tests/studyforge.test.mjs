@@ -648,7 +648,10 @@ test('job previews parse radius results and set apply urgency from current pay',
   assert.ok(kept.some(j => j.title === 'registered nurse'));
   assert.ok(kept.some(j => j.pay === 'to be discussed'));
   const settings = ctx.window.jobSettingsHTML();
-  assert.doesNotMatch(settings, /client ID|Indeed|LinkedIn|Job Bank/i);
+  assert.match(settings, /Instagram/);
+  assert.match(settings, /LinkedIn/);
+  assert.match(settings, /Indeed/);
+  assert.doesNotMatch(settings, /client ID|Job Bank/i);
   const home = fs.readFileSync(path.join(root, 'js/22-briefing.js'), 'utf8');
   assert.doesNotMatch(home, /Connect AI in settings/);
   assert.match(home, /seekDailyJobs/);
@@ -1604,6 +1607,86 @@ test('Drive folder sync, overnight brief, kill switch, and job relay run without
     });
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('journal deductions keep pair ratings, explicit ratings, and the original premise', async () => {
+  const src = fs.readFileSync(path.join(root, 'js/26-journal-companion.js'), 'utf8');
+  const preferred = 'That sounds hard. What is still open?';
+  const similar = 'Sounds like a heavy day. What is still open?';
+  const rejected = 'You should just stay positive and make a checklist.';
+  const state = { uiLang: 'en', brain: {}, plan: { goals: [] }, mind: { journal: [] } };
+  const prompts = [];
+  const ctx = makeBrowserCtx({
+    S: state,
+    save: () => {},
+    document: { readyState: 'complete', addEventListener() {} },
+    fetch: async () => ({ ok: false }),
+    hasAI: () => true,
+    askGemini: async prompt => { prompts.push(String(prompt || '')); return { text: 'yes' }; }
+  });
+  vm.runInContext(src, ctx);
+
+  const pairOnly = ctx.SFJournalChat.expandDeductions([
+    { user: 'Clinical was heavy.', reply: preferred, good: null, better: preferred, worse: rejected },
+    { user: 'Sleep is still off.', reply: similar, good: true }
+  ]);
+  assert.equal(pairOnly.some(row => row.reply === similar && row.good === false), false);
+
+  const contradicted = ctx.SFJournalChat.expandDeductions([
+    { user: 'Clinical was heavy.', reply: preferred, good: true },
+    { user: 'Sleep is still off.', reply: similar, good: false }
+  ]);
+  assert.equal(contradicted.some(row => row.reply === similar && row.good === true), false);
+  assert.equal(contradicted.some(row => row.reply === preferred && row.good === false), false);
+
+  await ctx.SFJournalChat.applyUserFeedback({ user: 'Clinical was heavy.', reply: preferred, good: true, kind: 'good' });
+  await ctx.SFJournalChat.applyUserFeedback({ user: 'Sleep is still off.', reply: similar, kind: 'note' });
+  assert.ok(prompts.some(prompt => prompt.includes(preferred) && /marked this journal companion reply as good/.test(prompt)));
+  assert.equal(prompts.some(prompt => prompt.includes(similar) && /marked this journal companion reply as not good/.test(prompt) && prompt.includes(preferred)), false);
+
+  const beforePair = (state.brain.journalMatrix && state.brain.journalMatrix.samples) || 0;
+  await ctx.SFJournalChat.applyUserFeedback({ user: 'I feel stuck.', reply: preferred, better: preferred, worse: rejected, kind: 'pair' });
+  const afterPair = (state.brain.journalMatrix && state.brain.journalMatrix.samples) || 0;
+  assert.equal(afterPair - beforePair, 2);
+
+  const later = 'That sounds hard. What is still with you?';
+  prompts.length = 0;
+  await ctx.SFJournalChat.applyUserFeedback({ user: 'The day still feels unfinished.', reply: preferred, good: false, kind: 'good' });
+  await ctx.SFJournalChat.applyUserFeedback({ user: 'I am still sitting with it.', reply: later, kind: 'note' });
+  assert.ok(prompts.some(prompt => prompt.includes(preferred) && prompt.includes(later) && /marked this journal companion reply as not good/.test(prompt) && /should also be not good/.test(prompt)));
+});
+
+test('clarify shows a due memory echo even when a later echo scores higher', () => {
+  const src = fs.readFileSync(path.join(root, 'js/brain-matrix.js'), 'utf8');
+  const state = {
+    cards: [], words: [], books: [], lib: [], sessions: [],
+    plan: { courses: [], events: [], goals: [], transcripts: [] },
+    problems: { tracks: {}, hist: [] },
+    brain: { policy: {} },
+    mind: {
+      journal: [{ d: '2026-12-24', txt: 'Today was a bad day after the anatomy practical and I felt exhausted.' }],
+      reminders: [],
+      echoes: [
+        { id: 'due', title: 'Quiet evening', txt: 'Rested after clinic.', resurfaceDate: '2026-12-20', trigger: 'growth', seen: false },
+        { id: 'later', title: 'Anatomy practical', txt: 'Bad day after the anatomy practical left me exhausted.', resurfaceDate: '2026-12-31', trigger: 'support', seen: false }
+      ],
+      rev: {}, focus: {}
+    }
+  };
+  const ctx = makeBrowserCtx({
+    S: state,
+    save: () => {},
+    today: () => '2026-12-24',
+    logicalDay: () => '2026-12-24',
+    addDays: day => day,
+    upcomingExamAlerts: () => [],
+    courseStats: () => ({ curAvg: null })
+  });
+  vm.runInContext(src, ctx);
+  const picked = ctx.SFBrain.pickPertinentEcho({ kind: 'clarify' });
+  assert.equal(picked && picked.id, 'later');
+  const echo = ctx.SFBrain.clarifyEcho();
+  assert.equal(echo && echo.id, 'due');
 });
 
 test('optional IBKR poll fails closed and never calls Apps Script', async () => {

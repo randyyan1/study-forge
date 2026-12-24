@@ -136,7 +136,8 @@
     return 0;
   };
   const jobFitsProfile=job=>{
-    const text=profileText().toLowerCase();
+    const ctx=collectJobContext();
+    const text=(profileText()+' '+(ctx.shared||[]).join(' ')+' '+(ctx.connected||[]).join(' ')).toLowerCase();
     const hay=String((job&&job.title)||'')+' '+String((job&&job.org)||'');
     const sig=resumeSignals(text);
     if(sig.nursing&&/nurs|infirm|clinical|patient|hospital|care|\brn\b|\brpn\b/i.test(hay))return true;
@@ -199,11 +200,12 @@
     const weak=((S.problems&&S.problems.matrixPointers)||[]).slice(-8).map(x=>x&&(x.unit||x.track)).filter(Boolean);
     const events=((S.plan&&S.plan.events)||[]).slice(0,8).map(e=>e&&(e.title||e.name)).filter(Boolean);
     const shared=Object.values(b.accounts).map(a=>a&&a.summary||'').filter(Boolean);
+    const connected=['instagram','linkedin','indeed'].filter(k=>b.accounts[k]&&b.accounts[k].connected);
     return {
       resume:p.resume||'',
       skills:p.skills||'',
       background:(S.me&&S.me.bg)||'',
-      courses,programs,weak,events,shared,
+      courses,programs,weak,events,shared,connected,
       gpa:latest&&latest.gpa!=null?latest.gpa:null,
       program:latest?(latest.programName||latest.programCode||''):'',
       query:b.query||'',
@@ -246,7 +248,9 @@
     const courseFit=ctx.courses.some(c=>/nurs|infirm|clinical|patho|anatomy|pharma/i.test(c))?8:0;
     const gpaFit=ctx.gpa!=null&&ctx.gpa>=3?4:0;
     const nn=window.SFNeuralNet&&SFNeuralNet.getSummary?Math.round((SFNeuralNet.getSummary().expectedRecall||0.7)*8):4;
-    return Math.max(1,Math.min(100,Math.round(fit*62+local*18+nn+matrixBoost()+courseFit+gpaFit)));
+    const accBoost=(ctx.connected||[]).length?Math.min(6,(ctx.connected||[]).length*2):0;
+    const sharedFit=ctx.shared&&ctx.shared.length&&resumeSignals(ctx.shared.join(' ')).care?3:0;
+    return Math.max(1,Math.min(100,Math.round(fit*62+local*18+nn+matrixBoost()+courseFit+gpaFit+accBoost+sharedFit)));
   };
   const localOpportunities=()=>dailyJobs().map(job=>Object.assign({},job,{score:scoreOpportunity(job)})).sort((a,b)=>b.score-a.score);
   const score=j=>{
@@ -412,15 +416,16 @@
     const emptyDue=b.daily&&b.daily.d===todayKey()&&b.daily.v===2&&!(b.daily.items||[]).length&&(!b.daily.at||Date.now()-b.daily.at>15*60*1000);
     if((!b.daily||b.daily.d!==todayKey()||b.daily.v!==2||emptyDue)&&!seekBusy)setTimeout(()=>seekDailyJobs(false),30);
     const area=b.place||'Finding your area…';
-    if(min){
+    const canMin=jobs.length>0;
+    if(min&&canMin){
       const top=jobs[0];
       return `<section class="c sq-card home-briefing job-min">
         <div class="pillbar"><h2>Briefing</h2><button class="b sm" data-a="briefmin">Show</button></div>
-        <div class="m">${top?esc(top.title):seekBusy?'Looking…':''}</div>
+        <div class="m">${top?esc(top.title):''}</div>
       </section>`;
     }
     return `<section class="c sq-card home-briefing">
-      <div class="pillbar"><h2>Briefing</h2><button class="b sm" data-a="briefmin">Minimize</button></div>
+      <div class="pillbar"><h2>Briefing</h2>${canMin?`<button class="b sm" data-a="briefmin">Minimize</button>`:''}</div>
       <div class="home-briefing-block">
         ${jobs.length?jobs.slice(0,4).map(j=>{
           const urg=urgencyForJob(j);
@@ -460,7 +465,7 @@
       <label class="m">Upload<input type="file" id="bresume" accept=".txt,.md,text/plain"></label>
     </div>
     <div class="c">
-      ${['instagram'].map(k=>{const acc=b.accounts[k]||{};return `<div class="row"><div class="row-body"><b>${SITES[k]}</b><div class="m">${acc.connected?('Connected'+(acc.name?' as '+esc(acc.name):'')):'Not connected'}</div></div>
+      ${['instagram','linkedin','indeed'].map(k=>{const acc=b.accounts[k]||{};return `<div class="row"><div class="row-body"><b>${SITES[k]}</b><div class="m">${acc.connected?('Connected'+(acc.name?' as '+esc(acc.name):'')):'Not connected'}</div></div>
         ${acc.connected?`<button class="b sm" data-a="briefdisconnect" data-site="${k}">Disconnect</button>`:`<button class="b sm pri" data-a="briefconnect" data-site="${k}">Sign in</button>`}</div>`}).join('')}
     </div>`;
   };
@@ -500,7 +505,9 @@
         ?`https://www.facebook.com/v19.0/dialog/oauth?client_id=${encodeURIComponent(c.id)}&redirect_uri=${redir}&state=${encodeURIComponent(state)}&scope=${encodeURIComponent('public_profile')}&response_type=code`
         :`https://secure.indeed.com/oauth/v2/authorize?client_id=${encodeURIComponent(c.id)}&redirect_uri=${redir}&response_type=code&state=${encodeURIComponent(state)}`):LOGIN[site];
       window.open(auth,'sf-signin-'+site,'popup=yes,width=520,height=740');
-      if(!c.id&&typeof toast==='function')toast('Sign-in opened. Job previews do not need an account.');
+      if(!c.id&&typeof toast==='function'){
+        toast(SITES[site]+' sign-in cannot finish until developer credentials (client ID and secret) are added for this app.');
+      }
     },
     briefdisconnect:t=>{const site=t.dataset.site,b=data();if(b.accounts[site])b.accounts[site]={connected:false};done()},
     briefdeep:async()=>{

@@ -302,6 +302,9 @@ window.SFBrain = (() => {
     const lastJournal = journals.length ? journals[journals.length - 1] : null;
     const daysSinceJournal = lastJournal ? Math.max(0, daysBetween(lastJournal.d, today())) : null;
     const dueEchoes = ((S.mind && S.mind.echoes) || []).filter(e => !e.seen && e.resurfaceDate <= today());
+    const jobAccounts = (S.briefing && S.briefing.accounts && typeof S.briefing.accounts === 'object') ? S.briefing.accounts : {};
+    const connectedJobAccounts = ['instagram', 'linkedin', 'indeed'].filter(k => jobAccounts[k] && jobAccounts[k].connected);
+    const jobAccountText = connectedJobAccounts.map(k => [k, jobAccounts[k].name, jobAccounts[k].summary].filter(Boolean).join(' ')).join('\n');
 
     const focusToday = ((S.mind && S.mind.focus) || {})[today()] || 0;
     const revToday = ((S.mind && S.mind.rev) || {})[today()] || 0;
@@ -382,6 +385,8 @@ window.SFBrain = (() => {
       journaledToday,
       daysSinceJournal,
       dueEchoes,
+      connectedJobAccounts,
+      jobAccountText,
       focusToday,
       revToday,
       probToday: probSum.today,
@@ -413,7 +418,11 @@ window.SFBrain = (() => {
     const nnSteps = (S.brain && S.brain.neuralNet && S.brain.neuralNet.steps) || 0;
     const nnOn = (window.SFNeuralNet && SFNeuralNet.isEnabled && SFNeuralNet.isEnabled()) ? 1 : 0;
     const latestTr = (S.plan && Array.isArray(S.plan.transcripts) && S.plan.transcripts.length) ? S.plan.transcripts[S.plan.transcripts.length - 1] : null;
-    const rev = `${S.t || 0}|${logicalDay()}|${(S.cards || []).length}|${(S.problems && S.problems.hist || []).length}|${nnOn}|${nnSteps}|${mc.manualOverride ? 1 : 0}|${evCount}|${(S.plan && S.plan.transcripts || []).length}|${latestTr ? (latestTr.gpa || '') + ':' + (latestTr.id || '') : ''}|${pw}`;
+    const accSig = ['instagram', 'linkedin', 'indeed'].map(k => {
+      const a = S.briefing && S.briefing.accounts && S.briefing.accounts[k];
+      return a && a.connected ? (k + ':' + (a.summary || a.name || '1')) : '';
+    }).join(',');
+    const rev = `${S.t || 0}|${logicalDay()}|${(S.cards || []).length}|${(S.problems && S.problems.hist || []).length}|${nnOn}|${nnSteps}|${mc.manualOverride ? 1 : 0}|${evCount}|${(S.plan && S.plan.transcripts || []).length}|${latestTr ? (latestTr.gpa || '') + ':' + (latestTr.id || '') : ''}|${accSig}|${pw}`;
     if (!pw && window.SFWorkload && SFWorkload.memo) {
       return SFWorkload.memo('brain:matrix', rev, () => getMatrixUncached(opts));
     }
@@ -463,6 +472,19 @@ window.SFBrain = (() => {
         detail: sig.dueEchoes[0].title || 'Saved moment ready for perspective',
         cta: 'Read Echo',
         action: { type: 'route', g: 'journal', s: 'recaps' }
+      });
+    }
+
+    if ((sig.connectedJobAccounts || []).length) {
+      const names = sig.connectedJobAccounts.map(k => k === 'linkedin' ? 'LinkedIn' : k === 'indeed' ? 'Indeed' : 'Instagram');
+      quads.schedule.push({
+        id: 'auto-job-accounts',
+        auto: true,
+        source: 'Jobs ↔ Accounts',
+        title: `${names.join(' and ')} connected`,
+        detail: String(sig.jobAccountText || 'Connected accounts can refine job search').slice(0, 160),
+        cta: 'Open jobs',
+        action: { type: 'route', g: 'plan', s: 'cal' }
       });
     }
 
@@ -1458,8 +1480,8 @@ Return ONLY valid JSON:
     return { days, trigger: isHeavy ? 'support' : 'growth' };
   }
 
-  function pickPertinentEcho({ kind = 'chat', sessionMinutes = 0, query = '' } = {}) {
-    const echoes = ((S.mind && S.mind.echoes) || []).filter(e => !e.seen);
+  function pickPertinentEcho({ kind = 'chat', sessionMinutes = 0, query = '', dueOnly = false } = {}) {
+    const echoes = ((S.mind && S.mind.echoes) || []).filter(e => !e.seen && (!dueOnly || !e.resurfaceDate || e.resurfaceDate <= today()));
     if (!echoes.length) return null;
     const tStr = today();
     const journals = (S.mind && S.mind.journal) || [];
@@ -1476,15 +1498,77 @@ Return ONLY valid JSON:
       if (isBadDay || sig.fatigueRisk) score += (e.trigger === 'support' ? 3 : 2);
       if (kind === 'study_pre' && (sig.dueCardsCount >= 8 || isBadDay)) score += 2;
       if (kind === 'study_post' && sessionMinutes >= 15) score += 3;
-      if (kind === 'chat') {
+      if (kind === 'chat' || kind === 'clarify') {
         const eToks = `${e.title || ''} ${e.txt || ''}`.toLowerCase().split(/[^a-zÀ-ÿ]+/);
         const overlap = eToks.filter(t => t.length >= 4 && qToks.has(t)).length;
         score += overlap * 2;
         if (isBadDay) score += 2;
       }
+      if (kind === 'clarify' || kind === 'chat') {
+        if (e.resurfaceDate && e.resurfaceDate <= tStr) score += 2;
+        if (sig.fatigueRisk) score += 2;
+        const pred = (window.SFNeuralNet && SFNeuralNet.predict) ? SFNeuralNet.predict() : ((window.SFNeuralNet && SFNeuralNet.getSummary) ? SFNeuralNet.getSummary() : null);
+        if (pred && pred.expectedRecall != null && pred.expectedRecall < 0.72) score += 1;
+        if (pred && pred.topSection === 'journal') score += 1;
+        const nn = (window.SFNeuralNet && SFNeuralNet.getSummary) ? SFNeuralNet.getSummary() : pred;
+        if (nn && nn.sectionGains && +nn.sectionGains.journal >= 1.1) score += 1;
+        if (e.help === false) score -= 3;
+        if (e.help === true) score += 1;
+      }
       if (score > bestScore && score >= 3) { bestScore = score; best = e; }
     });
     return best;
+  }
+
+  function clarifyEcho() {
+    const echo = pickPertinentEcho({ kind: 'clarify', dueOnly: true });
+    if (!echo || echo.seen) return null;
+    const due = !echo.resurfaceDate || echo.resurfaceDate <= today();
+    if (!due) return null;
+    return echo;
+  }
+
+  function decideEyeDifficulty(info = {}) {
+    if (typeof S === 'undefined' || !S) return { applied: false };
+    S.brain = S.brain || {};
+    S.brain.policy = S.brain.policy || {};
+    const P = S.brain.policy;
+    const curSpeed = Math.max(0.5, Math.min(2.4, +P.eyeSpeed || 1));
+    const curSize = Math.max(12, Math.min(34, +P.eyeSize || 20));
+    const acc = info.acc != null ? +info.acc : +((S.mind && S.mind.eyeBest && S.mind.eyeBest.acc) || 0);
+    const sessions = +((S.mind && S.mind.eyeBest && S.mind.eyeBest.sessions) || 0);
+    const nn = (window.SFNeuralNet && SFNeuralNet.getSummary) ? SFNeuralNet.getSummary() : null;
+    const visual = nn && nn.persona ? +nn.persona.visualVsVerbal || 0 : 0;
+    const recall = nn && nn.expectedRecall != null ? +nn.expectedRecall : 0.7;
+    let nextSpeed = curSpeed;
+    let nextSize = curSize;
+    const ready = sessions >= 2 && acc >= 75;
+    if (ready) {
+      nextSpeed = Math.min(2.4, Math.round((curSpeed + 0.1) * 10) / 10);
+      nextSize = Math.max(12, curSize - 2);
+    }
+    if (ready && acc >= 90 && sessions >= 4 && (visual > 0.15 || recall >= 0.82)) {
+      nextSpeed = Math.min(2.4, Math.round((curSpeed + 0.3) * 10) / 10);
+      nextSize = Math.max(12, curSize - 6);
+    }
+    const speedJump = nextSpeed - curSpeed;
+    const sizeJump = curSize - nextSize;
+    if (speedJump < 0.05 && sizeJump < 1) return { applied: false, reason: 'hold' };
+    const large = speedJump >= 0.29 || sizeJump >= 6;
+    const proposal = { speed: nextSpeed, size: nextSize, curSpeed, curSize, large, acc, sessions };
+    if (large) {
+      S.brain.eyeDiffPending = proposal;
+      if (typeof save === 'function') save();
+      return { applied: false, confirm: true, proposal };
+    }
+    P.eyeSpeed = nextSpeed;
+    P.eyeSize = nextSize;
+    if (typeof eyeSpeed !== 'undefined') eyeSpeed = nextSpeed;
+    if (typeof eyeSize !== 'undefined') eyeSize = nextSize;
+    S.brain.eyeDiffPending = null;
+    if (window.SFNeuralNet && SFNeuralNet.trainStep) SFNeuralNet.trainStep('study', Math.min(1, acc / 100), undefined, { source: 'eye-difficulty', speed: nextSpeed, size: nextSize });
+    if (typeof save === 'function') save();
+    return { applied: true, proposal };
   }
 
   // Keep a small live status string for synthesis
@@ -1591,9 +1675,14 @@ Return ONLY valid JSON:
       if (!goals.length && !c.goal) qs.push({ id: 'goal', q: 'This week’s goal', hint: '', value: '' });
       return qs.slice(0, 4);
     },
+    clarifyEcho,
+    decideEyeDifficulty,
     clarifyDue: () => {
       const qs = (window.SFBrain && SFBrain.clarifyQuestions) ? SFBrain.clarifyQuestions() : [];
-      if (!qs.length) return false;
+      const echo = clarifyEcho();
+      const pending = S.brain && S.brain.eyeDiffPending;
+      if (pending) return true;
+      if (!qs.length && !echo) return false;
       S.clarify = S.clarify || {};
       if (!S.clarify.firstAt) S.clarify.firstAt = Date.now();
       const age = Date.now() - S.clarify.firstAt;
@@ -1638,6 +1727,26 @@ Return ONLY valid JSON:
     pertinentWords,
     computeEchoSchedule,
     pickPertinentEcho,
+    recordEchoFeedback: (id, useful) => {
+      const echo = ((S.mind && S.mind.echoes) || []).find(e => e && e.id === id);
+      if (!echo) return false;
+      echo.help = !!useful;
+      if (useful) echo.seen = true;
+      else {
+        echo.seen = false;
+        echo.resurfaceDate = addDays(today(), 7);
+      }
+      S.brain = S.brain || {};
+      S.brain.echoFeedback = Array.isArray(S.brain.echoFeedback) ? S.brain.echoFeedback : [];
+      S.brain.echoFeedback.push({ at: Date.now(), id, useful: !!useful, title: echo.title || '' });
+      if (S.brain.echoFeedback.length > 40) S.brain.echoFeedback = S.brain.echoFeedback.slice(-40);
+      if (window.SFNeuralNet && SFNeuralNet.trainStep) SFNeuralNet.trainStep('journal', useful ? 0.92 : 0.3, undefined, { source: 'echo-feedback', useful: !!useful });
+      if (typeof learnFromDecisionOutcome === 'function') {
+        try { learnFromDecisionOutcome({ section: 'journal', actualOutcome: useful ? 0.9 : 0.35, source: 'echo' }); } catch (_) {}
+      }
+      if (typeof save === 'function') save();
+      return true;
+    },
     ensureSectionIAuto,
     runAdaptiveSynthesis,
     preloadDeckOptions,

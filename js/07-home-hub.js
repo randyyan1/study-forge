@@ -166,7 +166,6 @@ function renderTodayHomeView(v) {
   const probWeak = (window.SFProblems && SFProblems.getSummary && SFProblems.getSummary().weak) || [];
   const weakMatchRe = probWeak.length ? new RegExp(probWeak.map(w => String(w.label || w.track || '').replace(/[^a-z]/gi, '')).filter(Boolean).join('|'), 'i') : null;
   const picks = weakMatchRe ? basePicks.slice().sort((a, b) => (weakMatchRe.test(`${b.field || ''} ${b.title || ''} ${b.why || ''}`) ? 1 : 0) - (weakMatchRe.test(`${a.field || ''} ${a.title || ''} ${a.why || ''}`) ? 1 : 0)) : basePicks;
-  const qDisplay = (S.mind && S.mind.qai && S.mind.qai.q) ? S.mind.qai : (bank ? bank.aphorism : { q: 'Small, steady steps outlast frantic sprints.', a: 'Study Forge' });
   const rBusy = window.SFResearch && SFResearch.isBusy();
 
   v.innerHTML = hubTabsHTML() + `
@@ -193,10 +192,6 @@ function renderTodayHomeView(v) {
         <h1 style="font-size:clamp(28px,4vw,40px);margin:4px 0 8px;letter-spacing:-0.02em">${esc(wObj.w)}</h1>
         <p style="font-size:16px;line-height:1.55;margin:0 0 8px">${esc(wObj.def)}</p>
         ${wObj.ex ? `<div class="echo-calligraphy" style="font-size:19px;margin:8px 0 0">“${esc(wObj.ex)}”</div>` : ''}
-        <div style="border-top:1px solid var(--bd);margin-top:16px;padding-top:14px">
-          <div class="echo-calligraphy" style="font-size:20px;margin:0">“${esc(qDisplay.q)}”</div>
-          <div class="m" style="margin-top:4px">— ${esc(qDisplay.a)}</div>
-        </div>
       </section>
       </div>
     </div>
@@ -225,7 +220,6 @@ function renderTodayHomeView(v) {
       </div>
     </section>
     <div class="home-today-tools">
-      ${typeof trackingRemindersHTML==='function'?trackingRemindersHTML():''}
       ${typeof trackingWinsHTML==='function'?trackingWinsHTML():''}
     </div>
     ${typeof trackingConsistencyHTML==='function'?trackingConsistencyHTML():''}`;

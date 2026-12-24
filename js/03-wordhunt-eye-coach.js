@@ -153,6 +153,8 @@ let whTimerRaf=null, _whLastTimerTxt='', _whTileCenters=null, _whWrapSig='', _wh
 window.addEventListener('resize',()=>{_whTileCenters=null;_whWrapSig=''},{passive:true});
 function wordEnd(){
   if(!wh||wh.over)return;
+  if(typeof flushWordHuntCommit==='function')flushWordHuntCommit();
+  if(wh.over)return;
   wh.over=true;wh.path=[];if(wti){clearInterval(wti);wti=null}if(whTimerRaf){cancelAnimationFrame(whTimerRaf);whTimerRaf=null}
   const pts=wh.got.reduce((a,w)=>a+wPts(w,wh.twSet.has(w)),0);
   wh.planted.forEach(pw=>{if(!wh.got.includes(pw))updateWordMetric(pw,'w',25)});
@@ -221,8 +223,15 @@ function eyeLoop(now){
   const dt=Math.min(0.05,(now-eyeLast)/1000);eyeLast=now;eyeElapsed+=dt;
   if(eyeElapsed>=eyeDur){
     stopEye();S.mind.eyeBest.sessions=(S.mind.eyeBest.sessions||0)+1;
-    if((eyeMode=='peripheral'||eyeMode=='vergence')&&eyeFlashes>0)S.mind.eyeBest.acc=Math.max(S.mind.eyeBest.acc||0,Math.round(eyeHits/eyeFlashes*100));
-    save();render();return;
+    const sessionAcc=eyeFlashes>0?Math.round(eyeHits/eyeFlashes*100):null;
+    if(sessionAcc!=null)S.mind.eyeBest.acc=Math.max(S.mind.eyeBest.acc||0,sessionAcc);
+    save();
+    if(window.SFBus)SFBus.emit('eye:completed',{acc:sessionAcc,mode:eyeMode});
+    const diff=(sessionAcc!=null&&window.SFBrain&&SFBrain.decideEyeDifficulty)?SFBrain.decideEyeDifficulty({acc:sessionAcc}):null;
+    render();
+    if(diff&&diff.confirm&&window.ACTIONS&&ACTIONS.clarifyopen)ACTIONS.clarifyopen();
+    else if(diff&&diff.applied&&typeof toast==='function')toast('Eye training difficulty increased slightly');
+    return;
   }
   const rect=c.getBoundingClientRect(),dpr=window.devicePixelRatio||1,W=Math.max(260,Math.floor(rect.width)),H=360;
   if(c.width!==W*dpr||c.height!==H*dpr){c.width=W*dpr;c.height=H*dpr}
@@ -299,8 +308,14 @@ function eyeLoop(now){
 window.addEventListener('message',e=>{
   if(e.data&&e.data.type==='STUDYFORGE_EYE_SCORE'){
     S.mind.eyeBest.sessions=(S.mind.eyeBest.sessions||0)+1;
-    if(e.data.acc)S.mind.eyeBest.acc=Math.max(S.mind.eyeBest.acc||0,Math.round(e.data.acc));
-    save();if(sec=='mind'&&sub=='eye')render();
+    const unityAcc=Number(e.data.acc);
+    const sessionAcc=Number.isFinite(unityAcc)?unityAcc:null;
+    if(sessionAcc!=null)S.mind.eyeBest.acc=Math.max(S.mind.eyeBest.acc||0,Math.round(sessionAcc));
+    save();
+    if(window.SFBus)SFBus.emit('eye:completed',{acc:sessionAcc==null?0:sessionAcc,mode:'unity'});
+    const diff=(sessionAcc!=null&&window.SFBrain&&SFBrain.decideEyeDifficulty)?SFBrain.decideEyeDifficulty({acc:sessionAcc}):null;
+    if(sec=='mind'&&sub=='eye')render();
+    if(diff&&diff.confirm&&window.ACTIONS&&ACTIONS.clarifyopen)ACTIONS.clarifyopen();
   }
 });
 
