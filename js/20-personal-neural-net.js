@@ -53,6 +53,7 @@ window.SFNeuralNet = (() => {
     defaultFocusMin: [15, 55],
     dailyProblemGoal: [2, 10],
     eyeSpeed: [0.7, 1.8],
+    eyeSize: [12, 34],
     angleWeight: [0.45, 1.9],
     clozeRatio: [0.08, 0.78],
     busCoalesceScale: [0.75, 1.35]
@@ -1581,6 +1582,7 @@ window.SFNeuralNet = (() => {
       defaultFocusMin: +P.defaultFocusMin || 25,
       dailyProblemGoal: +P.dailyProblemGoal || 3,
       eyeSpeed: +P.eyeSpeed || 1.0,
+      eyeSize: +P.eyeSize || 20,
       clozeRatio: gm ? +gm.clozeRatio || 0.25 : 0.25,
       angleWeights: gm ? Object.assign({}, gm.angleWeights) : null,
       busCoalesceScale: (typeof window !== 'undefined' && window.SFWorkload && SFWorkload.stats) ? (+(SFWorkload.stats().busCoalesceScale || 1.0)) : 1.0
@@ -1623,6 +1625,9 @@ window.SFNeuralNet = (() => {
     const targetEye = 1.0 + (net.persona.visualVsVerbal || 0) * 0.25;
     const nextEye = Math.round(nudge(+P.eyeSpeed || 1.0, targetEye, 0.05, WIRING_LIMITS.eyeSpeed) * 100) / 100;
     if (Math.abs(nextEye - (+P.eyeSpeed || 1.0)) >= 0.01) { policyPatch.eyeSpeed = nextEye; changes.push(`eye ${nextEye}x`); }
+    const targetSize = Math.round(20 - (net.persona.visualVsVerbal || 0) * 6);
+    const nextSize = Math.round(nudge(+P.eyeSize || 20, targetSize, 2, WIRING_LIMITS.eyeSize));
+    if (nextSize !== (+P.eyeSize || 20)) { policyPatch.eyeSize = nextSize; changes.push(`ball ${nextSize}px`); }
 
     if (typeof window !== 'undefined' && window.SFNoteEngine && SFNoteEngine.ensureMatrix) {
       const gm = SFNoteEngine.ensureMatrix();
@@ -1687,6 +1692,10 @@ window.SFNeuralNet = (() => {
         S.brain.policy.eyeSpeed = clamp(+prop.patch.eyeSpeed, WIRING_LIMITS.eyeSpeed[0], WIRING_LIMITS.eyeSpeed[1]);
         if (typeof eyeSpeed !== 'undefined') eyeSpeed = S.brain.policy.eyeSpeed;
       }
+      if (prop.patch.eyeSize != null) {
+        S.brain.policy.eyeSize = Math.round(clamp(+prop.patch.eyeSize, WIRING_LIMITS.eyeSize[0], WIRING_LIMITS.eyeSize[1]));
+        if (typeof eyeSize !== 'undefined') eyeSize = S.brain.policy.eyeSize;
+      }
     }
     if (prop.matrixPatch && typeof window !== 'undefined' && window.SFNoteEngine && SFNoteEngine.updateMatrixConfig) {
       SFNoteEngine.updateMatrixConfig(prop.matrixPatch);
@@ -1710,7 +1719,8 @@ window.SFNeuralNet = (() => {
       spacingMod: snap.spacingMod,
       defaultFocusMin: snap.defaultFocusMin,
       dailyProblemGoal: snap.dailyProblemGoal,
-      eyeSpeed: snap.eyeSpeed
+      eyeSpeed: snap.eyeSpeed,
+      eyeSize: snap.eyeSize != null ? snap.eyeSize : (S.brain.policy.eyeSize || 20)
     });
     if (snap.angleWeights && typeof window !== 'undefined' && window.SFNoteEngine && SFNoteEngine.updateMatrixConfig) {
       SFNoteEngine.updateMatrixConfig({ angleWeights: snap.angleWeights, clozeRatio: snap.clozeRatio });

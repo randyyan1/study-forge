@@ -344,7 +344,8 @@ function normState(){
   S.brain.decisionLedger=Array.isArray(S.brain.decisionLedger)?S.brain.decisionLedger:[];
   S.brain.searchPriors=Object.assign({counterEvidence:1.0,failureModes:1.0,numericBounds:1.0,prerequisites:1.0},S.brain.searchPriors&&typeof S.brain.searchPriors==='object'?S.brain.searchPriors:{});
   S.brain.diagErrors=Array.isArray(S.brain.diagErrors)?S.brain.diagErrors.slice(-30):[];
-  S.brain.policy=Object.assign({spacingMod:1.0,wordHuntPlant:2,defaultFocusMin:25,eyeSpeed:1.0,dailyProblemGoal:3,promptRules:''},S.brain.policy||{});
+  S.brain.policy=Object.assign({spacingMod:1.0,wordHuntPlant:2,defaultFocusMin:25,eyeSpeed:1.0,eyeSize:20,dailyProblemGoal:3,promptRules:''},S.brain.policy||{});
+  S.brain.journalFeedback=Array.isArray(S.brain.journalFeedback)?S.brain.journalFeedback:[];
   S.brain.policy.dailyProblemGoal=Math.max(1,Math.min(15,+S.brain.policy.dailyProblemGoal||3));
   S.brain.proposals=Array.isArray(S.brain.proposals)?S.brain.proposals:[];
   S.brain.appliedEvo=Array.isArray(S.brain.appliedEvo)?S.brain.appliedEvo:[];
