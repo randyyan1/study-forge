@@ -22,9 +22,6 @@
       const ms=d?new Date(d).getTime()-now:NaN;
       if(ms>=0&&ms<3*864e5)cands.push({kind:'event',title:ev.title||ev.name||'Event',body:String(d),score:80*weightOf('event'),route:['plan','agenda']});
     });
-    const jobs=(window.SFJobs&&SFJobs.localOpportunities)?SFJobs.localOpportunities():[];
-    const top=jobs.find(j=>j&&window.SFJobs.urgencyForJob&&SFJobs.urgencyForJob(j).level==='high');
-    if(top)cands.push({kind:'job',title:top.title,body:'Apply now',score:90*weightOf('job'),route:['plan','cal']});
     const spent=+(S.finance&&S.finance.spent)||0,bud=+(S.finance&&S.finance.monthlyBudget)||0;
     if(bud>0&&spent>bud)cands.push({kind:'budget',title:'Budget',body:'Over this month',score:70*weightOf('budget'),route:['finance','budget']});
     try{

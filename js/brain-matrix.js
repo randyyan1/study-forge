@@ -413,7 +413,10 @@ window.SFBrain = (() => {
     const nnSteps = (S.brain && S.brain.neuralNet && S.brain.neuralNet.steps) || 0;
     const nnOn = (window.SFNeuralNet && SFNeuralNet.isEnabled && SFNeuralNet.isEnabled()) ? 1 : 0;
     const latestTr = (S.plan && Array.isArray(S.plan.transcripts) && S.plan.transcripts.length) ? S.plan.transcripts[S.plan.transcripts.length - 1] : null;
-    const rev = `${S.t || 0}|${logicalDay()}|${(S.cards || []).length}|${(S.problems && S.problems.hist || []).length}|${nnOn}|${nnSteps}|${mc.manualOverride ? 1 : 0}|${evCount}|${(S.plan && S.plan.transcripts || []).length}|${latestTr ? (latestTr.gpa || '') + ':' + (latestTr.id || '') : ''}|${pw}`;
+    const daily = S.briefing && S.briefing.daily;
+    const jobRev = daily ? `${daily.d || ''}|${(daily.items || []).map(j => j && (j.url || '') + ':' + (j.payHour || j.pay || '') + ':' + (j.distanceKm == null ? '' : j.distanceKm)).join(',')}` : '';
+    const rev = `${S.t || 0}|${logicalDay()}|${(S.cards || []).length}|${(S.problems && S.problems.hist || []).length}|${nnOn}|${nnSteps}|${mc.manualOverride ? 1 : 0}|${evCount}|${(S.plan && S.plan.transcripts || []).length}|${latestTr ? (latestTr.gpa || '') + ':' + (latestTr.id || '') : ''}|${jobRev}|${pw}`;
+    if (window.__sfMatrixBuilding) return { signals: {}, quads: { do: [], schedule: [], quick: [], reflect: [] }, criteria: null, stateContext: null, rankFlips: [] };
     if (!pw && window.SFWorkload && SFWorkload.memo) {
       return SFWorkload.memo('brain:matrix', rev, () => getMatrixUncached(opts));
     }
@@ -654,6 +657,31 @@ window.SFBrain = (() => {
       action: { type: 'route', g: 'journal', s: 'daily' }
     });
 
+    window.__sfMatrixBuilding = true;
+    try {
+      const brief = S.briefing || {};
+      const day = typeof logicalDay === 'function' ? logicalDay() : '';
+      const raw = brief.daily && brief.daily.d === day ? (brief.daily.items || []) : [];
+      const kept = window.SFJobs && SFJobs.keepStrongJobs ? SFJobs.keepStrongJobs(raw.filter(j => j && j.verified)) : [];
+      kept.slice(0, 4).forEach((job, i) => {
+        const pay = job.payHour ? `$${Number(job.payHour).toFixed(2).replace(/\.00$/, '')}/hour` : (job.pay || '');
+        const dist = job.distanceKm > 0 ? `${job.distanceKm} km` : '';
+        quads.schedule.push({
+          id: 'auto-job-' + (job.id || i),
+          auto: true,
+          source: 'Job Search',
+          title: String(job.title || ''),
+          detail: [job.org, job.location, dist, pay].filter(Boolean).join(' · '),
+          cta: 'Open',
+          jobUrl: job.url || '',
+          job,
+          action: job.url ? { type: 'openUrl', url: job.url } : { type: 'route', g: 'settings', s: '' }
+        });
+      });
+    } finally {
+      window.__sfMatrixBuilding = false;
+    }
+
     // === USER CUSTOM MATRIX TASKS ===
     ensureMatrix().forEach(item => {
       const q = quads[item.quadrant] ? item.quadrant : 'schedule';
@@ -754,7 +782,7 @@ window.SFBrain = (() => {
     if (/read|book/.test(src)) return 'read';
     if (/journal|echo/.test(src)) return 'journal';
     if (/mind|word|focus/.test(src)) return 'mind';
-    if (/grade|plan|track|screen/.test(src)) return 'plan';
+    if (/grade|plan|track|screen|job/.test(src)) return 'plan';
     return 'study';
   }
 
@@ -790,12 +818,14 @@ window.SFBrain = (() => {
       const isProb = /^auto-prob/.test(id);
       const isFatigueGuard = id === 'auto-fatigue';
       const isQuick = it.quadrant === 'quick';
+      const isJob = /^auto-job-/.test(id);
+      const jobFactors = isJob && window.SFJobs && SFJobs.jobFactors ? SFJobs.jobFactors(it.job || {}) : null;
       const isHeavy = isExam || isProb || it.quadrant === 'schedule' || (secName === 'problems');
 
-      // Base 4 criteria
-      const impact = clamp01(isExam ? 0.96 : isLeech ? 0.88 : isDue ? 0.78 : isProb ? 0.74 : isFatigueGuard ? 0.72 : it.quadrant === 'do' ? 0.8 : it.quadrant === 'schedule' ? 0.65 : isQuick ? 0.45 : 0.38);
-      const urgency = clamp01(isExam ? (hasUrgentExam ? 0.98 : 0.84) : isFatigueGuard ? 0.86 : isDue ? 0.8 : isLeech ? 0.76 : it.quadrant === 'do' ? 0.78 : isQuick ? 0.62 : it.quadrant === 'schedule' ? 0.5 : 0.28);
-      const baseEffortMin = isFatigueGuard ? 10 : isExam ? 35 : isLeech ? 18 : isDue ? 20 : isProb ? 22 : isQuick ? 8 : it.quadrant === 'reflect' ? 12 : 25;
+      // Base 4 criteria. Jobs use income and grown relevance for impact, and location for urgency.
+      const impact = clamp01(jobFactors ? jobFactors.income * 0.5 + jobFactors.relevance * 0.5 : isExam ? 0.96 : isLeech ? 0.88 : isDue ? 0.78 : isProb ? 0.74 : isFatigueGuard ? 0.72 : it.quadrant === 'do' ? 0.8 : it.quadrant === 'schedule' ? 0.65 : isQuick ? 0.45 : 0.38);
+      const urgency = clamp01(jobFactors ? jobFactors.location : isExam ? (hasUrgentExam ? 0.98 : 0.84) : isFatigueGuard ? 0.86 : isDue ? 0.8 : isLeech ? 0.76 : it.quadrant === 'do' ? 0.78 : isQuick ? 0.62 : it.quadrant === 'schedule' ? 0.5 : 0.28);
+      const baseEffortMin = jobFactors ? Math.round(10 + (1 - jobFactors.location) * 18) : isFatigueGuard ? 10 : isExam ? 35 : isLeech ? 18 : isDue ? 20 : isProb ? 22 : isQuick ? 8 : it.quadrant === 'reflect' ? 12 : 25;
       const riskLapse = clamp01(isLeech ? 0.92 : isExam ? 0.82 : isProb ? (0.45 + probFailRate * 0.5) : isDue ? Math.min(0.85, 0.35 + leechCount * 0.08) : 0.25);
 
       // Historical effort & risk calibration
@@ -1107,6 +1137,10 @@ window.SFBrain = (() => {
         SFProblems.selectTrack(action.track || 'math', action.unit || 'all');
       }
       setRoute('study', 'problems');
+      return;
+    }
+    if (action.type === 'openUrl' && /^https:\/\//i.test(action.url || '')) {
+      window.open(action.url, '_blank', 'noopener,noreferrer');
       return;
     }
     if (action.type === 'route') {

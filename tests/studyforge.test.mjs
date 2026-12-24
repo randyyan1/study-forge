@@ -967,6 +967,57 @@ test('import folder follows the latest class unit and job search keeps a saved a
   assert.match(nav, /if\(complete\)return chosen/);
 });
 
+test('decision matrix ranks jobs by income, grown relevance, and location', () => {
+  const brief = fs.readFileSync(path.join(root, 'js/22-briefing.js'), 'utf8');
+  const notify = fs.readFileSync(path.join(root, 'js/25-notify.js'), 'utf8');
+  const matrixSrc = fs.readFileSync(path.join(root, 'js/brain-matrix.js'), 'utf8');
+  assert.doesNotMatch(brief, /Apply now/);
+  assert.doesNotMatch(notify, /Apply now/);
+  assert.doesNotMatch(notify, /Near your saved area/);
+  assert.match(matrixSrc, /auto-job-/);
+  assert.match(brief, /SFBrain\.getMatrix/);
+  const state = {
+    hub: { matrixGoals: [], st: {} },
+    briefing: {
+      query: 'nursing', place: 'Ottawa, ON', radiusKm: 40, preferences: {}, accounts: {}, jobs: [], results: [],
+      daily: { d: '2026-12-24', v: 2, items: [
+        { id: 'far', title: 'nurse aide', org: 'Clinic', location: 'Kanata (ON)', payHour: 28, distanceKm: 28, url: 'https://www.jobbank.gc.ca/jobsearch/jobposting/1', verified: true },
+        { id: 'close', title: 'anatomy nurse', org: 'Ottawa Hospital', location: 'Ottawa (ON)', payHour: 42, distanceKm: 2, url: 'https://www.jobbank.gc.ca/jobsearch/jobposting/2', verified: true },
+        { id: 'role', title: 'staff nurse', org: 'Hospital', location: 'Ottawa (ON)', payHour: 34, distanceKm: 4, url: 'https://www.jobbank.gc.ca/jobsearch/jobposting/3', verified: true }
+      ] }
+    },
+    me: { bg: '' },
+    cards: [], books: [], lib: [], words: [],
+    studyUnits: [{ program: 'Health Sciences', course: 'BIOL 201 Anatomy', year: 'Year 2', unit: 'Cardiovascular' }],
+    plan: { courses: [{ name: 'BIOL 201 Anatomy' }], events: [], transcripts: [], goals: [] },
+    problems: { matrixPointers: [], tracks: {}, hist: [], daily: {} },
+    mind: { journal: [{ d: '2026-12-23', txt: 'Reviewed anatomy and the cardiac cycle after lab.' }], reminders: [], rev: {}, focus: {}, echoes: [] },
+    brain: { policy: {} }
+  };
+  const ctx = makeBrowserCtx({
+    S: state, esc: s => String(s || ''), save: () => {}, render: () => {}, toast: () => {}, ACTIONS: {}, val: () => '',
+    today: () => '2026-12-24', logicalDay: () => '2026-12-24',
+    courseStats: () => ({ curAvg: null }), upcomingExamAlerts: () => [],
+    document: { addEventListener() {} }, localStorage: { getItem: () => null, setItem() {} }
+  });
+  const core = fs.readFileSync(path.join(root, 'js/01a-core-ai.js'), 'utf8');
+  vm.runInContext(core.slice(core.indexOf('const addDays='), core.indexOf('const normWord=')), ctx);
+  vm.runInContext(brief, ctx);
+  vm.runInContext(matrixSrc, ctx);
+  const closePaid = ctx.SFJobs.scoreOpportunity({ title: 'anatomy nurse', org: 'Ottawa Hospital', payHour: 42, distanceKm: 2 });
+  const farThin = ctx.SFJobs.scoreOpportunity({ title: 'nurse aide', org: 'Clinic', payHour: 28, distanceKm: 28 });
+  assert.ok(closePaid > farThin);
+  const grown = ctx.SFJobs.scoreOpportunity({ title: 'anatomy nurse', org: 'Hospital', payHour: 34, distanceKm: 4 });
+  const roleOnly = ctx.SFJobs.scoreOpportunity({ title: 'staff nurse', org: 'Hospital', payHour: 34, distanceKm: 4 });
+  assert.ok(grown > roleOnly);
+  const mat = ctx.SFBrain.getMatrix();
+  const jobs = (mat.quads.schedule || []).filter(it => /^auto-job-/.test(it.id));
+  assert.equal(jobs.length, 3);
+  assert.equal(jobs[0].title, 'anatomy nurse');
+  assert.ok(jobs[0].activeScore > jobs.find(it => it.title === 'nurse aide').activeScore);
+  assert.ok(jobs.find(it => it.title === 'anatomy nurse').activeScore >= jobs.find(it => it.title === 'staff nurse').activeScore);
+});
+
 test('saved job role keeps matching postings when the study profile is still empty', () => {
   const state = { briefing: { query: 'nurse', preferences: {}, accounts: {}, jobs: [], results: [] }, me: { bg: '' }, cards: [], studyUnits: [], plan: { courses: [], events: [], transcripts: [] }, problems: { matrixPointers: [] }, mind: { journal: [] } };
   const ctx = makeBrowserCtx({
@@ -996,7 +1047,11 @@ test('saved job role keeps matching postings when the study profile is still emp
   assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'customer service', org: 'Call centre' }), false);
   state.briefing.query = 'cashier';
   assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'cashier', org: 'Market' }), true);
+  assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'cashiers', org: 'Market' }), true);
   assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'cash office', org: 'Bank' }), false);
+  state.briefing.query = 'drivers';
+  assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'delivery driver', org: 'Courier' }), true);
+  assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'cashier', org: 'Market' }), false);
   state.briefing.query = 'nurse';
   const kept = ctx.SFJobs.keepStrongJobs([
     { title: 'staff nurse', org: 'Clinic', pay: '$36.00 hourly', url: 'https://www.jobbank.gc.ca/jobsearch/jobposting/1' },
