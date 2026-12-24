@@ -189,7 +189,7 @@ function renderSettings(v){
         </label>
         <label class="m"><b>Journal companion</b>
           <select id="companionSel">
-            <option value="adhd"${((S.me&&S.me.companion)||'adhd')==='adhd'?' selected':''}>ADHD therapist</option>
+            <option value="adhd"${((S.me&&S.me.companion)||(window.SFCatalog&&SFCatalog.companionDefault?SFCatalog.companionDefault():'adhd'))==='adhd'?' selected':''}>ADHD therapist</option>
             <option value="general"${(S.me&&S.me.companion)==='general'?' selected':''}>General therapist</option>
             <option value="study"${(S.me&&S.me.companion)==='study'?' selected':''}>Study companion</option>
           </select>
@@ -208,7 +208,8 @@ function renderSettings(v){
         <h2>Learner Background</h2>
         <textarea id="bgTxt" style="min-height:140px" placeholder="">${esc((S.me&&S.me.bg)||'')}</textarea>
       </div>
-    </div>`;
+    </div>
+    ${window.SFCatalog&&SFCatalog.settingsHTML?SFCatalog.settingsHTML():''}`;
   }else if(activeTab==='jobs'){
     body=window.jobSettingsHTML?window.jobSettingsHTML():'';
   }else if(activeTab==='import'){

@@ -261,7 +261,7 @@
   const connected=()=>Object.keys(SITES).filter(k=>data().accounts[k]&&data().accounts[k].connected);
 
 
-  const PAY_FLOOR=26;
+  const PAY_FLOOR=(typeof window!=='undefined'&&window.SFCatalog&&SFCatalog.PAY_FLOOR)||26;
   const hourlyPay=job=>{
     const raw=job&& (job.payHour!=null?job.payHour:job.pay);
     const nums=[...String(raw==null?'':raw).replace(/,/g,'').matchAll(/(\d+(?:\.\d+)?)/g)].map(m=>+m[1]).filter(n=>n>0);

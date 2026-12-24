@@ -7,14 +7,10 @@
 
   function buildPaletteItems(){
     const items=[];
-    // Quick Capture actions
+    if(window.SFCatalog&&SFCatalog.paletteItems)items.push(...SFCatalog.paletteItems());
+    // Remaining jumps that are not already catalog skills or commands
     items.push(
-      {group:'Quick Capture',label:'+ Quick Capture: Flashcard',hint:'⌘⇧F',run:()=>openQC('card')},
-      {group:'Quick Capture',label:'+ Quick Capture: Journal Note',hint:'⌘⇧F',run:()=>openQC('journal')},
       {group:'Study',label:'Study → Import: Add Card',hint:'Add Card',run:()=>{impOtherOpen=true;impCardMode='quick';setRoute('study','import');setTimeout(()=>{const el=$('f');if(el)el.focus()},20)}},
-      {group:'Study',label:'Study → Library',hint:'Browse',run:()=>setRoute('study','library')},
-      {group:'Study',label:'Study → Import',hint:'Import',run:()=>setRoute('study','import')},
-      {group:'Study',label:'Study → Notes Reader',hint:'Notes',run:()=>setRoute('study','notes')},
       {group:'Journal',label:'Journal → Tracking',hint:'Goals/Cal',run:()=>setRoute('journal','tracking')},
       {group:'Finance',label:'Finance → Research & Recommendations',hint:'Finance',run:()=>setRoute('finance','research')},
       {group:'Finance',label:'Finance → Autonomous Fund & Security',hint:'Auto/Sec',run:()=>setRoute('finance','auto')},
@@ -161,10 +157,7 @@
           </button>`).join(''):'<div class="m" style="padding:14px">No matching commands or items.</div>'}
         </div>
         <div class="cmd-foot">
-          <span><span class="cmd-kbd">↑↓</span> navigate</span>
-          <span><span class="cmd-kbd">Enter</span> open</span>
-          <span><span class="cmd-kbd">⌘K</span> toggle</span>
-          <span><span class="cmd-kbd">⌘⇧F</span> quick capture</span>
+          ${(window.SFCatalog&&SFCatalog.shortcuts?SFCatalog.shortcuts().slice(0,4):[]).map(s=>`<span><span class="cmd-kbd">${esc(s.keys.split(' / ')[0])}</span> ${esc(s.label)}</span>`).join('')||'<span><span class="cmd-kbd">⌘K</span> Jump</span>'}
         </div>
       </div>
     </div>`;
@@ -232,7 +225,7 @@
     root.innerHTML=`<div class="cmd-overlay" data-cmd="bg">
       <div class="cmd-box" role="dialog" aria-label="Quick Capture">
         <div class="pillbar" style="padding:12px 14px 8px;border-bottom:1px solid var(--bd)">
-          <h3 style="margin:0">Quick Capture <span class="cmd-kbd">⌘⇧F</span></h3>
+          <h3 style="margin:0">Quick Capture <span class="cmd-kbd">${esc((window.SFCatalog&&SFCatalog.shortcuts?((SFCatalog.shortcuts().find(s=>s.id==='quick')||{}).keys||'⌘⇧F'):'⌘⇧F').split(' / ')[0])}</span></h3>
           <button class="b sm" data-cmd="close" style="margin:0">Esc</button>
         </div>
         <div style="padding:12px 14px">
@@ -242,7 +235,7 @@
           ${body}
           <div class="sf-actions" style="margin-top:8px">
             <button type="button" class="b pri sm" data-qc-save="1">Save Capture</button>
-            <span class="m" style="font-size:12px">⌘/Ctrl+Enter saves · Esc closes</span>
+            <span class="m" style="font-size:12px">${esc((window.SFCatalog&&SFCatalog.shortcuts?((SFCatalog.shortcuts().find(s=>s.id==='save-card')||{}).keys||'⌘Enter'):'⌘Enter'))} · Esc</span>
           </div>
         </div>
       </div>

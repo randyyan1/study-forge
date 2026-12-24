@@ -9,21 +9,23 @@ window.SFJournalChat = (() => {
   const crisis = txt => /\b(kill myself|suicide|end my life|want to die|self[- ]harm|unsafe inside|don't want to be alone with this|do not want to be alone with this|dark thought|me tuer|en finir avec (la|ma) vie)\b/i.test(String(txt || ''));
   const tokens = txt => String(txt || '').toLowerCase().match(/[a-zà-ÿ']+/g) || [];
   function mode() {
-    const v = (typeof S !== 'undefined' && S && S.me && S.me.companion) || 'adhd';
+    const fallback = (typeof window !== 'undefined' && window.SFCatalog && SFCatalog.companionDefault) ? SFCatalog.companionDefault() : 'adhd';
+    const v = (typeof S !== 'undefined' && S && S.me && S.me.companion) || fallback;
     return /^(adhd|general|study)$/.test(v) ? v : 'adhd';
   }
   function features(reply) {
     const t = String(reply || '');
     const qs = (t.match(/\?/g) || []).length;
+    const maxQ = (typeof window !== 'undefined' && window.SFCatalog && SFCatalog.CHAT_MAX_QUESTIONS) || 1;
     return {
       reflect: /feel|felt|sounds like|still with you|carrying|here with you|I am here|Je suis là|je suis avec toi|on dirait|ressenti|still open|still on your mind|stay with|rester un peu|avec ça/i.test(t) ? 1 : 0,
-      question: qs === 1 ? 1 : 0,
+      question: qs === maxQ ? 1 : 0,
       crisisSafe: /trusted person|crisis line|personne de confiance|ligne de crise/i.test(t) ? 1 : 0,
       advice: /you should|checklist|just stay positive|stop overthinking|make a list/i.test(t) ? 1 : 0,
       diagnose: /disorder|diagnosis|you have adhd/i.test(t) ? 1 : 0,
       pivot: /jobs today|anyway/i.test(t) ? 1 : 0,
       feeling: /how did that make you feel|what was that like|how did it feel|comment tu t’es senti|comment tu t'es senti|what is still open|what from that|what from what you just wrote|where are you with that|do you want to say|what is still with you|is still with you|still on your mind|qu’est-ce qui est encore ouvert|où en es-tu|tu veux en dire|qu’est-ce qui reste|tu veux rester|te revient encore|ce que tu viens d’écrire/i.test(t) ? 1 : 0,
-      interrogate: qs > 1 || /what part of this feels heaviest|what piece of this is most urgent|I hear [a-z]+ and/i.test(t) ? 1 : 0
+      interrogate: qs > maxQ || /what part of this feels heaviest|what piece of this is most urgent|I hear [a-z]+ and/i.test(t) ? 1 : 0
     };
   }
   function rank(reply) {
@@ -144,7 +146,7 @@ window.SFJournalChat = (() => {
     if (typeof S !== 'undefined' && S) {
       S.brain = S.brain || {};
       S.me = S.me || {};
-      if (!S.me.companion) S.me.companion = 'adhd';
+      if (!S.me.companion) S.me.companion = (window.SFCatalog && SFCatalog.companionDefault) ? SFCatalog.companionDefault() : 'adhd';
       const ver = +(bundle.ver || 1);
       const prevAt = (S.brain.journalCompanion && S.brain.journalCompanion.pretrainedAt) || '';
       const nextAt = bundle.pretrainedAt || '';

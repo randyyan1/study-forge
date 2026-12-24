@@ -339,6 +339,8 @@ const ACTIONS={
       render();
     });
   },
+  catalogskill:t=>{if(window.SFCatalog&&SFCatalog.openSkill)SFCatalog.openSkill(t.dataset.id)},
+  catalogcmd:t=>{if(window.SFCatalog&&SFCatalog.runCommand)SFCatalog.runCommand(t.dataset.id)},
   ntcgen:async()=>{
     if(genBusy)return;
     if($('cardRules')){S.cardRules=val('cardRules').trim();save()}

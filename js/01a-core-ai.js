@@ -129,8 +129,8 @@ function normState(){
   S.plan.goals.forEach(g=>{g.temporality=g.temporality||'';g.cat=g.cat||'Academic';g.prog=+g.prog||0});
   S.plan.courses=Array.isArray(S.plan.courses)?S.plan.courses:[];
   S.plan.transcripts=Array.isArray(S.plan.transcripts)?S.plan.transcripts:[];
-  S.me=Object.assign({bg:'',companion:'adhd'},S.me||{});
-  if(!/^(adhd|general|study)$/.test(S.me.companion||''))S.me.companion='adhd';
+  S.me=Object.assign({bg:'',companion:(window.SFCatalog&&SFCatalog.companionDefault?SFCatalog.companionDefault():'adhd')},S.me||{});
+  if(!/^(adhd|general|study)$/.test(S.me.companion||''))S.me.companion=(window.SFCatalog&&SFCatalog.companionDefault?SFCatalog.companionDefault():'adhd');
   S.mind.wins=Array.isArray(S.mind.wins)?S.mind.wins:[];
   S.mind.badges=S.mind.badges||{};
   S.finance=Object.assign({cash:0,invested:0,monthlyBudget:1500,spent:0,savingsGoal:5000,savingsSaved:0,tx:[],cats:{},holdings:[],history:[],researchNote:'',recommendations:null,tab:'budget'},S.finance||{});
@@ -730,7 +730,8 @@ async function askOllama(fullPrompt,{json=false,maxOut=900}={}){
 }
 
 async function askGemini(prompt,{json=false,search=false,model='',partsExtra=[],bg=true,maxOut=900}={}){
-  const pRule=bg&&S.brain&&S.brain.policy&&S.brain.policy.promptRules?`[Adaptive guidance]\n${S.brain.policy.promptRules.slice(0,320)}\n\n`:'';
+  const catalogGuide=bg&&window.SFCatalog&&SFCatalog.promptGuidance?SFCatalog.promptGuidance().slice(0,480):'';
+  const pRule=catalogGuide?`[Adaptive guidance]\n${catalogGuide}\n\n`:(bg&&S.brain&&S.brain.policy&&S.brain.policy.promptRules?`[Adaptive guidance]\n${S.brain.policy.promptRules.slice(0,320)}\n\n`:'');
   const bgx=(bg&&S.me&&S.me.bg?`[Learner background: use only when it truly helps, never quote it back]\n${S.me.bg.slice(0,500)}\n\n`:'')+pRule;
   const fullPrompt=bgx+String(prompt||'').slice(0,6000);
   // Strict local-private routing: when Ollama engine is active, ALL text/JSON requests stay local

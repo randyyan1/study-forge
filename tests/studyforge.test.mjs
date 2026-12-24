@@ -1066,3 +1066,53 @@ test('decision search keeps literature tied to distinctive query words', () => {
   assert.ok(financeHits.some(t => /Portfolio Selection/.test(t)));
   assert.equal(financeHits.includes('Heart Failure'), false);
 });
+
+test('shared catalog rules, skills, and commands drive settings, palette, chat, cards, and jobs', () => {
+  const catalogSrc = fs.readFileSync(path.join(root, 'js/27-app-catalog.js'), 'utf8');
+  const settingsSrc = fs.readFileSync(path.join(root, 'js/06b-views-plan-settings.js'), 'utf8');
+  const paletteSrc = fs.readFileSync(path.join(root, 'js/09-palette-shortcuts.js'), 'utf8');
+  const companionSrc = fs.readFileSync(path.join(root, 'js/26-journal-companion.js'), 'utf8');
+  const briefingSrc = fs.readFileSync(path.join(root, 'js/22-briefing.js'), 'utf8');
+  const noteSrc = fs.readFileSync(path.join(root, 'js/16-notes-to-cards-engine.js'), 'utf8');
+  const idx = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  assert.match(idx, /js\/27-app-catalog\.js/);
+  assert.match(settingsSrc, /SFCatalog\.settingsHTML/);
+  assert.match(paletteSrc, /SFCatalog\.paletteItems/);
+  assert.match(companionSrc, /SFCatalog\.companionDefault/);
+  assert.match(companionSrc, /SFCatalog\.CHAT_MAX_QUESTIONS/);
+  assert.match(briefingSrc, /SFCatalog\.PAY_FLOOR/);
+  assert.match(noteSrc, /SFCatalog\.applyCardRules/);
+
+  const state = { uiLang: 'en', cardRules: '', me: { companion: 'adhd' }, brain: { policy: { promptRules: '' } } };
+  const ctx = makeBrowserCtx({ S: state, window: {} });
+  vm.runInContext(catalogSrc, ctx);
+  const cat = ctx.SFCatalog;
+  const ruleIds = cat.rules().map(r => r.id);
+  const skillIds = cat.skills().map(s => s.id);
+  const commandIds = cat.commands().map(c => c.id);
+  assert.equal(new Set(ruleIds).size, ruleIds.length);
+  assert.equal(new Set(skillIds).size, skillIds.length);
+  assert.equal(new Set(commandIds).size, commandIds.length);
+  assert.ok(ruleIds.includes('chat-conversation') && ruleIds.includes('companion-adhd') && ruleIds.includes('pay-floor'));
+  assert.ok(skillIds.includes('review') && skillIds.includes('journal') && skillIds.includes('wordhunt'));
+  assert.ok(commandIds.includes('jump') && commandIds.includes('quick-card') && commandIds.includes('backup'));
+  assert.equal(cat.companionDefault(), 'adhd');
+  assert.equal(cat.PAY_FLOOR, 26);
+  assert.equal(cat.CHAT_MAX_QUESTIONS, 1);
+  const html = cat.settingsHTML();
+  assert.match(html, /Rules/);
+  assert.match(html, /Skills/);
+  assert.match(html, /Commands/);
+  assert.match(html, /data-a="catalogskill"/);
+  assert.match(html, /data-a="catalogcmd"/);
+  assert.doesNotMatch(html, /how this works|explains how/i);
+  const kept = cat.applyCardRules([
+    { front: 'Where are the receptors?', back: 'Receptors are present in the cells.' },
+    { front: 'Are receptors present in the cells?', back: 'Yes.' }
+  ]);
+  assert.equal(kept.length, 1);
+  assert.match(kept[0].front, /Where are the receptors/);
+  const pal = cat.paletteItems();
+  assert.ok(pal.some(it => it.group === 'Commands' && it.label === 'Jump'));
+  assert.ok(pal.some(it => it.group === 'Skills' && it.label === 'Word Hunt'));
+});

@@ -600,8 +600,12 @@ window.SFNoteEngine = (() => {
     const angleCounts = {};
     selected.forEach(c => { angleCounts[c.angle] = (angleCounts[c.angle] || 0) + 1; });
 
+    let cards = selected;
+    if (typeof window !== 'undefined' && window.SFCatalog && SFCatalog.applyCardRules) {
+      cards = SFCatalog.applyCardRules(selected, opts.rules);
+    }
     return {
-      cards: selected,
+      cards,
       propositions: props.length,
       visuals: props.filter(p => p.isVisual).length,
       angleCounts,
@@ -672,6 +676,7 @@ window.SFNoteEngine = (() => {
     const made = generateFromText(String(text || ''), { maxCards });
     let cards = (made && Array.isArray(made.cards) ? made.cards : []).map(c => ({ front: String(c.front || '').trim(), back: String(c.back || '').trim(), angle: c.angle || 'note' })).filter(c => c.front && c.back);
     if (!cards.length) cards = literalPairs(text).slice(0, maxCards);
+    if (typeof window !== 'undefined' && window.SFCatalog && SFCatalog.applyCardRules) cards = SFCatalog.applyCardRules(cards);
     return { cards: cards.slice(0, maxCards), usedAI: false, truncated: false };
   }
 

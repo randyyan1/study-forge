@@ -56,7 +56,7 @@ function importPanelHTML(){
         ${(S.docs||[]).filter(d=>d.body).map(d=>`<option value="doc:${esc(d.id)}"${ntcNoteId==='doc:'+d.id?' selected':''}>${esc(d.title)}</option>`).join('')}
       </select>
       <label class="m"><b>Your card guidelines</b>
-        <textarea id="cardRules" maxlength="1200" style="min-height:96px" placeholder="Example: One fact per card. Ask in French. Focus on nursing priorities and why. No yes/no questions.">${esc(S.cardRules||'')}</textarea>
+        <textarea id="cardRules" maxlength="1200" style="min-height:96px" placeholder="${esc((window.SFCatalog&&SFCatalog.DEFAULT_CARD_RULES)||'One fact per card. No yes/no questions.')}">${esc(S.cardRules||'')}</textarea>
       </label>
       <div class="sf-actions" style="margin-top:6px">
         <button class="b pri" style="margin:0" data-a="ntcgen"${genBusy?' disabled':''}>${genBusy?'Generating…':'Generate cards'}</button>

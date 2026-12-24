@@ -44,7 +44,8 @@ const requiredSymbols = [
   { name: 'SFAutoFund', re: /window\.SFAutoFund\s*=/ },
   { name: 'SFWorkload', re: /window\.SFWorkload\s*=/ },
   { name: 'SFNeuralNet', re: /window\.SFNeuralNet\s*=/ },
-  { name: 'SFBehavior', re: /window\.SFBehavior\s*=/ }
+  { name: 'SFBehavior', re: /window\.SFBehavior\s*=/ },
+  { name: 'SFCatalog', re: /window\.SFCatalog\s*=/ }
 ];
 for (const sym of requiredSymbols) {
   if (!sym.re.test(combined)) throw new Error(`Missing required symbol definition: ${sym.name}`);
