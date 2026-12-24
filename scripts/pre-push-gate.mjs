@@ -18,9 +18,15 @@ const scriptPath = fileURLToPath(import.meta.url);
 const repoRoot = path.resolve(path.dirname(scriptPath), '..');
 const ZERO_SHA = /^(0{40}|0{64})$/;
 
+class GateError extends Error {
+  constructor(message, status = 1) {
+    super(message);
+    this.status = status;
+  }
+}
+
 function fail(message, status = 1) {
-  console.error(message);
-  process.exit(status);
+  throw new GateError(message, status);
 }
 
 function git(args, cwd = repoRoot) {
@@ -124,17 +130,25 @@ function checkCommit(commit) {
   }
 }
 
-if (process.argv.includes('--pre-push')) {
-  process.chdir(repoRoot);
-  const commits = commitsFromPushRefs(readStdin());
-  if (commits.length === 0) {
-    console.log('Pre-push gate: no commits to check.');
-    process.exit(0);
+try {
+  if (process.argv.includes('--pre-push')) {
+    process.chdir(repoRoot);
+    const commits = commitsFromPushRefs(readStdin());
+    if (commits.length === 0) {
+      console.log('Pre-push gate: no commits to check.');
+    } else {
+      for (const commit of commits) checkCommit(commit);
+    }
+  } else {
+    const root = process.env.SF_GATE_ROOT
+      ? path.resolve(process.env.SF_GATE_ROOT)
+      : process.cwd();
+    runChecks(root);
   }
-  for (const commit of commits) checkCommit(commit);
-} else {
-  const root = process.env.SF_GATE_ROOT
-    ? path.resolve(process.env.SF_GATE_ROOT)
-    : process.cwd();
-  runChecks(root);
+} catch (error) {
+  if (error instanceof GateError) {
+    console.error(error.message);
+    process.exit(error.status);
+  }
+  throw error;
 }
