@@ -1606,10 +1606,12 @@ function gradeWrittenFlashcardAnswer(card, ansTxt){
     [/\b(before|prior|pre-?\w+)\b/i,/\b(after|following|post-?\w+)\b/i,'sequence order (before vs. after)'],
     [/\b(not|never|without|unless|absent)\b/i,/\b(always|with|present)\b/i,'negation / condition']
   ];
+  const locWord=w=>/^(kidney|kidneys|plasma|blood|body|liver|cell|cells|serum)$/.test(w);
   const polarPhrases=(text,re)=>{
     const toks=norm(text).split(/\s+/).filter(Boolean);
     const isPolar=w=>polarPairs.some(([a,b])=>a.test(w)||b.test(w));
     const clauseBreak=w=>/^(while|but|although|whereas|however|then)$/.test(w);
+    const prepWord=w=>/^(in|into|from|at|within|inside)$/.test(w);
     const collect=(start,step)=>{
       const groups=[[]];
       for(let j=start;j>=0&&j<toks.length;j+=step){
@@ -1627,7 +1629,18 @@ function gradeWrittenFlashcardAnswer(card, ansTxt){
       if(!re.test(w))return;
       const after=collect(i+1,1), before=collect(i-1,-1);
       const timing=/^(before|after|prior|following)$/.test(w)||/^pre-?/.test(w)||/^post/.test(w);
-      const use=timing?(after.length?after:before):(hasProcess(after)?after:(hasProcess(before)?before:(after.length?after:before)));
+      const afterOnlyLoc=after.length>0&&after.every(p=>p.every(locWord));
+      const beforeSubstance=before.some(p=>p.some(tok=>!locWord(tok)));
+      let prepBeforeLoc=false;
+      if(afterOnlyLoc){
+        for(let j=i+1;j<toks.length;j++){
+          if(clauseBreak(toks[j])||isPolar(toks[j]))break;
+          if(prepWord(toks[j])){prepBeforeLoc=true;break}
+          const c=canon(toks[j].replace(/^[.%+\-]+|[.%+\-]+$/g,''));
+          if(c&&!stopWords.has(c)&&c.length>=3&&!locWord(c))break;
+        }
+      }
+      const use=timing?(after.length?after:before):(afterOnlyLoc&&prepBeforeLoc&&beforeSubstance?before:(hasProcess(after)?after:(hasProcess(before)?before:(after.length?after:before))));
       use.forEach(p=>phrases.push(p));
     });
     return phrases;
@@ -1635,7 +1648,6 @@ function gradeWrittenFlashcardAnswer(card, ansTxt){
   const phraseHead=p=>p[p.length-1];
   const phraseKey=p=>[...p].sort().join(' ');
   const processWords=p=>p.filter(w=>/(?:tion|sion|sis|ment)$/.test(w)||/^(loss|uptake|volume|pressure|rate|output|flow|level|levels)$/.test(w));
-  const locWord=w=>/^(kidney|kidneys|plasma|blood|body|liver|cell|cells|serum)$/.test(w);
   const phrasesAlign=(refP,ansP)=>ansP.some(ap=>refP.some(rp=>{
     if(phraseKey(ap)===phraseKey(rp))return true;
     const aps=processWords(ap), rps=processWords(rp);

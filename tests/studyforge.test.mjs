@@ -471,6 +471,7 @@ test('check answer grades the saved answer, not the question wording', () => {
   const kidneyPara = fn({ front: 'What does aldosterone do in the kidney?', back: 'Aldosterone increases sodium reabsorption and potassium excretion in the kidney.' }, 'Aldosterone lowers plasma potassium in the kidney');
   const kidneyFlip = fn({ front: 'What does ADH do?', back: 'ADH increases water reabsorption in the kidney.' }, 'ADH decreases the kidney and water reabsorption continues.');
   const cellFlip = fn({ front: 'What does insulin do?', back: 'Insulin increases glucose uptake into cells.' }, 'Insulin decreases cells while glucose uptake continues.');
+  const kidneyPrep = fn({ front: 'What does aldosterone do in the kidney?', back: 'Aldosterone increases sodium reabsorption and potassium excretion in the kidney.' }, 'Potassium decreases in the kidney.');
 
   assert.ok(hit.pct >= 82, `expected a strong score, got ${hit.pct}`);
   assert.ok(para.pct >= 82, `expected a paraphrase to pass, got ${para.pct}`);
@@ -502,6 +503,7 @@ test('check answer grades the saved answer, not the question wording', () => {
   assert.equal(kidneyPara.inversions.length, 0, `expected a kidney location not to invert a potassium paraphrase, got ${kidneyPara.inversions}`);
   assert.ok(kidneyFlip.inversions.includes('increase vs. decrease') && kidneyFlip.pct < 82, `expected an organ-only kidney reversal to fail, got ${kidneyFlip.pct}`);
   assert.ok(cellFlip.inversions.includes('increase vs. decrease') && cellFlip.pct < 82, `expected an organ-only cell reversal to fail, got ${cellFlip.pct}`);
+  assert.equal(kidneyPrep.inversions.length, 0, `expected potassium decreasing in the kidney to stay a paraphrase, got ${kidneyPrep.inversions}`);
 });
 
 test('review queue matches ids even when the type differs and Again returns the card', () => {
