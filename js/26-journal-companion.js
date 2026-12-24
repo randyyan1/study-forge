@@ -98,8 +98,15 @@ window.SFJournalChat = (() => {
       : ['What is still open there?', 'Do you want to say a little more?', 'Where are you with that now?'];
     return asks[Math.abs(tokens(text).join('').length) % asks.length];
   }
+  function looksFrench(text) {
+    if (typeof S !== 'undefined' && S && S.uiLang === 'fr') return true;
+    const t = String(text || '');
+    if (/\bje\s+(suis|ne|me|veux|peux|me sens)\b/i.test(t)) return true;
+    const hits = t.toLowerCase().match(/\b(je|tu|nous|vous|suis|avec|dans|pour|pas|oui|une|des|les|est|cette|cela|moi)\b/g) || [];
+    return hits.length >= 2;
+  }
   function candidates(text, deeper, hist) {
-    const fr = (typeof S !== 'undefined' && S && S.uiLang === 'fr') || /\b(je|suis|dans|avec|pas)\b/i.test(text);
+    const fr = looksFrench(text);
     const intent = intentOf(text);
     const style = mode();
     if (intent === 'crisis') {

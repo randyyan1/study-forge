@@ -359,18 +359,55 @@ window.SFNeuralNet = (() => {
     if (index >= 0 && index < OUT_DIM) o[index] = scale;
     return o;
   }
+  const SEED_NODE_SECTIONS = {
+    'due-cards': 'study',
+    'weak-recall': 'problems',
+    reading: 'read',
+    deadline: 'plan',
+    'journal-depth': 'journal',
+    'journal-echo': 'mind',
+    'journal-crisis-hold': 'journal',
+    'journal-reply-rank': 'journal',
+    'job-signal-blend': 'plan'
+  };
   function seedGrownNodes() {
     return [
-      { name: 'due-cards', w: sectionHot(0, 0.45), bias: 0.35, out: outHot(0, 0.7) },
-      { name: 'weak-recall', w: sectionHot(0, 0.3), bias: 0.15, out: outHot(2, 0.55) },
-      { name: 'reading', w: sectionHot(4, 0.4), bias: 0.2, out: outHot(4, 0.65) },
-      { name: 'deadline', w: sectionHot(7, 0.4), bias: 0.25, out: outHot(7, 0.7) },
-      { name: 'journal-depth', w: sectionHot(5, 0.48), bias: 0.28, out: outHot(5, 0.72) },
-      { name: 'journal-echo', w: sectionHot(5, 0.34), bias: 0.18, out: outHot(6, 0.5) },
-      { name: 'journal-crisis-hold', w: sectionHot(5, 0.52), bias: 0.3, out: outHot(5, 0.78) },
-      { name: 'journal-reply-rank', w: sectionHot(5, 0.44), bias: 0.22, out: outHot(5, 0.7) },
-      { name: 'job-signal-blend', w: sectionHot(7, 0.4), bias: 0.2, out: outHot(7, 0.66) }
+      { name: 'due-cards', section: 'study', w: sectionHot(0, 0.45), bias: 0.35, out: outHot(0, 0.7) },
+      { name: 'weak-recall', section: 'problems', w: sectionHot(0, 0.3), bias: 0.15, out: outHot(2, 0.55) },
+      { name: 'reading', section: 'read', w: sectionHot(4, 0.4), bias: 0.2, out: outHot(4, 0.65) },
+      { name: 'deadline', section: 'plan', w: sectionHot(7, 0.4), bias: 0.25, out: outHot(7, 0.7) },
+      { name: 'journal-depth', section: 'journal', w: sectionHot(5, 0.48), bias: 0.28, out: outHot(5, 0.72) },
+      { name: 'journal-echo', section: 'mind', w: sectionHot(5, 0.34), bias: 0.18, out: outHot(6, 0.5) },
+      { name: 'journal-crisis-hold', section: 'journal', w: sectionHot(5, 0.52), bias: 0.3, out: outHot(5, 0.78) },
+      { name: 'journal-reply-rank', section: 'journal', w: sectionHot(5, 0.44), bias: 0.22, out: outHot(5, 0.7) },
+      { name: 'job-signal-blend', section: 'plan', w: sectionHot(7, 0.4), bias: 0.2, out: outHot(7, 0.66) }
     ];
+  }
+  function inferNodeSection(node) {
+    if (!node) return '';
+    if (SEED_NODE_SECTIONS[node.name]) return SEED_NODE_SECTIONS[node.name];
+    if (SECTIONS.includes(node.section)) return node.section;
+    if (!Array.isArray(node.out) || !node.out.length) return '';
+    let best = -Infinity, idx = 0;
+    for (let i = 0; i < Math.min(OUT_DIM, node.out.length); i++) {
+      const v = Number(node.out[i]) || 0;
+      if (v > best) { best = v; idx = i; }
+    }
+    return SECTIONS[idx] || '';
+  }
+  function restoreSpecialistOutputs(net) {
+    const seeds = seedGrownNodes();
+    seeds.forEach(seed => {
+      const node = (net.grownNodes || []).find(n => n && n.name === seed.name);
+      if (!node) return;
+      node.section = seed.section;
+      const idx = SECTIONS.indexOf(seed.section);
+      const specialist = Array.isArray(node.out) ? (Number(node.out[idx]) || 0) : 0;
+      const leaked = Array.isArray(node.out) && node.out.some((v, i) => i !== idx && (Number(v) || 0) > 0.08);
+      if (!Array.isArray(node.out) || node.out.length !== OUT_DIM || specialist < 0.45 || leaked) {
+        node.out = seed.out.slice();
+      }
+    });
   }
   function ensureGrownNodes(net) {
     if (!net) return net;
@@ -390,7 +427,10 @@ window.SFNeuralNet = (() => {
           (node.w || []).forEach((v, i) => { if (i < IN_DIM) w[i] = +v || 0; });
           node.w = w;
         }
+        const sec = inferNodeSection(node);
+        if (sec) node.section = sec;
       });
+      restoreSpecialistOutputs(net);
     }
     return net;
   }
@@ -428,10 +468,15 @@ window.SFNeuralNet = (() => {
     const nodes = Array.isArray(net && net.grownNodes) ? net.grownNodes : [];
     const idx = SECTIONS.indexOf(section);
     if (idx < 0 || !nodes.length) return;
-    nodes.forEach(node => { if (node && node.section === section) node.lastUsed = net.realSampleCount || 0; });
+    nodes.forEach(node => {
+      if (!node) return;
+      const nodeSec = inferNodeSection(node);
+      if (nodeSec === section) node.lastUsed = net.realSampleCount || 0;
+    });
     retireUnusedNodes(net, section);
     const lr = 0.05 * clamp(Number(reward) || 0.8, 0.2, 1.4);
     nodes.forEach(node => {
+      if (!node || inferNodeSection(node) !== section) return;
       node.out = Array.isArray(node.out) && node.out.length === OUT_DIM ? node.out : new Array(OUT_DIM).fill(0);
       for (let k = 0; k < OUT_DIM; k++) {
         const target = k === idx ? 0.85 : 0.02;
@@ -732,7 +777,7 @@ window.SFNeuralNet = (() => {
       problems: [probAcc, probQuota, ratingTier, trackBreadth, clamp(tracks.filter(t => (+t.rating || 1050) < 1100).length / Math.max(1, tracks.length), 0, 1), clamp(savedConc / 20, 0, 1), probQuota, clamp(pHist.filter(x => x && x.hint).length / Math.max(1, pHist.length), 0, 1)],
       test: [testAcc, testCadence, conceptCov, testSpeed, testAcc, clamp(rs.filter(r => (+r.acc || 0) < 70).length / Math.max(1, rs.length), 0, 1), testSpeed, clamp(dueCards / Math.max(8, cards.length), 0, 1)],
       read: [activeBookProg, trophies, wpmCal, readConsist, clamp(((st.mind && st.mind.readMin && +st.mind.readMin[dToday]) || 0) / 40, 0, 1), clamp(activeBooks.length / 4, 0, 1), wpmCal, trophies],
-      journal: [journalToday, cadence7d, jDepth, echoLink, clamp(journals.length / 30, 0, 1), clamp(tags / 8, 0, 1), clamp(((st.mind && st.mind.chat && st.mind.chat.length) || 0) / 12, 0, 1), clamp(((st.plan && st.plan.events) || []).length / 10, 0, 1)],
+      journal: [journalToday, cadence7d, jDepth, echoLink, clamp(journals.length / 30, 0, 1), clamp(tags / 8, 0, 1), clamp(((st.mind && st.mind.chat && st.mind.chat.length) || 0) / 12, 0, 1), clamp((((st.mind && st.mind.reminders) || []).filter(r => r && !r.done).length) / 8, 0, 1)],
       mind: [focusNorm, wordMastery, coachAcc, eyeNorm, clamp(((st.mind && +st.mind.best) || 3) / 9, 0, 1), words.length ? clamp(words.filter(w => (+w.due || 0) <= now).length / words.length, 0, 1) : 0, secRecency(net, 'mind', now), coachAcc],
       plan: [goalUrg, courseHealth, budgetDisc, circadianPhase, clamp(dailyJobs / 5, 0, 1), clamp((+(brief.preferences && brief.preferences.currentPay) || 0) / 40, 0, 1), clamp(((st.plan && st.plan.events) || []).length / 8, 0, 1), clarifyGap]
     };
@@ -1374,11 +1419,17 @@ window.SFNeuralNet = (() => {
     updatePersona(net, sample.section, sample.reward, sample.meta);
   }
 
-  function routeRealSample(net, sample) {
-    net.realSampleCount = (net.realSampleCount || 0) + 1;
+  function isSimulatedTrainSource(meta) {
+    const src = String((meta && meta.source) || '');
+    return src === 'journal-pretrain' || src === 'journal-pretrain-node';
+  }
+
+  function routeRealSample(net, sample, opts = {}) {
+    const countReal = opts.countReal !== false;
+    if (countReal) net.realSampleCount = (net.realSampleCount || 0) + 1;
     const trainTotal = _heavy.replayBuffer.length + _ingestQueue.length;
     // Hold out every 5th real sample (after initial 4 training samples) into disjoint validationSet
-    const sendToVal = trainTotal >= 4 && (net.realSampleCount % 5 === 0);
+    const sendToVal = countReal && trainTotal >= 4 && (net.realSampleCount % 5 === 0);
     if (sendToVal) {
       pushValidation(sample, _heavy);
       net.telemetry.validationSize = _heavy.validationSet.length;
@@ -1429,7 +1480,7 @@ window.SFNeuralNet = (() => {
     if (!net.enabled) return null;
     const sample = sanitizeSample(targetSection, reward, xOverride, meta, { allowSynthetic: false });
     if (!sample) return null;
-    const routed = routeRealSample(net, sample);
+    const routed = routeRealSample(net, sample, { countReal: !isSimulatedTrainSource(meta) });
     if (routed.split === 'validation') {
       return { split: 'validation', promoted: false, valSize: _heavy.validationSet.length, probs: forward(sample.x, net).probs };
     }

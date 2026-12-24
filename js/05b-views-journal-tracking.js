@@ -102,7 +102,8 @@ function renderJournalTracking(v, tab) {
   if (jt === 'goals') {
     const goals = (S.plan.goals || []).filter(g => goalFilter === 'all' || g.cat === goalFilter);
     goals.forEach(g => {
-      const tp = window.SFBrain && SFBrain.parseTemporality ? SFBrain.parseTemporality(g.temporality || g.date || '', tStr) : { date: g.date || '', daysLeft: null, horizon: '' };
+      let tp = window.SFBrain && SFBrain.parseTemporality ? SFBrain.parseTemporality(g.temporality || g.date || '', tStr) : { date: g.date || '', daysLeft: null, horizon: '' };
+      if ((!tp || !tp.date) && g.date && window.SFBrain && SFBrain.parseTemporality) tp = SFBrain.parseTemporality(g.date, tStr);
       g._tp = tp;
     });
     mainHtml = `<div class="grid-asym">

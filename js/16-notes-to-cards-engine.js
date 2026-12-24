@@ -674,7 +674,7 @@ window.SFNoteEngine = (() => {
 
   async function draftCards(text, maxCards) {
     const made = generateFromText(String(text || ''), { maxCards });
-    let cards = (made && Array.isArray(made.cards) ? made.cards : []).map(c => ({ front: String(c.front || '').trim(), back: String(c.back || '').trim(), angle: c.angle || 'note' })).filter(c => c.front && c.back);
+    let cards = (made && Array.isArray(made.cards) ? made.cards : []).map(c => ({ front: String(c.front || '').trim(), back: String(c.back || '').trim(), angle: c.angle || c.genAngle || 'if_cond' })).filter(c => c.front && c.back);
     if (!cards.length) cards = literalPairs(text).slice(0, maxCards);
     if (typeof window !== 'undefined' && window.SFCatalog && SFCatalog.applyCardRules) cards = SFCatalog.applyCardRules(cards);
     return { cards: cards.slice(0, maxCards), usedAI: false, truncated: false };
@@ -683,7 +683,7 @@ window.SFNoteEngine = (() => {
   async function generateCardsFromNote(opts = {}) {
     const m = ensureMatrix();
     const res = await draftCards(String(opts.text || ''), clamp(+opts.maxCards || 24, 1, 80));
-    res.cards.forEach(c => { c.angle = 'note'; c.align = m.preferredAlign; });
+    res.cards.forEach(c => { c.angle = c.angle || c.genAngle || 'if_cond'; c.align = m.preferredAlign; });
     const pr = (opts.program || 'General').trim() || 'General';
     const yr = (opts.year || 'Year 1').trim() || 'Year 1';
     const cr = (opts.course || 'General').trim() || 'General';

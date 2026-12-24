@@ -180,7 +180,7 @@ export function trainJournalPal(opts = {}) {
     after,
     therapy
   });
-  if (rankerChanged || therapyChanged || !prev.pretrainedAt) {
+  if (rankerChanged || !prev.pretrainedAt) {
     bundle.pretrainedAt = new Date().toISOString();
   } else {
     bundle.pretrainedAt = prev.pretrainedAt;

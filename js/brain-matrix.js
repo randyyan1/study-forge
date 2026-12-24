@@ -50,36 +50,14 @@ window.SFBrain = (() => {
 
   function seedDefaultMatrixGoals() {
     const list = ensureMatrix();
-    // Drop legacy confusing placeholder goal if still present and untouched
-    if (list.some(x => x.id === 'dm-r-1' && !x.done)) {
-      const H = hub();
-      H.matrixGoals = list.filter(x => x.id !== 'dm-r-1');
-    }
-    const curList = ensureMatrix();
-    if (curList.length) return;
-    const courses = (S.plan && Array.isArray(S.plan.courses)) ? S.plan.courses : [];
-    courses.slice(0, 2).forEach((c, idx) => {
-      curList.push({
-        id: 'dm-c-' + idx,
-        title: 'Close gap in ' + (c.name || 'Course'),
-        lane: 'academic',
-        quadrant: idx === 0 ? 'do' : 'schedule',
-        rationale: 'Weighted course target & exam readiness',
-        done: false,
-        custom: true
-      });
+    const H = hub();
+    // Keep Decision Matrix goals off the student profile. Drop untouched starter items.
+    H.matrixGoals = list.filter(x => {
+      if (!x) return false;
+      if (x.id === 'dm-r-1' && !x.done) return false;
+      if ((x.id === 'dm-v-1' || /^dm-c-\d+$/.test(String(x.id || ''))) && !x.done) return false;
+      return true;
     });
-    curList.push(
-      {
-        id: 'dm-v-1',
-        title: 'Clear due flashcards & tricky cards',
-        lane: 'academic',
-        quadrant: 'quick',
-        rationale: 'Protects retention streak',
-        done: false,
-        custom: true
-      }
-    );
   }
 
   function daysBetween(fromStr, toStr) {
@@ -349,18 +327,13 @@ window.SFBrain = (() => {
       if (k) transcriptCategories[k] = (transcriptCategories[k] || 0) + 1;
     }));
     goals.forEach(g => {
-      if (g.temporality) {
-        const tp = parseTemporality(g.temporality, d);
-        if (tp.date) g.date = tp.date;
-        g._urgency = tp.urgency;
-        g._daysLeft = tp.daysLeft;
-        g._horizon = tp.horizon;
-      } else if (g.date) {
-        const tp = parseTemporality(g.date, d);
-        g._urgency = tp.urgency;
-        g._daysLeft = tp.daysLeft;
-        g._horizon = tp.horizon;
-      }
+      let tp = g.temporality ? parseTemporality(g.temporality, d) : null;
+      if (tp && tp.date) g.date = tp.date;
+      else if (g.date) tp = parseTemporality(g.date, d);
+      if (!tp) return;
+      g._urgency = tp.urgency;
+      g._daysLeft = tp.daysLeft;
+      g._horizon = tp.horizon;
     });
     const stalledGoals = goals.filter(g => (+g.prog || 0) < 100).sort((a, b) => (b._urgency || 0) - (a._urgency || 0) || (+a.prog || 0) - (+b.prog || 0));
     const pinnedDue = dueReminders(d);

@@ -1251,3 +1251,212 @@ test('undated goals and journal plans land on the calendar without duplicates', 
   assert.equal(tpCtx.parseTemporality('March 31', '2026-03-01').date, '2026-03-31');
   assert.match(brainSrc, /namedCalendarDate/);
 });
+
+test('matrix goal urgency uses the repaired calendar date when temporality is not a date', () => {
+  const core = fs.readFileSync(path.join(root, 'js/01a-core-ai.js'), 'utf8');
+  const start = core.indexOf('const addDays=');
+  const end = core.indexOf('const normWord=');
+  const goal = { id: 'g5', title: 'May I review the kidney lecture?', cat: 'Academic', temporality: 'May I review the kidney lecture?', prog: 0 };
+  const state = {
+    hub: { matrixGoals: [], st: {} },
+    plan: { courses: [], goals: [goal, { id: 'g1', title: 'Finish anatomy notes', cat: 'Academic', temporality: 'next week', date: '2026-12-31', prog: 10 }], events: [], transcripts: [] },
+    mind: { journal: [], reminders: [], rev: {}, focus: {}, echoes: [] },
+    cards: [], books: [], lib: [], words: [],
+    brain: { policy: {} },
+    problems: { tracks: {}, hist: [] }
+  };
+  const ctx = makeBrowserCtx({
+    S: state, save: () => {}, today: () => '2026-12-24', logicalDay: () => '2026-12-24',
+    courseStats: () => ({ curAvg: null }), upcomingExamAlerts: () => []
+  });
+  vm.runInContext(core.slice(start, end), ctx);
+  ctx.placeGoalOnCalendar(goal, '2026-12-24');
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/brain-matrix.js'), 'utf8'), ctx);
+  ctx.SFBrain.computeSignals();
+  assert.equal(goal.date, '2026-12-31');
+  assert.equal(goal._daysLeft, 7);
+  assert.equal(goal._urgency, 3);
+  assert.equal(ctx.SFBrain.parseTemporality('May I review the kidney lecture?', '2026-12-24').date, '');
+  assert.equal(ctx.SFBrain.parseTemporality('May 31', '2026-12-24').date, '2027-05-31');
+  const goalsView = fs.readFileSync(path.join(root, 'js/05b-views-journal-tracking.js'), 'utf8');
+  assert.match(goalsView, /\(!tp \|\| !tp\.date\) && g\.date/);
+});
+
+test('journal pretrain trains without counting as real samples', () => {
+  const state = { cards: [], books: [], lib: [], docs: [], words: [], plan: { courses: [], events: [], goals: [] }, mind: { journal: [], rev: {}, focus: {} }, problems: { tracks: {}, hist: [], daily: {} }, brain: { policy: {} }, sessions: [], finance: {} };
+  const ctx = makeBrowserCtx({ S: state, document: { addEventListener() {} }, localStorage: { getItem: () => null, setItem() {} }, save: () => {}, today: () => '2026-12-24' });
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/20-personal-neural-net.js'), 'utf8'), ctx);
+  const nn = ctx.SFNeuralNet;
+  const before = nn.ensureNet().realSampleCount || 0;
+  const stepsBefore = nn.ensureNet().steps || 0;
+  nn.trainStep('journal', 0.86, undefined, { source: 'journal-pretrain', recallY: 0.8 });
+  nn.trainStep('journal', 0.86, undefined, { source: 'journal-pretrain-node', recallY: 0.8 });
+  assert.equal(nn.ensureNet().realSampleCount || 0, before);
+  assert.ok((nn.ensureNet().steps || 0) >= stepsBefore);
+  nn.trainStep('journal', 0.9, undefined, { source: 'journal-save', recallY: 0.9 });
+  assert.equal(nn.ensureNet().realSampleCount || 0, before + 1);
+});
+
+test('journal tracking neuron ignores auto-placed calendar goals', () => {
+  const state = { cards: [], books: [], lib: [], docs: [], words: [], plan: { courses: [], events: [], goals: [] }, mind: { journal: [], rev: {}, focus: {}, reminders: [], chat: [] }, problems: { tracks: {}, hist: [], daily: {} }, brain: { policy: {} }, sessions: [], finance: {} };
+  const ctx = makeBrowserCtx({ S: state, document: { addEventListener() {} }, localStorage: { getItem: () => null, setItem() {} }, save: () => {}, today: () => '2026-12-24' });
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/20-personal-neural-net.js'), 'utf8'), ctx);
+  const before = ctx.SFNeuralNet.encodeContext(state, 10).bySection.journal[7];
+  state.plan.events = [{ id: 'e1', date: '2026-12-31', title: 'Finish anatomy notes', goalId: 'g1' }];
+  const afterCalendar = ctx.SFNeuralNet.encodeContext(state, 10).bySection.journal[7];
+  state.mind.reminders = [{ id: 'r1', text: 'review kidney lecture', done: false }];
+  const afterReminder = ctx.SFNeuralNet.encodeContext(state, 10).bySection.journal[7];
+  assert.equal(afterCalendar, before);
+  assert.ok(afterReminder > afterCalendar);
+});
+
+test('study training keeps specialist node outputs on their own sections', () => {
+  const state = { cards: [], books: [], lib: [], docs: [], words: [], plan: { courses: [], events: [], goals: [] }, mind: { journal: [], rev: {}, focus: {} }, problems: { tracks: {}, hist: [], daily: {} }, brain: { policy: {} }, sessions: [], finance: {} };
+  const ctx = makeBrowserCtx({ S: state, document: { addEventListener() {} }, localStorage: { getItem: () => null, setItem() {} }, save: () => {}, today: () => '2026-12-24' });
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/20-personal-neural-net.js'), 'utf8'), ctx);
+  const nn = ctx.SFNeuralNet;
+  for (let i = 0; i < 12; i++) nn.trainStep('study', 1.0, undefined, { source: 'card-feedback', recallY: 0.9 });
+  const nodes = nn.ensureNet().grownNodes;
+  const journal = nodes.find(n => n.name === 'journal-crisis-hold');
+  const reading = nodes.find(n => n.name === 'reading');
+  const due = nodes.find(n => n.name === 'due-cards');
+  assert.ok(journal.out[5] >= 0.7, 'journal specialist should stay on journal');
+  assert.ok((journal.out[0] || 0) < 0.05, 'study training must not retarget journal nodes');
+  assert.ok(reading.out[4] >= 0.6, 'reading specialist should stay on reading');
+  assert.ok((reading.out[0] || 0) < 0.05, 'study training must not retarget reading nodes');
+  assert.ok(due.out[0] >= 0.7, 'due-cards should remain a study specialist');
+});
+
+test('note-generated cards keep their generation angle and train the card matrix', async () => {
+  const catalogSrc = fs.readFileSync(path.join(root, 'js/27-app-catalog.js'), 'utf8');
+  const noteSrc = fs.readFileSync(path.join(root, 'js/16-notes-to-cards-engine.js'), 'utf8');
+  const state = { cards: [], studyUnits: [], brain: {}, uiLang: 'en', cardRules: '' };
+  const ctx = makeBrowserCtx({
+    S: state, save: () => {}, rid: () => 'id' + Math.random().toString(36).slice(2, 8),
+    addCard: (front, back, deck) => { state.cards.push({ id: 'c' + state.cards.length, front, back, deck, course: deck }); },
+    today: () => '2026-12-24'
+  });
+  vm.runInContext(catalogSrc, ctx);
+  vm.runInContext(noteSrc, ctx);
+  await ctx.SFNoteEngine.generateCardsFromNote({
+    text: 'If arterial pressure falls, perfusion to organs decreases. Heart failure reduces pump output.',
+    course: 'Physio',
+    maxCards: 8
+  });
+  assert.ok(state.cards.length >= 2);
+  assert.ok(state.cards.every(c => c.genAngle && c.genAngle !== 'note'));
+  const before = ctx.SFNoteEngine.ensureMatrix().angleWeights.if_cond;
+  state.cards.filter(c => c.genAngle === 'if_cond').forEach(c => ctx.SFNoteEngine.observeReviewOutcome(c, 0, 4));
+  assert.ok(ctx.SFNoteEngine.ensureMatrix().angleWeights.if_cond > before);
+});
+
+test('student card guidelines control one-fact filtering and French fronts', () => {
+  const state = { uiLang: 'en', cardRules: 'Keep wording close to the notes.', brain: { policy: { promptRules: '' } } };
+  const ctx = makeBrowserCtx({ S: state });
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/27-app-catalog.js'), 'utf8'), ctx);
+  const cards = [
+    { front: 'Where are the receptors?', back: 'Receptors are present in the cells.' },
+    { front: 'Are receptors present in the cells?', back: 'Yes.' }
+  ];
+  const custom = ctx.SFCatalog.applyCardRules(cards);
+  assert.equal(custom.length, 2);
+  state.cardRules = 'Ask in French';
+  const fr = ctx.SFCatalog.applyCardRules([{ front: 'What happens when arterial pressure falls?', back: 'Perfusion decreases.' }]);
+  assert.equal(fr[0].front, 'Que se passe-t-il lorsque arterial pressure falls ?');
+  state.cardRules = '';
+  const defaults = ctx.SFCatalog.applyCardRules(cards);
+  assert.equal(defaults.length, 1);
+});
+
+test('boot does not seed hidden Decision Matrix goals', () => {
+  const boot = fs.readFileSync(path.join(root, 'js/08b-sync-boot.js'), 'utf8');
+  const matrix = fs.readFileSync(path.join(root, 'js/brain-matrix.js'), 'utf8');
+  assert.match(boot, /SFBrain\.seedDefaultMatrixGoals\(\)/);
+  const state = { hub: { matrixGoals: [{ id: 'dm-v-1', title: 'Clear due flashcards & tricky cards', done: false, custom: true }] }, plan: { courses: [{ name: 'Physio' }] }, mind: {} };
+  const ctx = makeBrowserCtx({ S: state, save: () => {}, today: () => '2026-12-24', logicalDay: () => '2026-12-24', addDays: d => d, rid: () => 'r1' });
+  vm.runInContext(matrix, ctx);
+  ctx.SFBrain.seedDefaultMatrixGoals();
+  assert.deepEqual(state.hub.matrixGoals, []);
+  assert.doesNotMatch(matrix, /Clear due flashcards & tricky cards/);
+});
+
+test('decision search ignores generic literature words and keeps query terms', () => {
+  const bhSrc = fs.readFileSync(path.join(root, 'js/21-behavior-telemetry.js'), 'utf8');
+  const resSrc = fs.readFileSync(path.join(root, 'js/11-research-engine.js'), 'utf8');
+  const bankSrc = fs.readFileSync(path.join(root, 'js/brain-matrix.js'), 'utf8');
+  const state = { brain: { searchPriors: {}, researchCache: {} }, sec: {}, lib: [], docs: [], problems: { qaDb: [], savedConcepts: [] }, cards: [], mind: { journal: [] } };
+  const ctx = makeBrowserCtx({ S: state, save: () => {}, today: () => '2026-12-23', hasAI: () => false });
+  vm.runInContext(bankSrc, ctx);
+  vm.runInContext(bhSrc, ctx);
+  vm.runInContext(resSrc, ctx);
+  const litTitles = q => [...(ctx.SFResearch.runDecisionSearch(q).hits || []).filter(h => h.sourceType === 'Literature').map(h => h.title)];
+  assert.deepEqual(litTitles('pressure assessment'), ['High Blood Pressure']);
+  assert.deepEqual(litTitles('works'), []);
+  assert.deepEqual(litTitles('research'), []);
+  assert.ok(litTitles('study and sleep').includes('Circadian Rhythms'));
+  assert.equal(litTitles('study and sleep').includes('COPD'), false);
+});
+
+test('decision search keeps local hits on distinctive query words', () => {
+  const bhSrc = fs.readFileSync(path.join(root, 'js/21-behavior-telemetry.js'), 'utf8');
+  const resSrc = fs.readFileSync(path.join(root, 'js/11-research-engine.js'), 'utf8');
+  const bankSrc = fs.readFileSync(path.join(root, 'js/brain-matrix.js'), 'utf8');
+  const state = {
+    brain: { searchPriors: {}, researchCache: {} },
+    sec: {},
+    lib: [{ id: 'n1', title: 'The page notes', hl: [{ txt: 'opens itself' }], course: 'Notes', unit: '1', n: 1 }],
+    docs: [],
+    problems: { qaDb: [], savedConcepts: [] },
+    cards: [
+      { id: 'c1', front: 'What is a study plan?', back: 'A schedule for review.', course: 'Physio', unit: '1' },
+      { id: 'c2', front: 'How does sleep affect memory?', back: 'Sleep consolidates memory.', course: 'Physio', unit: '1' }
+    ],
+    mind: { journal: [{ id: 'j1', d: '2026-12-24', txt: 'I studied sleep and felt tired.' }] }
+  };
+  const ctx = makeBrowserCtx({ S: state, save: () => {}, today: () => '2026-12-24', hasAI: () => false });
+  vm.runInContext(bankSrc, ctx);
+  vm.runInContext(bhSrc, ctx);
+  vm.runInContext(resSrc, ctx);
+  const titles = q => [...(ctx.SFResearch.runDecisionSearch(q).hits || []).map(h => h.title)];
+  const sleepHits = titles('study and sleep');
+  assert.ok(sleepHits.includes('How does sleep affect memory?'));
+  assert.equal(sleepHits.includes('What is a study plan?'), false);
+  assert.deepEqual(titles('and the'), []);
+  assert.deepEqual(titles('the page'), []);
+  assert.ok(titles('sleep').includes('How does sleep affect memory?'));
+});
+
+test('journal companion stays in English unless the text is actually French', () => {
+  const src = fs.readFileSync(path.join(root, 'js/26-journal-companion.js'), 'utf8');
+  const state = { uiLang: 'en', me: { companion: 'adhd' }, brain: {}, plan: { goals: [] }, mind: { journal: [] } };
+  const ctx = makeBrowserCtx({ S: state, save: () => {}, document: { readyState: 'complete', addEventListener() {} }, fetch: async () => ({ ok: false }) });
+  vm.runInContext(src, ctx);
+  const mixed = ctx.SFJournalChat.reply('Please stay with me dans this feeling.', false);
+  assert.match(mixed, /sounds like|here with|still open|say a little more|where are you/i);
+  assert.doesNotMatch(mixed, /On dirait|encore ouvert|en dire/i);
+  const french = ctx.SFJournalChat.reply('Je ne peux pas commencer le travail. Je me sens dispersé.', false);
+  assert.match(french, /On dirait|Je suis/i);
+});
+
+test('journal pal trainer does not refresh pretrainedAt for therapy-only snapshot changes', async () => {
+  const { trainJournalPal } = await import('../scripts/train-journal-pal.mjs');
+  const pre = JSON.parse(fs.readFileSync(path.join(root, 'data/journal-companion-pretrain.json'), 'utf8'));
+  const tmp = path.join(os.tmpdir(), 'journal-pal-pretrained-at.json');
+  const stale = Object.assign({}, pre, { therapy: { rounds: 0, passed: false, samples: [] } });
+  fs.writeFileSync(tmp, JSON.stringify(stale));
+  const prevPath = process.env.SF_JOURNAL_PRETRAIN_PATH;
+  process.env.SF_JOURNAL_PRETRAIN_PATH = tmp;
+  try {
+    const trained = trainJournalPal();
+    assert.equal(trained.passed, true);
+    const next = JSON.parse(fs.readFileSync(tmp, 'utf8'));
+    assert.equal(next.pretrainedAt, pre.pretrainedAt);
+    assert.equal(next.neural.realSampleCount, 0);
+  } finally {
+    if (prevPath == null) delete process.env.SF_JOURNAL_PRETRAIN_PATH;
+    else process.env.SF_JOURNAL_PRETRAIN_PATH = prevPath;
+    fs.unlinkSync(tmp);
+  }
+  const decade = fs.readFileSync(path.join(root, 'scripts/pretrain-journal-10y.mjs'), 'utf8');
+  assert.match(decade, /realSampleCount:\s*0/);
+});

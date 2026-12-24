@@ -296,13 +296,23 @@ Return ONLY a JSON array: [{"type":"Research Paper","title":"","author":"","sour
 
   function runDecisionSearch(rawQuery, ctx = {}) {
     const expansion = expandDecisionQuery(rawQuery, ctx);
-    const qToks = expansion.query.toLowerCase().replace(/[^a-z0-9à-ÿ\s]/g, ' ').split(/\s+/).filter(w => w.length >= 3);
-    const LIT_STOP = new Set(['the','and','for','with','from','that','this','what','when','how','why','does','are','not','into','more','less','your','you','our','about','page','opens','itself','used','where','text','full','have','has','was','were','been','should','would','could']);
-    const litToks = expansion.query.toLowerCase().replace(/[^a-z0-9à-ÿ\s]/g, ' ').split(/\s+/).filter(w => w.length >= 4 && !LIT_STOP.has(w));
+    const LIT_STOP = new Set(['the','and','for','with','from','that','this','what','when','how','why','does','are','not','into','more','less','your','you','our','about','page','opens','itself','used','where','text','full','have','has','was','were','been','should','would','could','study','review','paper','article','research','works','assessment','notes','card','cards']);
+    const queryToks = expansion.query.toLowerCase().replace(/[^a-z0-9à-ÿ\s]/g, ' ').split(/\s+/).filter(Boolean);
+    const matchToks = queryToks.filter(w => w.length >= 3 && !LIT_STOP.has(w));
+    const litToks = queryToks.filter(w => w.length >= 4 && !LIT_STOP.has(w));
+    const tokenInHay = (hay, token) => {
+      const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return new RegExp('(?:^|[^a-z0-9à-ÿ])' + escaped + '(?:$|[^a-z0-9à-ÿ])').test(hay);
+    };
     const literatureFitsQuery = item => {
       if (!litToks.length) return false;
-      const hay = `${item.title || ''} ${item.why || ''} ${item.field || ''}`.toLowerCase();
-      return litToks.some(t => hay.includes(t));
+      const titleField = `${item.title || ''} ${item.field || ''}`.toLowerCase();
+      const hay = `${titleField} ${item.why || ''}`.toLowerCase();
+      const titleHits = litToks.filter(t => titleField.includes(t)).length;
+      const hayHits = litToks.filter(t => hay.includes(t)).length;
+      if (titleHits) return true;
+      if (litToks.length === 1) return hayHits === 1;
+      return hayHits >= 2;
     };
     const rawCandidates = [];
     const seenFp = new Set();
@@ -311,8 +321,8 @@ Return ONLY a JSON array: [{"type":"Research Paper","title":"","author":"","sour
       const title = String(item.title || 'Source').trim().slice(0, 96);
       const snippet = String(item.snippet || '').trim().slice(0, 220);
       const hay = `${title} ${snippet} ${item.topic || ''}`.toLowerCase();
-      let overlap = qToks.length ? qToks.filter(t => hay.includes(t)).length / qToks.length : 0.35;
-      if (!qToks.length) return;
+      if (!matchToks.length) return;
+      const overlap = matchToks.filter(t => tokenInHay(hay, t)).length / matchToks.length;
       if (overlap === 0 && !item.alwaysInclude) return;
 
       const fp = (typeof window !== 'undefined' && window.SFNoteEngine && SFNoteEngine.fingerprint)

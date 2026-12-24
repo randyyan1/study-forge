@@ -342,7 +342,7 @@ const bundle = {
   },
   neural: {
     steps: net.steps,
-    realSampleCount: net.realSampleCount,
+    realSampleCount: 0,
     grownNodes: (net.grownNodes || []).map(n => n.name),
     sectionCounts: net.sectionCounts,
     journalGain: net.sectionGains && net.sectionGains.journal,
@@ -351,12 +351,12 @@ const bundle = {
   before: {
     steps: before.steps,
     grownNodes: before.grownNodes,
-    realSampleCount: before.realSampleCount || 0
+    realSampleCount: 0
   },
   after: {
     steps: after.steps,
     grownNodes: after.grownNodes,
-    realSampleCount: after.realSampleCount || net.realSampleCount
+    realSampleCount: 0
   },
   size
 };
