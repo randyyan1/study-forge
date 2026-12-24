@@ -777,7 +777,9 @@ async function hydrateHeavyFromIdb(){
 
 function flush(){
   clearTimeout(_sv);_sv=0;if(typeof checkAch==='function')checkAch(true);
-  if(_idbHydrated||(S.cards&&S.cards.length>900)||(S.books&&S.books.length>80)||(S.lib&&S.lib.length>120)||(S.mind&&S.mind.journal&&S.mind.journal.length>25)||(S.sessions&&S.sessions.length>60)||(S.brain&&S.brain.neuralNet&&(S.brain.neuralNet.modelVer||0)>0)){
+  // Heavy neural history lives in IndexedDB. Do not write it until hydration finishes,
+  // or an early save replaces replay, validation, anchors, and the ingest queue with empty memory.
+  if(_idbHydrated){
     persistHeavyToIdb();
   }
   let packed='';

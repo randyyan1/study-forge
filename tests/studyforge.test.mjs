@@ -1657,7 +1657,7 @@ test('real study events become neural samples and predictions feed matrix and ca
     ['book:updated', { title: 'Note', hour: 11 }],
     ['lab:completed', { matched: 4, total: 5, hour: 11 }],
     ['grade:updated', { course: 'Physio', hour: 11 }],
-    ['card:edited', { course: 'Physio', hour: 11 }],
+    ['cards:changed', { id: 'c1', course: 'Physio', hour: 11 }],
     ['echo:kept', { id: 'e1', hour: 11 }],
     ['eye:completed', { acc: 80, sec: 40, hour: 11 }]
   ];
@@ -1673,6 +1673,27 @@ test('real study events become neural samples and predictions feed matrix and ca
   assert.ok((hv.replayBuffer.length + hv.validationSet.length + (hv.ingestQueue || []).length) >= 8);
   const valIds = new Set(hv.validationSet.map(x => x.id));
   assert.ok(hv.replayBuffer.every(x => !valIds.has(x.id)));
+  const labeled = hv.replayBuffer.concat(hv.validationSet, hv.ingestQueue || []);
+  const dwell = labeled.find(s => s.meta && s.meta.dwellSec === 18);
+  const eye = labeled.find(s => s.meta && s.meta.source === 'eye');
+  assert.ok(dwell && dwell.latY == null, 'Reader dwell must not become a latency label');
+  assert.ok(eye && eye.latY == null, 'Eye session length must not become a latency label');
+  const beforeEditPair = nn.ensureNet().realSampleCount;
+  nn.observe('card:edited', { course: 'Physio', hour: 11 });
+  nn.observe('cards:changed', { id: 'c1', course: 'Physio', hour: 11 });
+  assert.equal(nn.ensureNet().realSampleCount, beforeEditPair + 1, 'One card edit should create one sample');
+  const beforeBlind = nn.ensureNet().realSampleCount;
+  nn.observe('eye:completed', { acc: null, mode: 'pursuit', sec: 30, hour: 11 });
+  assert.equal(nn.ensureNet().realSampleCount, beforeBlind + 1);
+  const blind = nn.exportHeavyState();
+  const blindEye = blind.replayBuffer.concat(blind.validationSet, blind.ingestQueue || []).find(s => s.meta && s.meta.mode === 'pursuit');
+  assert.ok(blindEye && blindEye.recallY == null, 'Missing eye accuracy must not train as failed recall');
+  const queued = { id: 'queued_local', section: 'study', targetIdx: 0, x: nn.encodeContext(state, 11).flat.slice(), hour: 11, reward: 0.8, recallY: null, latY: null, stratum: 'study:general', isHard: false, ts: Date.now(), synthetic: false, meta: {} };
+  const remoteQ = Object.assign({}, queued, { id: 'queued_remote' });
+  nn.hydrateHeavyState({ modelVer: nn.ensureNet().modelVer, replayBuffer: blind.replayBuffer, validationSet: blind.validationSet, ingestQueue: [queued] }, true);
+  assert.ok(nn.exportHeavyState().ingestQueue.some(s => s.id === 'queued_local'), 'Hydration should keep a saved ingest sample when memory already has queued rows');
+  assert.equal(nn.mergeHeavyState({ modelVer: nn.ensureNet().modelVer, ingestQueue: [remoteQ] }), true);
+  assert.ok(nn.exportHeavyState().ingestQueue.some(s => s.id === 'queued_remote'), 'Sync merge should keep a remote ingest sample');
 
   const pred = nn.predict(state, 11);
   assert.ok(pred.affinityWeight > 0, 'Real samples should give matrix a neural affinity weight');

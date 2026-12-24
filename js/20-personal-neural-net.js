@@ -165,9 +165,7 @@ window.SFNeuralNet = (() => {
     if (!Array.isArray(_heavy.validationSet)) _heavy.validationSet = [];
     if (!Array.isArray(_heavy.ingestQueue)) _heavy.ingestQueue = [];
     if (!Array.isArray(_heavy.upgradeLog)) _heavy.upgradeLog = [];
-    if (!_ingestQueue.length && _heavy.ingestQueue.length) {
-      _heavy.ingestQueue.forEach(s => { if (s && !s.synthetic) _ingestQueue.push(s); });
-    }
+    mergeIngestSamples(_heavy.ingestQueue);
     _heavy.modelVer = Math.max(_heavy.modelVer || 0, net.modelVer || 0);
   }
 
@@ -674,6 +672,21 @@ window.SFNeuralNet = (() => {
 
   function persistIngestQueue() {
     _heavy.ingestQueue = _ingestQueue.slice(-REPLAY_MAX);
+  }
+
+  function mergeIngestSamples(rows) {
+    if (!Array.isArray(rows) || !rows.length) return;
+    const seen = new Set();
+    _ingestQueue.forEach(s => { if (s && s.id) seen.add(s.id); });
+    (_heavy.replayBuffer || []).forEach(s => { if (s && s.id) seen.add(s.id); });
+    (_heavy.validationSet || []).forEach(s => { if (s && s.id) seen.add(s.id); });
+    rows.forEach(s => {
+      if (!s || s.synthetic) return;
+      if (s.id && seen.has(s.id)) return;
+      _ingestQueue.push(s);
+      if (s.id) seen.add(s.id);
+    });
+    if (_ingestQueue.length > REPLAY_MAX) _ingestQueue.splice(0, _ingestQueue.length - REPLAY_MAX);
   }
 
   function getGenMatrixGates() {
@@ -1788,7 +1801,7 @@ window.SFNeuralNet = (() => {
       const missed = (Array.isArray(p.inversions) && p.inversions.length) || (Array.isArray(p.missedNums) && p.missedNums.length) || Number(p.missingCount) > 0;
       return { section: 'study', reward: missed ? 0.42 : 0.78, meta: Object.assign({ source: 'diagnostic', recallY: missed ? 0.22 : 0.72 }, p) };
     }
-    if (ev === 'card:edited' || ev === 'cards:changed') return { section: 'study', reward: ev === 'card:edited' ? 0.72 : 0.75, meta: p };
+    if (ev === 'cards:changed') return { section: 'study', reward: 0.75, meta: p };
     if (ev === 'notes:imported' || ev === 'ink:stroke') return { section: 'notes', reward: 0.9, meta: Object.assign({ source: ev === 'ink:stroke' ? 'ink' : 'note' }, p) };
     if (ev === 'problem:solved') return { section: 'problems', reward: p.ok === false ? 0.5 : 1.05, meta: p };
     if (ev === 'test:completed') return { section: 'test', reward: Math.max(0.4, (Number(p.acc) || 70) / 100), meta: p };
@@ -1796,15 +1809,20 @@ window.SFNeuralNet = (() => {
     if (ev === 'test:item-hit') return { section: 'test', reward: 0.95, meta: Object.assign({ ok: true, recallY: 0.9, source: 'test-hit' }, p) };
     if (ev === 'book:updated' || ev === 'reader:page' || ev === 'reader:dwell') {
       const meta = Object.assign({}, p);
-      if (!Number.isFinite(Number(meta.sec)) && Number.isFinite(Number(p.dwellSec))) meta.sec = Number(p.dwellSec);
+      delete meta.sec;
       return { section: 'read', reward: ev === 'reader:dwell' ? 0.82 : 0.85, meta };
     }
     if (ev === 'journal:saved' || ev === 'echo:kept' || ev === 'reminder:pinned') {
       return { section: 'journal', reward: ev === 'echo:kept' ? 0.88 : ev === 'reminder:pinned' ? 0.8 : 0.95, meta: Object.assign({ source: ev }, p) };
     }
     if (ev === 'eye:completed') {
-      const acc = Number(p.acc);
-      return { section: 'mind', reward: Number.isFinite(acc) ? clamp(0.4 + acc / 160, 0.4, 1.1) : 0.9, meta: Object.assign({ source: 'eye', recallY: Number.isFinite(acc) ? clamp(acc / 100, 0, 1) : 0.8 }, p) };
+      const acc = (p.acc == null || p.acc === '') ? NaN : Number(p.acc);
+      const scored = Number.isFinite(acc);
+      const meta = Object.assign({ source: 'eye' }, p);
+      delete meta.sec;
+      if (scored) meta.recallY = clamp(acc / 100, 0, 1);
+      else delete meta.acc;
+      return { section: 'mind', reward: scored ? clamp(0.4 + acc / 160, 0.4, 1.1) : 0.9, meta };
     }
     if (ev === 'focus:completed' || ev === 'coach:graded' || ev === 'words:changed') return { section: 'mind', reward: 0.9, meta: p };
     if (ev === 'goal:updated' || ev === 'event:added' || ev === 'finance:updated' || ev === 'screentime:logged' || ev === 'grade:updated') return { section: 'plan', reward: 0.8, meta: p };
@@ -2074,8 +2092,8 @@ window.SFNeuralNet = (() => {
     if (Array.isArray(hv.replayBuffer)) _heavy.replayBuffer = hv.replayBuffer.slice(-REPLAY_MAX);
     if (Array.isArray(hv.validationSet)) _heavy.validationSet = hv.validationSet.slice(-VAL_MAX);
     if (Array.isArray(hv.ingestQueue)) {
-      _heavy.ingestQueue = hv.ingestQueue.filter(s => s && !s.synthetic).slice(-REPLAY_MAX);
-      if (!_ingestQueue.length) _heavy.ingestQueue.forEach(s => _ingestQueue.push(s));
+      mergeIngestSamples(hv.ingestQueue);
+      persistIngestQueue();
     }
     if (hv.anchorWeights && isValidMat(hv.anchorWeights.W1, H1_DIM, IN_DIM)) _heavy.anchorWeights = hv.anchorWeights;
     if (hv.fisherDiag && isValidMat(hv.fisherDiag.W1, H1_DIM, IN_DIM)) _heavy.fisherDiag = hv.fisherDiag;
@@ -2107,6 +2125,10 @@ window.SFNeuralNet = (() => {
         if (_heavy.replayBuffer.some(r => r && r.id === s.id)) return;
         pushReplay(s, _heavy);
       });
+    }
+    if (Array.isArray(remoteHv.ingestQueue)) {
+      mergeIngestSamples(remoteHv.ingestQueue);
+      persistIngestQueue();
     }
     net.telemetry.replaySize = _heavy.replayBuffer.length;
     net.telemetry.validationSize = _heavy.validationSet.length;
