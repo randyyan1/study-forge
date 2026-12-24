@@ -31,7 +31,7 @@ function normalizeTimeHHMM(raw) {
 
 function trackingRemindersHTML() {
   const rems = (S.mind.reminders || []).slice().sort((a, b) => Number(!!a.done) - Number(!!b.done) || String(a.dueDate || '').localeCompare(String(b.dueDate || '')));
-  return `<div class="c sq-card" style="margin-bottom:14px">
+  return `<div class="c sq-card">
     <div class="pillbar" style="margin-bottom:8px">
       <h2>Pinned Reminders</h2>
       <span class="m">${rems.filter(r => !r.done).length} active</span>
@@ -57,7 +57,7 @@ function trackingRemindersHTML() {
 }
 
 function trackingWinsHTML() {
-  return `<div class="c sq-card" style="margin-bottom:14px">
+  return `<div class="c sq-card">
     <h2>Deliberate Record</h2>
     <div class="sf-inline-pair" style="margin-bottom:10px">
       <input id="winTxt" placeholder="Meaningful moment, breakthrough, or lesson" style="margin:0">
@@ -106,7 +106,7 @@ function renderJournalTracking(v, tab) {
       if ((!tp || !tp.date) && g.date && window.SFBrain && SFBrain.parseTemporality) tp = SFBrain.parseTemporality(g.date, tStr);
       g._tp = tp;
     });
-    mainHtml = `<div class="grid-asym">
+    mainHtml = `<div class="grid-asym hub-split">
       <div class="c sq-card">
         <h2>Add Goal</h2>
         <input id="glTitle" placeholder="Goal title">
@@ -168,7 +168,7 @@ function renderJournalTracking(v, tab) {
         return `<div style="border-left:3px solid ${esc(col)};padding-left:6px;margin:2px 0"><b>${esc(x.title)}</b> <small>${esc(normalizeTimeHHMM(x.time))}</small> <button class="b sm" data-a="evdel" data-id="${x.id}">✕</button></div>`;
       }).join('')}</div></div>`;
     }
-    mainHtml = `<div class="grid-asym">
+    mainHtml = `<div class="grid-asym hub-split">
       <div class="c sq-card">
         <div class="pillbar">
           <button class="b sm" style="margin:0" data-a="calprev">‹</button>

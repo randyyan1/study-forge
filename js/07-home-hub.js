@@ -224,8 +224,10 @@ function renderTodayHomeView(v) {
         }).join('')}
       </div>
     </section>
-    ${typeof trackingRemindersHTML==='function'?trackingRemindersHTML():''}
-    ${typeof trackingWinsHTML==='function'?trackingWinsHTML():''}
+    <div class="home-today-tools">
+      ${typeof trackingRemindersHTML==='function'?trackingRemindersHTML():''}
+      ${typeof trackingWinsHTML==='function'?trackingWinsHTML():''}
+    </div>
     ${typeof trackingConsistencyHTML==='function'?trackingConsistencyHTML():''}`;
 }
 

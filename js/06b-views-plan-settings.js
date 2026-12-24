@@ -165,12 +165,12 @@ function renderSettings(v){
 
   let body='';
   if(activeTab==='app'){
-    body=`<div class="grid-2">
-      <div class="c">
+    body=`<div class="settings-general">
+      <div class="c settings-notify">
         <h2>Notifications</h2>
         <button class="b sm pri" data-a="notifyallow">${(typeof Notification!=='undefined'&&Notification.permission==='granted')?'Notifications on':'Allow notifications'}</button>
       </div>
-      <div class="c">
+      <div class="c settings-appear">
         <h2>Appearance &amp; Typography</h2>
         <label class="m"><b>App Font</b>
           <select id="fontSel">
@@ -204,7 +204,7 @@ function renderSettings(v){
           ${window.SFApp&&window.SFApp.canPrompt()?'<button class="b pri sm" style="margin-top:8px" data-app="install">Install StudyForge App</button>':''}
         </div>`:''}
       </div>
-      <div class="c">
+      <div class="c settings-learner">
         <h2>Learner Background</h2>
         <textarea id="bgTxt" style="min-height:140px" placeholder="">${esc((S.me&&S.me.bg)||'')}</textarea>
       </div>
@@ -253,11 +253,11 @@ function renderSettings(v){
         <button class="b sm" data-a="hierrename" data-lvl="program" data-p="${esc(P)}" data-in="${pid}">Rename</button>
       </div>${clsRows}</div>`;
     }).join('');
-    body=`<div class="grid-2">
+    body=`<div class="grid-2 settings-classes">
       <div class="c">
         <h2>Add course</h2>
         <input id="crName" placeholder="Course name">
-        <div class="grid-2 sf-gap-8">
+        <div class="grid-2 sf-pair sf-gap-8">
           <input id="crCred" type="number" min="1" max="12" value="3" placeholder="Credits">
           <input id="crTgt" type="number" min="50" max="100" value="85" placeholder="Target %">
         </div>
@@ -277,7 +277,7 @@ function renderSettings(v){
         <datalist id="clsCrsList">${crsOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
         <datalist id="clsUnitList">${unitOpts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
       </div>
-      <div class="c">
+      <div class="c settings-span">
         <h2>Programs &amp; Classes</h2>
         ${((S.plan&&S.plan.courses)||[]).map(c=>`<div class="row"><div class="row-body"><b>${esc(c.name)}</b></div><button class="b sm" data-a="crdel" data-id="${c.id}" aria-label="Remove course">✕</button></div>`).join('')}
         ${treeHtml||'<div class="m">None yet</div>'}
