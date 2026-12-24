@@ -1658,6 +1658,7 @@ function loadNotifyCtx(extra = {}) {
     SFBrain: extra.SFBrain,
     SFJobs: extra.SFJobs,
     sec: extra.sec,
+    sub: extra.sub,
     render: extra.render || (() => {})
   });
   vm.runInContext(fs.readFileSync(path.join(root, 'js/25-notify.js'), 'utf8'), ctx);
@@ -1980,6 +1981,138 @@ test('notification settings re-render after the notify module loads', () => {
     render: () => { renders += 1; }
   });
   assert.ok(renders >= 1);
+});
+
+test('exam prep banners still show while study review is open', () => {
+  const { ctx, state, host } = loadNotifyCtx({
+    sec: 'study',
+    sub: 'review',
+    matchCardsForEvent: () => [{ id: 'c1', course: 'Anatomy' }],
+    S: {
+      notify: { firstAt: Date.now() - 20 * 864e5, inApp: true, weights: {}, log: [], lastAt: 0 },
+      cards: [{ id: 'c1', course: 'Anatomy', due: 0 }],
+      plan: { events: [{ id: 'ex1', title: 'Anatomy exam' }] },
+      lib: [],
+      finance: {}
+    },
+    SFBrain: {
+      topAction: () => ({
+        id: 'auto-exam-ex1',
+        title: 'Anatomy exam (Today)',
+        action: { type: 'examPrep', id: 'ex1' }
+      })
+    }
+  });
+  ctx.SFNotify.maybeSend();
+  assert.equal(state.notify.pending.kind, 'event');
+  assert.equal(host.hidden, false);
+});
+
+test('locked notification click survives a reload before unlock', async () => {
+  const clicked = {
+    kind: 'resume',
+    title: 'Pick up “Cardiac notes” where you left off?',
+    route: ['read', 'reader'],
+    docId: 'doc-right',
+    at: 2
+  };
+  const first = loadNotifyCtx({
+    locked: true,
+    location: {
+      search: '?sfNotify=1&n=' + encodeURIComponent(JSON.stringify(clicked)),
+      hash: '#read/reader',
+      pathname: '/index.html'
+    },
+    S: {
+      notify: { firstAt: Date.now(), inApp: true, weights: {}, log: [] },
+      cards: [],
+      plan: { events: [] },
+      lib: [{ id: 'doc-right', title: 'Cardiac notes' }],
+      finance: {}
+    }
+  });
+  first.ctx.SFNotify.bootNotify();
+  assert.equal(first.state.notify.openAfterUnlock, true);
+  assert.equal(first.state.notify.pending.docId, 'doc-right');
+
+  const opened = [];
+  const second = loadNotifyCtx({
+    S: first.state,
+    SFLink: { openDocInReader: async id => { opened.push(id); return true; } }
+  });
+  second.ctx.SFNotify.bootNotify();
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(opened.join(','), 'doc-right');
+  assert.equal(second.state.notify.openAfterUnlock, false);
+});
+
+test('turning in-app banners back on sends the daily banner', () => {
+  const actions = {};
+  const { ctx, state, host } = loadNotifyCtx({
+    ACTIONS: actions,
+    S: {
+      notify: { firstAt: Date.now() - 20 * 864e5, inApp: false, weights: {}, log: [], lastAt: 0 },
+      cards: [{ id: 'c1', due: 0 }],
+      plan: { events: [] },
+      lib: [],
+      finance: {}
+    },
+    SFBrain: {
+      topAction: () => ({
+        id: 'auto-due',
+        title: 'Clear 1 due flashcard',
+        action: { type: 'route', g: 'study', s: 'review' }
+      })
+    }
+  });
+  ctx.SFNotify.maybeSend();
+  assert.equal(state.notify.lastAt || 0, 0);
+  actions.notifyinapp();
+  assert.equal(state.notify.inApp, true);
+  assert.equal(host.hidden, false);
+  assert.ok(state.notify.lastAt);
+});
+
+test('an open overlay does not consume the study-day banner', () => {
+  const host = {
+    id: 'sfNotifyHost',
+    hidden: true,
+    innerHTML: '',
+    isConnected: true,
+    setAttribute() {},
+    querySelector() {
+      return { classList: { add() {}, remove() {} }, addEventListener() {}, style: {} };
+    }
+  };
+  const document = {
+    hidden: false,
+    body: { appendChild() {} },
+    getElementById: id => (id === 'sfNotifyHost' ? host : null),
+    querySelector: sel => (String(sel).includes('overlay') ? { className: 'overlay' } : null),
+    createElement: () => host,
+    addEventListener() {}
+  };
+  const { ctx, state } = loadNotifyCtx({
+    document,
+    S: {
+      notify: { firstAt: Date.now() - 20 * 864e5, inApp: true, weights: {}, log: [], lastAt: 0 },
+      cards: [{ id: 'c1', due: 0 }],
+      plan: { events: [] },
+      lib: [],
+      finance: {}
+    },
+    SFBrain: {
+      topAction: () => ({
+        id: 'auto-due',
+        title: 'Clear 1 due flashcard',
+        action: { type: 'route', g: 'study', s: 'review' }
+      })
+    }
+  });
+  ctx.SFNotify.maybeSend();
+  assert.equal(state.notify.lastAt || 0, 0);
+  assert.equal(host.hidden, true);
 });
 
 test('exam prep banners use the review destination instead of the agenda', () => {

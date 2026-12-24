@@ -39,6 +39,7 @@
   };
   const alreadyThere=item=>{
     if(typeof sec==='undefined')return false;
+    if(item&&item.action&&item.action.type==='examPrep')return false;
     const route=item&&item.route||[];
     if(!route[0]||sec!==route[0])return false;
     if(route[1]&&typeof sub!=='undefined'&&sub!==route[1])return false;
@@ -155,6 +156,28 @@
       return parsed&&typeof parsed==='object'?parsed:null;
     }catch(_){return null}
   };
+  const overlayOpen=()=>{
+    try{
+      if(typeof document==='undefined')return false;
+      if(document.getElementById&&document.getElementById('pGo'))return true;
+      return !!(document.querySelector&&document.querySelector('.overlay,.cmd-overlay'));
+    }catch(_){return false}
+  };
+  const holdClick=payload=>{
+    heldClick=payload||null;
+    if(!payload)return;
+    const n=data();
+    n.pending=payload;
+    n.openAfterUnlock=true;
+    save();
+  };
+  const takeHeldClick=()=>{
+    const n=data();
+    const payload=heldClick||(n.openAfterUnlock?n.pending:null);
+    heldClick=null;
+    if(n.openAfterUnlock){n.openAfterUnlock=false;save()}
+    return payload;
+  };
   let bannerTimer=0,showing=null,host=null,waitTimer=0,heldClick=null,wasLocked=false;
 
   const ensureHost=()=>{
@@ -261,7 +284,7 @@
     }
   };
   const openPending=async payload=>{
-    if(appLocked()){heldClick=payload||data().pending||heldClick;return}
+    if(appLocked()){holdClick(payload||data().pending||heldClick);return}
     const p=payload||data().pending||{};
     hideBanner();
     if(isReaderDest(p)){
@@ -306,7 +329,7 @@
   };
   const maybeSend=()=>{
     if(!canDeliver())return;
-    if(typeof document!=='undefined'&&document.getElementById&&document.getElementById('pGo')){
+    if(overlayOpen()){
       if(!waitTimer)waitTimer=setTimeout(()=>{waitTimer=0;maybeSend()},600);
       return;
     }
@@ -357,6 +380,7 @@
       toast(inAppOn()?'In-app banners on':'In-app banners off');
       if(!inAppOn())hideBanner();
       render();
+      if(inAppOn())maybeSend();
     },
     notifyopen:()=>{
       if(appLocked())return;
@@ -369,7 +393,7 @@
         const clicked=Object.assign({},e.data.sfNotifyClick);
         data().pending=clicked;
         save();
-        if(appLocked()){heldClick=clicked;return}
+        if(appLocked()){holdClick(clicked);return}
         openPending(clicked);
       }
     });
@@ -391,8 +415,7 @@
       const nowLocked=appLocked();
       if(nowLocked)hideBanner();
       else if(wasLocked){
-        const pendingClick=heldClick;
-        heldClick=null;
+        const pendingClick=takeHeldClick();
         if(pendingClick)openPending(pendingClick);
         else setTimeout(maybeSend,400);
       }
@@ -409,10 +432,14 @@
         if(clicked){
           data().pending=clicked;
           save();
-          if(appLocked()){heldClick=clicked;return}
+          if(appLocked()){holdClick(clicked);return}
           openPending(clicked);
           return;
         }
+      }
+      if(!appLocked()&&data().openAfterUnlock&&data().pending){
+        openPending(takeHeldClick());
+        return;
       }
       maybeSend();
     }catch(_){}
