@@ -1,5 +1,5 @@
 /* StudyForge v8 Offline-First App Shell + CDN Runtime/Pre-Warm Cache Service Worker */
-const SHELL_CACHE = 'studyforge-v8-shell-v89';
+const SHELL_CACHE = 'studyforge-v8-shell-v90';
 const CDN_CACHE = 'studyforge-v8-cdn-v1';
 const APP_SHELL = [
   './',
@@ -91,7 +91,9 @@ self.addEventListener('notificationclick', event => {
       client.postMessage({ sfNotifyClick: data });
       return client.focus();
     }
-    return self.clients.openWindow('./index.html?sfNotify=1' + hash);
+    let openUrl = './index.html?sfNotify=1';
+    try { openUrl += '&n=' + encodeURIComponent(JSON.stringify(data || {})); } catch (_) {}
+    return self.clients.openWindow(openUrl + hash);
   }));
 });
 

@@ -14,7 +14,11 @@
   };
   const routeOf=action=>{
     if(action&&action.type==='route')return [action.g,action.s||''];
-    if(action&&action.type==='examPrep')return ['plan','agenda'];
+    if(action&&action.type==='examPrep'){
+      const ev=((S.plan&&S.plan.events)||[]).find(x=>x&&x.id===action.id);
+      if(ev&&typeof matchCardsForEvent==='function'&&matchCardsForEvent(ev).length)return ['study','review'];
+      return ['plan','cal'];
+    }
     if(action&&action.type==='leechFix')return ['study','review'];
     if(action&&action.type==='problemPractice')return ['study','problems'];
     return ['plan','cal'];
@@ -117,7 +121,41 @@
   const canSystemNotify=()=>permState()==='granted';
   const inAppOn=()=>data().inApp!==false;
   const fingerprint=item=>[item.kind||'',item.title||'',item.body||'',item.docId||'',(item.route||[]).join('/')].join('|');
-  let bannerTimer=0,showing=null,host=null;
+  const appLocked=()=>{
+    try{
+      if(typeof locked!=='undefined'&&locked)return true;
+      if(S.sec&&S.sec.lockdown&&S.sec.fullFreeze)return true;
+    }catch(_){}
+    return false;
+  };
+  const pageHidden=()=>typeof document!=='undefined'&&!!document.hidden;
+  const canDeliver=()=>{
+    if(appLocked())return false;
+    if(pageHidden())return canSystemNotify();
+    return inAppOn();
+  };
+  const queryParam=key=>{
+    const q=typeof location!=='undefined'?String(location.search||''):'';
+    const m=q.match(new RegExp('[?&]'+key+'=([^&]*)'));
+    if(!m)return '';
+    try{return decodeURIComponent(m[1])}catch(_){return m[1]}
+  };
+  const clearNotifyQuery=()=>{
+    try{
+      if(typeof history==='undefined'||!history.replaceState||typeof location==='undefined')return;
+      const hash=location.hash||'';
+      history.replaceState(history.state||{sf:1},'',(location.pathname||'./')+hash);
+    }catch(_){}
+  };
+  const payloadFromQuery=()=>{
+    const raw=queryParam('n');
+    if(!raw)return null;
+    try{
+      const parsed=JSON.parse(raw);
+      return parsed&&typeof parsed==='object'?parsed:null;
+    }catch(_){return null}
+  };
+  let bannerTimer=0,showing=null,host=null,waitTimer=0,heldClick=null,wasLocked=false;
 
   const ensureHost=()=>{
     if(host&&host.isConnected)return host;
@@ -164,7 +202,7 @@
     el.addEventListener('pointercancel',onUp);
   };
   const showBanner=payload=>{
-    if(!payload||!inAppOn())return;
+    if(!payload||!inAppOn()||appLocked())return;
     const root=ensureHost();
     const title=esc(payload.title||'Study Forge');
     const body=payload.body?`<div class="sf-ios-notify-text">${esc(payload.body)}</div>`:'';
@@ -223,6 +261,7 @@
     }
   };
   const openPending=async payload=>{
+    if(appLocked()){heldClick=payload||data().pending||heldClick;return}
     const p=payload||data().pending||{};
     hideBanner();
     if(isReaderDest(p)){
@@ -250,27 +289,27 @@
     }
   };
   const show=item=>{
-    if(!item)return;
+    if(!item||!canDeliver())return false;
     const payload={
       kind:item.kind,title:item.title,body:item.body||'',at:Date.now(),
       route:item.route,action:item.action||null,docId:item.docId||'',eventId:item.eventId||''
     };
     const n=data();
     n.pending=payload;
+    if(pageHidden())showSystem(payload);
+    else showBanner(payload);
     n.lastAt=Date.now();
     n.lastFp=fingerprint(item);
     n.lastDay=studyDay();
     save();
-    if(!document.hidden)showBanner(payload);
-    else showSystem(payload);
+    return true;
   };
   const maybeSend=()=>{
-    if(!inAppOn()&&!canSystemNotify())return;
+    if(!canDeliver())return;
     if(typeof document!=='undefined'&&document.getElementById&&document.getElementById('pGo')){
-      if((maybeSend.wait||0)<8){maybeSend.wait=(maybeSend.wait||0)+1;setTimeout(maybeSend,600)}
+      if(!waitTimer)waitTimer=setTimeout(()=>{waitTimer=0;maybeSend()},600);
       return;
     }
-    maybeSend.wait=0;
     const n=data();
     const item=matrixPick();
     if(!item||alreadyThere(item))return;
@@ -280,7 +319,7 @@
   };
   const askFeedback=()=>{
     const n=data();
-    if(!n.pending)return;
+    if(!n.pending||appLocked())return;
     if(showing&&showing.at===n.pending.at)return;
     if(!document.hidden)showBanner(n.pending);
   };
@@ -319,14 +358,19 @@
       if(!inAppOn())hideBanner();
       render();
     },
-    notifyopen:()=>{openPending(data().pending||showing)}
+    notifyopen:()=>{
+      if(appLocked())return;
+      openPending(data().pending||showing);
+    }
   });
   if(typeof navigator!=='undefined'&&navigator.serviceWorker){
     navigator.serviceWorker.addEventListener('message',e=>{
       if(e.data&&e.data.sfNotifyClick){
-        data().pending=Object.assign({},e.data.sfNotifyClick);
+        const clicked=Object.assign({},e.data.sfNotifyClick);
+        data().pending=clicked;
         save();
-        openPending(data().pending);
+        if(appLocked()){heldClick=clicked;return}
+        openPending(clicked);
       }
     });
   }
@@ -344,16 +388,37 @@
         btn.textContent=urgent?'!':'💡';
         btn.setAttribute('aria-label',urgent?'Urgent questions':'Questions');
       }
+      const nowLocked=appLocked();
+      if(nowLocked)hideBanner();
+      else if(wasLocked){
+        const pendingClick=heldClick;
+        heldClick=null;
+        if(pendingClick)openPending(pendingClick);
+        else setTimeout(maybeSend,400);
+      }
+      wasLocked=nowLocked;
     };
     window.renderBg=()=>window.render(true);
   }
-  const bootNotify=()=>{
+  function bootNotify(){
     try{
       const q=typeof location!=='undefined'?(location.search||''):'';
-      if(/[?&]sfNotify=1\b/.test(q)&&data().pending)openPending(data().pending);
-      else maybeSend();
+      if(/[?&]sfNotify=1\b/.test(q)){
+        const clicked=payloadFromQuery();
+        clearNotifyQuery();
+        if(clicked){
+          data().pending=clicked;
+          save();
+          if(appLocked()){heldClick=clicked;return}
+          openPending(clicked);
+          return;
+        }
+      }
+      maybeSend();
     }catch(_){}
-  };
+  }
+  window.SFNotify.bootNotify=bootNotify;
+  wasLocked=appLocked();
   setTimeout(bootNotify,900);
   document.addEventListener('visibilitychange',()=>{
     if(document.visibilityState==='visible'){try{maybeSend()}catch(_){}}
