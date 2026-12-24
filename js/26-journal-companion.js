@@ -138,6 +138,9 @@ window.SFJournalChat = (() => {
       if (/après le cours|aucune question/i.test(t)) return 'On dirait que la question est restée pour toi, même une fois le cours fini.';
       if (/relu la même page|rien n’est resté|rien n'est resté/i.test(t)) return 'On dirait que relire n’a pas suffi à garder ce que tu venais de lire.';
       if (/sans réponse|me sens loin/i.test(t)) return 'On dirait que le silence après ce message t’a laissé plus à l’écart.';
+      if (/assis au fond|rien dit/i.test(t)) return 'On dirait que rester au fond t’a permis de ne rien dire.';
+      if (/ouvert le livre|refermé/i.test(t)) return 'On dirait que le livre a été ouvert, puis refermé presque aussitôt.';
+      if (/pas faim|dîner était prêt/i.test(t)) return 'On dirait que le repas était là, et que l’appétit n’a pas suivi.';
       if (/unfinished|inachev/i.test(t)) return 'On dirait que la journée est restée ouverte, sans vraiment se fermer.';
       return 'On dirait que ce que tu viens d’écrire est encore là.';
     }
@@ -153,6 +156,21 @@ window.SFJournalChat = (() => {
     if (/timer went off|had not opened the reading/i.test(t)) return 'It sounds like the hour ended before the pages were started.';
     if (/sent money|relieved and smaller/i.test(t)) return 'It sounds like the help arrived, and it still left you feeling smaller.';
     if (/cancelled the walk|regretted staying in/i.test(t)) return 'It sounds like staying in was the safer choice, and the regret came after.';
+    if (/lecture recording|closed it before the first minute/i.test(t)) return 'It sounds like starting the recording and leaving it happened almost together.';
+    if (/lab coat|smelled like the ward/i.test(t)) return 'It sounds like the ward was still on you after you got home.';
+    if (/said I was busy so I would not have to explain|would not have to explain why I was quiet/i.test(t)) return 'It sounds like being busy kept the quiet from needing an explanation.';
+    if (/rehearsing an apology|apology I did not owe/i.test(t)) return 'It sounds like you were already preparing to answer for something that was not yours.';
+    if (/highlighted every line|could not say what the chapter/i.test(t)) return 'It sounds like the marks were there, and the chapter still did not stay.';
+    if (/saved me a chair|sat through the hour without speaking/i.test(t)) return 'It sounds like a place was kept for you, and you still stayed quiet through it.';
+    if (/stared at the receipt/i.test(t)) return 'It sounds like the receipt kept the purchase in front of you after it was done.';
+    if (/heard only the one correction/i.test(t)) return 'It sounds like the kind part of the feedback did not outweigh the correction.';
+    if (/would call and then watched the phone/i.test(t)) return 'It sounds like the call was promised, and then the moment passed without it.';
+    if (/laughed too loudly/i.test(t)) return 'It sounds like a laugh was followed by a worry about how it landed.';
+    if (/never reached the second/i.test(t)) return 'It sounds like the first paragraph took the whole stretch, and the next one stayed closed.';
+    if (/asked if I had eaten and I said yes/i.test(t)) return 'It sounds like the question was answered quickly, and the fuller answer stayed behind.';
+    if (/closed the laptop without looking/i.test(t)) return 'It sounds like the result was there, and you stepped away before reading it.';
+    if (/walked home the long way|apartment felt too quiet/i.test(t)) return 'It sounds like the longer way home kept you from walking straight into the quiet.';
+    if (/did not want anyone to ask a second time/i.test(t)) return 'It sounds like saying you were fine was meant to stop the next question.';
     if (style === 'study' && (intent === 'open' || intent === 'study' || intent === 'exam' || intent === 'clinical')) return 'It sounds like that study stretch is still sitting with you.';
     if (style === 'general' && (intent === 'open' || intent === 'adhd')) {
       return /unfinished/i.test(t)
@@ -635,7 +653,8 @@ window.SFJournalChat = (() => {
     const user = String(text || '');
     const said = String(reply || '');
     if (intentOf(user) === 'crisis') return false;
-    if (/money worry/i.test(said) && !/\b(?:rent|money|bills?|broke|groceries|grocer|bus pass|loyer|argent)\b/i.test(user) && !/it was money|skipped lunch/i.test(user)) return true;
+    if (/money worry|food and getting around/i.test(said) && !/\b(?:rent|money|bills?|broke|bus pass|loyer|argent)\b/i.test(user) && !/it was money|skipped lunch|grocer|groceries/i.test(user)) return true;
+    if (/food and getting around/i.test(said) && /receipt/i.test(user) && !/bus pass/i.test(user)) return true;
     if (/the exam is still/i.test(said) && intentOf(user) !== 'exam' && !/\b(?:exam|quiz|examen)\b/i.test(user)) return true;
     if (/empty place beside you/i.test(said) && !/seat/i.test(user)) return true;
     if (/saying the work was done/i.test(said) && !/lab partner|protocol/i.test(user)) return true;

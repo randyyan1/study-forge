@@ -1519,7 +1519,10 @@ test('card generation stays grounded across a large physiology sample', () => {
     'The macula densa senses sodium chloride in the distal tubule.',
     'Carbonic anhydrase catalyzes the conversion of carbon dioxide and water.',
     'Cholecystokinin causes the gallbladder to contract.',
-    'The cerebellum coordinates movement but does not initiate it.'
+    'The cerebellum coordinates movement but does not initiate it.',
+    'The juxtaglomerular apparatus releases renin when renal perfusion falls.',
+    'Type 1 diabetes is caused by autoimmune destruction of beta cells.',
+    'The blood-brain barrier limits which substances enter brain tissue.'
   ];
   let cards = 0;
   notes.forEach(note => {
@@ -1539,6 +1542,9 @@ test('card generation stays grounded across a large physiology sample', () => {
       if (/\bcerebellum\b/i.test(note)) assert.match(card.front, /the cerebellum|cerebellum coordinates/i);
       if (/\bmacula densa\b/i.test(note)) assert.match(card.front, /macula densa/i);
       if (/\bcarbonic anhydrase\b/i.test(note)) assert.match(card.front, /carbonic anhydrase/i);
+      if (/\bjuxtaglomerular apparatus\b/i.test(note) && /\bwhen\b/i.test(note)) assert.ok(made.cards.some(item => /renal perfusion falls/i.test(item.front)), note);
+      if (/\btype 1 diabetes\b/i.test(note)) assert.match(card.front, /What is Type 1 diabetes|diabetes is caused|Type 1/i);
+      if (/\bblood-brain barrier\b/i.test(note)) assert.doesNotMatch(card.front, /blood-\{\{c\d+::brain\}\}/i);
       assert.doesNotMatch(card.front, /\bif\s+if\b|\bdoes\b.+\b(?:and|causes)\b.+\bdo\?/i);
       assert.doesNotMatch(card.front, /\{\{c\d+::[^}]+\}\}[A-Za-z]/);
       const sourceWords = new Set(note.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean));
@@ -1583,6 +1589,18 @@ test('unseen journal lines get a specific reflection and stay local', () => {
   const slide = ctx.SFJournalChat.reply('I reread the same lecture slide until the words stopped meaning anything.', false);
   assert.doesNotMatch(slide, /the exam is still/i);
   assert.match(slide, /page|meaning/i);
+  const receipt = ctx.SFJournalChat.reply('I bought groceries and then stared at the receipt longer than I meant to.', false);
+  assert.doesNotMatch(receipt, /food and getting around/i);
+  assert.match(receipt, /receipt|purchase/i);
+  const perfusion = (() => {
+    const cardSrc = fs.readFileSync(path.join(root, 'js/16-notes-to-cards-engine.js'), 'utf8');
+    const cardState = { cards: [], studyUnits: [], brain: {} };
+    const cardCtx = makeBrowserCtx({ window: {}, S: cardState, addCard: (f, b, d) => cardState.cards.push({ front: f, back: b, deck: d }), rid: () => 'r1', save: () => {} });
+    vm.runInContext(cardSrc, cardCtx);
+    return cardCtx.window.SFNoteEngine.generateFromText('The juxtaglomerular apparatus releases renin when renal perfusion falls.', { maxCards: 4 });
+  })();
+  assert.ok(perfusion.cards.some(card => /renal perfusion falls/i.test(card.front)));
+  assert.ok(perfusion.cards.every(card => !/when juxtaglomerular apparatus\?/i.test(card.front)));
 });
 
 test('card quality rejects invented claims and split cloze blanks', () => {

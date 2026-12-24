@@ -153,7 +153,9 @@ window.SFNoteEngine = (() => {
     return /\bif\s+.+\b(?:increases?|falls?|decreases?|reduces?)\s+is absent/i.test(f)
       || /\bif\s+if\b/i.test(f)
       || /\bdoes\b.+\b(?:and|causes|constricts|converts)\b.+\bdo\?/i.test(f)
-      || /\bto do\?/i.test(f);
+      || /\bto do\?/i.test(f)
+      || /\bwhat are type 1 diabetes\b/i.test(f)
+      || /\bwhat happens when [a-z0-9 \-]+\?$/i.test(f) && !/\b(?:falls?|rises?|increases?|decreases?|absent|released)\b/i.test(f);
   }
 
   function weakAnchorFront(front, source) {
@@ -597,15 +599,20 @@ window.SFNoteEngine = (() => {
       // Extract RST discourse slots: condition (IF), negation (IF NOT), prerequisite (BEFORE IF), consequence (AFTER IF)
       let condClause = '', anchor = '', mechanism = '', beforeClause = '', afterClause = '', negOutcome = '';
 
-      const mIf = raw.match(/\b(?:if|when|whenever|assuming|suppose|given that)\s+([^,;]+)[,;]\s*(.+)/i);
+      const mIf = raw.match(/\b(?:if|when|whenever|assuming|suppose|given that)\s+([^,;]+)[,;]\s*(.+)/i)
+        || raw.match(/^(.+?)\s+\bwhen\s+(.+)$/i);
       const mUnless = raw.match(/\b(.+?)\s+\b(?:unless|except when|without)\s+(.+)/i);
       const mBefore = raw.match(/\b(?:before|prior to|requires|prerequisite for|first)\s+([^,;]+)[,;]\s*(.+)/i);
       const mAfter = raw.match(/\b(.+?)\s+(?:therefore|thus|consequently|leading to|leads to|results in|triggers|then|subsequently)\s+(.+)/i);
       const mColon = raw.match(/^([^:]{3,60}):\s*(.+)$/);
 
-      if (mIf) {
+      if (mIf && /^(?:if|when|whenever|assuming|suppose|given that)\b/i.test(raw)) {
         condClause = mIf[1].trim();
         mechanism = mIf[2].trim().replace(/\.$/, '');
+        anchor = condClause;
+      } else if (mIf) {
+        condClause = mIf[2].trim().replace(/\.$/, '');
+        mechanism = raw.replace(/\.$/, '');
         anchor = condClause;
       } else if (mUnless) {
         mechanism = mUnless[1].trim();
@@ -861,8 +868,8 @@ window.SFNoteEngine = (() => {
       const label = p.condClause || p.anchor;
       const subject = p.subject || p.anchor;
       const isColonDef = /^[^:]{2,60}:\s+.+/.test(p.raw);
-      const hasExplicitIf = /\b(?:if|when|whenever|assuming|suppose|given that)\b/i.test(p.raw);
-      const plural = /\b(?:receptors|inhibitors|baroreceptors|cells|organs|salts)\b/i.test(subject) || (/s$/i.test(subject) && !/(ss|us|is)$/i.test(subject));
+      const hasExplicitIf = /\b(?:if|whenever|assuming|suppose|given that)\b/i.test(p.raw) || /\bwhen\b/i.test(p.raw);
+      const plural = /\b(?:receptors|inhibitors|baroreceptors|cells|organs|salts|platelets)\b/i.test(subject) || (/s$/i.test(subject) && !/(ss|us|is|sis|tes|diabetes)$/i.test(subject));
       const article = /^(?:the)\s+/i.test(String(p.raw || '').replace(/^(?:if|when)\s+/i, '')) || /^(sa|av)\b/i.test(subject) ? 'the ' : '';
 
       // 1. Direct condition / definition / grounded mechanism
@@ -870,14 +877,14 @@ window.SFNoteEngine = (() => {
         pushCand(`${plural ? 'What are' : 'What is'} ${article}${subject}?`, p.mechanism, 'if_cond', { sourceText: p.raw });
       } else if (hasExplicitIf) {
         pushCand(`What happens when ${label}?`, p.mechanism, 'if_cond', { sourceText: p.raw });
-      } else if (subject && /\b(?:increases?|decreases?|reduces?|lowers?|raises?|blocks?|inhibits?|stimulates?|allows?|causes?|slows?|emulsif(?:y|ies)|coordinates?|releases?|initiates?|converts?|constricts?|opens?|catalyz(?:e|es)|senses?|delays?|reabsorbs?)\b/i.test(p.raw)) {
+      } else if (subject && /\b(?:increases?|decreases?|reduces?|lowers?|raises?|blocks?|inhibits?|stimulates?|allows?|causes?|slows?|emulsif(?:y|ies)|coordinates?|releases?|initiates?|converts?|constricts?|opens?|catalyz(?:e|es)|senses?|delays?|reabsorbs?|begins?|buffers?|produces?|limits?|keeps?|creates?|forms?|depends?|binds?|contracts?)\b/i.test(p.raw)) {
         pushCand(`What ${plural ? 'do' : 'does'} ${article}${subject} do?`, p.mechanism, 'if_cond', { sourceText: p.raw });
       } else {
         pushCand(`${plural ? 'What are' : 'What is'} ${article}${subject}?`, p.mechanism, 'if_cond', { sourceText: p.raw });
       }
 
       if (effClozeRatio >= 0.2 && p.entities.length >= 2) {
-        const targets = [...p.entities].reverse().filter(ent => ent.length >= 5 && !/^(heart|node|ace|does|increases|decreases|reduces)$/i.test(ent));
+        const targets = [...p.entities].reverse().filter(ent => ent.length >= 5 && !/^(heart|node|ace|does|increases|decreases|reduces|along|during|into|after|before|which|their)$/i.test(ent) && !new RegExp(`${ent.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-|-${ent.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i').test(p.raw));
         if (!targets.length && p.entities.length) targets.push(p.entities[p.entities.length - 1]);
         for (const target of targets) {
           const cz = buildClozeText(p.raw.replace(/\.$/, ''), target);

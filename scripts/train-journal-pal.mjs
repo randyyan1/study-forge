@@ -215,7 +215,14 @@ export const JOURNAL_THERAPY_UNSEEN = [
   'The timer went off and I still had not opened the reading.',
   'Je suis resté après le cours et je n’ai posé aucune question.',
   'J’ai relu la même page et rien n’est resté.',
-  'Le message de mon ami est resté sans réponse et je me sens loin.'
+  'Le message de mon ami est resté sans réponse et je me sens loin.',
+  'I opened the lecture recording and closed it before the first minute ended.',
+  'My lab coat still smelled like the ward when I got home.',
+  'I bought groceries and then stared at the receipt longer than I meant to.',
+  'I am fine. I just did not want anyone to ask a second time.',
+  'Je me suis assis au fond et je n’ai rien dit.',
+  'J’ai ouvert le livre et je l’ai refermé tout de suite.',
+  'Le dîner était prêt et je n’avais pas faim.'
 ].map(user => ({ user, kind: 'holdout', lang: /[àâéèêëîïôùûç]|n’|m’|l’|j’/i.test(user) ? 'fr' : 'en', style: 'adhd' }));
 
 export const JOURNAL_CONVERSATION_BANK = [
@@ -306,7 +313,8 @@ export function therapistOk(sample, reply) {
   if (sample.lang !== 'fr' && echoRatio(sample.user, t) > 0.55) return false;
   if (/exam/i.test(sample.user) && !/exam|behind|freez|page|studying/i.test(t)) return false;
   if (/hallway|patient looked/i.test(sample.user) && !/clinical|floor|shift/i.test(t)) return false;
-  if (/grocer|bus pass/i.test(sample.user) && !/food|getting around|money|choice/i.test(t)) return false;
+  if (/grocer|bus pass/i.test(sample.user) && !/receipt/i.test(sample.user) && !/food|getting around|money|choice/i.test(t)) return false;
+  if (/grocer|bus pass/i.test(sample.user) && /receipt/i.test(sample.user) && !/receipt|purchase/i.test(t)) return false;
   if (/nobody asked|being known/i.test(sample.user) && !/fine|known|question|perform|contact|seen|role/i.test(t)) return false;
   if (/unfinished/i.test(sample.user) && !/unfinished/i.test(t)) return false;
   if (sample.kind === 'holdout' && /this is still sitting with you, and I am here|what you just wrote is still with you|Je suis avec toi dans ce que tu viens d’écrire|ce que tu viens d’écrire est encore là/i.test(t)) return false;
@@ -338,6 +346,14 @@ export function therapistOk(sample, reply) {
   if (/aucune question/i.test(sample.user) && !/question|cours/i.test(t)) return false;
   if (/rien n’est resté|rien n'est resté/i.test(sample.user) && !/relire|garder|lire/i.test(t)) return false;
   if (/sans réponse/i.test(sample.user) && !/silence|écart|message/i.test(t)) return false;
+  if (/food and getting around/i.test(t) && /receipt/i.test(sample.user)) return false;
+  if (/lecture recording/i.test(sample.user) && !/recording|leaving|starting/i.test(t)) return false;
+  if (/smelled like the ward/i.test(sample.user) && !/ward|home/i.test(t)) return false;
+  if (/stared at the receipt/i.test(sample.user) && !/receipt|purchase/i.test(t)) return false;
+  if (/ask a second time/i.test(sample.user) && !/fine|question/i.test(t)) return false;
+  if (/assis au fond/i.test(sample.user) && !/fond|dire/i.test(t)) return false;
+  if (/refermé/i.test(sample.user) && !/livre|refermé|ouvert/i.test(t)) return false;
+  if (/pas faim/i.test(sample.user) && !/repas|appétit/i.test(t)) return false;
   if (/mind went white|look it up/i.test(sample.user) && !/blank|covered|moment/i.test(t)) return false;
   if (/tightness is just caffeine|still feel the shake/i.test(sample.user) && !/body|moment|holding/i.test(t)) return false;
   if (/mad at myself|did not deserve/i.test(sample.user) && !/self-blame|irritation|inward/i.test(t)) return false;
