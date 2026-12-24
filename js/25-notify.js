@@ -419,6 +419,9 @@
   }
   window.SFNotify.bootNotify=bootNotify;
   wasLocked=appLocked();
+  try{
+    if(typeof sec!=='undefined'&&sec==='settings'&&typeof render==='function')render();
+  }catch(_){}
   setTimeout(bootNotify,900);
   document.addEventListener('visibilitychange',()=>{
     if(document.visibilityState==='visible'){try{maybeSend()}catch(_){}}

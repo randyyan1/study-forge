@@ -1656,7 +1656,9 @@ function loadNotifyCtx(extra = {}) {
     tget: async () => [],
     SFLink: extra.SFLink,
     SFBrain: extra.SFBrain,
-    SFJobs: extra.SFJobs
+    SFJobs: extra.SFJobs,
+    sec: extra.sec,
+    render: extra.render || (() => {})
   });
   vm.runInContext(fs.readFileSync(path.join(root, 'js/25-notify.js'), 'utf8'), ctx);
   return { ctx, state, host };
@@ -1969,6 +1971,15 @@ test('cold notification click opens the clicked payload, not an older pending it
   await Promise.resolve();
   assert.equal(opened.join(','), 'doc-right');
   assert.equal(state.notify.pending.docId, 'doc-right');
+});
+
+test('notification settings re-render after the notify module loads', () => {
+  let renders = 0;
+  loadNotifyCtx({
+    sec: 'settings',
+    render: () => { renders += 1; }
+  });
+  assert.ok(renders >= 1);
 });
 
 test('exam prep banners use the review destination instead of the agenda', () => {
