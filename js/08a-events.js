@@ -1606,33 +1606,37 @@ function gradeWrittenFlashcardAnswer(card, ansTxt){
     [/\b(before|prior|pre-?\w+)\b/i,/\b(after|following|post-?\w+)\b/i,'sequence order (before vs. after)'],
     [/\b(not|never|without|unless|absent)\b/i,/\b(always|with|present)\b/i,'negation / condition']
   ];
-  const polarNear=(text,re)=>{
+  const polarPhrases=(text,re)=>{
     const toks=norm(text).split(/\s+/).filter(Boolean);
-    const take=(from,step)=>{
-      const out=[];
-      for(let j=from;j>=0&&j<toks.length&&out.length<2;j+=step){
-        const c=canon(toks[j]);
-        if(c&&!stopWords.has(c)&&c.length>=3)out.push(c);
+    const isPolar=w=>polarPairs.some(([a,b])=>a.test(w)||b.test(w));
+    const clauseBreak=w=>/^(while|but|although|whereas|however)$/.test(w);
+    const collect=(start,step)=>{
+      const groups=[[]];
+      for(let j=start;j>=0&&j<toks.length;j+=step){
+        if(clauseBreak(toks[j])||isPolar(toks[j]))break;
+        if(toks[j]==='and'||toks[j]==='or'){if(groups[groups.length-1].length)groups.push([]);continue}
+        const c=canon(toks[j].replace(/^[.%+\-]+|[.%+\-]+$/g,''));
+        if(c&&!stopWords.has(c)&&c.length>=3)groups[groups.length-1][step<0?'unshift':'push'](c);
       }
-      return out;
+      return groups.filter(g=>g.length);
     };
-    const bag=new Set();
+    const phrases=[];
     toks.forEach((w,i)=>{
       if(!re.test(w))return;
-      const after=take(i+1,1);
-      (after.length?after:take(i-1,-1)).forEach(c=>bag.add(c));
+      collect(i+1,1).concat(collect(i-1,-1)).forEach(p=>phrases.push(p));
     });
-    return bag;
+    return phrases;
   };
-  const polarOverlap=(a,b)=>[...a].some(w=>b.has(w));
+  const phraseHead=p=>p[p.length-1];
+  const phrasesAlign=(refP,ansP)=>ansP.some(ap=>refP.some(rp=>phraseHead(ap)===phraseHead(rp)||ap.join(' ')===rp.join(' ')));
   const inversions=[];
   polarPairs.forEach(([reA,reB,lbl])=>{
     const refA=reA.test(refTxt), refB=reB.test(refTxt), ansA=reA.test(rawAns), ansB=reB.test(rawAns);
     const flipped=(refA&&!refB&&ansB&&!ansA)||(refB&&!refA&&ansA&&!ansB);
     if(!flipped)return;
-    const refSide=refA&&!refB?polarNear(refTxt,reA):polarNear(refTxt,reB);
-    const ansSide=ansB&&!ansA?polarNear(rawAns,reB):polarNear(rawAns,reA);
-    if(!refSide.size||!ansSide.size||polarOverlap(refSide,ansSide))inversions.push(lbl);
+    const refP=refA&&!refB?polarPhrases(refTxt,reA):polarPhrases(refTxt,reB);
+    const ansP=ansB&&!ansA?polarPhrases(rawAns,reB):polarPhrases(rawAns,reA);
+    if(!refP.length||!ansP.length||phrasesAlign(refP,ansP))inversions.push(lbl);
   });
   const denom=clozeBlanks.length?clozeBlanks.length:Math.max(1,refTerms.length);
   const effHits=clozeBlanks.length?(matched.length+nearMatched.length*0.8):(matched.length+nearMatched.length*0.8);
