@@ -1642,7 +1642,10 @@ function gradeWrittenFlashcardAnswer(card, ansTxt){
     const short=ap.length<=rp.length?ap:rp, long=ap.length<=rp.length?rp:ap;
     return short.includes(phraseHead(long));
   }));
-  const phrasesShare=(refP,ansP)=>ansP.some(ap=>refP.some(rp=>ap[0]&&rp[0]&&ap[0]===rp[0]));
+  const phrasesShare=(refP,ansP)=>ansP.some(ap=>refP.some(rp=>{
+    const head=rp[rp.length-1];
+    return !!head&&(ap[0]===head||ap[ap.length-1]===head);
+  }));
   const inversions=[];
   polarPairs.forEach(([reA,reB,lbl])=>{
     const refA=reA.test(refTxt), refB=reB.test(refTxt), ansA=reA.test(rawAns), ansB=reB.test(rawAns);
@@ -1651,15 +1654,16 @@ function gradeWrittenFlashcardAnswer(card, ansTxt){
     const refP=refA&&!refB?polarPhrases(refTxt,reA):polarPhrases(refTxt,reB);
     let ansP=ansB&&!ansA?polarPhrases(rawAns,reB):polarPhrases(rawAns,reA);
     const ansDecreases=!!(ansB&&!ansA);
-    const bareInverts=(ap)=>ap.length===1&&refP.some(rp=>{
-      if(!rp.includes(ap[0]))return false;
+    const bareInverts=(ap)=>ap.length>0&&!processWords(ap).length&&ap.some(tok=>refP.some(rp=>{
+      if(!rp.includes(tok))return false;
       const procs=processWords(rp);
       const held=procs.some(w=>/^(reabsorption|retention|uptake|absorption)$/.test(w));
       const lost=procs.some(w=>/^(excretion|loss|secretion|elimination)$/.test(w));
       return ansDecreases?held&&!lost:lost&&!held;
-    });
-    if(ansP[0]&&ansP[0].length===1&&!bareInverts(ansP[0])&&!phrasesAlign(refP,[ansP[0]]))ansP=[ansP[0]];
-    const aligned=lbl.startsWith('sequence')?phrasesShare(refP,ansP):ansP.some(ap=>bareInverts(ap))||phrasesAlign(refP,ansP);
+    }));
+    if(lbl.startsWith('increase')&&ansP[0]&&!processWords(ansP[0]).length&&!bareInverts(ansP[0])&&!phrasesAlign(refP,[ansP[0]]))ansP=[ansP[0]];
+    const seqP=lbl.startsWith('sequence')?ansP.filter((p,i)=>i===0||!p.some(w=>/^(follows|later|then|afterward|afterwards)$/.test(w))):ansP;
+    const aligned=lbl.startsWith('sequence')?phrasesShare(refP,seqP):ansP.some(ap=>bareInverts(ap))||phrasesAlign(refP,ansP);
     if(!refP.length||!ansP.length||aligned)inversions.push(lbl);
   });
   const denom=clozeBlanks.length?clozeBlanks.length:Math.max(1,refTerms.length);

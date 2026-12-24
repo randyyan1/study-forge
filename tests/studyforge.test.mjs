@@ -462,6 +462,11 @@ test('check answer grades the saved answer, not the question wording', () => {
   const seqTrail = fn({ front: 'When is the drug given?', back: 'Give the drug before surgery.' }, 'Give the drug after surgery in the operating room');
   const reversedShape = fn({ front: 'What does aldosterone do in the kidney?', back: 'Aldosterone increases sodium reabsorption and potassium excretion in the kidney.' }, 'Aldosterone lowers sodium and potassium excretion in the kidney during reabsorption');
   const seqPara = fn(seqCard, 'Take the medication after waking, meals can wait');
+  const seqMod = fn(seqCard, 'Take the medication after evening meals');
+  const foodCard = { front: 'How should the tablet be taken?', back: 'Take the tablet without food.' };
+  const withFood = fn(foodCard, 'Take the tablet with water and food');
+  const plasmaPara = fn(card, 'It lowers plasma potassium and sodium reabsorption');
+  const seqLater = fn({ front: 'When is the drug given?', back: 'Give the drug before surgery.' }, 'Give the drug after consent and surgery follows');
 
   assert.ok(hit.pct >= 82, `expected a strong score, got ${hit.pct}`);
   assert.ok(para.pct >= 82, `expected a paraphrase to pass, got ${para.pct}`);
@@ -485,6 +490,10 @@ test('check answer grades the saved answer, not the question wording', () => {
   assert.ok(seqTrail.inversions.includes('sequence order (before vs. after)') && seqTrail.pct < 82, `expected a trailing-word schedule flip to fail, got ${seqTrail.pct}`);
   assert.ok(reversedShape.inversions.length && reversedShape.pct < 82, `expected a coordinated reversal to fail, got ${reversedShape.pct}`);
   assert.equal(seqPara.inversions.length, 0, `expected a later mention of meals not to invert, got ${seqPara.inversions}`);
+  assert.ok(seqMod.inversions.includes('sequence order (before vs. after)') && seqMod.pct < 82, `expected a modified schedule flip to fail, got ${seqMod.pct}`);
+  assert.ok(withFood.inversions.includes('negation / condition') && withFood.pct < 82, `expected with food to invert a without-food key, got ${withFood.pct}`);
+  assert.equal(plasmaPara.inversions.length, 0, `expected a modified potassium paraphrase not to invert, got ${plasmaPara.inversions}`);
+  assert.equal(seqLater.inversions.length, 0, `expected a later surgery mention not to invert, got ${seqLater.inversions}`);
 });
 
 test('review queue matches ids even when the type differs and Again returns the card', () => {
