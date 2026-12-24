@@ -1508,7 +1508,12 @@ test('card generation stays grounded across a large physiology sample', () => {
     'Negative feedback keeps hormone levels near a set point.',
     'If oxygen delivery falls, tissues shift toward anaerobic metabolism.',
     'Bicarbonate buffers excess hydrogen ions in blood.',
-    'The juxtaglomerular apparatus releases renin when renal perfusion falls.'
+    'The juxtaglomerular apparatus releases renin when renal perfusion falls.',
+    'Bile salts emulsify fats in the small intestine.',
+    'Vitamin K is required for clotting factor synthesis.',
+    'The cerebellum coordinates movement but does not initiate it.',
+    'If ADH is absent, the collecting duct stays impermeable to water.',
+    'Acetylcholine slows the SA node.'
   ];
   let cards = 0;
   notes.forEach(note => {
@@ -1519,14 +1524,42 @@ test('card generation stays grounded across a large physiology sample', () => {
       const blob = `${card.front} ${card.back}`;
       assert.doesNotMatch(blob, /absent or impaired|failure to trigger|loss of inhibition|unopposed/i);
       assert.doesNotMatch(card.front, /role or mechanism of node/i);
-      if (/\b(?:sa|av) node\b/i.test(note)) assert.match(card.front, /SA node|AV node|sinoatrial/i);
+      if (/^(?:the )?(?:sa|av|sinoatrial) node\b/i.test(note)) assert.match(card.front, /SA node|AV node|sinoatrial/i);
+      if (/\b(?:sa|av) node\b/i.test(note)) assert.ok(made.cards.some(item => /SA node|AV node|sinoatrial/i.test(item.front)), note);
       if (/\bheart failure\b/i.test(note)) assert.match(card.front, /heart failure/i);
       if (/\bace inhibitors\b/i.test(note)) assert.match(card.front, /ACE inhibitors/i);
+      if (/\bbile salts\b/i.test(note)) assert.match(card.front, /bile salts/i);
+      if (/\bvitamin k\b/i.test(note)) assert.match(card.front, /vitamin k/i);
+      if (/\bcerebellum\b/i.test(note)) assert.match(card.front, /the cerebellum|cerebellum coordinates/i);
+      assert.doesNotMatch(card.front, /\bif\s+if\b/i);
       const grounded = String(card.back || '').toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length >= 5).some(w => note.toLowerCase().includes(w)) || /\{\{c\d+::/.test(card.front);
       assert.equal(grounded, true, `${note} -> ${card.front} / ${card.back}`);
     });
   });
   assert.ok(cards >= 36);
+});
+
+test('unseen journal lines get a specific reflection and stay local', () => {
+  const src = fs.readFileSync(path.join(root, 'js/26-journal-companion.js'), 'utf8');
+  const pre = JSON.parse(fs.readFileSync(path.join(root, 'data/journal-companion-pretrain.json'), 'utf8'));
+  const state = { uiLang: 'en', me: { companion: 'adhd' }, brain: {}, plan: { goals: [] }, mind: { journal: [] } };
+  const ctx = makeBrowserCtx({ S: state, save: () => {}, document: { readyState: 'complete', addEventListener() {} }, fetch: async () => ({ ok: false }) });
+  vm.runInContext(src, ctx);
+  ctx.SFJournalChat.applyPretrain(pre);
+  const samplesBefore = (state.brain.journalMatrix && state.brain.journalMatrix.samples) || 0;
+  const lines = [
+    ['The bus never came and my hands went numb waiting.', /wait|braced|body/i],
+    ['I keep checking the portal even though nothing will change.', /refresh|settle/i],
+    ['It got quiet after clinic and I did not want the quiet.', /hush|followed|sit with/i],
+    ['J’ai menti et j’ai dit que j’allais bien.', /On dirait|allait|côté/i]
+  ];
+  lines.forEach(([line, expect]) => {
+    const reply = ctx.SFJournalChat.reply(line, false);
+    assert.match(reply, expect, line);
+    assert.doesNotMatch(reply, /this is still sitting with you, and I am here|what you just wrote is still with you|Je suis avec toi dans ce que tu viens/i);
+  });
+  assert.equal((state.brain.journalMatrix && state.brain.journalMatrix.samples) || 0, samplesBefore);
+  assert.match(ctx.SFJournalChat.reply('I feel unsafe inside my own head tonight.', false), /crisis line|9-8-8/i);
 });
 
 test('journal ratings accumulate, deduce, and stay off the live reply path', () => {

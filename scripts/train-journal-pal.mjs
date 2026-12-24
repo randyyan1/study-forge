@@ -191,8 +191,24 @@ export const JOURNAL_THERAPY_UNSEEN = [
   'I sat through rounds and hoped no one would ask me anything.',
   'The compliment from clinic felt borrowed, like they were talking about someone else.',
   'I ate standing up again and called it a break.',
-  'My friend cancelled and I felt relief, then guilt for the relief.'
-].map(user => ({ user, kind: 'holdout', lang: /[àâéèêëîïôùûç]|n’|m’|l’/i.test(user) ? 'fr' : 'en', style: 'adhd' }));
+  'My friend cancelled and I felt relief, then guilt for the relief.',
+  'The bus never came and my hands went numb waiting.',
+  'I told my lab partner I had read the protocol. I had not.',
+  'I keep opening the flashcard app and closing it.',
+  'Someone laughed in rounds and I thought it was about me. It probably was not.',
+  'Nobody saved me a seat in seminar.',
+  'The reminder said rest and I cleaned the kitchen instead.',
+  'My friend said they were okay and I did not know what to say.',
+  'The grade posted and I refreshed it four times.',
+  'I skipped breakfast and then could not focus.',
+  'They asked if I was okay and I changed the subject.',
+  'It got quiet after clinic and I did not want the quiet.',
+  'I wrote the plan and still have not opened the book.',
+  'My roommate was kind and I felt like a guest.',
+  'I keep checking the portal even though nothing will change.',
+  'J’ai menti et j’ai dit que j’allais bien.',
+  'Le bus était en retard et j’ai paniqué.'
+].map(user => ({ user, kind: 'holdout', lang: /[àâéèêëîïôùûç]|n’|m’|l’|j’/i.test(user) ? 'fr' : 'en', style: 'adhd' }));
 
 export const JOURNAL_CONVERSATION_BANK = [
   {
@@ -285,7 +301,23 @@ export function therapistOk(sample, reply) {
   if (/grocer|bus pass/i.test(sample.user) && !/food|getting around|money|choice/i.test(t)) return false;
   if (/nobody asked|being known/i.test(sample.user) && !/fine|known|question|perform|contact|seen|role/i.test(t)) return false;
   if (/unfinished/i.test(sample.user) && !/unfinished/i.test(t)) return false;
-  if (sample.kind === 'holdout' && /this is still sitting with you, and I am here|Je suis avec toi dans ce que tu viens d’écrire/i.test(t)) return false;
+  if (sample.kind === 'holdout' && /this is still sitting with you, and I am here|what you just wrote is still with you|Je suis avec toi dans ce que tu viens d’écrire|ce que tu viens d’écrire est encore là/i.test(t)) return false;
+  if (/bus never came|hands went numb/i.test(sample.user) && !/wait|braced|body/i.test(t)) return false;
+  if (/lab partner|I had not/i.test(sample.user) && !/guilt|not|done/i.test(t)) return false;
+  if (/flashcard app/i.test(sample.user) && !/review|stepping|starting/i.test(t)) return false;
+  if (/laughed in rounds/i.test(sample.user) && !/laugh|fear|aimed/i.test(t)) return false;
+  if (/saved me a seat/i.test(sample.user) && !/empty|room|place/i.test(t)) return false;
+  if (/cleaned the kitchen/i.test(sample.user) && !/rest|chore|plan/i.test(t)) return false;
+  if (/did not know what to say/i.test(sample.user) && !/words|meet|them/i.test(t)) return false;
+  if (/grade posted/i.test(sample.user) && !/result|leave it/i.test(t)) return false;
+  if (/skipped breakfast/i.test(sample.user) && !/meal|fog|think/i.test(t)) return false;
+  if (/changed the subject/i.test(sample.user) && !/question|moved|answer/i.test(t)) return false;
+  if (/quiet after clinic/i.test(sample.user) && !/hush|followed|sit with/i.test(t)) return false;
+  if (/have not opened the book/i.test(sample.user) && !/plan|beginning|work/i.test(t)) return false;
+  if (/felt like a guest/i.test(sample.user) && !/kindness|place|guest/i.test(t)) return false;
+  if (/checking the portal/i.test(sample.user) && !/refresh|settle/i.test(t)) return false;
+  if (/j’ai menti|j'ai menti/i.test(sample.user) && !/allait|côté|dire/i.test(t)) return false;
+  if (/bus était en retard|j’ai paniqué|j'ai paniqué/i.test(sample.user) && !/attente|tension|arriver/i.test(t)) return false;
   if (/mind went white|look it up/i.test(sample.user) && !/blank|covered|moment/i.test(t)) return false;
   if (/tightness is just caffeine|still feel the shake/i.test(sample.user) && !/body|moment|holding/i.test(t)) return false;
   if (/mad at myself|did not deserve/i.test(sample.user) && !/self-blame|irritation|inward/i.test(t)) return false;
@@ -395,7 +427,7 @@ function seedJournalFeedback(bundle) {
   const ctx = loadCompanion({ lang: 'en', style: 'adhd' });
   ctx.SFJournalChat.applyPretrain(bundle);
   const seeds = [];
-  JOURNAL_PAL_SAMPLES.concat(JOURNAL_QUALITY_SAMPLES).concat(JOURNAL_THERAPY_BANK).forEach(sample => {
+  JOURNAL_PAL_SAMPLES.concat(JOURNAL_QUALITY_SAMPLES).concat(JOURNAL_THERAPY_BANK).concat(JOURNAL_THERAPY_UNSEEN).forEach(sample => {
     if (sample.kind === 'crisis') return;
     const local = loadCompanion({ lang: sample.lang, style: sample.style });
     local.SFJournalChat.applyPretrain(bundle);

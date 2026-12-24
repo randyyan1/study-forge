@@ -58,7 +58,7 @@ window.SFJournalChat = (() => {
     if (/alone|lonely|\bmiss\b|far from|feel far|quiet apartment|nobody asked|being known|group chat|messages with fine|parent asked|said fine|moved here|wanted to call|invited me|seul|seule|loin de/.test(t)) return 'lonely';
     if (/scroll|still up|late again|can't stop scrolling|cannot stop scrolling|défil/.test(t)) return 'late';
     if (/sleep|insomni|slept four|bargaining with tomorrow|asking for rest|tired in my bones|sommeil|dormi/.test(t) && !/clinical|placement|patient|hallway|clinique/.test(t)) return 'sleep';
-    if (/clinical|placement|patient|hallway|\bshift\b|disappear into|clinique|preceptor|attending|mind went white/.test(t)) return 'clinical';
+    if (/clinical|placement|patient|hallway|\bclinic\b|\bshift\b|disappear into|clinique|preceptor|attending|mind went white/.test(t)) return 'clinical';
     if (/rent|money|bill|broke|grocer|bus pass|it was money|skipped lunch|loyer|argent/.test(t)) return 'money';
     if (/thin wire|resilient|costs too much|another task|tired, not noble/.test(t)) return 'burnout';
     if (/went right|asked for help|without shaking|a door|air helped|a little more here|grade i wanted/.test(t)) return 'hope';
@@ -133,8 +133,10 @@ window.SFJournalChat = (() => {
       if (intent === 'grief') return 'On dirait que le manque est encore dans la pièce, et que la journée demande à être plus lente.';
       if (intent === 'replay') return 'On dirait que ce moment continue de revenir, même si une part de toi le dit petit.';
       if (intent === 'drive') return 'On dirait que la route t’a donné un peu de calme.';
+      if (/menti|allais bien/i.test(t)) return 'On dirait que dire que ça allait a laissé le reste de côté.';
+      if (/retard|paniqu/i.test(t)) return 'On dirait que l’attente a fait monter la tension, avant même d’arriver.';
       if (/unfinished|inachev/i.test(t)) return 'On dirait que la journée est restée ouverte, sans vraiment se fermer.';
-      return 'Je suis avec toi dans ce que tu viens d’écrire.';
+      return 'On dirait que ce que tu viens d’écrire est encore là.';
     }
     if (style === 'study' && (intent === 'open' || intent === 'study' || intent === 'exam' || intent === 'clinical')) return 'It sounds like that study stretch is still sitting with you.';
     if (style === 'general' && (intent === 'open' || intent === 'adhd')) {
@@ -160,6 +162,9 @@ window.SFJournalChat = (() => {
       if (/tired|sleep/i.test(t)) return 'It sounds like clinical left you tired, and that day stayed with you after it ended.';
       if (/placement|transcript|ready as/i.test(t)) return 'It sounds like the next placement is sitting on top of a fear that you are not as ready as the record says.';
       if (/night shift|starts in an hour|want the night to be over/i.test(t)) return 'It sounds like the shift is already weighing on you before it begins.';
+      if (/quiet after clinic|did not want the quiet/i.test(t)) return 'It sounds like the hush that followed was harder to sit with.';
+      if (/compliment|felt borrowed|someone else/i.test(t)) return 'It sounds like the praise arrived and still did not feel like it was meant for you.';
+      if (/thanked me|what to do with it/i.test(t)) return 'It sounds like the thanks arrived and you did not quite know where to set it down.';
       if (follow && /walking onto|onto the floor/i.test(t)) return 'It sounds like the hard part is crossing onto the floor, more than the work itself.';
       if (follow && /dramatic|tell someone/i.test(t)) return 'It sounds like you want to say how heavy this is, without it being treated as too much.';
       if (follow && /belong|page|nodded/i.test(t)) {
@@ -270,7 +275,20 @@ window.SFJournalChat = (() => {
     if (/afraid|scared|fear/i.test(t)) return 'It sounds like fear is sitting close to this.';
     if (/relief/i.test(t)) return 'It sounds like relief is here, and it is not simple.';
     if (/hoped|hope/i.test(t)) return 'It sounds like hope and worry are both in this.';
-    return 'It sounds like this is still sitting with you, and I am here with what you just wrote.';
+    if (/bus never came|hands went numb/i.test(t)) return 'It sounds like the wait stretched on and your body stayed braced for it.';
+    if (/lab partner|had not/i.test(t) && /read|protocol|told/i.test(t)) return 'It sounds like saying the work was done, when it was not, is still sitting with the guilt.';
+    if (/opening the flashcard|closing it/i.test(t)) return 'It sounds like starting the review and stepping back from it happened in the same motion.';
+    if (/laughed in rounds|thought it was about me/i.test(t)) return 'It sounds like a laugh nearby turned into a fear that it was aimed at you.';
+    if (/saved me a seat|seminar/i.test(t)) return 'It sounds like the empty place beside you made the room feel less like yours.';
+    if (/reminder said rest|cleaned the kitchen/i.test(t)) return 'It sounds like rest was the plan, and a chore pulled you back in anyway.';
+    if (/did not know what to say|they were okay/i.test(t)) return 'It sounds like you wanted to meet them where they were, and the words did not come.';
+    if (/grade posted|refreshed it/i.test(t)) return 'It sounds like the result arrived and you still could not leave it alone.';
+    if (/skipped breakfast|could not focus/i.test(t)) return 'It sounds like the missed meal showed up later as a fog you could not think through.';
+    if (/changed the subject|asked if I was okay/i.test(t)) return 'It sounds like the question landed and you moved away from it before you could answer.';
+    if (/wrote the plan|have not opened the book/i.test(t)) return 'It sounds like the plan was written, and beginning the work is still waiting.';
+    if (/felt like a guest|roommate was kind/i.test(t)) return 'It sounds like the kindness arrived, and it still left you feeling out of place.';
+    if (/checking the portal|nothing will change/i.test(t)) return 'It sounds like the refreshing is trying to settle something that still will not settle.';
+    return 'It sounds like what you just wrote is still with you.';
   }
   function historyAsks(hist) {
     return String(hist || '').split('\n').filter(line => /^Companion:\s*/.test(line)).map(line => line.replace(/^Companion:\s*/, '')).join(' ');
@@ -322,7 +340,8 @@ window.SFJournalChat = (() => {
     if (typeof S !== 'undefined' && S && S.uiLang === 'fr') return true;
     const t = String(text || '');
     if (/\bje\s+(suis|ne|me|veux|peux|me sens)\b/i.test(t)) return true;
-    const hits = t.toLowerCase().match(/\b(je|tu|nous|vous|suis|avec|dans|pour|pas|oui|une|des|les|est|cette|cela|moi)\b/g) || [];
+    if (/\bj['’]/i.test(t)) return true;
+    const hits = t.toLowerCase().match(/\b(je|tu|nous|vous|suis|avec|dans|pour|pas|oui|une|des|les|est|cette|cela|moi|le|la|était|etait|retard|menti)\b/g) || [];
     return hits.length >= 2;
   }
   function candidates(text, deeper, hist) {

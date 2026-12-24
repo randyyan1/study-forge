@@ -101,8 +101,10 @@ window.SFNoteEngine = (() => {
 
   function subjectOf(sentence) {
     const raw = String(sentence || '').replace(/[.]+$/, '').trim();
-    const stripped = raw.replace(/^(?:the|a|an)\s+/i, '');
-    const verb = stripped.match(/^([A-Za-zÀ-ÿ][\w\-]*(?:\s+[A-Za-zÀ-ÿ0-9][\w\-]*){0,4}?)\s+(?:is|are|was|were|increases?|decreases?|reduces?|lowers?|raises?|blocks?|inhibits?|prevents?|stimulates?|allows?|causes?|stabilizes?|moves?|initiates?|delays?|sets?|creates?|produces?|begins?|releases?|binds?|limits?|forms?|buffers?|reabsorbs?|contracts?|depends?)\b/i);
+    const stripped = raw
+      .replace(/^(?:if|when|whenever|assuming|suppose|given that)\s+/i, '')
+      .replace(/^(?:the|a|an)\s+/i, '');
+    const verb = stripped.match(/^([A-Za-zÀ-ÿ0-9][\w\-]*(?:\s+[A-Za-zÀ-ÿ0-9][\w\-]*){0,4})\s+(?:is|are|was|were|increases?|decreases?|reduces?|lowers?|raises?|blocks?|inhibits?|prevents?|stimulates?|allows?|causes?|stabilizes?|moves?|initiates?|delays?|sets?|creates?|produces?|begins?|releases?|binds?|limits?|forms?|buffers?|reabsorbs?|contracts?|depends?|emulsif(?:y|ies)|coordinates?|slows?|depolarizes?|requires?|stays?|occurs?)\b/i);
     if (verb) {
       const subject = verb[1].trim();
       if (/^(?:sa|av|sinoatrial|atrioventricular)$/i.test(subject) && /\bnode\b/i.test(raw)) return `${subject} node`;
@@ -127,7 +129,8 @@ window.SFNoteEngine = (() => {
   }
 
   function ungrammaticalFront(front) {
-    return /\bif\s+.+\b(?:increases?|falls?|decreases?|reduces?)\s+is absent/i.test(String(front || ''));
+    const f = String(front || '');
+    return /\bif\s+.+\b(?:increases?|falls?|decreases?|reduces?)\s+is absent/i.test(f) || /\bif\s+if\b/i.test(f);
   }
 
   function weakAnchorFront(front, source) {
@@ -138,6 +141,9 @@ window.SFNoteEngine = (() => {
     if (/\bheart failure\b/i.test(src) && /\bheart\b/i.test(f) && !/\bheart failure\b/i.test(f)) return true;
     if (/\bace inhibitors\b/i.test(src) && /\bace\b/i.test(f) && !/\bace inhibitors\b/i.test(f)) return true;
     if (/\bHow do node and node\b/i.test(f)) return true;
+    if (/\bbile salts\b/i.test(src) && /\bbile\b/i.test(f) && !/\bbile salts\b/i.test(f)) return true;
+    if (/\bvitamin k\b/i.test(src) && /\bvitamin\b/i.test(f) && !/\bvitamin k\b/i.test(f)) return true;
+    if (/\bcerebellum\b/i.test(src) && /\bcerebellum\b/i.test(f) && !/\bthe cerebellum\b/i.test(f) && !/\bcerebellum coordinates\b/i.test(f)) return true;
     return false;
   }
 
@@ -827,15 +833,15 @@ window.SFNoteEngine = (() => {
       const subject = p.subject || p.anchor;
       const isColonDef = /^[^:]{2,60}:\s+.+/.test(p.raw);
       const hasExplicitIf = /\b(?:if|when|whenever|assuming|suppose|given that)\b/i.test(p.raw);
-      const plural = /\b(?:receptors|inhibitors|baroreceptors|cells|organs)\b/i.test(subject) || (/s$/i.test(subject) && !/(ss|us|is)$/i.test(subject));
-      const article = /^(sa|av)\b/i.test(subject) ? 'the ' : '';
+      const plural = /\b(?:receptors|inhibitors|baroreceptors|cells|organs|salts)\b/i.test(subject) || (/s$/i.test(subject) && !/(ss|us|is)$/i.test(subject));
+      const article = /^(?:the)\s+/i.test(String(p.raw || '').replace(/^(?:if|when)\s+/i, '')) || /^(sa|av)\b/i.test(subject) ? 'the ' : '';
 
       // 1. Direct condition / definition / grounded mechanism
       if (isColonDef) {
         pushCand(`${plural ? 'What are' : 'What is'} ${article}${subject}?`, p.mechanism, 'if_cond', { sourceText: p.raw });
       } else if (hasExplicitIf) {
         pushCand(`What happens when ${label}?`, p.mechanism, 'if_cond', { sourceText: p.raw });
-      } else if (subject && /\b(?:increases?|decreases?|reduces?|lowers?|raises?|blocks?|inhibits?|stimulates?|allows?|causes?)\b/i.test(p.raw)) {
+      } else if (subject && /\b(?:increases?|decreases?|reduces?|lowers?|raises?|blocks?|inhibits?|stimulates?|allows?|causes?|slows?|emulsif(?:y|ies)|coordinates?|releases?|initiates?)\b/i.test(p.raw)) {
         pushCand(`What ${plural ? 'do' : 'does'} ${subject} do?`, p.mechanism, 'if_cond', { sourceText: p.raw });
       } else {
         pushCand(`${plural ? 'What are' : 'What is'} ${article}${subject}?`, p.mechanism, 'if_cond', { sourceText: p.raw });
@@ -850,8 +856,9 @@ window.SFNoteEngine = (() => {
       }
 
       // 2. Counterfactual only when the note itself states the negation
-      if (p.statedNegation && p.negOutcome) {
-        pushCand(`What happens if ${subject} is absent?`, p.negOutcome, 'if_not', { sourceText: p.raw });
+      if (p.statedNegation && p.negOutcome && !/\b(?:if|when)\b.+\b(?:absent|impaired)\b/i.test(p.raw)) {
+        const absentSubject = String(subject || '').replace(/^(?:if|when)\s+/i, '');
+        pushCand(`What happens if ${absentSubject} is absent?`, p.negOutcome, 'if_not', { sourceText: p.raw });
       }
 
       // 3. Upstream / downstream only from markers in this sentence
