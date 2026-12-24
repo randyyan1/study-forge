@@ -7,6 +7,161 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const rid=()=>Math.random().toString(36).slice(2,10);
 const today=()=>new Date().toLocaleDateString('en-CA');
 const addDays=(dStr,n)=>{const d=new Date(dStr+'T12:00:00');d.setDate(d.getDate()+n);return d.toLocaleDateString('en-CA')};
+const CAL_WEEKDAYS={sunday:0,sun:0,dimanche:0,monday:1,mon:1,lundi:1,tuesday:2,tue:2,tues:2,mardi:2,wednesday:3,wed:3,mercredi:3,thursday:4,thu:4,thur:4,thurs:4,jeudi:4,friday:5,fri:5,vendredi:5,saturday:6,sat:6,samedi:6};
+function weekdayDate(base,dow,preferNext){
+  const cur=new Date(base+'T12:00:00').getDay();
+  let delta=(dow-cur+7)%7;
+  if(delta===0&&preferNext)delta=7;
+  return addDays(base,delta);
+}
+function namedCalendarDate(text,baseDate){
+  const base=baseDate||(typeof logicalDay==='function'?logicalDay():today());
+  const raw=String(text||'').trim();
+  if(!raw)return '';
+  const low=raw.toLowerCase();
+  const iso=raw.match(/\b(\d{4}-\d{2}-\d{2})\b/);
+  if(iso)return iso[1];
+  if(/\b(today|tonight)\b/.test(low)||/\baujourd['’]?hui\b/.test(low))return base;
+  if(/\b(tomorrow|demain)\b/.test(low))return addDays(base,1);
+  if(/\b(this weekend|ce week-end)\b/.test(low)){
+    const dow=new Date(base+'T12:00:00').getDay();
+    return addDays(base,(6-dow+7)%7||1);
+  }
+  if(/\b(next week|semaine prochaine)\b/.test(low))return addDays(base,7);
+  if(/\b(end of month|fin du mois)\b/.test(low)){
+    const dt=new Date(base+'T12:00:00');
+    return new Date(dt.getFullYear(),dt.getMonth()+1,0).toLocaleDateString('en-CA');
+  }
+  if(/\b(next month|mois prochain)\b/.test(low))return addDays(base,30);
+  if(/\b(next year|an prochain|année prochaine)\b/.test(low))return addDays(base,365);
+  const mIn=low.match(/(?:in|dans)\s+(\d+)\s*(day|days|jour|jours|week|weeks|semaine|semaines|month|months|mois|year|years|an|ans)/);
+  if(mIn){
+    const n=+mIn[1]||0,u=mIn[2];
+    const mul=/year|an/.test(u)?365:/month|mois/.test(u)?30:/week|semaine/.test(u)?7:1;
+    return addDays(base,n*mul);
+  }
+  const wd=low.match(/\b(?:(next|this|ce|prochain)\s+)?(sunday|monday|tuesday|wednesday|thursday|friday|saturday|sun|mon|tue|tues|wed|thu|thur|thurs|fri|sat|dimanche|lundi|mardi|mercredi|jeudi|vendredi|samedi)(?:\s+prochain)?\b/);
+  if(wd&&CAL_WEEKDAYS[wd[2]]!=null)return weekdayDate(base,CAL_WEEKDAYS[wd[2]],/next|prochain/.test(wd[1]||'')||/\bprochain\b/.test(wd[0]));
+  const months=['january','february','march','april','may','june','july','august','september','october','november','december'];
+  const mName=months.findIndex(mn=>new RegExp('\\b'+mn+'\\b').test(low));
+  if(mName>=0){
+    const dt=new Date(base+'T12:00:00');
+    let yr=dt.getFullYear();
+    const dayM=low.match(/\b(\d{1,2})\b/);
+    const dy=dayM?Math.min(28,Math.max(1,+dayM[1])):1;
+    const cand=new Date(yr,mName,dy);
+    if(cand.getTime()<dt.getTime()-864e5)cand.setFullYear(yr+1);
+    return cand.toLocaleDateString('en-CA');
+  }
+  return '';
+}
+function estimateCalendarDate(text,baseDate){
+  const base=baseDate||(typeof logicalDay==='function'?logicalDay():today());
+  return namedCalendarDate(text,base)||addDays(base,7);
+}
+function journalLooksLikePlan(text){
+  return /\b(goal|i want to|i will|i plan to|i need to|need to|remind|remember to|objective|plan to|je veux|je vais|objectif)\b/i.test(String(text||''));
+}
+function calendarTitleFromText(text){
+  return String(text||'').replace(/\s+/g,' ').trim().slice(0,72);
+}
+function calendarHasItem(opts){
+  const o=opts||{};
+  const events=(typeof S!=='undefined'&&S&&S.plan&&Array.isArray(S.plan.events))?S.plan.events:[];
+  if(o.goalId&&events.some(e=>e&&e.goalId===o.goalId))return true;
+  if(o.journalId&&events.some(e=>e&&e.journalId===o.journalId))return true;
+  if(o.reminderId&&events.some(e=>e&&e.reminderId===o.reminderId))return true;
+  const title=String(o.title||'').trim().toLowerCase();
+  const date=o.date||'';
+  return !!(title&&date&&events.some(e=>e&&String(e.title||'').trim().toLowerCase()===title&&e.date===date));
+}
+function placeOnCalendar(opts){
+  const o=opts||{};
+  const title=calendarTitleFromText(o.title);
+  const date=o.date||'';
+  if(!title||!date)return null;
+  if(typeof S==='undefined'||!S)return null;
+  S.plan=S.plan||{};
+  S.plan.events=Array.isArray(S.plan.events)?S.plan.events:[];
+  const existing=S.plan.events.find(e=>e&&((o.goalId&&e.goalId===o.goalId)||(o.journalId&&e.journalId===o.journalId)||(o.reminderId&&e.reminderId===o.reminderId)));
+  if(existing){
+    if(date&&existing.date!==date)existing.date=date;
+    if(title)existing.title=title;
+    return existing;
+  }
+  if(calendarHasItem({title,date}))return S.plan.events.find(e=>e&&String(e.title||'').trim().toLowerCase()===title.toLowerCase()&&e.date===date)||null;
+  const ev={id:typeof rid==='function'?rid():String(Date.now()),date,title,cat:o.cat||'Personal'};
+  if(o.goalId)ev.goalId=o.goalId;
+  if(o.journalId)ev.journalId=o.journalId;
+  if(o.reminderId)ev.reminderId=o.reminderId;
+  S.plan.events.push(ev);
+  return ev;
+}
+function placeGoalOnCalendar(goal,baseDate){
+  if(!goal||!goal.title)return null;
+  const base=baseDate||(typeof logicalDay==='function'?logicalDay():today());
+  let date='';
+  if(goal.date&&/^\d{4}-\d{2}-\d{2}$/.test(goal.date))date=goal.date;
+  else date=namedCalendarDate(goal.temporality||'',base)||namedCalendarDate(goal.title,base)||addDays(base,7);
+  goal.date=date;
+  if(!String(goal.temporality||'').trim())goal.temporality=namedCalendarDate(goal.title,base)?calendarTitleFromText(goal.title):'next week';
+  return placeOnCalendar({title:goal.title,date,cat:goal.cat||'Goal',goalId:goal.id});
+}
+function journalNamedDate(text,baseDate){
+  const base=baseDate||(typeof logicalDay==='function'?logicalDay():today());
+  const named=namedCalendarDate(text,base);
+  if(!named)return '';
+  if(named===base&&/\b(today|tonight|aujourd)/i.test(String(text||''))&&!journalLooksLikePlan(text)&&!/\b(tomorrow|demain|friday|monday|tuesday|wednesday|thursday|saturday|sunday|next week)\b/i.test(String(text||'')))return '';
+  return named;
+}
+function placeJournalOnCalendar(entry,baseDate){
+  if(!entry)return null;
+  const txt=String(entry.txt||'').trim();
+  if(!txt)return null;
+  const named=journalNamedDate(txt,baseDate);
+  const undated=!entry.d;
+  if(!undated&&!named&&!journalLooksLikePlan(txt))return null;
+  const date=named||(undated||journalLooksLikePlan(txt)?estimateCalendarDate(txt,baseDate):'');
+  if(!date)return null;
+  return placeOnCalendar({title:calendarTitleFromText(txt),date,cat:'Journal',journalId:entry.id});
+}
+function placeReminderOnCalendar(rem,baseDate){
+  if(!rem||rem.done||!rem.text)return null;
+  const date=rem.dueDate||estimateCalendarDate(rem.temporality||rem.text,baseDate);
+  rem.dueDate=date;
+  return placeOnCalendar({title:calendarTitleFromText(rem.text),date,cat:'Reminder',reminderId:rem.id});
+}
+function syncUndatedToCalendar(baseDate){
+  if(typeof S==='undefined'||!S)return 0;
+  const base=baseDate||(typeof logicalDay==='function'?logicalDay():today());
+  S.plan=S.plan||{};
+  S.plan.events=Array.isArray(S.plan.events)?S.plan.events:[];
+  S.plan.goals=Array.isArray(S.plan.goals)?S.plan.goals:[];
+  S.mind=S.mind||{};
+  S.mind.journal=Array.isArray(S.mind.journal)?S.mind.journal:[];
+  S.mind.reminders=Array.isArray(S.mind.reminders)?S.mind.reminders:[];
+  let n=0;
+  S.plan.goals.forEach(g=>{
+    if(!g||(+g.prog||0)>=100)return;
+    const before=S.plan.events.length;
+    const hadDate=!!(g.date&&/^\d{4}-\d{2}-\d{2}$/.test(g.date));
+    const hadTemp=!!String(g.temporality||'').trim();
+    if(!hadDate||!hadTemp)placeGoalOnCalendar(g,base);
+    else if(!calendarHasItem({goalId:g.id,title:g.title,date:g.date}))placeOnCalendar({title:g.title,date:g.date,cat:g.cat||'Goal',goalId:g.id});
+    if(S.plan.events.length>before)n++;
+  });
+  S.mind.journal.forEach(j=>{
+    const before=S.plan.events.length;
+    placeJournalOnCalendar(j,base);
+    if(S.plan.events.length>before)n++;
+  });
+  S.mind.reminders.forEach(r=>{
+    const before=S.plan.events.length;
+    placeReminderOnCalendar(r,base);
+    if(S.plan.events.length>before)n++;
+  });
+  return n;
+}
 const normWord=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z]/g,'');
 const shuf=a=>{const b=Array.isArray(a)?a.slice():[];for(let i=b.length-1;i>0;i--){const j=(Math.random()*(i+1))|0,t=b[i];b[i]=b[j];b[j]=t}return b};
 
@@ -170,6 +325,7 @@ function normState(){
   S.cards.forEach(c=>{c.program=c.program||'General';c.year=c.year||'Year 1';c.course=c.course||c.deck||'General';c.unit=c.unit||'Unit 1';c.lapses=c.lapses||0;c.leech=!!c.leech;c.confHist=Array.isArray(c.confHist)?c.confHist:[];c.timeHist=Array.isArray(c.timeHist)?c.timeHist:[];c.avgSec=+c.avgSec||0;c.aiExplain=c.aiExplain||'';c.aiMnemonic=c.aiMnemonic||''});
   S.books.forEach(b=>{b.page=+b.page||0;b.pages=+b.pages||0;b.log=Array.isArray(b.log)?b.log:[];b.st=b.st||(b.fin?'done':'read')});
   applyApprovedEvos();
+  if(typeof syncUndatedToCalendar==='function')syncUndatedToCalendar();
 }
 // Expansion placeholder registry for external/future tabs, 3D subjects, and problem sources
 window.SFModules=window.SFModules||{tabs:[],models:[],problems:[],registerTab(m){if(m&&m.id)this.tabs.push(m)},registerModel(m){if(m&&m.id)this.models.push(m)},registerProblem(m){if(m&&m.track)this.problems.push(m)}};
@@ -569,7 +725,9 @@ async function hydrateHeavyFromIdb(){
     }
   }
   _idbHydrated=true;
+  if(typeof syncUndatedToCalendar==='function'&&syncUndatedToCalendar())changed=true;
   if(navigator.storage&&navigator.storage.persist){navigator.storage.persist().catch(()=>{})}
+  if(changed&&typeof save==='function')save();
   if(changed&&typeof renderBg==='function')renderBg();
 }
 

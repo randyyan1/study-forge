@@ -653,6 +653,7 @@ function chatEnd(){
   const en={id:rid(),d:today(),tag:'Live chat',txt};
   S.mind.journal.push(en);
   lastJournalId=en.id;
+  if(typeof placeJournalOnCalendar==='function')placeJournalOnCalendar(en);
   if(window.SFBrain&&SFBrain.observeWriting)SFBrain.observeWriting(txt,'Journal');
   if(window.SFJournal&&SFJournal.journalQuietStudy)SFJournal.journalQuietStudy();
   chat=null;S.mind.chat=null;window._jTab='paper';save();

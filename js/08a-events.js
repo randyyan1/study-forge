@@ -408,6 +408,7 @@ const ACTIONS={
   jsave:()=>{
     const x=val('jt').trim();if(!x)return;
     const en={id:rid(),d:today(),txt:x};S.mind.journal.push(en);jDraft='';lastJournalId=en.id;
+    if(typeof placeJournalOnCalendar==='function')placeJournalOnCalendar(en);
     if(jEchoOn){
       const sched=(window.SFBrain&&SFBrain.computeEchoSchedule)?SFBrain.computeEchoSchedule(x):{days:30,trigger:'journal'};
       S.mind.echoes.push({id:rid(),title:val('jEchoTitle').trim()||'Saved Moment',txt:x.slice(0,300),created:today(),resurfaceDate:addDays(today(),sched.days),trigger:sched.trigger,seen:false});
@@ -417,6 +418,7 @@ const ACTIONS={
     if(window.SFBrain&&SFBrain.extractRemindersFromText)SFBrain.extractRemindersFromText(x,'Journal');
     if(window.SFBrain&&SFBrain.recordMilestone)SFBrain.recordMilestone('journal','Journal reflection saved',{d:today()});
     if(window.SFJournal&&SFJournal.journalQuietStudy)SFJournal.journalQuietStudy();
+    if(typeof syncUndatedToCalendar==='function')syncUndatedToCalendar();
     save();emitJournal({d:today()});render();
   },
   jtomatrix:t=>{
@@ -444,7 +446,7 @@ const ACTIONS={
   jqsave:()=>{
     const ti=val('jqTitle').trim(),da=val('jqDate')||today(),cat=val('jqCat')||'Personal';
     if(!ti)return;
-    if(jQuickMode=='goal'){const goal={id:rid(),title:ti,cat,date:da,prog:0};S.plan.goals.push(goal);S.plan.events=S.plan.events||[];S.plan.events.push({id:rid(),date:da,title:ti,cat:cat||'Goal',goalId:goal.id});toast('Added to Goals and Calendar');if(window.SFBus)SFBus.emit('goal:updated',{title:ti})}
+    if(jQuickMode=='goal'){const goal={id:rid(),title:ti,cat,date:da||'',prog:0};if(!goal.date&&typeof estimateCalendarDate==='function')goal.date=estimateCalendarDate(ti);S.plan.goals.push(goal);if(typeof placeGoalOnCalendar==='function')placeGoalOnCalendar(goal);else{S.plan.events=S.plan.events||[];S.plan.events.push({id:rid(),date:goal.date||da,title:ti,cat:cat||'Goal',goalId:goal.id})}toast('Added to Goals and Calendar');if(window.SFBus)SFBus.emit('goal:updated',{title:ti})}
     else{S.plan.events.push({id:rid(),title:ti,cat,date:da,time:''});toast('Added to Plan → Calendar');if(window.SFBus)SFBus.emit('event:added',{title:ti})}
     jQuickMode='';jQuickId='';save();render();
   },
@@ -886,7 +888,7 @@ const ACTIONS={
     render();
   },
   jtrack:t=>{journalTrackTab=t.dataset.v||'goals';render()},
-  glpreset:t=>{const el=$('glTemp');if(el)el.value=t.dataset.v||'next month'},
+  glpreset:t=>{const el=$('glTemp');if(el)el.value=t.dataset.v||'next week'},
   glpin:t=>{
     const g=S.plan.goals.find(x=>x.id==t.dataset.id);if(!g)return;
     if(window.SFBrain&&SFBrain.pinReminder){SFBrain.pinReminder(g.title,g.temporality||g.date||'next week','Goal');save();toast('Pinned reminder from goal');render()}
@@ -1209,17 +1211,18 @@ const ACTIONS={
   evdel:t=>{S.plan.events=S.plan.events.filter(x=>x.id!=t.dataset.id);save();if(window.SFBus)SFBus.emit('event:added',{});render()},
   gladd:()=>{
     const ti=val('glTitle').trim();if(!ti)return;
-    const rawT=val('glTemp').trim()||val('glDate').trim()||'next month';
-    const tp=window.SFBrain&&SFBrain.parseTemporality?SFBrain.parseTemporality(rawT,logicalDay()):{date:addDays(logicalDay(),30),expr:rawT};
-    const goalDate=tp.date||val('glDate')||addDays(logicalDay(),30);
-    const goal={id:rid(),title:ti,cat:val('glCat')||'Academic',temporality:rawT,date:goalDate,prog:0};
+    const rawT=val('glTemp').trim()||val('glDate').trim();
+    const base=logicalDay();
+    const named=(typeof namedCalendarDate==='function'?namedCalendarDate(rawT,base):'')||(typeof namedCalendarDate==='function'?namedCalendarDate(ti,base):'');
+    const goalDate=named||(typeof estimateCalendarDate==='function'?estimateCalendarDate(rawT||ti,base):addDays(base,7));
+    const goal={id:rid(),title:ti,cat:val('glCat')||'Academic',temporality:rawT||namedCalendarDate(ti,base)&&ti||'next week',date:goalDate,prog:0};
     S.plan.goals.push(goal);
-    S.plan.events=S.plan.events||[];
-    S.plan.events.push({id:rid(),date:goalDate,title:ti,cat:goal.cat,goalId:goal.id});
+    if(typeof placeGoalOnCalendar==='function')placeGoalOnCalendar(goal,base);
+    else{S.plan.events=S.plan.events||[];S.plan.events.push({id:rid(),date:goalDate,title:ti,cat:goal.cat,goalId:goal.id})}
     save();if(window.SFBus)SFBus.emit('goal:updated',{title:ti});toast('Goal set for '+goalDate+' and added to the calendar');render();
   },
   glfilt:t=>{goalFilter=t.dataset.v;render()},
-  gldel:t=>{S.plan.goals=S.plan.goals.filter(x=>x.id!=t.dataset.id);save();if(window.SFBus)SFBus.emit('goal:updated',{});render()},
+  gldel:t=>{const id=t.dataset.id;S.plan.goals=S.plan.goals.filter(x=>x.id!=id);S.plan.events=(S.plan.events||[]).filter(x=>x.goalId!=id);save();if(window.SFBus)SFBus.emit('goal:updated',{});render()},
   cradd:()=>{const n=val('crName').trim();if(n){S.plan.courses.push({id:rid(),name:n,credits:+val('crCred')||3,target:+val('crTgt')||85,items:[]});save();if(window.SFBus)SFBus.emit('grade:updated',{});render()}},
   classgpa:t=>{
     window.gpaProgramDraft=t.dataset.prog||'';
@@ -1333,7 +1336,8 @@ const ACTIONS={
     if(S.clarify.job)S.briefing.preferences.currentJob=S.clarify.job;
     if(S.clarify.pay)S.briefing.preferences.currentPay=S.clarify.pay;
     if(S.clarify.role)S.briefing.query=S.clarify.role;
-    if(S.clarify.goal&&S.plan){S.plan.goals=S.plan.goals||[];if(!S.plan.goals.some(g=>g&&g.title===S.clarify.goal))S.plan.goals.push({id:Date.now().toString(36),title:S.clarify.goal,prog:0})}
+    if(S.clarify.goal&&S.plan){S.plan.goals=S.plan.goals||[];if(!S.plan.goals.some(g=>g&&g.title===S.clarify.goal)){const goal={id:Date.now().toString(36),title:S.clarify.goal,prog:0};S.plan.goals.push(goal);if(typeof placeGoalOnCalendar==='function')placeGoalOnCalendar(goal)}}
+    if(typeof syncUndatedToCalendar==='function')syncUndatedToCalendar();
     save();
     const root=$('modalRoot');if(root)root.innerHTML='';
     if(window.SFJobs&&SFJobs.seekDailyJobs)SFJobs.seekDailyJobs(true);
@@ -2116,8 +2120,12 @@ document.addEventListener('change',async e=>{
     const g=S.plan.goals.find(x=>x.id==e.target.dataset.gltemp);
     if(g){
       g.temporality=e.target.value.trim();
-      const tp=window.SFBrain&&SFBrain.parseTemporality?SFBrain.parseTemporality(g.temporality,logicalDay()):null;
-      if(tp&&tp.date)g.date=tp.date;
+      if(!g.temporality)g.date='';
+      else{
+        const tp=window.SFBrain&&SFBrain.parseTemporality?SFBrain.parseTemporality(g.temporality,logicalDay()):null;
+        if(tp&&tp.date)g.date=tp.date;
+      }
+      if(typeof placeGoalOnCalendar==='function')placeGoalOnCalendar(g);
       save();if(window.SFBus)SFBus.emit('goal:updated',{id:g.id});render();
     }
   }

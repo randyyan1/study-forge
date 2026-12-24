@@ -437,7 +437,7 @@ function renderTracking(v){
   v.innerHTML=`${typeof hubTabsHTML==='function'?hubTabsHTML():''}<div class="grid-asym">
     <div class="c"><h2>${tr('goals')}</h2>
       <input id="glTitle" placeholder="Goal title">
-      <div class="grid-2" style="gap:8px"><select id="glCat"><option value="Academic">Academic</option><option value="Personal">Personal</option></select><input id="glDate" type="date" value="${addDays(tStr,30)}"></div>
+      <div class="grid-2" style="gap:8px"><select id="glCat"><option value="Academic">Academic</option><option value="Personal">Personal</option></select><input id="glDate" type="date"></div>
       <button class="b pri" data-a="gladd">+ ${tr('goals')}</button>
     </div>
     <div>

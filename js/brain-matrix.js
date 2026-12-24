@@ -114,6 +114,8 @@ window.SFBrain = (() => {
       targetDate = addDays(base, 30);
     } else if (/\b(next year|an prochain|année prochaine)\b/.test(low)) {
       targetDate = addDays(base, 365);
+    } else if (typeof namedCalendarDate === 'function') {
+      targetDate = namedCalendarDate(raw, base) || '';
     } else {
       const mIn = low.match(/(?:in|dans)\s+(\d+)\s*(day|days|jour|jours|week|weeks|semaine|semaines|month|months|mois|year|years|an|ans)/);
       if (mIn) {
@@ -162,6 +164,7 @@ window.SFBrain = (() => {
     };
     S.mind.reminders.push(rem);
     if (S.mind.reminders.length > 250) S.mind.reminders = S.mind.reminders.slice(-250);
+    if (typeof placeReminderOnCalendar === 'function') placeReminderOnCalendar(rem);
     save();
     window.SFReminderOutputs.forEach(fn => { try { fn(rem); } catch (_) {} });
     SFBus.emit('reminder:pinned', rem);
@@ -174,7 +177,7 @@ window.SFBrain = (() => {
     let m, added = 0;
     while ((m = cueRe.exec(raw)) !== null && added < 3) {
       const phrase = m[1].trim();
-      const tempMatch = phrase.match(/\b(today|tomorrow|tonight|this weekend|next week|next month|end of month|next year|in \d+ (?:days?|weeks?|months?))\b/i);
+      const tempMatch = phrase.match(/\b(today|tomorrow|tonight|this weekend|next week|next month|end of month|next year|in \d+ (?:days?|weeks?|months?)|sunday|monday|tuesday|wednesday|thursday|friday|saturday|dimanche|lundi|mardi|mercredi|jeudi|vendredi|samedi)\b/i);
       const tExpr = tempMatch ? tempMatch[1] : 'next week';
       if (!(S.mind.reminders || []).some(r => !r.done && r.text.toLowerCase() === phrase.toLowerCase())) {
         pinReminder(phrase, tExpr, source);

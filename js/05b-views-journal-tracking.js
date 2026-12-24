@@ -54,7 +54,7 @@ function renderJournalTracking(v) {
         <input id="glTitle" placeholder="Goal title">
         <div class="grid-2 sf-gap-8">
           <select id="glCat"><option value="Academic">Academic</option><option value="Personal">Personal</option></select>
-          <input id="glTemp" placeholder="tomorrow, next week, next month, YYYY-MM-DD" value="next month">
+          <input id="glTemp" placeholder="tomorrow, Friday, next week, YYYY-MM-DD">
         </div>
         <div class="sf-actions-tight" style="margin:4px 0 8px">
           ${['today','tomorrow','next week','next month','next year'].map(p => `<button class="b sm" data-a="glpreset" data-v="${p}">${p}</button>`).join('')}

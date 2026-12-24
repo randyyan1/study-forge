@@ -268,6 +268,7 @@
       const en={id:rid(),d:today(),tag:'Quick Capture',txt};
       S.mind.journal.push(en);
       lastJournalId=en.id;
+      if(typeof placeJournalOnCalendar==='function')placeJournalOnCalendar(en);
       save();
       if(window.SFBus)SFBus.emit('journal:saved',{d:today(),tag:'Quick Capture'});
       toast('Saved note to Journal');

@@ -1124,3 +1124,71 @@ test('shared catalog rules, skills, and commands organize chat, cards, and jobs 
   assert.equal(kept.length, 1);
   assert.match(kept[0].front, /Where are the receptors/);
 });
+
+test('undated goals and journal plans land on the calendar without duplicates', () => {
+  const src = fs.readFileSync(path.join(root, 'js/01a-core-ai.js'), 'utf8');
+  const start = src.indexOf('const addDays=');
+  const end = src.indexOf('const normWord=');
+  assert.ok(start >= 0 && end > start);
+  const state = { plan: { goals: [], events: [] }, mind: { journal: [], reminders: [] } };
+  const ctx = makeBrowserCtx({
+    S: state,
+    today: () => '2026-12-24',
+    logicalDay: () => '2026-12-24',
+    rid: (() => { let n = 0; return () => 'id' + (++n); })()
+  });
+  vm.runInContext(src.slice(start, end), ctx);
+
+  assert.equal(ctx.namedCalendarDate('tomorrow', '2026-12-24'), '2026-12-25');
+  assert.equal(ctx.namedCalendarDate('Friday', '2026-12-24'), '2026-12-25');
+  assert.equal(ctx.estimateCalendarDate('', '2026-12-24'), '2026-12-31');
+  assert.equal(ctx.estimateCalendarDate('Finish anatomy notes', '2026-12-24'), '2026-12-31');
+
+  const goal = { id: 'g1', title: 'Finish anatomy notes', cat: 'Academic', prog: 0 };
+  state.plan.goals.push(goal);
+  ctx.placeGoalOnCalendar(goal, '2026-12-24');
+  ctx.placeGoalOnCalendar(goal, '2026-12-24');
+  assert.equal(goal.date, '2026-12-31');
+  assert.equal(state.plan.events.filter(e => e.goalId === 'g1').length, 1);
+
+  const fridayGoal = { id: 'g2', title: 'Lab write-up Friday', cat: 'Academic', prog: 0 };
+  ctx.placeGoalOnCalendar(fridayGoal, '2026-12-24');
+  assert.equal(fridayGoal.date, '2026-12-25');
+
+  const journal = { id: 'j1', d: '2026-12-24', txt: 'I want to review the kidney lecture' };
+  state.mind.journal.push(journal);
+  ctx.placeJournalOnCalendar(journal, '2026-12-24');
+  ctx.placeJournalOnCalendar(journal, '2026-12-24');
+  assert.equal(state.plan.events.filter(e => e.journalId === 'j1').length, 1);
+  assert.equal(state.plan.events.find(e => e.journalId === 'j1').date, '2026-12-31');
+
+  const timed = { id: 'j2', d: '2026-12-24', txt: 'I will call the advisor tomorrow' };
+  ctx.placeJournalOnCalendar(timed, '2026-12-24');
+  assert.equal(state.plan.events.find(e => e.journalId === 'j2').date, '2026-12-25');
+
+  const reflection = { id: 'j3', d: '2026-12-24', txt: 'Felt tired after clinic today.' };
+  assert.equal(ctx.placeJournalOnCalendar(reflection, '2026-12-24'), null);
+
+  state.plan.goals.push({ id: 'g3', title: 'Practice OSCE', cat: 'Academic', prog: 0 });
+  state.mind.journal.push({ id: 'j4', txt: 'Goal: finish the practice quiz' });
+  ctx.syncUndatedToCalendar('2026-12-24');
+  ctx.syncUndatedToCalendar('2026-12-24');
+  assert.equal(state.plan.events.filter(e => e.goalId === 'g3').length, 1);
+  assert.equal(state.plan.events.filter(e => e.journalId === 'j4').length, 1);
+  assert.equal(state.plan.events.find(e => e.goalId === 'g3').date, '2026-12-31');
+  assert.equal(state.plan.events.find(e => e.journalId === 'j4').date, '2026-12-31');
+
+  const datedGoal = { id: 'g4', title: 'Finish lab report', cat: 'Academic', temporality: 'tomorrow', date: '2026-12-25', prog: 0 };
+  state.plan.goals.push(datedGoal);
+  state.plan.events.push({ id: 'already', date: '2026-12-25', title: 'Finish lab report', cat: 'Academic', goalId: 'g4' });
+  ctx.syncUndatedToCalendar('2026-12-24');
+  ctx.placeGoalOnCalendar(datedGoal, '2026-12-24');
+  assert.equal(datedGoal.date, '2026-12-25');
+  assert.equal(state.plan.events.filter(e => e.goalId === 'g4' || (e.title === 'Finish lab report' && e.date === '2026-12-25')).length, 1);
+
+  const datedJournal = { id: 'j5', d: '2026-12-24', txt: 'I will submit the essay on Friday' };
+  ctx.placeJournalOnCalendar(datedJournal, '2026-12-24');
+  ctx.placeJournalOnCalendar(datedJournal, '2026-12-24');
+  assert.equal(state.plan.events.filter(e => e.journalId === 'j5').length, 1);
+  assert.equal(state.plan.events.find(e => e.journalId === 'j5').date, '2026-12-25');
+});
