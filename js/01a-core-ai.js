@@ -480,6 +480,9 @@ let _heavyDirtySeq=0, _persistChain=Promise.resolve();
 const markCardsDirty=()=>{_cardsDirtySeq++;_heavyDirtySeq++};
 const markHeavyDirty=()=>{_heavyDirtySeq++};
 async function exportBackupObject(opts){
+  // A failed IndexedDB read leaves cards, books, and neural history unloaded.
+  // Exporting that partial memory would replace a durable backup with an empty copy.
+  if(!_idbHydrated||_idbHydrateFailed)throw new Error('Local study history is not fully loaded yet.');
   const includeMedia=!opts||opts.includeMedia!==false;
   const clone=Object.assign({},S);
   delete clone._backupBundle;delete clone._neuralHeavy;
@@ -794,6 +797,9 @@ function flush(){
   if(_idbHydrated&&!_idbHydrateFailed){
     persistHeavyToIdb();
   }
+  // A failed hydrate leaves memory short of the durable store. Do not replace the last good
+  // local snapshot or the recovery blob with that partial copy.
+  if(_idbHydrateFailed)return;
   let packed='';
   const put=()=>{packed=buildCompactLsPayload();localStorage.setItem(K,packed)};
   try{put()}catch(e){prune();try{put()}catch(e2){if(typeof toast==='function')toast('Storage is full: download a backup in Settings')}}

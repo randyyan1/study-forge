@@ -353,6 +353,13 @@ async function buildDriveSyncPayload(){
 
 async function sync(manual){
   if(busy)return;
+  // Do not merge or upload until IndexedDB hydration finished successfully.
+  // A failed read leaves memory partial, and that copy must not replace remote history.
+  if(typeof _idbHydrated!=='undefined'&&(!_idbHydrated||_idbHydrateFailed)){
+    sm='Sync paused until local study history finishes loading.';
+    if(manual&&typeof render==='function')render();
+    return;
+  }
   if(!gpw()){sm='Add the passphrase first.';if(manual)render();return}
   const can=window.SFCloud?await SFCloud.canSync():false;
   if(!can){sm=surl()?'Connect Google Drive, or open the local Study Forge server.':'Add a Drive folder link or open the local Study Forge server.';if(manual)render();return}
@@ -424,8 +431,14 @@ function applyDesktopBackupResult(j,fromEvent){
 }
 window.SFDesktopBackup=async function(force=false){
   if(!window.SFDesktopBridge||!window.SFDesktopBridge.isDesktop)return null;
+  if(typeof _idbHydrated!=='undefined'&&(!_idbHydrated||_idbHydrateFailed)){
+    const fail={ok:false,mode:force?'manual':'auto',saved:false,skipped:true,error:'Local study history is not fully loaded yet.',ts:Date.now()};
+    applyDesktopBackupResult(fail,false);
+    return fail;
+  }
   try{
-    const obj=(window.SFStorage&&SFStorage.exportBackupObject)?await SFStorage.exportBackupObject():S;
+    const obj=(window.SFStorage&&SFStorage.exportBackupObject)?await SFStorage.exportBackupObject():null;
+    if(!obj)throw new Error('Local study history is not fully loaded yet.');
     const j=await window.SFDesktopBridge.writeBackup(JSON.stringify(obj),!!force);
     if(!j)return null;
     if(typeof window.SFDesktopBridge.onBackupResult!=='function'){

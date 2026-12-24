@@ -2325,6 +2325,10 @@ test('real study events become neural samples and predictions feed matrix and ca
   assert.match(coreHydrate, /if\(!_idbHydrateFailed\)persistHeavyToIdb\(\)/);
   assert.match(coreHydrate, /if\(_idbHydrateFailed&&!force\)return _persistChain/);
   assert.match(coreHydrate, /if\(_idbHydrated&&!_idbHydrateFailed\)/);
+  assert.match(coreHydrate, /if\(_idbHydrateFailed\)return;/);
+  assert.match(coreHydrate, /if\(!_idbHydrated\|\|_idbHydrateFailed\)throw new Error/);
+  const syncSrc = fs.readFileSync(path.join(root, 'js/08b-sync-boot.js'), 'utf8');
+  assert.match(syncSrc, /!_idbHydrated\|\|_idbHydrateFailed/);
   const liveOpt = nn.exportHeavyState();
   const liveAnchor = liveOpt.anchorWeights.W1[0][0];
   const liveFisher = liveOpt.fisherDiag.W1[0][0];
@@ -2454,6 +2458,8 @@ test('failed IndexedDB hydrate does not let a later save overwrite durable cards
       return req;
     }
   };
+  const goodBackup = { t: 9, json: JSON.stringify({ cards: [{ id: 'durable-card' }], books: [{ id: 'durable-book' }] }) };
+  store.set('__sf_state_backup', goodBackup);
   const state = {
     cards: [{ id: 'partial-card', front: 'Partial', back: 'Memory' }],
     books: [],
@@ -2466,13 +2472,14 @@ test('failed IndexedDB hydrate does not let a later save overwrite durable cards
     brain: {},
     t: 1
   };
+  const lsWrites = [];
   const ctx = makeBrowserCtx({
     S: state,
     K: 'studyforge-v1',
     _sfHadLocalState: true,
     indexedDB,
     navigator: {},
-    localStorage: { getItem: () => null, setItem() {} },
+    localStorage: { getItem: () => null, setItem(key, value) { lsWrites.push([key, value]); } },
     document: { addEventListener() {}, hidden: false },
     addEventListener() {},
     logicalDay: () => '2026-12-24',
@@ -2490,6 +2497,46 @@ test('failed IndexedDB hydrate does not let a later save overwrite durable cards
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(store.get('__sf_cards_s0')[0].id, 'durable-card', 'A failed hydrate must not let flush or persist replace durable cards');
   assert.equal(store.get('__sf_heavy').books[0].id, 'durable-book');
+  assert.equal(store.get('__sf_state_backup').json, goodBackup.json, 'A failed hydrate must not replace the last good recovery blob');
+  assert.equal(lsWrites.length, 0, 'A failed hydrate must not write the partial snapshot back to localStorage');
+  await assert.rejects(() => ctx.exportBackupObject(), /not fully loaded/);
+});
+
+test('failed IndexedDB hydrate does not let sync upload partial history', async () => {
+  const syncSrc = fs.readFileSync(path.join(root, 'js/08b-sync-boot.js'), 'utf8');
+  const start = syncSrc.indexOf('async function sync(manual)');
+  const end = syncSrc.indexOf('// ---- Desktop Electron Auto-Backup Bridge');
+  assert.ok(start > 0 && end > start);
+  let uploads = 0;
+  const ctx = makeBrowserCtx({
+    _idbHydrated: true,
+    _idbHydrateFailed: true,
+    busy: 0,
+    sm: '',
+    S: { t: 1, cards: [{ id: 'partial-card' }], hub: {} },
+    gpw: () => 'pass',
+    render() {},
+    SFCloud: { canSync: async () => true },
+    rl: async (payload) => {
+      if (payload) uploads += 1;
+      return { data: '' };
+    },
+    decryptBackup: async (raw) => raw,
+    encryptBackup: async (raw) => raw,
+    merge: (a) => a,
+    normState() {},
+    persistHeavyToIdb: async () => {},
+    buildCompactLsPayload: () => '{}',
+    localStorage: { setItem() {} },
+    SFNeuralNet: { exportHeavyState: () => ({ replayBuffer: [], validationSet: [] }), mergeHeavyState() {} },
+    buildDriveSyncPayload: async () => [],
+    buildDriveShardPayload: async () => [],
+    SFBrain: { buildDigest: () => '', applyBrief() {} }
+  });
+  vm.runInContext(syncSrc.slice(start, end), ctx);
+  await ctx.sync(true);
+  assert.equal(uploads, 0, 'A failed hydrate must not upload an empty or partial neural buffer');
+  assert.match(ctx.sm, /paused until local study history/i);
 });
 
 function loadNotifyCtx(extra = {}) {
