@@ -255,8 +255,9 @@
     const ctx=collectJobContext();
     const journal=((S.mind&&S.mind.journal)||[]).slice(-16).map(j=>j&&j.txt).filter(Boolean).join(' ');
     const units=(Array.isArray(S.studyUnits)?S.studyUnits:[]).map(u=>[u&&u.program,u&&u.course,u&&u.unit].filter(Boolean).join(' ')).join(' ');
-    return [profileText(),ctx.currentJob,journal,units,(ctx.shared||[]).join(' ')].join('\n').toLowerCase();
+    return [profileText(),ctx.currentJob,journal,units,(ctx.courses||[]).join(' '),(ctx.shared||[]).join(' ')].join('\n').toLowerCase();
   };
+  const jobTokens=text=>[...new Set(String(text||'').toLowerCase().replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(w=>w.length>3))];
   const jobFactors=job=>{
     const hay=(String((job&&job.title)||'')+' '+String((job&&job.org)||'')).toLowerCase();
     const pay=hourlyPay(job);
@@ -267,8 +268,12 @@
       const span=Math.max(14,(cur||floor)*0.6);
       income=Math.max(0,Math.min(1,(pay-floor+4)/span));
     }
-    const grown=grownJobText();
-    const tokens=[...new Set(grown.replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(w=>w.length>3))].slice(0,48);
+    const ctx=collectJobContext();
+    const journal=((S.mind&&S.mind.journal)||[]).slice(-16).map(j=>j&&j.txt).filter(Boolean).join(' ');
+    const units=(Array.isArray(S.studyUnits)?S.studyUnits:[]).map(u=>[u&&u.program,u&&u.course,u&&u.unit].filter(Boolean).join(' ')).join(' ');
+    const studyToks=jobTokens([journal,units,(ctx.courses||[]).join(' '),(ctx.shared||[]).join(' ')].join(' '));
+    const profileToks=jobTokens([profileText(),ctx.currentJob].join(' ')).filter(w=>!studyToks.includes(w)).slice(0,48);
+    const tokens=[...studyToks,...profileToks];
     const hits=tokens.filter(w=>hay.includes(w)).length;
     const role=String(data().query||'').trim().toLowerCase();
     const roleHit=role&&jobFitsProfile(job)?1:0;

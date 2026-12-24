@@ -351,8 +351,7 @@ window.SFBrain = (() => {
     const timedCards = cards.filter(c => +c.avgSec > 0);
     const avgCardSec = timedCards.length ? Math.round((timedCards.reduce((a, c) => a + (+c.avgSec || 0), 0) / timedCards.length) * 10) / 10 : 0;
     const slowCards = timedCards.filter(c => (+c.avgSec || 0) >= 18).length;
-    const tToday = today();
-    const todayLapses = cards.reduce((acc, c) => acc + (c.confHist || []).filter(x => x.d === tToday && x.q === 0).length, 0);
+    const todayLapses = cards.reduce((acc, c) => acc + (c.confHist || []).filter(x => x.d === d && x.q === 0).length, 0);
     const highLapses = cards.filter(c => (c.lapses || 0) >= 3).length;
     const isLateNight = (hr >= 22 || hr < 4);
     const screenSpike = (stToday >= 90 && isLateNight) || (stToday > 0 && stAvg > 0 && stToday > stAvg * 1.25);
@@ -1524,9 +1523,9 @@ Return ONLY valid JSON:
   }
 
   function pickPertinentEcho({ kind = 'chat', sessionMinutes = 0, query = '', dueOnly = false } = {}) {
-    const echoes = ((S.mind && S.mind.echoes) || []).filter(e => !e.seen && (!dueOnly || !e.resurfaceDate || e.resurfaceDate <= today()));
-    if (!echoes.length) return null;
     const tStr = logicalDay();
+    const echoes = ((S.mind && S.mind.echoes) || []).filter(e => !e.seen && (!dueOnly || !e.resurfaceDate || e.resurfaceDate <= tStr));
+    if (!echoes.length) return null;
     const journals = (S.mind && S.mind.journal) || [];
     const recentText = journals.slice(-3).map(j => String(j.txt || '')).join(' ') + ' ' + String(query || '');
     const isBadDay = /\b(bad day|rough|hard|tired|exhausted|overwhelmed|anxious|stressed|failed|burnout|struggling|sad|difficile|fatigué)\b/i.test(recentText);
@@ -1566,7 +1565,7 @@ Return ONLY valid JSON:
   function clarifyEcho() {
     const echo = pickPertinentEcho({ kind: 'clarify', dueOnly: true });
     if (!echo || echo.seen) return null;
-    const due = !echo.resurfaceDate || echo.resurfaceDate <= today();
+    const due = !echo.resurfaceDate || echo.resurfaceDate <= logicalDay();
     if (!due) return null;
     return echo;
   }

@@ -523,7 +523,7 @@ function renderMind(v){
   // Focus & Memory
   if(ft){
     v.innerHTML=`<div class="focus-fs" role="dialog" aria-modal="true" aria-label="Focus timer">
-      <div class="m">${S.mind.focus[today()]||0} min today</div>
+      <div class="m">${S.mind.focus[logicalDay()]||0} min today</div>
       <div class="q sf-big-val" id="ftc"></div>
       <button class="b" data-a="fx">Cancel</button>
     </div>`;

@@ -68,6 +68,7 @@ test('SM-2 rateCard spacing intervals, latency modifier, lapses & leech threshol
     S: { brain: { policy: { spacingMod: 1.0 } } },
     reviewQueue: ['c1', 'c2'],
     today: () => '2026-12-22',
+    logicalDay: () => '2026-12-21',
     window: {}
   });
   vm.runInContext(`${stepSrc}\n${rateSrc}`, ctx);
@@ -94,6 +95,8 @@ test('SM-2 rateCard spacing intervals, latency modifier, lapses & leech threshol
   }
   assert.equal(card.lapses, 4);
   assert.equal(card.leech, true);
+  assert.equal(card.confHist.at(-1).d, '2026-12-21');
+  assert.equal(card.timeHist.at(-1).d, '2026-12-21');
 });
 
 test('gradeReading DP alignment calculates exact accuracy, sub/omi/ins, and missed words', () => {
@@ -431,6 +434,7 @@ test('study day labels and journal dates follow the logical day rollover', () =>
   assert.match(nav, /function bumpRev\(\)\{const d=logicalDay\(\)/);
   assert.match(nav, /const en=\{id:rid\(\),d:day,tag:'Live chat',txt/);
   assert.match(views, /S\.mind\.focus\[logicalDay\(\)\]/);
+  assert.doesNotMatch(views, /S\.mind\.focus\[today\(\)\]/);
   assert.match(cal, /timedHours\.length \? Math\.min\(\.\.\.timedHours\) : 8/);
 });
 
@@ -1013,6 +1017,11 @@ test('decision matrix ranks jobs by income, grown relevance, and location', () =
   const grown = ctx.SFJobs.scoreOpportunity({ title: 'anatomy nurse', org: 'Hospital', payHour: 34, distanceKm: 4 });
   const roleOnly = ctx.SFJobs.scoreOpportunity({ title: 'staff nurse', org: 'Hospital', payHour: 34, distanceKm: 4 });
   assert.ok(grown > roleOnly);
+  state.me.bg = Array.from({ length: 60 }, (_, i) => 'profiletoken' + i).join(' ');
+  const grownAfterProfile = ctx.SFJobs.scoreOpportunity({ title: 'anatomy nurse', org: 'Hospital', payHour: 34, distanceKm: 4 });
+  const roleAfterProfile = ctx.SFJobs.scoreOpportunity({ title: 'staff nurse', org: 'Hospital', payHour: 34, distanceKm: 4 });
+  assert.ok(grownAfterProfile > roleAfterProfile);
+  state.me.bg = '';
   const mat = ctx.SFBrain.getMatrix();
   const jobs = (mat.quads.schedule || []).filter(it => /^auto-job-/.test(it.id));
   assert.equal(jobs.length, 3);
@@ -1409,7 +1418,7 @@ test('matrix and neural study-day signals follow logical day before rollover', (
       focus: { '2026-12-23': 25 },
       echoes: [{ id: 'e1', title: 'Night review', resurfaceDate: '2026-12-24', seen: false }]
     },
-    cards: [], books: [], lib: [], words: [],
+    cards: [{ id: 'c1', confHist: [{ d: '2026-12-23', q: 0 }, { d: '2026-12-24', q: 0 }] }], books: [], lib: [], words: [],
     brain: { policy: {} },
     problems: { tracks: {}, hist: [], daily: {} }
   };
@@ -1425,6 +1434,8 @@ test('matrix and neural study-day signals follow logical day before rollover', (
   assert.equal(sig.revToday, 2);
   assert.equal(sig.focusToday, 25);
   assert.equal(sig.dueEchoes.length, 0);
+  assert.equal(sig.todayLapses, 1);
+  assert.equal(ctx.SFBrain.clarifyEcho(), null);
   vm.runInContext(fs.readFileSync(path.join(root, 'js/20-personal-neural-net.js'), 'utf8'), ctx);
   const enc = ctx.SFNeuralNet.encodeContext(state, 10);
   assert.equal(enc.bySection.journal[0], 1);
@@ -1862,6 +1873,18 @@ test('clarify shows a due memory echo even when a later echo scores higher', () 
   assert.equal(picked && picked.id, 'later');
   const echo = ctx.SFBrain.clarifyEcho();
   assert.equal(echo && echo.id, 'due');
+  const laterCtx = makeBrowserCtx({
+    S: state,
+    save: () => {},
+    today: () => '2026-12-24',
+    logicalDay: () => '2026-12-23',
+    addDays: day => day,
+    upcomingExamAlerts: () => [],
+    courseStats: () => ({ curAvg: null })
+  });
+  state.mind.echoes = [{ id: 'wall', title: 'Wall day memory', txt: 'Saved for the calendar day.', resurfaceDate: '2026-12-24', trigger: 'growth', seen: false }];
+  vm.runInContext(src, laterCtx);
+  assert.equal(laterCtx.SFBrain.clarifyEcho(), null);
 });
 
 test('optional IBKR poll fails closed and never calls Apps Script', async () => {
