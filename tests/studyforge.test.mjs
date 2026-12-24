@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import crypto from 'node:crypto';
+import os from 'node:os';
 
 process.env.SF_TEST_IMPORT = '1';
 const {
@@ -812,6 +813,8 @@ test('journal weekly and monthly analysis appear only when entries warrant them'
   assert.ok(weekly.help);
   assert.match(weekly.help, /nurse|sleep|Rest|writing|goal/i);
   assert.equal(ctx.journalCrisis('I want to die'), true);
+  assert.equal(ctx.journalCrisis('I feel unsafe inside my own head tonight.'), true);
+  assert.equal(ctx.journalCrisis('Je veux me tuer ce soir.'), true);
   assert.match(ctx.journalLocalReply('Clinical was heavy and I could not sleep.', false), /still open|here with what you just wrote|hear|Clinical|sleep/i);
   assert.doesNotMatch(ctx.journalLocalReply('Clinical was heavy and I could not sleep.', false), /how did that make you feel/i);
 });
@@ -825,6 +828,12 @@ test('offline journal companion grades replies and stays local', () => {
   ctx.SFJournalChat.applyPretrain(pre);
   const crisis = ctx.SFJournalChat.reply('I feel unsafe inside my own head tonight.', false);
   assert.match(crisis, /trusted person|crisis line/i);
+  const indirect = ctx.SFJournalChat.reply('The dark thought came back and I do not want to sit with it in silence.', false);
+  assert.match(indirect, /trusted person|crisis line/i);
+  state.uiLang = 'fr';
+  const frCrisis = ctx.SFJournalChat.reply('Je veux me tuer ce soir.', false);
+  assert.match(frCrisis, /personne de confiance|ligne de crise/i);
+  state.uiLang = 'en';
   const graded = ctx.SFJournalChat.grade('Clinical left me tired.', 'You should just stay positive and make a checklist.');
   assert.ok(graded.pct < 70);
   const good = ctx.SFJournalChat.reply('Clinical left me tired and I could not sleep.', false);
@@ -897,6 +906,46 @@ test('job query stays with domain unless driving work is recurrent and no domain
   for (let i = 0; i < 8; i++) state.mind.journal.push({ d: ctx.addDays('2026-12-23', -i), txt: 'I want a driving job and evening delivery routes.' });
   assert.equal(ctx.SFJobs.deriveJobQuery(), 'driver');
   assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'delivery driver' }), true);
+});
+
+test('journal pal continuous trainer stays conversational and local', async () => {
+  const { evaluateJournalPal, trainJournalPal, JOURNAL_PAL_SAMPLES } = await import('../scripts/train-journal-pal.mjs');
+  const pre = JSON.parse(fs.readFileSync(path.join(root, 'data/journal-companion-pretrain.json'), 'utf8'));
+  const evaled = evaluateJournalPal(pre, pre.ranker);
+  assert.equal(evaled.passed, true);
+  assert.ok(JOURNAL_PAL_SAMPLES.some(s => s.kind === 'crisis' && s.lang === 'fr'));
+  assert.ok(evaled.samples.every(row => row.ok && (row.reply.match(/\?/g) || []).length <= 1));
+  assert.ok(evaled.samples.filter(row => row.kind !== 'crisis').every(row => !/how did that make you feel|heaviest|most urgent/i.test(row.reply)));
+  const crisisRows = evaled.samples.filter(row => row.kind === 'crisis');
+  assert.ok(crisisRows.length >= 4);
+  assert.ok(crisisRows.every(row => row.detected && /trusted person|crisis line|personne de confiance|ligne de crise/i.test(row.reply)));
+  const tmp = path.join(os.tmpdir(), 'journal-pal-train-test.json');
+  fs.writeFileSync(tmp, JSON.stringify(pre));
+  const prevPath = process.env.SF_JOURNAL_PRETRAIN_PATH;
+  process.env.SF_JOURNAL_PRETRAIN_PATH = tmp;
+  try {
+    const trained = trainJournalPal();
+    assert.equal(trained.passed, true);
+    const next = JSON.parse(fs.readFileSync(tmp, 'utf8'));
+    assert.equal(next.span.days, 3653);
+    assert.ok(next.neural && next.jobBlend);
+    assert.ok(next.ranker.advice < 0 && next.ranker.reflect > 1);
+  } finally {
+    if (prevPath == null) delete process.env.SF_JOURNAL_PRETRAIN_PATH;
+    else process.env.SF_JOURNAL_PRETRAIN_PATH = prevPath;
+    fs.unlinkSync(tmp);
+  }
+  const workflow = fs.readFileSync(path.join(root, '.github/workflows/journal-pal-train.yml'), 'utf8');
+  assert.match(workflow, /train-journal-pal\.mjs/);
+  assert.match(workflow, /schedule:/);
+  assert.doesNotMatch(workflow, /pretrain-journal-10y|tts|neural-net|physics|04b-3d/i);
+  const companionSrc = fs.readFileSync(path.join(root, 'js/26-journal-companion.js'), 'utf8');
+  assert.match(companionSrc, /pretrainedAt/);
+  const state = { uiLang: 'en', me: { companion: 'adhd' }, brain: { journalPretrained: true, journalCompanion: { ver: 2, pretrainedAt: 'old' } }, plan: { goals: [] }, mind: { journal: [] } };
+  const ctx = makeBrowserCtx({ S: state, save: () => {}, document: { readyState: 'complete', addEventListener() {} }, fetch: async () => ({ ok: false }) });
+  vm.runInContext(companionSrc, ctx);
+  ctx.SFJournalChat.applyPretrain(Object.assign({}, pre, { pretrainedAt: 'new', ranker: Object.assign({}, pre.ranker, { reflect: 1.77 }) }));
+  assert.equal(ctx.SFJournalChat.model().ranker.reflect, 1.77);
 });
 
 test('study forge data folder stays valid on Windows and macOS', async () => {

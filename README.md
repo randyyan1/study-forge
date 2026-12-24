@@ -50,4 +50,12 @@ node tests/verify-modules.mjs
 node --test tests/studyforge.test.mjs
 ```
 
+Journal Pal continuous training, separate from overnight Study Forge jobs:
+
+```bash
+node scripts/train-journal-pal.mjs
+```
+
+The GitHub workflow `Journal Pal continuous training` runs that job on a daily schedule and on demand. It trains only the journal companion ranker.
+
 On macOS you can also double-click `desktop/Start-StudyForge-Mac.command` after `chmod +x desktop/Start-StudyForge-Mac.command`. See [desktop/README-MAC.md](desktop/README-MAC.md).

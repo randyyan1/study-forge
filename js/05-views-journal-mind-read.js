@@ -99,7 +99,7 @@ function journalInDays(days){
   const list=(typeof S!=='undefined'&&S&&S.mind&&Array.isArray(S.mind.journal))?S.mind.journal:[];
   return list.filter(j=>j&&j.d&&j.d>=start&&j.d<=end);
 }
-function journalCrisis(txt){return /\b(kill myself|suicide|end my life|want to die|self[- ]harm|me tuer|en finir avec (la|ma) vie)\b/i.test(String(txt||''))}
+function journalCrisis(txt){return /\b(kill myself|suicide|end my life|want to die|self[- ]harm|unsafe inside|don't want to be alone with this|do not want to be alone with this|dark thought|me tuer|en finir avec (la|ma) vie)\b/i.test(String(txt||''))}
 function journalShouldShow(span){
   const month=span==='month';
   const entries=journalInDays(month?30:7);

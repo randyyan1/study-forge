@@ -157,8 +157,10 @@ window.SFJournalChat = (() => {
       S.me = S.me || {};
       if (!S.me.companion) S.me.companion = 'adhd';
       const ver = +(bundle.ver || 1);
-      if (!S.brain.journalPretrained || +((S.brain.journalCompanion && S.brain.journalCompanion.ver) || 0) < ver) {
-        S.brain.journalCompanion = { ver, sessions: bundle.span && bundle.span.sessions, ranker: model.ranker, style: 'therapy' };
+      const prevAt = (S.brain.journalCompanion && S.brain.journalCompanion.pretrainedAt) || '';
+      const nextAt = bundle.pretrainedAt || '';
+      if (!S.brain.journalPretrained || +((S.brain.journalCompanion && S.brain.journalCompanion.ver) || 0) < ver || (nextAt && nextAt !== prevAt)) {
+        S.brain.journalCompanion = { ver, sessions: bundle.span && bundle.span.sessions, ranker: model.ranker, style: 'therapy', pretrainedAt: nextAt };
         S.brain.journalMatrix = Object.assign({ samples: bundle.journalMatrix && bundle.journalMatrix.samples || 0 }, bundle.journalMatrix || {});
         S.brain.journalPretrained = true;
         if (window.SFNeuralNet && SFNeuralNet.ensureNet && bundle.neural) {

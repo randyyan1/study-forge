@@ -1,0 +1,47 @@
+name: Journal Pal continuous training
+
+on:
+  schedule:
+    # Daytime UTC, separate from overnight Study Forge work.
+    - cron: '20 14 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: journal-pal-train
+  cancel-in-progress: false
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Train Journal Pal companion ranker
+        env:
+          SF_DATA_DIR: ${{ runner.temp }}/study-forge-journal-pal
+        run: node scripts/train-journal-pal.mjs
+      - name: Run Study Forge tests
+        run: |
+          node tests/verify-modules.mjs
+          SF_TEST_IMPORT=1 node --test tests/studyforge.test.mjs
+      - name: Commit trained companion bundle
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/journal-companion-pretrain.json
+          if git diff --cached --quiet; then
+            echo "Journal Pal bundle unchanged."
+            exit 0
+          fi
+          git commit -m "Refresh Journal Pal companion training."
+          git push origin HEAD:main
