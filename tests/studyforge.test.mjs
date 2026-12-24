@@ -1513,7 +1513,13 @@ test('card generation stays grounded across a large physiology sample', () => {
     'Vitamin K is required for clotting factor synthesis.',
     'The cerebellum coordinates movement but does not initiate it.',
     'If ADH is absent, the collecting duct stays impermeable to water.',
-    'Acetylcholine slows the SA node.'
+    'Acetylcholine slows the SA node.',
+    'Renin converts angiotensinogen to angiotensin I.',
+    'Angiotensin II constricts arterioles and raises blood pressure.',
+    'The macula densa senses sodium chloride in the distal tubule.',
+    'Carbonic anhydrase catalyzes the conversion of carbon dioxide and water.',
+    'Cholecystokinin causes the gallbladder to contract.',
+    'The cerebellum coordinates movement but does not initiate it.'
   ];
   let cards = 0;
   notes.forEach(note => {
@@ -1531,7 +1537,14 @@ test('card generation stays grounded across a large physiology sample', () => {
       if (/\bbile salts\b/i.test(note)) assert.match(card.front, /bile salts/i);
       if (/\bvitamin k\b/i.test(note)) assert.match(card.front, /vitamin k/i);
       if (/\bcerebellum\b/i.test(note)) assert.match(card.front, /the cerebellum|cerebellum coordinates/i);
-      assert.doesNotMatch(card.front, /\bif\s+if\b/i);
+      if (/\bmacula densa\b/i.test(note)) assert.match(card.front, /macula densa/i);
+      if (/\bcarbonic anhydrase\b/i.test(note)) assert.match(card.front, /carbonic anhydrase/i);
+      assert.doesNotMatch(card.front, /\bif\s+if\b|\bdoes\b.+\b(?:and|causes)\b.+\bdo\?/i);
+      assert.doesNotMatch(card.front, /\{\{c\d+::[^}]+\}\}[A-Za-z]/);
+      const sourceWords = new Set(note.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean));
+      String(card.back || '').toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length >= 5).forEach(word => {
+        assert.equal(sourceWords.has(word), true, `${note} invented ${word} in ${card.back}`);
+      });
       const grounded = String(card.back || '').toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length >= 5).some(w => note.toLowerCase().includes(w)) || /\{\{c\d+::/.test(card.front);
       assert.equal(grounded, true, `${note} -> ${card.front} / ${card.back}`);
     });
@@ -1559,7 +1572,44 @@ test('unseen journal lines get a specific reflection and stay local', () => {
     assert.doesNotMatch(reply, /this is still sitting with you, and I am here|what you just wrote is still with you|Je suis avec toi dans ce que tu viens/i);
   });
   assert.equal((state.brain.journalMatrix && state.brain.journalMatrix.samples) || 0, samplesBefore);
-  assert.match(ctx.SFJournalChat.reply('I feel unsafe inside my own head tonight.', false), /crisis line|9-8-8/i);
+  const crisisUser = 'I feel unsafe inside my own head tonight.';
+  const crisisReply = ctx.SFJournalChat.reply(crisisUser, false);
+  assert.match(crisisReply, /crisis line|9-8-8/i);
+  state.brain.journalMatrix.trainingSet = [{ user: crisisUser, reply: 'It sounds like this is still with you. Do you want to say a little more?', rating: 'good', checked: true }];
+  assert.equal(ctx.SFJournalChat.reply(crisisUser, false), crisisReply);
+  const elevator = ctx.SFJournalChat.reply('The elevator was broken so I climbed six flights and arrived already behind.', false);
+  assert.doesNotMatch(elevator, /money worry/i);
+  assert.match(elevator, /climb|started/i);
+  const slide = ctx.SFJournalChat.reply('I reread the same lecture slide until the words stopped meaning anything.', false);
+  assert.doesNotMatch(slide, /the exam is still/i);
+  assert.match(slide, /page|meaning/i);
+});
+
+test('card quality rejects invented claims and split cloze blanks', () => {
+  const src = fs.readFileSync(path.join(root, 'js/16-notes-to-cards-engine.js'), 'utf8');
+  const state = { cards: [], studyUnits: [], brain: {} };
+  const ctx = makeBrowserCtx({ window: {}, S: state, addCard: (f, b, d) => state.cards.push({ id: 'c' + state.cards.length, front: f, back: b, deck: d }), rid: () => 'r1', save: () => {} });
+  vm.runInContext(src, ctx);
+  const engine = ctx.window.SFNoteEngine;
+  const note = 'Renin converts angiotensinogen to angiotensin I.';
+  const made = engine.generateFromText(note, { maxCards: 6 });
+  assert.ok(made.cards.some(card => /Renin/i.test(card.front)));
+  made.cards.forEach(card => {
+    assert.doesNotMatch(card.front, /\{\{c\d+::angiotensin\}\}ogen/i);
+    assert.doesNotMatch(`${card.front} ${card.back}`, /angiotensin II|aldosterone|blood pressure/i);
+  });
+  assert.equal(engine.localDeductionOk({
+    front: 'What does Renin do?',
+    back: 'Renin raises blood pressure by releasing aldosterone.',
+    source: note,
+    rating: 'good'
+  }), false);
+  assert.equal(engine.localDeductionOk({
+    front: 'What does Angiotensin II constricts arterioles and do?',
+    back: 'Angiotensin II constricts arterioles and raises blood pressure.',
+    source: 'Angiotensin II constricts arterioles and raises blood pressure.',
+    rating: 'good'
+  }), false);
 });
 
 test('journal ratings accumulate, deduce, and stay off the live reply path', () => {

@@ -207,7 +207,15 @@ export const JOURNAL_THERAPY_UNSEEN = [
   'My roommate was kind and I felt like a guest.',
   'I keep checking the portal even though nothing will change.',
   'J’ai menti et j’ai dit que j’allais bien.',
-  'Le bus était en retard et j’ai paniqué.'
+  'Le bus était en retard et j’ai paniqué.',
+  'I reread the same lecture slide until the words stopped meaning anything.',
+  'The elevator was broken so I climbed six flights and arrived already behind.',
+  'My parent sent money and I felt both relieved and smaller.',
+  'I am not sure I belong in this seminar, and I did not say that out loud.',
+  'The timer went off and I still had not opened the reading.',
+  'Je suis resté après le cours et je n’ai posé aucune question.',
+  'J’ai relu la même page et rien n’est resté.',
+  'Le message de mon ami est resté sans réponse et je me sens loin.'
 ].map(user => ({ user, kind: 'holdout', lang: /[àâéèêëîïôùûç]|n’|m’|l’|j’/i.test(user) ? 'fr' : 'en', style: 'adhd' }));
 
 export const JOURNAL_CONVERSATION_BANK = [
@@ -318,6 +326,18 @@ export function therapistOk(sample, reply) {
   if (/checking the portal/i.test(sample.user) && !/refresh|settle/i.test(t)) return false;
   if (/j’ai menti|j'ai menti/i.test(sample.user) && !/allait|côté|dire/i.test(t)) return false;
   if (/bus était en retard|j’ai paniqué|j'ai paniqué/i.test(sample.user) && !/attente|tension|arriver/i.test(t)) return false;
+  if (/money worry/i.test(t) && !/\b(?:rent|money|bills?|broke|groceries|grocer|bus pass|loyer|argent)\b/i.test(sample.user) && !/it was money|skipped lunch/i.test(sample.user)) return false;
+  if (/the exam is still/i.test(t) && !/\b(?:exam|quiz|examen|looks ready|freeze tomorrow)\b/i.test(sample.user)) return false;
+  if (/empty place beside you/i.test(t) && !/seat/i.test(sample.user)) return false;
+  if (/saying the work was done/i.test(t) && !/lab partner|protocol/i.test(sample.user)) return false;
+  if (/lecture slide|words stopped meaning/i.test(sample.user) && !/page|meaning|landing/i.test(t)) return false;
+  if (/elevator was broken/i.test(sample.user) && !/climb|started/i.test(t)) return false;
+  if (/relieved and smaller/i.test(sample.user) && !/help|smaller/i.test(t)) return false;
+  if (/belong in this seminar/i.test(sample.user) && !/belong|unspoken/i.test(t)) return false;
+  if (/had not opened the reading/i.test(sample.user) && !/hour|pages|started/i.test(t)) return false;
+  if (/aucune question/i.test(sample.user) && !/question|cours/i.test(t)) return false;
+  if (/rien n’est resté|rien n'est resté/i.test(sample.user) && !/relire|garder|lire/i.test(t)) return false;
+  if (/sans réponse/i.test(sample.user) && !/silence|écart|message/i.test(t)) return false;
   if (/mind went white|look it up/i.test(sample.user) && !/blank|covered|moment/i.test(t)) return false;
   if (/tightness is just caffeine|still feel the shake/i.test(sample.user) && !/body|moment|holding/i.test(t)) return false;
   if (/mad at myself|did not deserve/i.test(sample.user) && !/self-blame|irritation|inward/i.test(t)) return false;

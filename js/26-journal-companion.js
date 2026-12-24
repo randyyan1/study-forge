@@ -52,14 +52,14 @@ window.SFJournalChat = (() => {
   function intentOf(text) {
     const t = String(text || '').toLowerCase();
     if (crisis(t)) return 'crisis';
-    if (/exam|quiz|reread|freeze tomorrow|looks ready|examen/.test(t)) return 'exam';
+    if (/exam|quiz|freeze tomorrow|looks ready|examen/.test(t)) return 'exam';
     if (/old kitchen/.test(t)) return 'grief';
     if (/less alone|felt less alone/.test(t)) return 'hope';
     if (/alone|lonely|\bmiss\b|far from|feel far|quiet apartment|nobody asked|being known|group chat|messages with fine|parent asked|said fine|moved here|wanted to call|invited me|seul|seule|loin de/.test(t)) return 'lonely';
     if (/scroll|still up|late again|can't stop scrolling|cannot stop scrolling|défil/.test(t)) return 'late';
     if (/sleep|insomni|slept four|bargaining with tomorrow|asking for rest|tired in my bones|sommeil|dormi/.test(t) && !/clinical|placement|patient|hallway|clinique/.test(t)) return 'sleep';
     if (/clinical|placement|patient|hallway|\bclinic\b|\bshift\b|disappear into|clinique|preceptor|attending|mind went white/.test(t)) return 'clinical';
-    if (/rent|money|bill|broke|grocer|bus pass|it was money|skipped lunch|loyer|argent/.test(t)) return 'money';
+    if (/\b(?:rent|money|bills?|broke|groceries|grocer|bus pass|loyer|argent)\b/.test(t) || /it was money|skipped lunch/.test(t)) return 'money';
     if (/thin wire|resilient|costs too much|another task|tired, not noble/.test(t)) return 'burnout';
     if (/went right|asked for help|without shaking|a door|air helped|a little more here|grade i wanted/.test(t)) return 'hope';
     if (/missing|grief|guilty for laughing|need the day to be slower|date came back|room felt wrong|old kitchen/.test(t)) return 'grief';
@@ -135,9 +135,24 @@ window.SFJournalChat = (() => {
       if (intent === 'drive') return 'On dirait que la route t’a donné un peu de calme.';
       if (/menti|allais bien/i.test(t)) return 'On dirait que dire que ça allait a laissé le reste de côté.';
       if (/retard|paniqu/i.test(t)) return 'On dirait que l’attente a fait monter la tension, avant même d’arriver.';
+      if (/après le cours|aucune question/i.test(t)) return 'On dirait que la question est restée pour toi, même une fois le cours fini.';
+      if (/relu la même page|rien n’est resté|rien n'est resté/i.test(t)) return 'On dirait que relire n’a pas suffi à garder ce que tu venais de lire.';
+      if (/sans réponse|me sens loin/i.test(t)) return 'On dirait que le silence après ce message t’a laissé plus à l’écart.';
       if (/unfinished|inachev/i.test(t)) return 'On dirait que la journée est restée ouverte, sans vraiment se fermer.';
       return 'On dirait que ce que tu viens d’écrire est encore là.';
     }
+    if (/reread|lecture slide|words stopped meaning/i.test(t) && !/exam|quiz|examen/i.test(t)) return 'It sounds like the same page kept going and the meaning stopped landing.';
+    if (/borrow my notes|said yes even though/i.test(t)) return 'It sounds like you agreed, and the cost of that yes stayed with you.';
+    if (/elevator was broken|climbed six flights/i.test(t)) return 'It sounds like the climb took what you needed before the day even started.';
+    if (/stop after one episode|next one started/i.test(t)) return 'It sounds like stopping was the plan, and the next stretch started anyway.';
+    if (/write-up was fine|stayed late rewriting/i.test(t)) return 'It sounds like the okay you were given did not settle the work.';
+    if (/cafeteria closed|vending machine/i.test(t)) return 'It sounds like the meal you meant to have was replaced by whatever was left.';
+    if (/woke up before the alarm|counting what I had not finished/i.test(t)) return 'It sounds like the unfinished list was already waiting when you woke.';
+    if (/group project message|did not want to be the one who answered/i.test(t)) return 'It sounds like answering first felt heavier than leaving the message unread.';
+    if (/belong in this seminar|did not say that out loud/i.test(t)) return 'It sounds like the doubt about belonging stayed unspoken.';
+    if (/timer went off|had not opened the reading/i.test(t)) return 'It sounds like the hour ended before the pages were started.';
+    if (/sent money|relieved and smaller/i.test(t)) return 'It sounds like the help arrived, and it still left you feeling smaller.';
+    if (/cancelled the walk|regretted staying in/i.test(t)) return 'It sounds like staying in was the safer choice, and the regret came after.';
     if (style === 'study' && (intent === 'open' || intent === 'study' || intent === 'exam' || intent === 'clinical')) return 'It sounds like that study stretch is still sitting with you.';
     if (style === 'general' && (intent === 'open' || intent === 'adhd')) {
       return /unfinished/i.test(t)
@@ -276,10 +291,10 @@ window.SFJournalChat = (() => {
     if (/relief/i.test(t)) return 'It sounds like relief is here, and it is not simple.';
     if (/hoped|hope/i.test(t)) return 'It sounds like hope and worry are both in this.';
     if (/bus never came|hands went numb/i.test(t)) return 'It sounds like the wait stretched on and your body stayed braced for it.';
-    if (/lab partner|had not/i.test(t) && /read|protocol|told/i.test(t)) return 'It sounds like saying the work was done, when it was not, is still sitting with the guilt.';
+    if (/lab partner/i.test(t) && /protocol|had not/i.test(t)) return 'It sounds like saying the work was done, when it was not, is still sitting with the guilt.';
     if (/opening the flashcard|closing it/i.test(t)) return 'It sounds like starting the review and stepping back from it happened in the same motion.';
     if (/laughed in rounds|thought it was about me/i.test(t)) return 'It sounds like a laugh nearby turned into a fear that it was aimed at you.';
-    if (/saved me a seat|seminar/i.test(t)) return 'It sounds like the empty place beside you made the room feel less like yours.';
+    if (/saved me a seat/i.test(t)) return 'It sounds like the empty place beside you made the room feel less like yours.';
     if (/reminder said rest|cleaned the kitchen/i.test(t)) return 'It sounds like rest was the plan, and a chore pulled you back in anyway.';
     if (/did not know what to say|they were okay/i.test(t)) return 'It sounds like you wanted to meet them where they were, and the words did not come.';
     if (/grade posted|refreshed it/i.test(t)) return 'It sounds like the result arrived and you still could not leave it alone.';
@@ -613,9 +628,25 @@ window.SFJournalChat = (() => {
     if (intent === 'crisis' && !f.crisisSafe) pct = Math.min(pct, 40);
     if (f.feeling && f.reflect && f.question && !f.advice && !f.interrogate) pct = Math.max(pct, 78);
     if (f.advice || f.interrogate || f.diagnose) pct = Math.min(pct, 48);
+    if (toneDeaf(text, reply)) pct = Math.min(pct, 42);
     return { pct, good: pct >= 70, intent };
   }
+  function toneDeaf(text, reply) {
+    const user = String(text || '');
+    const said = String(reply || '');
+    if (intentOf(user) === 'crisis') return false;
+    if (/money worry/i.test(said) && !/\b(?:rent|money|bills?|broke|groceries|grocer|bus pass|loyer|argent)\b/i.test(user) && !/it was money|skipped lunch/i.test(user)) return true;
+    if (/the exam is still/i.test(said) && intentOf(user) !== 'exam' && !/\b(?:exam|quiz|examen)\b/i.test(user)) return true;
+    if (/empty place beside you/i.test(said) && !/seat/i.test(user)) return true;
+    if (/saying the work was done/i.test(said) && !/lab partner|protocol/i.test(user)) return true;
+    return false;
+  }
   function choose(text, deeper, hist) {
+    if (intentOf(text) === 'crisis') {
+      const only = candidates(text, deeper, hist)[0];
+      const g = grade(text, only);
+      return { chosen: { reply: only, grade: g, score: rank(only) }, ranked: [{ reply: only, grade: g, score: rank(only) }] };
+    }
     const trainedHit = findTrainedReply(text);
     const pool = candidates(text, deeper, hist);
     if (trainedHit && !pool.includes(trainedHit)) pool.unshift(trainedHit);
@@ -631,6 +662,7 @@ window.SFJournalChat = (() => {
     return { chosen: list[0], ranked: list };
   }
   function reply(text, deeper, hist) {
+    if (intentOf(text) === 'crisis') return candidates(text, !!deeper, hist)[0];
     const picked = choose(text, !!deeper, hist);
     return picked.chosen.reply;
   }

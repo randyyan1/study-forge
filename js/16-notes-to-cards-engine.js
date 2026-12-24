@@ -99,14 +99,18 @@ window.SFNoteEngine = (() => {
     return (String(text || '').toLowerCase().match(/[a-zà-ÿ0-9]{3,}/g) || []).filter(w => !STOP.has(w));
   }
 
+  const SUBJECT_VERB = /^(?:is|are|was|were|increases?|decreases?|reduces?|lowers?|raises?|falls?|blocks?|inhibits?|prevents?|stimulates?|allows?|causes?|caused|stabilizes?|moves?|initiates?|delays?|sets?|creates?|produces?|begins?|releases?|binds?|limits?|forms?|buffers?|reabsorbs?|contracts?|depends?|emulsif(?:y|ies)|coordinates?|slows?|depolarizes?|requires?|stays?|occurs?|converts?|constricts?|opens?|catalyz(?:e|es)|senses?|keeps?)$/i;
+
   function subjectOf(sentence) {
     const raw = String(sentence || '').replace(/[.]+$/, '').trim();
     const stripped = raw
       .replace(/^(?:if|when|whenever|assuming|suppose|given that)\s+/i, '')
       .replace(/^(?:the|a|an)\s+/i, '');
-    const verb = stripped.match(/^([A-Za-zÀ-ÿ0-9][\w\-]*(?:\s+[A-Za-zÀ-ÿ0-9][\w\-]*){0,4})\s+(?:is|are|was|were|increases?|decreases?|reduces?|lowers?|raises?|blocks?|inhibits?|prevents?|stimulates?|allows?|causes?|stabilizes?|moves?|initiates?|delays?|sets?|creates?|produces?|begins?|releases?|binds?|limits?|forms?|buffers?|reabsorbs?|contracts?|depends?|emulsif(?:y|ies)|coordinates?|slows?|depolarizes?|requires?|stays?|occurs?)\b/i);
-    if (verb) {
-      const subject = verb[1].trim();
+    const words = stripped.split(/\s+/).filter(Boolean);
+    let cut = 0;
+    while (cut < words.length && cut < 6 && !SUBJECT_VERB.test(words[cut].replace(/[^A-Za-zÀ-ÿ0-9-]/g, ''))) cut += 1;
+    if (cut > 0 && cut < words.length) {
+      const subject = words.slice(0, cut).join(' ').replace(/[,:;]+$/, '');
       if (/^(?:sa|av|sinoatrial|atrioventricular)$/i.test(subject) && /\bnode\b/i.test(raw)) return `${subject} node`;
       return subject;
     }
@@ -115,12 +119,28 @@ window.SFNoteEngine = (() => {
     return '';
   }
 
+  function sourceHasWord(source, token) {
+    const word = String(token || '').toLowerCase().replace(/[^a-z0-9à-ÿ]+/g, '');
+    if (!word) return false;
+    return new RegExp(`(?:^|[^a-z0-9à-ÿ])${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:$|[^a-z0-9à-ÿ])`, 'i').test(String(source || ''));
+  }
+
   function groundedIn(text, source) {
     const need = contentTokens(text);
     if (!need.length) return false;
-    const hay = String(source || '').toLowerCase();
-    const hits = need.filter(tok => hay.includes(tok)).length;
+    const hits = need.filter(tok => sourceHasWord(source, tok)).length;
     return hits / need.length >= 0.6;
+  }
+
+  function inventedClaim(card, source) {
+    const back = String(card && card.back || '').replace(/\{\{c\d+::([^:}]+)(?:::[^}]+)?\}\}/gi, '$1');
+    const front = String(card && card.front || '');
+    if (!source) return false;
+    if (/\{\{c\d+::/.test(front)) {
+      const blank = (front.match(/\{\{c\d+::([^:}]+)(?:::[^}]+)?\}\}/i) || [])[1] || back;
+      return !sourceHasWord(source, blank) || new RegExp(`\\{\\{c\\d+::${String(blank).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\}\\}[A-Za-zÀ-ÿ]`, 'i').test(front);
+    }
+    return contentTokens(back).some(tok => tok.length >= 5 && !sourceHasWord(source, tok));
   }
 
   function inventedCounterfactual(card) {
@@ -130,7 +150,10 @@ window.SFNoteEngine = (() => {
 
   function ungrammaticalFront(front) {
     const f = String(front || '');
-    return /\bif\s+.+\b(?:increases?|falls?|decreases?|reduces?)\s+is absent/i.test(f) || /\bif\s+if\b/i.test(f);
+    return /\bif\s+.+\b(?:increases?|falls?|decreases?|reduces?)\s+is absent/i.test(f)
+      || /\bif\s+if\b/i.test(f)
+      || /\bdoes\b.+\b(?:and|causes|constricts|converts)\b.+\bdo\?/i.test(f)
+      || /\bto do\?/i.test(f);
   }
 
   function weakAnchorFront(front, source) {
@@ -144,6 +167,8 @@ window.SFNoteEngine = (() => {
     if (/\bbile salts\b/i.test(src) && /\bbile\b/i.test(f) && !/\bbile salts\b/i.test(f)) return true;
     if (/\bvitamin k\b/i.test(src) && /\bvitamin\b/i.test(f) && !/\bvitamin k\b/i.test(f)) return true;
     if (/\bcerebellum\b/i.test(src) && /\bcerebellum\b/i.test(f) && !/\bthe cerebellum\b/i.test(f) && !/\bcerebellum coordinates\b/i.test(f)) return true;
+    if (/\bmacula densa\b/i.test(src) && /\bmacula\b/i.test(f) && !/\bmacula densa\b/i.test(f)) return true;
+    if (/\bcarbonic anhydrase\b/i.test(src) && /\bcarbonic\b/i.test(f) && !/\bcarbonic anhydrase\b/i.test(f)) return true;
     return false;
   }
 
@@ -153,6 +178,7 @@ window.SFNoteEngine = (() => {
     if (!front || !back) return 0;
     let score = 1;
     if (source && !groundedIn(back.replace(/\{\{c\d+::([^:}]+)(?:::[^}]+)?\}\}/gi, '$1'), source) && !/\{\{c\d+::/.test(front)) score -= 0.7;
+    if (source && inventedClaim(card, source)) score -= 0.8;
     if (inventedCounterfactual(card) && source && !/\b(?:absent|impaired|unless|without|if not|deficien)/i.test(source)) score -= 0.8;
     if (ungrammaticalFront(front)) score -= 0.8;
     if (source && weakAnchorFront(front, source)) score -= 0.6;
@@ -297,6 +323,7 @@ window.SFNoteEngine = (() => {
   function localDeductionOk(deduction) {
     if (!deduction || !deduction.front || !deduction.back) return false;
     if (deduction.kind !== 'rule' && (ungrammaticalFront(deduction.front) || inventedCounterfactual(deduction))) return false;
+    if (deduction.source && deduction.kind !== 'rule' && inventedClaim(deduction, deduction.source)) return false;
     if (deduction.source && !groundedIn(deduction.back, deduction.source) && deduction.kind !== 'rule') return false;
     if (deduction.fromRating === 'good' && deduction.rating === 'good' && deduction.source && cardQuality(deduction, deduction.source) < 0.7) return false;
     if (deduction.rule === 'same-if-form' && deduction.premise && deduction.source) {
@@ -573,7 +600,7 @@ window.SFNoteEngine = (() => {
       const mIf = raw.match(/\b(?:if|when|whenever|assuming|suppose|given that)\s+([^,;]+)[,;]\s*(.+)/i);
       const mUnless = raw.match(/\b(.+?)\s+\b(?:unless|except when|without)\s+(.+)/i);
       const mBefore = raw.match(/\b(?:before|prior to|requires|prerequisite for|first)\s+([^,;]+)[,;]\s*(.+)/i);
-      const mAfter = raw.match(/\b(.+?)\s+(?:therefore|thus|consequently|leading to|leads to|results in|causing|causes|triggers|then|subsequently)\s+(.+)/i);
+      const mAfter = raw.match(/\b(.+?)\s+(?:therefore|thus|consequently|leading to|leads to|results in|triggers|then|subsequently)\s+(.+)/i);
       const mColon = raw.match(/^([^:]{3,60}):\s*(.+)$/);
 
       if (mIf) {
@@ -636,10 +663,12 @@ window.SFNoteEngine = (() => {
   function buildClozeText(text, target) {
     const cleanTarget = String(target || '').trim();
     if (!cleanTarget || cleanTarget.length < 3) return '';
-    const idx = text.toLowerCase().indexOf(cleanTarget.toLowerCase());
-    if (idx < 0) return '';
-    const exact = text.slice(idx, idx + cleanTarget.length);
-    return text.slice(0, idx) + `{{c1::${exact}}}` + text.slice(idx + cleanTarget.length);
+    const re = new RegExp(`(?:^|[^A-Za-zÀ-ÿ0-9])(${cleanTarget.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})(?=$|[^A-Za-zÀ-ÿ0-9])`, 'i');
+    const hit = re.exec(text);
+    if (!hit) return '';
+    const idx = hit.index + hit[0].indexOf(hit[1]);
+    const exact = text.slice(idx, idx + hit[1].length);
+    return text.slice(0, idx) + `{{c1::${exact}}}` + text.slice(idx + exact.length);
   }
 
   function fingerprint(front, back, angle) {
@@ -841,18 +870,22 @@ window.SFNoteEngine = (() => {
         pushCand(`${plural ? 'What are' : 'What is'} ${article}${subject}?`, p.mechanism, 'if_cond', { sourceText: p.raw });
       } else if (hasExplicitIf) {
         pushCand(`What happens when ${label}?`, p.mechanism, 'if_cond', { sourceText: p.raw });
-      } else if (subject && /\b(?:increases?|decreases?|reduces?|lowers?|raises?|blocks?|inhibits?|stimulates?|allows?|causes?|slows?|emulsif(?:y|ies)|coordinates?|releases?|initiates?)\b/i.test(p.raw)) {
-        pushCand(`What ${plural ? 'do' : 'does'} ${subject} do?`, p.mechanism, 'if_cond', { sourceText: p.raw });
+      } else if (subject && /\b(?:increases?|decreases?|reduces?|lowers?|raises?|blocks?|inhibits?|stimulates?|allows?|causes?|slows?|emulsif(?:y|ies)|coordinates?|releases?|initiates?|converts?|constricts?|opens?|catalyz(?:e|es)|senses?|delays?|reabsorbs?)\b/i.test(p.raw)) {
+        pushCand(`What ${plural ? 'do' : 'does'} ${article}${subject} do?`, p.mechanism, 'if_cond', { sourceText: p.raw });
       } else {
         pushCand(`${plural ? 'What are' : 'What is'} ${article}${subject}?`, p.mechanism, 'if_cond', { sourceText: p.raw });
       }
 
       if (effClozeRatio >= 0.2 && p.entities.length >= 2) {
-        const target = [...p.entities].reverse().find(ent => ent.length >= 5 && !/^(heart|node|ace|does|increases|decreases|reduces)$/i.test(ent))
-          || p.entities.find(ent => ent.length >= 5)
-          || p.entities[p.entities.length - 1];
-        const cz = buildClozeText(p.raw.replace(/\.$/, ''), target);
-        if (cz) pushCand(cz, target, 'if_cond', { sourceText: p.raw });
+        const targets = [...p.entities].reverse().filter(ent => ent.length >= 5 && !/^(heart|node|ace|does|increases|decreases|reduces)$/i.test(ent));
+        if (!targets.length && p.entities.length) targets.push(p.entities[p.entities.length - 1]);
+        for (const target of targets) {
+          const cz = buildClozeText(p.raw.replace(/\.$/, ''), target);
+          if (cz && sourceHasWord(p.raw, target)) {
+            pushCand(cz, target, 'if_cond', { sourceText: p.raw });
+            break;
+          }
+        }
       }
 
       // 2. Counterfactual only when the note itself states the negation
