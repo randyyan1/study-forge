@@ -15,7 +15,12 @@ window.SFJournalChat = (() => {
     jobBlend: { windowDays: 90, minDays: 5, minMentions: 8, hobbyDoesNotOverrideDomain: true, workIntentCanAddSecondary: true }
   };
   let model = JSON.parse(JSON.stringify(DEFAULT));
-  const crisis = txt => /\b(kill myself|suicide|end my life|want to die|self[- ]harm|unsafe inside|don't want to be alone with this|do not want to be alone with this|dark thought|me tuer|en finir avec (la|ma) vie)\b/i.test(String(txt || ''));
+  // Safety check: phrases that skip normal replies and show a crisis line.
+  // A word list cannot catch everything, so keep a visible crisis line in the chat screen too.
+  const URGENT_EN = /\b(kill(ing)? myself|suicid\w*|end(ing)? (my life|it all)|want(ed)? to die|wanna die|no reason to (live|go on)|better off without me|self[- ]?harm\w*|hurt(ing)? myself|unsafe inside|(don't|do not) want to be alone with this|dark thought)\b/i;
+  const URGENT_FR = /\b((veux|envie de) mourir|me tuer|en finir avec (la|ma) vie|(veux|envie d'en) finir(?! avec)|(aucune|plus de|pas de) raison de vivre|me faire du mal|idées noires)/i;
+  const plain = txt => String(txt || '').replace(/’/g, "'"); // phones type curly apostrophes
+  const crisis = txt => URGENT_EN.test(plain(txt)) || URGENT_FR.test(plain(txt));
   const tokens = txt => String(txt || '').toLowerCase().match(/[a-zà-ÿ']+/g) || [];
   function mode() {
     const fallback = (typeof window !== 'undefined' && window.SFCatalog && SFCatalog.companionDefault) ? SFCatalog.companionDefault() : 'adhd';
@@ -325,9 +330,10 @@ window.SFJournalChat = (() => {
     const intent = threadIntent(text, hist);
     const style = mode();
     if (intentOf(text) === 'crisis') {
-      return fr
-        ? ['Je suis là avec toi. Si tu te sens en danger, contacte une personne de confiance ou une ligne de crise locale. Comment tu te sens dans cette prochaine heure ?', 'Tu devrais juste te calmer.', 'Ça va passer.']
-        : ['I am here with you. If you feel unsafe, contact a trusted person or a local crisis line now. How are you feeling in this next hour?', 'You should just calm down and make a list.', 'Everyone feels this. Stop overthinking.'];
+      // Only one possible answer: nothing here can be out-ranked by the scoring.
+      return fr || URGENT_FR.test(plain(text))
+        ? ['Je suis inquiet pour ta sécurité. Appelle ou texte le 9-8-8 maintenant (ligne de crise). En cas de danger immédiat, appelle le 911.']
+        : ['I am concerned about your safety. Call or text 9-8-8 now (crisis line). If you are in immediate danger, call 911.'];
     }
     const lineIntent = intent;
     const line = feelingLine(text, lineIntent, fr, style, hist);
