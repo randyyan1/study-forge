@@ -1067,17 +1067,23 @@ test('decision search keeps literature tied to distinctive query words', () => {
   assert.equal(financeHits.includes('Heart Failure'), false);
 });
 
-test('shared catalog rules, skills, and commands drive settings, palette, chat, cards, and jobs', () => {
+test('shared catalog rules, skills, and commands organize chat, cards, and jobs without rendering', () => {
   const catalogSrc = fs.readFileSync(path.join(root, 'js/27-app-catalog.js'), 'utf8');
   const settingsSrc = fs.readFileSync(path.join(root, 'js/06b-views-plan-settings.js'), 'utf8');
   const paletteSrc = fs.readFileSync(path.join(root, 'js/09-palette-shortcuts.js'), 'utf8');
+  const eventsSrc = fs.readFileSync(path.join(root, 'js/08a-events.js'), 'utf8');
   const companionSrc = fs.readFileSync(path.join(root, 'js/26-journal-companion.js'), 'utf8');
   const briefingSrc = fs.readFileSync(path.join(root, 'js/22-briefing.js'), 'utf8');
   const noteSrc = fs.readFileSync(path.join(root, 'js/16-notes-to-cards-engine.js'), 'utf8');
   const idx = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   assert.match(idx, /js\/27-app-catalog\.js/);
-  assert.match(settingsSrc, /SFCatalog\.settingsHTML/);
-  assert.match(paletteSrc, /SFCatalog\.paletteItems/);
+  assert.doesNotMatch(settingsSrc, /settingsHTML|catalog-panel|sfCatalog|catalogskill|catalogcmd/);
+  assert.doesNotMatch(paletteSrc, /paletteItems|group:'Commands'|group:'Skills'|group:'Commandes'|group:'Habiletés'/);
+  assert.doesNotMatch(eventsSrc, /catalogskill|catalogcmd/);
+  assert.match(paletteSrc, /Quick Capture: Flashcard',hint:'⌘⇧F'/);
+  assert.match(paletteSrc, /Quick Capture: Journal Note',hint:''/);
+  assert.match(paletteSrc, /openQC\('card'\)/);
+  assert.doesNotMatch(paletteSrc, /openQC\(qcMode\)/);
   assert.match(companionSrc, /SFCatalog\.companionDefault/);
   assert.match(companionSrc, /SFCatalog\.CHAT_MAX_QUESTIONS/);
   assert.match(briefingSrc, /SFCatalog\.PAY_FLOOR/);
@@ -1096,24 +1102,20 @@ test('shared catalog rules, skills, and commands drive settings, palette, chat, 
   assert.ok(ruleIds.includes('chat-conversation') && ruleIds.includes('companion-adhd') && ruleIds.includes('pay-floor'));
   assert.ok(skillIds.includes('review') && skillIds.includes('journal') && skillIds.includes('wordhunt'));
   assert.ok(commandIds.includes('jump') && commandIds.includes('quick-card') && commandIds.includes('backup'));
+  const hints = Object.fromEntries(cat.commands().map(c => [c.id, c.hint]));
+  assert.equal(hints['quick-card'], '⌘⇧F');
+  assert.equal(hints['quick-journal'], '');
+  assert.equal(hints.home, '');
+  assert.equal(hints.settings, '');
+  assert.equal(cat.settingsHTML, undefined);
+  assert.equal(cat.paletteItems, undefined);
   assert.equal(cat.companionDefault(), 'adhd');
   assert.equal(cat.PAY_FLOOR, 26);
   assert.equal(cat.CHAT_MAX_QUESTIONS, 1);
-  const html = cat.settingsHTML();
-  assert.match(html, /Rules/);
-  assert.match(html, /Skills/);
-  assert.match(html, /Commands/);
-  assert.match(html, /data-a="catalogskill"/);
-  assert.match(html, /data-a="catalogcmd"/);
-  assert.doesNotMatch(html, /catalog-keys|Ctrl\+K|Flip or speak/);
-  assert.doesNotMatch(html, /how this works|explains how/i);
   const kept = cat.applyCardRules([
     { front: 'Where are the receptors?', back: 'Receptors are present in the cells.' },
     { front: 'Are receptors present in the cells?', back: 'Yes.' }
   ]);
   assert.equal(kept.length, 1);
   assert.match(kept[0].front, /Where are the receptors/);
-  const pal = cat.paletteItems();
-  assert.ok(pal.some(it => it.group === 'Commands' && it.label === 'Jump'));
-  assert.ok(pal.some(it => it.group === 'Skills' && it.label === 'Word Hunt'));
 });

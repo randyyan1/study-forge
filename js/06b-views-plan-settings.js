@@ -208,8 +208,7 @@ function renderSettings(v){
         <h2>Learner Background</h2>
         <textarea id="bgTxt" style="min-height:140px" placeholder="">${esc((S.me&&S.me.bg)||'')}</textarea>
       </div>
-    </div>
-    ${window.SFCatalog&&SFCatalog.settingsHTML?SFCatalog.settingsHTML():''}`;
+    </div>`;
   }else if(activeTab==='jobs'){
     body=window.jobSettingsHTML?window.jobSettingsHTML():'';
   }else if(activeTab==='import'){

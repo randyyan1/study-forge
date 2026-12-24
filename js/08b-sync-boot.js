@@ -447,7 +447,7 @@ if(window.SFDesktopBridge&&window.SFDesktopBridge.isDesktop){
       if(cmd==='backup:now')window.SFDesktopBackup(true);
       else if(cmd==='backup:auto')window.SFDesktopBackup(false);
       else if(cmd==='palette'&&window.SFPalette)window.SFPalette.toggle();
-      else if(cmd==='quickcapture'&&window.SFQuickCapture)window.SFQuickCapture.open();
+      else if(cmd==='quickcapture'&&window.SFQuickCapture)window.SFQuickCapture.open('card');
       else if(typeof cmd==='string'&&cmd.startsWith('route:')){
         const parts=cmd.split(':');
         if(typeof setRoute==='function')setRoute(parts[1]||'plan',parts[2]||'');

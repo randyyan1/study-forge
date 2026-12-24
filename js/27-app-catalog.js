@@ -1,5 +1,5 @@
 // ==================== APP RULES, SKILLS, AND COMMANDS ====================
-// One catalog the rest of Study Forge reads: companion, card generation, jobs, palette, and Settings.
+// One internal catalog the rest of Study Forge reads. It organizes behavior and is never rendered.
 window.SFCatalog = (() => {
   const lang = () => (typeof S !== 'undefined' && S && S.uiLang === 'fr') ? 'fr' : 'en';
   const pick = (en, fr) => lang() === 'fr' ? fr : en;
@@ -37,19 +37,19 @@ window.SFCatalog = (() => {
   const COMMANDS = [
     { id: 'jump', en: 'Jump', fr: 'Aller', hint: '⌘K', run: 'palette' },
     { id: 'quick-card', en: 'Quick card', fr: 'Carte rapide', hint: '⌘⇧F', run: 'qc-card' },
-    { id: 'quick-journal', en: 'Quick note', fr: 'Note rapide', hint: '⌘⇧F', run: 'qc-journal' },
-    { id: 'home', en: 'Home', fr: 'Accueil', hint: '⌂', run: 'home' },
-    { id: 'back', en: 'Back', fr: 'Retour', hint: '←', run: 'back' },
-    { id: 'theme', en: 'Theme', fr: 'Thème', hint: 'UI', run: 'theme' },
-    { id: 'brief', en: 'Daily brief', fr: 'Brief du jour', hint: 'Brain', run: 'brief' },
-    { id: 'backup', en: 'Backup', fr: 'Sauvegarde', hint: 'JSON', run: 'backup' },
-    { id: 'settings', en: 'Settings', fr: 'Paramètres', hint: 'Tab', run: 'settings' },
-    { id: 'import', en: 'Import', fr: 'Importer', hint: 'Tab', run: 'import' }
+    { id: 'quick-journal', en: 'Quick note', fr: 'Note rapide', hint: '', run: 'qc-journal' },
+    { id: 'home', en: 'Home', fr: 'Accueil', hint: '', run: 'home' },
+    { id: 'back', en: 'Back', fr: 'Retour', hint: '', run: 'back' },
+    { id: 'theme', en: 'Theme', fr: 'Thème', hint: '', run: 'theme' },
+    { id: 'brief', en: 'Daily brief', fr: 'Brief du jour', hint: '', run: 'brief' },
+    { id: 'backup', en: 'Backup', fr: 'Sauvegarde', hint: '', run: 'backup' },
+    { id: 'settings', en: 'Settings', fr: 'Paramètres', hint: '', run: 'settings' },
+    { id: 'import', en: 'Import', fr: 'Importer', hint: '', run: 'import' }
   ];
 
   const SHORTCUTS = [
     { id: 'jump', keys: '⌘K / Ctrl+K', en: 'Jump', fr: 'Aller' },
-    { id: 'quick', keys: '⌘⇧F / Ctrl+Shift+F', en: 'Quick capture', fr: 'Capture rapide' },
+    { id: 'quick', keys: '⌘⇧F / Ctrl+Shift+F', en: 'Quick card', fr: 'Carte rapide' },
     { id: 'flip', keys: 'Space', en: 'Flip or speak', fr: 'Retourner ou écouter' },
     { id: 'rate', keys: '1–4', en: 'Rate recall', fr: 'Noter le rappel' },
     { id: 'page', keys: '← →', en: 'Reader pages', fr: 'Pages du lecteur' },
@@ -165,36 +165,10 @@ window.SFCatalog = (() => {
     return true;
   }
 
-  function paletteItems() {
-    const items = [];
-    commands().forEach(c => {
-      items.push({ group: pick('Commands', 'Commandes'), label: c.label, hint: c.hint, run: () => runCommand(c.id) });
-    });
-    skills().forEach(s => {
-      items.push({ group: pick('Skills', 'Habiletés'), label: s.label, hint: pick('Skill', 'Habileté'), run: () => openSkill(s.id) });
-    });
-    return items;
-  }
-
-  function settingsHTML() {
-    const escFn = typeof esc === 'function' ? esc : (s => String(s || ''));
-    const ruleChips = rules().map(r => `<span class="catalog-chip">${escFn(r.label)}</span>`).join('');
-    const skillBtns = skills().map(s => `<button type="button" class="b sm" data-a="catalogskill" data-id="${escFn(s.id)}">${escFn(s.label)}</button>`).join('');
-    const cmdRows = commands().map(c => `<button type="button" class="catalog-cmd" data-a="catalogcmd" data-id="${escFn(c.id)}"><span>${escFn(c.label)}</span><span class="cmd-kbd">${escFn(c.hint)}</span></button>`).join('');
-    return `<div class="c catalog-panel" id="sfCatalog">
-      <h2>${escFn(pick('Rules', 'Règles'))}</h2>
-      <div class="catalog-chips">${ruleChips}</div>
-      <h2>${escFn(pick('Skills', 'Habiletés'))}</h2>
-      <div class="catalog-skills">${skillBtns}</div>
-      <h2>${escFn(pick('Commands', 'Commandes'))}</h2>
-      <div class="catalog-cmds">${cmdRows}</div>
-    </div>`;
-  }
-
   return {
     rules, skills, commands, shortcuts, rule, hasRule,
     companionDefault, cardRulesText, promptGuidance, applyCardRules,
-    runCommand, openSkill, paletteItems, settingsHTML,
+    runCommand, openSkill,
     PAY_FLOOR, DEFAULT_COMPANION, DEFAULT_CARD_RULES, CHAT_MAX_QUESTIONS
   };
 })();

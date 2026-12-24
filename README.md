@@ -8,7 +8,7 @@ An offline-first, connected study, reading, journaling, and decision matrix work
 - `manifest.webmanifest`, `sw.js`, `icons/` (`icon.svg`, `icon-192.png`, `icon-512.png`) — Installable PWA metadata, offline-first app-shell + CDN pre-warm Service Worker, and vector/PNG icons.
 - `styles/theme.css` — High-contrast light/dark theme tokens, simplistic Home Hub, Decision Matrix board, Command Palette, Tabbed Settings, responsive mobile layout.
 - `styles/reader.css` — Full-screen reader mode, overlays, and matrix/clinical panel styles.
-- `js/27-app-catalog.js` — Shared rules, skills, commands, and shortcuts. Loaded first so later modules can read the same set.
+- `js/27-app-catalog.js` — Internal rules, skills, commands, and shortcuts. Loaded first so later modules can read the same set. The lists are not shown in the app.
 - `js/01a-core-ai.js` — Core utilities, compact `localStorage` + IndexedDB (`__sf_heavy`) persistence, theme, Gemini Cloud + local **Ollama** AI provider routing.
 - `js/01b-tts-words-i18n.js` — Neural/browser TTS, AI HD Ear, PIN & AES-GCM crypto, unified Anki Word DB (with `SFBus`), EN/FR i18n, and silent milestones.
 - `js/02-navigation-state.js` — Navigation structure, router (with hash deep-linking), view state, session modals, study/grade helpers, and live chat journal.
@@ -22,7 +22,7 @@ An offline-first, connected study, reading, journaling, and decision matrix work
 - `js/07-home-hub.js` — Simplistic `Today` Home Hub, full `Decision Matrix` board, and `Calendar` Agenda view.
 - `js/08a-events.js` — Declarative `ACTIONS` map delegation, closed-loop Reading → Cards/Lab generator, full `SFBus` mutator wiring, pointer/keyboard handlers.
 - `js/08b-sync-boot.js` — `SFHub` Cloud Sync, Electron weekly auto-backup bridge, PWA install / SW registration, IndexedDB hydration, and boot.
-- `js/09-palette-shortcuts.js` — `⌘K` / `Ctrl+K` Command Palette, `⌘⇧F` / `Ctrl+Shift+F` Quick Capture modal, and flashcard/word-drill shortcuts (`Space`, `1–4`). Commands and skills in the palette come from `js/27-app-catalog.js`.
+- `js/09-palette-shortcuts.js` — `⌘K` / `Ctrl+K` Command Palette, `⌘⇧F` / `Ctrl+Shift+F` Quick card, and flashcard/word-drill shortcuts (`Space`, `1–4`).
 - `desktop/` — Hardened OS launchers (`Start-StudyForge-Mac.command`, `Start-StudyForge-Windows.ps1` loopback-by-default with `-Lan` opt-in), Electron `9.0.0` wrapper (`package.json`, `main.js`, `preload.js`, `entitlements.mac.plist`, `README-MAC.md`), Apps Script Kill Switch (`apps-script-killswitch.gs`), IBKR VPS Relay (`ibkr-relay-template.mjs`), and Linux VPS scripts (`vps/`).
 
 ## Running Locally
