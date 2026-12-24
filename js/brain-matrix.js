@@ -556,7 +556,7 @@ window.SFBrain = (() => {
         title: `Resume “${sig.primaryDoc.title}”`,
         detail: `Page ${(sig.primaryDoc.pos || 0) + 1}/${sig.primaryDoc.n}`,
         cta: 'Open Reader',
-        action: { type: 'route', g: 'read', s: 'reader' }
+        action: { type: 'route', g: 'read', s: 'reader', docId: sig.primaryDoc.id }
       });
     }
 
@@ -1174,6 +1174,10 @@ window.SFBrain = (() => {
       return;
     }
     if (action.type === 'route') {
+      if (action.g === 'read' && (!action.s || action.s === 'reader') && action.docId && window.SFNotify && SFNotify.openReaderDoc) {
+        SFNotify.openReaderDoc(action.docId);
+        return;
+      }
       setRoute(action.g, action.s || '');
     }
   }

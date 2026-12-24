@@ -4,132 +4,398 @@
     S.notify.weights=S.notify.weights&&typeof S.notify.weights==='object'?S.notify.weights:{};
     S.notify.log=Array.isArray(S.notify.log)?S.notify.log:[];
     if(!S.notify.firstAt)S.notify.firstAt=Date.now();
+    if(S.notify.inApp==null)S.notify.inApp=true;
     return S.notify;
   };
-  const weightOf=kind=>Math.max(0.25,Math.min(2.4,+(data().weights[kind]||1)));
-  const dueGap=()=>{
-    const age=Date.now()-data().firstAt;
-    return age<14*864e5?8*3600e3:7*864e5;
+  const studyDay=()=>typeof logicalDay==='function'?logicalDay():new Date().toLocaleDateString('en-CA');
+  const quotedName=title=>{
+    const m=String(title||'').match(/[“"'](.+)[”"']/);
+    return m?m[1]:'';
+  };
+  const routeOf=action=>{
+    if(action&&action.type==='route')return [action.g,action.s||''];
+    if(action&&action.type==='examPrep'){
+      const ev=((S.plan&&S.plan.events)||[]).find(x=>x&&x.id===action.id);
+      if(ev&&typeof matchCardsForEvent==='function'&&matchCardsForEvent(ev).length)return ['study','review'];
+      return ['plan','cal'];
+    }
+    if(action&&action.type==='leechFix')return ['study','review'];
+    if(action&&action.type==='problemPractice')return ['study','problems'];
+    return ['plan','cal'];
+  };
+  const docIdFromTitle=title=>{
+    const named=quotedName(title);
+    if(!named)return '';
+    const doc=(S.lib||[]).find(d=>d&&d.title===named);
+    return doc&&doc.id?doc.id:'';
+  };
+  const skipNotify=act=>{
+    const id=String(act&&act.id||'');
+    const title=String(act&&act.title||'');
+    if(!act||!title||/all clear/i.test(title))return true;
+    if(id==='auto-daily'||id==='auto-st'||/^auto-transcript/.test(id))return true;
+    if(id==='auto-words'||id==='auto-prob-daily'||id==='auto-prob-qa'||id==='auto-focus')return true;
+    return false;
+  };
+  const alreadyThere=item=>{
+    if(typeof sec==='undefined')return false;
+    if(item&&item.action&&item.action.type==='examPrep')return false;
+    const route=item&&item.route||[];
+    if(!route[0]||sec!==route[0])return false;
+    if(route[1]&&typeof sub!=='undefined'&&sub!==route[1])return false;
+    if(route[0]==='read'&&item.docId&&typeof cd!=='undefined'&&cd&&cd.id===item.docId)return true;
+    return !item.docId;
+  };
+  const inquiryFrom=act=>{
+    const action=act.action||{type:'route',g:'plan',s:'cal'};
+    const route=routeOf(action);
+    let docId=action.docId||'';
+    if(!docId&&route[0]==='read'&&(!route[1]||route[1]==='reader'))docId=docIdFromTitle(act.title);
+    const id=String(act.id||'');
+    const name=quotedName(act.title);
+    let title=String(act.title||'Study Forge');
+    let body=String(act.detail||'');
+    let kind='matrix';
+    if(id==='auto-echo'||/memory echo/i.test(title)){
+      kind='echo';
+      const echo=(window.SFBrain&&SFBrain.pickPertinentEcho)?SFBrain.pickPertinentEcho({kind:'notify'}):null;
+      const due=((S.mind&&S.mind.echoes)||[]).find(e=>e&&!e.seen);
+      const moment=echo||due;
+      title='Remember when…';
+      body=moment&&moment.txt?String(moment.txt).slice(0,120):(act.detail||'A saved moment is ready when you want it.');
+    }else if(/^auto-book-/.test(id)||/^Continue /.test(title)){
+      kind='book';
+      title=name?('You could read a little of “'+name+'”'):'You could read a little today';
+      body=act.detail?act.detail+'. A short stretch keeps the thread.':'A few pages is enough.';
+    }else if(/^auto-doc-/.test(id)||/^Resume /.test(title)){
+      kind='resume';
+      title=name?('Pick up “'+name+'” where you left off?'):'Pick up where you left off?';
+      body=act.detail||'Your place is saved.';
+    }else if(id==='auto-due'||/due flashcard/i.test(title)){
+      kind='review';
+      const n=(S.cards||[]).filter(c=>(c.due||0)<=Date.now()).length;
+      title=n<=1?'One card is ready when you are':n+' cards are ready when you are';
+      body=act.detail||'A short review keeps the rhythm.';
+    }else if(/^auto-exam-/.test(id)){
+      kind='event';
+      title=String(act.title||'Coming up');
+      body=act.detail||'A little prep now makes the day lighter.';
+    }else if(id==='auto-journal'){
+      kind='journal';
+      title='A one-minute check-in?';
+      body='One clear line is enough.';
+    }else if(id==='auto-fatigue'){
+      kind='pause';
+      title='A short pause could help';
+      body='You have already put in the work. Ten quiet minutes still count.';
+    }else if(id==='auto-leech'){
+      kind='review';
+      title='One sticky card is worth another look';
+      body=act.detail||'A slower pass often makes it click.';
+    }else if(/^auto-goal-/.test(id)){
+      kind='goal';
+      title='You can move '+String(act.title||'this goal').replace(/^Advance:\s*/,'')+' forward';
+      body=act.detail||'A small step still counts.';
+    }else if(/^auto-gpa-/.test(id)){
+      kind='grades';
+      title='A little work here could lift the grade';
+      body=act.detail||String(act.title||'');
+    }else if(/^auto-prob-weak-/.test(id)){
+      kind='problems';
+      title='A short practice set could help';
+      body=act.detail||String(act.title||'');
+    }
+    return {kind,title,body,route,action,docId,matrixId:id};
   };
   const matrixPick=()=>{
-    const cands=[];
-    const now=Date.now();
-    const due=(S.cards||[]).filter(c=>(c.due||0)<=now).length;
-    if(due)cands.push({kind:'review',title:'Review',body:due+' cards due',score:due*weightOf('review'),route:['study','review']});
-    const events=((S.plan&&S.plan.events)||[]).slice(0,12);
-    events.forEach(ev=>{
-      const d=ev&&(ev.date||ev.d||ev.due);
-      const ms=d?new Date(d).getTime()-now:NaN;
-      if(ms>=0&&ms<3*864e5)cands.push({kind:'event',title:ev.title||ev.name||'Event',body:String(d),score:80*weightOf('event'),route:['plan','agenda']});
-    });
-    const spent=+(S.finance&&S.finance.spent)||0,bud=+(S.finance&&S.finance.monthlyBudget)||0;
-    if(bud>0&&spent>bud)cands.push({kind:'budget',title:'Budget',body:'Over this month',score:70*weightOf('budget'),route:['finance','budget']});
     try{
-      if(window.SFBrain&&SFBrain.topAction){
-        const act=SFBrain.topAction();
-        if(act&&act.title&&!/all clear/i.test(act.title)){
-          const action=act.action||{type:'route',g:'plan',s:'cal'};
-          const route=action.type==='route'?[action.g,action.s||'']:['plan','cal'];
-          cands.push({kind:'matrix',title:String(act.title),body:String(act.detail||''),score:60*weightOf('matrix'),route,action,docId:action.docId||''});
-        }
-      }
-    }catch(_){}
-    cands.sort((a,b)=>b.score-a.score);
-    return cands[0]||null;
+      if(!(window.SFBrain&&SFBrain.topAction))return null;
+      const act=SFBrain.topAction();
+      if(skipNotify(act))return null;
+      return inquiryFrom(act);
+    }catch(_){return null}
   };
-  const canNotify=()=>typeof Notification!=='undefined'&&Notification.permission==='granted';
-  const show=item=>{
-    if(!item||!canNotify())return;
-    const payload={kind:item.kind,title:item.title,body:item.body,at:Date.now(),route:item.route,action:item.action||null,docId:item.docId||''};
-    data().pending=payload;
-    data().lastAt=Date.now();
+  const permState=()=>{
+    if(typeof Notification==='undefined')return 'unsupported';
+    return Notification.permission||'default';
+  };
+  const canSystemNotify=()=>permState()==='granted';
+  const inAppOn=()=>data().inApp!==false;
+  const fingerprint=item=>[item.kind||'',item.title||'',item.body||'',item.docId||'',(item.route||[]).join('/')].join('|');
+  const appLocked=()=>{
+    try{
+      if(typeof locked!=='undefined'&&locked)return true;
+      if(S.sec&&S.sec.lockdown&&S.sec.fullFreeze)return true;
+    }catch(_){}
+    return false;
+  };
+  const pageHidden=()=>typeof document!=='undefined'&&!!document.hidden;
+  const canDeliver=()=>{
+    if(appLocked())return false;
+    if(pageHidden())return canSystemNotify();
+    return inAppOn();
+  };
+  const queryParam=key=>{
+    const q=typeof location!=='undefined'?String(location.search||''):'';
+    const m=q.match(new RegExp('[?&]'+key+'=([^&]*)'));
+    if(!m)return '';
+    try{return decodeURIComponent(m[1])}catch(_){return m[1]}
+  };
+  const clearNotifyQuery=()=>{
+    try{
+      if(typeof history==='undefined'||!history.replaceState||typeof location==='undefined')return;
+      const hash=location.hash||'';
+      history.replaceState(history.state||{sf:1},'',(location.pathname||'./')+hash);
+    }catch(_){}
+  };
+  const payloadFromQuery=()=>{
+    const raw=queryParam('n');
+    if(!raw)return null;
+    try{
+      const parsed=JSON.parse(raw);
+      return parsed&&typeof parsed==='object'?parsed:null;
+    }catch(_){return null}
+  };
+  const overlayOpen=()=>{
+    try{
+      if(typeof document==='undefined')return false;
+      if(document.getElementById&&document.getElementById('pGo'))return true;
+      return !!(document.querySelector&&document.querySelector('.overlay,.cmd-overlay'));
+    }catch(_){return false}
+  };
+  const holdClick=payload=>{
+    heldClick=payload||null;
+    if(!payload)return;
+    const n=data();
+    n.pending=payload;
+    n.openAfterUnlock=true;
     save();
-    const opts={body:item.body||'',tag:'sf-'+item.kind,data:payload};
-    if(navigator.serviceWorker&&navigator.serviceWorker.ready){
-      navigator.serviceWorker.ready.then(reg=>reg.showNotification(item.title||'Study Forge',opts)).catch(()=>{try{new Notification(item.title||'Study Forge',opts)}catch(_){}});
-    }else{
-      try{new Notification(item.title||'Study Forge',opts)}catch(_){}
+  };
+  const takeHeldClick=()=>{
+    const n=data();
+    const payload=heldClick||(n.openAfterUnlock?n.pending:null);
+    heldClick=null;
+    if(n.openAfterUnlock){n.openAfterUnlock=false;save()}
+    return payload;
+  };
+  let bannerTimer=0,showing=null,host=null,waitTimer=0,heldClick=null,wasLocked=false;
+
+  const ensureHost=()=>{
+    if(host&&host.isConnected)return host;
+    host=document.getElementById('sfNotifyHost');
+    if(!host){
+      host=document.createElement('div');
+      host.id='sfNotifyHost';
+      document.body.appendChild(host);
+    }
+    host.className='sf-ios-notify-host';
+    host.setAttribute('aria-live','polite');
+    return host;
+  };
+  const hideBanner=()=>{
+    clearTimeout(bannerTimer);
+    bannerTimer=0;
+    const root=ensureHost();
+    root.innerHTML='';
+    root.hidden=true;
+    showing=null;
+  };
+  const bindBanner=el=>{
+    let startY=0,dy=0,dragging=false;
+    const onDown=e=>{
+      dragging=true;dy=0;startY=e.clientY||(e.touches&&e.touches[0]&&e.touches[0].clientY)||0;
+      el.classList.add('is-drag');
+    };
+    const onMove=e=>{
+      if(!dragging)return;
+      const y=e.clientY||(e.touches&&e.touches[0]&&e.touches[0].clientY)||startY;
+      dy=Math.min(0,y-startY);
+      el.style.transform='translateY('+dy+'px)';
+    };
+    const onUp=()=>{
+      if(!dragging)return;
+      dragging=false;
+      el.classList.remove('is-drag');
+      if(dy<-36){hideBanner();return}
+      el.style.transform='';
+    };
+    el.addEventListener('pointerdown',onDown);
+    el.addEventListener('pointermove',onMove);
+    el.addEventListener('pointerup',onUp);
+    el.addEventListener('pointercancel',onUp);
+  };
+  const showBanner=payload=>{
+    if(!payload||!inAppOn()||appLocked())return;
+    const root=ensureHost();
+    const title=esc(payload.title||'Study Forge');
+    const body=payload.body?`<div class="sf-ios-notify-text">${esc(payload.body)}</div>`:'';
+    root.hidden=false;
+    root.innerHTML=`<button type="button" class="sf-ios-notify" data-a="notifyopen" aria-label="${title}">
+      <img class="sf-ios-notify-icon" src="icons/icon-192.png" alt="">
+      <span class="sf-ios-notify-copy">
+        <span class="sf-ios-notify-meta"><span>Study Forge</span><span>now</span></span>
+        <span class="sf-ios-notify-title">${title}</span>
+        ${body}
+      </span>
+    </button>`;
+    const el=root.querySelector('.sf-ios-notify');
+    if(el){
+      bindBanner(el);
+      requestAnimationFrame(()=>el.classList.add('is-in'));
+    }
+    showing=payload;
+    clearTimeout(bannerTimer);
+    bannerTimer=setTimeout(hideBanner,5200);
+  };
+
+  const isReaderDest=p=>{
+    const action=p&&p.action;
+    const route=p&&Array.isArray(p.route)?p.route:null;
+    const g=(action&&action.g)||(route&&route[0])||'';
+    const s=(action&&action.s)||(route&&route[1])||'';
+    return g==='read'&&(!s||s==='reader');
+  };
+  const knownDoc=id=>id?(S.lib||[]).find(d=>d&&d.id===id)||null:null;
+  const clearReaderIfNeeded=()=>{
+    try{if(typeof cd!=='undefined')cd=null}catch(_){}
+  };
+  const openReaderDoc=async id=>{
+    const doc=knownDoc(id);
+    if(!doc){
+      clearReaderIfNeeded();
+      if(typeof setRoute==='function')setRoute('read','reader');
+      return false;
+    }
+    if(window.SFLink&&SFLink.openDocInReader){
+      await SFLink.openDocInReader(doc.id,{fromSec:'plan'});
+      return true;
+    }
+    try{
+      cd=doc;
+      const getPgs=(window.SFStorage&&SFStorage.tgetPages)?SFStorage.tgetPages:tget;
+      rtx=(await getPgs(doc.id))||[];
+      pdfDocObj=null;readerFs=false;readerChrome=true;
+      if(typeof setRoute==='function')setRoute('read','reader');
+      return true;
+    }catch(_){
+      clearReaderIfNeeded();
+      if(typeof setRoute==='function')setRoute('read','reader');
+      return false;
     }
   };
-  const maybeSend=()=>{
-    if(!canNotify())return;
-    const n=data();
-    if(n.lastAt&&Date.now()-n.lastAt<dueGap())return;
-    const item=matrixPick();
-    if(item)show(item);
-  };
-  const askFeedback=()=>{
-    const n=data();
-    if(!n.pending||n.pending.asked)return;
-    const root=$('modalRoot');
-    if(!root||root.innerHTML)return;
-    n.pending.asked=true;
-    save();
-    root.innerHTML=`<div class="overlay"><div class="modal sq-card" onclick="event.stopPropagation()">
-      <div class="pillbar"><h2>${esc(n.pending.title||'Notification')}</h2></div>
-      <div class="sf-actions"><button class="b pri" data-a="notifyresume">Resume</button><button class="b" data-a="notifyyes">Useful</button><button class="b" data-a="notifyno">Not useful</button></div>
-    </div></div>`;
-  };
-  const openPending=()=>{
-    const p=(data().pending)||{};
+  const openPending=async payload=>{
+    if(appLocked()){holdClick(payload||data().pending||heldClick);return}
+    const p=payload||data().pending||{};
+    hideBanner();
+    if(isReaderDest(p)){
+      let id=p.docId||(p.action&&p.action.docId)||'';
+      if(!id)id=docIdFromTitle(p.title);
+      if(typeof cd!=='undefined'&&cd&&(!id||cd.id!==id))clearReaderIfNeeded();
+      await openReaderDoc(id);
+      return;
+    }
     const action=p.action||null;
     const route=Array.isArray(p.route)?p.route:null;
     try{
       if(action&&window.SFBrain&&SFBrain.executeAction)SFBrain.executeAction(action);
       else if(route&&route[0]&&typeof setRoute==='function')setRoute(route[0],route[1]||'');
     }catch(_){}
-    const readerDest=(action&&action.g==='read'&&(!action.s||action.s==='reader'))||(route&&route[0]==='read'&&(!route[1]||route[1]==='reader'));
-    if(readerDest){
-      const docs=S.lib||[];
-      const id=p.docId||(action&&action.docId)||'';
-      const doc=id?docs.find(d=>d.id===id):null;
-      if(doc&&typeof ACTIONS!=='undefined'&&ACTIONS.ropen)setTimeout(()=>ACTIONS.ropen({dataset:{id:doc.id}}),40);
+  };
+
+  const showSystem=payload=>{
+    if(!canSystemNotify()||typeof document==='undefined'||!document.hidden)return;
+    const opts={body:payload.body||'',tag:'sf-'+(payload.kind||'alert'),data:payload,icon:'icons/icon-192.png'};
+    if(navigator.serviceWorker&&navigator.serviceWorker.ready){
+      navigator.serviceWorker.ready.then(reg=>reg.showNotification(payload.title||'Study Forge',opts)).catch(()=>{try{new Notification(payload.title||'Study Forge',opts)}catch(_){}});
+    }else{
+      try{new Notification(payload.title||'Study Forge',opts)}catch(_){}
     }
   };
-  const applyFeedback=useful=>{
-    const n=data();
-    const p=n.pending||{};
-    const kind=p.kind||'matrix';
-    const ctx={
-      kind,
-      due:(S.cards||[]).filter(c=>(c.due||0)<=Date.now()).length,
-      place:(S.briefing&&S.briefing.place)||'',
-      hour:new Date().getHours()
+  const show=item=>{
+    if(!item||!canDeliver())return false;
+    const payload={
+      kind:item.kind,title:item.title,body:item.body||'',at:Date.now(),
+      route:item.route,action:item.action||null,docId:item.docId||'',eventId:item.eventId||''
     };
-    const mult=useful?1.15:0.72;
-    n.weights[kind]=Math.max(0.25,Math.min(2.4,weightOf(kind)*mult));
-    n.log.push({at:Date.now(),useful:!!useful,ctx,weight:n.weights[kind]});
-    if(n.log.length>80)n.log=n.log.slice(-80);
-    n.pending=null;
+    const n=data();
+    n.pending=payload;
+    if(pageHidden())showSystem(payload);
+    else showBanner(payload);
+    n.lastAt=Date.now();
+    n.lastFp=fingerprint(item);
+    n.lastDay=studyDay();
     save();
-    const reward=(useful?0.92:0.28)*Math.min(1.2,0.7+0.1*ctx.due);
-    if(window.SFNeuralNet&&SFNeuralNet.trainStep)SFNeuralNet.trainStep(kind==='review'?'study':'plan',reward,undefined,{source:'notify-feedback',kind,useful:!!useful,ctx});
-    const root=$('modalRoot');if(root)root.innerHTML='';
-    render();
+    return true;
   };
-  window.SFNotify={maybeSend,askFeedback,matrixPick};
+  const maybeSend=()=>{
+    if(!canDeliver())return;
+    if(overlayOpen()){
+      if(!waitTimer)waitTimer=setTimeout(()=>{waitTimer=0;maybeSend()},600);
+      return;
+    }
+    const n=data();
+    const item=matrixPick();
+    if(!item||alreadyThere(item))return;
+    if(n.lastDay===studyDay()&&n.lastAt)return;
+    if(n.lastFp===fingerprint(item)&&n.lastDay===studyDay())return;
+    show(item);
+  };
+  const askFeedback=()=>{
+    const n=data();
+    if(!n.pending||appLocked())return;
+    if(showing&&showing.at===n.pending.at)return;
+    if(!document.hidden)showBanner(n.pending);
+  };
+  const notifySettingsHTML=()=>{
+    const perm=permState();
+    const inApp=inAppOn();
+    let status='Once a day, Study Forge can ask about the next useful step, like a book or a saved moment. Tap a banner to open it.';
+    let sysBtn='';
+    if(perm==='unsupported')status='This browser cannot show alerts while Study Forge is in the background. In-app banners still work.';
+    else if(perm==='denied')status='Background alerts are blocked in this browser. In-app banners still appear while Study Forge is open.';
+    else if(perm==='granted')status='In-app banners are on. Background alerts can appear when Study Forge is closed.';
+    else sysBtn='<button class="b sm" data-a="notifyallow">Allow background alerts</button>';
+    return `<h2>Notifications</h2>
+      <p class="m">${esc(status)}</p>
+      <div class="sf-actions" style="margin-top:8px">
+        <button class="b sm${inApp?' pri':''}" data-a="notifyinapp">${inApp?'In-app banners on':'In-app banners off'}</button>
+        ${sysBtn}
+      </div>`;
+  };
+
+  window.SFNotify={maybeSend,askFeedback,matrixPick,openPending,openReaderDoc,notifySettingsHTML,showBanner,hideBanner};
   Object.assign(ACTIONS,{
     notifyallow:async()=>{
-      if(typeof Notification==='undefined'){toast('Notifications are not available on this browser');return}
+      if(typeof Notification==='undefined'){toast('This browser cannot show background alerts');render();return}
+      if(Notification.permission==='denied'){toast('Background alerts are blocked in this browser');render();return}
       const perm=await Notification.requestPermission();
-      if(perm==='granted'){toast('Notifications on');maybeSend()}
-      else toast('Notifications off');
+      if(perm==='granted'){toast('Background alerts on');maybeSend()}
+      else if(perm==='denied')toast('Background alerts blocked');
+      else toast('Background alerts off');
       render();
     },
-    notifyresume:()=>{
-      const pending=Object.assign({},data().pending||{});
-      applyFeedback(true);
-      data().pending=pending;
-      openPending();
-      data().pending=null;
+    notifyinapp:()=>{
+      data().inApp=!inAppOn();
       save();
+      toast(inAppOn()?'In-app banners on':'In-app banners off');
+      if(!inAppOn())hideBanner();
+      render();
+      if(inAppOn())maybeSend();
     },
-    notifyyes:()=>applyFeedback(true),
-    notifyno:()=>applyFeedback(false)
+    notifyopen:()=>{
+      if(appLocked())return;
+      openPending(data().pending||showing);
+    }
   });
   if(typeof navigator!=='undefined'&&navigator.serviceWorker){
     navigator.serviceWorker.addEventListener('message',e=>{
-      if(e.data&&e.data.sfNotifyClick){data().pending=Object.assign({},e.data.sfNotifyClick,{asked:false});save();askFeedback()}
+      if(e.data&&e.data.sfNotifyClick){
+        const clicked=Object.assign({},e.data.sfNotifyClick);
+        data().pending=clicked;
+        save();
+        if(appLocked()){holdClick(clicked);return}
+        openPending(clicked);
+      }
     });
   }
   const _render=window.render;
@@ -146,11 +412,45 @@
         btn.textContent=urgent?'!':'💡';
         btn.setAttribute('aria-label',urgent?'Urgent questions':'Questions');
       }
-      if(S.notify&&S.notify.pending&&!S.notify.pending.asked)setTimeout(askFeedback,400);
+      const nowLocked=appLocked();
+      if(nowLocked)hideBanner();
+      else if(wasLocked){
+        const pendingClick=takeHeldClick();
+        if(pendingClick)openPending(pendingClick);
+        else setTimeout(maybeSend,400);
+      }
+      wasLocked=nowLocked;
     };
     window.renderBg=()=>window.render(true);
   }
-  setTimeout(()=>{try{maybeSend();if(typeof render==='function')render(true)}catch(_){}},80);
-  setTimeout(()=>{try{maybeSend()}catch(_){}},1200);
-  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){try{maybeSend();askFeedback()}catch(_){}}});
+  function bootNotify(){
+    try{
+      const q=typeof location!=='undefined'?(location.search||''):'';
+      if(/[?&]sfNotify=1\b/.test(q)){
+        const clicked=payloadFromQuery();
+        clearNotifyQuery();
+        if(clicked){
+          data().pending=clicked;
+          save();
+          if(appLocked()){holdClick(clicked);return}
+          openPending(clicked);
+          return;
+        }
+      }
+      if(!appLocked()&&data().openAfterUnlock&&data().pending){
+        openPending(takeHeldClick());
+        return;
+      }
+      maybeSend();
+    }catch(_){}
+  }
+  window.SFNotify.bootNotify=bootNotify;
+  wasLocked=appLocked();
+  try{
+    if(typeof sec!=='undefined'&&sec==='settings'&&typeof render==='function')render();
+  }catch(_){}
+  setTimeout(bootNotify,900);
+  document.addEventListener('visibilitychange',()=>{
+    if(document.visibilityState==='visible'){try{maybeSend()}catch(_){}}
+  });
 })();
