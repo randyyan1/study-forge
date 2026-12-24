@@ -123,16 +123,24 @@ window.SFBrain = (() => {
         const mul = /year|an/.test(u) ? 365 : /month|mois/.test(u) ? 30 : /week|semaine/.test(u) ? 7 : 1;
         targetDate = addDays(base, n * mul);
       } else {
-        const months = ['january','february','march','april','may','june','july','august','september','october','november','december'];
-        const mName = months.findIndex(mn => low.includes(mn) || low.includes(mn.slice(0, 3) + ' '));
-        if (mName >= 0) {
-          const dt = new Date(base + 'T12:00:00');
-          let yr = dt.getFullYear();
-          const dayM = low.match(/\b(\d{1,2})\b/);
-          const dy = dayM ? Math.min(28, Math.max(1, +dayM[1])) : 1;
-          const cand = new Date(yr, mName, dy);
-          if (cand.getTime() < dt.getTime() - 864e5) cand.setFullYear(yr + 1);
-          targetDate = cand.toLocaleDateString('en-CA');
+        if (typeof monthDateFromText === 'function') {
+          targetDate = monthDateFromText(low, base) || '';
+        } else {
+          const months = ['january','february','march','april','may','june','july','august','september','october','november','december'];
+          const mName = months.findIndex(mn => {
+            if (mn === 'may') return typeof mayLooksLikeDate === 'function' ? mayLooksLikeDate(low) : /^\s*may\s*$/.test(low) || /\bmay\s+\d{1,2}\b/.test(low);
+            return low.includes(mn);
+          });
+          if (mName >= 0) {
+            const dt = new Date(base + 'T12:00:00');
+            let yr = dt.getFullYear();
+            const dayM = low.match(new RegExp('\\b' + months[mName] + '\\s+(\\d{1,2})\\b')) || low.match(new RegExp('\\b(\\d{1,2})\\s+' + months[mName] + '\\b'));
+            const last = new Date(yr, mName + 1, 0).getDate();
+            const dy = dayM ? Math.min(last, Math.max(1, +dayM[1])) : 1;
+            const cand = new Date(yr, mName, dy);
+            if (cand.getTime() < dt.getTime() - 864e5) cand.setFullYear(yr + 1);
+            targetDate = cand.toLocaleDateString('en-CA');
+          }
         }
       }
     }

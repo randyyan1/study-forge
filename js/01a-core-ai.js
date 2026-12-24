@@ -42,25 +42,68 @@ function namedCalendarDate(text,baseDate){
   }
   const wd=low.match(/\b(?:(next|this|ce|prochain)\s+)?(sunday|monday|tuesday|wednesday|thursday|friday|saturday|sun|mon|tue|tues|wed|thu|thur|thurs|fri|sat|dimanche|lundi|mardi|mercredi|jeudi|vendredi|samedi)(?:\s+prochain)?\b/);
   if(wd&&CAL_WEEKDAYS[wd[2]]!=null)return weekdayDate(base,CAL_WEEKDAYS[wd[2]],/next|prochain/.test(wd[1]||'')||/\bprochain\b/.test(wd[0]));
-  const months=['january','february','march','april','may','june','july','august','september','october','november','december'];
-  const mName=months.findIndex(mn=>new RegExp('\\b'+mn+'\\b').test(low));
-  if(mName>=0){
-    const dt=new Date(base+'T12:00:00');
-    let yr=dt.getFullYear();
-    const dayM=low.match(/\b(\d{1,2})\b/);
-    const dy=dayM?Math.min(28,Math.max(1,+dayM[1])):1;
-    const cand=new Date(yr,mName,dy);
-    if(cand.getTime()<dt.getTime()-864e5)cand.setFullYear(yr+1);
-    return cand.toLocaleDateString('en-CA');
-  }
+  const monthDate=monthDateFromText(low,base);
+  if(monthDate)return monthDate;
   return '';
+}
+function mayLooksLikeDate(low){
+  const s=String(low||'').trim();
+  if(/^\s*may\s*$/.test(s))return true;
+  if(/\bmay\s+\d{1,2}(?:st|nd|rd|th)?\b/.test(s))return true;
+  if(/\b\d{1,2}(?:st|nd|rd|th)?\s+may\b/.test(s))return true;
+  if(/\b(?:in|on|by|next|this|early|mid|late)\s+may\b/.test(s))return true;
+  if(/\bmay\s+20\d{2}\b/.test(s))return true;
+  return false;
+}
+function dayNearMonth(low,monthName){
+  const after=low.match(new RegExp('\\b'+monthName+'\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b'));
+  if(after)return +after[1];
+  const before=low.match(new RegExp('\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+'+monthName+'\\b'));
+  if(before)return +before[1];
+  return 1;
+}
+function clampMonthDay(year,monthIndex,day){
+  const last=new Date(year,monthIndex+1,0).getDate();
+  return Math.min(last,Math.max(1,day||1));
+}
+function monthDateFromText(low,base){
+  const months=['january','february','march','april','may','june','july','august','september','october','november','december'];
+  const mName=months.findIndex(mn=>{
+    if(!new RegExp('\\b'+mn+'\\b').test(low))return false;
+    if(mn==='may'&&!mayLooksLikeDate(low))return false;
+    return true;
+  });
+  if(mName<0)return '';
+  const dt=new Date(base+'T12:00:00');
+  let yr=dt.getFullYear();
+  const yearM=low.match(/\b(20\d{2})\b/);
+  if(yearM)yr=+yearM[1];
+  const dy=clampMonthDay(yr,mName,dayNearMonth(low,months[mName]));
+  const cand=new Date(yr,mName,dy);
+  if(!yearM&&cand.getTime()<dt.getTime()-864e5){
+    yr+=1;
+    cand.setFullYear(yr);
+    cand.setDate(clampMonthDay(yr,mName,dayNearMonth(low,months[mName])));
+  }
+  return cand.toLocaleDateString('en-CA');
 }
 function estimateCalendarDate(text,baseDate){
   const base=baseDate||(typeof logicalDay==='function'?logicalDay():today());
   return namedCalendarDate(text,base)||addDays(base,7);
 }
 function journalLooksLikePlan(text){
-  return /\b(goal|i want to|i will|i plan to|i need to|need to|remind|remember to|objective|plan to|je veux|je vais|objectif)\b/i.test(String(text||''));
+  const t=String(text||'');
+  if(/\b(goal|goals|i want to|i plan to|plan to|i will|i'll|je veux|je vais|objectif)\b/i.test(t))return true;
+  if(/\b(i need to|need to)\b/i.test(t)&&(namedCalendarDate(t)||/\b(finish|review|study|submit|practice|write|read|complete|prepare|call|email|send|exam|quiz|lab|assignment|essay|report)\b/i.test(t)))return true;
+  return false;
+}
+function journalSourceText(entry){
+  const txt=String(entry&&entry.txt||'').trim();
+  if(!txt)return '';
+  if((entry&&entry.tag)==='Live chat'||/^Me:/m.test(txt)){
+    return txt.split(/\n/).filter(l=>/^Me:\s*/i.test(l)).map(l=>l.replace(/^Me:\s*/i,'').trim()).filter(Boolean).join(' ');
+  }
+  return txt;
 }
 function calendarTitleFromText(text){
   return String(text||'').replace(/\s+/g,' ').trim().slice(0,72);
@@ -100,28 +143,30 @@ function placeOnCalendar(opts){
 function placeGoalOnCalendar(goal,baseDate){
   if(!goal||!goal.title)return null;
   const base=baseDate||(typeof logicalDay==='function'?logicalDay():today());
+  const named=namedCalendarDate(goal.temporality||'',base)||namedCalendarDate(goal.title,base);
   let date='';
-  if(goal.date&&/^\d{4}-\d{2}-\d{2}$/.test(goal.date))date=goal.date;
-  else date=namedCalendarDate(goal.temporality||'',base)||namedCalendarDate(goal.title,base)||addDays(base,7);
+  if(named)date=named;
+  else if(goal.temporality&&/^\d{4}-\d{2}-\d{2}$/.test(goal.temporality))date=goal.temporality;
+  else if(goal.date&&/^\d{4}-\d{2}-\d{2}$/.test(goal.date)){
+    const blob=String(goal.temporality||'')+' '+String(goal.title||'');
+    const falseMay=/\bmay\b/i.test(blob)&&!namedCalendarDate(blob,base)&&/-05-01$/.test(goal.date);
+    date=falseMay?addDays(base,7):goal.date;
+  }else date=addDays(base,7);
   goal.date=date;
-  if(!String(goal.temporality||'').trim())goal.temporality=namedCalendarDate(goal.title,base)?calendarTitleFromText(goal.title):'next week';
+  if(!String(goal.temporality||'').trim())goal.temporality=named?calendarTitleFromText(goal.title):'next week';
   return placeOnCalendar({title:goal.title,date,cat:goal.cat||'Goal',goalId:goal.id});
 }
 function journalNamedDate(text,baseDate){
   const base=baseDate||(typeof logicalDay==='function'?logicalDay():today());
-  const named=namedCalendarDate(text,base);
-  if(!named)return '';
-  if(named===base&&/\b(today|tonight|aujourd)/i.test(String(text||''))&&!journalLooksLikePlan(text)&&!/\b(tomorrow|demain|friday|monday|tuesday|wednesday|thursday|saturday|sunday|next week)\b/i.test(String(text||'')))return '';
-  return named;
+  if(!journalLooksLikePlan(text))return '';
+  return namedCalendarDate(text,base);
 }
 function placeJournalOnCalendar(entry,baseDate){
   if(!entry)return null;
-  const txt=String(entry.txt||'').trim();
-  if(!txt)return null;
+  const txt=journalSourceText(entry);
+  if(!txt||!journalLooksLikePlan(txt))return null;
   const named=journalNamedDate(txt,baseDate);
-  const undated=!entry.d;
-  if(!undated&&!named&&!journalLooksLikePlan(txt))return null;
-  const date=named||(undated||journalLooksLikePlan(txt)?estimateCalendarDate(txt,baseDate):'');
+  const date=named||estimateCalendarDate(txt,baseDate);
   if(!date)return null;
   return placeOnCalendar({title:calendarTitleFromText(txt),date,cat:'Journal',journalId:entry.id});
 }
@@ -144,15 +189,13 @@ function syncUndatedToCalendar(baseDate){
   S.plan.goals.forEach(g=>{
     if(!g||(+g.prog||0)>=100)return;
     const before=S.plan.events.length;
-    const hadDate=!!(g.date&&/^\d{4}-\d{2}-\d{2}$/.test(g.date));
-    const hadTemp=!!String(g.temporality||'').trim();
-    if(!hadDate||!hadTemp)placeGoalOnCalendar(g,base);
-    else if(!calendarHasItem({goalId:g.id,title:g.title,date:g.date}))placeOnCalendar({title:g.title,date:g.date,cat:g.cat||'Goal',goalId:g.id});
+    placeGoalOnCalendar(g,base);
     if(S.plan.events.length>before)n++;
   });
   S.mind.journal.forEach(j=>{
     const before=S.plan.events.length;
-    placeJournalOnCalendar(j,base);
+    const placed=placeJournalOnCalendar(j,base);
+    if(!placed&&j&&j.id)S.plan.events=S.plan.events.filter(e=>!(e&&e.journalId===j.id));
     if(S.plan.events.length>before)n++;
   });
   S.mind.reminders.forEach(r=>{

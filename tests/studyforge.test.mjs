@@ -1201,4 +1201,53 @@ test('undated goals and journal plans land on the calendar without duplicates', 
   ctx.placeJournalOnCalendar(datedJournal, '2026-12-24');
   assert.equal(state.plan.events.filter(e => e.journalId === 'j5').length, 1);
   assert.equal(state.plan.events.find(e => e.journalId === 'j5').date, '2026-12-25');
+
+  assert.equal(ctx.namedCalendarDate('May I review the kidney lecture?', '2026-12-24'), '');
+  assert.equal(ctx.estimateCalendarDate('May I review the kidney lecture?', '2026-12-24'), '2026-12-31');
+  assert.equal(ctx.namedCalendarDate('May 31', '2026-12-24'), '2027-05-31');
+  assert.equal(ctx.namedCalendarDate('March 31', '2026-12-24'), '2027-03-31');
+  assert.equal(ctx.namedCalendarDate('March 31', '2026-03-01'), '2026-03-31');
+
+  const mayGoal = { id: 'g5', title: 'May I review the kidney lecture?', cat: 'Academic', prog: 0 };
+  ctx.placeGoalOnCalendar(mayGoal, '2026-12-24');
+  assert.equal(mayGoal.date, '2026-12-31');
+
+  const staleMay = { id: 'g5b', title: 'May I review the kidney lecture?', cat: 'Academic', temporality: 'May I review the kidney lecture?', date: '2027-05-01', prog: 0 };
+  state.plan.goals.push(staleMay);
+  state.plan.events.push({ id: 'stale-may', date: '2027-05-01', title: staleMay.title, cat: 'Academic', goalId: 'g5b' });
+  ctx.syncUndatedToCalendar('2026-12-24');
+  assert.equal(staleMay.date, '2026-12-31');
+  assert.equal(state.plan.events.find(e => e.goalId === 'g5b').date, '2026-12-31');
+
+  const marchGoal = { id: 'g6', title: 'Submit packet', cat: 'Academic', temporality: 'March 31', prog: 0 };
+  ctx.placeGoalOnCalendar(marchGoal, '2026-03-01');
+  assert.equal(marchGoal.date, '2026-03-31');
+
+  assert.equal(ctx.journalLooksLikePlan('I need to sleep.'), false);
+  assert.equal(ctx.placeJournalOnCalendar({ id: 'j6', d: '2026-12-24', txt: 'I need to sleep.' }, '2026-12-24'), null);
+  assert.equal(ctx.placeJournalOnCalendar({ id: 'j7', d: '2026-12-24', txt: 'Felt tired after clinic today.' }, '2026-12-24'), null);
+  assert.equal(ctx.placeJournalOnCalendar({
+    id: 'j8',
+    d: '2026-12-24',
+    tag: 'Live chat',
+    txt: 'Me: I need to sleep.\nCompanion: That sounds heavy. What would help tonight?'
+  }, '2026-12-24'), null);
+  assert.equal(ctx.journalLooksLikePlan('I need to finish the lab report'), true);
+
+  const brainSrc = fs.readFileSync(path.join(root, 'js/brain-matrix.js'), 'utf8');
+  const tpSrc = extractFunction('js/brain-matrix.js', 'parseTemporality');
+  const daysSrc = extractFunction('js/brain-matrix.js', 'daysBetween');
+  const tpCtx = makeBrowserCtx({
+    logicalDay: () => '2026-12-24',
+    addDays: ctx.addDays,
+    namedCalendarDate: ctx.namedCalendarDate,
+    monthDateFromText: ctx.monthDateFromText,
+    mayLooksLikeDate: ctx.mayLooksLikeDate
+  });
+  vm.runInContext(`${daysSrc}\n${tpSrc}`, tpCtx);
+  assert.equal(tpCtx.parseTemporality('May I review the kidney lecture?', '2026-12-24').date, '');
+  assert.equal(tpCtx.parseTemporality('May 31', '2026-12-24').date, '2027-05-31');
+  assert.equal(tpCtx.parseTemporality('March 31', '2026-12-24').date, '2027-03-31');
+  assert.equal(tpCtx.parseTemporality('March 31', '2026-03-01').date, '2026-03-31');
+  assert.match(brainSrc, /namedCalendarDate/);
 });
