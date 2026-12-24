@@ -1621,10 +1621,16 @@ function gradeWrittenFlashcardAnswer(card, ansTxt){
       return groups.filter(g=>g.length);
     };
     const phrases=[];
-    const hasProcess=ps=>ps.some(p=>p.some(w=>/(?:tion|sion|sis|ment)$/.test(w)||/^(loss|uptake|volume|pressure|rate|output|flow|level|levels)$/.test(w)));
+    const processWords=p=>p.filter(w=>/(?:tion|sion|sis|ment)$/.test(w)||/^(loss|uptake|volume|pressure|rate|output|flow|level|levels)$/.test(w));
+    const hasProcess=ps=>ps.some(p=>processWords(p).length);
+    const sameShape=(groups)=>{
+      if(groups.length<2)return groups;
+      const first=processWords(groups[0]).length>0;
+      return groups.filter((p,idx)=>idx===0||(processWords(p).length>0)===first);
+    };
     toks.forEach((w,i)=>{
       if(!re.test(w))return;
-      const after=collect(i+1,1), before=collect(i-1,-1);
+      const after=sameShape(collect(i+1,1)), before=collect(i-1,-1);
       const use=hasProcess(after)?after:(hasProcess(before)?before:(after.length?after:before));
       use.forEach(p=>phrases.push(p));
     });
@@ -1640,6 +1646,7 @@ function gradeWrittenFlashcardAnswer(card, ansTxt){
     const short=ap.length<=rp.length?ap:rp, long=ap.length<=rp.length?rp:ap;
     return short.includes(phraseHead(long));
   }));
+  const phrasesShare=(refP,ansP)=>ansP.some(ap=>refP.some(rp=>ap.some(w=>rp.includes(w))));
   const inversions=[];
   polarPairs.forEach(([reA,reB,lbl])=>{
     const refA=reA.test(refTxt), refB=reB.test(refTxt), ansA=reA.test(rawAns), ansB=reB.test(rawAns);
@@ -1647,7 +1654,8 @@ function gradeWrittenFlashcardAnswer(card, ansTxt){
     if(!flipped)return;
     const refP=refA&&!refB?polarPhrases(refTxt,reA):polarPhrases(refTxt,reB);
     const ansP=ansB&&!ansA?polarPhrases(rawAns,reB):polarPhrases(rawAns,reA);
-    if(!refP.length||!ansP.length||phrasesAlign(refP,ansP))inversions.push(lbl);
+    const aligned=lbl.startsWith('sequence')?phrasesShare(refP,ansP):phrasesAlign(refP,ansP);
+    if(!refP.length||!ansP.length||aligned)inversions.push(lbl);
   });
   const denom=clozeBlanks.length?clozeBlanks.length:Math.max(1,refTerms.length);
   const effHits=clozeBlanks.length?(matched.length+nearMatched.length*0.8):(matched.length+nearMatched.length*0.8);
