@@ -1393,8 +1393,15 @@ const ACTIONS={
   },
   secpanic:async()=>{
     if(!window.SFSecurity)return;
+    if($('panicKeyIn'))localStorage.setItem('sf-panic',val('panicKeyIn').trim());
+    if($('unfreezeKeyIn'))localStorage.setItem('sf-unfreeze',val('unfreezeKeyIn').trim());
     await SFSecurity.engageEmergencyKillSwitch('Local PANIC Button','User triggered full host freeze & secret wipe',{fullFreeze:true,wipeSecrets:true});
-    if(window.SFCloud&&SFCloud.panic){try{await SFCloud.panic({revoke:(SFSecurity.getDeviceId&&SFSecurity.getDeviceId())||'',actor:'app'})}catch(_){}}
+    if(window.SFCloud&&SFCloud.panic){
+      try{
+        const remote=await SFCloud.panic({panicKey:localStorage.getItem('sf-panic')||'',revoke:(SFSecurity.getDeviceId&&SFSecurity.getDeviceId())||'',actor:'app'});
+        if(remote&&remote.err)toast('Local lockdown on. Remote kill switch: '+remote.err);
+      }catch(_){}
+    }
     toast('PANIC: Website frozen, Kill Switch engaged, keys wiped');
     render();
   },
@@ -1407,8 +1414,28 @@ const ACTIONS={
   },
   secunlockhost:async()=>{
     if(!window.SFSecurity)return;
+    if($('unfreezeKeyIn'))localStorage.setItem('sf-unfreeze',val('unfreezeKeyIn').trim());
+    if($('panicKeyIn'))localStorage.setItem('sf-panic',val('panicKeyIn').trim());
     const res=await SFSecurity.disengageLockdown(val('hostResetIn'));
     if(!res.ok){pinErr=res.msg||'Invalid Host Recovery Code';toast(pinErr);render();return}
+    if(window.SFCloud&&SFCloud.unfreeze){
+      try{
+        const remote=await SFCloud.unfreeze({panicKey:localStorage.getItem('sf-panic')||'',unfreezeKey:localStorage.getItem('sf-unfreeze')||'',actor:'host'});
+        const remoteOff=!remote||remote.err==='NO_REMOTE'||(remote.ok&&!remote.killSwitch);
+        if(!remoteOff){
+          await SFSecurity.engageEmergencyKillSwitch('Remote Kill Switch',(remote&&remote.err)||'Remote kill switch is still on',{fullFreeze:true,wipeSecrets:false});
+          pinErr='';
+          toast('Remote kill switch is still on. Enter the unfreeze key.');
+          render();
+          return;
+        }
+      }catch(_){
+        await SFSecurity.engageEmergencyKillSwitch('Remote Kill Switch','Remote kill switch is still on',{fullFreeze:true,wipeSecrets:false});
+        toast('Remote kill switch is still on. Enter the unfreeze key.');
+        render();
+        return;
+      }
+    }
     pinErr='';toast(res.msg||'Host lockdown cleared');render();
   },
   copygskill:()=>{

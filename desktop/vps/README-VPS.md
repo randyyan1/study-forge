@@ -21,13 +21,14 @@ Your iPad / iPhone / MacBook (Tailscale VPN)
 
 ## Files Included
 - `install-vps.sh`: Installs `git`, `nodejs`, `caddy`, `ufw`, generates a read-only GitHub SSH Deploy Key, clones your private/public repo into `/opt/studyforge`, generates a random 64-char hex `RELAY_HMAC_SECRET`, and enables `systemd` services.
-- `update-from-git.sh`: Pulls `main` cleanly and copies `index.html`, `js/`, `styles/`, `icons/`, `models/`, `manifest.webmanifest`, and `sw.js` to `/var/www/studyforge`.
+- `update-from-git.sh`: Pulls `main` cleanly and copies `index.html`, `oauth-callback.html`, `oauth-callback.js`, `js/`, `styles/`, `icons/`, `models/`, `manifest.webmanifest`, and `sw.js` to `/var/www/studyforge`. `studyforge-serve-watch.path` restarts the cloud server when `sf-serve.mjs` or `sf-cloud.mjs` change.
 - `Caddyfile`: Serves static files (including `model/gltf-binary` `.glb` organs), reverse-proxies `/ibkr/*` to `127.0.0.1:8787`, and reverse-proxies `/sf-cloud` and `/job-proxy` to `127.0.0.1:8766`.
 - `studyforge-serve.service`: Runs `desktop/sf-serve.mjs` for Drive-folder sync, overnight brief storage, remote kill-switch status, and Job Bank relay.
 - `cloud.env.example`: Drive and kill-switch secret names copied to `/etc/studyforge/cloud.env`. Values are never committed.
 - `studyforge-relay.service`: Hardened `systemd` unit (`ProtectSystem=strict`, `NoNewPrivileges=true`) running `desktop/ibkr-relay-template.mjs` with persisted nonces, monotonic sequence tracking, and ±45s skew window.
 - `studyforge-sync.service` & `studyforge-sync.timer`: Auto-pulls updates from your private/public GitHub repo every 5 minutes (`NoNewPrivileges=true`, `InaccessiblePaths=/etc/studyforge /var/lib/studyforge /var/log/studyforge`, zero `sudo` usage).
 - `studyforge-relay-watch.path` & `studyforge-relay-watch.service`: Root-owned systemd path watcher that restarts `studyforge-relay.service` when `desktop/ibkr-relay-template.mjs` changes, eliminating `/etc/sudoers.d/studyforge-relay`.
+- `studyforge-serve-watch.path` & `studyforge-serve-watch.service`: Root-owned systemd path watcher that restarts `studyforge-serve.service` when `desktop/sf-serve.mjs` or `desktop/sf-cloud.mjs` changes.
 - `relay.env.example`: Secret template copied to `/etc/studyforge/relay.env` (`chmod 640`, never committed to Git). Includes `MAX_ORDER_CAD`, rolling 24h `MAX_DAILY_CAD`, persistent `RELAY_STATE_FILE` (`/var/lib/studyforge/relay-state.json`), and redaction-safe JSONL `RELAY_AUDIT_LOG` (`/var/log/studyforge/ibkr-audit.jsonl`, enforced outside `/var/www`).
 
 ---

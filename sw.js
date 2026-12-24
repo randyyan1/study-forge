@@ -5,6 +5,7 @@ const APP_SHELL = [
   './',
   './index.html',
   './oauth-callback.html',
+  './oauth-callback.js',
   './manifest.webmanifest',
   './icons/icon.svg',
   './icons/icon-192.png',

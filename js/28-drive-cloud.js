@@ -57,7 +57,37 @@ window.SFCloud = (() => {
 
   function hasDriveToken() {
     const t = tokenState();
-    return !!(t.access_token && (!t.exp || t.exp > Date.now() + 15000));
+    return !!(t.refresh_token || (t.access_token && (!t.exp || t.exp > Date.now() + 15000)));
+  }
+
+  async function ensureDriveToken() {
+    const t = tokenState();
+    if (t.access_token && (!t.exp || t.exp > Date.now() + 15000)) return t;
+    if (!t.refresh_token) return t;
+    const payload = { op: 'refresh', refresh_token: t.refresh_token, clientId: clientId() };
+    let tok = null;
+    if (await probeLocal()) tok = await localPost(payload);
+    if (!tok || !tok.access_token) {
+      const form = new URLSearchParams({
+        client_id: clientId(),
+        refresh_token: t.refresh_token,
+        grant_type: 'refresh_token'
+      });
+      const r = await fetch('https://oauth2.googleapis.com/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: form
+      });
+      tok = await r.json();
+    }
+    if (!tok || !tok.access_token) return t;
+    const next = {
+      access_token: tok.access_token,
+      refresh_token: tok.refresh_token || t.refresh_token,
+      exp: Date.now() + ((+tok.expires_in || 3600) * 1000)
+    };
+    saveToken(next);
+    return next;
   }
 
   function b64url(buf) {
@@ -104,7 +134,7 @@ window.SFCloud = (() => {
   }
 
   async function driveFetch(path, opts) {
-    const tok = tokenState();
+    const tok = await ensureDriveToken();
     if (!tok.access_token) throw new Error('Connect Google Drive first');
     const headers = Object.assign({ Authorization: 'Bearer ' + tok.access_token }, (opts && opts.headers) || {});
     return fetch('https://www.googleapis.com' + path, Object.assign({}, opts || {}, { headers }));
@@ -169,7 +199,10 @@ window.SFCloud = (() => {
     for (const n of items) {
       if (!n || !n.id || !Array.isArray(n.path) || !n.path.length) continue;
       let parent = rootId;
-      for (const seg of n.path) parent = await driveEnsureFolder(parent, String(seg || 'General').slice(0, 80) || 'General');
+      for (const seg of n.path) {
+        const clean = String(seg || 'General').replace(/[\\/:*?"<>|]+/g, '-').trim().slice(0, 80) || 'General';
+        parent = await driveEnsureFolder(parent, clean === '.' || clean === '..' ? 'General' : clean);
+      }
       const fileName = String(n.title || 'Note').replace(/[\\/:*?"<>|]+/g, '-').trim().slice(0, 90) + '.txt';
       const q = encodeURIComponent(`trashed=false and description contains 'SF_NOTE_ID:${String(n.id).replace(/'/g, '')}'`);
       const found = await driveFetch(`/drive/v3/files?q=${q}&fields=files(id,name,parents)&pageSize=3`);
@@ -183,7 +216,16 @@ window.SFCloud = (() => {
             body: n.content
           });
         }
-        await driveFetch(`/drive/v3/files/${encodeURIComponent(existing.id)}?addParents=${encodeURIComponent(parent)}`, { method: 'PATCH' });
+        const oldParents = (existing.parents || []).filter(id => id && id !== parent).join(',');
+        const move = `/drive/v3/files/${encodeURIComponent(existing.id)}?addParents=${encodeURIComponent(parent)}` + (oldParents ? `&removeParents=${encodeURIComponent(oldParents)}` : '');
+        await driveFetch(move, { method: 'PATCH' });
+        if (fileName && existing.name !== fileName) {
+          await driveFetch(`/drive/v3/files/${encodeURIComponent(existing.id)}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: fileName })
+          });
+        }
       } else {
         const meta = await driveFetch('/drive/v3/files', {
           method: 'POST',
@@ -251,6 +293,7 @@ window.SFCloud = (() => {
       return j || {};
     }
     if (folderId() && hasDriveToken()) {
+      await ensureDriveToken();
       const briefRaw = await driveRead(folderId(), BRIEF_FILE);
       if (briefRaw) {
         try { return { ok: true, brief: JSON.parse(briefRaw) }; } catch (_) {}
@@ -265,6 +308,7 @@ window.SFCloud = (() => {
       return r.json();
     }
     if (folderId() && hasDriveToken()) {
+      await ensureDriveToken();
       const raw = await driveRead(folderId(), KILL_FILE);
       if (!raw) return { ok: true, mode: 'status', killSwitch: false, fullFreeze: false };
       try { return Object.assign({ ok: true, mode: 'status' }, JSON.parse(raw)); } catch (_) { return { ok: true, mode: 'status' }; }
@@ -282,6 +326,7 @@ window.SFCloud = (() => {
     };
     if (await probeLocal()) return localPost(payload);
     if (folderId() && hasDriveToken()) {
+      await ensureDriveToken();
       const state = {
         killSwitch: true,
         fullFreeze: true,
@@ -291,6 +336,30 @@ window.SFCloud = (() => {
       };
       await driveWrite(folderId(), KILL_FILE, JSON.stringify(state), 'application/json');
       return Object.assign({ ok: true, mode: 'panic' }, state);
+    }
+    return { ok: false, err: 'NO_REMOTE' };
+  }
+
+  async function unfreeze(opts) {
+    const payload = {
+      op: 'unfreeze',
+      panicKey: (opts && opts.panicKey) || ls('sf-panic') || '',
+      unfreezeKey: (opts && opts.unfreezeKey) || ls('sf-unfreeze') || '',
+      actor: (opts && opts.actor) || 'app',
+      folder: driveLink()
+    };
+    if (await probeLocal()) return localPost(payload);
+    if (folderId() && hasDriveToken()) {
+      await ensureDriveToken();
+      const state = {
+        killSwitch: false,
+        fullFreeze: false,
+        wipeSecrets: false,
+        lastUnfreezeAt: new Date().toISOString(),
+        unfreezeActor: payload.actor
+      };
+      await driveWrite(folderId(), KILL_FILE, JSON.stringify(state), 'application/json');
+      return Object.assign({ ok: true, mode: 'unfreeze' }, state);
     }
     return { ok: false, err: 'NO_REMOTE' };
   }
@@ -362,9 +431,21 @@ window.SFCloud = (() => {
     });
   }
 
+  async function resumeOauthFromQuery() {
+    const q = new URLSearchParams(location.search || '');
+    if (q.get('sf_oauth') !== '1') return false;
+    const clean = location.pathname + location.hash;
+    try { history.replaceState({}, '', clean); } catch (_) {}
+    if (q.get('error')) throw new Error('Drive sign-in failed');
+    await finishOauth(q.get('code') || '', q.get('state') || '');
+    return true;
+  }
+
   async function canSync() {
     if (await probeLocal()) return true;
-    return !!(folderId() && hasDriveToken());
+    if (!(folderId() && hasDriveToken())) return false;
+    const tok = await ensureDriveToken();
+    return !!(tok && tok.access_token);
   }
 
   return {
@@ -378,8 +459,10 @@ window.SFCloud = (() => {
     runNow,
     pollStatus,
     panic,
+    unfreeze,
     connectDrive,
     finishOauth,
+    resumeOauthFromQuery,
     canSync,
     hasDriveToken
   };

@@ -283,6 +283,10 @@ function renderFinance(v){
               <input id="hostResetSet" type="password" placeholder="Set out-of-band Host Recovery Code (6+ chars)" style="margin:0">
               <button class="b sm sq-btn" style="margin:0" data-a="secsetreset">Set Recovery Code</button>
             </div>
+            <div class="sf-inline-pair" style="margin-bottom:8px">
+              <input id="panicKeyIn" type="password" placeholder="Panic key" value="${esc((typeof localStorage!=='undefined'&&localStorage.getItem('sf-panic'))||'')}" style="margin:0">
+              <input id="unfreezeKeyIn" type="password" placeholder="Unfreeze key" value="${esc((typeof localStorage!=='undefined'&&localStorage.getItem('sf-unfreeze'))||'')}" style="margin:0">
+            </div>
             <div class="sf-actions">
               <button class="b sm sq-btn" style="border-color:#dc2626;color:#dc2626" data-a="secpanic">PANIC: Freeze Website &amp; Wipe Keys</button>
             </div>

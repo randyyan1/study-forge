@@ -48,6 +48,17 @@ function Test-StudyForgeHealth([int]$p) {
   }
 }
 
+function Test-StudyForgeCloud([int]$p) {
+  try {
+    $resp = Invoke-WebRequest -Uri "http://127.0.0.1:$p/sf-cloud?mode=status" -UseBasicParsing -TimeoutSec 2
+    if ($resp.StatusCode -ne 200) { return $false }
+    $body = if ($resp.Content -is [byte[]]) { [System.Text.Encoding]::UTF8.GetString($resp.Content) } else { [string]$resp.Content }
+    return ($body -match '"mode"\s*:\s*"status"')
+  } catch {
+    return $false
+  }
+}
+
 function Open-StudyForgeBrowser([string]$targetUrl) {
   $chromePaths = @(
     "$env:ProgramFiles\Google\Chrome\Application\chrome.exe",
@@ -64,8 +75,13 @@ function Open-StudyForgeBrowser([string]$targetUrl) {
 }
 
 $lanIp = Get-LanIPv4
+$nodeCmd = Get-Command node -ErrorAction SilentlyContinue
 if (Test-PortOpen '127.0.0.1' $Port) {
   if (Test-StudyForgeHealth $Port) {
+    if ($nodeCmd -and -not (Test-StudyForgeCloud $Port)) {
+      Write-Error "StudyForge is running on port $Port without /sf-cloud. Stop that server and re-run this launcher so cloud sync can start."
+      exit 1
+    }
     Write-Host "StudyForge server is already running and healthy at $localUrl"
     if ($Lan -and $lanIp) { Write-Host "LAN hint: http://${lanIp}:$Port/ (only reachable if existing server was started with -Lan)" }
     Open-StudyForgeBrowser $localUrl
@@ -74,6 +90,38 @@ if (Test-PortOpen '127.0.0.1' $Port) {
     Write-Error "Port $Port is already occupied by another process (not StudyForge). Stop it or re-run with -Port <other>."
     exit 1
   }
+}
+
+if ($nodeCmd) {
+  $serve = Join-Path $PSScriptRoot 'sf-serve.mjs'
+  $env:SF_PORT = [string]$Port
+  $env:SF_HOST = if ($Lan) { '0.0.0.0' } else { '127.0.0.1' }
+  Write-Host "StudyForge v9 serving with local cloud:"
+  Write-Host "  Local: $localUrl"
+  if ($Lan -and $lanIp) {
+    Write-Host "  LAN (-Lan enabled, same Wi-Fi): http://${lanIp}:$Port/"
+  } else {
+    Write-Host "  Mode: Loopback-only (pass -Lan explicitly for same-Wi-Fi iPad access)."
+  }
+  Write-Host "Keep this window open while using StudyForge. Press Ctrl+C to stop."
+  $proc = Start-Process -FilePath $nodeCmd.Source -ArgumentList $serve -WorkingDirectory $rootFull -PassThru -NoNewWindow
+  $ready = $false
+  for ($i = 0; $i -lt 20; $i++) {
+    if (Test-StudyForgeHealth $Port -and (Test-StudyForgeCloud $Port)) { $ready = $true; break }
+    Start-Sleep -Milliseconds 250
+  }
+  if (-not $ready) {
+    try { if ($proc -and -not $proc.HasExited) { Stop-Process -Id $proc.Id -Force } } catch {}
+    Write-Error "StudyForge cloud server failed to respond on $localUrl"
+    exit 1
+  }
+  Open-StudyForgeBrowser $localUrl
+  try {
+    Wait-Process -Id $proc.Id
+  } finally {
+    try { if ($proc -and -not $proc.HasExited) { Stop-Process -Id $proc.Id -Force } } catch {}
+  }
+  exit 0
 }
 
 $mime = @{

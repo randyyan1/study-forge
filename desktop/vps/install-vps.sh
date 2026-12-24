@@ -65,9 +65,11 @@ fi
 cp /opt/studyforge/desktop/vps/studyforge-sync.timer /etc/systemd/system/
 cp /opt/studyforge/desktop/vps/studyforge-relay-watch.path /etc/systemd/system/
 cp /opt/studyforge/desktop/vps/studyforge-relay-watch.service /etc/systemd/system/
+cp /opt/studyforge/desktop/vps/studyforge-serve-watch.path /etc/systemd/system/
+cp /opt/studyforge/desktop/vps/studyforge-serve-watch.service /etc/systemd/system/
 
 systemctl daemon-reload
-systemctl enable --now caddy studyforge-relay.service studyforge-serve.service studyforge-sync.timer studyforge-relay-watch.path
+systemctl enable --now caddy studyforge-relay.service studyforge-serve.service studyforge-sync.timer studyforge-relay-watch.path studyforge-serve-watch.path
 
 # Lock firewall: SSH + Tailscale only (install Tailscale: curl -fsSL https://tailscale.com/install.sh | sh)
 ufw allow ssh

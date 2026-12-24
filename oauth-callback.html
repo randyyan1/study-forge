@@ -6,17 +6,6 @@
 </head>
 <body>
   <p>Sign-in finished. You can close this window.</p>
-  <script>
-    const q = new URLSearchParams(location.search);
-    if (window.opener) {
-      window.opener.postMessage({
-        sfOauth: 1,
-        code: q.get('code') || '',
-        state: q.get('state') || '',
-        error: q.get('error') || ''
-      }, location.origin);
-    }
-    window.close();
-  </script>
+  <script src="oauth-callback.js"></script>
 </body>
 </html>

@@ -17,7 +17,7 @@ fi
 git reset --hard "origin/$BRANCH" --quiet
 
 mkdir -p "$WEB_ROOT"
-cp -f "$REPO_DIR/index.html" "$REPO_DIR/oauth-callback.html" "$REPO_DIR/manifest.webmanifest" "$REPO_DIR/sw.js" "$WEB_ROOT/"
+cp -f "$REPO_DIR/index.html" "$REPO_DIR/oauth-callback.html" "$REPO_DIR/oauth-callback.js" "$REPO_DIR/manifest.webmanifest" "$REPO_DIR/sw.js" "$WEB_ROOT/"
 for dir in js styles icons models; do
   if [ -d "$REPO_DIR/$dir" ]; then
     rm -rf "${WEB_ROOT:?}/$dir"

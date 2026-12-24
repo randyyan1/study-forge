@@ -154,7 +154,7 @@ export function statusPayload() {
     mode: 'status',
     killSwitch: !!st.killSwitch,
     fullFreeze: !!st.fullFreeze,
-    wipeSecrets: !!(st.wipeSecrets || st.killSwitch),
+    wipeSecrets: !!st.wipeSecrets,
     lastPanicAt: st.lastPanicAt || '',
     panicActor: st.panicActor || '',
     lastUnfreezeAt: st.lastUnfreezeAt || '',
@@ -248,26 +248,91 @@ function checkSecurityGate(body) {
 }
 
 function sanitizeSeg(raw) {
-  return String(raw || 'General').replace(/[\\/:*?"<>|]+/g, '-').trim().slice(0, 80) || 'General';
+  const clean = String(raw || 'General').replace(/[\\/:*?"<>|]+/g, '-').trim().slice(0, 80) || 'General';
+  if (clean === '.' || clean === '..') return 'General';
+  return clean;
+}
+
+function insideRoot(root, target) {
+  const base = path.resolve(root);
+  const resolved = path.resolve(target);
+  return resolved === base || resolved.startsWith(base + path.sep);
+}
+
+function noteMarkerName(id) {
+  return `.sf-id-${String(id).replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 80)}`;
+}
+
+function findNoteMarker(root, id) {
+  const want = noteMarkerName(id);
+  const stack = [root];
+  while (stack.length) {
+    const dir = stack.pop();
+    let entries = [];
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (_) { continue; }
+    for (const ent of entries) {
+      const full = path.join(dir, ent.name);
+      if (!insideRoot(root, full)) continue;
+      if (ent.isDirectory()) stack.push(full);
+      else if (ent.name === want) return full;
+    }
+  }
+  return '';
 }
 
 function syncNotesTree(items) {
   if (!Array.isArray(items) || !items.length) return 0;
   const root = cloudDir();
+  ensureDir(root);
   let synced = 0;
   items.forEach(n => {
     if (!n || !n.id || !Array.isArray(n.path) || !n.path.length) return;
     const folder = path.join(root, ...n.path.map(sanitizeSeg));
+    if (!insideRoot(root, folder)) return;
     ensureDir(folder);
     const fileName = String(n.title || 'Note').replace(/[\\/:*?"<>|]+/g, '-').trim().slice(0, 90) + (/\.[A-Za-z0-9]+$/.test(String(n.title || '')) ? '' : '.txt');
     const dest = path.join(folder, fileName);
-    const marker = path.join(folder, `.sf-id-${String(n.id).replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 80)}`);
+    if (!insideRoot(root, dest)) return;
+    const marker = path.join(folder, noteMarkerName(n.id));
+    const prevMarker = findNoteMarker(root, n.id);
+    if (prevMarker && prevMarker !== marker) {
+      const prevDest = readText(prevMarker).trim();
+      if (prevDest && insideRoot(root, prevDest) && prevDest !== dest) {
+        try { fs.unlinkSync(prevDest); } catch (_) {}
+      }
+      try { fs.unlinkSync(prevMarker); } catch (_) {}
+    }
     if (!n.moveOnly && typeof n.content === 'string') writeText(dest, n.content);
     else if (!fs.existsSync(dest)) writeText(dest, String(n.content || ''));
     writeText(marker, dest);
     synced++;
   });
   return synced;
+}
+
+function pinnedFolderPath() {
+  return path.join(cloudDir(), 'studyforge-folder.json');
+}
+
+function resolveAllowedFolder(folderLink) {
+  const envId = process.env.GOOGLE_DRIVE_FOLDER_ID || parseDriveFolderId(process.env.GOOGLE_DRIVE_FOLDER_LINK || '');
+  const pinned = readJson(pinnedFolderPath(), {});
+  const pinnedId = parseDriveFolderId(pinned.id || pinned.link || '');
+  const clientId = parseDriveFolderId(folderLink || '');
+  if (folderLink && isAppsScriptUrl(folderLink)) return { err: 'DRIVE_LINK' };
+  if (envId) {
+    if (clientId && clientId !== envId) return { err: 'DRIVE_LINK' };
+    return { id: envId };
+  }
+  if (pinnedId) {
+    if (clientId && clientId !== pinnedId) return { err: 'DRIVE_LINK' };
+    return { id: pinnedId };
+  }
+  if (clientId) {
+    writeText(pinnedFolderPath(), JSON.stringify({ id: clientId, link: String(folderLink || '') }));
+    return { id: clientId };
+  }
+  return { id: '' };
 }
 
 function configPayload() {
@@ -303,7 +368,7 @@ async function driveAccessToken() {
 
 async function driveFind(token, folderId, name) {
   const q = encodeURIComponent(`'${folderId}' in parents and name='${String(name).replace(/'/g, "\\'")}' and trashed=false`);
-  const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&pageSize=5`, {
+  const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)&pageSize=5`, {
     headers: { Authorization: 'Bearer ' + token }
   });
   const j = await res.json().catch(() => ({}));
@@ -312,12 +377,21 @@ async function driveFind(token, folderId, name) {
 
 async function driveRead(token, folderId, name) {
   const hit = await driveFind(token, folderId, name);
-  if (!hit) return '';
+  if (!hit) return { text: '', mtime: 0 };
   const res = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(hit.id)}?alt=media`, {
     headers: { Authorization: 'Bearer ' + token }
   });
-  if (!res.ok) return '';
-  return await res.text();
+  if (!res.ok) return { text: '', mtime: 0 };
+  return { text: await res.text(), mtime: Date.parse(hit.modifiedTime || '') || 0 };
+}
+
+function fileMtime(file) {
+  try { return fs.statSync(file).mtimeMs || 0; } catch (_) { return 0; }
+}
+
+export function newerText(localText, localMtime, remote) {
+  if (remote && remote.text && (!localText || (remote.mtime || 0) >= (localMtime || 0))) return remote.text;
+  return localText || (remote && remote.text) || '';
 }
 
 async function driveWrite(token, folderId, name, content) {
@@ -345,27 +419,37 @@ async function driveWrite(token, folderId, name, content) {
 }
 
 async function mirrorToDrive(folderLink, files) {
-  const folderId = parseDriveFolderId(folderLink) || process.env.GOOGLE_DRIVE_FOLDER_ID || parseDriveFolderId(process.env.GOOGLE_DRIVE_FOLDER_LINK || '');
-  if (!folderId) return false;
+  const allowed = resolveAllowedFolder(folderLink);
+  if (allowed.err || !allowed.id) return false;
   const token = await driveAccessToken();
   if (!token) return false;
   for (const [name, content] of Object.entries(files)) {
     if (content == null) continue;
-    await driveWrite(token, folderId, name, content);
+    await driveWrite(token, allowed.id, name, content);
   }
   return true;
 }
 
+function driveConfigured(folderLink) {
+  const allowed = resolveAllowedFolder(folderLink);
+  return !!(allowed.id && process.env.GOOGLE_DRIVE_CLIENT_ID && process.env.GOOGLE_DRIVE_REFRESH_TOKEN);
+}
+
 async function pullFromDrive(folderLink) {
-  const folderId = parseDriveFolderId(folderLink) || process.env.GOOGLE_DRIVE_FOLDER_ID || '';
-  if (!folderId) return {};
+  const allowed = resolveAllowedFolder(folderLink);
+  if (allowed.err || !allowed.id) return {};
   const token = await driveAccessToken();
   if (!token) return {};
+  const data = await driveRead(token, allowed.id, STATE_FILE);
+  const digest = await driveRead(token, allowed.id, DIGEST_FILE);
+  const brief = await driveRead(token, allowed.id, BRIEF_FILE);
+  const kill = await driveRead(token, allowed.id, KILL_FILE);
   return {
-    data: await driveRead(token, folderId, STATE_FILE),
-    digest: await driveRead(token, folderId, DIGEST_FILE),
-    brief: await driveRead(token, folderId, BRIEF_FILE),
-    kill: await driveRead(token, folderId, KILL_FILE)
+    data: data.text,
+    dataMtime: data.mtime,
+    digest: digest.text,
+    brief: brief.text,
+    kill: kill.text
   };
 }
 
@@ -386,8 +470,8 @@ export async function runOvernightBrief({ digest, folderLink } = {}) {
   ensureDir(dir);
   let useDigest = digest;
   if (!useDigest) useDigest = readJson(path.join(dir, DIGEST_FILE), null);
-  if (!useDigest && folderLink) {
-    const pulled = await pullFromDrive(folderLink);
+  if (!useDigest) {
+    const pulled = await pullFromDrive(folderLink || process.env.GOOGLE_DRIVE_FOLDER_LINK || process.env.GOOGLE_DRIVE_FOLDER_ID || '');
     if (pulled.digest) {
       try { useDigest = JSON.parse(pulled.digest); } catch (_) {}
     }
@@ -395,21 +479,30 @@ export async function runOvernightBrief({ digest, folderLink } = {}) {
   const key = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '';
   if (!key) return { ok: false, err: 'NO_GEMINI_KEY', hint: 'Set GEMINI_API_KEY' };
   const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: overnightPrompt(useDigest) }] }],
-      generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 1200 }
-    })
-  });
+  let res;
+  try {
+    res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: overnightPrompt(useDigest) }] }],
+        generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 1200 }
+      })
+    });
+  } catch (_) {
+    return { ok: false, err: 'BRIEF_FAILED' };
+  }
   const j = await res.json().catch(() => ({}));
   const text = (((j.candidates || [])[0] || {}).content || {}).parts && j.candidates[0].content.parts[0] && j.candidates[0].content.parts[0].text;
   if (!text) return { ok: false, err: 'BRIEF_EMPTY' };
   let brief;
   try { brief = JSON.parse(text); } catch (_) { return { ok: false, err: 'BRIEF_JSON' }; }
   writeText(path.join(dir, BRIEF_FILE), JSON.stringify(brief));
-  await mirrorToDrive(folderLink, { [BRIEF_FILE]: JSON.stringify(brief) }).catch(() => false);
+  const link = folderLink || process.env.GOOGLE_DRIVE_FOLDER_LINK || '';
+  if (driveConfigured(link)) {
+    const mirrored = await mirrorToDrive(link, { [BRIEF_FILE]: JSON.stringify(brief) }).catch(() => false);
+    if (!mirrored) return { ok: false, err: 'DRIVE_WRITE', brief };
+  }
   return { ok: true, brief, ts: new Date().toISOString() };
 }
 
@@ -507,17 +600,49 @@ export async function handleCloudOp({ method, params, body }) {
     };
   }
 
+  if (payload.op === 'refresh') {
+    const id = process.env.GOOGLE_DRIVE_CLIENT_ID || payload.clientId || '';
+    const secret = process.env.GOOGLE_DRIVE_CLIENT_SECRET || '';
+    if (!id || !payload.refresh_token) {
+      return { status: 200, type: 'json', body: { ok: false, err: 'OAUTH_CONFIG' } };
+    }
+    const form = new URLSearchParams({
+      client_id: id,
+      refresh_token: String(payload.refresh_token),
+      grant_type: 'refresh_token'
+    });
+    if (secret) form.set('client_secret', secret);
+    const tok = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: form
+    });
+    const j = await tok.json().catch(() => ({}));
+    if (!j.access_token) return { status: 200, type: 'json', body: { ok: false, err: j.error || 'OAUTH_REFRESH' } };
+    return {
+      status: 200,
+      type: 'json',
+      body: {
+        ok: true,
+        access_token: j.access_token,
+        refresh_token: j.refresh_token || payload.refresh_token,
+        expires_in: j.expires_in || 3600
+      }
+    };
+  }
+
   const blocked = checkSecurityGate(payload);
   if (blocked) return { status: 200, type: 'json', body: blocked };
 
   const dir = cloudDir();
   ensureDir(dir);
   const folderLink = payload.folder || '';
-  if (folderLink && isAppsScriptUrl(folderLink)) {
-    return { status: 200, type: 'json', body: { ok: false, err: 'DRIVE_LINK' } };
+  const allowed = resolveAllowedFolder(folderLink);
+  if (allowed.err) {
+    return { status: 200, type: 'json', body: { ok: false, err: allowed.err } };
   }
 
-  const pulled = folderLink ? await pullFromDrive(folderLink).catch(() => ({})) : {};
+  const pulled = (folderLink || allowed.id) ? await pullFromDrive(folderLink).catch(() => ({})) : {};
   if (pulled.kill) {
     try {
       const remoteKill = JSON.parse(pulled.kill);
@@ -533,20 +658,21 @@ export async function handleCloudOp({ method, params, body }) {
   if (Array.isArray(payload.driveNotes) && payload.driveNotes.length) driveSynced += syncNotesTree(payload.driveNotes);
   if (Array.isArray(payload.driveShards) && payload.driveShards.length) driveSynced += syncNotesTree(payload.driveShards);
 
-  const localState = readText(path.join(dir, STATE_FILE));
+  const statePath = path.join(dir, STATE_FILE);
+  const localState = readText(statePath);
   const localBrief = readJson(path.join(dir, BRIEF_FILE), null);
   const files = {};
   if (payload.put) files[STATE_FILE] = String(payload.put);
   if (payload.digest) files[DIGEST_FILE] = JSON.stringify(payload.digest).slice(0, 8000);
   files[KILL_FILE] = JSON.stringify(readKillState());
-  if (folderLink) await mirrorToDrive(folderLink, files).catch(() => false);
+  if (folderLink || allowed.id) await mirrorToDrive(folderLink, files).catch(() => false);
 
   const out = {
     ok: true,
     driveSynced,
     ts: new Date().toISOString()
   };
-  const data = payload.put ? '' : (localState || pulled.data || '');
+  const data = payload.put ? '' : newerText(localState, fileMtime(statePath), { text: pulled.data || '', mtime: pulled.dataMtime || 0 });
   if (data) out.data = data;
   const brief = localBrief || (pulled.brief ? (() => { try { return JSON.parse(pulled.brief); } catch (_) { return null; } })() : null);
   if (brief) out.brief = brief;
@@ -577,7 +703,14 @@ export async function handleSfCloudHttp(req, res) {
       return;
     }
   }
-  const out = await handleCloudOp({ method: req.method, params, body });
+  let out;
+  try {
+    out = await handleCloudOp({ method: req.method, params, body });
+  } catch (_) {
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify({ ok: false, err: 'CLOUD_FAILED' }));
+    return;
+  }
   if (out.type === 'text') {
     res.writeHead(out.status, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' });
     res.end(String(out.body || ''));
@@ -589,7 +722,7 @@ export async function handleSfCloudHttp(req, res) {
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain && process.argv.includes('--overnight')) {
-  const result = await runOvernightBrief({ folderLink: process.env.GOOGLE_DRIVE_FOLDER_LINK || '' });
+  const result = await runOvernightBrief({ folderLink: process.env.GOOGLE_DRIVE_FOLDER_LINK || process.env.GOOGLE_DRIVE_FOLDER_ID || '' });
   if (!result.ok && result.err === 'NO_GEMINI_KEY') {
     console.log('Overnight brief skipped: set GEMINI_API_KEY');
     process.exit(0);

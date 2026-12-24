@@ -25,7 +25,7 @@ import path from 'node:path';
 const PORT = +(process.env.PORT || 8787);
 const HMAC_SECRET = process.env.RELAY_HMAC_SECRET || '';
 function killSwitchStatusUrl() {
-  return process.env.KILL_SWITCH_STATUS_URL || '';
+  return process.env.KILL_SWITCH_STATUS_URL || process.env.APPS_SCRIPT_STATUS_URL || '';
 }
 
 function isAppsScriptHost(rawUrl) {

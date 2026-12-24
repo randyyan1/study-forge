@@ -511,6 +511,7 @@ window.addEventListener('DOMContentLoaded',function(){SFBrain.ensureSectionIAuto
 setInterval(()=>{if(gpw()&&S.t>lastSync&&!document.hidden)sync()},45000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&gpw())sync()});
 if(gpw())setTimeout(sync,2500);
+if(window.SFCloud&&SFCloud.resumeOauthFromQuery)SFCloud.resumeOauthFromQuery().then(ok=>{if(ok&&typeof toast==='function')toast('Google Drive connected')}).catch(err=>{if(typeof toast==='function')toast(err.message||'Drive sign-in failed')});
 setTimeout(()=>{if(window.SFSecurity&&SFSecurity.pollRemoteKillSwitch)SFSecurity.pollRemoteKillSwitch()},1800);
 setInterval(()=>{if(window.SFSecurity&&SFSecurity.pollRemoteKillSwitch)SFSecurity.pollRemoteKillSwitch()},60000);
 })();

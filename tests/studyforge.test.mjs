@@ -1490,6 +1490,25 @@ test('Drive folder sync, overnight brief, kill switch, and job relay run without
 
     const got = await cloud.handleCloudOp({ method: 'POST', params: {}, body: { k: 'tok-test' } });
     assert.equal(got.body.data, 'cipher-one');
+    assert.equal(cloud.newerText('local-old', 10, { text: 'drive-new', mtime: 20 }), 'drive-new');
+    assert.equal(cloud.newerText('local-new', 30, { text: 'drive-old', mtime: 20 }), 'local-new');
+
+    const escaped = await cloud.handleCloudOp({
+      method: 'POST',
+      params: {},
+      body: { k: 'tok-test', driveNotes: [{ id: 'n-escape', title: 'Escape', path: ['..', 'outside'], content: 'nope' }] }
+    });
+    assert.equal(escaped.body.ok, true);
+    assert.equal(fs.existsSync(path.join(dir, '..', 'outside')), false);
+    assert.equal(fs.existsSync(path.join(dir, 'General', 'outside', 'Escape.txt')), true);
+
+    await cloud.handleCloudOp({
+      method: 'POST',
+      params: {},
+      body: { k: 'tok-test', driveNotes: [{ id: 'n1', title: 'Renamed', path: ['StudyForge', 'Moved'], content: 'hello' }] }
+    });
+    assert.equal(fs.existsSync(path.join(dir, 'StudyForge', 'Nursing', 'Note.txt')), false);
+    assert.equal(fs.existsSync(path.join(dir, 'StudyForge', 'Moved', 'Renamed.txt')), true);
 
     const briefWrite = await cloud.handleCloudOp({
       method: 'POST',
@@ -1512,6 +1531,44 @@ test('Drive folder sync, overnight brief, kill switch, and job relay run without
     assert.equal(panicked.body.wipeSecrets, true);
     const blocked = await cloud.handleCloudOp({ method: 'POST', params: {}, body: { k: 'tok-test' } });
     assert.equal(blocked.body.err, 'KILL_SWITCH');
+    const unfrozen = await cloud.handleCloudOp({
+      method: 'POST',
+      params: {},
+      body: { op: 'unfreeze', panicKey: 'panic-test', unfreezeKey: 'unfreeze-test', actor: 'test' }
+    });
+    assert.equal(unfrozen.body.killSwitch, false);
+    const cleared = await cloud.handleCloudOp({ method: 'GET', params: { mode: 'status' }, body: {} });
+    assert.equal(cleared.body.killSwitch, false);
+    assert.equal(cleared.body.wipeSecrets, false);
+    const afterUnlock = await cloud.handleCloudOp({ method: 'POST', params: {}, body: { k: 'tok-test' } });
+    assert.equal(afterUnlock.body.ok, true);
+
+    const prevFolder = process.env.GOOGLE_DRIVE_FOLDER_ID;
+    process.env.GOOGLE_DRIVE_FOLDER_ID = 'abcDEF_123456';
+    try {
+      const otherFolder = await cloud.handleCloudOp({
+        method: 'POST',
+        params: {},
+        body: { k: 'tok-test', folder: 'https://drive.google.com/drive/folders/otherFolderId99' }
+      });
+      assert.equal(otherFolder.body.err, 'DRIVE_LINK');
+    } finally {
+      if (prevFolder == null) delete process.env.GOOGLE_DRIVE_FOLDER_ID;
+      else process.env.GOOGLE_DRIVE_FOLDER_ID = prevFolder;
+    }
+
+    const prevGemini = process.env.GEMINI_API_KEY;
+    const origFetch = globalThis.fetch;
+    process.env.GEMINI_API_KEY = 'gemini-test';
+    globalThis.fetch = async () => { throw new Error('offline'); };
+    try {
+      const briefFail = await cloud.runOvernightBrief({ digest: { day: '2026-12-24' } });
+      assert.equal(briefFail.err, 'BRIEF_FAILED');
+    } finally {
+      globalThis.fetch = origFetch;
+      if (prevGemini == null) delete process.env.GEMINI_API_KEY;
+      else process.env.GEMINI_API_KEY = prevGemini;
+    }
 
     const job = await cloud.handleCloudOp({
       method: 'GET',
@@ -1533,6 +1590,13 @@ test('Drive folder sync, overnight brief, kill switch, and job relay run without
     assert.doesNotMatch(matrix, /script\.google\.com/);
     assert.doesNotMatch(finance, /Apps Script/);
     assert.match(fs.readFileSync(path.join(root, 'js/27-app-catalog.js'), 'utf8'), /window\.SFCatalog/);
+    assert.match(fs.readFileSync(path.join(root, 'oauth-callback.html'), 'utf8'), /oauth-callback\.js/);
+    assert.doesNotMatch(fs.readFileSync(path.join(root, 'oauth-callback.html'), 'utf8'), /<script>/);
+    assert.match(fs.readFileSync(path.join(root, 'js/28-drive-cloud.js'), 'utf8'), /ensureDriveToken/);
+    assert.match(fs.readFileSync(path.join(root, 'js/28-drive-cloud.js'), 'utf8'), /removeParents/);
+    assert.match(fs.readFileSync(path.join(root, 'desktop/Start-StudyForge-Windows.ps1'), 'utf8'), /sf-serve\.mjs/);
+    assert.match(fs.readFileSync(path.join(root, 'desktop/main.js'), 'utf8'), /isDriveOauthNavigation/);
+    assert.match(fs.readFileSync(path.join(root, 'js/08a-events.js'), 'utf8'), /sf-unfreeze/);
   } finally {
     Object.entries(prev).forEach(([k, v]) => {
       if (v == null) delete process.env[k];
@@ -1551,7 +1615,7 @@ test('optional IBKR poll fails closed and never calls Apps Script', async () => 
   try {
     delete process.env.KILL_SWITCH_STATUS_URL;
     process.env.APPS_SCRIPT_STATUS_URL = 'https://script.google.com/macros/s/dead/exec?mode=status';
-    assert.equal(await isKilledRemotely(), '');
+    assert.equal(await isKilledRemotely(), 'KILL_SWITCH_UNVERIFIABLE');
 
     process.env.KILL_SWITCH_STATUS_URL = 'https://script.google.com/macros/s/dead/exec?mode=status';
     assert.equal(await isKilledRemotely(), 'KILL_SWITCH_UNVERIFIABLE');
