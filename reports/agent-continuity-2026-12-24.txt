@@ -1,0 +1,51 @@
+Study Forge agent continuity report
+Date: 2026-12-24
+Repository: https://github.com/randyyan1/study-forge
+Main at the time of this report: d8b5794
+
+This report lists the agents used on this project and what they did, so the work can continue another day.
+
+Coordinator
+- Project coordinator bc-ce1caa4e-5753-4c29-ad8d-f0fcfa0e99ad
+  Coordinated the parallel Study Forge work, tracked pull requests, and kept the remaining budget for the comprehensive test and Bugbot.
+
+Merged work
+- bc-7b6b43b5-de9a-55cf-bd75-9e1afe4672d0 Feedback item check
+  Checked the earlier feedback items.
+- bc-9498a979-c251-5b66-ab97-2a35f32e8e07 Recent commit review
+  Reviewed recent commits and whether that work was finished.
+- bc-dd60038f-7429-5dff-b3e1-6f0175a1bc69 Matrix and network review
+  Reviewed the self-improving matrices and the personal neural network.
+- bc-d9199fca-da34-5cca-b39b-b68909428a41 Journal Pal file swap
+  Replaced js/26-journal-companion.js with the supplied Journal Pal file.
+- bc-e133475c-4b17-54b8-b972-6f591f143ed7 Pre-push test gate
+  Added the pre-push gate. PR 3 merged.
+- bc-613bbd65-3d43-5c93-9a54-1e3c8aa275d1 Study Forge feedback fixes
+  Applied feedback and live rating loops. PR 5 merged at 49aa353.
+- bc-58705fe7-4a68-5a58-b58f-7e8afd84d5b4 Card and journal training
+  Trained card and journal generation. PR 4 merged at c91457f from head f012b09.
+  Later training commit 9fbf37e was still on cursor/card-journal-training-d5b4 and was not confirmed on main when this report was written.
+  Bugbot on f012b09 reported card issues: subject verbs cutting noun phrases, pronoun rewrites duplicating subjects, anchor checks rejecting related terms, and grammar checks rejecting valid definition fronts.
+- bc-81fc308b-624e-527c-998c-0e95f626d377 Student-style app test
+  Tested the app as a student and kept study-day dates and job search consistent. PR 6 merged at d8b5794 from head cabb714.
+- bc-1a4a861e-27b7-5a83-919f-061c49037203 Notification system polish
+  Drove once-a-day notifications from the decision matrix. PR 7 merged at c930164 from head 9e61982.
+
+Still open
+- bc-18704a6c-bc28-5319-aa7d-dfa5a88a1ba6 Neural network improvement
+  PR 8 is still open: https://github.com/randyyan1/study-forge/pull/8
+  Branch cursor/neural-network-samples-1ba6 was updated onto main at a7027ab. Tests passed 81/81.
+  Bugbot on the earlier head 6c64ce2 reported two save issues: hydration can discard early neural training, and a startup queue may never persist.
+  The user asked to put this branch on main. It was not merged in this report.
+- bc-bc05b6bc-ce8c-5a0e-be48-0f2e10f07d00 Comprehensive app test
+  The user asked for this test to keep running. Its final result was not in when this report was written.
+
+Not started
+- Neural network and matrix training after the report was canceled. Budget is at 99%, and the remaining budget is for Bugbot.
+- The API review was canceled earlier and was not started.
+
+How to continue
+1. Read the comprehensive test result when it finishes.
+2. Decide whether to merge PR 8 after the save findings are checked.
+3. Check whether training commit 9fbf37e should go to main.
+4. Run Bugbot on the whole project and keep that report with this file.
