@@ -259,13 +259,16 @@ window.SFJournalChat = (() => {
   }
   function deductionBase(rows, deduced, fallback) {
     const from = deduced && deduced.from;
-    const source = (Array.isArray(rows) ? rows : []).find(r => r && !r.deduced && from && (r.reply === from || r.better === from));
-    if (source) {
-      const rated = source.better === from ? true : (source.good === true || source.good === false ? !!source.good : null);
-      if (rated != null) return { reply: from, good: rated, user: source.user || deduced.fromUser || '' };
-    }
     if (deduced && (deduced.fromGood === true || deduced.fromGood === false)) {
       return { reply: from || '', good: !!deduced.fromGood, user: deduced.fromUser || '' };
+    }
+    const matches = (Array.isArray(rows) ? rows : []).filter(r => r && !r.deduced && from && (r.reply === from || r.better === from));
+    for (let i = matches.length - 1; i >= 0; i--) {
+      const source = matches[i];
+      const rated = source.reply === from && (source.good === true || source.good === false)
+        ? !!source.good
+        : (source.better === from ? true : null);
+      if (rated != null) return { reply: from, good: rated, user: source.user || '' };
     }
     return fallback || { reply: '', good: false, user: '' };
   }

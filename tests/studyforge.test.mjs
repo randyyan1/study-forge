@@ -1648,6 +1648,12 @@ test('journal deductions keep pair ratings, explicit ratings, and the original p
   await ctx.SFJournalChat.applyUserFeedback({ user: 'I feel stuck.', reply: preferred, better: preferred, worse: rejected, kind: 'pair' });
   const afterPair = (state.brain.journalMatrix && state.brain.journalMatrix.samples) || 0;
   assert.equal(afterPair - beforePair, 2);
+
+  const later = 'That sounds hard. What is still with you?';
+  prompts.length = 0;
+  await ctx.SFJournalChat.applyUserFeedback({ user: 'The day still feels unfinished.', reply: preferred, good: false, kind: 'good' });
+  await ctx.SFJournalChat.applyUserFeedback({ user: 'I am still sitting with it.', reply: later, kind: 'note' });
+  assert.ok(prompts.some(prompt => prompt.includes(preferred) && prompt.includes(later) && /marked this journal companion reply as not good/.test(prompt) && /should also be not good/.test(prompt)));
 });
 
 test('clarify shows a due memory echo even when a later echo scores higher', () => {
