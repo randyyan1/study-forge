@@ -1105,6 +1105,7 @@ test('shared catalog rules, skills, and commands drive settings, palette, chat, 
   assert.match(html, /Commands/);
   assert.match(html, /data-a="catalogskill"/);
   assert.match(html, /data-a="catalogcmd"/);
+  assert.doesNotMatch(html, /catalog-keys|Ctrl\+K|Flip or speak/);
   assert.doesNotMatch(html, /how this works|explains how/i);
   const kept = cat.applyCardRules([
     { front: 'Where are the receptors?', back: 'Receptors are present in the cells.' },

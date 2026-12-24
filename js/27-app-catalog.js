@@ -181,7 +181,6 @@ window.SFCatalog = (() => {
     const ruleChips = rules().map(r => `<span class="catalog-chip">${escFn(r.label)}</span>`).join('');
     const skillBtns = skills().map(s => `<button type="button" class="b sm" data-a="catalogskill" data-id="${escFn(s.id)}">${escFn(s.label)}</button>`).join('');
     const cmdRows = commands().map(c => `<button type="button" class="catalog-cmd" data-a="catalogcmd" data-id="${escFn(c.id)}"><span>${escFn(c.label)}</span><span class="cmd-kbd">${escFn(c.hint)}</span></button>`).join('');
-    const keyRows = shortcuts().map(s => `<div class="catalog-key"><span>${escFn(s.label)}</span><span class="cmd-kbd">${escFn(s.keys)}</span></div>`).join('');
     return `<div class="c catalog-panel" id="sfCatalog">
       <h2>${escFn(pick('Rules', 'Règles'))}</h2>
       <div class="catalog-chips">${ruleChips}</div>
@@ -189,7 +188,6 @@ window.SFCatalog = (() => {
       <div class="catalog-skills">${skillBtns}</div>
       <h2>${escFn(pick('Commands', 'Commandes'))}</h2>
       <div class="catalog-cmds">${cmdRows}</div>
-      <div class="catalog-keys">${keyRows}</div>
     </div>`;
   }
 

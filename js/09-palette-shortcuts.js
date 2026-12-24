@@ -138,6 +138,19 @@
     });
   }
 
+  function paletteListHTML(list){
+    if(!list.length)return '<div class="m" style="padding:14px">No matching commands or items.</div>';
+    let last='';
+    return list.map((it,i)=>{
+      const head=it.group!==last?`<div class="cmd-group">${esc(it.group)}</div>`:'';
+      last=it.group;
+      return `${head}<button type="button" class="cmd-item${i===palIdx?' on':''}" data-cmd-idx="${i}">
+            <span><b>${esc(it.label)}</b></span>
+            <span class="cmd-kbd">${esc(it.hint||'')}</span>
+          </button>`;
+    }).join('');
+  }
+
   function renderPalette(){
     const root=rootEl();if(!root)return;
     if(!palOpen){if(!qcOpen)root.innerHTML='';return}
@@ -151,10 +164,7 @@
           <button class="b sm" data-cmd="close" style="margin:0">Esc</button>
         </div>
         <div class="cmd-list" id="cmdList">
-          ${list.length?list.map((it,i)=>`<button type="button" class="cmd-item${i===palIdx?' on':''}" data-cmd-idx="${i}">
-            <span><b>${esc(it.label)}</b> <span class="m" style="font-size:12px">${esc(it.group)}</span></span>
-            <span class="cmd-kbd">${esc(it.hint||'')}</span>
-          </button>`).join(''):'<div class="m" style="padding:14px">No matching commands or items.</div>'}
+          ${paletteListHTML(list)}
         </div>
         <div class="cmd-foot">
           ${(window.SFCatalog&&SFCatalog.shortcuts?SFCatalog.shortcuts().slice(0,4):[]).map(s=>`<span><span class="cmd-kbd">${esc(s.keys.split(' / ')[0])}</span> ${esc(s.label)}</span>`).join('')||'<span><span class="cmd-kbd">⌘K</span> Jump</span>'}
@@ -171,10 +181,7 @@
     const listEl=$('cmdList');if(!listEl)return;
     const list=filteredItems();
     if(palIdx>=list.length)palIdx=Math.max(0,list.length-1);
-    listEl.innerHTML=list.length?list.map((it,i)=>`<button type="button" class="cmd-item${i===palIdx?' on':''}" data-cmd-idx="${i}">
-      <span><b>${esc(it.label)}</b> <span class="m" style="font-size:12px">${esc(it.group)}</span></span>
-      <span class="cmd-kbd">${esc(it.hint||'')}</span>
-    </button>`).join(''):'<div class="m" style="padding:14px">No matching commands or items.</div>';
+    listEl.innerHTML=paletteListHTML(list);
     const act=listEl.querySelector('.cmd-item.on');
     if(act)act.scrollIntoView({block:'nearest'});
   }
