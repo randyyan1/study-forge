@@ -1601,7 +1601,7 @@ function gradeWrittenFlashcardAnswer(card, ansTxt){
     return ![...ansNums].some(x=>{const b=parseFloat(x);return Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<1e-9&&hasPct===x.endsWith('%')});
   }))];
   const polarPairs=[
-    [/\b(increase[sd]?|rising|rises|elevate[sd]?|higher|up|hyper\w*)\b/i,/\b(decrease[sd]?|falling|falls|drop[sd]?|lower|down|hypo\w*)\b/i,'increase vs. decrease'],
+    [/\b(increase[sd]?|rising|rises|raise[sd]?|raising|elevate[sd]?|higher|up|hyper\w*)\b/i,/\b(decrease[sd]?|falling|falls|drop[sd]?|lower(?:s|ed|ing)?|reduc(?:e|es|ed|ing)|down|hypo\w*)\b/i,'increase vs. decrease'],
     [/\b(inhibit[sd]?|block[sd]?|suppress(?:es|ed)?|prevent[sd]?)\b/i,/\b(activate[sd]?|stimulate[sd]?|promote[sd]?|trigger[sd]?)\b/i,'activation vs. inhibition'],
     [/\b(before|prior|pre-?\w+)\b/i,/\b(after|following|post-?\w+)\b/i,'sequence order (before vs. after)'],
     [/\b(not|never|without|unless|absent)\b/i,/\b(always|with|present)\b/i,'negation / condition']

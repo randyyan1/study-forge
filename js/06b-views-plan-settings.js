@@ -213,7 +213,8 @@ function renderSettings(v){
     body=window.jobSettingsHTML?window.jobSettingsHTML():'';
   }else if(activeTab==='import'){
     const pending=(S.plan&&Array.isArray(S.plan.transcripts)?S.plan.transcripts:[]).flatMap(tr=>(tr.suggestions||[]).map((c,i)=>({tr,c,i})));
-    const draft=window.gpaProgramDraft||'';
+    const transcripts=S.plan&&Array.isArray(S.plan.transcripts)?S.plan.transcripts:[];
+    const draft=window.gpaProgramDraft||(transcripts.length?transcripts[transcripts.length-1].programCode:'')||'';
     body=((typeof importPanelHTML==='function')?importPanelHTML():'')+`<div class="c"><h2>Transcript</h2><label class="m">Program<select id="gpaProgramSel">${(window.SFProgramReference&&SFProgramReference.programs||[]).map(p=>`<option value="${esc(p.code)}"${draft===p.code?' selected':''}>${esc(p.name)}</option>`).join('')}</select></label><label class="b pri sm" style="display:inline-flex;align-items:center;gap:8px;cursor:pointer">Import transcript<input type="file" id="gpaTranscriptFile" accept=".pdf,.txt,text/plain,application/pdf" style="display:none"></label>${pending.length?pending.map(x=>`<div class="row"><div class="row-body"><b>${esc(x.c.code||'')} ${esc(x.c.name)}</b></div><button class="b sm pri" data-a="gpaapproveclass" data-ti="${esc(x.tr.id)}" data-ci="${x.i}">Add class</button><button class="b sm" data-a="gpaskipclass" data-ti="${esc(x.tr.id)}" data-ci="${x.i}">Skip</button></div>`).join(''):''}</div>`;
   }else if(activeTab==='classes'){
     const progOpts=progList();

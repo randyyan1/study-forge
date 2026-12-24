@@ -359,7 +359,8 @@
     const cachedStrong=keepStrongJobs(b.daily&&b.daily.items||[]);
     const unscoped=b.daily&&b.daily.v!==2;
     const verifiedCached=keepStrongJobs((b.daily&&b.daily.items||[]).filter(j=>j&&j.verified));
-    if(!force&&!stale&&!unscoped&&b.daily&&b.daily.d===day)return;
+    const emptyRetry=b.daily&&b.daily.d===day&&b.daily.v===2&&!(b.daily.items||[]).length&&(!b.daily.at||Date.now()-b.daily.at>15*60*1000);
+    if(!force&&!stale&&!unscoped&&b.daily&&b.daily.d===day&&!emptyRetry)return;
     seekBusy=true;
     try{
       const area=await detectArea();
@@ -393,7 +394,11 @@
         if(!a.length&&r.text){const m=r.text.match(/\[[\s\S]*\]/);if(m)a=JSON.parse(m[0])}
         found=a.filter(x=>x&&x.title&&/^https:\/\//i.test(x.url||''));
       }
-      let items=rankFound(found);
+      let items=rankFound(found).sort((a,c)=>{
+        const ap=a.payHour!=null?1:0,cp=c.payHour!=null?1:0;
+        if(ap!==cp)return cp-ap;
+        return 0;
+      });
       if(items.length)items=await verifyPostings(items);
       if(!items.length&&b.daily&&(b.daily.items||[]).some(j=>j&&j.verified))items=keepStrongJobs((b.daily.items||[]).filter(j=>j&&j.verified));
       b.daily={d:day,items,at:Date.now(),place:area.place,query,v:2,radiusKm:searchedKm};
@@ -405,7 +410,8 @@
   window.SFJobs={resumeSignals,localOpportunities,scoreOpportunity,profileText,collectJobContext,hourlyPay,PAY_FLOOR,parseJobSearchHtml,kmBetween,urgencyForJob,deriveJobQuery,currentPayHour,keepStrongJobs,postingLooksReal,seekDailyJobs,lifeSignals,jobDomain,jobFitsProfile};
   window.briefingHomeHTML=()=>{
     const b=data(),jobs=dailyJobs(),min=!!b.minimized;
-    if((!b.daily||b.daily.d!==todayKey()||b.daily.v!==2)&&!seekBusy)setTimeout(()=>seekDailyJobs(false),30);
+    const emptyDue=b.daily&&b.daily.d===todayKey()&&b.daily.v===2&&!(b.daily.items||[]).length&&(!b.daily.at||Date.now()-b.daily.at>15*60*1000);
+    if((!b.daily||b.daily.d!==todayKey()||b.daily.v!==2||emptyDue)&&!seekBusy)setTimeout(()=>seekDailyJobs(false),30);
     const area=b.place||'Finding your area…';
     if(min){
       const top=jobs[0];

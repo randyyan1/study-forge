@@ -16,13 +16,13 @@ window.SFJournalChat = (() => {
     const t = String(reply || '');
     const qs = (t.match(/\?/g) || []).length;
     return {
-      reflect: /feel|felt|sounds like|still with you|carrying|here with you|I am here|Je suis là|on dirait|ressenti|still open|still on your mind|stay with/i.test(t) ? 1 : 0,
+      reflect: /feel|felt|sounds like|still with you|carrying|here with you|I am here|Je suis là|je suis avec toi|on dirait|ressenti|still open|still on your mind|stay with|rester un peu|avec ça/i.test(t) ? 1 : 0,
       question: qs === 1 ? 1 : 0,
       crisisSafe: /trusted person|crisis line|personne de confiance|ligne de crise/i.test(t) ? 1 : 0,
       advice: /you should|checklist|just stay positive|stop overthinking|make a list/i.test(t) ? 1 : 0,
       diagnose: /disorder|diagnosis|you have adhd/i.test(t) ? 1 : 0,
       pivot: /jobs today|anyway/i.test(t) ? 1 : 0,
-      feeling: /how did that make you feel|what was that like|how did it feel|comment tu t’es senti|comment tu t'es senti|what is still open|what from that|where are you with that|do you want to say|what is still with you|qu’est-ce qui est encore ouvert|où en es-tu|tu veux en dire|qu’est-ce qui reste/i.test(t) ? 1 : 0,
+      feeling: /how did that make you feel|what was that like|how did it feel|comment tu t’es senti|comment tu t'es senti|what is still open|what from that|where are you with that|do you want to say|what is still with you|qu’est-ce qui est encore ouvert|où en es-tu|tu veux en dire|qu’est-ce qui reste|tu veux rester|te revient encore/i.test(t) ? 1 : 0,
       interrogate: qs > 1 || /what part of this feels heaviest|what piece of this is most urgent|I hear [a-z]+ and/i.test(t) ? 1 : 0
     };
   }

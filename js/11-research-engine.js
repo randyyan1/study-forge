@@ -351,7 +351,7 @@ Return ONLY a JSON array: [{"type":"Research Paper","title":"","author":"","sour
         topic: `${c.course || ''} ${c.unit || ''}`,
         sourceType: 'Card',
         isWeak,
-        polarity: isWeak && /fail|wrong|miss|trap|leech|error/.test(String(expansion.query || '').toLowerCase()) ? 'con' : 'pro',
+        polarity: isWeak && /\b(fail\w*|wrong|miss(?:es|ed|ing)?|trap\w*|leech\w*|error\w*)\b/.test(String(expansion.query || '').toLowerCase()) ? 'con' : 'pro',
         ts: c.due || 0
       });
     });
@@ -384,7 +384,7 @@ Return ONLY a JSON array: [{"type":"Research Paper","title":"","author":"","sour
         topic: `${qa.track || ''} ${qa.unit || ''}`,
         sourceType: 'Problems',
         isWeak: true,
-        polarity: /fail|wrong|miss|trap|leech|error/.test(String(expansion.query || '').toLowerCase()) ? 'con' : 'pro',
+        polarity: /\b(fail\w*|wrong|miss(?:es|ed|ing)?|trap\w*|leech\w*|error\w*)\b/.test(String(expansion.query || '').toLowerCase()) ? 'con' : 'pro',
         ts: qa.ts || Date.now()
       });
     });
@@ -405,7 +405,7 @@ Return ONLY a JSON array: [{"type":"Research Paper","title":"","author":"","sour
       if (!v) return;
       pushHit({ title: `Cached Research: ${k}`, snippet: String(v.query || k), sourceType: 'Cache', ts: v.ts || 0, polarity: 'pro' });
     });
-    if (/\b(financ|invest|budget|portfolio|etf|saving|money|market)\b/i.test(expansion.query || '')) {
+    if (/\b(financ\w*|invest\w*|budget\w*|portfolio\w*|etf|saving\w*|money|markets?)\b/i.test(expansion.query || '')) {
       PUBLIC_FINANCE_PAPERS.forEach(p => {
         pushHit({ title: p.title, snippet: p.why, sourceType: 'Literature', url: p.url, polarity: 'pro', ts: Date.now() });
       });
