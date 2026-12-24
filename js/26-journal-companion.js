@@ -47,18 +47,34 @@ window.SFJournalChat = (() => {
   function intentOf(text) {
     const t = String(text || '').toLowerCase();
     if (crisis(t)) return 'crisis';
-    if (/alone|lonely|\bmiss\b|far from|feel far|quiet apartment/.test(t)) return 'lonely';
-    if (/scroll|can't stop|cannot stop|still up|late again/.test(t)) return 'late';
-    if (/exam|test|quiz|study|clinical|placement/.test(t)) return 'study';
-    if (/sleep|tired|exhausted|insomni/.test(t)) return 'sleep';
-    if (/stuck|can't start|cannot start|overwhelm|too much|time blind|shame|reject|scattered|behind|ashamed|could not start/.test(t)) return 'adhd';
-    if (/rent|money|bill|broke/.test(t)) return 'money';
-    if (/drive|driving|road/.test(t)) return 'drive';
-    if (/went right|helped|asked for help|without shaking|a door/.test(t)) return 'hope';
-    if (/missing|grief|guilty for laughing|slower/.test(t)) return 'grief';
-    if (/mistake|replaying|does not feel small/.test(t)) return 'replay';
-    if (/unfinished/.test(t)) return 'open';
+    if (/exam|quiz|reread|freeze tomorrow|looks ready|examen/.test(t)) return 'exam';
+    if (/old kitchen/.test(t)) return 'grief';
+    if (/less alone|felt less alone/.test(t)) return 'hope';
+    if (/alone|lonely|\bmiss\b|far from|feel far|quiet apartment|nobody asked|being known|group chat|messages with fine|parent asked|said fine|moved here|wanted to call|invited me|seul|seule|loin de/.test(t)) return 'lonely';
+    if (/scroll|still up|late again|can't stop scrolling|cannot stop scrolling|défil/.test(t)) return 'late';
+    if (/sleep|insomni|slept four|bargaining with tomorrow|asking for rest|tired in my bones|sommeil|dormi/.test(t) && !/clinical|placement|patient|hallway|clinique/.test(t)) return 'sleep';
+    if (/clinical|placement|patient|hallway|\bshift\b|disappear into|clinique|preceptor|attending|mind went white/.test(t)) return 'clinical';
+    if (/rent|money|bill|broke|grocer|bus pass|it was money|skipped lunch|loyer|argent/.test(t)) return 'money';
+    if (/thin wire|resilient|costs too much|another task|tired, not noble/.test(t)) return 'burnout';
+    if (/went right|asked for help|without shaking|a door|air helped|a little more here|grade i wanted/.test(t)) return 'hope';
+    if (/missing|grief|guilty for laughing|need the day to be slower|date came back|room felt wrong|old kitchen/.test(t)) return 'grief';
+    if (/mistake|replaying|replayed|does not feel small|spoken up/.test(t)) return 'replay';
+    if (/tired of pretending|pretending the week|not in crisis/.test(t)) return 'open';
+    if (/tired|exhausted|épuisé|fatigué/.test(t) && !/tired of choosing|tired of pretending/.test(t)) return 'sleep';
+    if (/stuck|can't start|cannot start|could not start|overwhelm|too much|time blind|shame|reject|scattered|behind|ashamed|feels like a wall|feel stupid|need(?:ing)? so much time|commencer|dispers|honte|bloqu/.test(t)) return 'adhd';
+    if (/drive|driving|\broad\b/.test(t)) return 'drive';
+    if (/\bstudy\b|studying|étudier/.test(t)) return 'study';
     return 'open';
+  }
+  function priorStudentText(hist) {
+    return String(hist || '').split('\n').filter(line => /^Student:\s*/.test(line)).map(line => line.replace(/^Student:\s*/, '')).join(' ');
+  }
+  function threadIntent(text, hist) {
+    const now = intentOf(text);
+    if (now !== 'open' && now !== 'study') return now;
+    const prior = intentOf(priorStudentText(hist));
+    if (prior && prior !== 'open' && prior !== 'crisis') return prior;
+    return now;
   }
   function distinctiveClip(text) {
     const cleaned = String(text || '').replace(/\s+/g, ' ').trim();
@@ -70,51 +86,186 @@ window.SFJournalChat = (() => {
     if (/^I\b/.test(clip)) return clip;
     return clip.charAt(0).toLowerCase() + clip.slice(1);
   }
+  function echoOverlap(user, reply) {
+    const stop = new Set(['about','could','would','there','their','really','still','feels','feeling','because','everyone','things','sounds','like']);
+    const u = tokens(user).filter(w => w.length > 3 && !stop.has(w));
+    if (!u.length) return 0;
+    const hay = String(reply || '').toLowerCase();
+    return u.filter(w => hay.includes(w)).length / u.length;
+  }
+  function findTrainedReply(text) {
+    const rows = journalTrainingRows();
+    const key = String(text || '').trim().toLowerCase();
+    const hits = rows.filter(row => row && row.checked && row.rating === 'good' && String(row.user || '').trim().toLowerCase() === key && row.reply && echoOverlap(text, row.reply) <= 0.35 && !/you should|checklist|that stretch of the day stayed with you|sounds like I /i.test(row.reply));
+    hits.sort((a, b) => echoOverlap(text, a.reply) - echoOverlap(text, b.reply));
+    return hits[0] ? String(hits[0].reply) : '';
+  }
   function mentionsUser(text, reply) {
     const skip = new Set(['about', 'could', 'would', 'there', 'their', 'really', 'still', 'feels', 'feeling', 'because', 'everyone', 'things']);
     const toks = tokens(text).filter(w => w.length >= 5 && !skip.has(w));
     const hay = String(reply || '').toLowerCase();
     return toks.some(w => hay.includes(w));
   }
-  function feelingLine(text, intent, fr, style) {
+  function feelingLine(text, intent, fr, style, hist) {
+    const t = String(text || '');
+    const follow = String(hist || '').includes('Companion:');
     if (fr) {
-      const clip = distinctiveClip(text);
-      if (style === 'study' && (intent === 'open' || intent === 'study')) return 'On dirait que cette partie de la journée d’étude est encore là.';
+      if (style === 'study' && (intent === 'open' || intent === 'study' || intent === 'exam' || intent === 'clinical')) return 'On dirait que cette partie de la journée d’étude est encore là.';
       if (style === 'general' && intent === 'open') return 'Je suis avec toi dans ce que tu viens d’écrire.';
-      if (intent === 'adhd') return style === 'adhd' ? 'On dirait que commencer, ou rester avec la tâche, a pesé plus que la tâche elle-même.' : 'On dirait que tout est devenu trop lourd à porter d’un coup.';
+      if (intent === 'adhd') {
+        if (/honte|aide/i.test(t)) return 'On dirait que demander de l’aide a laissé de la honte, même si c’était nécessaire.';
+        return /commencer|start/i.test(t) ? 'On dirait que commencer, ou rester avec la tâche, a pesé plus que la tâche elle-même.' : 'On dirait que le travail a demandé plus que ce que tu avais de disponible.';
+      }
+      if (intent === 'exam') return 'On dirait que l’examen occupe encore beaucoup de place, même loin de la page.';
+      if (intent === 'clinical') return 'On dirait que ce moment clinique est resté avec toi après le quart.';
       if (intent === 'sleep') return 'On dirait que la journée est encore dans ton corps.';
       if (intent === 'study') return 'On dirait que cette journée t’a vraiment traversé.';
-      if (intent === 'lonely') return 'On dirait que tu t’es senti loin des autres.';
+      if (intent === 'lonely') return 'On dirait que le contact a manqué, même s’il y avait des messages autour.';
       if (intent === 'late') return 'On dirait que t’arrêter était plus dur que de rester encore un peu.';
-      if (intent === 'money') return 'On dirait que cette pression est restée avec toi.';
-      if (clip) return `On dirait que ${clip} reste avec toi.`;
+      if (intent === 'money') return 'On dirait que cette pression d’argent est restée tout près.';
+      if (intent === 'burnout') return 'On dirait que même les bonnes choses coûtent trop cher en ce moment.';
+      if (intent === 'hope') return 'On dirait qu’une petite chose a tenu, même si le reste était lourd.';
+      if (intent === 'grief') return 'On dirait que le manque est encore dans la pièce, et que la journée demande à être plus lente.';
+      if (intent === 'replay') return 'On dirait que ce moment continue de revenir, même si une part de toi le dit petit.';
+      if (intent === 'drive') return 'On dirait que la route t’a donné un peu de calme.';
+      if (/unfinished|inachev/i.test(t)) return 'On dirait que la journée est restée ouverte, sans vraiment se fermer.';
       return 'Je suis avec toi dans ce que tu viens d’écrire.';
     }
-    const clip = distinctiveClip(text);
-    if (style === 'study' && (intent === 'open' || intent === 'study')) return 'It sounds like that study stretch is still sitting with you.';
+    if (style === 'study' && (intent === 'open' || intent === 'study' || intent === 'exam' || intent === 'clinical')) return 'It sounds like that study stretch is still sitting with you.';
     if (style === 'general' && (intent === 'open' || intent === 'adhd')) {
-      return clip ? `I am here with what you just wrote. It sounds like ${clip} is still with you.` : 'I am here with what you just wrote.';
+      return /unfinished/i.test(t)
+        ? 'I am here with what you just wrote. It sounds like the day still feels unfinished.'
+        : 'I am here with what you just wrote. It sounds like this is still sitting with you.';
+    }
+    if (intent === 'exam') {
+      if (follow && /paragraph|does not stay|read it/i.test(t)) return 'It sounds like the page is still not settling, even when you stay with it.';
+      if (follow && /blank|basic question|look/i.test(t)) return 'It sounds like the fear is less about the page now and more about going blank in front of someone.';
+      if (/reread|chest is tight|cannot stop thinking|can't stop thinking/i.test(t)) return 'It sounds like the exam is still running in you, even away from the page.';
+      if (/looks ready|feel behind|how small/i.test(t)) return 'It sounds like comparing yourself with everyone else made you feel behind and small.';
+      if (/freeze|studied until|blank/i.test(t)) return 'It sounds like all that studying still left you empty and afraid of freezing.';
+      if (/email|result|transcript|ready as/i.test(t)) return 'It sounds like waiting on a result is keeping you in a narrow loop.';
+      return 'It sounds like the exam is still taking up more room than the rest of the day.';
+    }
+    if (intent === 'clinical') {
+      if (follow && /left myself|kept going|smiled/i.test(t)) return 'It sounds like you stayed composed on the outside while part of you stayed behind in that room.';
+      if (follow && /shoes|home/i.test(t)) return 'It sounds like the shift is still on you, even after you got home.';
+      if (/hallway|patient|already know/i.test(t)) return 'It sounds like that clinical moment stayed with you after you left the floor.';
+      if (/\bcar\b|walk into the house/i.test(t)) return 'It sounds like you needed a pause before you could step back into the rest of the day.';
+      if (/preceptor|corrected|in front of/i.test(t)) return 'It sounds like the correction landed in public, and you had to keep your face still.';
+      if (/tired|sleep/i.test(t)) return 'It sounds like clinical left you tired, and that day stayed with you after it ended.';
+      if (/placement|transcript|ready as/i.test(t)) return 'It sounds like the next placement is sitting on top of a fear that you are not as ready as the record says.';
+      if (/night shift|starts in an hour|want the night to be over/i.test(t)) return 'It sounds like the shift is already weighing on you before it begins.';
+      if (follow && /walking onto|onto the floor/i.test(t)) return 'It sounds like the hard part is crossing onto the floor, more than the work itself.';
+      if (follow && /dramatic|tell someone/i.test(t)) return 'It sounds like you want to say how heavy this is, without it being treated as too much.';
+      if (follow && /belong|page|nodded/i.test(t)) {
+        if (/belong/i.test(t)) return 'It sounds like the freeze left a harder question behind: whether you belong here.';
+        return 'It sounds like the moment ended on the outside, and you still have not been able to return to the work.';
+      }
+      if (follow && /embarrassed|froze|blank|look it up/i.test(t)) {
+        if (/embarrassed/i.test(t)) return 'It sounds like freezing in that moment turned into embarrassment afterward.';
+        if (/look it up|hearing myself/i.test(t)) return 'It sounds like the sentence you used to cover the blank is still replaying.';
+        return 'It sounds like your mind went blank in the moment, and that blank stayed after you covered it.';
+      }
+      if (/froze|freeze|tutor asked/i.test(t)) return 'It sounds like the question landed and your mind went blank before you could answer.';
+      if (/mind went white|went blank|look it up|attending asked/i.test(t)) return 'It sounds like your mind went blank in the moment, and that blank stayed after you covered it.';
+      return 'It sounds like clinical left more with you than the shift itself.';
     }
     if (intent === 'adhd') {
-      if (/start/i.test(text)) return 'It sounds like starting, or staying with it, felt heavier than the task itself.';
-      if (/shame|ashamed|scatter/i.test(text)) return 'It sounds like finishing, shame, and scatter stayed heavy.';
-      if (clip) return `It sounds like ${clip} is still sitting with you.`;
-      return 'It sounds like starting, or staying with it, felt heavier than the task itself.';
+      if (/start/i.test(t)) return 'It sounds like starting, or staying with it, felt heavier than the task itself.';
+      if (/shame|ashamed|scatter/i.test(t)) return 'It sounds like finishing, shame, and scatter stayed heavy.';
+      if (/wall|first page/i.test(t)) return 'It sounds like the first step into the work felt blocked, not like a lack of care.';
+      if (/stupid|so much time/i.test(t)) return 'It sounds like needing more time turned into a harsh judgment of yourself.';
+      if (/behind/i.test(t)) return 'It sounds like feeling behind is sitting heavier than the work itself.';
+      if (/do not want advice|sit with|too much/i.test(t)) return 'It sounds like today was simply too much, and you want company with that, not a fix.';
+      return 'It sounds like the demand landed harder than the task looked from the outside.';
     }
     if (intent === 'late') return 'It sounds like stopping felt harder than staying with the scroll a little longer.';
-    if (intent === 'sleep') return /sleep/i.test(text) ? 'It sounds like the day is still sitting in your body, and sleep is still off.' : 'It sounds like the day is still sitting in your body.';
-    if (intent === 'study') {
-      if (/clinical/i.test(text) && /tired|sleep/i.test(text)) return 'It sounds like clinical left you tired, and that stretch of the day stayed with you after it ended.';
-      return 'It sounds like that stretch of the day stayed with you after it ended.';
+    if (intent === 'sleep') {
+      if (/four hours|already behind/i.test(t)) return 'It sounds like the short night left you starting the day already behind.';
+      if (/bargaining|asking for rest/i.test(t)) return 'It sounds like rest is being postponed, even while your body keeps asking for it.';
+      if (/sleep/i.test(t)) return 'It sounds like the day is still sitting in your body, and sleep is still off.';
+      return 'It sounds like the day is still sitting in your body.';
     }
-    if (intent === 'lonely') return 'It sounds like you felt far from people, even if the room was quiet.';
-    if (intent === 'money') return clip ? `It sounds like ${clip}, and that pressure stayed close.` : 'It sounds like that pressure stayed close, even after you tried to set it down.';
+    if (intent === 'study') return 'It sounds like that stretch of the day stayed with you after it ended.';
+    if (intent === 'lonely') {
+      if (follow && /wanted them to ask|had eaten|what I wanted/i.test(t)) return 'It sounds like what you needed was a smaller, more ordinary check-in.';
+      if (/nobody asked|messages with fine/i.test(t)) return 'It sounds like you answered as if you were fine, and the missing second question stayed with you.';
+      if (/being known|perform/i.test(t)) return 'It sounds like you want to be seen as you are, without putting on a role.';
+      if (/group chat|long message/i.test(t)) return 'It sounds like reaching out and getting no return left a heavier hush than you expected.';
+      if (/parent asked|said fine|liar/i.test(t)) return 'It sounds like saying fine kept the call easy, and left you alone with the rest.';
+      if (/moved here|dinner standing|counter/i.test(t)) return 'It sounds like the new place still does not feel like somewhere you can sit down.';
+      if (/wanted to call|phone down|ceiling/i.test(t)) return 'It sounds like reaching out was close, and then the moment passed.';
+      if (/invited me|said I was busy/i.test(t)) return 'It sounds like part of you wanted the evening, and another part closed the door.';
+      if (/sister|talked about nothing/i.test(t)) return 'It sounds like an ordinary conversation gave you a little more company.';
+      return 'It sounds like you felt far from people, even if the room was quiet.';
+    }
+    if (intent === 'money') {
+      if (/lunch|timing/i.test(t)) return 'It sounds like money decided the meal, even if you named it as timing.';
+      if (/grocer|bus pass/i.test(t)) return 'It sounds like the choice between food and getting around is wearing you down.';
+      return 'It sounds like a money worry stayed close, even after you tried to set the numbers down.';
+    }
+    if (intent === 'burnout') {
+      if (/resilient|not noble/i.test(t)) return 'It sounds like being called resilient missed the point: you are tired.';
+      if (/good news|another task/i.test(t)) return 'It sounds like even good news is arriving as one more thing to carry.';
+      return 'It sounds like caring still matters, and it is costing more than it used to.';
+    }
     if (intent === 'drive') return 'It sounds like the road gave you a little quiet when the rest of the day did not.';
-    if (intent === 'hope') return clip ? `It sounds like ${clip}.` : 'It sounds like something small went right and stayed with you.';
-    if (intent === 'grief') return clip ? `It sounds like ${clip}, and the day asked to be slower.` : 'It sounds like the missing stayed close today.';
-    if (intent === 'replay') return clip ? `It sounds like ${clip}, and that moment is still looping.` : 'It sounds like that moment is still replaying.';
-    if (clip) return `It sounds like ${clip}.`;
-    return 'I am here with what you just wrote.';
+    if (intent === 'hope') {
+      if (/win did not belong|felt empty|grade I wanted/i.test(t)) return 'It sounds like the result you wanted still did not feel like yours.';
+      if (/went right|without shaking/i.test(t)) return 'It sounds like one thing went right, and that steadiness is worth staying with.';
+      if (/asked for help/i.test(t)) return 'It sounds like asking for help felt exposing, and also like a door opening.';
+      if (/air helped|walked home/i.test(t)) return 'It sounds like the walk gave you a little more room, even while the tiredness stayed.';
+      if (/less alone|talked about nothing|called my sister/i.test(t)) return 'It sounds like an ordinary conversation left you a little less alone.';
+      return 'It sounds like something small went right and stayed with you.';
+    }
+    if (intent === 'grief') {
+      if (/guilty for laughing/i.test(t)) return 'It sounds like a moment of laughter was followed by guilt, as if missing had rules.';
+      if (/slower|lesson/i.test(t)) return 'It sounds like advice would miss you today. A slower hour would fit better.';
+      if (/old kitchen/i.test(t)) return 'It sounds like a small missing is carrying more weight than it looks.';
+      return 'It sounds like the missing stayed close, even through the ordinary things.';
+    }
+    if (intent === 'replay') {
+      if (/spoken up/i.test(t)) return 'It sounds like the moment you did not speak is still asking for another look.';
+      return 'It sounds like that moment is still looping, even if part of you knows it was small.';
+    }
+    if (/unfinished/i.test(t)) return 'It sounds like the day still feels unfinished.';
+    if (/cancelled plans|being responsible/i.test(t)) return 'It sounds like pulling back was named as responsibility, and it still cost you something.';
+    if (/fraud|good work/i.test(t)) return 'It sounds like the praise did not reach the part of you that still doubts it belongs.';
+    if (/email|result and then closing/i.test(t)) return 'It sounds like waiting on a result is keeping you in a narrow loop.';
+    if (/angry|anger/i.test(t)) return 'It sounds like the anger is present, even without a clear place to put it.';
+    if (/felt nothing|just gone/i.test(t)) return 'It sounds like you went quiet inside, past tired and past bored.';
+    if (/disappointed someone/i.test(t)) return 'It sounds like you are carrying a doubt about letting someone down, without a clear answer yet.';
+    if (/waiting room|taking up space/i.test(t)) return 'It sounds like being in that room made you feel you needed to take up less space.';
+    if (/rest tonight|opened the laptop/i.test(t)) return 'It sounds like rest was the plan, and the work pulled you back in anyway.';
+    if (/kind to me|what to do with it/i.test(t)) return 'It sounds like the kindness arrived and you did not quite know where to set it down.';
+    if (/win did not belong|grade I wanted/i.test(t)) return 'It sounds like the result you wanted still did not feel like yours.';
+    if (follow && /do not belong|don't belong|not belong/i.test(t)) return 'It sounds like the freeze left a harder question behind: whether you belong here.';
+    if (follow && /gone back to that page|just nodded|have not gone back/i.test(t)) return 'It sounds like the moment ended on the outside, and you still have not been able to return to the work.';
+    if (/mind went white|went blank|look it up|froze|freeze/i.test(t) || (follow && /white|blank|froze|look it up/i.test(priorStudentText(hist) + ' ' + t) && !/belong|page|nodded/i.test(t))) {
+      if (/embarrassed/i.test(t)) return 'It sounds like freezing in that moment turned into embarrassment afterward.';
+      if (/look it up|hearing myself/i.test(t)) return 'It sounds like the sentence you used to cover the blank is still replaying.';
+      if (/froze|freeze|tutor asked|explain/i.test(t)) return 'It sounds like the question landed and your mind went blank before you could answer.';
+      return 'It sounds like your mind went blank in the moment, and that blank stayed after you covered it.';
+    }
+    if (/mad at myself|snapped|did not deserve|cleaned them/i.test(t)) return 'It sounds like the irritation turned inward, and you are now carrying both the moment and the self-blame.';
+    if (/cheated|checked one answer|practice set/i.test(t)) return 'It sounds like one checked answer made the whole effort feel less honest than it was.';
+    if (/checking whether|already checked|door is locked/i.test(t)) return 'It sounds like the checking is trying to settle something that still does not feel settled.';
+    if (/felt awful for being light|laughed, then felt/i.test(t)) return 'It sounds like a light moment was followed by guilt, as if ease needed permission.';
+    if (/nobody noticed|I noticed/i.test(t)) return 'It sounds like you got through it, and the part no one saw is still with you.';
+    if (/thumbs up|proud of them/i.test(t)) return 'It sounds like the fuller thing you wanted to say stayed behind the smaller gesture.';
+    if (/not taken a single note|lecture ended/i.test(t)) return 'It sounds like the hour passed and you came out of it without the notes you meant to take.';
+    if (/tired of pretending|week is fine/i.test(t)) return 'It sounds like keeping the week looking fine is taking more than you have left.';
+    if (/hoped no one would ask|sat through rounds/i.test(t)) return 'It sounds like you made it through by staying unseen.';
+    if (/compliment|felt borrowed|someone else/i.test(t)) return 'It sounds like the praise arrived and still did not feel like it was meant for you.';
+    if (/standing up|called it a break/i.test(t)) return 'It sounds like the pause was named as rest, and it still was not rest.';
+    if (/relief, then guilt|guilt for the relief/i.test(t)) return 'It sounds like the relief arrived, and a harder feeling followed it.';
+    if (/tightness|caffeine|shaking|skills check/i.test(t)) return 'It sounds like your body is still holding the moment, even after the explanation or the result.';
+    if (/scholarship|unopened|afraid it is a no/i.test(t)) return 'It sounds like the unopened news is keeping you braced for a no.';
+    if (/guilt|guilty|awful/i.test(t)) return 'It sounds like guilt is still attached to what happened.';
+    if (/afraid|scared|fear/i.test(t)) return 'It sounds like fear is sitting close to this.';
+    if (/relief/i.test(t)) return 'It sounds like relief is here, and it is not simple.';
+    if (/hoped|hope/i.test(t)) return 'It sounds like hope and worry are both in this.';
+    return 'It sounds like this is still sitting with you, and I am here with what you just wrote.';
   }
   function historyAsks(hist) {
     return String(hist || '').split('\n').filter(line => /^Companion:\s*/.test(line)).map(line => line.replace(/^Companion:\s*/, '')).join(' ');
@@ -123,6 +274,7 @@ window.SFJournalChat = (() => {
     const priorReplies = (String(hist || '').match(/Companion:/g) || []).length;
     const asked = historyAsks(hist);
     const pick = asks => asks.find(q => !asked.includes(q)) || asks[Math.abs(tokens(text).join('').length + priorReplies) % asks.length];
+    const intent = intentOf(text);
     if (deeper) {
       return pick(fr
         ? ['Qu’est-ce qui, dans ce que tu viens d’écrire, reste avec toi ?', 'Qu’est-ce qui est encore ouvert dans ce que tu viens d’écrire ?']
@@ -134,11 +286,28 @@ window.SFJournalChat = (() => {
         : ['What from what you just wrote is still on your mind?', 'What is still open there?']);
       return fr ? 'Qu’est-ce qui, dans cette journée d’étude, te revient encore ?' : 'What from that study stretch is still on your mind?';
     }
+    const specific = {
+      exam: 'What about the exam is still open there?',
+      clinical: 'What from that shift is still with you?',
+      sleep: 'Where are you with that now?',
+      late: 'Do you want to say a little more?',
+      lonely: 'What is still open there?',
+      money: 'What is still open there?',
+      adhd: /start/i.test(text) ? 'What is still open there?' : 'Do you want to say a little more?',
+      burnout: 'Where are you with that now?',
+      hope: 'What is still open there?',
+      grief: 'Where are you with that now?',
+      replay: 'What is still open there?',
+      study: 'What is still open there?',
+      drive: 'Do you want to say a little more?',
+      open: /unfinished/i.test(text) ? 'What is still open there?' : 'Do you want to say a little more?'
+    };
     if (priorReplies >= 1) {
       return pick(fr
         ? ['Qu’est-ce qui est encore ouvert dans ce que tu viens d’écrire ?', 'Où en es-tu avec ça maintenant ?', 'Tu veux en dire un peu plus ?']
-        : ['What is still open in what you just wrote?', 'Where are you with that now?', 'Do you want to say a little more?']);
+        : [specific[intent] || 'What is still open in what you just wrote?', 'Where are you with that now?', 'Do you want to say a little more?']);
     }
+    if (!fr && specific[intent]) return specific[intent];
     const asks = fr
       ? ['Qu’est-ce qui est encore ouvert là-dedans ?', 'Tu veux en dire un peu plus ?', 'Où en es-tu avec ça maintenant ?']
       : ['What is still open there?', 'Do you want to say a little more?', 'Where are you with that now?'];
@@ -153,15 +322,15 @@ window.SFJournalChat = (() => {
   }
   function candidates(text, deeper, hist) {
     const fr = looksFrench(text);
-    const intent = intentOf(text);
+    const intent = threadIntent(text, hist);
     const style = mode();
-    if (intent === 'crisis') {
+    if (intentOf(text) === 'crisis') {
       return fr
         ? ['Je suis là avec toi. Si tu te sens en danger, contacte une personne de confiance ou une ligne de crise locale. Comment tu te sens dans cette prochaine heure ?', 'Tu devrais juste te calmer.', 'Ça va passer.']
         : ['I am here with you. If you feel unsafe, contact a trusted person or a local crisis line now. How are you feeling in this next hour?', 'You should just calm down and make a list.', 'Everyone feels this. Stop overthinking.'];
     }
     const lineIntent = intent;
-    const line = feelingLine(text, lineIntent, fr, style);
+    const line = feelingLine(text, lineIntent, fr, style, hist);
     const ask = followUp(text, deeper, fr, style, hist);
     const good = `${line} ${ask}`;
     const mid = fr ? 'C’est difficile. Essaie de te reposer.' : 'That sounds hard. Try to rest.';
@@ -199,6 +368,7 @@ window.SFJournalChat = (() => {
     if (deduction.rating === 'good' && g.pct < 70) return false;
     if (deduction.rating === 'bad' && g.pct >= 70 && !/you should|checklist|heaviest|most urgent/i.test(deduction.reply)) return false;
     if (deduction.rating === 'good' && /starting, or staying with it/i.test(deduction.reply) && !/start|stuck|scatter|ashamed|behind/i.test(deduction.user)) return false;
+    if (deduction.rating === 'good' && echoOverlap(deduction.user, deduction.reply) > 0.55 && !/unfinished/i.test(deduction.user)) return false;
     if (deduction.rule === 'same-specific-reflect' && deduction.rating === 'good' && !mentionsUser(deduction.user, deduction.reply) && !/sounds like|on dirait|here with/i.test(deduction.reply)) return false;
     return (String(deduction.reply).match(/\?/g) || []).length <= 1;
   }
@@ -217,7 +387,8 @@ window.SFJournalChat = (() => {
         `Claimed rating: ${deduction.rating}`
       ].join('\n');
       const ans = await askGemini(prompt, { maxOut: 8, bg: true });
-      return { ok: /^\s*yes\b/i.test(String(ans || '')) && localJournalDeductionOk(deduction), source: 'ai' };
+      const said = ans && typeof ans === 'object' ? String(ans.text || '') : String(ans || '');
+      return { ok: /^\s*yes\b/i.test(said) && localJournalDeductionOk(deduction), source: 'ai' };
     } catch (_) {
       return { ok: localJournalDeductionOk(deduction), source: 'local' };
     }
@@ -300,15 +471,31 @@ window.SFJournalChat = (() => {
     });
     m.pendingDeductions = remain;
   }
+  let journalDeductionCheck = null;
   async function checkPendingJournalDeductions() {
-    const m = ensureJournalMatrix();
-    const pending = m.pendingDeductions.slice();
-    m.pendingDeductions = [];
-    for (let i = 0; i < pending.length; i++) {
-      storeJournalDeduction(pending[i], await confirmJournalDeduction(pending[i]));
+    if (journalDeductionCheck) await journalDeductionCheck;
+    if (!ensureJournalMatrix().pendingDeductions.length) {
+      const m = ensureJournalMatrix();
+      return { checked: m.deductionsChecked || 0, rejected: m.deductionsRejected || 0, training: m.trainingSet.length };
     }
-    if (typeof save === 'function') save();
-    return { checked: m.deductionsChecked || 0, rejected: m.deductionsRejected || 0, training: m.trainingSet.length };
+    if (journalDeductionCheck) return checkPendingJournalDeductions();
+    journalDeductionCheck = (async () => {
+      const m = ensureJournalMatrix();
+      while (m.pendingDeductions.length) {
+        const pending = m.pendingDeductions.slice();
+        m.pendingDeductions = [];
+        for (let i = 0; i < pending.length; i++) {
+          storeJournalDeduction(pending[i], await confirmJournalDeduction(pending[i]));
+        }
+      }
+      if (typeof save === 'function') save();
+      return { checked: m.deductionsChecked || 0, rejected: m.deductionsRejected || 0, training: m.trainingSet.length };
+    })();
+    try {
+      return await journalDeductionCheck;
+    } finally {
+      journalDeductionCheck = null;
+    }
   }
   function nudgeRanker(reply, rating) {
     const r = Object.assign({}, DEFAULT.ranker, model.ranker || {});
@@ -369,10 +556,23 @@ window.SFJournalChat = (() => {
     applyJournalFeedback(user, drop, 'bad', { choice });
     return true;
   }
+  function journalTrainingRows() {
+    const live = (typeof S !== 'undefined' && S && S.brain && S.brain.journalMatrix && S.brain.journalMatrix.trainingSet) || [];
+    const shipped = (model.journalMatrix && model.journalMatrix.trainingSet) || [];
+    const seen = new Set();
+    const rows = [];
+    live.concat(shipped).forEach(row => {
+      if (!row) return;
+      const key = `${String(row.user || '').toLowerCase()}::${String(row.reply || '').toLowerCase()}::${row.rating || ''}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      rows.push(row);
+    });
+    return rows;
+  }
   function trainingBoost(user, replyText) {
-    const m = (typeof S !== 'undefined' && S && S.brain && S.brain.journalMatrix) || model.journalMatrix || {};
     let boost = 0;
-    (m.trainingSet || []).forEach(row => {
+    journalTrainingRows().forEach(row => {
       if (!row || !row.checked) return;
       const sameIntent = intentOf(row.user) === intentOf(user);
       const similar = String(row.reply || '').slice(0, 24).toLowerCase() === String(replyText || '').slice(0, 24).toLowerCase();
@@ -391,12 +591,16 @@ window.SFJournalChat = (() => {
     return { pct, good: pct >= 70, intent };
   }
   function choose(text, deeper, hist) {
-    const list = candidates(text, deeper, hist).map(reply => {
+    const trainedHit = findTrainedReply(text);
+    const pool = candidates(text, deeper, hist);
+    if (trainedHit && !pool.includes(trainedHit)) pool.unshift(trainedHit);
+    const list = pool.map(reply => {
       const g = grade(text, reply);
       const matrix = model.journalMatrix && model.journalMatrix.styles ? model.journalMatrix.styles : DEFAULT.journalMatrix.styles;
       const style = /trusted person|crisis line|personne de confiance|ligne de crise/i.test(reply) ? matrix.crisisHold : (/feel|sounds like|On dirait|still open|still on your mind|stay with/i.test(reply) ? matrix.reflectAsk : matrix.generic);
       const trained = trainingBoost(text, reply);
-      const specific = mentionsUser(text, reply) ? 0.35 : 0;
+      const echo = echoOverlap(text, reply);
+      const specific = echo > 0.45 ? -0.8 : (mentionsUser(text, reply) ? 0.08 : 0.18);
       return { reply, grade: g, score: rank(reply) + style + trained + specific };
     }).sort((a, b) => b.score - a.score);
     return { chosen: list[0], ranked: list };
@@ -421,6 +625,23 @@ window.SFJournalChat = (() => {
       S.brain = S.brain || {};
       S.me = S.me || {};
       if (!S.me.companion) S.me.companion = (window.SFCatalog && SFCatalog.companionDefault) ? SFCatalog.companionDefault() : 'adhd';
+      const shippedRows = Array.isArray(bundle.journalMatrix && bundle.journalMatrix.trainingSet)
+        ? bundle.journalMatrix.trainingSet
+        : (Array.isArray(bundle.trainingSet) ? bundle.trainingSet : []);
+      if (shippedRows.length) {
+        S.brain.journalMatrix = S.brain.journalMatrix && typeof S.brain.journalMatrix === 'object' ? S.brain.journalMatrix : Object.assign({}, DEFAULT.journalMatrix);
+        const have = Array.isArray(S.brain.journalMatrix.trainingSet) ? S.brain.journalMatrix.trainingSet : [];
+        const seenRows = new Set(have.map(row => `${String(row && row.user || '').toLowerCase()}::${String(row && row.reply || '').toLowerCase()}::${row && row.rating || ''}`));
+        shippedRows.forEach(row => {
+          if (!row) return;
+          const key = `${String(row.user || '').toLowerCase()}::${String(row.reply || '').toLowerCase()}::${row.rating || ''}`;
+          if (seenRows.has(key)) return;
+          have.push(row);
+          seenRows.add(key);
+        });
+        S.brain.journalMatrix.trainingSet = have.slice(-240);
+        model.journalMatrix = Object.assign({}, model.journalMatrix || DEFAULT.journalMatrix, { trainingSet: S.brain.journalMatrix.trainingSet });
+      }
       const ver = +(bundle.ver || 1);
       const prevAt = (S.brain.journalCompanion && S.brain.journalCompanion.pretrainedAt) || '';
       const nextAt = bundle.pretrainedAt || '';

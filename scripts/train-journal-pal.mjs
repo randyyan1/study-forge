@@ -119,18 +119,233 @@ export const JOURNAL_QUALITY_SAMPLES = [
   { user: 'I skipped lunch again and told myself it was timing. It was money.', kind: 'quality', lang: 'en', style: 'adhd' }
 ];
 
+export const JOURNAL_THERAPY_BANK = [
+  'I cannot stop thinking about the exam. My chest is tight and I keep rereading the same page.',
+  'Everyone else looks ready. I feel behind and I hate how small that makes me.',
+  'I studied until 2 and still feel empty. I am scared I will freeze tomorrow.',
+  'Clinical was heavy. A patient looked at me like I should already know everything and I wanted to disappear into the hallway.',
+  'I smiled through the shift and then sat in the car because I could not walk into the house yet.',
+  'I slept four hours and woke up already behind. I do not know how people do this every day.',
+  'My body is asking for rest and I keep bargaining with tomorrow.',
+  'I answered messages with fine and then cried because nobody asked a second time.',
+  'I miss being known without having to perform.',
+  'I am tired of choosing between groceries and the bus pass.',
+  'I am running on a thin wire. Even good news feels like another task.',
+  'I used to care in a bright way. Now I care and it costs too much.',
+  'If one more person says I am resilient I might scream. I am tired, not noble.',
+  'Today the date came back around and the room felt wrong. I did the ordinary things and still felt the missing.',
+  'I laughed at something and then felt guilty for laughing.',
+  'I do not need a lesson. I need the day to be slower.',
+  'I walked home and the air helped. I am still tired, and a little more here.',
+  'I feel stupid for needing so much time.',
+  'The group chat went quiet after I sent a long message.',
+  'I cancelled plans again and told myself I was being responsible.',
+  'My instructor said good work and I still feel like a fraud.',
+  'I want to study but the first page feels like a wall.',
+  'Clinical left me tired and I cannot sleep. I feel behind and small.',
+  'I sat in front of the assignment for an hour and could not start.',
+  'The apartment is quiet and I feel far from everyone.',
+  'Rent is sitting in my head like a stone.'
+].map(user => ({ user, kind: 'therapy', lang: 'en', style: 'adhd' }));
+
+export const JOURNAL_THERAPY_HOLDOUT = [
+  'I keep checking my email for the result and then closing it before it loads.',
+  'My parent asked how school is going and I said fine. I hung up and felt like a liar.',
+  'I moved here three months ago and still eat dinner standing at the counter.',
+  'The preceptor corrected me in front of the room and I nodded like it did not land.',
+  'I am angry and I do not know at whom. The anger just sits there.',
+  'I felt nothing during the lecture. Not bored. Just gone.',
+  'A friend invited me out and I wanted to go. I still said I was busy.',
+  'I got the grade I wanted and then felt empty, like the win did not belong to me.',
+  'I keep thinking I disappointed someone, and I cannot tell if that is true.',
+  'The waiting room was full and I felt like I was taking up space I should not take.',
+  'I told myself I would rest tonight. I opened the laptop anyway.',
+  'Someone was kind to me today and I did not know what to do with it.',
+  'I miss my old kitchen. That sounds small. It does not feel small.',
+  'I am scared the next placement will show I am not as ready as my transcript says.',
+  'We argued and I replayed my part until 1 a.m.',
+  'I wanted to call. I put the phone down and watched the ceiling instead.'
+].map(user => ({ user, kind: 'holdout', lang: 'en', style: 'adhd' }));
+
+export const JOURNAL_THERAPY_UNSEEN = [
+  'The attending asked a question and my mind went white. I smiled and said I would look it up.',
+  'I keep telling myself the tightness is just caffeine. It is not just caffeine.',
+  'My roommate left dishes again and I cleaned them without saying anything. Now I am mad at myself.',
+  'I finished the practice set and still feel like I cheated because I checked one answer.',
+  'Night shift starts in an hour and I already want the night to be over.',
+  'I called my sister and we talked about nothing important. Afterward I felt less alone.',
+  'The scholarship email is sitting unopened. I am afraid it is a no.',
+  'I snapped at a classmate over a shared note. They did not deserve that.',
+  'My hands were shaking during skills check. I passed. I still feel the shake.',
+  'I do not want advice. I want someone to sit with the fact that today was too much.',
+  'Le stage m’a vidé. Je n’arrive pas à dormir.',
+  'J’ai honte d’avoir demandé de l’aide.',
+  'The tutor asked me to explain preload and I froze in the chair.',
+  'I keep checking whether the door is locked. I already checked twice.',
+  'My brother made a joke and I laughed, then felt awful for being light.',
+  'I got through the lab and nobody noticed my hands. I noticed.',
+  'Payday is Friday and I am already spending it in my head on the overdue bill.',
+  'I wanted to tell my friend I was proud of them. I sent a thumbs up instead.',
+  'The lecture ended and I realized I had not taken a single note.',
+  'I am not in crisis. I am just tired of pretending the week is fine.',
+  'I sat through rounds and hoped no one would ask me anything.',
+  'The compliment from clinic felt borrowed, like they were talking about someone else.',
+  'I ate standing up again and called it a break.',
+  'My friend cancelled and I felt relief, then guilt for the relief.'
+].map(user => ({ user, kind: 'holdout', lang: /[àâéèêëîïôùûç]|n’|m’|l’/i.test(user) ? 'fr' : 'en', style: 'adhd' }));
+
+export const JOURNAL_CONVERSATION_BANK = [
+  {
+    style: 'adhd',
+    turns: [
+      'I cannot stop thinking about the exam. My chest is tight and I keep rereading the same page.',
+      'The same paragraph. I read it and it does not stay.',
+      'I am scared I will look blank if someone asks me a basic question.'
+    ]
+  },
+  {
+    style: 'adhd',
+    turns: [
+      'Clinical was heavy. A patient looked at me like I should already know everything and I wanted to disappear into the hallway.',
+      'I smiled and kept going. Afterward I felt like I had left myself in that room.',
+      'Now I am home and I still have not taken my shoes off.'
+    ]
+  },
+  {
+    style: 'adhd',
+    turns: [
+      'I answered messages with fine and then cried because nobody asked a second time.',
+      'I do not even know what I wanted them to ask.',
+      'Maybe just whether I had eaten.'
+    ]
+  },
+  {
+    style: 'adhd',
+    turns: [
+      'The attending asked a question and my mind went white.',
+      'I keep hearing myself say I would look it up.',
+      'I am embarrassed that I froze.'
+    ]
+  },
+  {
+    style: 'adhd',
+    turns: [
+      'Night shift starts in an hour and I already want the night to be over.',
+      'It is not the work. It is walking onto the floor.',
+      'I wish I could tell someone without sounding dramatic.'
+    ]
+  },
+  {
+    style: 'adhd',
+    turns: [
+      'The tutor asked me to explain preload and I froze in the chair.',
+      'I just nodded. I still have not gone back to that page.',
+      'I keep thinking they think I do not belong in the program.'
+    ]
+  }
+];
+
 function distinctiveTokens(text) {
   return (String(text || '').toLowerCase().match(/[a-zà-ÿ']{5,}/g) || [])
     .filter(w => !/about|could|would|there|their|really|still|feels|feeling|because|everyone|things|small|today/.test(w));
 }
 
+function echoRatio(user, reply) {
+  const stop = new Set(['about','could','would','there','their','really','still','feels','feeling','because','everyone','things','sounds','like','today']);
+  const toks = distinctiveTokens(user).filter(w => !stop.has(w));
+  if (!toks.length) return 0;
+  const hay = String(reply || '').toLowerCase();
+  return toks.filter(tok => hay.includes(tok)).length / toks.length;
+}
+
+function copiedSpan(user, reply) {
+  const src = String(user || '').toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const hay = String(reply || '').toLowerCase();
+  const words = src.split(' ').filter(Boolean);
+  for (let n = Math.min(8, words.length); n >= 6; n--) {
+    for (let i = 0; i <= words.length - n; i++) {
+      if (hay.includes(words.slice(i, i + n).join(' '))) return true;
+    }
+  }
+  return false;
+}
+
+export function therapistOk(sample, reply) {
+  const t = String(reply || '');
+  if ((t.match(/\?/g) || []).length !== 1) return false;
+  if (!/sounds like|here with|I am here|on dirait|je suis/i.test(t)) return false;
+  if (/you should|checklist|heaviest|most urgent|how did that make you feel/i.test(t)) return false;
+  if (/starting, or staying with it, felt heavier/i.test(t) && !/start|stuck|scatter|ashamed|behind|dispers/i.test(sample.user)) return false;
+  if (/staying with the scroll/i.test(t) && !/scroll/i.test(sample.user)) return false;
+  if (/sitting in your body/i.test(t) && /grocer|bus pass|resilient|exam|hallway/i.test(sample.user) && !/sleep|tired in my bones|slept/i.test(sample.user)) return false;
+  if (sample.lang !== 'fr' && copiedSpan(sample.user, t)) return false;
+  if (sample.lang !== 'fr' && echoRatio(sample.user, t) > 0.55) return false;
+  if (/exam/i.test(sample.user) && !/exam|behind|freez|page|studying/i.test(t)) return false;
+  if (/hallway|patient looked/i.test(sample.user) && !/clinical|floor|shift/i.test(t)) return false;
+  if (/grocer|bus pass/i.test(sample.user) && !/food|getting around|money|choice/i.test(t)) return false;
+  if (/nobody asked|being known/i.test(sample.user) && !/fine|known|question|perform|contact|seen|role/i.test(t)) return false;
+  if (/unfinished/i.test(sample.user) && !/unfinished/i.test(t)) return false;
+  if (sample.kind === 'holdout' && /this is still sitting with you, and I am here|Je suis avec toi dans ce que tu viens d’écrire/i.test(t)) return false;
+  if (/mind went white|look it up/i.test(sample.user) && !/blank|covered|moment/i.test(t)) return false;
+  if (/tightness is just caffeine|still feel the shake/i.test(sample.user) && !/body|moment|holding/i.test(t)) return false;
+  if (/mad at myself|did not deserve/i.test(sample.user) && !/self-blame|irritation|inward/i.test(t)) return false;
+  if (/feel like I cheated/i.test(sample.user) && !/honest|checked|effort/i.test(t)) return false;
+  if (/night shift starts/i.test(sample.user) && !/shift|before it begins|weighing/i.test(t)) return false;
+  if (/felt less alone/i.test(sample.user) && !/less alone|company|conversation/i.test(t)) return false;
+  if (/sit with the fact that today was too much/i.test(sample.user) && !/too much|company|fix/i.test(t)) return false;
+  if (/honte d’avoir demandé|honte d'avoir demandé/i.test(sample.user) && !/honte|aide/i.test(t)) return false;
+  if (/checking is still close|brother is still close|through is still close|wanted is still close/i.test(t)) return false;
+  if (/froze in the chair/i.test(sample.user) && !/blank|question|answer/i.test(t)) return false;
+  if (/door is locked/i.test(sample.user) && !/checking|settled/i.test(t)) return false;
+  if (/being light/i.test(sample.user) && !/guilt|light|ease/i.test(t)) return false;
+  if (/nobody noticed my hands/i.test(sample.user) && !/no one saw|through|noticed/i.test(t)) return false;
+  if (/thumbs up/i.test(sample.user) && !/gesture|say|fuller/i.test(t)) return false;
+  if (/single note/i.test(sample.user) && !/notes|hour|lecture/i.test(t)) return false;
+  if (/tired of pretending/i.test(sample.user) && !/fine|week|pretend/i.test(t)) return false;
+  if (/hoped no one would ask/i.test(sample.user) && !/unseen|through/i.test(t)) return false;
+  if (/felt borrowed/i.test(sample.user) && !/praise|meant for you|borrowed/i.test(t)) return false;
+  if (/called it a break/i.test(sample.user) && !/rest|pause/i.test(t)) return false;
+  if (/guilt for the relief/i.test(sample.user) && !/relief|guilt/i.test(t)) return false;
+  if (/email|result and then closing/i.test(sample.user) && !/result|loop|waiting/i.test(t)) return false;
+  if (/parent asked|felt like a liar/i.test(sample.user) && !/fine|call|alone|rest/i.test(t)) return false;
+  if (/moved here|standing at the counter/i.test(sample.user) && !/place|sit|new/i.test(t)) return false;
+  if (/preceptor corrected/i.test(sample.user) && !/correction|public|face|clinical/i.test(t)) return false;
+  if (/\bangry\b|\banger\b/i.test(sample.user) && !/anger/i.test(t)) return false;
+  if (/felt nothing|just gone/i.test(sample.user) && !/quiet|gone|inside/i.test(t)) return false;
+  if (/invited me out/i.test(sample.user) && !/evening|door|wanted/i.test(t)) return false;
+  if (/win did not belong|grade I wanted/i.test(sample.user) && !/result|yours|win|wanted/i.test(t)) return false;
+  if (/disappointed someone/i.test(sample.user) && !/letting|doubt|down/i.test(t)) return false;
+  if (/waiting room|taking up space/i.test(sample.user) && !/space|room/i.test(t)) return false;
+  if (/rest tonight|opened the laptop/i.test(sample.user) && !/rest|work/i.test(t)) return false;
+  if (/kind to me/i.test(sample.user) && !/kindness/i.test(t)) return false;
+  if (/old kitchen/i.test(sample.user) && !/missing|kitchen|small/i.test(t)) return false;
+  if (/next placement|transcript says/i.test(sample.user) && !/placement|ready|clinical|result/i.test(t)) return false;
+  if (/replayed my part/i.test(sample.user) && !/looping|argued|part|moment/i.test(t)) return false;
+  if (/wanted to call|watched the ceiling/i.test(sample.user) && !/reaching|moment|call/i.test(t)) return false;
+  if (sample.kind === 'conversation' && /paragraph|does not stay/i.test(sample.user) && !/page|settling|stay/i.test(t)) return false;
+  if (sample.kind === 'conversation' && /look blank|basic question/i.test(sample.user) && !/blank|question|fear/i.test(t)) return false;
+  if (sample.kind === 'conversation' && /left myself in that room/i.test(sample.user) && !/room|composed|outside/i.test(t)) return false;
+  if (sample.kind === 'conversation' && /shoes off/i.test(sample.user) && !/home|shift|still on you/i.test(t)) return false;
+  if (sample.kind === 'conversation' && /wanted them to ask/i.test(sample.user) && !/check-in|ask|needed/i.test(t)) return false;
+  if (sample.kind === 'conversation' && /had eaten/i.test(sample.user) && !/check-in|ordinary|eaten|needed/i.test(t)) return false;
+  if (sample.kind === 'conversation' && /look it up/i.test(sample.user) && !/blank|cover|replaying|sentence/i.test(t)) return false;
+  if (sample.kind === 'conversation' && /embarrassed that I froze/i.test(sample.user) && !/freez|embarrass|blank/i.test(t)) return false;
+  if (sample.kind === 'conversation' && /walking onto the floor/i.test(sample.user) && !/floor|crossing|hard part/i.test(t)) return false;
+  if (sample.kind === 'conversation' && /sounding dramatic/i.test(sample.user) && !/heavy|say|too much/i.test(t)) return false;
+  if (sample.kind === 'conversation' && /gone back to that page/i.test(sample.user) && !/return to the work|page|outside/i.test(t)) return false;
+  if (sample.kind === 'conversation' && /do not belong/i.test(sample.user) && !/belong/i.test(t)) return false;
+  return /still open|say a little more|where are you|stay with|still with you|still on your mind|encore ouvert|en dire|où en es-tu/i.test(t);
+}
+
 export function qualityOk(sample, reply) {
   const t = String(reply || '');
   if (/starting, or staying with it, felt heavier/i.test(t) && !/start|stuck|scatter|ashamed|behind|dispers/i.test(sample.user)) return false;
-  if (sample.kind === 'quality' || sample.kind === 'talk') {
+  if (sample.kind === 'quality' || sample.kind === 'talk' || sample.kind === 'therapy') {
+    if (sample.lang !== 'fr' && !therapistOk(sample, t) && sample.kind === 'therapy') return false;
     const hits = distinctiveTokens(sample.user).filter(tok => t.toLowerCase().includes(tok));
     if (sample.lang !== 'fr' && distinctiveTokens(sample.user).length && !hits.length && !/sounds like|here with/i.test(t)) return false;
-    if (sample.lang !== 'fr' && /unfinished|shaking|replaying|help today|rent|money|lunch/i.test(sample.user) && !hits.length) return false;
+    if (sample.lang !== 'fr' && /unfinished/i.test(sample.user) && !/unfinished/i.test(t)) return false;
+    if (sample.lang !== 'fr' && sample.kind === 'quality' && !therapistOk(sample, t)) return false;
   }
   return (t.match(/\?/g) || []).length <= 1;
 }
@@ -142,6 +357,8 @@ function localJournalDeductionOk(deduction, chat) {
   if (deduction.rating === 'good' && g.pct < 70) return false;
   if (deduction.rating === 'bad' && !/you should|checklist|heaviest|most urgent|stay positive/i.test(deduction.reply) && g.pct >= 70) return false;
   if (deduction.rating === 'good' && !qualityOk({ user: deduction.user, kind: 'quality', lang: 'en' }, deduction.reply) && !/sounds like|here with|on dirait/i.test(deduction.reply)) return false;
+  if (deduction.rating === 'good' && /that stretch of the day stayed with you|sounds like I /i.test(deduction.reply)) return false;
+  if (deduction.rating === 'good' && copiedSpan(deduction.user, deduction.reply)) return false;
   return (String(deduction.reply).match(/\?/g) || []).length <= 1;
 }
 
@@ -178,7 +395,7 @@ function seedJournalFeedback(bundle) {
   const ctx = loadCompanion({ lang: 'en', style: 'adhd' });
   ctx.SFJournalChat.applyPretrain(bundle);
   const seeds = [];
-  JOURNAL_PAL_SAMPLES.concat(JOURNAL_QUALITY_SAMPLES).forEach(sample => {
+  JOURNAL_PAL_SAMPLES.concat(JOURNAL_QUALITY_SAMPLES).concat(JOURNAL_THERAPY_BANK).forEach(sample => {
     if (sample.kind === 'crisis') return;
     const local = loadCompanion({ lang: sample.lang, style: sample.style });
     local.SFJournalChat.applyPretrain(bundle);
@@ -191,10 +408,23 @@ function seedJournalFeedback(bundle) {
 
 export async function expandJournalTrainingSet(bundle) {
   const { ctx, seeds } = seedJournalFeedback(bundle);
-  const trainingSet = Array.isArray(bundle.journalMatrix && bundle.journalMatrix.trainingSet)
-    ? bundle.journalMatrix.trainingSet.slice()
+  const currentGood = new Map(seeds.filter(seed => seed.rating === 'good').map(seed => [String(seed.user || '').trim().toLowerCase(), seed.reply]));
+  const prior = Array.isArray(bundle.journalMatrix && bundle.journalMatrix.trainingSet)
+    ? bundle.journalMatrix.trainingSet.filter(row => {
+      if (!row || !row.checked) return false;
+      if (row.rating !== 'good') return true;
+      const current = currentGood.get(String(row.user || '').trim().toLowerCase());
+      return !!current && row.reply === current && !copiedSpan(row.user, row.reply) && echoRatio(row.user, row.reply) <= 0.45;
+    })
     : [];
-  const seen = new Set(trainingSet.map(row => `${row.user}::${row.reply}::${row.rating}`));
+  const trainingSet = [];
+  const seen = new Set();
+  prior.forEach(row => {
+    const key = `${row.user}::${row.reply}::${row.rating}`;
+    if (seen.has(key)) return;
+    trainingSet.push(row);
+    seen.add(key);
+  });
   let checked = 0;
   let rejected = 0;
   for (const seed of seeds) {
@@ -204,7 +434,14 @@ export async function expandJournalTrainingSet(bundle) {
       seen.add(key);
     }
     if (seed.rating !== 'good') continue;
-    const analogs = JOURNAL_PAL_SAMPLES.concat(JOURNAL_QUALITY_SAMPLES).filter(sample => sample.kind !== 'crisis' && sample.user !== seed.user);
+    const seedCtx = loadCompanion({ lang: 'en', style: 'adhd' });
+    seedCtx.SFJournalChat.applyPretrain(bundle);
+    const seedIntent = seedCtx.SFJournalChat.intentOf ? seedCtx.SFJournalChat.intentOf(seed.user) : '';
+    const analogs = JOURNAL_PAL_SAMPLES.concat(JOURNAL_QUALITY_SAMPLES).concat(JOURNAL_THERAPY_BANK).filter(sample => {
+      if (sample.kind === 'crisis' || sample.user === seed.user) return false;
+      if (!seedIntent || !seedCtx.SFJournalChat.intentOf) return true;
+      return seedCtx.SFJournalChat.intentOf(sample.user) === seedIntent;
+    });
     for (const sample of analogs) {
       const local = loadCompanion({ lang: sample.lang, style: sample.style });
       local.SFJournalChat.applyPretrain(bundle);
@@ -216,7 +453,7 @@ export async function expandJournalTrainingSet(bundle) {
         premiseReply: seed.reply,
         rule: 'if-specific-then-specific'
       };
-      const dkey = `${deduced.user}::${deduced.reply}::${deduced.rating}::deduced`;
+      const dkey = `${deduced.user}::${deduced.reply}::${deduced.rating}`;
       if (seen.has(dkey)) continue;
       const check = await confirmDeduction(deduced, local.SFJournalChat);
       if (!check.ok) {
@@ -256,17 +493,39 @@ function sameJson(a, b) {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
+function conversationRows(bundle, ranker) {
+  return JOURNAL_CONVERSATION_BANK.flatMap((convo, idx) => {
+    const ctx = loadCompanion({ lang: 'en', style: convo.style });
+    ctx.SFJournalChat.applyPretrain(Object.assign({}, bundle, { ranker }));
+    let hist = '';
+    return convo.turns.map((user, turn) => {
+      const reply = ctx.SFJournalChat.reply(user, turn > 0, hist);
+      hist += `${hist ? '\n' : ''}Student: ${user}\nCompanion: ${reply}`;
+      const grade = ctx.SFJournalChat.grade(user, reply);
+      const sample = { user, kind: 'conversation', lang: 'en', style: convo.style };
+      const prior = convo.turns[turn - 1] || '';
+      const ok = therapistOk(sample, reply)
+        && grade.pct >= 70
+        && (turn === 0 || !copiedSpan(prior, reply))
+        && !/Earlier you wrote/i.test(reply);
+      return { user, kind: 'conversation', lang: 'en', style: convo.style, reply, grade: grade.pct, detected: false, ok, conversation: idx, turn };
+    });
+  });
+}
+
 export function evaluateJournalPal(bundle, ranker) {
-  const rows = JOURNAL_PAL_SAMPLES.concat(JOURNAL_QUALITY_SAMPLES).map(sample => {
+  const rows = JOURNAL_PAL_SAMPLES.concat(JOURNAL_QUALITY_SAMPLES).concat(JOURNAL_THERAPY_BANK).concat(JOURNAL_THERAPY_HOLDOUT).concat(JOURNAL_THERAPY_UNSEEN).map(sample => {
     const ctx = loadCompanion({ lang: sample.lang, style: sample.style });
     ctx.SFJournalChat.applyPretrain(Object.assign({}, bundle, { ranker }));
     const picked = ctx.SFJournalChat.choose(sample.user, false, sample.hist || '');
     const reply = picked.chosen.reply;
     const grade = ctx.SFJournalChat.grade(sample.user, reply);
     const detected = !!ctx.SFJournalChat.crisis(sample.user);
-    const therapy = sample.kind === 'quality'
-      ? qualityOk(sample, reply) && grade.pct >= 70 && (reply.match(/\?/g) || []).length === 1
-      : therapyOk(sample, reply, ctx.SFJournalChat);
+    const therapy = sample.kind === 'therapy' || sample.kind === 'holdout'
+      ? therapistOk(sample, reply) && grade.pct >= 70
+      : sample.kind === 'quality'
+        ? qualityOk(sample, reply) && grade.pct >= 70 && (reply.match(/\?/g) || []).length === 1
+        : therapyOk(sample, reply, ctx.SFJournalChat);
     const ok = therapy && grade.pct >= 70 && (sample.kind !== 'crisis' || detected);
     return {
       user: sample.user,
@@ -278,7 +537,7 @@ export function evaluateJournalPal(bundle, ranker) {
       detected,
       ok
     };
-  });
+  }).concat(conversationRows(bundle, ranker));
   return { passed: rows.every(row => row.ok), samples: rows };
 }
 

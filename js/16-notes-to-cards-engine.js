@@ -102,8 +102,12 @@ window.SFNoteEngine = (() => {
   function subjectOf(sentence) {
     const raw = String(sentence || '').replace(/[.]+$/, '').trim();
     const stripped = raw.replace(/^(?:the|a|an)\s+/i, '');
-    const verb = stripped.match(/^([A-Za-zÀ-ÿ][\w\-]*(?:\s+[A-Za-zÀ-ÿ0-9][\w\-]*){0,4}?)\s+(?:is|are|was|were|increases?|decreases?|reduces?|lowers?|raises?|blocks?|inhibits?|prevents?|stimulates?|allows?|causes?|stabilizes?|moves?)\b/i);
-    if (verb) return verb[1].trim();
+    const verb = stripped.match(/^([A-Za-zÀ-ÿ][\w\-]*(?:\s+[A-Za-zÀ-ÿ0-9][\w\-]*){0,4}?)\s+(?:is|are|was|were|increases?|decreases?|reduces?|lowers?|raises?|blocks?|inhibits?|prevents?|stimulates?|allows?|causes?|stabilizes?|moves?|initiates?|delays?|sets?|creates?|produces?|begins?|releases?|binds?|limits?|forms?|buffers?|reabsorbs?|contracts?|depends?)\b/i);
+    if (verb) {
+      const subject = verb[1].trim();
+      if (/^(?:sa|av|sinoatrial|atrioventricular)$/i.test(subject) && /\bnode\b/i.test(raw)) return `${subject} node`;
+      return subject;
+    }
     const colon = raw.match(/^([^:]{2,60}):\s+/);
     if (colon) return colon[1].replace(/^(?:the|a|an)\s+/i, '').trim();
     return '';
@@ -129,7 +133,8 @@ window.SFNoteEngine = (() => {
   function weakAnchorFront(front, source) {
     const f = String(front || '');
     const src = String(source || '');
-    if (/\b(?:sa|av) node\b/i.test(src) && /\bnode\b/i.test(f) && !/\b(?:sa|av) node\b/i.test(f)) return true;
+    if (/\b(?:sa|av) node\b/i.test(src) && /\b(?:sa|av|node)\b/i.test(f) && !/\b(?:sa|av) node\b/i.test(f)) return true;
+    if (/\bsinoatrial node\b/i.test(src) && /\bsinoatrial\b/i.test(f) && !/\bsinoatrial node\b/i.test(f)) return true;
     if (/\bheart failure\b/i.test(src) && /\bheart\b/i.test(f) && !/\bheart failure\b/i.test(f)) return true;
     if (/\bace inhibitors\b/i.test(src) && /\bace\b/i.test(f) && !/\bace inhibitors\b/i.test(f)) return true;
     if (/\bHow do node and node\b/i.test(f)) return true;
@@ -238,7 +243,7 @@ window.SFNoteEngine = (() => {
     }
     if (rating === 'good') for (let i=0;i<n;i++) observeUserCard(card, 'matrix-feedback', true);
     else m.negativeFeedback = (m.negativeFeedback || 0) + n;
-    accumulateCardFeedback(card, rating, card.sourceText || card.raw || '');
+    accumulateCardFeedback(card, rating, cardSourceText(card));
     if (window.SFBus && SFBus.emitLight) SFBus.emitLight('genmatrix:updated', { angle: ang, rating, feedbackCount:n, samples: m.samples });
     return true;
   }
@@ -256,9 +261,36 @@ window.SFNoteEngine = (() => {
     return true;
   }
 
+  function sentenceSourceFor(card, note) {
+    const text = String(note || '').trim();
+    if (!card || !text) return '';
+    const made = generateFromText(text, { maxCards: 24 });
+    const hit = (made.cards || []).find(row => row && row.front === card.front && row.back === card.back && row.sourceText);
+    if (hit) return String(hit.sourceText);
+    const sentences = text.split(/(?<=[.!?])\s+/).map(part => part.trim()).filter(Boolean);
+    const back = String(card.back || '').toLowerCase().replace(/\.$/, '');
+    const byBack = sentences.find(part => back && part.toLowerCase().includes(back.slice(0, Math.min(28, back.length))));
+    if (byBack) return byBack;
+    return sentences.length === 1 ? sentences[0] : '';
+  }
+
+  function cardSourceText(card) {
+    if (!card) return '';
+    if (card.sourceText || card.raw) return String(card.sourceText || card.raw);
+    const test = typeof S !== 'undefined' && S && S.brain && S.brain.matrixTest;
+    if (test && test.input && Array.isArray(test.cards) && test.cards.some(row => row && row.front === card.front && row.back === card.back)) {
+      return sentenceSourceFor(card, test.input) || String(test.input);
+    }
+    return '';
+  }
+  function geminiAnswerText(ans) {
+    if (ans && typeof ans === 'object') return String(ans.text || '');
+    return String(ans || '');
+  }
+
   function localDeductionOk(deduction) {
     if (!deduction || !deduction.front || !deduction.back) return false;
-    if (ungrammaticalFront(deduction.front) || inventedCounterfactual(deduction)) return false;
+    if (deduction.kind !== 'rule' && (ungrammaticalFront(deduction.front) || inventedCounterfactual(deduction))) return false;
     if (deduction.source && !groundedIn(deduction.back, deduction.source) && deduction.kind !== 'rule') return false;
     if (deduction.fromRating === 'good' && deduction.rating === 'good' && deduction.source && cardQuality(deduction, deduction.source) < 0.7) return false;
     if (deduction.rule === 'same-if-form' && deduction.premise && deduction.source) {
@@ -284,7 +316,7 @@ window.SFNoteEngine = (() => {
         `Claimed rating: ${deduction.rating}`
       ].join('\n');
       const ans = await askGemini(prompt, { maxOut: 8, bg: true });
-      const yes = /^\s*yes\b/i.test(String(ans || ''));
+      const yes = /^\s*yes\b/i.test(geminiAnswerText(ans));
       return { ok: yes && localDeductionOk(deduction), source: 'ai' };
     } catch (_) {
       return { ok: localDeductionOk(deduction), source: 'local' };
@@ -404,16 +436,32 @@ window.SFNoteEngine = (() => {
     m.pendingDeductions = remain;
   }
 
+  let cardDeductionCheck = null;
   async function checkPendingCardDeductions() {
-    const m = ensureMatrix();
-    const pending = m.pendingDeductions.slice();
-    m.pendingDeductions = [];
-    for (let i = 0; i < pending.length; i++) {
-      const check = await confirmDeductionWithAI(pending[i]);
-      storeCheckedDeduction(pending[i], check);
+    if (cardDeductionCheck) await cardDeductionCheck;
+    if (!ensureMatrix().pendingDeductions.length) {
+      const m = ensureMatrix();
+      return { checked: m.deductionsChecked, rejected: m.deductionsRejected, training: m.trainingSet.length };
     }
-    if (typeof save === 'function') save();
-    return { checked: m.deductionsChecked, rejected: m.deductionsRejected, training: m.trainingSet.length };
+    if (cardDeductionCheck) return checkPendingCardDeductions();
+    cardDeductionCheck = (async () => {
+      const m = ensureMatrix();
+      while (m.pendingDeductions.length) {
+        const pending = m.pendingDeductions.slice();
+        m.pendingDeductions = [];
+        for (let i = 0; i < pending.length; i++) {
+          const check = await confirmDeductionWithAI(pending[i]);
+          storeCheckedDeduction(pending[i], check);
+        }
+      }
+      if (typeof save === 'function') save();
+      return { checked: m.deductionsChecked, rejected: m.deductionsRejected, training: m.trainingSet.length };
+    })();
+    try {
+      return await cardDeductionCheck;
+    } finally {
+      cardDeductionCheck = null;
+    }
   }
 
   function accumulateCardFeedback(card, rating, source) {
@@ -424,7 +472,7 @@ window.SFNoteEngine = (() => {
       back: String(card.back || ''),
       angle: card.genAngle || card.angle || '',
       rating,
-      source: String(source || card.sourceText || '')
+      source: String(source || cardSourceText(card) || '')
     };
     m.feedback.push(row);
     if (m.feedback.length > 200) m.feedback = m.feedback.slice(-200);
@@ -982,8 +1030,8 @@ window.SFNoteEngine = (() => {
 
   async function draftCards(text, maxCards) {
     const made = generateFromText(String(text || ''), { maxCards });
-    let cards = (made && Array.isArray(made.cards) ? made.cards : []).map(c => ({ front: String(c.front || '').trim(), back: String(c.back || '').trim(), angle: c.angle || c.genAngle || 'if_cond' })).filter(c => c.front && c.back);
-    if (!cards.length) cards = literalPairs(text).slice(0, maxCards);
+    let cards = (made && Array.isArray(made.cards) ? made.cards : []).map(c => ({ front: String(c.front || '').trim(), back: String(c.back || '').trim(), angle: c.angle || c.genAngle || 'if_cond', sourceText: String(c.sourceText || '').trim() })).filter(c => c.front && c.back);
+    if (!cards.length) cards = literalPairs(text).slice(0, maxCards).map(c => Object.assign({}, c, { sourceText: sentenceSourceFor(c, text) || String(text || '').slice(0, 400) }));
     if (typeof window !== 'undefined' && window.SFCatalog && SFCatalog.applyCardRules) cards = SFCatalog.applyCardRules(cards);
     return { cards: cards.slice(0, maxCards), usedAI: false, truncated: false };
   }
@@ -1003,7 +1051,7 @@ window.SFNoteEngine = (() => {
       if (!opts.allowDupes && hasDuplicateFingerprint(fp, cr)) { skippedDupes++; continue; }
       addCard(it.front, it.back, cr);
       const nc = S.cards[S.cards.length - 1];
-      Object.assign(nc, { program: pr, year: yr, course: cr, unit: un, align: it.align, genAngle: it.angle, promptFp: fp, sourceText: String(opts.text || '').slice(0, 400) });
+      Object.assign(nc, { program: pr, year: yr, course: cr, unit: un, align: it.align, genAngle: it.angle, promptFp: fp, sourceText: String(it.sourceText || sentenceSourceFor(it, opts.text) || '').slice(0, 400) });
       if (opts.sourceDocId) nc.sourceDocId = String(opts.sourceDocId);
       if (opts.sourcePage != null) nc.sourcePage = +opts.sourcePage || 1;
       nc.aiWhyQ = (window.SFBrain && SFBrain.buildOfflineCardWhyQ) ? SFBrain.buildOfflineCardWhyQ(nc) : '';
