@@ -313,7 +313,7 @@
       ['do','schedule','quick','reflect'].forEach(k=>((mat&&mat.quads&&mat.quads[k])||[]).forEach(it=>{
         if(it&&it.jobUrl)rank[it.jobUrl]=it.activeScore||0;
       }));
-      if(Object.keys(rank).length)return items.filter(j=>rank[j.url]!=null).sort((a,c)=>(rank[c.url]||0)-(rank[a.url]||0));
+      if(Object.keys(rank).length)return items.filter(j=>rank[j.url]!=null).sort((a,c)=>(rank[c.url]||0)-(rank[a.url]||0)).slice(0,4);
     }
     return items.sort((a,c)=>scoreOpportunity(c)-scoreOpportunity(a));
   };

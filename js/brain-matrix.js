@@ -424,6 +424,15 @@ window.SFBrain = (() => {
   }
 
   function getMatrixUncached(opts = {}) {
+    window.__sfMatrixBuilding = true;
+    try {
+    return buildMatrix(opts);
+    } finally {
+      window.__sfMatrixBuilding = false;
+    }
+  }
+
+  function buildMatrix(opts = {}) {
     const sig = computeSignals();
     const quads = { do: [], schedule: [], quick: [], reflect: [] };
 
@@ -657,30 +666,25 @@ window.SFBrain = (() => {
       action: { type: 'route', g: 'journal', s: 'daily' }
     });
 
-    window.__sfMatrixBuilding = true;
-    try {
-      const brief = S.briefing || {};
-      const day = typeof logicalDay === 'function' ? logicalDay() : '';
-      const raw = brief.daily && brief.daily.d === day ? (brief.daily.items || []) : [];
-      const kept = window.SFJobs && SFJobs.keepStrongJobs ? SFJobs.keepStrongJobs(raw.filter(j => j && j.verified)) : [];
-      kept.slice(0, 4).forEach((job, i) => {
-        const pay = job.payHour ? `$${Number(job.payHour).toFixed(2).replace(/\.00$/, '')}/hour` : (job.pay || '');
-        const dist = job.distanceKm > 0 ? `${job.distanceKm} km` : '';
-        quads.schedule.push({
-          id: 'auto-job-' + (job.id || i),
-          auto: true,
-          source: 'Job Search',
-          title: String(job.title || ''),
-          detail: [job.org, job.location, dist, pay].filter(Boolean).join(' · '),
-          cta: 'Open',
-          jobUrl: job.url || '',
-          job,
-          action: job.url ? { type: 'openUrl', url: job.url } : { type: 'route', g: 'settings', s: '' }
-        });
+    const brief = S.briefing || {};
+    const day = typeof logicalDay === 'function' ? logicalDay() : '';
+    const raw = brief.daily && brief.daily.d === day ? (brief.daily.items || []) : [];
+    const kept = window.SFJobs && SFJobs.keepStrongJobs ? SFJobs.keepStrongJobs(raw.filter(j => j && j.verified)) : [];
+    kept.forEach((job, i) => {
+      const pay = job.payHour ? `$${Number(job.payHour).toFixed(2).replace(/\.00$/, '')}/hour` : (job.pay || '');
+      const dist = job.distanceKm > 0 ? `${job.distanceKm} km` : '';
+      quads.schedule.push({
+        id: 'auto-job-' + (job.id || i),
+        auto: true,
+        source: 'Job Search',
+        title: String(job.title || ''),
+        detail: [job.org, job.location, dist, pay].filter(Boolean).join(' · '),
+        cta: 'Open',
+        jobUrl: job.url || '',
+        job,
+        action: job.url ? { type: 'openUrl', url: job.url } : { type: 'route', g: 'settings', s: '' }
       });
-    } finally {
-      window.__sfMatrixBuilding = false;
-    }
+    });
 
     // === USER CUSTOM MATRIX TASKS ===
     ensureMatrix().forEach(item => {
@@ -717,6 +721,11 @@ window.SFBrain = (() => {
     quads.schedule = sortByScore(quads.schedule);
     quads.quick = sortByScore(quads.quick);
     quads.reflect = sortByScore(quads.reflect);
+    const rankedJobs = quads.schedule.filter(it => /^auto-job-/.test(it.id));
+    if (rankedJobs.length > 4) {
+      const keep = new Set(rankedJobs.slice(0, 4).map(it => it.id));
+      quads.schedule = quads.schedule.filter(it => !/^auto-job-/.test(it.id) || keep.has(it.id));
+    }
 
     return { signals: sig, quads, criteria: scored.criteria, stateContext: scored.stateContext, rankFlips: scored.rankFlips };
   }

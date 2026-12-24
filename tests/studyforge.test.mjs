@@ -1016,6 +1016,17 @@ test('decision matrix ranks jobs by income, grown relevance, and location', () =
   assert.equal(jobs[0].title, 'anatomy nurse');
   assert.ok(jobs[0].activeScore > jobs.find(it => it.title === 'nurse aide').activeScore);
   assert.ok(jobs.find(it => it.title === 'anatomy nurse').activeScore >= jobs.find(it => it.title === 'staff nurse').activeScore);
+  state.briefing.preferences.resume = 'Hospital clinical placement and patient care.';
+  state.briefing.daily.items.push(
+    { id: 'late', title: 'anatomy clinical aide', org: 'Ottawa Hospital', location: 'Ottawa (ON)', payHour: 44, distanceKm: 1, url: 'https://www.jobbank.gc.ca/jobsearch/jobposting/4', verified: true },
+    { id: 'fifth', title: 'staff nurse', org: 'Annex', location: 'Ottawa (ON)', payHour: 30, distanceKm: 6, url: 'https://www.jobbank.gc.ca/jobsearch/jobposting/5', verified: true }
+  );
+  const again = ctx.SFBrain.getMatrix();
+  const shown = (again.quads.schedule || []).filter(it => /^auto-job-/.test(it.id));
+  assert.equal(shown.length, 4);
+  assert.equal(shown[0].title, 'anatomy clinical aide');
+  assert.ok(shown.some(it => it.title === 'anatomy clinical aide'));
+  assert.equal(ctx.SFJobs.localOpportunities()[0].title, 'anatomy clinical aide');
 });
 
 test('saved job role keeps matching postings when the study profile is still empty', () => {
