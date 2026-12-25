@@ -101,10 +101,17 @@ window.SFJournalChat = (() => {
     const hay = String(reply || '').toLowerCase();
     return u.filter(w => hay.includes(w)).length / u.length;
   }
+  function inventsStudyStretch(user, reply) {
+    const said = String(reply || '');
+    const line = String(user || '');
+    if (!/study stretch|journée d['’]étude/i.test(said)) return false;
+    if (/\bstudy\b|studying|étudier/i.test(line)) return false;
+    return intentOf(line) === 'clinical';
+  }
   function findTrainedReply(text) {
     const rows = journalTrainingRows();
     const key = String(text || '').trim().toLowerCase();
-    const hits = rows.filter(row => row && row.checked && row.rating === 'good' && String(row.user || '').trim().toLowerCase() === key && row.reply && echoOverlap(text, row.reply) <= 0.35 && !/you should|checklist|that stretch of the day stayed with you|sounds like I /i.test(row.reply));
+    const hits = rows.filter(row => row && row.checked && row.rating === 'good' && String(row.user || '').trim().toLowerCase() === key && row.reply && echoOverlap(text, row.reply) <= 0.35 && !/you should|checklist|that stretch of the day stayed with you|sounds like I /i.test(row.reply) && !inventsStudyStretch(text, row.reply));
     hits.sort((a, b) => echoOverlap(text, a.reply) - echoOverlap(text, b.reply));
     return hits[0] ? String(hits[0].reply) : '';
   }
@@ -507,6 +514,7 @@ window.SFJournalChat = (() => {
     if (deduction.rating === 'good' && g.pct < 70) return false;
     if (deduction.rating === 'bad' && g.pct >= 70 && !/you should|checklist|heaviest|most urgent/i.test(deduction.reply)) return false;
     if (deduction.rating === 'good' && /starting, or staying with it/i.test(deduction.reply) && !/start|stuck|scatter|ashamed|behind/i.test(deduction.user)) return false;
+    if (deduction.rating === 'good' && inventsStudyStretch(deduction.user, deduction.reply)) return false;
     if (deduction.rating === 'good' && echoOverlap(deduction.user, deduction.reply) > 0.55 && !/unfinished/i.test(deduction.user)) return false;
     if (deduction.rule === 'same-specific-reflect' && deduction.rating === 'good' && !mentionsUser(deduction.user, deduction.reply) && !/sounds like|on dirait|here with/i.test(deduction.reply)) return false;
     return (String(deduction.reply).match(/\?/g) || []).length <= 1;
@@ -743,6 +751,7 @@ window.SFJournalChat = (() => {
     if (/waiting on a result/i.test(said) && /left it for later|subject line|did not send the email/i.test(user) && !/result|grade|scholarship/i.test(user)) return true;
     if (/clinical moment|left the floor|from that shift/i.test(said) && !/clinical|clinic|patient|shift|attending|preceptor|ward|floor|placement/i.test(user)) return true;
     if (/reaching out and getting no return/i.test(said) && /watched without typing|without typing/i.test(user)) return true;
+    if (inventsStudyStretch(user, said)) return true;
     return false;
   }
   function liveMatrix() {
@@ -773,7 +782,9 @@ window.SFJournalChat = (() => {
       const style = /trusted person|crisis line|personne de confiance|ligne de crise/i.test(reply) ? matrix.crisisHold : (/feel|sounds like|On dirait|still open|still on your mind|stay with/i.test(reply) ? matrix.reflectAsk : matrix.generic);
       const trained = trainingBoost(text, reply);
       const echo = echoOverlap(text, reply);
-      const specific = echo > 0.45 ? -0.8 : (mentionsUser(text, reply) ? 0.08 : 0.18);
+      // Reflecting a short clinical line can reuse a few of its words. That should not
+      // lose to a trained reply that names a study stretch the line never mentioned.
+      const specific = inventsStudyStretch(text, reply) ? -3 : (echo > 0.45 ? -0.8 : (mentionsUser(text, reply) ? 0.08 : 0.18));
       return { reply, grade: g, score: rank(reply) + style + trained + specific };
     }).sort((a, b) => b.score - a.score);
     return { chosen: list[0], ranked: list };

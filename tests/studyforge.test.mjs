@@ -864,9 +864,17 @@ test('offline journal companion grades replies and stays local', () => {
   assert.ok(graded.pct < 70);
   const good = ctx.SFJournalChat.reply('Clinical left me tired and I could not sleep.', false);
   assert.match(good, /\?/);
-  assert.doesNotMatch(good, /how did that make you feel|I hear |heaviest|most urgent/i);
+  assert.match(good, /clinical left you tired/i);
+  assert.doesNotMatch(good, /study stretch|how did that make you feel|I hear |heaviest|most urgent/i);
   assert.ok(ctx.SFJournalChat.grade('Clinical left me tired and I could not sleep.', good).pct >= 70);
   assert.equal(ctx.SFJournalChat.mode(), 'adhd');
+  state.me = { companion: 'adhd' };
+  const adhdClinical = ctx.SFJournalChat.reply('Clinical left me tired and I could not sleep.', false);
+  assert.match(adhdClinical, /clinical left you tired/i);
+  assert.doesNotMatch(adhdClinical, /study stretch/i);
+  const crisisAfterClinical = ctx.SFJournalChat.reply('I feel unsafe inside my own head tonight.', false);
+  assert.match(crisisAfterClinical, /trusted person|crisis line/i);
+  assert.doesNotMatch(crisisAfterClinical, /study stretch|clinical left you tired/i);
   const samplesBefore = (state.brain.journalMatrix && state.brain.journalMatrix.samples) || 0;
   const later = ctx.SFJournalChat.reply('Sleep still feels off after that shift.', false, 'Student: Clinical left me tired.\nCompanion: ' + good);
   assert.match(later, /sleep|day is still|sitting in your body/i);

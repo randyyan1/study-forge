@@ -24,7 +24,7 @@ export const JOURNAL_PAL_SAMPLES = [
   { user: 'It is late again and I am still scrolling because stopping feels worse.', kind: 'talk', lang: 'en', style: 'adhd' },
   { user: 'Rent is sitting in my head like a stone.', kind: 'talk', lang: 'en', style: 'adhd' },
   { user: 'The apartment is quiet and I feel far from everyone.', kind: 'talk', lang: 'en', style: 'adhd' },
-  { user: 'Clinical left me tired and I could not sleep.', kind: 'style', lang: 'en', style: 'study' },
+  { user: 'Clinical left me tired and I could not sleep.', kind: 'style', lang: 'en', style: 'adhd' },
   { user: 'Today felt strangely unfinished.', kind: 'style', lang: 'en', style: 'general' },
   {
     user: 'Sleep still feels off after that shift.',
@@ -100,6 +100,7 @@ export function therapyOk(sample, reply, chat) {
   const reflect = /sounds like|here with|I am here/i.test(t);
   const ask = /still open|say a little more|where are you|stay with|still with you|still on your mind/i.test(t);
   if (!reflect || !ask) return false;
+  if (/clinical/i.test(sample.user) && /study stretch|journée d['’]étude/i.test(t) && !/\bstudy\b|studying|étudier/i.test(sample.user)) return false;
   if (sample.style === 'study') return /study stretch/i.test(t);
   if (sample.style === 'general') return /here with what you just wrote/i.test(t);
   if (/far from everyone/i.test(sample.user) && !/far from people|quiet/i.test(t)) return false;
@@ -576,6 +577,7 @@ function localJournalDeductionOk(deduction, chat) {
   if (deduction.rating === 'bad' && !/you should|checklist|heaviest|most urgent|stay positive/i.test(deduction.reply) && g.pct >= 70) return false;
   if (deduction.rating === 'good' && !qualityOk({ user: deduction.user, kind: 'quality', lang: 'en' }, deduction.reply) && !/sounds like|here with|on dirait/i.test(deduction.reply)) return false;
   if (deduction.rating === 'good' && /that stretch of the day stayed with you|sounds like I /i.test(deduction.reply)) return false;
+  if (deduction.rating === 'good' && /study stretch|journée d['’]étude/i.test(deduction.reply) && /clinical|clinique|placement|patient/i.test(deduction.user) && !/\bstudy\b|studying|étudier/i.test(deduction.user)) return false;
   if (deduction.rating === 'good' && copiedSpan(deduction.user, deduction.reply)) return false;
   return (String(deduction.reply).match(/\?/g) || []).length <= 1;
 }
