@@ -4025,8 +4025,8 @@ test('sync stays paused while a backup restore is pending', async () => {
   const coreEnd = core.indexOf('// ==================== AI CONFIG');
   const syncStart = syncSrc.indexOf('async function sync(manual)');
   const syncEnd = syncSrc.indexOf('// ---- Desktop Electron Auto-Backup Bridge');
-  assert.match(syncSrc, /setInterval\(\(\)=>\{if\(gpw\(\)&&S\.t>lastSync&&!document\.hidden\)sync\(\)\},45000\)/);
-  assert.match(syncSrc, /visibilitychange',\(\)=>\{if\(!document\.hidden&&gpw\(\)\)sync\(\)\}/);
+  assert.match(syncSrc, /setInterval\(\(\)=>\{if\(canAutoSync\(\)&&S\.t>lastSync&&!document\.hidden\)sync\(\)\},45000\)/);
+  assert.match(syncSrc, /visibilitychange',\(\)=>\{if\(!document\.hidden&&canAutoSync\(\)\)sync\(\)\}/);
   const priorJson = JSON.stringify({ cards: [{ id: 'live-card' }], books: [{ id: 'live-book' }] });
   const store = new Map([
     ['__sf_heavy', { cardShards: 1, books: [{ id: 'live-book' }], journal: [], sessions: [], neuralHeavy: null }],
@@ -7339,4 +7339,122 @@ test('discover: a busy year stays varied, mostly normal, and quick', () => {
   assert.ok(changed >= 30 && changed <= 220, 'days changed ' + changed);
   assert.ok(new Set(titles).size >= titles.length * 0.7);
   assert.ok(slow < 400, 'slowest day ' + slow);
+});
+
+/** One device: its own storage, talking to the GitHub stand-in that the devices share. */
+function sharedDevice(hub, state) {
+  const disk = new Map(), local = new Map();
+  const ctx = vm.createContext({
+    console, URL, Blob, Response, TextEncoder, TextDecoder, CompressionStream, DecompressionStream, crypto: webcryptoForShared, atob, btoa,
+    S: state, fetch: hub.fetch, toast() {}, render() {}, esc: String, val: () => '', ACTIONS: {},
+    localStorage: { getItem: k => local.has(k) ? local.get(k) : null, setItem: (k, v) => local.set(k, String(v)), removeItem: k => local.delete(k) },
+    tget: async k => structuredClone(disk.get(k)), tput: async (k, v) => { disk.set(k, structuredClone(v)); },
+    SFStorage: { tgetPages: async id => disk.get('p' + id), tputPages: async (id, p) => { disk.set('p' + id, p); } }
+  });
+  ctx.window = ctx;
+  const src = fs.readFileSync(path.join(root, 'js/01b-tts-words-i18n.js'), 'utf8');
+  vm.runInContext(src.slice(src.indexOf('async function encryptBackup'), src.indexOf('// ==================== UNIFIED ANKI')), ctx);
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/35-shared-sync.js'), 'utf8'), ctx);
+  const sync = () => ctx.SFShared.round({
+    force: true,
+    mergeState: (theirs, was) => {
+      const mine = ctx.S, newer = mine.t >= theirs.t ? mine : theirs;
+      ctx.S = ctx.SFShared.mergeInto(structuredClone(newer), mine, theirs, was);
+    },
+    exportState: () => ctx.S
+  });
+  return { ctx, disk, sync, api: ctx.SFShared, edit(t, fn) { fn(ctx.S); ctx.S.t = t; } };
+}
+const { webcrypto: webcryptoForShared } = await import('node:crypto');
+function fakeGitHub({ isPrivate = true } = {}) {
+  const files = new Map();
+  let n = 0;
+  const reply = (status, body) => ({ status, ok: status < 300, json: async () => body, text: async () => body });
+  return {
+    files, puts: 0,
+    fetch: async function (url, o = {}) {
+      const p = decodeURIComponent(new URL(url).pathname);
+      if (o.headers.Authorization !== 'Bearer key') return reply(401, {});
+      if (p === '/repos/me/data') return reply(200, { private: isPrivate });
+      const blob = p.match(/git\/blobs\/(.+)$/);
+      if (blob) return reply(200, [...files.values()].find(f => f.sha === blob[1]).text);
+      const name = decodeURIComponent(p.split('/contents/')[1] || '');
+      if (o.method === 'PUT') {
+        const b = JSON.parse(o.body), old = files.get(name);
+        if ((old ? old.sha : undefined) !== b.sha) return reply(409, {});
+        files.set(name, { sha: 'sha' + (++n), text: Buffer.from(b.content, 'base64').toString() });
+        return reply(200, { content: { sha: 'sha' + n } });
+      }
+      const inDir = [...files].filter(([k]) => name ? k.startsWith(name + '/') : !k.includes('/'));
+      return reply(200, inDir.map(([k, f]) => ({ name: k.split('/').pop(), sha: f.sha })));
+    }
+  };
+}
+const sharedCard = (id, over = {}) => ({ id, q: 'Q ' + id, a: 'A', reps: 0, int: 0, due: 0, ...over });
+const sharedState = (t, cards = []) => ({ t, cards, lib: [], plan: { goals: [] }, mind: { journal: [], photos: [] } });
+
+test('shared data: a review, an edit and a deletion on different devices all survive', async () => {
+  const hub = fakeGitHub(), day = 864e5, now = Date.now();
+  const mac = sharedDevice(hub, sharedState(100, ['a', 'b', 'c', 'd'].map(id => sharedCard(id))));
+  await mac.api.connect({ r: 'https://github.com/me/data', k: 'key' });
+  await mac.sync();
+  // The phone is newer and nearly empty, and must still take what the Mac has.
+  const phone = sharedDevice(hub, sharedState(999, [sharedCard('p')]));
+  await phone.api.connect(phone.api.readCode(mac.api.code()));
+  await phone.sync();
+  assert.deepEqual([...phone.ctx.S.cards.map(c => c.id)].sort(), ['a', 'b', 'c', 'd', 'p']);
+  await mac.sync();
+
+  phone.edit(2000, s => {
+    Object.assign(s.cards.find(c => c.id === 'a'), { reps: 1, int: 3, due: now + 3 * day });
+    s.cards = s.cards.filter(c => c.id !== 'b');
+    Object.assign(s.cards.find(c => c.id === 'd'), { reps: 1, int: 1, due: now + day });
+  });
+  // The Mac was offline: it saves later, without having seen the phone's changes.
+  mac.edit(3000, s => {
+    s.cards.find(c => c.id === 'c').q = 'Reworded';
+    Object.assign(s.cards.find(c => c.id === 'd'), { reps: 1, int: 1, due: now - 5 * day });
+    s.mind.journal.push({ id: 'j', x: 'From the Mac' });
+  });
+  await phone.sync(); await mac.sync(); await phone.sync();
+  for (const d of [mac, phone]) {
+    const by = id => d.ctx.S.cards.find(c => c.id === id);
+    assert.equal(by('a').reps, 1, 'the review on the phone is kept');
+    assert.equal(by('b'), undefined, 'the deleted card stays deleted');
+    assert.equal(by('c').q, 'Reworded');
+    assert.equal(by('d').due, now + day, 'the later review wins');
+    assert.equal(d.ctx.S.mind.journal[0].x, 'From the Mac');
+  }
+});
+
+test('shared data: imported files travel, and the repository only holds sealed text', async () => {
+  const hub = fakeGitHub();
+  const mac = sharedDevice(hub, sharedState(1, [sharedCard('secret-card')]));
+  mac.ctx.S.lib = [{ id: 'd1', title: 'Renal' }];
+  mac.disk.set('pd1', ['page about nephrons']); mac.disk.set('d1_raw', new Uint8Array([1, 2, 3]).buffer);
+  await mac.api.connect({ r: 'me/data', k: 'key' });
+  await mac.sync(); await mac.api.syncFiles();
+  const ipad = sharedDevice(hub, sharedState(1));
+  await ipad.api.connect(ipad.api.readCode(mac.api.code()));
+  await ipad.sync(); await ipad.api.syncFiles();
+  assert.equal(ipad.disk.get('pd1')[0], 'page about nephrons');
+  assert.deepEqual([...new Uint8Array(ipad.disk.get('d1_raw'))], [1, 2, 3]);
+  const stored = [...hub.files.values()].map(f => f.text).join('');
+  assert.ok(!/nephrons|secret-card|Renal/.test(stored));
+});
+
+test('shared data: refuses a public repository, a bad code, and passing on a data loss', async () => {
+  const open = sharedDevice(fakeGitHub({ isPrivate: false }), sharedState(1));
+  await assert.rejects(open.api.connect({ r: 'me/data', k: 'key' }), /public/);
+  assert.equal(open.api.on(), false);
+  assert.equal(open.api.readCode('SF1-nonsense'), null);
+
+  const hub = fakeGitHub();
+  const mac = sharedDevice(hub, sharedState(1, Array.from({ length: 30 }, (_, i) => sharedCard('c' + i))));
+  await mac.api.connect({ r: 'me/data', k: 'key' });
+  await mac.sync();
+  mac.edit(5, s => { s.cards = []; });
+  await assert.rejects(mac.sync(), /lost data/);
+  await mac.sync();
+  assert.equal(mac.ctx.S.cards.length, 30);
 });
