@@ -103,7 +103,7 @@ function journalInDays(days){
   const list=(typeof S!=='undefined'&&S&&S.mind&&Array.isArray(S.mind.journal))?S.mind.journal:[];
   return list.filter(j=>j&&j.d&&j.d>=start&&j.d<=end);
 }
-function journalCrisis(txt){const t=String(txt||'').replace(/’/g,"'");return /\b(don't|do not) (want|wanna) (to )?(live(?!\s+(?:in|at|with|on|like|through)\b)(?:\s+anymore)?|be alive)\b|\b(kill myself|suicide|end my life|want to die|self[- ]harm|unsafe inside|don't want to be alone with this|do not want to be alone with this|dark thought|me tuer|en finir avec (la|ma) vie)\b/i.test(t)||/\b(ne\s+veux\s+(?:plus|pas)\s+(?:de\s+)?vivre|n'ai\s+plus\s+(?:envie|le goût)\s+de\s+vivre)\b/i.test(t)}
+function journalCrisis(txt){const t=String(txt||'').replace(/’/g,"'");return /\b(don't|do not) (want|wanna) (to )?(live(?!\s+(?:in|at|with|on|like|through|here|there|alone)\b)(?:\s+anymore)?|be alive)\b|\b(kill myself|suicide|end my life|want to die|self[- ]harm|unsafe inside|don't want to be alone with this|do not want to be alone with this|dark thought|me tuer|en finir avec (la|ma) vie)\b/i.test(t)||/\b(ne\s+veux\s+(?:plus|pas)\s+(?:de\s+)?vivre(?!\s+(?:ici|l[àa]|avec|seule?s?|seul)\b)|n'ai\s+plus\s+(?:envie|le goût)\s+de\s+vivre(?!\s+(?:ici|l[àa]|avec|seule?s?|seul)\b))\b/i.test(t)}
 function journalShouldShow(span){
   const month=span==='month';
   const entries=journalInDays(month?30:7);

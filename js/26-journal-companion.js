@@ -17,8 +17,8 @@ window.SFJournalChat = (() => {
   let model = JSON.parse(JSON.stringify(DEFAULT));
   // Safety check: phrases that skip normal replies and show a crisis line.
   // A word list cannot catch everything, so keep a visible crisis line in the chat screen too.
-  const URGENT_EN = /\b(don't|do not) (want|wanna) (to )?(live(?!\s+(?:in|at|with|on|like|through)\b)(?:\s+anymore)?|be alive)\b|\b(kill(ing)? myself|suicid\w*|end(ing)? (my life|it all)|want(ed)? to die|wanna die|no reason to (live|go on)|better off without me|self[- ]?harm\w*|hurt(ing)? myself|unsafe inside|(don't|do not) want to be alone with this|dark thought)\b/i;
-  const URGENT_FR = /\b(ne\s+veux\s+(?:plus|pas)\s+(?:de\s+)?vivre|n'ai\s+plus\s+(?:envie|le goût)\s+de\s+vivre|(veux|envie de) mourir|me tuer|en finir avec (la|ma) vie|(veux|envie d'en) finir(?! avec)|(aucune|plus de|pas de) raison de vivre|me faire du mal|idées noires)/i;
+  const URGENT_EN = /\b(don't|do not) (want|wanna) (to )?(live(?!\s+(?:in|at|with|on|like|through|here|there|alone)\b)(?:\s+anymore)?|be alive)\b|\b(kill(ing)? myself|suicid\w*|end(ing)? (my life|it all)|want(ed)? to die|wanna die|no reason to (live|go on)|better off without me|self[- ]?harm\w*|hurt(ing)? myself|unsafe inside|(don't|do not) want to be alone with this|dark thought)\b/i;
+  const URGENT_FR = /\b(ne\s+veux\s+(?:plus|pas)\s+(?:de\s+)?vivre(?!\s+(?:ici|l[àa]|avec|seule?s?|seul)\b)|n'ai\s+plus\s+(?:envie|le goût)\s+de\s+vivre(?!\s+(?:ici|l[àa]|avec|seule?s?|seul)\b)|(veux|envie de) mourir|me tuer|en finir avec (la|ma) vie|(veux|envie d'en) finir(?! avec)|(aucune|plus de|pas de) raison de vivre|me faire du mal|idées noires)/i;
   const plain = txt => String(txt || '').replace(/’/g, "'"); // phones type curly apostrophes
   const crisis = txt => URGENT_EN.test(plain(txt)) || URGENT_FR.test(plain(txt));
   const tokens = txt => String(txt || '').toLowerCase().match(/[a-zà-ÿ']+/g) || [];
