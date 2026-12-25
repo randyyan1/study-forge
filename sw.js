@@ -1,5 +1,5 @@
 /* StudyForge v8 Offline-First App Shell + CDN Runtime/Pre-Warm Cache Service Worker */
-const SHELL_CACHE = 'studyforge-v8-shell-v113';
+const SHELL_CACHE = 'studyforge-v8-shell-v116';
 const CDN_CACHE = 'studyforge-v8-cdn-v1';
 const APP_SHELL = [
   './',
@@ -85,17 +85,28 @@ self.addEventListener('notificationclick', event => {
   const data = event.notification.data || {};
   const route = Array.isArray(data.route) ? data.route : [];
   const hash = route[0] ? '#' + route[0] + (route[1] ? '/' + route[1] : '') : '';
-  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+  let openUrl = './index.html?sfNotify=1';
+  try { openUrl += '&n=' + encodeURIComponent(JSON.stringify(data || {})); } catch (_) {}
+  openUrl += hash;
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async list => {
     const client = list.find(c => c && 'focus' in c) || list[0];
-    if (client) {
-      client.postMessage({ sfNotifyClick: data });
-      return client.focus();
-    }
-    let openUrl = './index.html?sfNotify=1';
-    try { openUrl += '&n=' + encodeURIComponent(JSON.stringify(data || {})); } catch (_) {}
-    return self.clients.openWindow(openUrl + hash);
+    if (!client) return self.clients.openWindow(openUrl);
+    const answered = deliverClick(client, data);
+    try { await client.focus(); } catch (_) {}
+    if (await answered) return client;
+    // The window is still loading and has no listener yet, so load the destination directly.
+    try { return await client.navigate(openUrl); } catch (_) { return client; }
   }));
 });
+
+function deliverClick(client, data) {
+  return new Promise(resolve => {
+    const channel = new MessageChannel();
+    const timer = setTimeout(() => resolve(false), 2500);
+    channel.port1.onmessage = () => { clearTimeout(timer); resolve(true); };
+    client.postMessage({ sfNotifyClick: data }, [channel.port2]);
+  });
+}
 
 self.addEventListener('activate', event => {
   const keep = new Set([SHELL_CACHE, CDN_CACHE]);

@@ -99,13 +99,18 @@ window.SFNoteEngine = (() => {
     return (String(text || '').toLowerCase().match(/[a-zà-ÿ0-9]{3,}/g) || []).filter(w => !STOP.has(w));
   }
 
-  const SUBJECT_VERB = /^(?:is|are|was|were|increases?|decreases?|reduces?|lowers|raises?|falls?|blocks?|inhibits?|prevents|stimulates?|allows?|causes?|caused|stabilizes?|moves?|initiates?|delays?|sets?|creates?|produces?|begins?|releases?|binds?|limits?|forms?|buffers?|reabsorbs?|contracts?|depends?|emulsif(?:y|ies)|coordinates?|slows?|depolarizes?|requires?|stays?|occurs?|converts?|constricts?|opens?|catalyz(?:e|es)|senses?|keeps?|controls|secretes?|receives?|ejects?|conducts?|stores|filters|breaks?|absorbs?|maintains?|refracts?|acts|returns|relax(?:es)?|fires?|enters?|reaches?|expands?|changes|carries|pumps|works|focuses)$/i;
-  const ACTION_VERB = /\b(?:increases?|decreases?|reduces?|lowers|raises?|blocks?|inhibits?|stimulates?|allows?|causes?|slows?|emulsif(?:y|ies)|coordinates?|releases?|initiates?|converts?|constricts?|opens?|catalyz(?:e|es)|senses?|delays?|reabsorbs?|begins?|buffers?|produces?|limits?|keeps?|creates?|forms?|depends?|binds?|contracts?|controls|secretes?|receives?|ejects?|conducts?|stores|filters|breaks?|absorbs?|maintains?|refracts?|acts|returns|relax(?:es)?|fires?|changes|prevents|carries|pumps|works|focuses)\b/i;
+  const SUBJECT_VERB = /^(?:is|are|was|were|increases?|decreases?|reduces?|lowers|raises?|falls?|blocks?|inhibits?|prevents|stimulates?|allows?|causes?|caused|stabilizes?|moves?|initiates?|delays?|sets?|creates?|produces?|begins?|releases?|binds?|limits?|forms?|buffers?|reabsorbs?|contracts?|depends?|emulsif(?:y|ies)|coordinates?|slows?|depolarizes?|requires?|stays?|occurs?|converts?|constricts?|opens?|catalyz(?:e|es)|senses?|keeps?|controls|secretes?|receives?|ejects?|conducts?|stores|filters|breaks?|absorbs?|maintains?|refracts?|acts|returns|relax(?:es)?|fires?|enters?|reaches?|expands?|changes|carries|pumps|works|focuses|narrows|widens|dilates|detects?|supports|relays|regulates|transports|activates|synthesizes|protects|contains|removes|provides|delivers|transmits|treats)$/i;
+  const ACTION_VERB = /\b(?:increases?|decreases?|reduces?|lowers|raises?|blocks?|inhibits?|stimulates?|allows?|causes?|slows?|emulsif(?:y|ies)|coordinates?|releases?|initiates?|converts?|constricts?|opens?|catalyz(?:e|es)|senses?|delays?|reabsorbs?|begins?|buffers?|produces?|limits?|keeps?|creates?|forms?|depends?|binds?|contracts?|controls|secretes?|receives?|ejects?|conducts?|stores|filters|breaks?|absorbs?|maintains?|refracts?|acts|returns|relax(?:es)?|fires?|changes|prevents|carries|pumps|works|focuses|narrows|widens|dilates|detects?|supports|relays|regulates|transports|activates|synthesizes|protects|contains|removes|provides|delivers|transmits|treats)\b/i;
   // Plural notes use the bare verb. Those bare forms also appear inside subjects
   // such as "lower esophageal sphincter" and "venous return", so they count as verbs
   // only after a plural subject has already been read.
-  const PLURAL_VERB = /^(?:lower|prevent|control|store|filter|act|return|change|carry|pump|work|focus)$/i;
-  const PLURAL_ACTION_VERB = /\b(?:lower|prevent|control|store|filter|act|return|change|carry|pump|work|focus)\b/i;
+  const PLURAL_VERB = /^(?:lower|prevent|control|store|filter|act|return|change|carry|pump|work|focus|detect|support|relay|regulate|transport|activate|synthesize|protect|contain|remove|provide|deliver|transmit|treat|narrow|widen|dilate)$/i;
+  const PLURAL_ACTION_VERB = /\b(?:lower|prevent|control|store|filter|act|return|change|carry|pump|work|focus|detect|support|relay|regulate|transport|activate|synthesize|protect|contain|remove|provide|deliver|transmit|treat|narrow|widen|dilate)\b/i;
+  // Verbs that are never nouns in a heading. "The heart pumps blood: ..." is a clause,
+  // while "Glycogen stores: ..." and "Common causes of edema: ..." are terms.
+  const CLAUSE_VERB = /^(?:is|are|was|were|has|have|pumps|secretes|produces|inhibits|stimulates|prevents|allows|binds|carries|converts|absorbs|reabsorbs|requires|depends|occurs|maintains|receives|ejects|conducts|relaxes|reaches|keeps|senses|constricts|coordinates|transports|regulates)$/i;
+  // Singular nouns that end in s, checked against the head noun of the subject.
+  const SINGULAR_S = /(?:ss|us|is|['’]s|diabetes|pancreas|pons|atlas|lens|biceps|triceps|quadriceps|forceps|herpes|rabies|scabies|measles|mumps|ascites|caries|series|gas|bias|graves|aids|physics|genetics|ethics|statistics|mathematics|economics|obstetrics|pediatrics)$/i;
 
   function subjectOf(sentence) {
     const raw = String(sentence || '').replace(/[.]+$/, '').trim();
@@ -134,13 +139,42 @@ window.SFNoteEngine = (() => {
 
   function colonSubject(sentence) {
     const colon = String(sentence || '').match(/^([^:]{2,60}):\s+/);
-    return colon ? colon[1].replace(/^(?:the|a|an)\s+/i, '').trim() : '';
+    if (!colon) return '';
+    const head = colon[1].replace(/^(?:the|a|an)\s+/i, '').trim();
+    return head.split(/\s+/).slice(1).some(word => CLAUSE_VERB.test(word)) ? '' : head;
+  }
+
+  // Splits "if/when" sentences into the condition and its outcome. The condition can open
+  // the sentence, follow a short lead-in ("In the kidney, if ..."), or trail the outcome.
+  function parseCondition(sentence) {
+    const raw = String(sentence || '').replace(/\.\s*$/, '').trim();
+    const m = raw.match(/^(.*?)\b(?:if|when|whenever|assuming|suppose|given that)\s+([^,;]+)([,;])\s*(.+)$/i);
+    if (m) {
+      const lead = m[1].trim();
+      const cond = m[2].trim();
+      const rest = m[4].trim();
+      if (!lead) return { cond, outcome: rest };
+      if (/:/.test(lead)) return null;
+      if (/[,;]$/.test(lead) || /^(?:and|but|so|then|also|however|thus|therefore)$/i.test(lead) || /\bthat$/i.test(lead)) {
+        const place = lead.replace(/[,;]+$/, '').trim();
+        const scoped = /^(?:in|during|at|with|after|within|for|on|under)\s/i.test(place) && wordCount(place) <= 5;
+        return { cond: scoped ? `${cond} ${place.charAt(0).toLowerCase()}${place.slice(1)}` : cond, outcome: rest };
+      }
+      return { cond, outcome: `${lead}${m[3]} ${rest}` };
+    }
+    const trailing = raw.match(/^([^:]+?)\s+when\s+(.+)$/i);
+    if (trailing) return { cond: trailing[2].trim(), outcome: trailing[1].trim() };
+    // "Check if ..." and "even if ..." do not state a condition with an outcome.
+    const trailingIf = raw.match(/^([^:]+?)\s+if\s+(.+)$/i);
+    if (!trailingIf || wordCount(trailingIf[1]) < 3 || /\b(?:ask|assess|check|determine|see|know|wonder|decide|confirm|verify|as|even|only|what)$/i.test(trailingIf[1])) return null;
+    return { cond: trailingIf[2].trim(), outcome: trailingIf[1].trim() };
   }
 
   function pluralSubject(subject) {
-    const value = String(subject || '');
-    if (/\blens\b/i.test(value)) return false;
-    return /\b(?:receptors|inhibitors|baroreceptors|cells|organs|salts|platelets)\b/i.test(value) || (/s$/i.test(value) && !/(ss|us|is|sis|tes|diabetes)$/i.test(value));
+    const value = String(subject || '').trim();
+    if (/\b(?:receptors|inhibitors|baroreceptors|cells|organs|salts|platelets)\b/i.test(value)) return true;
+    const head = value.split(/\s+(?:of|in|for|with|from)\s+/i)[0];
+    return /s$/i.test(head) && !SINGULAR_S.test(head);
   }
 
   function sourceHasWord(source, token) {
@@ -184,7 +218,7 @@ window.SFNoteEngine = (() => {
       || /\bdoes\b.+\b(?:and|causes|constricts|converts)\b.+\bdo\?/i.test(f)
       || /\bto do\?/i.test(f)
       || /\bwhat are type 1 diabetes\b/i.test(f)
-      || /^(?:what is|what are)\s+(?:(?:the|a|an)\s+)?(?:\S+\s+){1,8}(?:receives?|ejects?|conducts?|controls|secretes?|stores|filters|breaks?|absorbs?|maintains?|refracts?|acts|returns|relax(?:es|ed)?|fires?|increases?|decreases?|raises?|lowers|contracts?|changes|prevents|carries|pumps|works|focuses)\b/i.test(f)
+      || /^(?:what is|what are)\s+(?:(?:the|a|an)\s+)?(?:\S+\s+){1,8}(?:receives?|ejects?|conducts?|controls|secretes?|stores|filters|breaks?|absorbs?|maintains?|refracts?|acts|returns|relax(?:es|ed)?|fires?|increases?|decreases?|raises?|lowers|contracts?|changes|prevents|carries|pumps|works|focuses|narrows|widens|dilates|detects?|supports|relays|regulates|transports|activates|synthesizes|protects|contains|removes|provides|delivers|transmits|treats)\s+\w/i.test(f)
       || whenClauseLacksVerb(f);
   }
 
@@ -640,20 +674,15 @@ window.SFNoteEngine = (() => {
       // Extract RST discourse slots: condition (IF), negation (IF NOT), prerequisite (BEFORE IF), consequence (AFTER IF)
       let condClause = '', anchor = '', mechanism = '', beforeClause = '', afterClause = '', negOutcome = '';
 
-      const mIf = raw.match(/\b(?:if|when|whenever|assuming|suppose|given that)\s+([^,;]+)[,;]\s*(.+)/i)
-        || raw.match(/^(.+?)\s+\bwhen\s+(.+)$/i);
+      const condition = parseCondition(raw);
       const mUnless = raw.match(/\b(.+?)\s+\b(?:unless|except when|without)\s+(.+)/i);
       const mBefore = raw.match(/\b(?:before|prior to|requires|prerequisite for|first)\s+([^,;]+)[,;]\s*(.+)/i);
       const mAfter = raw.match(/\b(.+?)\s+(?:therefore|thus|consequently|leading to|leads to|results in|triggers|then|subsequently)\s+(.+)/i);
-      const mColon = raw.match(/^([^:]{3,60}):\s*(.+)$/);
+      const mColon = colonSubject(raw) ? raw.match(/^([^:]{3,60}):\s*(.+)$/) : null;
 
-      if (mIf && /^(?:if|when|whenever|assuming|suppose|given that)\b/i.test(raw)) {
-        condClause = mIf[1].trim();
-        mechanism = mIf[2].trim().replace(/\.$/, '');
-        anchor = condClause;
-      } else if (mIf) {
-        condClause = mIf[2].trim().replace(/\.$/, '');
-        mechanism = mIf[1].trim().replace(/\.$/, '');
+      if (condition) {
+        condClause = condition.cond;
+        mechanism = condition.outcome;
         anchor = condClause;
       } else if (mUnless) {
         mechanism = mUnless[1].trim();
@@ -867,7 +896,11 @@ window.SFNoteEngine = (() => {
     } else if ((m = text.match(/^((?:before|avant)(?![a-zà-ÿ])[^,]+),\s*(.+)$/i)) && ACTION_START.test(m[2])) {
       actionCard(m[1], m[2], 'before_if');
     } else if ((m = text.match(/^(.+?)\s+((?:if|si|when|lorsque)\s+.+)$/i)) && ACTION_START.test(m[1])) {
-      actionCard(m[2].charAt(0).toUpperCase() + m[2].slice(1), m[1], 'if_cond');
+      // "Hold X if Y, and notify Z" has two actions. Keep the second one in the answer.
+      const more = m[2].match(/^(.+?)(,?\s+(?:and|then|et|puis)(?:\s+then)?\s+|[,;]\s+)(.+)$/i);
+      const second = more && ACTION_START.test(more[3]) ? more : null;
+      const cond = second ? second[1] : m[2];
+      actionCard(cond.charAt(0).toUpperCase() + cond.slice(1), second ? m[1] + second[2] + second[3] : m[1], 'if_cond');
     }
     THRESHOLD.lastIndex = 0;
     (text.match(THRESHOLD) || []).forEach(num => {
@@ -952,7 +985,7 @@ window.SFNoteEngine = (() => {
           label = `${/^(?:the)\s+/i.test(p.raw) ? `the ${subject}` : subject} ${rest}`.replace(/\s+/g, ' ').trim();
         }
       }
-      const isColonDef = /^[^:]{2,60}:\s+.+/.test(p.raw);
+      const isColonDef = !!colonSubject(p.raw);
       const hasExplicitIf = /\b(?:if|whenever|assuming|suppose|given that)\b/i.test(p.raw) || /\bwhen\b/i.test(p.raw);
       const plural = pluralSubject(subject);
       const article = /^(?:the)\s+/i.test(String(p.raw || '').replace(/^(?:if|when)\s+/i, '')) || /^(sa|av)\b/i.test(subject) ? 'the ' : '';
@@ -963,13 +996,14 @@ window.SFNoteEngine = (() => {
       } else if (hasExplicitIf) {
         pushCand(`What happens when ${label}?`, p.mechanism, 'if_cond', { sourceText: p.raw });
       } else if (subject && (ACTION_VERB.test(p.raw) || (plural && PLURAL_ACTION_VERB.test(p.raw)))) {
-        pushCand(`What ${plural ? 'do' : 'does'} ${article}${subject} do?`, p.mechanism, 'if_cond', { sourceText: p.raw });
-      } else {
+        pushCand(`What ${plural ? 'do' : 'does'} ${article}${subject} do?`, p.afterClause ? p.raw.replace(/\.$/, '') : p.mechanism, 'if_cond', { sourceText: p.raw });
+      } else if (!p.afterClause) {
+        // A consequence is not a definition. The "lead to" card below asks for it instead.
         pushCand(`${plural ? 'What are' : 'What is'} ${article}${subject}?`, p.mechanism, 'if_cond', { sourceText: p.raw });
       }
 
       if (effClozeRatio >= 0.2 && p.entities.length >= 2) {
-        const weakCloze = /^(heart|node|ace|does|increases|decreases|reduces|along|during|into|after|before|which|their|toward|mainly|collecting|return|returns|volume|pressure|impulse|fastest|threshold|output|relaxes|expands|constricts|enters|reaches|absorbs|changes|prevents|carries|pumps|works)$/i;
+        const weakCloze = /^(remember|recall|heart|node|ace|does|increases|decreases|reduces|along|during|into|after|before|which|their|toward|mainly|collecting|return|returns|volume|pressure|impulse|fastest|threshold|output|relaxes|expands|constricts|enters|reaches|absorbs|changes|prevents|carries|pumps|works)$/i;
         const targets = [...p.entities].filter(ent => ent.length >= 5 && !weakCloze.test(ent) && !new RegExp(`${ent.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-|-${ent.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i').test(p.raw)).sort((a, b) => b.length - a.length);
         if (!targets.length && p.entities.length) targets.push(p.entities[p.entities.length - 1]);
         for (const target of targets) {
