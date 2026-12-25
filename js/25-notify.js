@@ -212,6 +212,8 @@
     const onDown=e=>{
       dragging=true;dy=0;startY=e.clientY||(e.touches&&e.touches[0]&&e.touches[0].clientY)||0;
       el.classList.add('is-drag');
+      // Keep receiving moves after the pointer leaves the banner.
+      try{el.setPointerCapture(e.pointerId)}catch(_){}
     };
     const onMove=e=>{
       if(!dragging)return;
