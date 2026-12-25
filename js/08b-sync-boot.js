@@ -606,6 +606,7 @@ try{if(history&&history.replaceState){const keepNotify=/[?&]sfNotify=1\b/.test(l
 SFBrain.seedDefaultMatrixGoals();
 render();
 if(typeof hydrateHeavyFromIdb==='function')hydrateHeavyFromIdb();
+if(window.SFGameLink)SFGameLink.start();
 
 document.addEventListener('click',function(ev){
   const el=ev.target.closest('[data-act]');

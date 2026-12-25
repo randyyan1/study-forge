@@ -1462,6 +1462,26 @@ const ACTIONS={
     toast('Saved');
     render();
   },
+  gamelinktog:()=>{
+    SFGameLink.setEnabled(!SFGameLink.status().enabled);
+    render();
+  },
+  gamelinksave:()=>{
+    const b=new Blob([JSON.stringify(SFGameLink.buildExport())],{type:'application/json'}),u=URL.createObjectURL(b),l=document.createElement('a');
+    l.href=u;l.download='study-forge-signals.json';l.click();
+    setTimeout(()=>URL.revokeObjectURL(u),1e3);
+  },
+  gamelinkload:()=>{
+    const i=document.createElement('input');i.type='file';i.accept='application/json,.json';
+    i.onchange=async()=>{
+      const f=i.files&&i.files[0];if(!f)return;
+      let ok=false;
+      try{ok=f.size<=262144&&SFGameLink.importGame(JSON.parse(await f.text()))}catch(_){}
+      toast(ok?'Game data loaded':'That is not a link file from the game');
+      render();
+    };
+    i.click();
+  },
   dljsonl:()=>{
     if(!window.SFBehavior||!SFBehavior.exportTrainingJSONL){toast('JSONL exporter unavailable');return}
     const res=SFBehavior.exportTrainingJSONL();

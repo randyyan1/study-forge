@@ -34,6 +34,7 @@ An offline-first, connected study, reading, and journaling workspace built to ru
 - `js/08a-events.js` — Declarative `ACTIONS` map delegation, closed-loop Reading → Cards/Lab generator, full `SFBus` mutator wiring, pointer/keyboard handlers.
 - `js/08b-sync-boot.js` — `SFHub` Cloud Sync, Electron weekly auto-backup bridge, PWA install / SW registration, IndexedDB hydration, and boot.
 - `js/28-drive-cloud.js` — Drive folder sync, overnight brief handoff, and remote kill-switch polling. No Apps Script deployment.
+- `js/29-game-link.js` — Optional link to the Unity Spark GM game. Shares matrix weights and study rates, reads back decision timing. Uses `desktop/sf-game-link.mjs` (`/sf-game`, this computer only).
 - `js/29-study-topics.js` — One recency-weighted topic list from reviewed cards, reading, imports and journal entries, used by job matching and literature.
 - `js/30-literature-picks.js` — Open-access paper picks from Europe PMC for the current study topics. Only topic words are sent.
 - `scripts/collect-jobs.mjs` — Runs daily in GitHub Actions and saves public Job Bank postings for a fixed list of cities to the `job-data` branch. The installed web app reads that file and filters it on the device.

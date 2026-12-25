@@ -241,8 +241,11 @@ window.SFSimulator = (() => {
           const c = S.cards[(scanStart + step) % cardCount];
           if ((c.due || 0) <= simNowMs) {
             const qRoll = rng();
-            const q = qRoll < 0.08 ? 0 : qRoll < 0.25 ? 1 : qRoll < 0.80 ? 2 : 3;
-            const sec = 2 + rng() * 16;
+            const link = window.SFGameLink;
+            const miss = link ? link.simulatedMissScale(dailyRev / 10) : 1;
+            const q = qRoll < 0.08 * miss ? 0 : qRoll < 0.25 * miss ? 1 : qRoll < 0.80 ? 2 : 3;
+            const humanSec = link ? link.simulatedSec(rng, 10) : null;
+            const sec = humanSec == null ? 2 + rng() * 16 : humanSec;
             const conf = q >= 2 ? 'high' : q === 1 ? 'med' : 'low';
             rateCard(c, q, conf, sec);
             c.due = simNowMs + Math.max(1, c.int || 1) * 864e5;

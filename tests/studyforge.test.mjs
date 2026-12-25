@@ -6243,6 +6243,121 @@ test('optional IBKR poll fails closed and never calls Apps Script', async () => 
   }
 });
 
+function gameLinkCtx(store = {}) {
+  const state = { cards: [], books: [], lib: [], words: [], plan: { courses: [], events: [], goals: [] }, mind: { journal: [{ d: '2026-12-01', txt: 'PRIVATE JOURNAL' }], rev: {}, focus: {} }, problems: { tracks: {}, hist: [], daily: {} }, brain: { policy: {} }, finance: {}, sec: {} };
+  const ctx = makeBrowserCtx({
+    S: state,
+    document: { addEventListener() {} },
+    localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = v; } },
+    save: () => {}
+  });
+  ['js/21-behavior-telemetry.js', 'js/29-game-link.js', 'js/20-personal-neural-net.js'].forEach(f => vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx));
+  return { ctx, state, store };
+}
+
+const gameFile = (play = {}) => ({
+  schema: 'bm-signals/2',
+  exportedAt: '2026-12-24T12:00:00.000Z',
+  play: { samples: 200, success: 0.6, pace: { n: 150, p25: 4, med: 8, p75: 20 }, fatigue: { b0_10: { ok: 80, n: 100 }, b45p: { ok: 20, n: 50 } }, ...play }
+});
+
+test('game link: play data moves only its two input neurons, by a small bounded amount', () => {
+  const { ctx } = gameLinkCtx();
+  const plain = ctx.SFNeuralNet.encodeContext(null, 12);
+  assert.equal(ctx.SFGameLink.importGame(gameFile()), true);
+  const linked = ctx.SFNeuralNet.encodeContext(null, 12);
+  const changed = [];
+  Object.keys(plain.bySection).forEach(sec => plain.bySection[sec].forEach((v, i) => {
+    const d = Math.abs(v - linked.bySection[sec][i]);
+    if (d > 1e-9) { changed.push(`${sec}${i}`); assert.ok(d <= 0.12); }
+  }));
+  assert.deepEqual(changed.sort(), ['mind0', 'test6']);
+  ctx.SFGameLink.setEnabled(false);
+  assert.deepEqual([...ctx.SFNeuralNet.encodeContext(null, 12).flat], [...plain.flat]);
+});
+
+test('game link: importing and simulating never touch the real net or the study save', () => {
+  const { ctx, state, store } = gameLinkCtx();
+  // First use fills in empty defaults with or without the link, so take the snapshot after that
+  ctx.SFNeuralNet.encodeContext(null, 12);
+  ctx.SFNeuralNet.trainEpoch(1);
+  const before = JSON.stringify(state);
+  ctx.SFGameLink.importGame(gameFile());
+  assert.equal(ctx.SFNeuralNet.trainEpoch(20).isolated, true);
+  assert.ok(JSON.stringify(state) === before, 'the study save changed');
+  assert.deepEqual(Object.keys(store), ['sf_game_link_v1']);
+});
+
+test('game link: junk files are refused and wild numbers are clamped', () => {
+  const { ctx } = gameLinkCtx();
+  [null, 'x', {}, { schema: 'bm-signals/1', play: {} }, { schema: 'bm-signals/2' }].forEach(x => assert.equal(ctx.SFGameLink.importGame(x), false));
+  assert.equal(ctx.SFGameLink.importGame(gameFile({ samples: 1e99, pace: { n: 1e9, p25: -5, med: 'x', p75: Infinity }, fatigue: { b0_10: { ok: 9, n: 2 } } })), true);
+  assert.ok(ctx.SFNeuralNet.encodeContext(null, 12).flat.every(Number.isFinite));
+  assert.equal(ctx.SFGameLink.simulatedSec(() => 0.5, 10), null);
+});
+
+test('game link: simulated timing follows the player and falls back without data', () => {
+  const { ctx } = gameLinkCtx();
+  const link = ctx.SFGameLink;
+  assert.equal(link.simulatedSec(() => 0.5, 10), null);
+  assert.equal(link.simulatedMissScale(1), 1);
+  link.importGame(gameFile());
+  assert.ok(Math.abs(link.simulatedSec(() => 0.25, 10) - 5) < 1e-9);
+  assert.ok(Math.abs(link.simulatedSec(() => 0.5, 10) - 10) < 1e-9);
+  assert.ok(Math.abs(link.simulatedSec(() => 0.75, 10) - 25) < 1e-9);
+  assert.equal(link.simulatedMissScale(0), 1);
+  assert.ok(link.simulatedMissScale(1) > 1.5);
+});
+
+test('game link: the shared file has weights and rates but nothing the person wrote', () => {
+  const { ctx } = gameLinkCtx();
+  const out = ctx.SFGameLink.buildExport();
+  assert.equal(out.schema, 'study-forge-signals/2');
+  assert.deepEqual(Object.keys(out).sort(), ['exportedAt', 'generation', 'human', 'schema', 'source']);
+  assert.ok(Object.values(out.generation.angleWeights).every(w => w >= 0.4 && w <= 2));
+  assert.ok(!JSON.stringify(out).includes('PRIVATE'));
+});
+
+test('game link server: serves this computer only and never writes in the game folder', async () => {
+  const http = await import('node:http');
+  const link = await import('../desktop/sf-game-link.mjs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-game-'));
+  const prev = process.env.SF_APP_DATA;
+  process.env.SF_APP_DATA = dir;
+  const gameDir = path.join(dir, 'Unity Spark GM', 'exports');
+  fs.mkdirSync(gameDir, { recursive: true });
+  fs.writeFileSync(path.join(gameDir, 'bm-signals.json'), JSON.stringify(gameFile()));
+  const srv = http.createServer((req, res) => link.handleGameLinkHttp(req, res));
+  await new Promise(r => srv.listen(0, '127.0.0.1', r));
+  const port = srv.address().port;
+  const call = (method, headers, body) => new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port, method, path: '/sf-game', headers }, res => {
+      let text = '';
+      res.on('data', d => { text += d; });
+      res.on('end', () => resolve({ code: res.statusCode, text }));
+    });
+    req.on('error', reject);
+    req.end(body);
+  });
+  try {
+    const ok = { 'X-SF-Game': '1' };
+    assert.equal(JSON.parse((await call('GET', ok)).text).game.schema, 'bm-signals/2');
+    assert.equal((await call('GET', {})).code, 403);
+    assert.equal((await call('GET', { ...ok, Host: 'evil.example' })).code, 403);
+    assert.equal((await call('POST', { ...ok, Origin: 'http://evil.example' }, '{}')).code, 403);
+    assert.equal((await call('POST', ok, '{"schema":"other"}')).code, 400);
+    assert.equal((await call('POST', ok, JSON.stringify({ schema: 'study-forge-signals/2', human: {} }))).code, 200);
+    assert.equal(JSON.parse(fs.readFileSync(link.studyForgeFile(), 'utf8')).schema, 'study-forge-signals/2');
+    assert.deepEqual(fs.readdirSync(gameDir), ['bm-signals.json']);
+    fs.writeFileSync(path.join(gameDir, 'bm-signals.json'), '{"half":');
+    assert.equal(JSON.parse((await call('GET', ok)).text).game, null);
+  } finally {
+    srv.close();
+    if (prev == null) delete process.env.SF_APP_DATA; else process.env.SF_APP_DATA = prev;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 function makeNeuralCtx(extra = {}) {
   const state = {
     cards: [], lib: [], books: [], words: [],
