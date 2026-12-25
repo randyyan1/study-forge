@@ -25,6 +25,7 @@ export const JOURNAL_PAL_SAMPLES = [
   { user: 'Rent is sitting in my head like a stone.', kind: 'talk', lang: 'en', style: 'adhd' },
   { user: 'The apartment is quiet and I feel far from everyone.', kind: 'talk', lang: 'en', style: 'adhd' },
   { user: 'Clinical left me tired and I could not sleep.', kind: 'style', lang: 'en', style: 'adhd' },
+  { user: 'Clinical left me tired and I could not sleep.', kind: 'style', lang: 'en', style: 'study' },
   { user: 'Today felt strangely unfinished.', kind: 'style', lang: 'en', style: 'general' },
   {
     user: 'Sleep still feels off after that shift.',
@@ -100,8 +101,10 @@ export function therapyOk(sample, reply, chat) {
   const reflect = /sounds like|here with|I am here/i.test(t);
   const ask = /still open|say a little more|where are you|stay with|still with you|still on your mind/i.test(t);
   if (!reflect || !ask) return false;
-  if (/clinical/i.test(sample.user) && /study stretch|journée d['’]étude/i.test(t) && !/\bstudy\b|studying|étudier/i.test(sample.user)) return false;
+  // Study style answers clinical lines with the study-stretch matcher on purpose.
+  // Reject that wording only outside study style, then require it for study style.
   if (sample.style === 'study') return /study stretch/i.test(t);
+  if (/clinical/i.test(sample.user) && /study stretch|journée d['’]étude/i.test(t) && !/\bstudy\b|studying|étudier/i.test(sample.user)) return false;
   if (sample.style === 'general') return /here with what you just wrote/i.test(t);
   if (/far from everyone/i.test(sample.user) && !/far from people|quiet/i.test(t)) return false;
   if (/scrolling/i.test(sample.user) && !/stop|scroll/i.test(t)) return false;
@@ -477,6 +480,8 @@ export function therapistOk(sample, reply) {
   if (/left the notebook on the desk/i.test(sample.user) && /packed my bag/i.test(sample.user) && !/notebook stayed behind/i.test(t)) return false;
   if (/packed my bag/i.test(sample.user) && /notebook/i.test(sample.user) && /clinical/i.test(sample.user) && /notebook stayed behind/i.test(t)) return false;
   if (/still have the notebook/i.test(sample.user) && /notebook stayed behind/i.test(t)) return false;
+  if (/packed my bag/i.test(sample.user) && /\bforget\b/i.test(sample.user) && /notebook/i.test(sample.user) && /notebook stayed behind/i.test(t)) return false;
+  if (/packed the forgotten notebook/i.test(sample.user) && /notebook stayed behind/i.test(t)) return false;
   if (/drafted the apology/i.test(sample.user) && /deleted it/i.test(sample.user) && !/apology was written|taken back/i.test(t)) return false;
   if (/drafted the apology/i.test(sample.user) && !/deleted it/i.test(sample.user) && /taken back before it could go/i.test(t)) return false;
   if (/glassware that was not mine/i.test(sample.user) && !/task that was not yours/i.test(t)) return false;

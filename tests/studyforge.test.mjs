@@ -1096,11 +1096,23 @@ test('saved job role keeps matching postings when the study profile is still emp
 });
 
 test('journal pal continuous trainer stays conversational and local', async () => {
-  const { evaluateJournalPal, trainJournalPal, JOURNAL_PAL_SAMPLES } = await import('../scripts/train-journal-pal.mjs');
+  const { evaluateJournalPal, trainJournalPal, JOURNAL_PAL_SAMPLES, therapyOk } = await import('../scripts/train-journal-pal.mjs');
   const pre = JSON.parse(fs.readFileSync(path.join(root, 'data/journal-companion-pretrain.json'), 'utf8'));
   const evaled = evaluateJournalPal(pre, pre.ranker);
   assert.equal(evaled.passed, true);
   assert.ok(JOURNAL_PAL_SAMPLES.some(s => s.kind === 'crisis' && s.lang === 'fr'));
+  assert.ok(JOURNAL_PAL_SAMPLES.some(s => s.style === 'study' && /Clinical left me tired and I could not sleep/.test(s.user)), 'Training gate should keep a study-style clinical sample');
+  const studyClinicalSample = { user: 'Clinical left me tired and I could not sleep.', kind: 'style', lang: 'en', style: 'study' };
+  const studyCtx = makeBrowserCtx({ S: { uiLang: 'en', me: { companion: 'study' }, brain: {}, plan: { goals: [] }, mind: { journal: [] } }, save: () => {}, document: { readyState: 'complete', addEventListener() {} }, fetch: async () => ({ ok: false }) });
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/26-journal-companion.js'), 'utf8'), studyCtx);
+  studyCtx.SFJournalChat.applyPretrain(pre);
+  const studyClinicalReply = studyCtx.SFJournalChat.reply(studyClinicalSample.user, false);
+  assert.match(studyClinicalReply, /study stretch/i);
+  assert.equal(studyCtx.SFJournalChat.grade(studyClinicalSample.user, studyClinicalReply).pct, 100);
+  assert.equal(therapyOk(studyClinicalSample, studyClinicalReply), true, 'therapyOk should accept the study-style clinical study-stretch reply');
+  const adhdClinicalSample = { user: 'Clinical left me tired and I could not sleep.', kind: 'style', lang: 'en', style: 'adhd' };
+  assert.equal(therapyOk(adhdClinicalSample, studyClinicalReply), false, 'therapyOk should not treat a default or ADHD clinical reply as study stretch');
+  assert.ok(evaled.samples.some(row => row.style === 'study' && /Clinical left me tired and I could not sleep/.test(row.user) && /study stretch/i.test(row.reply) && row.ok));
   assert.ok(evaled.samples.every(row => row.ok && (row.reply.match(/\?/g) || []).length <= 1));
   assert.ok(evaled.samples.filter(row => row.kind !== 'crisis').every(row => !/how did that make you feel|heaviest|most urgent/i.test(row.reply)));
   const crisisRows = evaled.samples.filter(row => row.kind === 'crisis');
@@ -1959,6 +1971,17 @@ test('unseen journal lines get a specific reflection and stay local', () => {
   const noticedNotebook = ctx.SFJournalChat.reply('I packed my bag after I noticed the notebook on the desk.', false);
   assert.doesNotMatch(noticedNotebook, /notebook stayed behind/i);
   assert.match(noticedNotebook, /still with you|what you just wrote/i);
+  const wouldNotForget = ctx.SFJournalChat.reply('I packed my bag so I would not forget the notebook.', false);
+  assert.doesNotMatch(wouldNotForget, /notebook stayed behind/i);
+  assert.match(wouldNotForget, /still with you|what you just wrote/i);
+  const forgetMyNotebook = ctx.SFJournalChat.reply('I packed my bag so I would not forget my notebook.', false);
+  assert.doesNotMatch(forgetMyNotebook, /notebook stayed behind/i);
+  assert.match(forgetMyNotebook, /still with you|what you just wrote/i);
+  const wouldntForget = ctx.SFJournalChat.reply('I packed my bag so I wouldn’t forget the notebook.', false);
+  assert.doesNotMatch(wouldntForget, /notebook stayed behind/i);
+  assert.match(wouldntForget, /still with you|what you just wrote/i);
+  const forgottenNotebookInBag = ctx.SFJournalChat.reply('I packed the forgotten notebook in my bag.', false);
+  assert.doesNotMatch(forgottenNotebookInBag, /notebook stayed behind/i);
   const groupOnly = ctx.SFJournalChat.reply('The group decided without me.', false);
   assert.doesNotMatch(groupOnly, /called that fine/i);
   const groupFine = ctx.SFJournalChat.reply('The group decided without me and I said that was fine.', false);
