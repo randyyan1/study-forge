@@ -1060,6 +1060,24 @@ test('student nurse search keeps student titles and skips licensed nurse titles'
   for (const title of ['Staff Nurse Aide', 'Clinic Nurse Aide', 'staff nurse aide', 'clinic nurse aide']) {
     assert.equal(fit(title), true, title);
   }
+  for (const title of ['Externat', 'Externats', 'Externat en soins infirmiers', 'externat', 'externats']) {
+    assert.equal(fit(title), true, title);
+  }
+  for (const title of [
+    'Personal Support Worker - RN Supervision',
+    'Nursing Extern - Pathway to RN',
+    'hospital porter - RN Supervision',
+    'Hospital Porter RN Supervision',
+    'patient attendant - RN Supervision',
+    'patient attendant RN supervision',
+    'PSW - RN Supervision',
+    'PSW RN Supervision',
+    'personal support worker',
+    'nursing extern',
+    'porter'
+  ]) {
+    assert.equal(fit(title), true, title);
+  }
   const kept = ctx.SFJobs.keepStrongJobs([
     { title: 'External Nurse Specialist', pay: '$40.00 hourly' },
     { title: 'Health Reporter', pay: '$35.00 hourly' },
@@ -1076,9 +1094,47 @@ test('student nurse search keeps student titles and skips licensed nurse titles'
     { title: 'RN externe', pay: '$41.00 hourly' },
     { title: 'infirmière autorisée externe', pay: '$42.00 hourly' },
     { title: 'registered nurse externship', pay: '$43.00 hourly' },
-    { title: 'registered nurse', pay: '$45.00 hourly' }
+    { title: 'registered nurse', pay: '$45.00 hourly' },
+    { title: 'Externat en soins infirmiers', pay: '$28.75 hourly' },
+    { title: 'Personal Support Worker - RN Supervision', pay: '$28.25 hourly' },
+    { title: 'Nursing Extern - Pathway to RN', pay: '$29.25 hourly' }
   ]).map(job => job.title).join();
-  assert.equal(kept, 'personal support worker,hospital porter,patient attendant,nursing extern,Nurse Externship,Nursing Externship,Externship,Externe,Infirmière externe');
+  assert.equal(kept, 'personal support worker,hospital porter,patient attendant,nursing extern,Nurse Externship,Nursing Externship,Externship,Externe,Infirmière externe,Externat en soins infirmiers,Personal Support Worker - RN Supervision,Nursing Extern - Pathway to RN');
+});
+
+test('student nurse search keeps Externat titles and RN supervision student roles', () => {
+  const resumes = [
+    'Nursing student in Ottawa.',
+    'Nursing student in Ottawa. Hospital clinical placement and patient care.'
+  ];
+  for (const resume of resumes) {
+    const state = { briefing: { preferences: { resume }, accounts: {}, jobs: [], results: [] }, me: { bg: '' }, studyUnits: [], plan: { transcripts: [] }, mind: { journal: [] } };
+    const ctx = makeBrowserCtx({ S: state, esc: s => s, save: () => {}, render: () => {}, toast: () => {}, ACTIONS: {}, val: () => '', document: { addEventListener() {} } });
+    vm.runInContext(fs.readFileSync(path.join(root, 'js/22-briefing.js'), 'utf8'), ctx);
+    const fit = title => ctx.SFJobs.jobFitsProfile({ title });
+    for (const title of ['Externat', 'Externats', 'Externat en soins infirmiers', 'Externe', 'Nurse Externship', 'Nursing Externship', 'Externship', 'Nurse Extern', 'Nursing Extern', 'Infirmière externe', 'nurse aide', 'Staff Nurse Aide', 'Clinic Nurse Aide']) {
+      assert.equal(fit(title), true, `${resume} :: ${title}`);
+    }
+    for (const title of ['Personal Support Worker - RN Supervision', 'Nursing Extern - Pathway to RN', 'hospital porter - RN Supervision', 'patient attendant - RN Supervision', 'PSW - RN Supervision']) {
+      assert.equal(fit(title), true, `${resume} :: ${title}`);
+    }
+    for (const title of ['RN externe', 'registered nurse externe', 'registered nurse', 'nursing supervisor', 'director of nursing', 'Health Reporter', 'External Nurse Specialist', 'RPN externe', 'LPN externship']) {
+      assert.equal(fit(title), false, `${resume} :: ${title}`);
+    }
+    const kept = ctx.SFJobs.keepStrongJobs([
+      { title: 'Externat', pay: '$28.00 hourly' },
+      { title: 'Externats', pay: '$28.10 hourly' },
+      { title: 'Externat en soins infirmiers', pay: '$28.20 hourly' },
+      { title: 'Personal Support Worker - RN Supervision', pay: '$28.30 hourly' },
+      { title: 'Nursing Extern - Pathway to RN', pay: '$28.40 hourly' },
+      { title: 'RN externe', pay: '$40.00 hourly' },
+      { title: 'registered nurse externe', pay: '$41.00 hourly' },
+      { title: 'Health Reporter', pay: '$35.00 hourly' },
+      { title: 'External Nurse Specialist', pay: '$40.00 hourly' },
+      { title: 'registered nurse', pay: '$45.00 hourly' }
+    ]).map(job => job.title).join();
+    assert.equal(kept, 'Externat,Externats,Externat en soins infirmiers,Personal Support Worker - RN Supervision,Nursing Extern - Pathway to RN', resume);
+  }
 });
 
 test('student nurse search keeps nurse aides and drops Health Reporter on a clinical resume', () => {
