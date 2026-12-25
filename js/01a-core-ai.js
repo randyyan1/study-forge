@@ -519,20 +519,31 @@ async function restoreBackupObject(rawObj){
   const legacyHeavy=(!bundle&&rawObj&&rawObj._neuralHeavy&&typeof rawObj._neuralHeavy==='object')?rawObj._neuralHeavy:null;
   const clean=Object.assign({},rawObj);
   delete clean._backupBundle;delete clean._neuralHeavy;
-  S=clean;normState();
-  const nh=(bundle&&bundle.neuralHeavy)||legacyHeavy;
-  if(nh&&window.SFNeuralNet&&SFNeuralNet.hydrateHeavyState){
-    SFNeuralNet.hydrateHeavyState(nh,true);
+  const prev=S;
+  const prevNeural=(window.SFNeuralNet&&SFNeuralNet.exportHeavyState)?SFNeuralNet.exportHeavyState():null;
+  try{
+    S=clean;normState();
+    const nh=(bundle&&bundle.neuralHeavy)||legacyHeavy;
+    if(nh&&window.SFNeuralNet&&SFNeuralNet.hydrateHeavyState){
+      SFNeuralNet.hydrateHeavyState(nh,true);
+    }
+    // Persist the restored snapshot before media writes. A failed forced write must
+    // not leave memory on the backup while later saves stay locked.
+    await persistHeavyToIdb(true);
+    if(bundle){
+      for(const [id,pgs] of Object.entries(bundle.docPages||{})){if(Array.isArray(pgs))await tputPages(id,pgs)}
+      for(const [id,ink] of Object.entries(bundle.docInk||{})){if(ink)await tput('ink_'+id,ink)}
+      for(const [id,imgs] of Object.entries(bundle.docImgs||{})){if(imgs)await tput(id+'_imgs',imgs)}
+      for(const [k,im] of Object.entries(bundle.ioImgs||{})){if(im)await tput(k,im)}
+      for(const [pid,ph] of Object.entries(bundle.photos||{})){if(ph)await tput('photo_'+pid,ph)}
+    }
+    save();
+    return {restoredHeavy:!!nh,docPagesCount:bundle?Object.keys(bundle.docPages||{}).length:0};
+  }catch(err){
+    S=prev;
+    if(prevNeural&&window.SFNeuralNet&&SFNeuralNet.hydrateHeavyState)SFNeuralNet.hydrateHeavyState(prevNeural,true);
+    throw err;
   }
-  if(bundle){
-    for(const [id,pgs] of Object.entries(bundle.docPages||{})){if(Array.isArray(pgs))await tputPages(id,pgs)}
-    for(const [id,ink] of Object.entries(bundle.docInk||{})){if(ink)await tput('ink_'+id,ink)}
-    for(const [id,imgs] of Object.entries(bundle.docImgs||{})){if(imgs)await tput(id+'_imgs',imgs)}
-    for(const [k,im] of Object.entries(bundle.ioImgs||{})){if(im)await tput(k,im)}
-    for(const [pid,ph] of Object.entries(bundle.photos||{})){if(ph)await tput('photo_'+pid,ph)}
-  }
-  await persistHeavyToIdb(true);save();
-  return {restoredHeavy:!!nh,docPagesCount:bundle?Object.keys(bundle.docPages||{}).length:0};
 }
 window.SFStorage={PAGE_CHUNK_SIZE,CARD_SHARD_SIZE,tputPages,tgetPages,tgetPageChunk,tdelPages,markCardsDirty,markHeavyDirty,exportBackupObject,restoreBackupObject,flushPromise:()=>_persistChain};
 
@@ -801,6 +812,13 @@ async function hydrateHeavyFromIdb(){
 }
 
 function flush(){
+  // Keep a save that landed during hydrate. Clearing the timer and returning would
+  // drop that write, and a successful hydrate only calls save() when the merge changed state.
+  if(!_idbHydrated){
+    clearTimeout(_sv);
+    _sv=setTimeout(flush,window.SFWorkload?SFWorkload.profile().saveDebounceMs:400);
+    return;
+  }
   clearTimeout(_sv);_sv=0;if(typeof checkAch==='function')checkAch(true);
   // Heavy neural history lives in IndexedDB. Do not write it until hydration finishes,
   // or an early save replaces replay, validation, anchors, and the ingest queue with empty memory.
@@ -808,8 +826,8 @@ function flush(){
     persistHeavyToIdb();
   }
   // Do not replace localStorage or the recovery blob until hydration finished successfully.
-  // An in-progress hydrate still has pre-hydrate memory, and a failed hydrate is short of the durable store.
-  if(!_idbHydrated||_idbHydrateFailed)return;
+  // A failed hydrate is short of the durable store.
+  if(_idbHydrateFailed)return;
   let packed='';
   const put=()=>{packed=buildCompactLsPayload();localStorage.setItem(K,packed)};
   try{put()}catch(e){prune();try{put()}catch(e2){if(typeof toast==='function')toast('Storage is full: download a backup in Settings')}}

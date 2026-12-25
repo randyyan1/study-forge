@@ -101,6 +101,11 @@ window.SFNoteEngine = (() => {
 
   const SUBJECT_VERB = /^(?:is|are|was|were|increases?|decreases?|reduces?|lowers|raises?|falls?|blocks?|inhibits?|prevents|stimulates?|allows?|causes?|caused|stabilizes?|moves?|initiates?|delays?|sets?|creates?|produces?|begins?|releases?|binds?|limits?|forms?|buffers?|reabsorbs?|contracts?|depends?|emulsif(?:y|ies)|coordinates?|slows?|depolarizes?|requires?|stays?|occurs?|converts?|constricts?|opens?|catalyz(?:e|es)|senses?|keeps?|controls|secretes?|receives?|ejects?|conducts?|stores|filters|breaks?|absorbs?|maintains?|refracts?|acts|returns|relax(?:es)?|fires?|enters?|reaches?|expands?|changes|carries|pumps|works|focuses)$/i;
   const ACTION_VERB = /\b(?:increases?|decreases?|reduces?|lowers|raises?|blocks?|inhibits?|stimulates?|allows?|causes?|slows?|emulsif(?:y|ies)|coordinates?|releases?|initiates?|converts?|constricts?|opens?|catalyz(?:e|es)|senses?|delays?|reabsorbs?|begins?|buffers?|produces?|limits?|keeps?|creates?|forms?|depends?|binds?|contracts?|controls|secretes?|receives?|ejects?|conducts?|stores|filters|breaks?|absorbs?|maintains?|refracts?|acts|returns|relax(?:es)?|fires?|changes|prevents|carries|pumps|works|focuses)\b/i;
+  // Plural notes use the bare verb. Those bare forms also appear inside subjects
+  // such as "lower esophageal sphincter" and "venous return", so they count as verbs
+  // only after a plural subject has already been read.
+  const PLURAL_VERB = /^(?:lower|prevent|control|store|filter|act|return|change|carry|pump|work|focus)$/i;
+  const PLURAL_ACTION_VERB = /\b(?:lower|prevent|control|store|filter|act|return|change|carry|pump|work|focus)\b/i;
 
   function subjectOf(sentence) {
     const raw = String(sentence || '').replace(/[.]+$/, '').trim();
@@ -111,7 +116,12 @@ window.SFNoteEngine = (() => {
     if (colonHead) return colonHead;
     const words = stripped.split(/\s+/).filter(Boolean);
     let cut = 0;
-    while (cut < words.length && cut < 8 && !SUBJECT_VERB.test(words[cut].replace(/[^A-Za-zÀ-ÿ0-9-]/g, ''))) cut += 1;
+    while (cut < words.length && cut < 8) {
+      const word = words[cut].replace(/[^A-Za-zÀ-ÿ0-9-]/g, '');
+      const subjectSoFar = words.slice(0, cut).join(' ');
+      if (SUBJECT_VERB.test(word) || (subjectSoFar && pluralSubject(subjectSoFar) && PLURAL_VERB.test(word))) break;
+      cut += 1;
+    }
     if (cut > 0 && cut < words.length) {
       const subject = words.slice(0, cut).join(' ').replace(/[,:;]+$/, '');
       if (/^(?:sa|av|sinoatrial|atrioventricular)$/i.test(subject) && /\bnode\b/i.test(raw)) return `${subject} node`;
@@ -915,7 +925,7 @@ window.SFNoteEngine = (() => {
         pushCand(`${plural ? 'What are' : 'What is'} ${article}${subject}?`, p.mechanism, 'if_cond', { sourceText: p.raw });
       } else if (hasExplicitIf) {
         pushCand(`What happens when ${label}?`, p.mechanism, 'if_cond', { sourceText: p.raw });
-      } else if (subject && ACTION_VERB.test(p.raw)) {
+      } else if (subject && (ACTION_VERB.test(p.raw) || (plural && PLURAL_ACTION_VERB.test(p.raw)))) {
         pushCand(`What ${plural ? 'do' : 'does'} ${article}${subject} do?`, p.mechanism, 'if_cond', { sourceText: p.raw });
       } else {
         pushCand(`${plural ? 'What are' : 'What is'} ${article}${subject}?`, p.mechanism, 'if_cond', { sourceText: p.raw });

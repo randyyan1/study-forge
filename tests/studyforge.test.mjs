@@ -1845,6 +1845,22 @@ test('unseen journal lines get a specific reflection and stay local', () => {
     };
   })();
   assert.ok(cardFix.sphincter.cards.some(card => /lower esophageal sphincter/i.test(card.front)));
+  const pluralVerbs = (() => {
+    const cardSrc = fs.readFileSync(path.join(root, 'js/16-notes-to-cards-engine.js'), 'utf8');
+    const cardState = { cards: [], studyUnits: [], brain: {} };
+    const cardCtx = makeBrowserCtx({ window: {}, S: cardState, addCard: (f, b, d) => cardState.cards.push({ front: f, back: b, deck: d }), rid: () => 'r1', save: () => {} });
+    vm.runInContext(cardSrc, cardCtx);
+    return {
+      lower: cardCtx.window.SFNoteEngine.generateFromText('Baroreceptors lower heart rate.', { maxCards: 4 }),
+      prevent: cardCtx.window.SFNoteEngine.generateFromText('Sphincters prevent reflux.', { maxCards: 4 }),
+      filter: cardCtx.window.SFNoteEngine.generateFromText('Kidneys filter blood.', { maxCards: 4 }),
+      change: cardCtx.window.SFNoteEngine.generateFromText('Lenses change shape.', { maxCards: 4 })
+    };
+  })();
+  assert.ok(pluralVerbs.lower.cards.some(card => /What do Baroreceptors do\?/i.test(card.front)));
+  assert.ok(pluralVerbs.prevent.cards.some(card => /What do Sphincters do\?/i.test(card.front)));
+  assert.ok(pluralVerbs.filter.cards.some(card => /What do Kidneys do\?/i.test(card.front)));
+  assert.ok(pluralVerbs.change.cards.some(card => /What do Lenses do\?/i.test(card.front)));
   assert.ok(cardFix.hormone.cards.some(card => /thyroid hormone/i.test(card.front)));
   assert.ok(cardFix.membrane.cards.every(card => !/membrane potential membrane potential/i.test(card.front)));
   assert.ok(cardFix.diagram.cards.some(card => /left ventricle|right ventricle/i.test(`${card.front} ${card.back}`)));
@@ -2325,7 +2341,8 @@ test('real study events become neural samples and predictions feed matrix and ca
   assert.match(coreHydrate, /if\(!_idbHydrateFailed\)persistHeavyToIdb\(\)/);
   assert.match(coreHydrate, /if\(_idbHydrateFailed&&!force\)return _persistChain/);
   assert.match(coreHydrate, /if\(_idbHydrated&&!_idbHydrateFailed\)/);
-  assert.match(coreHydrate, /if\(!_idbHydrated\|\|_idbHydrateFailed\)return;/);
+  assert.match(coreHydrate, /if\(!_idbHydrated\)\{/);
+  assert.match(coreHydrate, /if\(_idbHydrateFailed\)return;/);
   assert.match(coreHydrate, /if\(force\)throw err/);
   assert.match(coreHydrate, /if\(!_idbHydrated\|\|_idbHydrateFailed\)throw new Error/);
   assert.match(coreHydrate, /tgetChecked\('__sf_state_backup'\)/);
@@ -2754,6 +2771,7 @@ test('failed forced persist does not report a successful backup restore', async 
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(lsWrites.length, 0, 'A restore whose forced persist failed must not unlock localStorage saves');
   assert.equal(store.get('__sf_state_backup').json, goodBackup.json, 'A failed forced persist must not replace the recovery blob');
+  assert.equal(ctx.S.cards[0].id, 'partial-card', 'A failed restore must put memory back on the pre-restore snapshot');
 });
 
 test('flush before hydrate finishes does not replace recovery or localStorage', async () => {
@@ -2803,6 +2821,99 @@ test('flush before hydrate finishes does not replace recovery or localStorage', 
   await hydrating;
   assert.equal(vm.runInContext('_idbHydrated', ctx), true);
   assert.equal(vm.runInContext('_idbHydrateFailed', ctx), false);
+});
+
+test('save during hydrate still reaches localStorage after hydrate finishes', async () => {
+  const core = fs.readFileSync(path.join(root, 'js/01a-core-ai.js'), 'utf8');
+  const start = core.indexOf('let _idbConn=null;');
+  const end = core.indexOf('// ==================== AI CONFIG');
+  const store = new Map([
+    ['__sf_heavy', { cardShards: 1, books: [], journal: [], sessions: [], neuralHeavy: null }],
+    ['__sf_cards_s0', [{ id: 'durable-card', front: 'Kept', back: 'Safe' }]],
+    ['__sf_state_backup', { t: 9, json: JSON.stringify({ cards: [{ id: 'durable-card' }] }) }]
+  ]);
+  const delayedIdb = {
+    open() {
+      const req = {};
+      setTimeout(() => {
+        const db = {
+          createObjectStore() {},
+          close() {},
+          transaction() {
+            const tx = {
+              objectStore() {
+                return {
+                  get(key) {
+                    const q = {};
+                    setTimeout(() => {
+                      q.result = store.get(key);
+                      if (q.onsuccess) q.onsuccess();
+                    }, 40);
+                    return q;
+                  },
+                  put(value, key) {
+                    const q = {};
+                    queueMicrotask(() => {
+                      store.set(key, value);
+                      if (q.onsuccess) q.onsuccess();
+                      if (tx.oncomplete) tx.oncomplete();
+                    });
+                    return q;
+                  }
+                };
+              }
+            };
+            return tx;
+          }
+        };
+        req.result = db;
+        if (req.onupgradeneeded) req.onupgradeneeded();
+        if (req.onsuccess) req.onsuccess();
+      }, 0);
+      return req;
+    }
+  };
+  const state = {
+    cards: [{ id: 'durable-card', front: 'Kept', back: 'Safe' }],
+    books: [],
+    lib: [],
+    docs: [],
+    sessions: [],
+    mind: { journal: [] },
+    problems: { hist: [], qaDb: [] },
+    hub: { pass: {}, defs: {}, wotd: {}, st: {} },
+    brain: {},
+    t: 1
+  };
+  const lsWrites = [];
+  const ctx = makeBrowserCtx({
+    S: state,
+    K: 'studyforge-v1',
+    _sfHadLocalState: true,
+    indexedDB: delayedIdb,
+    navigator: {},
+    localStorage: { getItem: () => null, setItem(key, value) { lsWrites.push([key, value]); } },
+    document: { addEventListener() {}, hidden: false },
+    addEventListener() {},
+    logicalDay: () => '2026-12-24',
+    normState() {},
+    checkAch() {},
+    renderBg() {},
+    setTimeout,
+    clearTimeout,
+    SFWorkload: { profile: () => ({ saveDebounceMs: 15 }) }
+  });
+  vm.runInContext(core.slice(start, end), ctx);
+  const hydrating = ctx.hydrateHeavyFromIdb();
+  ctx.S.cards[0] = { id: 'durable-card', front: 'Edited during hydrate', back: 'Safe' };
+  vm.runInContext('save()', ctx);
+  await new Promise(resolve => setTimeout(resolve, 25));
+  assert.equal(vm.runInContext('_idbHydrated', ctx), false, 'The debounce flush should land while hydrate is still reading');
+  await hydrating;
+  await new Promise(resolve => setTimeout(resolve, 80));
+  assert.equal(vm.runInContext('_idbHydrateFailed', ctx), false);
+  assert.ok(lsWrites.some(([, value]) => String(value).includes('Edited during hydrate')), 'A save during hydrate must reach localStorage after hydrate finishes');
+  assert.match(String(store.get('__sf_state_backup').json), /Edited during hydrate/);
 });
 
 function loadNotifyCtx(extra = {}) {
