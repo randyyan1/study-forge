@@ -442,9 +442,10 @@ test('home keeps briefing beside today and literature underneath', () => {
   const home = fs.readFileSync(path.join(root, 'js/07-home-hub.js'), 'utf8');
   const css = fs.readFileSync(path.join(root, 'styles/theme.css'), 'utf8');
   const nav = fs.readFileSync(path.join(root, 'js/02-navigation-state.js'), 'utf8');
-  const briefAt = home.indexOf('briefingHomeHTML');
-  const readAt = home.indexOf('TODAY’S READ');
-  const litAt = home.indexOf('home-literature');
+  const page = home.slice(home.indexOf('v.innerHTML = hubTabsHTML() + homeNextStepHTML()'));
+  const briefAt = page.indexOf('briefingHomeHTML');
+  const readAt = page.indexOf(': readCard + wordCard');
+  const litAt = page.indexOf("'literature' ? '' : litBlock");
   assert.ok(briefAt > 0 && briefAt < readAt && readAt < litAt);
   assert.match(css, /\.home-top-grid\{display:grid/);
   assert.doesNotMatch(nav, /id:'brief'/);
@@ -6878,4 +6879,255 @@ test('paper research accepts a plain background string', async () => {
   vm.runInContext(fs.readFileSync(path.join(root, 'js/11-research-engine.js'), 'utf8'), ctx);
   await ctx.SFResearch.researchPapers('Nursing student');
   assert.match(asked, /about: Nursing student\./);
+});
+
+function makeRemember({ journal = [], goals = [], reminders = [], day = '2026-12-24' } = {}) {
+  const made = makeDecisionCtx({ mind: { journal, reminders, rev: {}, focus: {}, echoes: [] }, plan: { courses: [], events: [], transcripts: [], goals }, briefing: { place: 'Ottawa', query: 'nurse', preferences: { currentJob: 'x', currentPay: '1' } } });
+  made.ctx.normWord = s => String(s || '').toLowerCase();
+  made.ctx.logicalDay = () => day;
+  vm.runInContext(extractFunction('js/05-views-journal-mind-read.js', 'journalCrisis'), made.ctx);
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/32-remember.js'), 'utf8'), made.ctx);
+  return Object.assign(made, { rem: made.ctx.SFRemember, setDay: d => { made.ctx.logicalDay = () => d; } });
+}
+
+test('goal check-ins come sooner as the date gets closer and stop once answered', () => {
+  const near = { id: 'g1', title: 'Submit form', prog: 0, date: '2026-12-25', checkedAt: '2026-12-23' };
+  const far = { id: 'g2', title: 'Learn piano', prog: 20, date: '2027-06-01', checkedAt: '2026-12-10' };
+  const { rem, setDay, state, ctx } = makeRemember({ goals: [far, near] });
+  assert.equal(rem.goalCheck().goal.id, 'g1');
+  assert.match(rem.html(), /Due in 1 day\. How is it going\?/);
+  state.clarify = { firstAt: Date.now(), lastAskedAt: Date.now() };
+  assert.equal(ctx.SFBrain.clarifyDue(), true, 'A goal due tomorrow does not wait for the usual gap');
+  rem.answerGoal('g1', 'done');
+  assert.equal(near.prog, 100);
+  assert.equal(rem.goalCheck(), null, 'A distant goal checked two weeks ago can wait');
+  setDay('2027-01-01');
+  assert.equal(rem.goalCheck().goal.id, 'g2');
+  ctx.SFBus.emit('goal:updated', { id: 'g2' });
+  assert.equal(rem.goalCheck(), null, 'Moving the goal elsewhere counts as a check-in');
+});
+
+test('clarify asks about a real thread from months ago and saves the answer', () => {
+  const old = { id: 'j1', d: '2026-09-24', txt: 'Long shift today. I want to apply for the emergency placement before winter. Then I slept.' };
+  const recent = { id: 'j2', d: '2026-12-20', txt: 'I want to buy new shoes for clinic soon.' };
+  const { rem, state } = makeRemember({ journal: [old, recent] });
+  const m = rem.memory();
+  assert.equal(m.entry.id, 'j1');
+  assert.equal(m.line, 'I want to apply for the emergency placement before winter.');
+  assert.match(rem.html(), /Did that happen\?/);
+  assert.equal(rem.memory(), m, 'It must not change between screen updates');
+  assert.equal(rem.answerMemory('j1', 'save', '  '), false);
+  assert.equal(rem.answerMemory('j1', 'save', 'Yes, I start in March.'), true);
+  const saved = state.mind.journal.at(-1);
+  assert.equal(saved.txt, 'Yes, I start in March.');
+  assert.equal(saved.re, 'j1');
+  assert.equal(rem.memory(), null);
+});
+
+test('clarify never surprises with tender, crisis, copied or refused entries', () => {
+  const entry = (id, txt, extra) => Object.assign({ id, d: '2026-09-01', txt }, extra);
+  const blocked = [
+    entry('a', 'I want to visit the funeral home again next week.'),
+    entry('b', 'I decided I want to die and nobody noticed it.'),
+    entry('c', 'I think the kidney filters blood all day long.', { tag: 'Reading · Physiology p.4' }),
+    entry('d', 'I want to call my cousin back this month.', { recall: 'never' }),
+    entry('e', 'Companion: I think you did well with that today.', { tag: 'Live chat' }),
+    entry('f', 'Je veux parler du deuil avec ma famille bientôt.')
+  ];
+  blocked.forEach(j => assert.equal(makeRemember({ journal: [j] }).rem.memory(), null, j.id));
+  const fine = entry('z', 'I want to learn how to read an ECG properly.');
+  assert.ok(makeRemember({ journal: [fine] }).rem.memory());
+  assert.equal(makeRemember({ journal: [fine, { id: 'y', d: '2026-12-23', txt: 'My uncle passed away.' }] }).rem.memory(), null, 'Leave the past alone right after a hard day');
+});
+
+test('memory questions keep their distance and Not now waits a month', () => {
+  const lines = ['I want to learn how to read an ECG properly.', 'I decided to run three times every week.'];
+  const { rem, state, setDay } = makeRemember({ journal: lines.map((txt, i) => ({ id: 'j' + i, d: '2026-08-0' + (i + 1), txt })) });
+  const first = rem.memory().entry.id;
+  rem.answerMemory(first, 'later');
+  setDay('2026-12-26');
+  assert.equal(rem.memory(), null);
+  setDay('2027-01-02');
+  assert.notEqual(rem.memory().entry.id, first);
+  assert.equal(state.mind.journal.length, 2);
+});
+
+test('a due pinned reminder reaches the decision matrix', () => {
+  const { ctx } = makeRemember({ reminders: [{ id: 'r1', text: 'Call the clinic', dueDate: '2026-12-24', done: false }, { id: 'r2', text: 'Later', dueDate: '2027-02-01', done: false }] });
+  const top = ctx.SFBrain.topAction();
+  assert.equal(top.id, 'auto-reminder-r1');
+  assert.equal(top.title, 'Call the clinic');
+});
+
+// ---------- Home changing around what the app remembers ----------
+function makeShift(over = {}) {
+  const made = makeRemember(over);
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/33-shift.js'), 'utf8'), made.ctx);
+  return Object.assign(made, { shift: made.ctx.SFShift });
+}
+const said = (txt, d = '2026-09-10') => ({ id: 'j' + txt.length + d, d, txt });
+
+test('shift: a birthday mentioned months ago takes over the word of the day on the date', () => {
+  const { shift, setDay, state, ctx } = makeShift({ day: '2027-03-04', journal: [said('Long day. My mom’s birthday is March 4 and I always forget it.'), said('Mom taught me how to make her lentil soup this weekend.', '2026-11-02')] });
+  const html = shift.cardHTML('word');
+  assert.match(html, /Your mom’s birthday is today/);
+  assert.match(html, /lentil soup/);
+  const step = () => ctx.SFBrain.getMatrix().quads.do.find(x => /^auto-day-/.test(x.id));
+  assert.equal(step().title, 'Get in touch with your mom');
+  ctx.SFBrain.startDecision(step().id);
+  assert.equal(step(), undefined, 'Once acted on, the next step moves on');
+  setDay('2027-03-05');
+  state.t = (state.t || 0) + 1;
+  assert.equal(shift.cardHTML('word'), '', 'The next day the word is back');
+});
+
+test('shift: birthdays are read from many wordings in English and French', () => {
+  const cases = [
+    ['My mom\'s birthday is March 4.', 'mom|birthday', '03-04'], ['my mom\'s birthday, March 4th!', 'mom|birthday', '03-04'],
+    ['March 4 is my mom\'s birthday.', 'mom|birthday', '03-04'], ['Today is my dad\'s birthday.', 'dad|birthday', '09-10'],
+    ['It\'s my sister\'s birthday today.', 'sister|birthday', '09-10'], ['Tomorrow is Sarah\'s birthday.', 'name:Sarah|birthday', '09-11'],
+    ['My brother\'s birthday was yesterday', 'brother|birthday', '09-09'], ['My parents\' anniversary is on June 12.', 'parents|anniversary', '06-12'],
+    ['My birthday is on the 3rd of May.', 'self|birthday', '05-03'], ['Mom said my sister\'s birthday is August 9.', 'sister|birthday', '08-09'],
+    ['L’anniversaire de ma mère est le 4 mars.', 'mom|birthday', '03-04'], ['C’est l’anniversaire de mon père aujourd’hui.', 'dad|birthday', '09-10'],
+    ['Aujourd’hui c’est l’anniversaire de ma sœur.', 'sister|birthday', '09-10'], ['Mon anniversaire est le 1er août.', 'self|birthday', '08-01']
+  ];
+  cases.forEach(([txt, key, md]) => {
+    const { shift } = makeShift({ journal: [said(txt)] });
+    assert.deepEqual(Array.from(shift.facts(), f => [f.key, f.md].join(' ')), [key + ' ' + md], txt);
+  });
+});
+
+test('shift: a date about something else is never taken for the birthday', () => {
+  ['Today I bought a gift for my mom\'s birthday.', 'My mom\'s birthday is soon but my exam is March 4.', 'On March 4 I write the exam and then plan my mom\'s birthday.', 'My exam is March 4, my mom\'s birthday is soon.', 'I have clinic tomorrow and need a card for my mom\'s birthday.'].forEach(txt => {
+    const { shift } = makeShift({ journal: [said(txt)] });
+    assert.equal(shift.facts().length, 1, txt);
+    assert.equal(shift.facts()[0].md, '', txt);
+  });
+  ['Her mom\'s birthday is March 4.', 'Julie\'s mom\'s birthday is March 4.', 'The patient\'s birthday is March 4.', 'Happy to see Mother\'s Day flowers on May 9.'].forEach(txt => {
+    const { shift } = makeShift({ journal: [said(txt)] });
+    assert.equal(shift.facts().length, 0, txt);
+  });
+  const { shift, state } = makeShift({});
+  state.plan.events.push({ id: 'e1', title: 'Buy gift for my mom\'s birthday', date: '2027-02-20' });
+  assert.equal(shift.facts().length, 0);
+  state.plan.events.push({ id: 'e2', title: 'Mom\'s birthday 🎂', date: '2027-03-04' });
+  assert.equal(shift.facts()[0].md, '03-04');
+});
+
+test('shift: nothing is celebrated about someone the user has lost', () => {
+  ['My mom died in June.', 'I miss her. The funeral was today. My mom would have loved it.', 'Since I lost my mom nothing is the same.', 'My late mother loved this song.', 'Mom would have turned 60.', 'Ma mère est décédée en juin.', 'J’ai perdu ma mère cet hiver.', 'Thinking about mom. She died a year ago.'].forEach(txt => {
+    const { shift, ctx } = makeShift({ day: '2027-03-04', journal: [said('My mom\'s birthday is March 4.', '2025-01-05'), said(txt, '2026-08-01')] });
+    assert.equal(shift.facts().length, 0, txt);
+    assert.equal(shift.cardHTML('word'), '', txt);
+    assert.equal(shift.askHTML(), '', txt);
+    assert.equal(ctx.SFBrain.getMatrix().quads.do.some(x => /^auto-day-/.test(x.id)), false, txt);
+  });
+  const { shift } = makeShift({ day: '2027-03-04', journal: [said('My mom\'s birthday is March 4.'), said('A patient died on shift. I called my mom after.', '2026-11-01')] });
+  assert.equal(shift.facts().length, 1, 'A hard shift is not about mom');
+});
+
+test('shift: a sore line is never quoted under a birthday, and a hard week keeps Home quiet', () => {
+  const { shift } = makeShift({ day: '2027-03-04', journal: [said('My mom\'s birthday is March 4.'), said('I had a big fight with my mom about the car today.', '2026-11-01')] });
+  assert.doesNotMatch(shift.cardHTML('word'), /fight/);
+  const old = said('A year ago I started the program and walked the whole campus twice looking for the lab.', '2026-03-04');
+  assert.match(makeShift({ day: '2027-03-04', journal: [old] }).shift.cardHTML('read'), /A year ago today/);
+  const live = makeShift({ day: '2027-03-04', journal: [said('My mom\'s birthday is March 4.')] });
+  assert.match(live.shift.cardHTML('word'), /mom/);
+  live.state.uiLang = 'fr';
+  assert.match(live.shift.cardHTML('word'), /ta mère/, 'A language switch reaches a card already chosen');
+  live.state.mind.journal.push(said('My mom died this morning.', '2027-03-04'));
+  live.state.t = (live.state.t || 0) + 1;
+  assert.equal(live.shift.cardHTML('word'), '', 'It goes the moment the news is written');
+  assert.equal(makeShift({ day: '2027-03-04', journal: [old, said('My friend died.', '2027-03-03')] }).shift.cardHTML('read'), '');
+});
+
+test('shift: refusing a birthday stops it for good, and undated ones can be answered', () => {
+  const { shift, setDay, state } = makeShift({ day: '2027-03-04', journal: [said('My mom\'s birthday is March 4.')] });
+  assert.match(shift.cardHTML('word'), /birthday/);
+  assert.equal(shift.react('word', false), true);
+  assert.equal(shift.cardHTML('word'), '');
+  setDay('2028-03-04');
+  assert.equal(shift.cardHTML('word'), '');
+  assert.equal(state.mind.shift.taste.occasion < 0, true);
+  const b = makeShift({ day: '2027-03-04', journal: [said('I need a gift for my dad\'s birthday.')] });
+  assert.match(b.shift.askHTML(), /When is it\?/);
+  assert.equal(b.rem.due().any, true);
+  assert.equal(b.shift.answerDate('no idea'), false);
+  assert.equal(b.shift.answerDate('March 4'), true);
+  assert.match(b.shift.cardHTML('word'), /Your dad’s birthday is today/);
+  assert.equal(b.shift.askHTML(), '');
+});
+
+test('shift: over a year the usual content stays most days and liked kinds come back more', () => {
+  const run = like => {
+    const made = makeShift({ day: '2027-01-01', journal: Array.from({ length: 40 }, (_, i) => said('Entry ' + i + ' about the long walk to campus and what the lab felt like on that day.', new Date(Date.UTC(2026, 0, 1 + i * 9)).toISOString().slice(0, 10))) });
+    made.state.cards = Array.from({ length: 60 }, (_, i) => ({ id: 'c' + i, front: 'Hard card ' + i, back: 'x', lapses: 5, int: 30, timeHist: [{ q: 2 }, { q: 3 }, { q: 2 }] }));
+    let shown = 0, beaten = 0, run2 = 0, longest = 0;
+    for (let i = 0; i < 365; i++) {
+      made.setDay(new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10));
+      const t = made.shift.today();
+      if (t.word || t.read) { shown++; run2++; longest = Math.max(longest, run2); } else run2 = 0;
+      if (t.word && t.word.kind === 'beaten') { beaten++; made.shift.react('word', like); }
+    }
+    return { shown, beaten, longest };
+  };
+  const liked = run(true), refused = run(false);
+  assert.ok(liked.shown >= 25 && liked.shown <= 180, JSON.stringify(liked));
+  assert.ok(liked.longest <= 4, JSON.stringify(liked));
+  assert.ok(liked.beaten > refused.beaten * 3, JSON.stringify({ liked, refused }));
+});
+
+test('shift: what the learner worked out can reach Home, chance differences cannot', () => {
+  const at = (ok, bad) => { const m = makeShift({}); m.state.brain = Object.assign(m.state.brain || {}, { choiceModel: { v: 1, act: { review: { ok, bad } }, eval: {}, w: [] } }); return m.shift.today().word; };
+  assert.match(at([0, 90, 0, 50], [0, 10, 0, 50]).title, /better with flashcards in the morning/);
+  assert.equal(at([0, 40, 0, 36], [0, 10, 0, 14]), null);
+  assert.equal(at([0, 5, 0, 1], [0, 0, 0, 5]), null);
+});
+
+test('shift: Home order follows what the user goes for and holds still for the day', () => {
+  const { shift, ctx, setDay } = makeShift({});
+  let next = [{ kind: 'literature', chance: 0.5 }], trust = 60;
+  ctx.SFLearner = ctx.window.SFLearner = { accuracy: () => ({ trust, next }) };
+  assert.equal(shift.lead(), 'literature');
+  next = [{ kind: 'mind', chance: 0.6 }];
+  assert.equal(shift.lead(), 'literature');
+  setDay('2026-12-25');
+  assert.equal(shift.lead(), 'mind');
+  trust = 0;
+  setDay('2026-12-26');
+  assert.equal(shift.lead(), '', 'An unproven guess changes nothing');
+});
+
+test('shift: the nightly suggestion needs real words of the user behind it', () => {
+  const brief = because => {
+    const m = makeShift({ journal: [said('I finally played the piano piece all the way through.')] });
+    m.state.brain = Object.assign(m.state.brain || {}, { brief: { d: '2026-12-24', shift: { slot: 'word', title: 'Play it again', body: 'Ten minutes at the piano tonight.', because } } });
+    return m.shift.today().word;
+  };
+  assert.equal(brief('played the piano piece').title, 'Play it again');
+  assert.equal(brief('you love jazz concerts'), null);
+  assert.equal(brief(''), null);
+});
+
+test('shift: refusals and dates survive a merge of two devices', () => {
+  const { shift } = makeShift({});
+  const m = shift.merge({ taste: { beaten: 1 }, blocked: { a: 1 }, dates: {} }, { taste: { beaten: -1 }, blocked: { b: 1 }, dates: { 'mom|birthday': '03-04' } });
+  assert.deepEqual(JSON.parse(JSON.stringify([m.blocked, m.dates, m.taste])), [{ a: 1, b: 1 }, { 'mom|birthday': '03-04' }, { beaten: 1 }]);
+});
+
+test('shift: odd data, French, escaping, leap days and size', () => {
+  const { shift, state, setDay, ctx } = makeShift({ day: '2027-02-28', journal: [null, {}, { d: 'x', txt: 5 }, said('Zoé\'s birthday is February 29.'), said('Mon anniversaire est le 28 février.')] });
+  ctx.esc = t => String(t).replace(/</g, '&lt;');
+  state.cards = [null, {}, { id: 'x', front: '<img src=x>', lapses: 9, int: 40, timeHist: [{ q: 3 }, { q: 3 }, { q: 3 }] }];
+  state.uiLang = 'fr';
+  assert.match(shift.cardHTML('word'), /anniversaire/i);
+  assert.equal(shift.occasions().every(o => o.left === 0), true);
+  setDay('2027-04-10');
+  const html = shift.cardHTML('word');
+  assert.match(html, /CELLE-CI/);
+  assert.doesNotMatch(html, /<img/);
+  const big = makeShift({ day: '2027-03-04', journal: Array.from({ length: 4000 }, (_, i) => said('Entry number ' + i + ' about my mom and the clinic. '.repeat(8), '2026-0' + (1 + i % 9) + '-11')) });
+  const t0 = Date.now();
+  big.shift.today();
+  assert.ok(Date.now() - t0 < 1500, 'took ' + (Date.now() - t0));
 });

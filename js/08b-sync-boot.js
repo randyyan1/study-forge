@@ -178,6 +178,7 @@ function merge(a,b){
       m.brain.neuralNet=mScore>=oScore?(mNn||oNn):(oNn||mNn);
     }
   }
+  if(window.SFShift)m.mind.shift=SFShift.merge(m.mind.shift,om.shift);
   if(window.SFLearner)m.brain.choiceModel=SFLearner.merge(m.brain.choiceModel,o.brain&&o.brain.choiceModel);
   const mBh=m.brain&&m.brain.behavior, oBh=o.brain&&o.brain.behavior;
   if((mBh||oBh)&&window.SFBehavior&&SFBehavior.mergeRemote){

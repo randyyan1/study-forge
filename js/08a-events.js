@@ -1402,7 +1402,8 @@ const ACTIONS={
     const echo=(window.SFBrain&&SFBrain.clarifyEcho)?SFBrain.clarifyEcho():null;
     const pending=S.brain&&S.brain.eyeDiffPending;
     const root=$('modalRoot');
-    if(!root||(!qs.length&&!echo&&!pending))return;
+    const kept=window.SFRemember?SFRemember.html({quiet:!!echo}):'';
+    if(!root||(!qs.length&&!echo&&!pending&&!kept))return;
     S.clarify=S.clarify||{};
     S.clarify.lastAskedAt=Date.now();
     save();
@@ -1410,8 +1411,8 @@ const ACTIONS={
     const diffHtml=pending?`<div class="clarify-echo"><div class="m"><b>Eye training difficulty</b></div><div class="m">The matrix suggests a larger step: speed ${esc(String(pending.curSpeed))}x → ${esc(String(pending.speed))}x, ball size ${esc(String(pending.curSize))}px → ${esc(String(pending.size))}px. Confirm before this large jump is applied.</div><div class="sf-actions-tight" style="margin-top:8px"><button class="b sm pri" data-a="eyediffyes">Apply increase</button><button class="b sm" data-a="eyediffno">Keep current</button></div></div>`:'';
     root.innerHTML=`<div class="overlay" data-a="clarifyclose"><div class="modal sq-card clarify-modal">
       <div class="pillbar"><h2>Clarify</h2><button class="b sm" data-a="clarifyclose">Close</button></div>
-      ${echoHtml}${diffHtml}
-      ${qs.map((q,i)=>`<label class="m"><b>${esc(q.q)}</b><input id="cl_${esc(q.id)}" value="${esc(q.value||'')}" placeholder="${esc(q.hint||'')}"></label>`).join('')||(!echo&&!pending?'<div class="m">Nothing else is needed right now.</div>':'')}
+      ${kept}${echoHtml}${diffHtml}
+      ${qs.map((q,i)=>`<label class="m"><b>${esc(q.q)}</b><input id="cl_${esc(q.id)}" value="${esc(q.value||'')}" placeholder="${esc(q.hint||'')}"></label>`).join('')||(!echo&&!pending&&!kept?'<div class="m">Nothing else is needed right now.</div>':'')}
       ${qs.length?`<button class="b pri" data-a="clarifysave">Save answers</button>`:''}
     </div></div>`;
   },

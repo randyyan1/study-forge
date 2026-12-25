@@ -185,19 +185,21 @@ function renderTodayHomeView(v) {
   const picks = weakMatchRe && !window.SFLit ? basePicks.slice().sort((a, b) => (weakMatchRe.test(`${b.field || ''} ${b.title || ''} ${b.why || ''}`) ? 1 : 0) - (weakMatchRe.test(`${a.field || ''} ${a.title || ''} ${a.why || ''}`) ? 1 : 0)) : basePicks;
   const rBusy = (window.SFResearch && SFResearch.isBusy()) || (window.SFLit && SFLit.isBusy());
 
-  v.innerHTML = hubTabsHTML() + homeNextStepHTML() + `
-    <div class="home-top-grid">
-      ${window.briefingHomeHTML ? window.briefingHomeHTML() : '<section class="c sq-card home-briefing"><h2>Briefing</h2></section>'}
-      <div class="home-feature-stack">
-      <section class="c sq-card">
+  // What the app remembers can take over either of these spots for the day.
+  const shiftRead = window.SFShift ? SFShift.cardHTML('read') : '';
+  const shiftWord = window.SFShift ? SFShift.cardHTML('word') : '';
+
+  // Order follows what the user goes for most, learned from use.
+  const lead = window.SFShift ? SFShift.lead() : '';
+  const readCard = shiftRead || `<section class="c sq-card">
         <div class="pillbar" style="margin-bottom:8px">
           <span class="m"><b>TODAY’S READ</b></span>
           <span class="m">${esc(dKey)}</span>
         </div>
         <h2 style="margin:0 0 8px">${esc(passTitle)}</h2>
         <div class="sf-pre" style="font-size:15px;line-height:1.65">${esc(passBody)}</div>
-      </section>
-      <section class="c sq-card">
+      </section>`;
+  const wordCard = shiftWord || `<section class="c sq-card">
         <div class="pillbar" style="margin-bottom:8px">
           <span class="m"><b>WORD OF THE DAY</b></span>
           <div class="sf-actions-tight">
@@ -209,11 +211,8 @@ function renderTodayHomeView(v) {
         <h1 style="font-size:clamp(28px,4vw,40px);margin:4px 0 8px;letter-spacing:-0.02em">${esc(wObj.w)}</h1>
         <p style="font-size:16px;line-height:1.55;margin:0 0 8px">${esc(wObj.def)}</p>
         ${wObj.ex ? `<div class="echo-calligraphy" style="font-size:19px;margin:8px 0 0">“${esc(wObj.ex)}”</div>` : ''}
-      </section>
-      </div>
-    </div>
-
-    ${S.mind&&S.mind.litAsk?`<section class="c sq-card" style="margin-bottom:14px"><div class="m">Was this literature page useful?</div><div class="sf-actions-tight" style="margin-top:6px">${[1,2,3,4,5].map(n=>`<button class="b sm" data-a="litrate" data-q="${n}">${n}</button>`).join('')}</div></section>`:''}
+      </section>`;
+  const litBlock = `${S.mind&&S.mind.litAsk?`<section class="c sq-card" style="margin-bottom:14px"><div class="m">Was this literature page useful?</div><div class="sf-actions-tight" style="margin-top:6px">${[1,2,3,4,5].map(n=>`<button class="b sm" data-a="litrate" data-q="${n}">${n}</button>`).join('')}</div></section>`:''}
     <section class="c sq-card home-literature">
       <div class="pillbar" style="margin-bottom:10px">
         <h2>Literature &amp; Research Recommendations</h2>
@@ -235,7 +234,18 @@ function renderTodayHomeView(v) {
           </div>`;
         }).join('')}
       </div>
-    </section>
+    </section>`;
+
+  v.innerHTML = hubTabsHTML() + homeNextStepHTML() + `
+    ${lead === 'literature' ? litBlock : ''}
+    <div class="home-top-grid">
+      ${window.briefingHomeHTML ? window.briefingHomeHTML() : '<section class="c sq-card home-briefing"><h2>Briefing</h2></section>'}
+      <div class="home-feature-stack">
+      ${lead === 'mind' ? wordCard + readCard : readCard + wordCard}
+      </div>
+    </div>
+
+    ${lead === 'literature' ? '' : litBlock}
     <div class="home-today-tools">
       ${typeof trackingWinsHTML==='function'?trackingWinsHTML():''}
     </div>
