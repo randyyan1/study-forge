@@ -15,7 +15,7 @@ window.SFLearner = (() => {
     'cards:changed': 'notes', 'notes:imported': 'notes', 'ink:stroke': 'notes',
     'problem:solved': 'problems', 'problem:question': 'problems',
     'test:completed': 'test', 'test:item-hit': 'test', 'test:item-missed': 'test',
-    'book:updated': 'read', 'reader:dwell': 'read', 'link:reader': 'read', 'research:done': 'literature',
+    'book:updated': 'read', 'reader:dwell': 'read', 'link:reader': 'read', 'research:done': 'literature', 'mechanism:opened': 'read',
     'journal:saved': 'journal', 'echo:kept': 'journal', 'reminder:pinned': 'journal',
     'focus:completed': 'mind', 'eye:completed': 'mind', 'coach:graded': 'mind', 'words:changed': 'mind',
     'goal:updated': 'plan', 'event:added': 'plan', 'grade:updated': 'plan', 'screentime:logged': 'plan', 'finance:updated': 'plan'

@@ -20,8 +20,13 @@ An offline-first, connected study, reading, and journaling workspace built to ru
 - `js/32-remember.js` — Clarify pop-up check-ins on goals, and questions about journal entries at least two months old. Skips tender or crisis entries.
 - `js/31-decision-learner.js` — Learns from every event, click and screen change. Predicts the next activity and how it will go, checks each prediction, and feeds the Decision Matrix as far as its record allows.
 - `js/03-wordhunt-eye-coach.js` — Word Hunt swipe + trie solver, Eye Training canvas, and Speak & Read coach.
-- `js/04a-anatomy-data.js` — 3D anatomy, pathology, chemistry, and OSCE lab reference data.
-- `js/04b-3d-labs-pdf.js` — Three.js 3D anatomy/chemistry engine, lab camera observer, and PDF.js reader.
+- `js/04a-anatomy-data.js` — Structure notes, chemistry, physics and engineering texts, and OSCE lab reference data.
+- `js/04b-3d-labs-pdf.js` — Chooses which 3D stage is on the page, lab camera observer, and PDF.js reader.
+- `js/40-body-atlas.js` — The layered human body: loads the scanned parts in `models/body/`, draws skin, muscle, bone and organs, peels, slices and pulls parts away.
+- `js/41-body-scenes.js`, `js/42-body-scenes-more.js` — Close-up tissue and cell scenes (vessel, air sacs, nephron, synapse, bone and more).
+- `js/43-mechanisms.js` — Finds a condition by name, everyday name or misspelling, and plays its mechanism. The words live in `models/body/mechanisms.txt`, each with its medical source.
+- `js/44-body-view.js` — The body page and its full-screen view: search, steps, layer tools.
+- `js/45-real-stage.js` to `js/48-real-engineering.js` — Chemistry, physics and engineering shown as real objects, with the physics solved live.
 - `js/05-views-journal-mind-read.js` — Input-preserving `render()` router and views for Journal, Mind, and Reading (with closed-loop Cards / OSCE Lab actions).
 - `js/06a-views-study-tracking.js` — Views for Study (collapsible hierarchy filter, exam pacing banners) and Tracking.
 - `js/06b-views-plan-settings.js` — Weighted GPA view (`renderPlan`) and 4-tab Settings (`General & App`, `AI & Voice`, `Sync & Backup`, `Brain`).
@@ -101,3 +106,11 @@ The GitHub workflow `Journal Pal continuous training` runs that job on a daily s
 Cloud sync uses a Google Drive folder link, or the local server at `/sf-cloud`. Daily study works with no Google link. Drive write needs these names when you use Drive from GitHub Actions or the VPS (do not commit values): `GOOGLE_DRIVE_CLIENT_ID`, `GOOGLE_DRIVE_CLIENT_SECRET`, `GOOGLE_DRIVE_REFRESH_TOKEN`, and `GOOGLE_DRIVE_FOLDER_ID` or a saved Drive folder link. Overnight brief also needs `GEMINI_API_KEY`. Optional kill-switch keys: `SF_TOKEN`, `SF_PANIC_KEY`, `SF_UNFREEZE_KEY`. The optional IBKR poll uses `KILL_SWITCH_STATUS_URL` and fails closed if that URL is set and the poll fails.
 
 On macOS you can also double-click `desktop/Start-StudyForge-Mac.command` after `chmod +x desktop/Start-StudyForge-Mac.command`. See [desktop/README-MAC.md](desktop/README-MAC.md).
+
+## 3D credits
+
+- Body: BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International. Simplified and repacked for this app. Lungs, face muscles, thyroid, peripheral nerves and lymph nodes are modelled here and say so when tapped.
+- Female organs: HuBMAP Human Reference Atlas, CC BY 4.0.
+- Space Shuttle Discovery and Apollo 11 command module: Smithsonian Institution, CC0.
+- Studio light, sky, surfaces, lab glassware and cannon: Poly Haven, CC0.
+- Mechanisms are written for this app. Each one names and links the StatPearls or MedlinePlus article it was checked against.

@@ -698,22 +698,9 @@ test('check answer generates an answer and the top bar can ask clarifying questi
   assert.doesNotMatch(briefing, /Jobs near you/);
   const hier = fs.readFileSync(path.join(root, 'js/02-navigation-state.js'), 'utf8');
   assert.match(hier, /picked\(fProg\)&&picked\(fYear\)&&picked\(fCourse\)/);
-  const anat = fs.readFileSync(path.join(root, 'js/04b-3d-labs-pdf.js'), 'utf8');
-  assert.doesNotMatch(anat, /CapsuleGeometry/);
   const gpa = fs.readFileSync(path.join(root, 'js/06b-views-plan-settings.js'), 'utf8');
   assert.match(gpa, /\['import','Import'\]/);
   assert.match(gpa, /Add course/);
-});
-
-test('atlas pathophysiology covers every body system', () => {
-  const src = fs.readFileSync(path.join(root, 'js/04a-anatomy-data.js'), 'utf8');
-  const ctx = vm.createContext({});
-  vm.runInContext(src + '\nthis.PATH_SYSTEMS = PATH_SYSTEMS; this.PATHOLOGIES = PATHOLOGIES;', ctx);
-  assert.ok(ctx.PATH_SYSTEMS.length >= 10);
-  ctx.PATH_SYSTEMS.forEach(sys => {
-    assert.ok(ctx.PATHOLOGIES.some(p => p.sys === sys.id), 'missing pathology for ' + sys.id);
-  });
-  assert.ok(ctx.PATHOLOGIES.length >= 30);
 });
 
 test('literature links must open the work, not a search page', () => {
@@ -7742,4 +7729,142 @@ test('shared data: ratings reach the other device, both sides add up, and one ta
   assert.deepEqual(mac.log(), phone.log());
   assert.equal(mac.lead(), phone.lead());
   assert.doesNotMatch([...hub.files.values()].map(f => f.text).join(''), /cardiology|answerFeedback/, 'Only sealed text leaves the device');
+});
+
+// ---------- the realistic body, its mechanisms, and the other models ----------
+async function makeBodyCtx(extra = {}) {
+  const ctx = makeBrowserCtx(Object.assign({
+    screen: { width: 1440, height: 900 }, performance, navigator: { onLine: true }, Uint8Array, Uint16Array, Uint32Array, Int8Array, Float32Array,
+    document: { addEventListener() {}, createElement: () => ({ style: {}, getContext: () => null }) },
+    fetch: async f => ({ ok: true, json: async () => JSON.parse(fs.readFileSync(path.join(root, f), 'utf8')), text: async () => fs.readFileSync(path.join(root, f), 'utf8') })
+  }, extra));
+  ['js/40-body-atlas.js', 'js/43-mechanisms.js'].forEach(f => vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx));
+  await ctx.SFBody.manifest();
+  await ctx.SFMech.load();
+  return ctx;
+}
+const bodyCtx = makeBodyCtx();
+
+test('every written mechanism names a real source and only uses things the body can show', async () => {
+  const { SFMech } = await bodyCtx;
+  assert.ok(SFMech.all.length >= 165, 'only ' + SFMech.all.length + ' mechanisms');
+  const ids = new Set();
+  SFMech.all.forEach(m => {
+    assert.ok(!ids.has(m.id), 'two mechanisms called ' + m.id);
+    ids.add(m.id);
+    assert.deepEqual([...SFMech.check(m)], [], m.id);
+    assert.ok(m.steps.length >= 3, m.id + ' has too few steps');
+    m.steps.forEach(s => assert.ok(s.t && s.x && s.v, m.id + ' has an empty step'));
+    assert.ok(m.signs.length && m.care, m.id + ' lacks signs or care');
+    assert.ok(m.src.t, m.id + ' names no source');
+    assert.match(SFMech.srcUrl(m.src.code), /^https:\/\/(www\.ncbi\.nlm\.nih\.gov\/books\/NBK\d+|medlineplus\.gov\/)/, m.id);
+  });
+  Object.keys(SFMech.SYS).forEach(sys => assert.ok(SFMech.all.filter(m => m.sys === sys).length >= 5, 'too few for ' + sys));
+});
+
+test('every place a mechanism can name exists in the scanned body', async () => {
+  const { SFMech, SFBody } = await bodyCtx;
+  assert.ok(SFBody.parts.length > 2000);
+  Object.keys(SFMech.T).forEach(t => {
+    assert.ok(SFMech.partsOf(t).length, 'no body part for ' + t);
+    // places on the brain's surface are read off the loaded mesh, so only the app itself can check those
+    if (!(SFMech.T[t][2] && SFMech.T[t][2].out)) assert.ok([...SFMech.spot(t).p].every(Number.isFinite), 'no position for ' + t);
+  });
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'models/body/manifest.json'), 'utf8'));
+  Object.entries(manifest.chunks).forEach(([k, c]) => assert.equal(fs.statSync(path.join(root, `models/body/${k}.bin`)).size, c.bytes, k + ' does not match the manifest'));
+});
+
+test('conditions are found by name, by ear and in everyday words, and never invented', async () => {
+  const { SFMech } = await bodyCtx;
+  const first = q => (SFMech.search(q, 6)[0] || {}).name || '';
+  [['hart atack', /^Heart attack/], ['neumonia', /neumonia/i], ['siroses', /irrhosis/], ['kidny stone', /^Kidney stones/], ['sickel cell', /^Sickle cell/],
+    ['strep throat', /^Streptococcal Pharyngitis/], ['pink eye', /^Conjunctivitis/], ['broken hip', /^Hip Fracture/], ["athlete's foot", /^Tinea Pedis/], ['stomach flu', /^Viral Gastroenteritis/],
+    ['brain abscess', /^Brain Abscess/], ['ibs', /^Irritable Bowel/], ['asthma', /^Asthma/], ['glaucoma', /glaucoma/i]
+  ].forEach(([q, want]) => assert.match(first(q), want, q));
+  assert.equal(SFMech.search('xyzzy', 6).length, 0);
+  assert.equal(SFMech.search('', 6).length, 0);
+  assert.ok(SFMech.refs.length > 3700);
+  assert.equal(new Set(SFMech.refs.map(r => r.code)).size, SFMech.refs.length);
+  SFMech.refs.forEach(r => assert.ok(/^NBK\d+$/.test(r.code) && r.t, 'bad entry ' + JSON.stringify(r)));
+});
+
+test('a mechanism written by the AI is cut down to what the body can show', async () => {
+  const reply = { data: { sys: 'made-up', care: 'Rest.', steps: [
+    { t: 'Germs arrive', x: 'They stick to the wall.', v: 'tube airway germs=9 sparkle=1' },
+    { t: 'The organ swells', x: 'Fluid leaks out.', v: 'on lungs unicorn; edema lungs .7; edema unicorn 1' },
+    { t: '', x: 'No title', v: 'on heart' }], signs: [{ at: 'moon', t: 'Cough' }] } };
+  const ctx = await makeBodyCtx({ hasAI: () => true, askGemini: async () => reply });
+  const ref = ctx.SFMech.refs.find(r => /^Pertussis/.test(r.t)), m = await ctx.SFMech.make(ref);
+  assert.equal(m.ai, true);
+  assert.equal(m.sys, '');
+  assert.equal(m.steps.length, 2);
+  assert.deepEqual(Object.keys(m.steps[0].c.p), ['germs']);
+  assert.ok(m.steps[0].c.p.germs <= 1.5);
+  assert.deepEqual([...m.steps[1].c.on], ['lungs']);
+  assert.equal(m.signs[0].at, 'whole');
+  const none = await makeBodyCtx({ hasAI: () => false });
+  await assert.rejects(none.SFMech.make(ref), /NO_AI/);
+  assert.match(fs.readFileSync(path.join(root, 'js/44-body-view.js'), 'utf8'), /Written by your AI, not checked by a person/);
+});
+
+test('a looked-up mechanism feeds the topic list and the next-step suggestions', () => {
+  const ctx = makeBrowserCtx({ S: { bodySeen: [{ t: 'Kidney stones', ts: Date.now() }] } });
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/29-study-topics.js'), 'utf8'), ctx);
+  assert.ok(ctx.SFTopics.terms().some(t => /kidney/.test(t.term || t)));
+  assert.match(fs.readFileSync(path.join(root, 'js/44-body-view.js'), 'utf8'), /SFBus\.emit\('mechanism:opened'/);
+});
+
+test('the physics and engineering models obey the physics', () => {
+  const ctx = makeBrowserCtx({ document: { addEventListener() {} }, SFBody: { phone: () => false } });
+  ['js/45-real-stage.js', 'js/46-real-chemistry.js', 'js/47-real-physics.js', 'js/48-real-engineering.js'].forEach(f => vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx));
+  const { phys, chem, eng } = ctx.SFReal;
+  // projectile: range in still vacuum from the muzzle height, and shorter through air
+  Object.assign(phys.D, { elev: 40, v0: 18, air: 'no' });
+  const free = phys.flight();
+  phys.D.air = 'yes';
+  const drag = phys.flight();
+  const rangeOf = f => { const p = f.p || f.path || f; const e = p[p.length - 1]; return Array.isArray(e) ? e[0] : e.x; };
+  assert.ok(rangeOf(drag) < rangeOf(free), 'air must shorten the flight');
+  assert.ok(Math.abs(rangeOf(free) - 18 * 18 * Math.sin(80 * Math.PI / 180) / 9.81) < 3, 'range ' + rangeOf(free));
+  // water waves 1 cm deep: 8 a second are about 3 cm long
+  assert.ok(Math.abs(2 * Math.PI / phys.waveK(8) - 0.031) < 0.002);
+  // each element has as many electrons as protons
+  [1, 2, 6, 11, 17, 20].forEach(z => assert.equal(chem.subshells(z).reduce((a, s) => a + s.e, 0), z));
+  // bridge: forces balance at every joint without a support, and the load arrives at the supports
+  const r = eng.solveTruss(20, 12), sum = r.N.map(() => [0, 0]);
+  r.m.forEach(([i, j], k) => {
+    const dx = r.N[j][0] - r.N[i][0], dy = r.N[j][1] - r.N[i][1], L = Math.hypot(dx, dy);
+    sum[i][0] += r.f[k] * dx / L; sum[i][1] += r.f[k] * dy / L; sum[j][0] -= r.f[k] * dx / L; sum[j][1] -= r.f[k] * dy / L;
+  });
+  r.N.forEach((p, i) => { if (p[1] > 0) assert.ok(Math.hypot(...sum[i]) < 1e-6, 'top joint ' + i + ' does not balance'); });
+  const carried = -(sum[0][1] + sum[eng.BR.n][1]), self = 9.81 * 24 / 2;
+  assert.ok(Math.abs(Math.abs(carried) - (20 * 9.81 / 2 + self - self / eng.BR.n)) < 0.01, 'supports carry ' + carried);
+  r.m.forEach(([, , type], k) => { if (type === 'b') assert.ok(r.f[k] > 0, 'bottom chord is stretched'); if (type === 't') assert.ok(r.f[k] < 0, 'top chord is squeezed'); });
+  // Saturn V: three stages add up to a little over 12 km/s
+  const total = eng.STG.reduce((a, s) => a + eng.dv(s), 0) / 1000;
+  assert.ok(total > 11.5 && total < 13, 'total ' + total);
+});
+
+test('the 3D code, its files and its credits are in the installed app, one stage at a time', () => {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8'), sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  const files = fs.readdirSync(path.join(root, 'js')).filter(f => /^4[0-8]-/.test(f)).sort();
+  assert.equal(files.length, 9);
+  let last = -1;
+  files.forEach(f => {
+    const at = html.indexOf(`js/${f}"`);
+    assert.ok(at > last, f + ' is missing from index.html or out of order');
+    last = at;
+    assert.ok(sw.includes(`./js/${f}`), f + ' is not saved for offline use');
+  });
+  const rule = new RegExp(sw.match(/if \(\/(\\\/models.+)\/\.test\(url\.pathname\)\)/)[1]);
+  fs.readdirSync(path.join(root, 'models/real')).forEach(f => assert.match('/study-forge/models/real/' + f, rule));
+  assert.match('/study-forge/models/body/muscle.bin', rule);
+  assert.match(fs.readFileSync(path.join(root, 'js/44-body-view.js'), 'utf8'), /BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4\.0 International/);
+  const stage = fs.readFileSync(path.join(root, 'js/45-real-stage.js'), 'utf8');
+  // the desktop app blocks fetch() on in-memory files, so models must read their pictures as plain images
+  assert.match(stage, /q\.textureLoader=new THREE\.TextureLoader/);
+  assert.equal((stage.match(/new THREE\.GLTFLoader\(\)/g) || []).length, 1);
+  const calls = [], ctx = makeBrowserCtx({ SFBodyView: { unmount: () => calls.push('body off') }, SFReal: { unmount: () => calls.push('models off'), mount: () => calls.push('models on') } });
+  vm.runInContext(extractFunction('js/04b-3d-labs-pdf.js', 'mount3D') + ';' + extractFunction('js/04b-3d-labs-pdf.js', 'unmount3D') + ';mount3D({});unmount3D();', ctx);
+  assert.deepEqual(calls, ['body off', 'models on', 'body off', 'models off']);
 });

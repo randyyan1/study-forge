@@ -45,7 +45,6 @@ const CHEM_ATOMS={
   Ca:{name:'Calcium',z:20,shells:[2,8,8,2],col:0x14b8a6,role:'Drives muscle contraction, synaptic release, coagulation cascade, and bone mineralization.'}
 };
 
-const CPK={H:{c:0xf8fafc,r:0.13},C:{c:0x334155,r:0.22},O:{c:0xef4444,r:0.20},N:{c:0x3b82f6,r:0.21},Na:{c:0xa855f7,r:0.25},Cl:{c:0x22c55e,r:0.24}};
 
 const CHEM_MOLS={
   H2O:{name:'Water',formula:'H₂O',geom:'Bent (104.5°)',polarity:'Polar covalent',

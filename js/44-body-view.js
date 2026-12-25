@@ -68,7 +68,9 @@ function open(m,i){
   if(B().V.on)B().V.pullMode=false;if(!st.fs){go(true);}
   recent(m);show(false);draw();if(el.Side)el.Side.scrollTop=0;
 }
-function recent(m){if(typeof S==='undefined'||!S)return;const r=[m.id,...((S.bodyRecent||[]).filter(x=>x!==m.id))].slice(0,8);S.bodyRecent=r;if(typeof save==='function')save()}
+function recent(m){if(typeof S==='undefined'||!S)return;const r=[m.id,...((S.bodyRecent||[]).filter(x=>x!==m.id))].slice(0,8);S.bodyRecent=r;
+  // what gets looked up here is study too: it feeds the topic list and the next-step suggestions
+  S.bodySeen=[...(S.bodySeen||[]).filter(x=>x&&x.t!==m.name),{t:m.name,ts:Date.now()}].slice(-40);if(window.SFBus)SFBus.emit('mechanism:opened',{name:m.name,sys:m.sys});if(typeof save==='function')save()}
 async function openRef(ref){
   if(!ref)return;stopPlay();const tok=st.tok=(st.tok||0)+1;Object.assign(st,{mech:null,ref,home:false,busy:'',err:'',picked:null,tool:'',open:true});if(!st.fs)go(true);
   let m=null;try{m=typeof tget==='function'?await tget('mech_'+ref.code):null}catch(_){}

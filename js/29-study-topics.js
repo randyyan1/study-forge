@@ -97,6 +97,7 @@ window.SFTopics = (() => {
       const ts = Math.max(0, dayMs(b.fin), dayMs(b.add), ...log.map(l => dayMs(l && l.d)));
       add('read', ts, b.title, { label: b.title });
     });
+    (Array.isArray(st.bodySeen) ? st.bodySeen : []).forEach(m => m && add('read', +m.ts || 0, m.t, { label: m.t }));
     ((st.problems && st.problems.matrixPointers) || []).slice(-10).forEach(p => p && add('review', +p.ts || dayMs(p.d), p.unit, { w: 0.6, label: p.unit }));
     (st.studyUnits || []).slice(-30).forEach(u => u && add('import', +u.ts || 0, folder(u), { w: 0.5, label: folder(u) }));
     ((st.mind && st.mind.journal) || []).slice(-60).forEach(j => {
