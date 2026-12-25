@@ -1,6 +1,7 @@
 17-Hydroxylase Deficiency|546644
 21-Hydroxylase Deficiency|493164
 3,4-Methylenedioxymethamphetamine (MDMA) Toxicity|538482
+5th Metatarsal Fracture|544369
 5α-Reductase Deficiency|539904
 A Review of Hereditary Colorectal Cancers|538195
 Abdominal Compartment Syndrome|430932
@@ -9,6 +10,7 @@ Abdominal Tuberculosis|556115
 Abducens Nerve Palsy|482177
 Abetalipoproteinemia|513355
 Abnormal Uterine Bleeding|532913
+Abortion Complications|430793
 Abrasion|554465
 Absence Seizure|499867
 Abulia and Disorders of Diminished Motivation|537093
@@ -16,6 +18,7 @@ Acalculous Cholecystitis|459182
 Acanthamoeba Keratitis|549863
 Acanthosis Nigricans|431057
 Accessory Nerve Injury|532245
+Accommodative Excess|592379
 Accommodative Insufficiency|587363
 Acetabular Fractures|544315
 Acetaminophen Toxicity|441917
@@ -58,6 +61,7 @@ Acute Chest Syndrome|441872
 Acute Coronary Syndrome|459157
 Acute Coronary Syndrome Catheter Interventions|538130
 Acute Disseminated Encephalomyelitis|430934
+Acute Fatty Liver of Pregnancy|545315
 Acute Febrile Neutrophilic Dermatosis|559142
 Acute Flaccid Myelitis|606127
 Acute Generalized Exanthematous Pustulosis|592407
@@ -80,16 +84,20 @@ Acute Rheumatic Fever|594238
 Acute Scrotum Pain|470335
 Acute Sinusitis|547701
 Acute Stress Disorder|560815
+Acute Transplant Rejection|535410
 Acute-on-Chronic Liver Failure|499902
 Adamantinoma|538175
 Adductor Strain|493166
 Adenoid Cystic Cancer|557855
+Adenoid Hypertrophy|536984
 Adenoiditis|536931
 Adenomyomatosis|482244
 Adenomyosis|539868
 Adenovirus Infection|559072
 Adhesive Capsulitis (Frozen Shoulder)|532955
 Adie Syndrome|531471
+Adiposis Dolorosa|507867
+Adolescent Idiopathic Scoliosis|499908
 Adrenal Adenoma|539906
 Adrenal Cortical Nodular Hyperplasia|557507
 Adrenal Hemorrhage|555911
@@ -108,7 +116,9 @@ Age-Related Fertility Decline|576440
 Agent Orange Toxicity|594243
 Ageusia|549775
 Aggression|448073
+Aggression in Hypothalamic Hamartoma|545233
 Agitation|493153
+Agnosia|493156
 Agoraphobia|554387
 Agranulocytosis|559275
 Agraphia|560722
@@ -117,7 +127,9 @@ Air Leak|513222
 Akathisia|519543
 Akinesia|562177
 ALA Dehydratase Deficiency Porphyria|560836
+Alagille Syndrome|507827
 Albinism|519018
+Alcohol Use Disorder|436003
 Alcohol Withdrawal Syndrome|441882
 Alcohol-Associated Hepatitis|470217
 Alcohol-Associated Liver Disease|546632
@@ -130,6 +142,9 @@ Alkaptonuria|560571
 Allergic and Drug-Induced Interstitial Nephritis|482323
 Allergic Bronchopulmonary Aspergillosis|542329
 Allergic Conjunctivitis|448118
+Allergic Rhinitis|538186
+Allgrove Syndrome|560701
+Allodynia|537129
 Alopecia|538178
 Alopecia Areata|537000
 Alpers-Huttenlocher Syndrome|540966
@@ -140,6 +155,7 @@ Alternobaric Vertigo|482211
 Altitude-Induced Pulmonary Hypertension|555925
 Aluminum Toxicity|609094
 Alveolar Macrophage Pneumonia|526079
+Alveolar Osteitis|582137
 Amantadine Keratopathy|560517
 Amatoxin Mushroom Toxicity|431052
 Amaurosis Fugax|470528
@@ -164,11 +180,13 @@ Anal Carcinoma|441891
 Anal Fissures|526063
 Analgesic Nephropathy|541101
 Anaplasmosis|513341
+Anaplastic Large Cell Lymphoma|537150
 Anaplastic Thyroid Cancer|538179
 Anasarca|519013
 ANCA-Associated Vasculitis|554372
 Androgen Insensitivity Syndrome|542206
 Androgenetic Alopecia|430924
+Anembryonic Pregnancy|499938
 Anemia|499994
 Anemia of Chronic Kidney Disease|539871
 Anetoderma|560605
@@ -177,7 +195,10 @@ Angelman Syndrome|560870
 Angiodysplasia|549777
 Angioedema|538489
 Angioid Streaks|538151
+Angiokeratoma Circumscriptum|549769
+Angiolymphoid Hyperplasia With Eosinophilia|538181
 Angioma Serpiginosum|459213
+Angiosarcoma|441983
 Angiostrongyliasis|556067
 Angular Cheilitis|536929
 Anhidrosis|555988
@@ -185,10 +206,13 @@ Animal Bites|430852
 Anion Gap and Non-Anion Gap Metabolic Acidosis|448090
 Aniridia|538133
 Aniridic Fibrosis Syndrome|554536
+Aniseikonia|585108
 Anisocoria|470384
 Anisometropia|582146
+Ankle Dislocation|554610
 Ankle Equinus|606130
 Ankle Fracture|542324
+Ankyloglossia (Tongue-Tie)|482295
 Annular Disc Tear|459235
 Annular Pancreas|559236
 Anophthalmic Socket|606099
@@ -198,11 +222,15 @@ Anorectal Fistula|560657
 Anorectal Malformations|542275
 Anorexia and Cachexia|430977
 Anorexia Nervosa|459148
+Anosmia|482152
 Anosognosia|513361
 Anovulatory Bleeding|549773
 Antalgic Gait in Children|535385
 Antepartum Infections|560801
+Anterior Cerebral Artery Stroke|537333
 Anterior Cord Syndrome (Ventral Cord Syndrome)|541011
+Anterior Cruciate Ligament Knee Injury|499848
+Anterior Elbow Dislocation|559277
 Anterior Glenohumeral Joint Dislocation|557862
 Anterior Hip Dislocation|507814
 Anterior Inferior Iliac Spine Avulsion|603729
@@ -251,6 +279,8 @@ Apraxia of Lid Opening|560542
 Arachnoid Cysts|563272
 Arachnoiditis|555973
 Arboviral Encephalitis|560866
+Arcanobacterium haemolyticum Infections|560927
+Arcus Senilis|554370
 Arginase Deficiency|482365
 Argyll Robertson Pupil|537179
 Argyria|563123
@@ -279,9 +309,11 @@ Asthma: Allergic, Nonallergic, and Environmental Phenotypes|526018
 Astigmatism|582142
 Astrocytoma|559042
 Asymmetric Periflexural Exanthem in Childhood|539852
+Asymptomatic Bacteriuria|441848
 Asystole|430866
 Ataxia-Telangiectasia|519542
 Atheroembolic Kidney Disease|482417
+Athetoid Cerebral Palsy|563160
 Atlantoaxial Instability|519563
 Atopy|542187
 Atrial Flutter|540985
@@ -294,8 +326,10 @@ Atrioventricular Reciprocating Tachycardia|539765
 Atrioventricular Septal Defects|557511
 Atrophic Gastritis|563275
 Atrophie Blanche|544285
+Atrophoderma of Pasini and Pierini|519069
 Attention Deficit Hyperactivity Disorder|441838
 Atypical Bacterial Pneumonia|532239
+Atypical Breast Hyperplasia|470258
 Atypical Ductal Hyperplasia|562244
 Atypical Fibroxanthoma|459342
 Atypical Squamous Cells of Undetermined Significance|557739
@@ -303,15 +337,18 @@ Auditory Hallucinations|557633
 Auricular Hematoma|531499
 Autism Spectrum Disorder|525976
 Auto-Brewery Syndrome|513346
+Autoimmune Disease and Gonadal Failure|615138
 Autoimmune Encephalitis|578203
 Autoimmune Hepatitis|459186
 Autoimmune Myopathies|532860
+Autoimmune Pancreatitis|560769
 Autonomic Dysfunction|430888
 Autonomic Dysreflexia|482434
 Autosomal Dominant Tubulointerstitial Kidney Disease|568710
 Autosomal Recessive Polycystic Kidney Disease|537137
 Avascular Necrosis|537007
 Avian Influenza|553072
+Avoidant Personality Disorder|559325
 Avoidant Restrictive Food Intake Disorder|603710
 Avulsed Tooth|539876
 Avulsion Fractures|559168
@@ -328,6 +365,7 @@ Bacteremia|441979
 Bacterial Conjunctivitis|546683
 Bacterial Endophthalmitis|545184
 Bacterial Gastroenteritis|551643
+Bacterial Infections of the Oral Mucosa|574500
 Bacterial Keratitis|574509
 Bacterial Pneumonia|513321
 Bacterial Sepsis|537054
@@ -337,6 +375,7 @@ Bacteroides Fragilis|553032
 Bagassosis|554444
 Baker's Cyst|430774
 Balanitis|537143
+Balanitis Circumscripta Plasmacellularis|482129
 Balanitis Xerotica Obliterans (Male Penile Lichen Sclerosus)|567770
 Balanoposthitis|553050
 Balint Syndrome|544347
@@ -349,20 +388,28 @@ Barton Fracture|499906
 Bartonellosis|430874
 Bartter Syndrome|442019
 Basal Cell Carcinoma|482439
+Basilar Artery Occlusion|532241
 Basilar Invagination|448153
 Basilar Skull Fractures|470175
+Basophilia|535365
 Batten Disease (Juvenile Neuronal Ceroid Lipofuscinosis)|606097
 Becker Melanosis|435999
 Becker Muscular Dystrophy|556092
+Beckwith-Wiedemann Syndrome|558993
 Bedbug Bites|538128
 Beeturia|537012
+Behavioral and Psychological Symptoms in Dementia|551552
 Behcet Disease|470257
 Benedikt Syndrome|560509
+Benign and Malignant Iris Tumors|599520
+Benign Breast Calcifications|557567
+Benign Chronic White Lesions of the Oral Mucosa|570596
 Benign Essential Blepharospasm|560833
 Benign Eyelid Lesions|582155
 Benign Familial Pemphigus (Hailey-Hailey Disease)|585136
 Benign Florid Vascular Proliferation Mimicking Vascular Neoplasm|547734
 Benign Lacrimal Gland Tumors|578195
+Benign Mesothelioma|531485
 Benign Orbital Tumors|585125
 Benign Paroxysmal Positional Vertigo|470308
 Benign Salivary Gland Tumors|564295
@@ -380,9 +427,12 @@ Biceps Tendon Dislocation and Instability|534102
 Biceps Tendon Rupture|513235
 Bicornuate Uterus|560859
 Bilateral Vocal Cord Paralysis|560852
+Bile Duct Injury|546703
 Bile Duct Stricture|559217
+Biliary Atresia|537262
 Biliary Duct Hamartoma|557750
 Biliary Obstruction|539698
+Bimalleolar Ankle Fractures|562254
 Binge Eating Disorder|551700
 Biotin Deficiency|547751
 Biotinidase Deficiency|560607
@@ -391,6 +441,7 @@ Bipolar Disorder|558998
 Birdshot Retinopathy|554416
 Birt-Hogg-Dube Syndrome|448061
 Bispecific Antibody Toxicity|603709
+Bisphosphonate Toxicity|562331
 Black Piedra|545178
 Black Widow Spider Toxicity|499987
 Bladder Cancer|536923
@@ -435,8 +486,11 @@ Bowel Perforation|537224
 Bowenoid Papulosis|539887
 Brachial Neuritis|499842
 Brachial Plexus Injuries|482305
+Brachiocephalic (Innominate) Artery Compression Syndrome|606134
 Brachioradial Pruritus|459321
+Brachycephaly|567709
 Brachymetatarsia|610683
+Brain Abscess|441841
 Brain Death|538159
 Brain Herniation|542246
 Brain Metastasis|470246
@@ -453,6 +507,7 @@ Breast Implant Rupture|459308
 Breast Implants|441998
 Breast Milk Jaundice|537334
 Breast Myofibroblastoma|585040
+Breast Nipple Discharge|430938
 Breath-Holding Spells|539782
 Breech Presentation|448063
 Brief Psychotic Disorder|539912
@@ -460,6 +515,7 @@ Brief Resolved Unexplained Event|441897
 Bronchial Atresia|537142
 Bronchiectasis|430810
 Bronchiolitis Obliterans|441865
+Bronchogenic Cyst|536973
 Bronchopleural Fistula|534765
 Bronchopulmonary Dysplasia|539879
 Brow Ptosis|560762
@@ -470,6 +526,7 @@ Brucellosis|441831
 Brugada Syndrome|519568
 Budd-Chiari Syndrome|558941
 Buerger Disease|430858
+Bulimia Nervosa|562178
 Bullosis Diabeticorum|539872
 Bullous Emphysema|537243
 Bullous Myringitis|553029
@@ -500,8 +557,10 @@ Calcium Deposition and Other Renal Crystal Diseases|599516
 Calcium Pyrophosphate Deposition Disease|540151
 Cameron Lesions|567776
 Campylobacter Infection|537033
+Canalicular Laceration|560802
 Canaliculitis|441922
 Canavan Disease|430816
+Cancer of the Oral Mucosa|565867
 Cancer-Associated Retinopathy|578183
 Cancer-Associated Thrombosis|562222
 Candida auris|563297
@@ -521,6 +580,7 @@ Carbon Dioxide Narcosis|551620
 Carbon Disulfide Toxicity|616081
 Carbon Monoxide Poisoning|557888
 Carbon Tetrachloride Toxicity|562180
+Carbuncle|554459
 Carcinoid Syndrome|448096
 Cardiac Abscess|459132
 Cardiac Amyloidosis|580521
@@ -533,7 +593,9 @@ Cardiac Glycoside and Digoxin Toxicity|459165
 Cardiac Manifestations of Coronavirus (COVID-19)|556152
 Cardiac Rhabdomyoma|560609
 Cardiac Sarcoidosis|578192
+Cardiac Syndrome X|578182
 Cardiac Trauma|430725
+Cardiac Tumors|537144
 Cardiomegaly|542296
 Cardiopulmonary Arrest in Adults|563231
 Cardiopulmonary Arrest in Children|436018
@@ -554,8 +616,10 @@ Cat Eye Syndrome (Schmid-Fraccaro Syndrome)|615302
 Cat Scratch Disease|482139
 Cataplexy|549782
 Catatonia|430842
+Cauda Equina and Conus Medullaris Syndromes|537200
 Cauliflower Ear|470424
 Caustic Ingestions|557442
+Cavernous Hepatic Hemangioma|470283
 Cavernous Sinus Aneurysm|430840
 Cavernous Sinus Syndromes|532976
 Cavernous Sinus Thrombosis|448177
@@ -580,23 +644,30 @@ Central Sleep Apnea|578199
 Central Toxic Keratopathy|554614
 Central Vertigo|441861
 Cephalohematoma|470192
+Cerebellar Dysfunction|562317
 Cerebellar Hemorrhage|541076
 Cerebellar Infarction|470416
+Cerebellopontine Angle Cancer|559116
+Cerebral Amyloid Angiopathy|556105
 Cerebral Aneurysm|507902
 Cerebral Autosomal Dominant Arteriopathy|470293
 Cerebral Cavernous Malformations|538144
 Cerebral Contusion|562147
 Cerebral Edema|537272
+Cerebral Palsy|538147
 Cerebral Salt Wasting Syndrome|534855
 Cerebral Venous Sinus Thrombosis|459315
 Cerebrospinal Fluid Leak|538157
+Cerebrotendinous Xanthomatosis|564330
 Cervical Degenerative Disc Disease|560772
 Cervical Disc Herniation|546618
 Cervical Dislocation|557528
 Cervical Dysplasia|430859
 Cervical Ectropion|560709
 Cervical Injury|448146
+Cervical Insufficiency|525954
 Cervical Myelopathy|482312
+Cervical Polyps|562185
 Cervical Radiculopathy|441828
 Cervical Spine Fractures Overview|448129
 Cervical Spondylosis|551557
@@ -615,16 +686,21 @@ Charcot-Marie-Tooth Disease|562163
 CHARGE Syndrome|559199
 Charles Bonnet Syndrome|585133
 Chediak-Higashi Syndrome|507881
+Cheilitis|470592
+Cheilitis Granulomatosa|470396
 Cheiralgia Paresthetica (Wartenberg Syndrome)|545200
 Chemical Burns|499888
+Chemotherapy Acral Erythema|459375
 Cherry Hemangioma|563207
 Cherry Red Spot|539841
 Chest Wall Deformities|553073
+Chest Wall Tumors|539908
 Cheyne-Stokes Respirations|448165
 Chiari Malformation Type 1|554609
 Chiari Malformation Type 2|557498
 Chigger Bites and Trombiculiasis|538528
 Chikungunya Fever|534224
+Chilaiditi Syndrome|554565
 Child Intussusception|431078
 CHILD Syndrome|507813
 Childhood Myopia and Ocular Development|587350
@@ -651,6 +727,9 @@ Chordoma|430846
 Chorea|430923
 Chorioamnionitis|532251
 Chorioretinitis|551705
+Choroid Plexus Papilloma|539749
+Choroidal Folds|557772
+Chromhidrosis|554395
 Chromium Deficiency|582150
 Chromium Toxicity|599502
 Chromoblastomycosis|470253
@@ -660,6 +739,7 @@ Chronic Bronchitis|482437
 Chronic Cholecystitis|470236
 Chronic Closed Angle Glaucoma|559098
 Chronic Cough|430791
+Chronic Diarrhea|544337
 Chronic Fatigue Syndrome|557676
 Chronic Granulomatous Disease|493171
 Chronic Headaches|559083
@@ -685,9 +765,15 @@ Chronic Traumatic Encephalopathy|541013
 Chylothorax|459206
 Cicatricial Pemphigoid|526120
 Ciguatera Toxicity|482511
+Cilia Incarnata|536979
+Cinchonism|559319
+Circadian Rhythm Sleep-Wake Disorders|534238
 Cirrhotic Cardiomyopathy|556089
+Claustrophobia|542327
 Clavicle Fracture|507892
+Clear Cell Acanthoma|542214
 Clear Cell Carcinoma of the Cervix|546591
+Cleft Hand|557807
 Cleft Lip|482262
 Cleft Palate|563128
 Clinodactyly|556068
@@ -697,11 +783,13 @@ Clostridium perfringens Infection|559049
 Clubfoot|551574
 Cluneal Neuralgia|587348
 Cluster Headache|544241
+Cnidaria Toxicity|538170
 CNS Tuberculosis|585138
 Coarctation of the Aorta|430913
 Cobalt Toxicity|587403
 Cocaine Toxicity|430976
 Coccidioidomycosis|448161
+Coccyx Pain|563139
 Cockayne Syndrome|525998
 Cogan Syndrome|580546
 Cognitive Deficits|559052
@@ -719,7 +807,10 @@ Complex Regional Pain Syndrome|430719
 Complicated Cataract|572139
 Complicated Urinary Tract Infections|436013
 Compressive Optic Neuropathy|560583
+Compressive Radial Neuropathy|557520
+Conduct Disorder|470238
 Conduction Aphasia|537006
+Conductive Hearing Loss|563267
 Condylomata Acuminata (Genital Warts)|441884
 Cone Snail Toxicity|470586
 Confluent and Reticulated Papillomatosis|459130
@@ -735,13 +826,18 @@ Congenital Hypertrophy of Retinal Pigment Epithelium|576424
 Congenital Hypothyroidism|558913
 Congenital Lacrimal Fistula|582131
 Congenital Lobar Emphysema (Congenital Lobar Overinflation)|560602
+Congenital Melanocytic Nevi|563168
 Congenital Muscular Dystrophy|558956
 Congenital Myotonic Dystrophy|560518
 Congenital Nephrotic Syndrome|572058
 Congenital Ptosis|568688
 Congenital Pulmonary Airway Malformation|551664
+Congenital Smooth Muscle Hamartoma|545188
 Congenital Tibial Pseudarthrosis|576443
 Congenital Torticollis|549778
+Congenital Toxoplasmosis|545228
+Congenital Unilateral Lower Lip Palsy|560695
+Congenital Varicella Syndrome|568794
 Congenital Vertical Talus|585043
 Conjoined Twins|560839
 Conjugated Hyperbilirubinemia|562172
@@ -752,10 +848,14 @@ Connective Tissue Disease–Associated Interstitial Lung Disease|559094
 Constipation|513291
 Constrictive Pericarditis|459314
 Contact Dermatitis|459230
+Contracted Socket|568764
 Contrast-Induced Nephropathy|448066
 Contrecoup Brain Injury|536965
 Conus and Cauda Equina Tumors|441878
+Convergence Insufficiency|554390
 COPD and Sleep Apnea Overlap|589658
+Copper Toxicity|557456
+Coprolalia|549763
 Cor Triatriatum|534243
 Coral Snake Toxicity|519031
 Coral Toxicity|558942
@@ -765,6 +865,7 @@ Corneal Foreign Body|536977
 Corneal Graft Rejection|519043
 Corneal Mucous Plaque|560791
 Corneal Ulcer|539689
+Cornelia de Lange Syndrome|554584
 Corns|470374
 Coronary Arteriovenous Fistula|554618
 Coronary Artery Anomalies|556060
@@ -777,12 +878,14 @@ Coronary Artery Vasospasm and Prinzmetal Angina|470181
 Coronary Ectasia|541130
 Coronary Flow Effects of Arterial Spasm or Microembolization|537050
 Coronary Sinus Thrombosis|507806
+Coronoid Fractures|544236
 Corpus Callosum Agenesis|540986
 Cortical Blindness|560626
 Corticobasal Degeneration|611986
 Corticospinal Tract Lesion|542201
 Corticosteroid Induced Myopathy|557731
 Costochondritis|532931
+Cough|493221
 Cow's Milk Allergy|542243
 Cowden Disease|525984
 Coxsackievirus B Infection|560783
@@ -792,6 +895,7 @@ Craniopharyngioma|519027
 Craniosynostosis|544366
 Creutzfeldt-Jakob Disease|507860
 Cri Du Chat Syndrome|482460
+Cribriform Plate Fractures|562192
 Crigler-Najjar Syndrome|562171
 Crocodile Tears Syndrome|525953
 Crotalidae Envenomation|551615
@@ -809,6 +913,7 @@ Cuboid Stress Fractures|542250
 Curling Ulcer|482347
 Cushing Disease|448184
 Cutaneous Angiofibroma|482470
+Cutaneous Crohn Disease|470311
 Cutaneous Cryptococcus|448148
 Cutaneous Endometriosis|560918
 Cutaneous Horn|563280
@@ -832,6 +937,7 @@ Cystic Fibrosis–Related Diabetes|545192
 Cystic Teratoma: Mature Cystic Teratoma of the Ovary|564325
 Cystinosis|608010
 Cystinuria|470527
+Cystitis Cystica and Cystitis Glandularis|582125
 Cytomegalovirus Corneal Endotheliitis|578174
 Cytomegalovirus Infections|459185
 Dacryoadenitis|535384
@@ -864,13 +970,16 @@ Dental Fluorosis|585039
 Dentatorubral Pallidoluysian Atrophy|560862
 Dependent Personality Disorder|606086
 Depression|430847
+Depression in Children|534797
 Depressive Cognitive Disorders|559256
 Dermal Melanocytosis|557408
 Dermatitis Artefacta|430936
 Dermatitis Herpetiformis|493163
+Dermatofibroma|470538
 Dermatofibrosarcoma Protuberans|513305
 Dermatomyositis|558917
 Dermatoses of Pregnancy|430864
+Dermatosis Papulosa Nigra|534205
 Dermoid Cyst|560573
 Desmoid Tumor|459231
 Desmoplastic Trichoepithelioma|608006
@@ -907,6 +1016,7 @@ Diffuse Toxic Goiter|557859
 DiGeorge Syndrome|549798
 Digit Amputation|538153
 Digital Mucous Cyst|559092
+Dilated Pore of Winer|532967
 Diphenhydramine Toxicity|557578
 Diphtheria|560911
 Diphyllobothriasis (Fish Tapeworm Infection)|540971
@@ -915,6 +1025,8 @@ Discoid Lupus Erythematosus|493145
 Discoid Meniscus|470370
 Diseases of the Eyelashes|537100
 Disk Battery Ingestion|470298
+Diskitis|541047
+Disseminated Superficial Actinic Porokeratosis|459202
 Dissociated Vertical Deviation|573061
 Dissociative Identity Disorder|568768
 Distal Clavicular Osteolysis|582148
@@ -926,6 +1038,7 @@ Distributive Shock|470316
 Diverticulosis|430771
 Diving Mask Squeeze|545224
 Domestic Violence|499891
+Double Aortic Arch|558934
 Double Orifice Mitral Valve|559298
 Double Outlet Right Ventricle|623722
 Double-Chambered Right Ventricle|546625
@@ -933,6 +1046,7 @@ Dowling-Degos Disease|531470
 Down Syndrome|526016
 Dracunculiasis|538231
 Dressler Syndrome|441988
+Drowning|430833
 Drug Addiction|549783
 Drug Induced Pemphigus|499864
 Drug-Induced Gingival Overgrowth|538518
@@ -943,6 +1057,8 @@ Drug-Induced Valvular Heart Disease|470183
 Dry Eye Syndrome|470411
 Duane Retraction Syndrome|570558
 Duane-Radial Ray Syndrome (Okihiro Syndrome)|623728
+Dubin-Johnson Syndrome|536994
+Ductal Carcinoma In Situ (DCIS) of the Breast|567766
 Dumping Syndrome|470542
 Duodenal Atresia and Stenosis|470548
 Duodenal Perforation|553084
@@ -956,6 +1072,7 @@ Dust Mite Allergy|560718
 Dwarfism|563282
 Dysarthria|592453
 Dysbarism (Dysbaric Disorders and Barotrauma)|537266
+Dysbetalipoproteinemia|567738
 Dysdiadochokinesia|559262
 Dyskeratosis Congenita|507710
 Dyslexia|557668
@@ -963,6 +1080,7 @@ Dyslipidemia|560891
 Dysmenorrhea|560834
 Dyspareunia|562159
 Dysphagia|559174
+Dysphonia|565881
 Dysplastic Nevus|560606
 Dyspnea|499965
 Dyspnea in Palliative Care|526122
@@ -973,19 +1091,25 @@ Dysuria|549918
 Eagle Syndrome|430789
 Eales Disease|559121
 Ear Barotrauma|499851
+Ear Microtia|563243
 Early Childhood Caries|535349
+Early Pregnancy Loss (Spontaneous Abortion)|560521
 Eastern Equine Encephalitis|557692
+Eating Disorders|567717
 Ebola Virus Disease|560579
 Ebstein Anomaly and Malformation|534824
 EBV Positive Mucocutaneous Ulcer|539738
 EBV-Associated Myopericarditis|599522
+Eccrine Carcinoma|541042
 ECG T Wave|538264
 Echinococcus Granulosus|539751
 Echolalia|565908
 Eclampsia|554392
 Ecthyma Gangrenosum|534777
+Ectodermal Dysplasia|563130
 Ectopia Lentis|578193
 Ectopic Thyroid|539892
+Ectropion|441929
 Eczema|538209
 Eczema Herpeticum|560781
 Egg Allergy|538192
@@ -993,10 +1117,13 @@ Ehlers-Danlos Syndromes|549814
 Ehrlichiosis|441966
 Eisenmenger Syndrome|507800
 Elbow Fractures Overview|441976
+Elbow Trauma|542228
 Electrical Alternans|534229
 Electrical Injuries|448087
+Electrical Status Epilepticus in Sleep|553167
 Elevated Blood Pressure|538313
 Elevated Hemidiaphragm|559255
+Ellis-van Creveld Syndrome (Chondroectodermal Dysplasia)|623721
 Emphysematous Cholecystitis|448099
 Emphysematous Pyelonephritis|599505
 Empty Sella Syndrome|541002
@@ -1006,6 +1133,7 @@ Enchondroma|536938
 Encopresis|560560
 End-Stage Renal Disease|499861
 Endocardial Fibroelastosis|559128
+Endocarditis|499844
 Endocrine-Related Adverse Events From Immune Checkpoint Inhibitors|594266
 Endogenous Endophthalmitis|576391
 Endometrial Cancer|525981
@@ -1018,6 +1146,7 @@ Endosalpingiosis|621197
 Endovascular Papillary Angioendothelioma|562145
 Enophthalmos|563300
 Entamoeba coli Infection|564412
+Enterobacter Infections|559296
 Enterobius Vermicularis|536974
 Enterococcal Infection|567759
 Enterocutaneous Fistula|459129
@@ -1035,6 +1164,7 @@ Eosinophilic Granuloma|559038
 Eosinophilic Granulomatosis With Polyangiitis (Churg-Strauss Syndrome)|537099
 Eosinophilic Pneumonia|537169
 Eosinophilic Pustular Folliculitis|597380
+Ependymoma|538244
 Epidermal Inclusion Cyst|532310
 Epidermal Nevus Syndromes|559003
 Epidermodysplasia Verruciformis|534198
@@ -1046,9 +1176,11 @@ Epidural Abscess|535450
 Epiglottitis|430960
 Epilepsia Partialis Continua|532275
 Epiphora|557449
+Epiphrenic Diverticula|559110
 Epiretinal Membrane|560703
 Episcleritis|534796
 Epispadias|563180
+Epistaxis (Nosebleed)|435997
 Epithelial Downgrowth|558996
 Epithelioid Sarcoma|532911
 Erb Palsy|513260
@@ -1062,6 +1194,7 @@ Erythema Multiforme|470259
 Erythema Nodosum|470369
 Erythema Toxicum|470222
 Erythrasma|513352
+Erythrokeratodermia Variabilis|541080
 Erythromelalgia|557787
 Erythropoietic Protoporphyria and X-Linked Protoporphyria|563141
 Escherichia coli Infection|564298
@@ -1090,9 +1223,12 @@ Ethanol Toxicity|557381
 Ethylene Glycol Toxicity|537009
 Euglycemic Diabetic Ketoacidosis|554570
 Eumycetoma|574511
+Euphorbia tirucalli Toxicity|574526
+Eustachian Tube Dysfunction|555908
 Euthyroid Sick Syndrome|482219
 Evans Syndrome|519015
 Ewing Sarcoma|559183
+Excessive Gingival Display|470437
 Exercise-Associated Collapse|576425
 Exercise-Associated Hyponatremia|572128
 Exercise-Induced Bronchoconstriction|557554
@@ -1104,24 +1240,31 @@ Exotropia|578185
 Exploding Head Syndrome|560817
 External Ear Aural Atresia|563257
 External Hemorrhoid|500009
+Extraintestinal Manifestations of Inflammatory Bowel Disease|568797
 Extramammary Paget Disease|493224
 Extranodal NK-Cell Lymphoma|559207
 Extrapyramidal Side Effects|534115
 Exudative Retinal Detachment|589701
 Exudative Retinitis (Coats Disease)|560682
+Eyelid Coloboma|558905
 Eyelid Myokymia|560595
+Eyelid Papilloma|470251
 Fabry Disease|435996
 Facet Arthritis|493233
+Facet Joint Disease|541049
+Facial Burns|559290
 Facial Nerve Intratemporal Trauma|519564
 Facial Nerve Palsy|549815
 Facial Nerve Trauma|553095
 Faciocutaneoskeletal Syndrome (Costello Syndrome)|613294
+Facioscapulohumeral Muscular Dystrophy|559028
 Factitious Disorder Overview|518999
 Factitious Hypoglycemia|542310
 Factor V Deficiency|580494
 Factor V Leiden Mutation|534802
 Factor XIII Deficiency|557467
 Fahr Disease|560857
+Failed Back Surgery Syndrome|539777
 Failure to Thrive|459287
 Familial Adenomatous Polyposis|538233
 Familial Atypical Multiple Mole and Melanoma Syndrome|617061
@@ -1135,8 +1278,10 @@ Familial Mediterranean Fever|560754
 Fanconi Anemia|559133
 Fanconi Syndrome|534872
 Fascial Dehiscence|551644
+Fascioliasis|537032
 Fat Embolism and Fat Embolism Syndrome|499885
 Fatal Familial Insomnia|482208
+Favus|559024
 Febrile Neutropenia|541102
 Febrile Seizure|448123
 Fecal Impaction|448094
@@ -1151,32 +1296,44 @@ Femoral Head Avascular Necrosis|546658
 Femoral Hernia|535449
 Femoral Neck Fractures|537347
 Femoral Shaft Fractures|556057
+Femoroacetabular Impingement|547699
 Fetal Alcohol Syndrome|448178
 Fetal Echogenic Bowel|585041
 Fetal Growth Restriction|562268
 Fever in the Intensive Care Patient|570583
+Fever of Unknown Origin|532265
 Fibrocystic Breast Disease|551609
 Fibrodysplasia Ossificans Progressiva|576373
 Fibrolamellar Hepatocellular Carcinoma|553113
 Fibromuscular Dysplasia|493204
 Fibromyalgia|540974
 Fibrosarcoma|560759
+Fibrous Dysplasia|532947
+Fibula Fractures|556139
 Fifth Metacarpal Fracture|470428
+Fifth-Toe Deformities|557461
 Filarial Hydrocele|560776
 Filariasis|556012
 Fine Motor Disability|563266
+Finger Dislocation|551508
+Fingertip Injuries|436006
 First Degree Burn|442021
 First-Degree Heart Block|448164
 Flail Chest|534090
 Flea Bites|541118
+Flexor Tendon Lacerations|493223
+Floating Knee|537096
 Floppy Eyelid Syndrome|592408
 Florida: Domestic Violence|493194
 Fluorides and Fluorocarbons Toxicity|430799
 Focal Impaired Awareness Seizure|519030
+Focal Nodular Hyperplasia|532244
 Focal Onset Seizure|500005
 Focal Segmental Glomerulosclerosis|532272
 Folic Acid Deficiency|535377
 Follicular Adenoma|559320
+Follicular Lymphoma|538206
+Follicular Thyroid Cancer|539775
 Folliculitis|547754
 Food Allergies|482187
 Foot Dislocation|554613
@@ -1194,8 +1351,10 @@ Frey Syndrome|562247
 Friedreich Ataxia|563199
 Frontal Fibrosing Alopecia|519001
 Frontal Lobe Syndrome|532981
+Frontal Sinus Fractures|557519
 Frontotemporal Dementia|559286
 Frostbite|536914
+Frotteurism|563260
 Fructose-1-Phosphate Aldolase Deficiency|557761
 Fuchs Endothelial Dystrophy|545248
 Fuchs Uveitis Syndrome|559148
@@ -1205,6 +1364,7 @@ Functional Dyspepsia|554563
 Functional Neurologic Disorder|551567
 Functional Voice Disorders|563182
 Fungal Endocarditis|532987
+Fungal Endophthalmitis|559257
 Fungal Infections of the Oral Mucosa|585050
 Fungal Keratitis|493192
 Fungal Sinusitis|551496
@@ -1228,6 +1388,7 @@ Gardner Syndrome|482342
 Gastric Cancer|459142
 Gastric Lymphoma|567799
 Gastric Neuroendocrine Tumors|537344
+Gastric Outlet Obstruction|557826
 Gastric Perforation|519554
 Gastric Polyp|560704
 Gastric Ulcer|537128
@@ -1235,6 +1396,7 @@ Gastric Varices|570618
 Gastric Volvulus|507886
 Gastrinoma|441842
 Gastritis|544250
+Gastrocnemius Rupture|560869
 Gastrocnemius Strain|534766
 Gastrointestinal and Hepatic Manifestations of Coronavirus (COVID-19)|570562
 Gastrointestinal Foreign Body|562203
@@ -1248,8 +1410,10 @@ Generalized Anxiety Disorder|441870
 Generalized Tonic-Clonic Seizure|554496
 Genetic Hearing Loss|580517
 Genital Herpes Simplex Virus Infection (HSV)|554427
+Genitofemoral Neuralgia|606133
 Genitourinary Syndrome of Menopause|559297
 Genitourinary Tuberculosis|557558
+Genu Valgum|559244
 Geographic Tongue|554466
 Geriatric Cervical Spine Injury|470375
 Geriatric Cognitive Decline and Polypharmacy|574575
@@ -1272,6 +1436,7 @@ Glenolabral Articular Disruption (GLAD)|589638
 Gliomas|441874
 Globe Rupture|551637
 Glomangioma (Glomuvenous Malformation)|557496
+Glomeruloid Hemangioma|613278
 Glomerulonephritis in Pregnancy|609091
 Glomus Jugulare|560489
 Glossitis|560627
@@ -1288,12 +1453,15 @@ Glycogen Storage Disease Type II|470558
 Glycogenic Hepatopathy|554607
 Glycol Ether Toxicology|589662
 Goiter|562161
+Gonococcal Arthritis|470439
 Gonorrhea|558903
 Goodpasture Syndrome|459291
 Gorlin Syndrome|430921
 Graft-Versus-Host Disease|538235
 Graham-Little-Piccardi-Lasseur Syndrome|537330
 Gram-Positive Bacteria|470553
+Granular Cell Tumor|563150
+Granular Parakeratosis|556094
 Granuloma Annulare|459377
 Granuloma Faciale|539832
 Granuloma Inguinale|513306
@@ -1322,23 +1490,33 @@ Hallux Varus|470261
 Hamartoma|562298
 Hamate Fractures|544314
 Hammertoe|559268
+Hamstring Injury|558936
 Hand and Wrist Rheumatoid Arthritis|560890
+Hand Extensor Tendon Lacerations|554431
 Hand High Pressure Injury|542210
+Hand Infection|557849
 Hand, Foot, and Mouth Disease|431082
 Hangman's Fractures|519496
 Hantavirus Pulmonary Syndrome|513243
+Harlequin ichthyosis (Ichthyosis Fetalis)|560492
 Harlequin Syndrome|580489
 Hartnup Disease|559076
 Headache With Neurological Deficits and CSF Lymphocytosis|562150
 Healthcare Professional Burnout|538330
 Heart Failure and Ejection Fraction|553115
 Heart Failure With Preserved Ejection Fraction (HFpEF)|599960
+Heart Transplantation Allograft Vasculopathy|555999
+Heart Transplantation Rejection|537057
+Heat-Related Illness|553117
 Heavy Metal Toxicity|560920
 Helicobacter Pylori|534233
 HELLP Syndrome|560615
 Hemangioblastoma|606126
+Hemangioma|538232
 Hemarthrosis|525999
+Hemianopsia|562262
 Hemiballismus|559127
+Hemicrania Continua|557568
 Hemifacial Microsomia|560819
 Hemifacial Spasm|526108
 Hemiplegic Migraine|513302
@@ -1353,6 +1531,7 @@ Hemophilia|551607
 Hemophilia B|560792
 Hemorrhagic Fever Renal Syndrome|560660
 Hemorrhagic Shock|470382
+Hemosuccus Pancreaticus|570570
 Hemothorax|538219
 Heparin-Induced Thrombocytopenia|482330
 Hepatic Biloma|574559
@@ -1362,12 +1541,14 @@ Hepatitis A|459290
 Hepatitis C|430897
 Hepatitis D|470436
 Hepatitis E|532278
+Hepatoblastoma|534795
 Hepatocellular Adenoma|513264
 Hepatocellular Carcinoma|559177
 Hepatojugular Reflux|526097
 Hepatopulmonary Syndrome|562169
 Hepatorenal Syndrome|430856
 Hereditary and Acquired Ichthyosis Vulgaris|562318
+Hereditary Angioedema|482266
 Hereditary Elliptocytosis|562333
 Hereditary Fructose Intolerance|559102
 Hereditary Hemorrhagic Telangiectasia (HHT)|578186
@@ -1387,20 +1568,25 @@ Heterotopic Ossification|519029
 Heyde Syndrome|551625
 HHV-8–Associated Lymphoproliferative and Inflammatory Disorders|556023
 Hiatal Hernia|562200
+Hibernoma|570579
 Hidradenitis Suppurativa|534867
 High Altitude Cerebral Edema|430916
 High-Altitude Cardiopulmonary Diseases|442011
 High-Output Cardiac Failure|513337
 High-Pressure Neurological Syndrome|513359
+Hip Fracture Overview|557514
 Hip Pointer Injuries|538258
 Hirschsprung Disease|562142
 Hirsutism|470417
 Histoplasmosis|448185
+Histrionic Personality Disorder|542325
+HIV in Pregnancy|558972
 HIV Nephropathy|559134
 HIV-1–Associated Opportunistic Infections|539787
 HIV-1–Associated Toxoplasmosis|441877
 HIV-2 Infection|572083
 HIV-Associated Neurocognitive Disorder|555954
+HIV-Related Endocrinopathies|599549
 Hoffa Pad Impingement Syndrome|589637
 Holiday Heart Syndrome|537185
 Hollenhorst Plaque|470445
@@ -1412,6 +1598,8 @@ Homonymous Superior Quadrantanopia|558982
 Hookworm|546648
 Hordeolum (Stye)|459349
 Horner Syndrome|500000
+Horseshoe Kidney|431105
+Hospital-Acquired Pneumonia (HAP)|535441
 Human African Trypanosomiasis (Sleeping Sickness)|535413
 Human Bites|430764
 Human Herpesvirus 6 Infection|540998
@@ -1420,11 +1608,13 @@ Human Papillomavirus|448132
 Human T-Cell Lymphotropic Virus|560825
 Human Trafficking|430910
 Humeral Shaft Fractures|448074
+Humerus Fractures Overview|482281
 Hungry Bone Syndrome|549880
 Hurler Syndrome|532261
 Hydatidiform Mole|459155
 Hydranencephaly|558991
 Hydrazine Toxicology|592403
+Hydroa Vacciniforme|545312
 Hydrocele|559125
 Hydrocephalus|560875
 Hydrofluoric Acid Toxicity|441829
@@ -1473,6 +1663,7 @@ Hypertrichosis|534854
 Hypertriglyceridemia|459368
 Hypertrophic Osteoarthropathy|540968
 Hypertrophic Scarring Keloids|537058
+Hypertyrosinemia|578205
 Hyperuricemia|459218
 Hyperuricosuria|562201
 Hyperviscosity Syndrome|518963
@@ -1494,6 +1685,7 @@ Hypoparathyroidism|441899
 Hypopharyngeal Cancer|567720
 Hypophosphatemia|493172
 Hypopigmented Macules|563245
+Hypopituitarism|470414
 Hypoplastic Left Heart Syndrome|554576
 Hypoplastic Lung Disease|562139
 Hypospadias Urogenital Reconstruction|564407
@@ -1503,6 +1695,7 @@ Hypothalamic Hamartoma|560663
 Hypothermia|545239
 Hypothyroid Myopathy|519513
 Hypothyroidism|519536
+Hypotonia|562209
 Hypotonic Labor|564403
 Hypoxia and Hypoxemia|482316
 Hypoxic-Ischemic Encephalopathy|539833
@@ -1520,25 +1713,34 @@ Idioventricular Rhythm|554520
 IgA Nephropathy (Berger Disease)|538214
 IgA Pemphigus|519063
 IgA Vasculitis (Henoch-Schönlein Purpura)|537252
+IgG4-Related Disease|499825
 Ileal Atresia|557400
 Ileus|558937
 Ilioinguinal Neuralgia|538256
+Iliotibial Band Syndrome|542185
+Illness Anxiety Disorder|554399
 Immersion Pulmonary Edema|499853
 Immune Checkpoint Inhibitor–Associated Acute Kidney Injury|611983
 Immune Reconstitution Inflammatory Syndrome|567803
+Immune-Mediated Oral Mucosal Diseases|597383
 Immunodeficiency Disorders (Primary and Secondary)|500027
 Imperforate Anus|549784
+Imperforate Hymen|560576
 Impetigo|430974
+Impulse Control Disorders|562279
 Inborn Errors of Metabolism|459183
 Inclusion Body Myositis|538200
 Incontinentia Pigmenti (Bloch-Sulzberger Syndrome)|578194
 Infant Apnea|441969
+Infantile Acne|541124
 Infantile and Juvenile Scoliosis|519498
 Infantile Botulism|493178
 Infantile Colic|518962
 Infantile Cortical Hyperostosis|532878
 Infantile Epileptic Spasms Syndrome (West Syndrome)|537251
 Infections Caused by Free-Living Amebas|430754
+Inferior Alveolar Nerve and Lingual Nerve Injury|589668
+Inferior Gluteal Nerve Injury|558966
 Inferior Shoulder Dislocations|448196
 Inferior Vena Caval Thrombosis and Obstruction|537175
 Inflammatory Arthritis|507704
@@ -1548,9 +1750,12 @@ Influenza|459363
 Infrainguinal Occlusive Disease|560702
 Ingrown Toenails|546697
 Inhalation Injury|513261
+Innocent Murmur|507849
+Innominate Artery Injury|560889
 Insect Bites|537235
 Insulin Resistance|507839
 Insulinoma|544299
+Intellectual Disability|547654
 Intercostal Neuralgia|560865
 Interferon-Induced Retinopathy|441862
 Intermittent Exotropia|574514
@@ -1578,6 +1783,7 @@ Intracranial Hemorrhage Overview|470242
 Intracranial Hypertension|507811
 Intracranial Hypotension|560764
 Intraductal Papillary Mucinous Neoplasm of the Pancreas|507779
+Intraductal Papilloma|519539
 Intraepidermal Carcinoma|482474
 Intramedullary Spinal Cord Tumors|442031
 Intraocular Foreign Body|576415
@@ -1585,6 +1791,7 @@ Intraocular Hemorrhage|567779
 Intraventricular Meningioma|562202
 Intrinsic Hand Deformity|564355
 Intussusception in Adults|545264
+Invasive Lobular Carcinoma|554578
 Inverted Nipple|563190
 Inverted Urothelial Papilloma|537218
 Iodine Toxicity|560770
@@ -1594,11 +1801,13 @@ Iris Cyst|574573
 Iris Ectropion Syndrome|580493
 Iritis|430909
 Iron Overload and Toxicity|526131
+Irritable Bowel Syndrome|534810
 Irukandji Syndrome|562264
 Ischemic Cardiomyopathy|537301
 Ischemic Colitis|554527
 Ischial Bursitis|482285
 Isolated Cortical Venous Thrombosis|580515
+Isopropanol Toxicity|493181
 Jacobs Syndrome|557699
 Jacobsen Syndrome (11q Terminal Deletion Syndrome)|614164
 Japanese Encephalitis|470423
@@ -1613,6 +1822,8 @@ Juvenile Absence Epilepsy|559055
 Juvenile Dermatomyositis|534236
 Juvenile Glaucoma|562263
 Juvenile Idiopathic Arthritis|554605
+Juvenile Myoclonic Epilepsy|537109
+Juvenile Xanthogranuloma|526103
 Kabuki Syndrome|604465
 Kallmann Syndrome|538210
 Kaposi Sarcoma|534839
@@ -1622,7 +1833,6 @@ Kawasaki Disease|537163
 Kayser-Fleischer Ring|459187
 Kearns-Sayre Syndrome|482341
 Kentucky Domestic Violence|499924
-Kentucky KASPER and Controlled Substance Prescribing|567726
 Keratitis|559014
 Keratoacanthoma|499931
 Keratoconjunctivitis|542279
@@ -1634,6 +1844,9 @@ Kernicterus|559120
 Keshan Disease|603722
 Ketamine Toxicity|541087
 Ketoacidosis|534848
+Kidney Transplantation Rejection|553074
+Kidney Trauma|532896
+Kienbock Disease|536991
 Kikuchi-Fujimoto Disease|430830
 Kingella Kingae|547690
 Klebsiella Pneumonia|519004
@@ -1647,9 +1860,11 @@ Knee Dislocation|470595
 Knee Effusion|532279
 Knee Extensor Mechanism Injuries|554587
 Knee Osteoarthritis|507884
+Kohler Disease|507831
 Krabbe Disease|562315
 Krukenberg Tumor|482284
 Kyphoscoliosis|562183
+La Belle Indifference|560842
 La Crosse Encephalitis|562248
 Labial Adhesions|470461
 Labyrinthitis|560506
@@ -1676,14 +1891,17 @@ Late-Life Depression|551507
 Latent Autoimmune Diabetes|557897
 Latent Tuberculosis|599527
 Lateral Ankle Instability|538215
+Lateral Collateral Ligament Knee Injury|560847
 Lateral Epicondylitis (Tennis Elbow)|431092
 Lateral Medullary Syndrome (Wallenberg Syndrome)|551670
 Lateral Patellar Compression Syndrome|617064
 Latex Allergy|545164
 Lattice Corneal Dystrophy|556099
+Laugier-Hunziker Syndrome|534300
 Le Fort Fractures|526060
 Lead Toxicity|541097
 Learning Disorder|554371
+Leber Hereditary Optic Neuropathy (LHON)|482499
 Lecithin-Cholesterol Acyltransferase Deficiency|603731
 Leech Bite|518971
 Left Atrial Enlargement|553096
@@ -1715,6 +1933,7 @@ Leukocyte Adhesion Deficiency|539770
 Leukocytoclastic Vasculitis|482159
 Leukocytosis|560882
 Lewy Body Dementia|482441
+Leydig Cell Cancer of the Testis|549800
 Lhermitte Sign|493237
 Li-Fraumeni Syndrome|532286
 Libman-Sacks Endocarditis|532864
@@ -1748,8 +1967,10 @@ Littoral Cell Splenic Angioma|553085
 Livedoid Vasculopathy|559037
 Liver Abscess|538230
 Liver Angiosarcoma|538224
+Liver Cystic Disease|567739
 Liver Metastasis|553118
 Liver Toxicity|526106
+Liver Trauma|513236
 Local Anesthetic Toxicity|499964
 Localized Prostate Cancer|563248
 Locked-in Syndrome|559026
@@ -1757,9 +1978,11 @@ Loeffler Endocarditis|534850
 Lofgren Syndrome|482315
 Long QT Syndrome|441860
 Loose Anagen Syndrome|526030
+Low Back Pain|538173
 Low-Grade Gliomas|560668
 Lower Genitourinary Trauma|557527
 Ludwig Angina|482354
+Lumbar Facet Arthropathy|538228
 Lumbar Stabilization|562179
 Lumbosacral Discogenic Syndrome|560537
 Lumbosacral Facet Syndrome|441906
@@ -1769,23 +1992,29 @@ Lung Adenocarcinoma|519578
 Lung Metastasis|553111
 Lung Pancoast Tumor|556109
 Lung Torsion|560902
+Lung Transplant Rejection|564391
 Lunotriquetral Instability|535448
 Lupus Miliaris Disseminatus Faciei|559065
 Lupus Nephritis|499817
 Lupus Panniculitis|625053
 Lupus Pernio|536968
+Luteinizing Hormone Deficiency|562219
 Lutembacher Syndrome|470307
 Lyme Carditis|546587
 Lyme Disease|431066
 Lymphadenopathy|513250
+Lymphangioleiomyomatosis|534231
 Lymphangitic Carcinomatosis|560921
 Lymphatic Malformations|470333
 Lymphocyte-Depleted Hodgkin Lymphoma|556042
 Lymphocytic Esophagitis|597368
+Lymphocytic Hypophysitis|562255
 Lymphocytosis|549819
 Lymphogranuloma Venereum Infection|544283
 Lymphoma|560826
+Lymphomatoid Papulosis|532295
 Lymphoplasmacytic Lymphoma|513356
+Lysergic Acid Diethylamide Toxicity|553216
 Lysosomal Storage Disease|563270
 Lytic Bone Lesions|539837
 Macrocephaly|560786
@@ -1794,15 +2023,21 @@ Macroglossia|560545
 Macrosomia|557577
 Macular Edema|576396
 Macular Hole|559200
+Madelung Deformity|580535
 Magnesium Toxicity|554593
 Major Aortopulmonary Collateral Arteries|604462
 Major Neurocognitive Disorder (Dementia)|557444
+Malabsorption Syndromes|553106
 Malakoplakia|564348
+Malar Rash|555981
 Malassezia Furfur|553091
+Male Breast Cancer|526036
 Male Hypogonadism|532933
 Male Infertility|562258
+Male Urinary Retention: Acute and Chronic|538499
 Malignancy-Related Hypercalcemia|482423
 Malignant Atrophic Papulosis|544329
+Malignant Eyelid Lesions|582127
 Malignant Hyperthermia|430828
 Malignant Mesothelioma|519530
 Malignant Orbital Tumors|603728
@@ -1821,6 +2056,7 @@ Mandible Body Fracture|553119
 Mandible Dislocation|549809
 Mandible Fracture|507705
 Mandible Osteoradionecrosis|430917
+Mandibulofacial Dysostosis|562230
 Manganese Toxicity|560903
 Mantle Cell Lymphoma|536985
 Maple Syrup Urine Disease|557773
@@ -1836,24 +2072,30 @@ Mastocytoma|538252
 Mastoiditis|560877
 Maturity Onset Diabetes in the Young|532900
 Maxillary Fracture|562162
+May-Hegglin Anomaly|441952
 May-Thurner Syndrome|554377
 McArdle Disease (Glycogen Storage Disease Type 5)|560785
 McCune-Albright Syndrome|537092
 Mean Corpuscular Volume|545275
 Measles|448068
+Mechanical Back Strain|542314
 Meckel Diverticulum|499960
 Meconium Aspiration|557425
 Meconium Ileus|537008
 Meconium Plug Syndrome|562320
+Medial Collateral Ligament Knee Injury|431095
+Medial Epicondylar Elbow Fractures|558947
 Medial Epicondyle Apophysitis (Little League Elbow)|570592
 Medial Epicondyle Injection|551506
 Medial Epicondylitis (Golfer's Elbow)|519000
 Medial Medullary Syndrome|560590
 Medial Tibial Stress Syndrome|538479
 Median Nerve Injury|553109
+Mediastinal Cancer|513231
 Mediastinal Germ Cell Tumors|563232
 Mediastinal Nonseminoma|431099
 Mediastinal Seminoma|563290
+Mediastinal Trauma|526031
 Mediastinitis|559266
 Medication Overuse Headache|470171
 Medication-Overuse Headache|538150
@@ -1885,9 +2127,13 @@ Meralgia Paresthetica|557735
 Mercaptan Toxicity|594274
 Mercury Toxicity|499935
 Merkel Cell Carcinoma of the Skin|482329
+Meromelia|560765
 Mesenteric Adenitis|560822
+Mesenteric Vasculitis|546610
+Mesial Temporal Lobe Epilepsy|554432
 Metabolic Dysfunction-Associated Steatotic Liver Disease (MΑSLD)|541033
 Metabolic Syndrome|459248
+Metacarpal Fracture|551532
 Metachromatic Leukodystrophy|560744
 Metal Fume Fever|583199
 Metastatic Melanoma|470358
@@ -1895,13 +2141,16 @@ Metatarsal Fractures|574512
 Metformin-Associated Lactic Acidosis (MALA)|580485
 Methanol Toxicity|482121
 Methemoglobinemia|537317
+Methicillin-Resistant Staphylococcus aureus (MRSA)|482221
 Microalbuminuria|563255
 Microcystic Adnexal Carcinoma|557857
+Micropenis|562275
 Microphthalmia With Cyst|568810
 Microscopic Polyangiitis|531484
 Microspherophakia|576395
 Microsporidial Keratitis|574551
 Microsporidium|537166
+Middle Cerebral Artery Stroke|556132
 Middle Ear Cholesteatoma|448108
 Midgut Malrotation|560888
 Midgut Volvulus|441962
@@ -1911,6 +2160,7 @@ Migraine With Brainstem Aura|507878
 Migraine-Associated Vertigo|507859
 Migratory Thrombophlebitis|547702
 Mild Cognitive Impairment|599514
+Milia|560481
 Miliaria|537176
 Miliary Tuberculosis|562300
 Milk-Alkali Syndrome|557500
@@ -1934,6 +2184,7 @@ Monteggia Fractures|470575
 Mood Disorder|558911
 Morel Lavallee Lesion|574532
 Morgagni Hernia|557501
+Morning Glory Syndrome|580490
 Morphea|559010
 Morton Neuroma|470249
 Morvan Syndrome|507887
@@ -1953,6 +2204,7 @@ Muir-Torre Syndrome|513271
 Multidirectional Shoulder Instability|557726
 Multifocal Atrial Tachycardia|459152
 Multifocal Motor Neuropathy|554524
+Multiple Endocrine Neoplasia Type 1|536980
 Multiple Endocrine Neoplasia Type 2|519054
 Multiple Endocrine Neoplasia Type 4|568728
 Multivessel Disease|557895
@@ -1960,6 +2212,7 @@ Mumps|534785
 Muscle Contraction Tension Headache|562274
 Muscle Cramps|499895
 Muscular Dystrophy|560582
+Muscular Hematoma|557613
 Mushroom Toxicity|537111
 Mycobacterium avium Complex|431110
 Mycoplasma Infections|536927
@@ -1974,12 +2227,16 @@ Myeloproliferative Neoplasms|531464
 Myocardial Infarction|537076
 Myocardial Viability|592410
 Myoclonic Epilepsy and Ragged Red Fibers|555923
+Myoclonic Epilepsy of Infancy|570566
 Myoclonus|537015
 Myofascial Pain|535344
 Myofascial Pain Syndrome|499882
+Myopathy|562290
+Myopericarditis|534776
 Myopia|580529
 Myopic Foveoschisis|563127
 Myotonia|559272
+Myotonia Congenita|562335
 Myotonic Dystrophy|557446
 Myxedema Coma|545193
 n-hexane Toxicity|609093
@@ -1995,6 +2252,7 @@ Nasal Foreign Body|459279
 Nasal Fractures|555912
 Nasal Polyps|560746
 Naso-Orbito-Ethmoid Fractures|557468
+Nasolacrimal Duct Obstruction|532873
 Nasopharyngeal Angiofibroma|545240
 Nasopharyngeal Cancer|459256
 Neck Abscess|459170
@@ -2003,11 +2261,13 @@ Necrobiosis Lipoidica|459318
 Necrolytic Acral Erythema|608001
 Necrolytic Migratory Erythema|532872
 Necrotizing (Malignant) Otitis Externa|556138
+Necrotizing Enterocolitis|513357
 Necrotizing Fasciitis|430756
 Necrotizing Periodontal Diseases|557417
 Nelson Syndrome|560755
 Neointimal Hyperplasia|499893
 Neonatal Abstinence Syndrome|551498
+Neonatal Brain Tumors|535415
 Neonatal HIV|565879
 Neonatal Hyperglycemia|567769
 Neonatal Hypertension|563223
@@ -2032,6 +2292,8 @@ Neurocutaneous Syndromes|537001
 Neurofibroma|539707
 Neurofibromatosis|459329
 Neurofibromatosis Type 1|459358
+Neurofibromatosis Type 2|470350
+Neurogenic Bladder and Neurogenic Lower Urinary Tract Dysfunction|560617
 Neurogenic Pulmonary Edema|532984
 Neurogenic Shock|459361
 Neuroleptic Agent Toxicity|554608
@@ -2044,6 +2306,7 @@ Neuropathy|542220
 Neuroretinitis|570627
 Neurosarcoidosis|534768
 Neurosyphilis|540979
+Neurothekeoma|519525
 Neurotmesis|559108
 Neurotrophic Keratitis|431106
 Neutropenia|507702
@@ -2062,28 +2325,34 @@ Nickel Allergy|557638
 Nickel Toxicology|592400
 Nicotine Addiction and Smoking: Health Effects and Interventions|537066
 Night Eating Syndrome|585047
+Nightstick Fracture|555951
 Nipah Virus|570576
 Nitrogen Dioxide Toxicity|554539
 Nitrogen Narcosis In Diving|470304
 Nitrosoureas Toxicity|599513
 Nocardia Keratitis|549902
 Nocardiosis|526075
+Nocturia|518987
 Nocturnal Cough|532273
 Noise Exposure and Hearing Loss|594247
 Non-Diabetic Hypoglycemia|573079
 Non-Hodgkin Lymphoma|559328
 Non-Odontogenic Cysts|572126
+Non-Odontogenic Tumors of the Jaws|576441
 Nonallergic Rhinitis (Vasomotor Rhinitis)|547704
 Nonarteritic Anterior Ischemic Optic Neuropathy|559045
 Nonimmune Hydrops Fetalis|563214
 Nonketotic Hyperglycinemia|556140
+Nonmelanoma Skin Cancer|617060
 Nonorganic Functional Hearing Loss|580555
 Nonorganic Vision Loss|599519
 Nonseminomatous Testicular Tumors|568754
+Nonspecific Orbital Inflammation|551576
 Nonsteroidal Anti-Inflammatory Drugs Toxicity|526006
 Nontoxic Goiter|482274
 Nontuberculous Mycobacterial Infection|556117
 Nonviral Myocarditis|536928
+Non–Small Cell Lung Cancer|562307
 Non–ST-Segment Elevation Myocardial Infarction (NSTEMI)|513228
 Noonan Syndrome|532269
 Normal Tension Glaucoma|576377
@@ -2092,7 +2361,6 @@ Normochromic Normocytic Anemia|565880
 Norovirus|513265
 Nosocomial Infections|559312
 Notalgia Paresthetica|470597
-NP Safe Prescribing of Controlled Substances While Avoiding Drug Diversion|564518
 Nummular Dermatitis|565878
 Nummular Headache|540991
 Nursemaid Elbow|430777
@@ -2102,6 +2370,7 @@ Obesity-Hypoventilation Syndrome|542216
 Obsessive-Compulsive Disorder|553162
 Obsessive-Compulsive Personality Disorder|597372
 Obstructive Uropathy|558921
+Obturator Hernia|554529
 Occipital Neuralgia|538281
 Ochronosis|560534
 Ocular Amyloidosis|603727
@@ -2114,6 +2383,7 @@ Ocular Manifestations of HIV|441926
 Ocular Manifestations of Preeclampsia|576389
 Ocular Melanoma|551647
 Ocular Neuropathic Pain|542282
+Ocular Pemphigoid|526100
 Ocular Sarcoidosis|580538
 Ocular Surface Squamous Neoplasia|573082
 Ocular Toxocariasis|576384
@@ -2121,12 +2391,15 @@ Ocular Tuberculosis|559303
 Oculo-Auriculo-Vertebral Spectrum (Goldenhar Syndrome)|576398
 Oculocerebrorenal Syndrome|585123
 Odontogenic Cysts|574529
+Odontogenic Orofacial Space Infections|589648
 Odontogenic Tumors of the Jaws|572116
 Odontoid Fractures|441956
 Olecranon Bursitis|470291
 Olecranon Fracture|537295
 Oligodendroglioma|559184
+Oligohydramnios|562326
 Omental Tumors|563226
+Omphalitis|513338
 Omphalocele|519010
 Onchocerciasis|559027
 Oncocytic (Hürthle Cell) Thyroid Carcinoma|568736
@@ -2135,16 +2408,22 @@ Ophthalmia Neonatorum (Neonatal Conjunctivitis)|551572
 Ophthalmic Manifestations of Coronavirus (COVID-19)|556093
 Ophthalmomyiasis|576408
 Opioid Toxicity|470415
+Opioid Use Disorder|553166
 Opioid Withdrawal|526012
 Opioid-Induced Constipation|493184
 Opioid-Induced Endocrinopathy|559211
 Oppositional Defiant Disorder|557443
 Opsoclonus|564353
 Optic Atrophy|559130
+Optic Disc Drusen|580547
+Optic Ischemia|560577
+Optic Nerve Coloboma|532877
 Optic Nerve Cysts|534104
+Optic Nerve Glioma|557878
 Optic Nerve Sheath Meningioma|430868
 Optic Neuritis|557853
 Oral Candidiasis|545282
+Oral Cutaneous Fistula|539822
 Oral Facial Infection of Dental Origin: A Guide for the Medical Practitioner|542165
 Oral Hairy Leukoplakia|554591
 Oral Hemangiomas|560768
@@ -2153,9 +2432,11 @@ Oral Lichen Planus|578201
 Oral Melanoacanthoma|565855
 Oral Melanoma|513276
 Oral Mucositis|565848
+Orbital Apex Syndrome|592386
 Orbital Cellulitis|507901
 Orbital Floor Fracture|534825
 Orbital Solitary Fibrous Tumor|597356
+Orbital Vascular Anomalies|578173
 Orchitis|553165
 Orf Viral Infection|562191
 Organophosphate Toxicity|470430
@@ -2165,9 +2446,11 @@ Orthodontics, Malocclusion|592395
 Orthostatic Hypotension|448192
 Orthostatic Proteinuria|562308
 Os Odontoideum|542297
+Os Peroneum|538329
 Os Trigonum|624878
 Osgood-Schlatter Disease|441995
 Ossicular-Chain Dislocation|560621
+Osteitis Condensans Ilii|551569
 Osteitis Fibrosa Cystica|559097
 Osteitis Pubis|556168
 Osteoblastoma|536954
@@ -2191,6 +2474,7 @@ Ovarian Cyst|560541
 Ovarian Cystadenoma|536950
 Ovarian Torsion|560675
 Oxygen Toxicity|430743
+Ozone Toxicity|430751
 Pacemaker Mediated Tachycardia|560831
 Pacemaker Syndrome|536976
 Page Kidney|482486
@@ -2228,9 +2512,12 @@ Paraneoplastic Pemphigus|546694
 Paraneoplastic Syndromes|507890
 Paranoid Personality Disorder|606107
 Paraphenylenediamine Toxicity|606092
+Paraphilia|554425
 Paraphimosis|459233
 Parapneumonic Pleural Effusions and Empyema Thoracis|534297
 Paraproteinemic Keratopathy|560482
+Parasomnias in Adults|560524
+Paratesticular Tumors|621970
 Parathyroid Carcinoma|519038
 Parinaud Syndrome|441892
 Parkinson-Plus Syndrome|585113
@@ -2241,6 +2528,7 @@ Paroxysmal Atrial Fibrillation|535439
 Paroxysmal Nocturnal Hemoglobinuria|562292
 Paroxysmal Supraventricular Tachycardia|507699
 Parry-Romberg Syndrome|574506
+Pars Interarticularis Injury|545191
 Pars Planitis|436019
 Partial and Total Anomalous Pulmonary Venous Connection|560707
 Partial Epilepsy|564376
@@ -2250,22 +2538,28 @@ Patellar Fractures|513330
 Patellar Tendinopathy (Jumper's Knee)|532969
 Patellar Tendon Rupture|513275
 Patellofemoral Arthritis|513242
+Patellofemoral Syndrome|557657
 Patent Ductus Arteriosus|430758
 Patent Urachus|557723
 Pathologic Fractures|559077
 Peanut Allergy|538526
 Pearly Penile Papule|442028
 Pectoralis Major Tear|549875
+Pectus Carinatum|541121
 Pectus Excavatum|430918
 Pediatric Abusive Head Trauma|499836
 Pediatric Appendicitis|441864
 Pediatric Asthma|551631
 Pediatric Autoimmune Neuropsychiatric Disorders Associated With Streptococcal Infections (PANDAS)|606088
 Pediatric Bronchiolitis|519506
+Pediatric Bronchospasm|546685
 Pediatric Cataract|572080
 Pediatric Cerebral Aneurysm|537085
 Pediatric Dehydration|436022
+Pediatric Diabetic Ketoacidosis|470282
 Pediatric Dyslipidemia|585106
+Pediatric Facial Fractures|563256
+Pediatric Facial Trauma|558932
 Pediatric Foot Alignment Deformities|592393
 Pediatric Foreign Body Ingestion|430915
 Pediatric Functional Constipation|537037
@@ -2280,6 +2574,7 @@ Pediatric Pneumonia|536940
 Pediatric Rectal Prolapse|532308
 Pediatric Skull Fractures|482218
 Pediatric Spine Trauma|442027
+Pediatric Torus Buckle Fracture|560634
 Pediatric Type 2 Diabetes|431046
 Pediatric Umbilical Hernia|459294
 Pediculosis|470343
@@ -2287,6 +2582,7 @@ Pediculosis Corporis|482148
 Peliosis Hepatis|554470
 Pelizaeus-Merzbacher Disease|560522
 Pellegrini-Stieda Disease|535347
+Pellucid Marginal Corneal Degeneration|562314
 Pelvic Floor Dysfunction|559246
 Pelvic Fracture|430734
 Pelvic Kidney|563239
@@ -2301,6 +2597,7 @@ Pemphigus Vulgaris|560860
 Pendred Syndrome|549839
 Penetrating Abdominal Trauma|459123
 Penetrating Head Trauma|459254
+Penicillin Allergy|459320
 Penile Cancer and Penile Intraepithelial Neoplasia|499930
 Penile Fracture|551618
 Penile Zipper and Ring Injuries|441886
@@ -2311,10 +2608,12 @@ Perianal Streptococcal Dermatitis|547663
 Pericardial Cyst|562287
 Pericardial Effusion|431089
 Pericarditis|431080
+Pericoronitis|576411
 Perilunate Dislocation|557709
 Perilymphatic Fistula|563221
 Perinatal Asphyxia|430782
 Perinatal Depression|519070
+Perinephric Abscess|536936
 Periocular Capillary Infantile Hemangiomas|538249
 Periodic Limb Movement Disorder|560727
 Periodontal Abscess|560625
@@ -2327,6 +2626,7 @@ Peripheral Aneurysm|430863
 Peripheral Edema|554452
 Peripheral Hypertrophic Subepithelial Corneal Degeneration|607997
 Peripheral Nerve Injury|549848
+Peripheral T-Cell Lymphoma|562301
 Peripheral Ulcerative Keratitis|574556
 Peripheral Vascular Disease|557482
 Periprosthetic Distal Femur Fracture|554439
@@ -2338,6 +2638,7 @@ Peritonsillar Abscess|519520
 Periventricular and Intraventricular Hemorrhage|538310
 Pernicious Anemia|540989
 Pernio|549842
+Peroneal Nerve Injury|549859
 Peroneal Tendon Syndromes|544354
 Persistent Depressive Disorder|541052
 Persistent Epithelial Defect|573060
@@ -2360,13 +2661,16 @@ Phantosmia|585128
 Phencyclidine Toxicity|507865
 Phenol Toxicity|542311
 Phenylketonuria (PKU)|535378
+Phenytoin Toxicity|482444
 Phimosis|525972
 Phlegmasia Alba and Cerulea Dolens|563137
 Phosgene Toxicity|589660
 Photosensitivity and Photodermatoses|431072
+Phrenic Nerve Injury|482227
 Phthiriasis Palpebrarum|459226
 Phyllodes Tumor of the Breast|541138
 Physical and Chemical Lesions of the Oral Mucosa|572079
+Pica|532242
 Pick Disease|562226
 Piebaldism|544238
 Pierre Robin Syndrome|562213
@@ -2374,6 +2678,7 @@ Piezogenic Pedal Papule|482153
 Pigment Dispersion Glaucoma|580495
 Pigment Dispersion Syndrome|580526
 Pigmented Purpuric Dermatosis|519562
+Pigmented Villonodular Synovitis|549850
 Pilar Cyst|534209
 Pili Annulati|540981
 Pill-Induced Esophagitis|549818
@@ -2381,11 +2686,13 @@ Pilocytic Astrocytoma|560614
 Pilon Fracture|482176
 Pilonidal Cyst and Sinus|557770
 Pineal Region Tumors|560567
+Pinguecula|558965
 Pinna Perichondritis|572081
 Piriformis Syndrome|448172
 Pit Viper Envenomation|546645
 Pituitary Apoplexy|559222
 Pituitary Cancer|559099
+Pituitary Hyperplasia in Primary Hypothyroidism|562316
 Pityriasis Alba|431061
 Pityriasis Lichenoides Et Varioliformis Acuta (PLEVA)|585135
 Pityriasis Rosea|448091
@@ -2397,6 +2704,7 @@ Placental Abruption|482335
 Placental Insufficiency|563171
 Plagiocephaly|564334
 Plague (Yersinia pestis Infection)|549855
+Plant Alkaloids Toxicity|587364
 Plantar Fasciitis|431073
 Plantar Fibromatosis|557674
 Plantar Heel Pain|499868
@@ -2436,6 +2744,7 @@ Polyhydramnios|562140
 Polymorphous Light Eruption|430886
 Polymyalgia Rheumatica|537274
 Polymyositis|563129
+Polypoidal Choroidal Vasculopathy|567780
 Popliteal Artery Entrapment Syndrome|441965
 Porcelain Aorta|563164
 Porcelain Gallbladder|518979
@@ -2447,12 +2756,14 @@ Portal Vein Thrombosis|534157
 Posner-Schlossman Syndrome|576412
 Post-Intubation Laryngeal Edema|560809
 Postacute Coronavirus (COVID-19) Syndrome|570608
+Postbariatric Surgery Hypoglycemia|592417
 Postcholecystectomy Syndrome|539902
 Postconcussive Syndrome|534786
 Postcraniotomy Headache|482297
 Postdural Puncture Headache|430925
 Posterior Cerebral Artery Stroke|532296
 Posterior Cortical Atrophy|580553
+Posterior Crossbite|499873
 Posterior Cruciate Ligament Knee Injuries|430726
 Posterior Elbow Dislocation|470574
 Posterior Hip Dislocation|459319
@@ -2477,12 +2788,17 @@ Postoperative Delirium|534831
 Postoperative Fever|482299
 Postoperative Ileus|560780
 Postoperative Nausea|500029
+Postoperative Urinary Retention|549844
 Postoperative Wound Infections|560533
 Postpartum Headache|537101
 Postpartum Hemorrhage|499988
 Postpartum Infection|560804
+Postpartum Psychosis|544304
 Postpartum Pubic Symphysis Diastasis|537043
 Postpartum Thyroiditis|557646
+Postthrombotic Syndrome|604213
+Posttransplant Diabetes Mellitus|544220
+Posttransplantation Cancer|537256
 Posttraumatic Headache|556134
 Posttraumatic Stress Disorder|559129
 Posttraumatic Stress Disorder in Children|559140
@@ -2496,6 +2812,7 @@ Poxviruses|558959
 Prader-Willi Syndrome|553161
 Precocious Puberty|544313
 Prediabetes|459332
+Pregnancy and Viral Hepatitis|556026
 Pregnancy Intrahepatic Cholestasis|551503
 Pregnancy Trauma|430926
 Premalignant Fibroepithelial Tumor of Pinkus|507883
@@ -2508,6 +2825,7 @@ Premenstrual Disorders|532307
 Prepatellar Bursitis|557508
 Presbycusis|559220
 Presbyopia|560568
+Preterm and Term Prelabor Rupture of Membranes (PPROM and PROM)|532888
 Preterm Labor|536939
 Priapism|459178
 Primary Biliary Cholangitis|459209
@@ -2530,6 +2848,7 @@ Progressive Familial Intrahepatic Cholestasis|559317
 Progressive Multifocal Leukoencephalopathy|560584
 Progressive Supranuclear Palsy|526098
 Prolactinoma|459347
+Pronator Teres Syndrome|526090
 Propofol Toxicity|541077
 Prostatic Abscess|551663
 Prosthetic Valve Endocarditis|567731
@@ -2549,6 +2868,7 @@ Pseudoexfoliation Syndrome and Glaucoma|574522
 Pseudohypoparathyroidism and Related Disorders|547709
 Pseudomonas aeruginosa Infections|557831
 Pseudomyxoma Peritonei|541116
+Pseudopapilledema|538291
 Pseudophakic Bullous Keratopathy|574505
 Psittacosis|538305
 Psoas Syndrome|551701
@@ -2557,6 +2877,7 @@ Psychogenic Nonepileptic Seizures|441871
 Psychological Issues Associated With Obesity|603747
 Psychosis|546579
 Pterygium|558907
+Pterygium Syndrome|592397
 Pudendal Nerve Entrapment Syndrome|544272
 Pudendal Neuralgia|562246
 Pulmonary Alveolar Proteinosis|482308
@@ -2568,11 +2889,15 @@ Pulmonary Barotrauma|559293
 Pulmonary Contusion|558914
 Pulmonary Decompression Sickness (Chokes)|430898
 Pulmonary Eosinophilia|470600
+Pulmonary Hamartoma|539806
 Pulmonary Hemorrhage|538278
+Pulmonary Hemorrhage in Newborns|613283
+Pulmonary Hypertension|482463
 Pulmonary Hypertension Due to Lung Disease or Hypoxia|587358
 Pulmonary Interstitial Emphysema|560484
 Pulmonary Papilloma|534222
 Pulmonary Regurgitation|557564
+Pulmonary Sequestration|532314
 Pulmonary Stenosis|560750
 Pulmonary Veno-Occlusive Disease|585129
 Pulmonic Regurgitation|553136
@@ -2589,6 +2914,8 @@ Pylephlebitis|563246
 Pyloric Stenosis|555931
 Pyocystis|585117
 Pyoderma Gangrenosum|482223
+Pyogenic Flexor Tenosynovitis|576414
+Pyogenic Granuloma|556077
 Pyrethrin and Pyrethroid Toxicity|606124
 Pyruvate Kinase Deficiency|560581
 Pythium Keratitis|573072
@@ -2596,6 +2923,7 @@ Q Fever|556095
 Quadriceps Tendon Rupture|482389
 Quaternary Ammonium Compound Toxicity|594254
 Rabies|448076
+Radial Dysplasia|557493
 Radial Head Dislocation|544370
 Radial Head Fractures|448140
 Radial Tunnel Syndrome|555937
@@ -2606,6 +2934,7 @@ Radiation Syndrome|441931
 Radiation-Induced Coronary Artery Disease|536948
 Radiation-Induced Skin Ulcer|507719
 Radicular Back Pain|546593
+Radioulnar Synostosis|597355
 Radius and Ulnar Shaft Fractures|557681
 Radon Toxicity|562321
 Ramsay Hunt Syndrome|557409
@@ -2624,12 +2953,14 @@ Rectovaginal Fistula|535350
 Rectus Sheath Hematoma|519033
 Recurrent Acute Rhinosinusitis|459372
 Recurrent Ankle Sprain|560619
+Recurrent Aphthous Stomatitis|431059
 Recurrent Pregnancy Loss|554460
 Recurrent Pyogenic Cholangitis|564308
 Recurrent Urinary Tract Infections|557479
 Reentrant Arrhythmias|557775
 Refeeding Syndrome|564513
 Reflux Nephropathy|526055
+Refractory Shock|564427
 Refsum Disease|560618
 Reinke Edema|594275
 Relapsing Fever|441913
@@ -2644,6 +2975,7 @@ Renal Cystic Disease|554504
 Renal Disease in Monoclonal Gammopathies|499952
 Renal Infarction|582139
 Renal Lymphoma|526034
+Renal Mass|567761
 Renal Oncocytoma|537263
 Renal Tubular Acidosis|519044
 Renal Vein Thrombosis|536971
@@ -2653,7 +2985,6 @@ Respiratory Acidosis|482430
 Respiratory Failure in Adults|526127
 Respiratory Syncytial Virus in Adults|616084
 Respiratory Syncytial Virus Infection in Children|459215
-Responsible Controlled Substance and Opioid Prescribing|572085
 Restenosis of Stented Coronary Arteries|545139
 Restless Legs Syndrome|430878
 Restrictive Cardiomyopathy|537234
@@ -2662,21 +2993,26 @@ Retinal Dystrophies|564379
 Retinal Hemorrhage|560777
 Retinal Macroaneurysm|576407
 Retinal Migraine Headache|507725
+Retinal Pattern Dystrophy|582129
 Retinal Traction Detachment|558952
 Retinal Vascular Anomalies (VHL, Cavernous Hemangioma, Wyburn-Mason)|603735
 Retinitis|560520
 Retinitis Pigmentosa|519518
 Retinoblastoma|545276
+Retinopathy|541131
 Retinopathy Hemoglobinopathies|441850
 Retinopathy of Prematurity|562319
 Retrobulbar Hematoma|576417
+Retrognathia|538303
 Retroperitoneal Fibrosis|482409
+Retroperitoneal Hematoma|558928
 Retroperitoneal Liposarcoma|624880
 Retropharyngeal Abscess|441873
 Rett Syndrome|482252
 Reversible Cerebral Vasoconstriction Syndromes|551723
 Reye Syndrome|526101
 Rhabdomyosarcoma|507721
+Rheumatic Manifestations of Metabolic Disease|606129
 Rhinitis Medicamentosa|538318
 Rhinocerebral Mucormycosis|559288
 Rhinophyma|544373
@@ -2688,6 +3024,7 @@ Ricin Toxicity|441948
 Rickets|562285
 Rickettsial Diseases and the Returning Traveler|431127
 Riedel Thyroiditis|537303
+Riehl Melanosis|557437
 Right Aortic Arches|431104
 Right Bundle Branch Block|507872
 Right Heart Failure|459381
@@ -2696,6 +3033,7 @@ Right Ventricular Hypertrophy|499876
 Right Ventricular Myocardial Infarction|431048
 Rocky Mountain Spotted Fever and Related Spotted Fever Rickettsioses|430881
 Rodenticide Toxicity|554428
+Rolando Fracture|542207
 Rosacea|557574
 Roseola Infantum|448190
 Rotational Vertebral Artery Syndrome|559022
@@ -2712,6 +3050,7 @@ Sacroiliac Joint Pain|470299
 Sacroiliitis|448141
 Salicylates Toxicity|499879
 Salmonella Infection|555892
+Salpingitis Isthmica Nodosa|563165
 Salter-Harris Fracture|430688
 Salzmann Nodular Corneal Degeneration|560684
 Sandifer Syndrome|558906
@@ -2733,7 +3072,9 @@ Schizencephaly|560913
 Schizoaffective Disorder|541012
 Schizoid Personality Disorder|559234
 Schizotypal Personality Disorder|603720
+Schwannoma|560827
 Schwartz-Matsuo Syndrome|585107
+Scimitar Syndrome|546602
 Scleral and Limbic Lacerations|580563
 Scleredema|545159
 Scleritis|499944
@@ -2756,12 +3097,16 @@ Second-Degree Atrioventricular Block|482359
 Secondary Hyperparathyroidism|557822
 Secondary Hypertension|544305
 Secondary Hypertrophic Osteoarthropathy|513342
+Secondary Osteonecrosis of the Knee|562286
 Secondary Osteoporosis|470166
 Secondary Polycythemia|562233
 Secondary Thrombocytosis|560810
+Segond Fracture|557810
 Seizure|430765
 Selective IgA Deficiency|538205
+Selective Serotonin Reuptake Inhibitor Toxicity|534815
 Selenium Deficiency|482260
+Self-Limited Epilepsy with Centrotemporal Spikes (SeLECTS)|534845
 Self-Limited Occipital Epilepsy Syndromes of Childhood|557470
 Sensorineural Hearing Loss|565860
 Sensory and Perceptual Alterations|563136
@@ -2780,7 +3125,9 @@ Serous Cystic Neoplasms of the Pancreas|557432
 Sertoli Cell–Only Syndrome|534293
 Serum Sickness|538312
 Sever Disease (Calcaneal Apophysitis)|441928
+Severe Acute Malnutrition (Marasmus and Kwashiorkor)|559224
 Severe Acute Respiratory Syndrome|558977
+Severe Combined Immunodeficiency|539762
 Severe Malaria|555962
 Sexually Transmitted Infections|560808
 Sezary Syndrome|499874
@@ -2802,6 +3149,7 @@ Shoulder Impingement Syndrome|554518
 Shoulder Subluxation|507847
 Shrinking Lung Syndrome|568683
 Shwachman-Diamond Syndrome|507866
+Shy-Drager Syndrome|560502
 Sialolithiasis|549845
 Sickle Cell Crisis|526064
 Sickle Cell Hepatopathy|574502
@@ -2821,12 +3169,15 @@ Sinus Arrhythmia|537011
 Sinus Bradycardia|493201
 Sinus Node Dysfunction|544253
 Sinus of Valsalva Aneurysm|448198
+Sinus Tachycardia|553128
+Sitosterolemia (Phytosterolemia)|572142
 Sjogren Disease|431049
 Skin Cancer|441949
 Skin Tag (Acrochordon)|547724
 Sleep and Neurodegenerative Disorders|606111
 Sleep Apnea Syndrome|564431
 Sleep Deprivation|547676
+Sleep Disorder|560720
 Sleep Insufficiency|585109
 Sleep Paralysis|562322
 Slipped Capital Femoral Epiphysis|538302
@@ -2836,6 +3187,7 @@ Small Cell Lung Cancer|482458
 Small Fiber Neuropathy|582147
 Small Intestinal Bacterial Overgrowth|546634
 Smallpox|470418
+Smith Fracture Review|547714
 Smith-Lemli-Opitz Syndrome|599510
 Smokeless Tobacco Oral Pathology|573058
 Snake Toxicity|557565
@@ -2843,6 +3195,7 @@ Snapping Hip Syndrome|448200
 Social Anxiety Disorder|555890
 Sodium Channel Blocker Toxicity|534844
 Soft Tissue Clear Cell Sarcoma|538426
+Solid Pseudopapillary Epithelial Neoplasm (SPEN) of the Pancreas|544335
 Solitary Fibrous Tumors|585038
 Solitary Pulmonary Nodule|556143
 Somatic Symptom Disorder|532253
@@ -2852,7 +3205,9 @@ Spatial Neglect|562184
 Specific Phobia|499923
 Sphincter of Oddi Dysfunction|557871
 Spider Angioma|507818
+Spider Veins|563218
 Spigelian Hernia|538290
+Spina Bifida|559265
 Spinal Cord Compression|557604
 Spinal Cord Ischemia|539870
 Spinal Cord Subacute Combined Degeneration|560728
@@ -2896,6 +3251,7 @@ Stenotrophomonas maltophilia Infection|572123
 Stent Thrombosis|441908
 Steppage Gait|547672
 Stercoral Colitis|560608
+Sterile Pyuria|606125
 Sternal Fractures|507790
 Sternoclavicular Joint Infection|551721
 Sternoclavicular Joint Injury|507894
@@ -2910,6 +3266,7 @@ Stingray Sting|539785
 Strabismus|560782
 Strangulation Injuries|459192
 Streptococcal Meningitis|554448
+Streptococcal Pharyngitis|525997
 Streptococcus Group B|553143
 Stress Fractures|554538
 Stress Reaction and Fractures|507835
@@ -2926,12 +3283,14 @@ Stuttering (Stammering)|603738
 Stuttering Priapism (Recurrent or Intermittent Priapism)|574517
 Subacromial Bursitis|541096
 Subacute Cutaneous Lupus Erythematosus|554554
+Subacute Necrotizing Encephalomyelopathy|559164
 Subacute Sclerosing Panencephalitis|560673
 Subaortic Stenosis|526085
 Subchorionic Hematoma|559017
 Subclavian Artery Disease|537275
 Subclavian Artery Trauma|554471
 Subclavian Vein Thrombosis|559269
+Subclinical Hypothyroidism|536970
 Subconjunctival Hemorrhage|551666
 Subcutaneous Fat Necrosis of the Newborn|557745
 Subcutaneous Panniculitis-Like T-cell Lymphoma|538517
@@ -2978,11 +3337,13 @@ Symmetrical Drug-Related Intertriginous and Flexural Exanthema|539750
 Sympathetic Ophthalmia|589651
 Sympathomimetic Toxicity|430757
 Syncope|442006
+Syndactyly|557704
 Syndromic Sensorineural Hearing Loss|526088
 Synovial Chondromatosis|470463
 Synovial Sarcoma|587366
 Syphilis|534780
 Syphilis Ocular Manifestations|558957
+Syringoma|603740
 Syringomyelia|537110
 Systemic Inflammatory Response Syndrome|547669
 Systemic Mastocytosis|544345
@@ -3001,8 +3362,12 @@ Talus Fracture|539687
 Tangier Disease|562250
 Tapeworm Infections and Cysticercosis|537154
 Tapia Syndrome|567747
+Tarantula Spider Toxicity|557667
 Tardive Dyskinesia|448207
+Tardive Dystonia|559019
 Tarlov Cyst|582154
+Tarsal Navicular Fractures|542221
+Taxane Toxicity|589655
 Tay-Sachs Disease|564432
 Tear Gas and Pepper Spray Toxicity|544263
 Telogen Effluvium|430848
@@ -3010,7 +3375,6 @@ Temporal Fracture|535391
 Temporal Seizure|549852
 Temporomandibular Syndrome|551612
 Tendinosis|448174
-Tennessee Controlled Substance Prescribing for Acute and Chronic Pain|567756
 Tenosynovitis|544324
 Tension Pneumothorax|559090
 Tensor Tympani Syndrome|519055
@@ -3020,7 +3384,6 @@ Testicular Seminoma|448137
 Testicular Sex Cord–Stromal Tumors|558916
 Testicular Teratoma|567728
 Tetanus (Clostridium tetani Infection)|482484
-Tetanus Prophylaxis|559008
 Tethered Cord Syndrome (TCS)|585121
 Tetralogy of Fallot|513288
 Tetramine Toxicity|592385
@@ -3049,7 +3412,9 @@ Thumb Sucking and Other Nonnutritive Sucking Habits in Children|556112
 Thunderclap Headache|560629
 Thymic Hyperplasia|560558
 Thymoma|559291
+Thyroglossal Duct Cyst|519057
 Thyroid Adenoma|562252
+Thyroid Cancer Overview|459299
 Thyroid Disease and Pregnancy|538485
 Thyroid Eye Disease|582134
 Thyroid Lymphoma|544282
@@ -3059,9 +3424,13 @@ Thyroiditis|555975
 Thyrotoxicosis|482216
 Thyroxine-Binding Globulin Deficiency|544274
 Tibia Diaphyseal Fracture|537173
+Tibia Fractures Overview|513267
 Tibia Nonunion|526050
 Tibial Anterior Compartment Syndrome|518970
+Tibial Eminence Fractures|556008
+Tibial Neuropathy|582151
 Tibial Plateau Fractures|470593
+Tibial Tubercle Avulsion|544275
 Tick Paralysis|470478
 Tietze Syndrome|564363
 Tinea Barbae|563204
@@ -3075,10 +3444,14 @@ Tinnitus|430809
 Tolosa-Hunt Syndrome|459225
 Toluene Toxicity|599523
 Tongue Cancer|562324
+Tonsil Cancer|537238
 Tonsillar Herniation|562170
+Tonsillitis|544342
+Tooth Fracture|551650
 Topical Steroid Withdrawal (Red Skin Syndrome)|603718
 TORCH Complex|560528
 Torsade de Pointes|459388
+Torticollis|539857
 Tourette Syndrome and Other Tic Disorders|499958
 Toxic and Nutritional Optic Neuropathy|499979
 Toxic Megacolon|547679
@@ -3086,6 +3459,7 @@ Toxic Shock Syndrome|459345
 Toxicity of Antitubercular Drugs|531488
 Toxicodendron Toxicity|557866
 Toxocariasis|538524
+Toxoplasma Retinochoroiditis|493182
 Toxoplasmosis|563286
 Tracheal Bronchus|547715
 Tracheal Cancer|538437
@@ -3107,7 +3481,9 @@ Transient Tachypnea of the Newborn|537354
 Transposition of the Great Arteries|538434
 Transtentorial Herniation|560536
 Transthyretin Amyloid Cardiomyopathy (ATTR-CM)|574531
+Transverse Myelitis|559302
 Trapped Lung|564357
+Trauma to the Primary Dentition|580475
 Traumatic Aortic Injuries|555980
 Traumatic Brain Injury|557861
 Traumatic Cataract|594251
@@ -3118,9 +3494,11 @@ Trench Fever|562259
 Trench Foot|482364
 Trendelenburg Gait|541094
 Triangular Fibrocartilage Complex|537055
+Trichilemmoma|603739
 Trichinosis|536945
 Trichoblastoma and Trichoepithelioma|589680
 Trichodysplasia spinulosa|574537
+Trichofolliculoma|594280
 Trichomoniasis|534826
 Trichosporonosis|482477
 Trichotillomania|493186
@@ -3128,6 +3506,7 @@ Trichuris trichiura Infection|507843
 Tricuspid Atresia|554495
 Tricuspid Regurgitation|526121
 Tricuspid Stenosis|499990
+Tricuspid Valve Endocarditis|538423
 Tricyclic Antidepressant Toxicity|430931
 Trigeminal Neuralgia|554486
 Trigeminal Neuropathy|556126
@@ -3137,17 +3516,20 @@ Trigonocephaly|565874
 Trimethylaminuria|594255
 Trinucleotide Repeat Disorders|559254
 Triplane and Tillaux Ankle Fractures|547737
+Trismus|493203
 Trisomy 13 (Patau Syndrome)|559091
 Trisomy 18 (Edwards Syndrome)|570597
 Trisomy X Syndrome|623725
 Trochlear Nerve Palsy|565850
 Tropical Pulmonary Eosinophilia|557524
+Tropical Sprue|567742
 Truncus Arteriosus|534774
 Tuberculosis in Children|610681
 Tuberculous Meningitis|541015
 Tuberculous Spondylitis (Pott Disease)|538331
 Tuberous Sclerosis Complex|538492
 Tubo-Ovarian Abscess|448125
+Tubular Breast Carcinoma|542223
 Tubulointerstitial Nephritis|557537
 Tufted Hair Folliculitis|430735
 Tularemia|430905
@@ -3170,19 +3552,21 @@ Typical Bacterial Pneumonia|534295
 Tyrosine Kinase Inhibitor–Associated Keratitis|562293
 Uhthoff Phenomenon|470244
 Ulnar Collateral Ligament Injury (Gamekeeper's Thumb)|482383
+Ulnar Nerve Entrapment|555929
 Ulnar Neuropathy|534226
+Umbilical Cord Prolapse|542241
 Umbilical Hernia|459312
 Uncal Herniation|537108
 Uncomplicated Urinary Tract Infections|470195
 Unconjugated Hyperbilirubinemia|549796
 Unconscious Patient|538529
-Understanding Delaware Prescribing and Distribution of Controlled Substances|564516
 Undifferentiated Connective Tissue Disease|572061
 Undifferentiated Pleomorphic Sarcoma|570612
 Unicameral Bone Cyst|470587
 Unilateral Diaphragmatic Paralysis|557388
 Unilateral Vocal Fold Paralysis|519060
 Unstable Angina|442000
+Upper Airway Resistance Syndrome|564402
 Upper Respiratory Tract Infections With Focus on The Common Cold|532961
 Urea Cycle Disorders|482363
 Uremia|441859
@@ -3195,32 +3579,38 @@ Ureteropelvic Junction Obstruction|560740
 Urethral Injury|554575
 Urethral Strictures|564297
 Urethritis|537282
+Urge Incontinence|563172
 Uric Acid Nephrolithiasis|560726
+Urinary Incontinence|559095
 Urinary Tract Infection in Pregnancy|537047
 Urinary Tract Infections In Children|599548
 Urolithiasis|559101
 Urrets-Zavalia Syndrome|604464
 Urticaria Pigmentosa|482503
-Utah Controlled Substance Prescribing|567778
 Uterine Atony|493238
 Uterine Inversion|525971
 Uterine Rupture|559209
 Uveitic Macular Edema|562158
 Uveitis|540993
 Uveitis Glaucoma Hyphema Syndrome|580530
+Vaginal Bleeding|470230
 Vaginal Cancer|559126
 Vaginitis|470302
 Valproate Toxicity|560898
 Valsalva Retinopathy|545219
 Vancomycin Infusion Reaction|482506
+Vancomycin-Resistant Enterococci|513233
 Vanishing Twin Syndrome|563220
 Vaping-Associated Pulmonary Injury|560656
 Varicella-Zoster Virus (Chickenpox)|448191
 Varicocele|448113
+Vascular Aortic Arch Ring|560919
 Vascular Dementia|430817
+Vascular Extremity Trauma|536925
 Vascular Reperfusion Injury|562210
 Vascular Ring Double Aortic Arch|558938
 Vasculitis|545186
+Vasomotor Symptoms of Menopause (Hot Flashes)|539827
 Vasoplegic Syndrome and Noncatecholamine Therapies|599553
 Vasovagal Episode|470277
 Vein Graft Stenosis|499947
@@ -3229,6 +3619,7 @@ Velopharyngeal Insufficiency|563149
 Venezuelan Equine Encephalitis|559332
 Venous Gas Embolism|482249
 Venous Insufficiency|430975
+Venous Leg Ulcer|567802
 Venovenous ECMO for Refractory Hypoxemia|560516
 Ventilator-Associated Pneumonia|507711
 Ventilator-Induced Lung Injury (VILI)|563244
@@ -3245,8 +3636,11 @@ Vertebral Fracture|547673
 Vertebral Osteomyelitis|532256
 Vertebrobasilar Insufficiency|482259
 Vertebrobasilar Stroke|556084
+Vertical Transplacental Infections|604195
+Vesicovaginal Fistula|564389
 Vestibular Dysfunction|558926
 Vestibular Neuritis|549866
+Vestibular Schwannoma|562312
 Vibrio vulnificus Infection|554404
 Vinca Alkaloid Toxicity|557842
 Vinyl Chloride Toxicity|544334
@@ -3258,6 +3652,7 @@ Viral Encephalitis|470162
 Viral Gastroenteritis|518995
 Viral Hemorrhagic Fevers|560717
 Viral Hepatitis|554549
+Viral Infections of the Oral Mucosa|585132
 Viral Meningitis|545217
 Viral Myocarditis|459259
 Viral Pneumonia|513286
@@ -3291,23 +3686,28 @@ Warty Dyskeratoma|614169
 Water Hammer Pulse|526118
 Water Toxicity|537231
 Waterhouse-Friderichsen Syndrome|551510
+Weber Syndrome|559158
 Wellens Syndrome|482490
 Wells Syndrome|532294
 Wernicke Aphasia|441951
 Wernicke-Korsakoff Syndrome|470344
 West Nile Virus|544246
-West Virginia Opioid Prescribing for Chronic Pain While Avoiding Drug Diversion|563323
 Western Equine Encephalitis|470228
 Wet Age-Related Macular Degeneration (AMD)|572147
+Wheat Allergy|536992
 Whipple Disease|441937
+White Dot Syndromes|557854
 White Matter Lesions|562167
 Wide QRS Complex Tachycardia|559054
 Williams Syndrome|544278
+Wilms Tumor|442004
 Wilson Disease|441990
 Winging of the Scapula|541005
 Wiskott-Aldrich Syndrome|539838
+Withdrawal Syndromes|459239
 Workplace Violence in Healthcare|592384
 Wrist Arthritis|531497
+Wrist Dislocation|507712
 Wrist Drop|532993
 Wrist Instability|572073
 Wrist Sprain|551514
@@ -3320,6 +3720,7 @@ Xanthochromia|526048
 Xanthogranulomatous Pyelonephritis|557399
 Xanthoma|562241
 Xeroderma|565884
+Xeroderma Pigmentosum|551563
 Xerophthalmia|431094
 Xerostomia|545287
 Xylazine Toxicity|594271
@@ -3328,6 +3729,7 @@ Yellow Fever|470425
 Yellow Nail Syndrome|557760
 Yersinia Enterocolitica Infection|499837
 Yersinia Pseudotuberculosis|430717
+Yolk Sac Tumors|563163
 Young Syndrome|539867
 Zellweger Spectrum Disorder|560676
 Zenker Diverticulum|499996
@@ -3335,3 +3737,4 @@ Zika Virus|430981
 Zinc Deficiency|493231
 Zinc Toxicity|554548
 Zoonotic-Related Diseases|570559
+Zygomatic Arch Fracture|549898

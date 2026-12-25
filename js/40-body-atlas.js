@@ -211,7 +211,7 @@ vec3 tissue(int t,vec3 p,vec3 N){
   else if(t==34){c=mix(lin(196.,176.,160.),lin(220.,206.,190.),b.r);gRough=.35;gWet=.5;}
   else{float ln=nz(vec3(q.xz*80.,q.y*7.)).r;c=mix(lin(204.,178.,124.),lin(240.,224.,178.),ln);c=mix(c,lin(180.,90.,74.),.35*vesselNet(p,40.,.05));gH=ln*.00025;gRough=.30;gWet=.55;gSub=.5;gSubC=vec3(.9,.6,.3);}
 #elif defined(SET_EYE)
-  if(t==35){vec3 d=p-vec3(sign(p.x)*.03045-.00065,1.5178,.152);float r=length(d.xy);c=mix(lin(226.,216.,206.),lin(240.,234.,228.),a.r);float v=1.-smoothstep(0.,.05,nz(p*55.+(b.rgb-.5)*.4).b);c=mix(c,lin(196.,70.,60.),v*.5*smoothstep(.0055,.013,abs(d.x)));gRough=.12;gWet=1.;gSub=.4;if(!gl_FrontFacing||p.z<.150){c=vec3(.002);gWet=0.;gRough=1.;gSub=0.;}}
+  if(t==35){vec3 d=p-vec3(sign(p.x)*.03045-.00065,1.5178,.152);float r=length(d.xy);c=mix(lin(226.,216.,206.),lin(240.,234.,228.),a.r);float v=1.-smoothstep(0.,.05,nz(p*55.+(b.rgb-.5)*.4).b);c=mix(c,lin(196.,70.,60.),v*.5*smoothstep(.0055,.013,abs(d.x)));gRough=.12;gWet=1.;gSub=.4;if(dot(p-cameraPosition,p-vec3(sign(p.x)*.03045-.00065,1.5178,.150))>0.){c=vec3(.002);gWet=0.;gRough=1.;gSub=0.;}}
   else if(t==37){vec3 d=p-vec3(sign(p.x)*.03045-.00065,1.5178,0.);float r=length(d.xy)*1000.,an=atan(d.y,d.x);float fi=nz(vec3(cos(an),sin(an),r*.05)*2.2).a*.6+nz(vec3(cos(an),sin(an),.3)*5.).a*.4;c=mix(lin(70.,44.,24.),lin(158.,108.,62.),fi);c=mix(c,lin(24.,16.,12.),smoothstep(4.7,5.9,r));c=mix(c,vec3(.004),1.-smoothstep(1.7,2.1,r));gRough=.2;gWet=1.;gSub=.0;}
   else if(t==36){c=vec3(.02);gRough=.05;gWet=1.;}
   else{c=mix(lin(176.,118.,98.),lin(198.,142.,118.),b.r);float up=p.y-1.5178;float mg=smoothstep(.0085,.0060,abs(up-(up>0.?.0:-.001)))*smoothstep(.1625,.1655,p.z);c=mix(c,lin(70.,40.,32.),mg*(up>0.?.75:.35));gRough=.42;gWet=.12;gSub=.6;}
@@ -255,7 +255,11 @@ vec3 disease(vec3 c,vec3 p,vec4 s1,vec4 s2,vec4 s3,inout vec3 em){
     else if(id==20.){float e=nz(p*10.).g;float dome=1.-smoothstep(.12,.44,e);c=mix(c,mix(vec3(.27,.075,.05),mix(vec3(.60,.38,.24),vec3(.70,.56,.42),b.r),dome),hard*.9);c=mix(c,vec3(.36,.02,.02),vesselNet(p,24.,.06)*dome*.5);gWet=mix(gWet,1.,hard);gRough=mix(gRough,.12,hard*dome);}
     else if(id==19.){c=mix(c,vec3(dot(c,vec3(.33)))*vec3(1.05,.92,.82),hard*.5);gH*=1.+hard;}
   }
-  c=mix(c,s1.rgb,s1.a*(s3.w>0.?1.-smoothstep(.72,1.12,distance(p,s3.xyz)/s3.w+(nz(p*16.).r-.5)*.25):1.));return c;
+  float ta=s1.a*(s3.w>0.?1.-smoothstep(.72,1.12,distance(p,s3.xyz)/s3.w+(nz(p*16.).r-.5)*.25):1.);
+#ifdef SET_EYE
+  if(int(st(vPart,4).z+.5)==37)ta*=1.-smoothstep(1.7,2.3,length(p.xy-vec2(sign(p.x)*.03045-.00065,1.5178))*1000.);// a colour on the iris is seen through the pupil: a cloudy lens
+#endif
+  c=mix(c,s1.rgb,ta);return c;
 }
 #endif
 vec3 bumped(vec3 pos,vec3 n,float h,float fd){vec3 sx=vec3(dFdx(pos.x),dFdx(pos.y),dFdx(pos.z)),sy=vec3(dFdy(pos.x),dFdy(pos.y),dFdy(pos.z));vec3 r1=cross(sy,n),r2=cross(n,sx);float det=dot(sx,r1)*fd;vec2 d=vec2(dFdx(h),dFdy(h));vec3 g=sign(det)*(d.x*r1+d.y*r2);return normalize(abs(det)*n-g);}
@@ -525,14 +529,14 @@ let last=0,shadowAt=0;
 const EASE=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 function frame(now){
   V.raf=requestAnimationFrame(frame);if(!V.ren)return;
-  const dt=Math.min(.05,(now-last)/1000||0);last=now;const live=!V.paused;
+  const gap=(now-last)/1000||0,dt=Math.min(.05,gap),mv=Math.min(.25,gap);last=now;const live=!V.paused;
   if(live){V.t=(V.t||0)+dt*(typeof anatSpeed==='number'?anatSpeed:1);V.U.uTime.value=V.t;
     const hr=V.hr||68,ph=(V.beatT=((V.beatT||0)+dt*hr/60*(V.irregular?.6+.9*Math.abs(Math.sin(V.t*1.7+Math.sin(V.t*4.1))):1)))%1;V.U.uBeat.value=(V.contract??1)*(ph<.14?Math.sin(ph/.14*1.5708):ph<.36?Math.cos((ph-.14)/.22*1.5708):0);
     const br=(V.rr||13)/60;V.breathT=(V.breathT||0)+dt*br;V.U.uBreath.value=(V.breathAmp??1)*(.5-.5*Math.cos(V.breathT*6.2832))}
   if(V.micro){V.micro.frame(dt,live);pace(dt);return}
-  if(V.fly){const f=V.fly;f.t=Math.min(1,f.t+dt/f.d);const e=EASE(f.t);V.cam.position.lerpVectors(f.p0,f.p1,e);V.ctl.target.lerpVectors(f.t0,f.t1,e);if(f.t>=1)V.fly=null;dirty()}
-  if(V.tick)V.tick(dt,now);
-  if(V.wipeRun){const w=V.wipeRun;w.t+=dt/w.d;w.u.value=w.from+(w.to-w.from)*Math.min(1,w.t);dirty(w.t>=1);if(w.t>=1){V.wipeRun=null;w.done&&w.done()}}
+  if(V.fly){const f=V.fly;f.t=Math.min(1,f.t+mv/f.d);const e=EASE(f.t);V.cam.position.lerpVectors(f.p0,f.p1,e);V.ctl.target.lerpVectors(f.t0,f.t1,e);if(f.t>=1)V.fly=null;dirty()}
+  if(V.tick)V.tick(mv,now);
+  if(V.wipeRun){const w=V.wipeRun;w.t+=mv/w.d;w.u.value=w.from+(w.to-w.from)*Math.min(1,w.t);dirty(w.t>=1);if(w.t>=1){V.wipeRun=null;w.done&&w.done()}}
   const moved=V.ctl.update();if(moved)dirty();
   const living=live&&V.living;
   if(!(V.need>0||living))return;

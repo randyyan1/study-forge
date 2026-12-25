@@ -101,6 +101,8 @@ function near(a,b,max){ // edit distance with swaps, stopping early
 const ear=new Map();
 function sound(w){let s=ear.get(w);if(s!=null)return s;s=w.replace(/^p(?=[ns])/,'').replace(/ph/g,'f').replace(/rrh|rh/g,'r').replace(/gh/g,'g').replace(/th/g,'t').replace(/ch/g,'k').replace(/c(?=[eiy])/g,'s').replace(/[cq]/g,'k').replace(/x/g,'ks').replace(/z/g,'s').replace(/y/g,'i').replace(/(.)\1+/g,'$1').replace(/e$/,'');ear.set(w,s);return s}
 const MEAN={flu:'influenza',broken:'fracture',broke:'fracture',belly:'abdominal',tummy:'stomach',womb:'uterine'};
+// everyday names that share no word with the medical one
+const SAID={'stomach flu':'viral gastroenteritis','stomach bug':'viral gastroenteritis','tummy bug':'viral gastroenteritis','food poisoning':'bacterial gastroenteritis','broken hip':'hip fracture overview','hip fracture':'hip fracture overview','strep throat':'streptococcal pharyngitis','sore throat':'acute pharyngitis','whooping cough':'pertussis',ibs:'irritable bowel syndrome','pink eye':'conjunctivitis overview',ringworm:'tinea corporis','athletes foot':'tinea pedis','jock itch':'tinea cruris','canker sore':'recurrent aphthous stomatitis','mouth ulcer':'recurrent aphthous stomatitis','heat stroke':'heat related illness','heat exhaustion':'heat related illness','lazy eye':'amblyopia','cross eyed':'strabismus','crossed eyes':'strabismus','water on the brain':'hydrocephalus',lockjaw:'tetanus','heart murmur':'innocent murmur',thrush:'oral candidiasis','yeast infection':'candidiasis','morning sickness':'hyperemesis gravidarum',sids:'sudden infant death syndrome','cot death':'sudden infant death syndrome',rsv:'respiratory syncytial virus infection in children','fifth disease':'erythema infectiosum','slapped cheek':'erythema infectiosum',ptsd:'posttraumatic stress disorder',ocd:'obsessive compulsive disorder',adhd:'attention deficit hyperactivity disorder',alcoholism:'alcohol use disorder',overdose:'opioid toxicity','opioid overdose':'opioid toxicity','nose bleed':'epistaxis',nosebleed:'epistaxis',bunion:'hallux valgus',hiccups:'singultus',hiccup:'singultus',dandruff:'seborrheic dermatitis','hair loss':'alopecia',pms:'premenstrual disorders','period pain':'dysmenorrhea',insomnia:'chronic insomnia',miscarriage:'early pregnancy loss','hay fever':'allergic rhinitis','tongue tie':'ankyloglossia'};
 const STOP=new Set('of the and in to a an with from is on by for what how does pathophysiology physiopathology pathology mechanism disease syndrome disorder condition'.split(' '));
 function score(qk,qw,k,w,loose){const min=loose?4:5;
   if(k===qk)return 100;if(k.startsWith(qk))return 86-Math.min(12,(k.length-qk.length)*.3);
@@ -111,7 +113,7 @@ function score(qk,qw,k,w,loose){const min=loose?4:5;
 }
 function search(q,limit){
   const n=limit||12,out=[],add=l=>l.forEach(x=>{if(!out.some(y=>y.id===x.id))out.push(x)}),plain=norm(q).split(' ').map(w=>MEAN[w]||w).join(' ');
-  if(plain!==norm(q))add(find(plain,n,false));add(find(q,n,false));if(out.length<3)add(find(q,n,true));return out.slice(0,n);
+  const said=SAID[norm(q)]||SAID[norm(String(q||'').replace(/['’]/g,''))];if(said)add(find(said,2,false));if(plain!==norm(q))add(find(plain,n,false));add(find(q,n,false));if(out.length<3)add(find(q,n,true));return out.slice(0,n);
 }
 function find(q,limit,loose){
   const qk=norm(q);if(!qk)return [];const all=qk.split(' '),qw=all.filter(x=>!STOP.has(x)),ws=qw.length?qw:all,kk=ws.join(' ');const out=[];
@@ -158,7 +160,7 @@ const onBrain=(d,r)=>({p:surface('brain',d),r});
 function spot(t){ // where a named place is, and how wide
   const q=T[t];if(!q)return null;if(typeof q[2]==='string')return SKINSPOT[q[2]]();const ps=partsOf(t);if(!ps.length)return null;if(t==='kneebones')return {p:[.095,.448,.04],r:.09};
   if(q[2]&&q[2].out)return onBrain(q[2].out,q[2].r);
-  const one=/[LR]$/.test(t)||ps.length===1||!q[2]?ps:ps.filter(p=>p.c[0]>=-.01);const b=box(one.length?one:ps);return q[2]?rel(b,q[2]):{p:b.c,r:Math.max(...b.h)}}
+  const pair=/^(eyes|sclera|cornea|iris|lens)$/.test(t),one=/[LR]$/.test(t)||ps.length===1||!q[2]&&!pair?ps:ps.filter(p=>p.c[0]>=-.01);const b=box(one.length?one:ps);return q[2]?rel(b,q[2]):{p:b.c,r:Math.max(...b.h)}}
 function focusOf(f,t,dir){
   if(!f){const q=T[t];return q&&q[2]&&!q[2].out?spot(t):t==='kneebones'?spot(t):null}
   const b=box(partsOf(t));
@@ -180,12 +182,12 @@ function build(o){
       if(d.op==='swell'){const e=put(p,{swell:(F.get(p.id)||{swell:0}).swell+d.k*s*(f&&d.to==='abaorta'?.8:.34)});if(fo&&!e.focus)e.focus=fo}
       else if(d.op==='glow')put(p,{glow:.6});
       else if(d.op==='quiver')put(p,{quiver:true});else if(d.op==='pool')put(p,{});
-      else if(d.op==='tint')put(p,Object.assign({tint:[...TINT[d.c],d.k]},fo&&{focus:fo}));
+      else if(d.op==='tint')put(p,Object.assign({tint:[...TINT[d.c],d.k]},fo&&{focus:fo},p.tissue==='lens'&&{show:true}));
       else if(d.op==='clot')put(p,{tint:[.13,.004,.012,.95*d.k],swell:s*.12*d.k,glow:.35});
       else{const had=F.get(p.id),near=q=>Math.hypot(...q.slice(0,3).map((x,a)=>Math.max(0,Math.abs(x-p.c[a])-p.h[a])))<q[3]*1.2;if(had&&had.pattern&&(fo?!near(fo):had.focus&&had.focus[3]>0&&near(had.focus)))return;const e=put(p,{pattern:SFBody.PATTERN[d.op],amt:d.k});if(fo)e.focus=fo;else delete e.focus;if(d.op==='atrophy')e.focus=p.tissue==='lung'?[Math.sign(p.c[0])*.030,1.245,.045,-.44*d.k]:[...p.c,-(p.tissue==='brain'?.075:p.tissue==='nerve'||p.tissue==='cord'?.001:.20)*d.k];if(d.op==='edema'&&p.tissue!=='bone')e.swell+=s*.05*d.k}
     });
     const b=f?f.p:spot(d.to).p;hot.push(d.focus||T[d.to][2]?{c:b,r:Math.max(.02,(f||spot(d.to)).r)}:(q=>({c:q.c,r:q.r}))(SFBody.boundsOf(ps)));
-    const name=T[d.to][0];if(d.label)lab.push({t:d.label,p:b,main:true});else if(d.op!=='glow'&&d.op!=='swell'&&d.op!=='quiver'&&d.op!=='tint'&&d.op!=='clot'&&d.op!=='pool')lab.push({t:name+': '+says(d.op,ps[0],o.txt),p:b});else lab.push({t:name,p:b,soft:true})});
+    const name=T[d.to][0];if(d.label)lab.push({t:d.label,p:b,main:true});else if(d.op!=='glow'&&d.op!=='swell'&&d.op!=='quiver'&&d.op!=='tint'&&d.op!=='clot'&&d.op!=='pool')lab.push({t:name+': '+says(d.op,ps[0],o.txt),p:b});else if(d.op!=='tint'||d.to!=='iris')lab.push({t:name,p:b,soft:true})});
   // glass covers
   const ons=new Set(o.on),glass=t=>{partsOf(t).forEach(p=>put(p,{ghost:.5}))};
   if(deep.length||[...touched].some(t=>INNER.includes(t))&&!touched.has('brain')&&!touched.has('frontalcortex')){const keep=new Set();[...touched,...o.on,...deep].filter(t=>INNER.includes(t)).forEach(t=>partsOf(t).forEach(p=>keep.add(p.id)));partsOf('brain').forEach(p=>{if(!keep.has(p.id)||!F.has(p.id)&&!keep.has(p.id))put(p,{ghost:.5,pattern:0})})}

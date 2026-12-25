@@ -1290,7 +1290,7 @@
 # cataract | sensory | Cataract | cloudy lens | Cataract @NBK539699
 - A clear lens | Its proteins are packed in perfect order, with no blood vessels. | on lens iris sclera cornea; glow lens; from eyefront 1
 - Proteins clump | Age, sunlight, smoking, diabetes or steroids make them unfold and stick together. | cells gland amyloid=.9 granules=.1
-- The lens turns cloudy | Light scatters instead of focusing. | on lens iris sclera cornea; atrophy lens 1 "Cloudy lens"; tint lens white .9; from eyefront 1
+- The lens turns cloudy | Light scatters instead of focusing. | on lens iris sclera cornea; tint lens white .8 "Cloudy lens behind the pupil"; tint iris white .8; from eyefront .7
 = eyes:Slowly blurred, faded sight, glare at night, no pain
 + After surgery: shield at night, no rubbing, bending or heavy lifting for about a week. Growing pain, redness or falling sight needs a call the same day.
 

@@ -12,7 +12,9 @@ function rng(s){return()=>{s=(s+0x6D2B79F5)|0;let t=Math.imul(s^s>>>15,1|s);t=t+
 
 // ---------- shared assets ----------
 const glbs={},texs={};
-function glb(n){return glbs[n]||(glbs[n]=new Promise((ok,no)=>new THREE.GLTFLoader().load(DIR+n+'.glb'+V,g=>{g.scene.updateMatrixWorld(true);ok(g.scene)},undefined,()=>{delete glbs[n];no(new Error('model '+n))})))}
+// the desktop app's security policy lets pictures load from memory but not through fetch, so textures inside a model use plain images
+const reader=()=>new THREE.GLTFLoader().register(q=>{q.textureLoader=new THREE.TextureLoader(q.options.manager);q.textureLoader.setCrossOrigin(q.options.crossOrigin);return {name:'SF_plain_images'}});
+function glb(n){return glbs[n]||(glbs[n]=new Promise((ok,no)=>reader().load(DIR+n+'.glb'+V,g=>{g.scene.updateMatrixWorld(true);ok(g.scene)},undefined,()=>{delete glbs[n];no(new Error('model '+n))})))}
 function tex(n,rx,ry,colour){const k=[n,rx,ry].join();if(texs[k])return texs[k];const t=new THREE.TextureLoader().load(DIR+n+'.jpg'+V);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx||1,ry||rx||1);t.anisotropy=8;if(colour)t.encoding=THREE.sRGBEncoding;return texs[k]=t}
 function surface(n,rx,ry,o){const m=new THREE.MeshStandardMaterial(Object.assign({map:tex(n+'-diff',rx,ry,true),normalMap:tex(n+'-nor',rx,ry),roughnessMap:tex(n+'-arm',rx,ry),roughness:1,metalness:0,envMapIntensity:.6},o));if(m.metalness)m.metalnessMap=m.roughnessMap;return m}
 // one tileable noise picture gives scratches, grain and castings their small bumps
@@ -162,7 +164,7 @@ kit.reload=()=>load();
 // ---------- imported .glb files, and the tint, scale, wire and morph tools for them ----------
 scenes.glb=async(k,id,sc)=>{
   const buf=await tget('glb_'+id);if(!buf)throw Object.assign(new Error('missing'),{say:'Saved model data was not found on this device. Import the .glb file again.'});
-  const g=await new Promise((ok,no)=>new THREE.GLTFLoader().parse(buf instanceof ArrayBuffer?buf:buf.buffer?buf.buffer.slice(buf.byteOffset,buf.byteOffset+buf.byteLength):buf,'',ok,()=>no(Object.assign(new Error('parse'),{say:'This .glb file could not be read.'})))),o=g.scene;
+  const g=await new Promise((ok,no)=>reader().parse(buf instanceof ArrayBuffer?buf:buf.buffer?buf.buffer.slice(buf.byteOffset,buf.byteOffset+buf.byteLength):buf,'',ok,()=>no(Object.assign(new Error('parse'),{say:'This .glb file could not be read.'})))),o=g.scene;
   const b=new THREE.Box3().setFromObject(o),sz=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3()),s=1/Math.max(sz.x,sz.y,sz.z,1e-6),grp=new THREE.Group();o.position.sub(c);grp.add(o);grp.scale.setScalar(s);const hold=new THREE.Group();hold.add(grp);hold.position.y=sz.y*s/2;sc.add(hold);
   o.traverse(m=>{if(m.isMesh){m.castShadow=m.receiveShadow=true;m.userData.part={name:m.name||'Part',info:'Part of your imported model.'}}});floor(k,sc);
   return {view:{p:[.9,.95,1.9],t:[0,sz.y*s/2,0]},grp:hold,tick(d,t){hold.rotation.y+=d*.3}}};
