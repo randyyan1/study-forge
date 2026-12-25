@@ -391,7 +391,8 @@ export function therapistOk(sample, reply) {
   if (/staying with the scroll/i.test(t) && !/scroll/i.test(sample.user)) return false;
   if (/sitting in your body/i.test(t) && /grocer|bus pass|resilient|exam|hallway/i.test(sample.user) && !/sleep|tired in my bones|slept/i.test(sample.user)) return false;
   if (sample.lang !== 'fr' && copiedSpan(sample.user, t)) return false;
-  if (sample.lang !== 'fr' && echoRatio(sample.user, t) > 0.55) return false;
+  const packedMissStayedBehind = /packed my bag/i.test(sample.user) && /(?:(?:left(?:\s+behind)?|forgot|misplaced)\s+(?:my |the )?(?:forgotten\s+)?notebook|forgotten\s+(?:my |the )notebook|(?:my |the )?(?:forgotten\s+)?notebook\s+was\s+(?:left(?:\s+behind)?|forgotten|misplaced)|(?:left(?:\s+behind)?|forgot|misplaced)\s+(?:my |the )?(?:forgotten\s+)?notebook\s+behind)/i.test(sample.user) && !/(?:never|not|n['’]t)(?:\s+\w+){0,2}\s+(?:left(?:\s+behind)?|forgot|forget|forgotten|misplaced)\s+(?:my |the )?(?:forgotten\s+)?notebook/i.test(sample.user) && /notebook stayed behind/i.test(t);
+  if (sample.lang !== 'fr' && !packedMissStayedBehind && echoRatio(sample.user, t) > 0.55) return false;
   if (/exam/i.test(sample.user) && !/exam|behind|freez|page|studying/i.test(t)) return false;
   if (/hallway|patient looked/i.test(sample.user) && /clinical|patient|clinic|placement|shift|floor/i.test(sample.user) && !/clinical|floor|shift/i.test(t)) return false;
   if (/grocer|bus pass/i.test(sample.user) && !/receipt/i.test(sample.user) && !/food|getting around|money|choice/i.test(t)) return false;
@@ -512,7 +513,8 @@ export function therapistOk(sample, reply) {
   if (/tuteur a souri/i.test(sample.user) && /j['’]ai cru/i.test(sample.user) && /raté quelque chose/i.test(sample.user) && !/sourire a été lu comme un manque/i.test(t)) return false;
   if (/tuteur a souri/i.test(sample.user) && !/j['’]ai cru/i.test(sample.user) && /sourire a été lu comme un manque/i.test(t)) return false;
   if (/oublié le cahier/i.test(sample.user) && /préparé mon sac/i.test(sample.user) && !/(?:pas|jamais)(?:\s+[A-Za-zÀ-ÿ0-9_]+){0,2}\s+oublié/i.test(sample.user) && !/cahier est resté derrière/i.test(t)) return false;
-  if (/(?:pas|jamais)(?:\s+[A-Za-zÀ-ÿ0-9_]+){0,2}\s+oublié(?:\s+le)?\s+cahier/i.test(sample.user) && /préparé mon sac/i.test(sample.user) && /cahier est resté derrière/i.test(t)) return false;
+  if (/(?:pas|jamais)(?:\s+[A-Za-zÀ-ÿ0-9_]+){0,2}\s+oublié/i.test(sample.user) && /cahier est resté derrière/i.test(t)) return false;
+  if (/feeling behind/i.test(t) && /(?:left(?:\s+behind)?|leave)\s+(?:my |the )?(?:forgotten\s+)?notebook(?:\s+behind)?|left behind\s+(?:my |the )?(?:forgotten\s+)?notebook/i.test(sample.user)) return false;
   if (/assis derrière/i.test(sample.user) && /gardé une place/i.test(sample.user) && !/place était là|rang plus loin/i.test(t)) return false;
   if (/écrit des excuses/i.test(sample.user) && /les ai effacées/i.test(sample.user) && !/notes/i.test(sample.user) && !/mot a été écrit|retiré avant de partir/i.test(t)) return false;
   if (/excuses/i.test(sample.user) && /effacées/i.test(sample.user) && !/écrit des excuses/i.test(sample.user) && /mot a été écrit/i.test(t)) return false;

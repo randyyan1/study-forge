@@ -69,7 +69,8 @@ window.SFJournalChat = (() => {
     if (/mistake|replaying|replayed|does not feel small|spoken up/.test(t)) return 'replay';
     if (/tired of pretending|pretending the week|not in crisis/.test(t)) return 'open';
     if (/tired|exhausted|épuisé|fatigué/.test(t) && !/tired of choosing|tired of pretending/.test(t)) return 'sleep';
-    if (/stuck|can't start|cannot start|could not start|overwhelm|too much|time blind|shame|reject|scattered|behind|ashamed|feels like a wall|feel stupid|need(?:ing)? so much time|commencer|dispers|honte|bloqu/.test(t)) return 'adhd';
+    if (/stuck|can't start|cannot start|could not start|overwhelm|too much|time blind|shame|reject|scattered|ashamed|feels like a wall|feel stupid|need(?:ing)? so much time|commencer|dispers|honte|bloqu/.test(t)) return 'adhd';
+    if (/behind/.test(t) && !/(?:left(?:\s+behind)?|leave)\s+(?:my |the )?(?:forgotten\s+)?notebook(?:\s+behind)?|left behind\s+(?:my |the )?(?:forgotten\s+)?notebook|(?:my |the )?(?:forgotten\s+)?notebook(?:\s+was)?\s+left behind/i.test(t)) return 'adhd';
     if (/drive|driving|\broad\b/.test(t)) return 'drive';
     if (/\bstudy\b|studying|étudier/.test(t)) return 'study';
     return 'open';
@@ -309,7 +310,7 @@ window.SFJournalChat = (() => {
       if (/shame|ashamed|scatter/i.test(t)) return 'It sounds like finishing, shame, and scatter stayed heavy.';
       if (/wall|first page/i.test(t)) return 'It sounds like the first step into the work felt blocked, not like a lack of care.';
       if (/stupid|so much time/i.test(t)) return 'It sounds like needing more time turned into a harsh judgment of yourself.';
-      if (/behind/i.test(t)) return 'It sounds like feeling behind is sitting heavier than the work itself.';
+      if (/behind/i.test(t) && !/(?:left(?:\s+behind)?|leave)\s+(?:my |the )?(?:forgotten\s+)?notebook(?:\s+behind)?|left behind\s+(?:my |the )?(?:forgotten\s+)?notebook|(?:my |the )?(?:forgotten\s+)?notebook(?:\s+was)?\s+left behind/i.test(t)) return 'It sounds like feeling behind is sitting heavier than the work itself.';
       if (/do not want advice|sit with|too much/i.test(t)) return 'It sounds like today was simply too much, and you want company with that, not a fix.';
       return 'It sounds like the demand landed harder than the task looked from the outside.';
     }

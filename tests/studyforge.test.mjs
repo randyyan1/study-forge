@@ -2234,7 +2234,8 @@ test('unseen journal lines get a specific reflection and stay local', async () =
     'I packed my bag and the forgotten notebook was left on the desk.',
     'I packed my bag and the notebook was forgotten.',
     'I packed my bag and misplaced the forgotten notebook.',
-    'I packed my bag and left behind the forgotten notebook.'
+    'I packed my bag and left behind the forgotten notebook.',
+    'I packed my bag and left the notebook behind.'
   ];
   const mentionedForgottenNotebookLines = [
     'I packed my bag with the forgotten notebook.',
@@ -2379,6 +2380,7 @@ test('unseen journal lines get a specific reflection and stay local', async () =
     'I packed my bag and the notebook was forgotten.',
     'I packed my bag and misplaced the forgotten notebook.',
     'I packed my bag and left behind the forgotten notebook.',
+    'I packed my bag and left the notebook behind.',
     'I packed my bag and left the notebook. I did not forget about the meeting.',
     'I packed my bag and left the notebook. I never forgot my keys.',
     'I packed my bag and left the notebook. I never left my keys.',
@@ -2395,6 +2397,38 @@ test('unseen journal lines get a specific reflection and stay local', async () =
   assert.match(leftBehindReply, /notebook stayed behind/i);
   assert.doesNotMatch(leftBehindReply, /feeling behind/i);
   assert.match(matcherOnly.SFJournalChat.reply('I packed my bag and left behind the forgotten notebook.', false), /notebook stayed behind/i);
+  const packedLeftNotebookBehind = 'I packed my bag and left the notebook behind.';
+  const packedLeftNotebookBehindReply = ctx.SFJournalChat.reply(packedLeftNotebookBehind, false);
+  assert.match(packedLeftNotebookBehindReply, /notebook stayed behind/i);
+  assert.equal(therapistOk({ user: packedLeftNotebookBehind, kind: 'therapy', lang: 'en', style: 'adhd' }, packedLeftNotebookBehindReply), true);
+  assert.equal(therapistOk({ user: packedLeftNotebookBehind, kind: 'therapy', lang: 'en', style: 'adhd' }, stayedBehind), true);
+  assert.equal(therapistOk({ user: packedLeftNotebookBehind, kind: 'therapy', lang: 'en', style: 'adhd' }, genericKept), false);
+  assert.equal(therapistOk({ user: packedLeftNotebookBehind, kind: 'therapy', lang: 'en', style: 'adhd' }, 'It sounds like packed notebook behind stayed packed notebook behind. Do you want to say a little more?'), false);
+  [
+    'I left the notebook behind.',
+    'I left behind the forgotten notebook.'
+  ].forEach(user => {
+    const reply = ctx.SFJournalChat.reply(user, false);
+    assert.doesNotMatch(reply, /feeling behind|notebook stayed behind/i, user);
+    assert.match(reply, /still with you|what you just wrote/i, user);
+    assert.doesNotMatch(matcherOnly.SFJournalChat.reply(user, false), /feeling behind|notebook stayed behind/i, `matcher ${user}`);
+    assert.equal(therapistOk({ user, kind: 'therapy', lang: 'en', style: 'adhd' }, 'It sounds like feeling behind is sitting heavier than the work itself. Do you want to say a little more?'), false, user);
+  });
+  const frenchNegatedFragments = [
+    'je n’ai pas oublié le cahier',
+    "je n'ai pas oublié le cahier",
+    'je n’ai pas encore oublié le cahier',
+    "je n'ai pas encore oublié le cahier",
+    'pas déjà oublié',
+    'pas réellement oublié'
+  ];
+  frenchNegatedFragments.forEach(user => {
+    const reply = ctx.SFJournalChat.reply(user, false);
+    assert.doesNotMatch(reply, /cahier est resté derrière/i, user);
+    ['holdout', 'therapy'].forEach(kind => {
+      assert.equal(therapistOk({ user, kind, lang: 'fr', style: 'adhd' }, frenchStayedBehind), false, `${kind} ${user}`);
+    });
+  });
   [
     'I packed my bag and never left the notebook.',
     'I packed my bag and have not left the notebook.',
