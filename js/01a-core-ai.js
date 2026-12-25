@@ -546,20 +546,31 @@ async function snapshotHeavyStore(){
 async function rewriteHeavyStore(snap){
   if(!snap||!snap.ok)return;
   const curRead=await tgetChecked('__sf_heavy');
-  const cur=curRead.ok?curRead.value:null;
+  if(!curRead.ok)throw new Error('Could not read local study history before rollback');
+  const cur=curRead.value;
   const extra=Math.max(cur&&(+cur.cardShards||0)||0, snap.shards.length);
-  // Write keys one at a time so a failed restore waits until cards and books are both back.
-  for(let si=0;si<snap.shards.length;si++){
-    if(snap.shards[si]!=null)await tputStrict(`__sf_cards_s${si}`,snap.shards[si]);
-    else await tdelStrict(`__sf_cards_s${si}`);
-  }
-  for(let si=snap.shards.length;si<extra;si++)await tdelStrict(`__sf_cards_s${si}`);
-  if(snap.heavy)await tputStrict('__sf_heavy',snap.heavy);
-  else await tdelStrict('__sf_heavy');
+  // Card shards and __sf_heavy must land together. Separate writes can leave live
+  // cards beside backup books if a later metadata write fails.
+  const d=await idb();
+  await new Promise((ok,no)=>{
+    const tx=d.transaction('t','readwrite'), st=tx.objectStore('t');
+    for(let si=0;si<snap.shards.length;si++){
+      if(snap.shards[si]!=null)st.put(snap.shards[si],`__sf_cards_s${si}`);
+      else st.delete(`__sf_cards_s${si}`);
+    }
+    for(let si=snap.shards.length;si<extra;si++)st.delete(`__sf_cards_s${si}`);
+    if(snap.heavy)st.put(snap.heavy,'__sf_heavy');
+    else st.delete('__sf_heavy');
+    tx.oncomplete=ok;tx.onerror=()=>no(tx.error||new Error('write failed'));
+  });
 }
 async function rememberMediaKey(prevMedia,key){
   if(prevMedia.has(key))return;
-  prevMedia.set(key,await tget(key));
+  const read=await tgetChecked(key);
+  // tget returns null for both a missing key and a failed read. A failed media
+  // read must not look missing, or rollback would delete unread durable media.
+  if(!read.ok)throw new Error('Could not read local media before restore');
+  prevMedia.set(key,read.value);
 }
 async function rememberDocPages(prevMedia,id){
   await rememberMediaKey(prevMedia,id);
@@ -594,10 +605,9 @@ async function restoreBackupObject(rawObj){
     // Finish any persist that started on the live snapshot before swapping memory.
     try{await _persistChain}catch(_){}
     heavySnap=await snapshotHeavyStore();
-    // A restore that is recovering a failed hydrate may still be unable to reread
-    // the durable store. Keep going, and rewrite IndexedDB on failure only when
-    // the pre-restore snapshot was readable.
-    if(!heavySnap.ok&&!_idbHydrateFailed)throw new Error('Could not read local study history before restore');
+    // An unreadable pre-restore snapshot cannot be rewritten later. Do not overwrite
+    // IndexedDB, including when restore is recovering a failed hydrate.
+    if(!heavySnap.ok)throw new Error('Could not read local study history before restore');
     S=clean;normState();
     const nh=(bundle&&bundle.neuralHeavy)||legacyHeavy;
     if(nh&&window.SFNeuralNet&&SFNeuralNet.hydrateHeavyState){
@@ -632,9 +642,13 @@ async function restoreBackupObject(rawObj){
     // A forced persist or an in-flight write may already have stored the backup.
     // Put the pre-restore heavy state and card shards back before reporting failure.
     try{await _persistChain}catch(_){}
-    try{await rewriteHeavyStore(heavySnap)}catch(_){}
-    try{await restoreMediaSnapshot(prevMedia)}catch(_){}
-    if(prevRecovery)try{await tput('__sf_state_backup',prevRecovery)}catch(_){}
+    let rollbackErr=null;
+    try{await rewriteHeavyStore(heavySnap)}catch(e){rollbackErr=e}
+    try{await restoreMediaSnapshot(prevMedia)}catch(e){if(!rollbackErr)rollbackErr=e}
+    if(prevRecovery)try{await tputStrict('__sf_state_backup',prevRecovery)}catch(e){if(!rollbackErr)rollbackErr=e}
+    // A swallowed rollback would report the original restore error while durable
+    // cards, books, or media stayed mixed or unrestored.
+    if(rollbackErr)throw new Error(((err&&err.message)||'Restore failed')+'; could not restore previous study history');
     throw err;
   }finally{
     _restorePending=false;
