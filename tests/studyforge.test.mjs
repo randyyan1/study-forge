@@ -1048,6 +1048,9 @@ test('student nurse search keeps student titles and skips licensed nurse titles'
   for (const title of ['hospital porter', 'patient attendant', 'patient care attendant', 'patient transport attendant', 'nursing extern', 'extern', 'attendant']) {
     assert.equal(fit(title), true, title);
   }
+  for (const title of ['Nurse Externship', 'Nursing Externship', 'Externship', 'Externe', 'Nurse Extern', 'Nursing Extern']) {
+    assert.equal(fit(title), true, title);
+  }
   for (const title of ['External Nurse Specialist', 'Health Reporter', 'external auditor', 'External Affairs Officer', 'Reporter']) {
     assert.equal(fit(title), false, title);
   }
@@ -1056,9 +1059,15 @@ test('student nurse search keeps student titles and skips licensed nurse titles'
     { title: 'Health Reporter', pay: '$35.00 hourly' },
     { title: 'personal support worker', pay: '$28.00 hourly' },
     { title: 'hospital porter', pay: '$27.00 hourly' },
+    { title: 'patient attendant', pay: '$27.50 hourly' },
+    { title: 'nursing extern', pay: '$28.50 hourly' },
+    { title: 'Nurse Externship', pay: '$29.00 hourly' },
+    { title: 'Nursing Externship', pay: '$29.50 hourly' },
+    { title: 'Externship', pay: '$30.00 hourly' },
+    { title: 'Externe', pay: '$30.50 hourly' },
     { title: 'registered nurse', pay: '$45.00 hourly' }
   ]).map(job => job.title).join();
-  assert.equal(kept, 'personal support worker,hospital porter');
+  assert.equal(kept, 'personal support worker,hospital porter,patient attendant,nursing extern,Nurse Externship,Nursing Externship,Externship,Externe');
 });
 
 test('empty resume with a Nursing program searches student roles', () => {
