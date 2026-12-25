@@ -268,6 +268,19 @@ window.SFNoteEngine = (() => {
     return Math.max(lo, Math.min(hi, v));
   }
 
+  // Angle weights only matter relative to each other. Nearly every signal is a small
+  // increase, so without this all six drift to the ceiling and stop ranking anything.
+  const ANGLE_MIN = 0.4, ANGLE_MAX = 2.0;
+  const ANGLE_KEYS = Object.keys(DEFAULT_ANGLES);
+  const ANGLE_MEAN = ANGLE_KEYS.reduce((a, k) => a + DEFAULT_ANGLES[k], 0) / ANGLE_KEYS.length;
+  function rebalanceAngles(weights) {
+    const mean = ANGLE_KEYS.reduce((a, k) => a + (+weights[k] || 1), 0) / ANGLE_KEYS.length;
+    ANGLE_KEYS.forEach(k => {
+      weights[k] = Math.round(clamp((+weights[k] || 1) * ANGLE_MEAN / mean, ANGLE_MIN, ANGLE_MAX) * 1e4) / 1e4;
+    });
+    return weights;
+  }
+
   function observeUserCard(card, source = 'add', silent = false) {
     if (!card || typeof card !== 'object') return null;
     const m = silent && S.brain && S.brain.cardGenMatrix ? S.brain.cardGenMatrix : ensureMatrix();
@@ -320,6 +333,7 @@ window.SFNoteEngine = (() => {
     } else if (/\bconnect|\blink|\brelate|\bcompare|\bdiffer/i.test(front)) {
       m.angleWeights.connection = clamp(m.angleWeights.connection + 0.05, 0.4, 2.0);
     }
+    rebalanceAngles(m.angleWeights);
     if (!silent && window.SFBus && SFBus.emitLight) {
       SFBus.emitLight('genmatrix:updated', { source, clozeRatio: m.clozeRatio, samples: m.samples });
     }
@@ -334,7 +348,8 @@ window.SFNoteEngine = (() => {
     // Reward angles that create crisp recall (Good/Easy fast) or expose useful gaps (Again/Hard slightly boosts)
     const fast = Number(secSpent) > 0 && Number(secSpent) <= 8;
     const delta = q === 0 ? 0.04 : q === 1 ? 0.02 : (q === 2 && fast ? 0.01 : q === 3 ? -0.02 : 0);
-    m.angleWeights[ang] = Math.round(clamp(m.angleWeights[ang] + delta, 0.45, 2.0) * 100) / 100;
+    m.angleWeights[ang] = clamp(m.angleWeights[ang] + delta, ANGLE_MIN, ANGLE_MAX);
+    rebalanceAngles(m.angleWeights);
     if (window.SFBus && SFBus.emitLight) {
       SFBus.emitLight('genmatrix:updated', { angle: ang, q, samples: m.samples });
     }
@@ -348,7 +363,8 @@ window.SFNoteEngine = (() => {
     const n = Math.max(1, Math.min(3, Math.round(+repeats || 1)));
     if (hasAngle) {
       const delta = (rating === 'good' ? 0.04 : -0.06) * n;
-      m.angleWeights[ang] = Math.round(clamp(m.angleWeights[ang] + delta, 0.4, 2) * 100) / 100;
+      m.angleWeights[ang] = clamp(m.angleWeights[ang] + delta, ANGLE_MIN, ANGLE_MAX);
+      rebalanceAngles(m.angleWeights);
     }
     if (rating === 'good') for (let i=0;i<n;i++) observeUserCard(card, 'matrix-feedback', true);
     else m.negativeFeedback = (m.negativeFeedback || 0) + n;
@@ -602,8 +618,19 @@ window.SFNoteEngine = (() => {
       if (row.rating === 'good' && (sameAngle || similarFront)) boost += row.deduced ? 0.08 : 0.12;
       if (row.rating === 'bad' && (sameAngle || similarFront || (row.rule === 'reject-invented-counterfactual' && inventedCounterfactual(card)))) boost -= row.deduced ? 0.1 : 0.16;
     });
+    // Ratings add up over months. Cap their pull so they never outrank card quality.
+    boost = boost / (1 + Math.abs(boost) / 0.5);
     if (m.rules && m.rules.noInventedCounterfactual && inventedCounterfactual(card)) boost -= 0.5;
     return boost;
+  }
+
+  // How closely a note sentence matches what was recently reviewed, read, imported or journaled (0 to 1).
+  function topicFit(text) {
+    if (typeof window === 'undefined' || !window.SFTopics || !SFTopics.score) return 0;
+    try {
+      const fit = SFTopics.score(String(text || ''));
+      return clamp(+(fit && fit.score) || 0, 0, 1);
+    } catch (_) { return 0; }
   }
 
   function shorten(s, maxWords) {
@@ -794,18 +821,18 @@ window.SFNoteEngine = (() => {
     const alpha = source === 'manual' ? 0.16 : 0.08;
     list.forEach(tag => {
       if (tag === 'inversion') {
-        cand.if_not = clamp((cand.if_not || 1) + alpha * 1.4, 0.4, 2.5);
-        cand.before_if = clamp((cand.before_if || 1) + alpha * 0.6, 0.4, 2.5);
-        cand.after_if = clamp((cand.after_if || 1) + alpha * 0.6, 0.4, 2.5);
+        cand.if_not = clamp((cand.if_not || 1) + alpha * 1.4, ANGLE_MIN, ANGLE_MAX);
+        cand.before_if = clamp((cand.before_if || 1) + alpha * 0.6, ANGLE_MIN, ANGLE_MAX);
+        cand.after_if = clamp((cand.after_if || 1) + alpha * 0.6, ANGLE_MIN, ANGLE_MAX);
       } else if (tag === 'numeric_miss') {
-        cand.if_cond = clamp((cand.if_cond || 1) + alpha * 1.2, 0.4, 2.5);
+        cand.if_cond = clamp((cand.if_cond || 1) + alpha * 1.2, ANGLE_MIN, ANGLE_MAX);
       } else if (tag === 'cloze_gap') {
-        cand.visual_cloze = clamp((cand.visual_cloze || 1) + alpha * 1.0, 0.4, 2.5);
+        cand.visual_cloze = clamp((cand.visual_cloze || 1) + alpha * 1.0, ANGLE_MIN, ANGLE_MAX);
       } else if (tag === 'omission') {
-        cand.connection = clamp((cand.connection || 1) + alpha * 0.8, 0.4, 2.5);
+        cand.connection = clamp((cand.connection || 1) + alpha * 0.8, ANGLE_MIN, ANGLE_MAX);
       }
     });
-    Object.keys(cand).forEach(k => { cand[k] = Math.round(clamp(cand[k], 0.4, 2.5) * 100) / 100; });
+    rebalanceAngles(cand);
     // Shadow validation gate: never promote a regression against recent review outcomes
     const delta = validateCandidateMatrixOnRecentOutcomes(cand);
     if (delta < -0.01) {
@@ -1080,10 +1107,15 @@ window.SFNoteEngine = (() => {
     });
 
     const sourceAll = String(rawText || '');
+    const fitBySource = new Map();
+    const fitOf = src => {
+      if (!fitBySource.has(src)) fitBySource.set(src, topicFit(src));
+      return fitBySource.get(src);
+    };
     const ranked = candidates
       .map(c => Object.assign({}, c, {
         quality: cardQuality(c, c.sourceText || sourceAll),
-        score: (c.score || 1) + cardQuality(c, c.sourceText || sourceAll) + trainingBoost(c)
+        score: (c.score || 1) + cardQuality(c, c.sourceText || sourceAll) + trainingBoost(c) + fitOf(c.sourceText || sourceAll) * 0.6
       }))
       .filter(c => c.quality >= 0.55)
       .sort((a, b) => b.score - a.score);
@@ -1121,6 +1153,13 @@ window.SFNoteEngine = (() => {
       const src = String(item.sourceText || '');
       if (!src || seenSource.has(src) || /\{\{c\d+::/.test(item.front)) return;
       seenSource.add(src);
+      take(item);
+    });
+    // The learned cloze ratio sets how many blanks come before other question types get a turn.
+    const isClozeCard = item => /\{\{c\d+::/.test(item.front);
+    let clozeLeft = Math.max(1, Math.round(effClozeRatio * maxCards));
+    ranked.forEach(item => {
+      if (isClozeCard(item) && clozeLeft-- <= 0) return;
       take(item);
     });
     ranked.forEach(take);

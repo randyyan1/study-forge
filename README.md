@@ -13,6 +13,7 @@ An offline-first, connected study, reading, and journaling workspace built to ru
 - `js/01b-tts-words-i18n.js` — Neural/browser TTS, AI HD Ear, PIN & AES-GCM crypto, unified Anki Word DB (with `SFBus`), EN/FR i18n, and silent milestones.
 - `js/02-navigation-state.js` — Navigation structure, router (with hash deep-linking), view state, session modals, study/grade helpers, and live chat journal.
 - `js/brain-matrix.js` — **Central nervous system**: `SFBus` cross-section event bus, `SFBrain` live signal engine, Exam Countdown Pacing Calculator, Burnout / Load Guard, Eisenhower Decision Matrix state, cross-section context banners, and Section I nightly synthesis.
+- `js/31-decision-learner.js` — Learns from every event, click and screen change. Predicts the next activity and how it will go, checks each prediction, and feeds the Decision Matrix as far as its record allows.
 - `js/03-wordhunt-eye-coach.js` — Word Hunt swipe + trie solver, Eye Training canvas, and Speak & Read coach.
 - `js/04a-anatomy-data.js` — 3D anatomy, pathology, chemistry, and OSCE lab reference data.
 - `js/04b-3d-labs-pdf.js` — Three.js 3D anatomy/chemistry engine, lab camera observer, and PDF.js reader.
