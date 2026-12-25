@@ -404,8 +404,11 @@ const idb=()=>{
   return _idbConn;
 };
 const tget=async k=>{try{const d=await idb();return await new Promise(ok=>{const q=d.transaction('t').objectStore('t').get(k);q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(null)})}catch(e){return null}};
+const tgetChecked=async k=>{try{const d=await idb();return await new Promise(ok=>{const q=d.transaction('t').objectStore('t').get(k);q.onsuccess=()=>ok({ok:true,value:q.result});q.onerror=()=>ok({ok:false,value:null})})}catch(e){return {ok:false,value:null}}};
 const tput=async(k,v)=>{try{const d=await idb();return await new Promise((ok,no)=>{const q=d.transaction('t','readwrite').objectStore('t').put(v,k);q.onsuccess=ok;q.onerror=()=>no(q.error)})}catch(e){}};
+const tputStrict=async(k,v)=>{const d=await idb();return await new Promise((ok,no)=>{const q=d.transaction('t','readwrite').objectStore('t').put(v,k);q.onsuccess=ok;q.onerror=()=>no(q.error||new Error('write failed'))})};
 const tdel=async k=>{try{const d=await idb();return await new Promise(ok=>{const q=d.transaction('t','readwrite').objectStore('t').delete(k);q.onsuccess=ok;q.onerror=ok})}catch(e){}};
+const tdelStrict=async k=>{const d=await idb();return await new Promise((ok,no)=>{const q=d.transaction('t','readwrite').objectStore('t').delete(k);q.onsuccess=ok;q.onerror=()=>no(q.error||new Error('write failed'))})};
 
 const PAGE_CHUNK_SIZE=100;
 const CARD_SHARD_SIZE=2500;
@@ -424,6 +427,20 @@ async function tputPages(docId,pages){
       tx.oncomplete=ok;tx.onerror=()=>no(tx.error);
     });
   }catch(e){}
+}
+async function tputPagesStrict(docId,pages){
+  const arr=Array.isArray(pages)?pages:[String(pages||'')];
+  if(arr.length<=PAGE_CHUNK_SIZE)return tputStrict(docId,arr);
+  const d=await idb();
+  const chunks=Math.ceil(arr.length/PAGE_CHUNK_SIZE);
+  await new Promise((ok,no)=>{
+    const tx=d.transaction('t','readwrite'), st=tx.objectStore('t');
+    st.put({__chunked:1,totalPages:arr.length,chunks,chunkSize:PAGE_CHUNK_SIZE},docId);
+    for(let ci=0;ci<chunks;ci++){
+      st.put(arr.slice(ci*PAGE_CHUNK_SIZE,(ci+1)*PAGE_CHUNK_SIZE),`pgchunk_${docId}_${ci}`);
+    }
+    tx.oncomplete=ok;tx.onerror=()=>no(tx.error||new Error('write failed'));
+  });
 }
 async function tgetPages(docId){
   const head=await tget(docId);
@@ -479,6 +496,9 @@ let _heavyDirtySeq=0, _persistChain=Promise.resolve();
 const markCardsDirty=()=>{_cardsDirtySeq++;_heavyDirtySeq++};
 const markHeavyDirty=()=>{_heavyDirtySeq++};
 async function exportBackupObject(opts){
+  // A failed IndexedDB read leaves cards, books, and neural history unloaded.
+  // Exporting that partial memory would replace a durable backup with an empty copy.
+  if(!_idbHydrated||_idbHydrateFailed)throw new Error('Local study history is not fully loaded yet.');
   const includeMedia=!opts||opts.includeMedia!==false;
   const clone=Object.assign({},S);
   delete clone._backupBundle;delete clone._neuralHeavy;
@@ -510,34 +530,130 @@ async function exportBackupObject(opts){
   clone._backupBundle=bundle;
   return clone;
 }
+async function snapshotHeavyStore(){
+  const heavyRead=await tgetChecked('__sf_heavy');
+  if(!heavyRead.ok)return {ok:false,heavy:null,shards:[]};
+  const heavy=heavyRead.value;
+  const shards=[];
+  const n=heavy&&typeof heavy==='object'?(+heavy.cardShards||0):0;
+  for(let si=0;si<n;si++){
+    const shRead=await tgetChecked(`__sf_cards_s${si}`);
+    if(!shRead.ok)return {ok:false,heavy:null,shards:[]};
+    shards.push(shRead.value);
+  }
+  return {ok:true,heavy,shards};
+}
+async function rewriteHeavyStore(snap){
+  if(!snap||!snap.ok)return;
+  const curRead=await tgetChecked('__sf_heavy');
+  const cur=curRead.ok?curRead.value:null;
+  const extra=Math.max(cur&&(+cur.cardShards||0)||0, snap.shards.length);
+  // Write keys one at a time so a failed restore waits until cards and books are both back.
+  for(let si=0;si<snap.shards.length;si++){
+    if(snap.shards[si]!=null)await tputStrict(`__sf_cards_s${si}`,snap.shards[si]);
+    else await tdelStrict(`__sf_cards_s${si}`);
+  }
+  for(let si=snap.shards.length;si<extra;si++)await tdelStrict(`__sf_cards_s${si}`);
+  if(snap.heavy)await tputStrict('__sf_heavy',snap.heavy);
+  else await tdelStrict('__sf_heavy');
+}
+async function rememberMediaKey(prevMedia,key){
+  if(prevMedia.has(key))return;
+  prevMedia.set(key,await tget(key));
+}
+async function rememberDocPages(prevMedia,id){
+  await rememberMediaKey(prevMedia,id);
+  const head=prevMedia.get(id);
+  if(head&&head.__chunked&&head.chunks>0){
+    for(let ci=0;ci<head.chunks;ci++)await rememberMediaKey(prevMedia,`pgchunk_${id}_${ci}`);
+  }
+}
+async function restoreMediaSnapshot(prevMedia){
+  for(const [key,value] of prevMedia.entries()){
+    if(value==null)await tdelStrict(key);
+    else await tputStrict(key,value);
+  }
+}
 async function restoreBackupObject(rawObj){
   const bundle=(rawObj&&rawObj._backupBundle&&typeof rawObj._backupBundle==='object')?rawObj._backupBundle:null;
   const legacyHeavy=(!bundle&&rawObj&&rawObj._neuralHeavy&&typeof rawObj._neuralHeavy==='object')?rawObj._neuralHeavy:null;
   const clean=Object.assign({},rawObj);
   delete clean._backupBundle;delete clean._neuralHeavy;
-  S=clean;normState();
-  const nh=(bundle&&bundle.neuralHeavy)||legacyHeavy;
-  if(nh&&window.SFNeuralNet&&SFNeuralNet.hydrateHeavyState){
-    SFNeuralNet.hydrateHeavyState(nh,true);
+  const prev=S;
+  const prevNeural=(window.SFNeuralNet&&SFNeuralNet.exportHeavyState)?SFNeuralNet.exportHeavyState():null;
+  let prevLs=null, hadLs=false;
+  try{prevLs=localStorage.getItem(K);hadLs=prevLs!=null}catch(_){}
+  const prevHydrated=_idbHydrated, prevHydrateFailed=_idbHydrateFailed;
+  const prevRecovery=await tget('__sf_state_backup');
+  let heavySnap=null;
+  const prevMedia=new Map();
+  // Block flush while the backup is only in memory. A pending save during the
+  // forced persist must not write that unrestored backup to localStorage.
+  _restorePending=true;
+  try{
+    // Finish any persist that started on the live snapshot before swapping memory.
+    try{await _persistChain}catch(_){}
+    heavySnap=await snapshotHeavyStore();
+    // A restore that is recovering a failed hydrate may still be unable to reread
+    // the durable store. Keep going, and rewrite IndexedDB on failure only when
+    // the pre-restore snapshot was readable.
+    if(!heavySnap.ok&&!_idbHydrateFailed)throw new Error('Could not read local study history before restore');
+    S=clean;normState();
+    const nh=(bundle&&bundle.neuralHeavy)||legacyHeavy;
+    if(nh&&window.SFNeuralNet&&SFNeuralNet.hydrateHeavyState){
+      SFNeuralNet.hydrateHeavyState(nh,true);
+    }
+    // Persist the restored snapshot before media writes. A failed forced write must
+    // not leave memory on the backup while later saves stay locked.
+    await persistHeavyToIdb(true);
+    if(bundle){
+      for(const [id,pgs] of Object.entries(bundle.docPages||{})){
+        if(!Array.isArray(pgs))continue;
+        await rememberDocPages(prevMedia,id);
+        if(pgs.length>PAGE_CHUNK_SIZE){
+          const chunks=Math.ceil(pgs.length/PAGE_CHUNK_SIZE);
+          for(let ci=0;ci<chunks;ci++)await rememberMediaKey(prevMedia,`pgchunk_${id}_${ci}`);
+        }
+        await tputPagesStrict(id,pgs);
+      }
+      for(const [id,ink] of Object.entries(bundle.docInk||{})){if(ink){await rememberMediaKey(prevMedia,'ink_'+id);await tputStrict('ink_'+id,ink)}}
+      for(const [id,imgs] of Object.entries(bundle.docImgs||{})){if(imgs){await rememberMediaKey(prevMedia,id+'_imgs');await tputStrict(id+'_imgs',imgs)}}
+      for(const [k,im] of Object.entries(bundle.ioImgs||{})){if(im){await rememberMediaKey(prevMedia,k);await tputStrict(k,im)}}
+      for(const [pid,ph] of Object.entries(bundle.photos||{})){if(ph){await rememberMediaKey(prevMedia,'photo_'+pid);await tputStrict('photo_'+pid,ph)}}
+    }
+    save();
+    return {restoredHeavy:!!nh,docPagesCount:bundle?Object.keys(bundle.docPages||{}).length:0};
+  }catch(err){
+    S=prev;
+    if(prevNeural&&window.SFNeuralNet&&SFNeuralNet.hydrateHeavyState)SFNeuralNet.hydrateHeavyState(prevNeural,true);
+    _idbHydrated=prevHydrated;
+    _idbHydrateFailed=prevHydrateFailed;
+    try{if(hadLs)localStorage.setItem(K,prevLs);else localStorage.removeItem(K)}catch(_){}
+    // A forced persist or an in-flight write may already have stored the backup.
+    // Put the pre-restore heavy state and card shards back before reporting failure.
+    try{await _persistChain}catch(_){}
+    try{await rewriteHeavyStore(heavySnap)}catch(_){}
+    try{await restoreMediaSnapshot(prevMedia)}catch(_){}
+    if(prevRecovery)try{await tput('__sf_state_backup',prevRecovery)}catch(_){}
+    throw err;
+  }finally{
+    _restorePending=false;
   }
-  if(bundle){
-    for(const [id,pgs] of Object.entries(bundle.docPages||{})){if(Array.isArray(pgs))await tputPages(id,pgs)}
-    for(const [id,ink] of Object.entries(bundle.docInk||{})){if(ink)await tput('ink_'+id,ink)}
-    for(const [id,imgs] of Object.entries(bundle.docImgs||{})){if(imgs)await tput(id+'_imgs',imgs)}
-    for(const [k,im] of Object.entries(bundle.ioImgs||{})){if(im)await tput(k,im)}
-    for(const [pid,ph] of Object.entries(bundle.photos||{})){if(ph)await tput('photo_'+pid,ph)}
-  }
-  await persistHeavyToIdb();save();
-  return {restoredHeavy:!!nh,docPagesCount:bundle?Object.keys(bundle.docPages||{}).length:0};
 }
 window.SFStorage={PAGE_CHUNK_SIZE,CARD_SHARD_SIZE,tputPages,tgetPages,tgetPageChunk,tdelPages,markCardsDirty,markHeavyDirty,exportBackupObject,restoreBackupObject,flushPromise:()=>_persistChain};
 
 // Saves are coalesced (~400 ms, and always on hide/close).
 // Full 10,000+ cards, 500+ books (250,000+ pages), 10,000+ note pages, journal, sessions & passages live in IndexedDB
 // so localStorage['studyforge-v1'] stays well under ~1.8 MB regardless of library size.
-let _sv=0, _idbHydrated=false;
+let _sv=0, _idbHydrated=false, _idbHydrateFailed=false, _restorePending=false;
 
-function persistHeavyToIdb(){
+function persistHeavyToIdb(force){
+  // A failed IndexedDB read leaves durable cards, books, and neural history unloaded.
+  // Later saves must not replace that unread store with partial memory.
+  if(_idbHydrateFailed&&!force)return _persistChain;
+  // A restore holds the backup in memory before it is durable. A non-forced persist
+  // that starts now would write that unrestored backup into IndexedDB.
+  if(_restorePending&&!force)return _persistChain;
   const doPersist=async()=>{
     try{
       const d=await idb();
@@ -567,7 +683,13 @@ function persistHeavyToIdb(){
         }
         tx.oncomplete=ok;tx.onerror=()=>no(tx.error);
       });
-    }catch(err){if(window.sfLogBgError)sfLogBgError('idb-persist',err)}
+      // A forced write is the backup-restore path. Once it lands, later saves may persist again.
+      if(force){_idbHydrateFailed=false;_idbHydrated=true}
+    }catch(err){
+      if(window.sfLogBgError)sfLogBgError('idb-persist',err);
+      // A swallowed forced write would look like a successful restore while flush stayed locked.
+      if(force)throw err;
+    }
   };
   _persistChain=_persistChain.then(doPersist,doPersist);
   return _persistChain;
@@ -677,7 +799,11 @@ async function hydrateHeavyFromIdb(){
   // Restore the latest local snapshot before merging the heavy store.
   if(!_sfHadLocalState){
     try{
-      const bk=await tget('__sf_state_backup');
+      const bkRead=await tgetChecked('__sf_state_backup');
+      // tget returns null for both a missing blob and a failed read. A failed read must
+      // not look like an empty recovery slot, or a later flush replaces the unread blob.
+      if(!bkRead.ok)_idbHydrateFailed=true;
+      const bk=bkRead.ok?bkRead.value:null;
       const raw=bk&&typeof bk==='object'?(bk.json||''):(typeof bk==='string'?bk:'');
       if(raw){
         const parsed=JSON.parse(raw);
@@ -687,15 +813,19 @@ async function hydrateHeavyFromIdb(){
           if(typeof toast==='function')toast('Restored your StudyForge data from the local recovery snapshot');
         }
       }
-    }catch(_){}
+    }catch(_){_idbHydrateFailed=true}
   }
-  const hv=await tget('__sf_heavy');
+  const hvRead=await tgetChecked('__sf_heavy');
+  if(!hvRead.ok)_idbHydrateFailed=true;
+  const hv=hvRead.ok?hvRead.value:null;
   if(hv&&typeof hv==='object'){
     if((+hv.cardShards||0)>0){
       const cur=Array.isArray(S.cards)?S.cards:[];
       const byId=new Map();
       for(let si=0;si<hv.cardShards;si++){
-        const sh=await tget(`__sf_cards_s${si}`);
+        const shRead=await tgetChecked(`__sf_cards_s${si}`);
+        if(!shRead.ok)_idbHydrateFailed=true;
+        const sh=shRead.ok?shRead.value:null;
         if(Array.isArray(sh))sh.forEach(c=>{if(c&&c.id)byId.set(c.id,c)});
       }
       cur.forEach(c=>{if(c&&c.id)byId.set(c.id,Object.assign({},byId.get(c.id)||{},c))});
@@ -773,18 +903,36 @@ async function hydrateHeavyFromIdb(){
   if(navigator.storage&&navigator.storage.persist){navigator.storage.persist().catch(()=>{})}
   // A save before hydration skips IndexedDB and clears the pending flush.
   // Write the merged heavy state now, including any startup neural queue.
-  persistHeavyToIdb();
+  // A failed IndexedDB read must not overwrite unread cards, books, notes, or neural history.
+  if(!_idbHydrateFailed)persistHeavyToIdb();
   if(changed&&typeof save==='function')save();
   if(changed&&typeof renderBg==='function')renderBg();
 }
 
 function flush(){
+  // A restore in progress has the backup in memory before that write is durable.
+  // Keep the pending save, and do not let it land until the restore finishes or rolls back.
+  if(_restorePending){
+    clearTimeout(_sv);
+    _sv=setTimeout(flush,window.SFWorkload?SFWorkload.profile().saveDebounceMs:400);
+    return;
+  }
+  // Keep a save that landed during hydrate. Clearing the timer and returning would
+  // drop that write, and a successful hydrate only calls save() when the merge changed state.
+  if(!_idbHydrated){
+    clearTimeout(_sv);
+    _sv=setTimeout(flush,window.SFWorkload?SFWorkload.profile().saveDebounceMs:400);
+    return;
+  }
   clearTimeout(_sv);_sv=0;if(typeof checkAch==='function')checkAch(true);
   // Heavy neural history lives in IndexedDB. Do not write it until hydration finishes,
   // or an early save replaces replay, validation, anchors, and the ingest queue with empty memory.
-  if(_idbHydrated){
+  if(_idbHydrated&&!_idbHydrateFailed){
     persistHeavyToIdb();
   }
+  // Do not replace localStorage or the recovery blob until hydration finished successfully.
+  // A failed hydrate is short of the durable store.
+  if(_idbHydrateFailed)return;
   let packed='';
   const put=()=>{packed=buildCompactLsPayload();localStorage.setItem(K,packed)};
   try{put()}catch(e){prune();try{put()}catch(e2){if(typeof toast==='function')toast('Storage is full: download a backup in Settings')}}
@@ -795,8 +943,21 @@ function prune(){
   H.defs={};H.pass={};trim(H.wotd,60);trim(H.st,60);S.sessions=(S.sessions||[]).slice(-300);
 }
 const save=()=>{S.t=Date.now();if(!_sv)_sv=setTimeout(flush,window.SFWorkload?SFWorkload.profile().saveDebounceMs:400)};
-addEventListener('pagehide',()=>{if(_sv)flush()});
-addEventListener('beforeunload',()=>{if(_sv)flush()});
+function flushOnHide(){
+  if(!_sv)return;
+  // Closing the tab during hydrate cannot wait for the rescheduled flush.
+  // Write the in-memory edit to localStorage, and leave unread IndexedDB history alone.
+  // Do not mark localStorage complete until recovery has loaded. An empty write
+  // after localStorage was evicted would make the next boot skip the recovery blob.
+  if(!_idbHydrated){
+    if(!_sfHadLocalState)return;
+    try{localStorage.setItem(K,buildCompactLsPayload())}catch(_){}
+    return;
+  }
+  flush();
+}
+addEventListener('pagehide',flushOnHide);
+addEventListener('beforeunload',flushOnHide);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&_sv)flush()});
 
 // ==================== AI CONFIG (GEMINI CLOUD + LOCAL OLLAMA) ====================

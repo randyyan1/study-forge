@@ -110,9 +110,39 @@
     if(job && !/student/.test(job))return job.split(/\s+/)[0];
     return '';
   };
+  // A nursing student cannot apply to RN/RPN posts. Keep the catalog pay floor unless the user sets a minimum.
+  const LICENSED=/\b(rn|rpn|lpn|registered (practical )?nurse|licensed practical nurse|staff nurse|clinic nurse|nurse practitioner|charge nurse|nurse manager|clinical nurse educator|licensed nursing assistant|nursing supervisor|director of nursing|infirmi[eè]re? (autoris[ée]e?|auxiliaire|praticienne?))\b/i;
+  const NEEDS_LICENCE=/\b(registered (practical )?nurse|licensed practical nurse|rn|rpn|lpn|nurse practitioner|staff nurse|charge nurse|clinic nurse|nurse manager|clinical nurse educator|licensed nursing assistant|nursing supervisor|director of nursing|nursing|nurses?|infirmi[eè]re?s?)\b/i;
+  const STUDENT_OK=/personal support|\bpsw\b|care aide|health ?care aide|nurs(?:e'?s?|ing) aide|orderly|porter|patient (care|transport|attendant)|attendant|nursing student|student nurse|[ée]tudiante?\s+infirmi[eè]re?|extern|pr[ée]pos[ée]e?|aide[- ]soignant/i;
+  const STUDENT_JOB=/\b(student|[ée]tudiante?)\b/i;
+  const nursingProgram=()=>{
+    const ctx=collectJobContext();
+    return /\bnursing\b|sciences infirmi/i.test([ctx.program].concat(ctx.programs||[]).join(' '));
+  };
+  const isStudentNurse=()=>{
+    const p=data().preferences;
+    const job=String(p.currentJob||'');
+    // Bare rn/lpn/rpn must not clear student mode when the current job is labeled student.
+    if(!STUDENT_JOB.test(job)&&LICENSED.test(job))return false;
+    const t=[p.resume,p.skills,job,(S.me&&S.me.bg)||''].join(' ');
+    if(/nursing student|student nurse|(student|[ée]tudiante?)[^.\n]{0,40}(nurs|infirm|\b(?:rn|rpn|lpn)\b)|(?:nurs|infirm|\b(?:rn|rpn|lpn)\b)[^.\n]{0,40}(student|[ée]tudiante?)/i.test(t))return true;
+    return !String(p.resume||'').trim()&&nursingProgram();
+  };
+  const jobQueries=()=>{
+    if(data().query)return [data().query];
+    if(!isStudentNurse())return [deriveJobQuery()].filter(Boolean);
+    const list=['personal support worker','health care aide','nursing student','porter'];
+    if(resumeSignals(profileText()).french)list.push('préposé aux bénéficiaires');
+    return list;
+  };
+  const payFloor=()=>{
+    const own=parseFloat(String(data().preferences.minPay||'').replace(/[^0-9.]/g,''));
+    return own>0?{min:own,own:true}:{min:PAY_FLOOR,own:false};
+  };
   const deriveJobQuery=()=>{
     const b=data(),sig=resumeSignals(profileText());
     if(b.query)return b.query;
+    if(isStudentNurse())return 'personal support worker';
     if(sig.nursing)return 'nurse';
     if(sig.psw)return 'personal support worker';
     if(sig.care||sig.hospital)return 'care aide';
@@ -140,6 +170,11 @@
     const text=(profileText()+' '+(ctx.shared||[]).join(' ')+' '+(ctx.connected||[]).join(' ')).toLowerCase();
     const hay=String((job&&job.title)||'')+' '+String((job&&job.org)||'');
     const role=String(data().query||'').trim().toLowerCase();
+    if(!role&&isStudentNurse()){
+      const title=String((job&&job.title)||'');
+      if(STUDENT_OK.test(title))return true;
+      if(NEEDS_LICENCE.test(title))return false;
+    }
     if(role){
       const hayLow=hay.toLowerCase();
       const words=role.replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(w=>w.length>=2);
@@ -169,7 +204,8 @@
   };
   const keepStrongJobs=items=>{
     const list=(items||[]).filter(j=>j&&j.title);
-    const paid=list.filter(j=>{const p=hourlyPay(j);return p==null||p>PAY_FLOOR});
+    const floor=payFloor();
+    const paid=list.filter(j=>{const p=hourlyPay(j);return p==null||(floor.own?p>=floor.min:p>floor.min)});
     const fit=paid.filter(jobFitsProfile);
     return fit;
   };
@@ -187,7 +223,7 @@
   };
   const verifyPostings=async items=>{
     const out=[];
-    for(const job of (items||[]).slice(0,8)){
+    for(const job of (items||[]).slice(0,12)){
       if(!safe(job.url))continue;
       const html=await fetchText(job.url);
       if(postingLooksReal(html))out.push(Object.assign({},job,{verified:true}));
@@ -262,7 +298,7 @@
     const hay=(String((job&&job.title)||'')+' '+String((job&&job.org)||'')).toLowerCase();
     const pay=hourlyPay(job);
     const cur=currentPayHour();
-    const floor=(typeof PAY_FLOOR==='number'?PAY_FLOOR:26);
+    const floor=payFloor().min;
     let income=0.28;
     if(pay){
       const span=Math.max(14,(cur||floor)*0.6);
@@ -412,6 +448,7 @@
     try{
       const area=await detectArea(false);
       const query=deriveJobQuery();
+      const queries=jobQueries();
       let found=[];
       if(!area.place||!query){b.daily={d:day,items:[],at:Date.now(),place:area.place||'',query,v:2,radiusKm:b.radiusKm};save();seekBusy=false;if(typeof renderBg==='function')renderBg();return}
       let searchedKm=b.radiusKm;
@@ -421,8 +458,10 @@
         if(city.latitude&&city.longitude){b.lat=+city.latitude;b.lon=+city.longitude}
         const radii=[b.radiusKm,Math.min(120,b.radiusKm*2),120];
         for(const km of radii){
-          const html=await fetchText(`https://www.jobbank.gc.ca/jobsearch/jobsearch?searchstring=${encodeURIComponent(query)}&locationstring=${encodeURIComponent(area.place)}&mid=${encodeURIComponent(city.city_id)}&d=${km}&sort=D`);
-          found=parseJobSearchHtml(html);
+          const byUrl=new Map();
+          const pages=await Promise.all(queries.map(q=>fetchText(`https://www.jobbank.gc.ca/jobsearch/jobsearch?searchstring=${encodeURIComponent(q)}&locationstring=${encodeURIComponent(area.place)}&mid=${encodeURIComponent(city.city_id)}&d=${km}&sort=D`)));
+          pages.forEach(html=>parseJobSearchHtml(html).forEach(job=>byUrl.set(job.url,job)));
+          found=[...byUrl.values()];
           const prov=((area.place||'').match(/\b(ON|QC|BC|AB|MB|SK|NS|NB|NL|PE|YT|NT|NU)\b/i)||[])[1];
           if(prov)found=found.filter(j=>!/\b(ON|QC|BC|AB|MB|SK|NS|NB|NL|PE|YT|NT|NU)\b/i.test(j.location||'')||new RegExp('\\b'+prov+'\\b','i').test(j.location||''));
           found=await filterByRadius(found,b.lat,b.lon,km,area.place);
@@ -454,7 +493,7 @@
     }catch(_){}
     seekBusy=false;
   };
-  window.SFJobs={resumeSignals,localOpportunities,scoreOpportunity,jobFactors,profileText,collectJobContext,hourlyPay,PAY_FLOOR,parseJobSearchHtml,kmBetween,urgencyForJob,deriveJobQuery,currentPayHour,keepStrongJobs,postingLooksReal,seekDailyJobs,lifeSignals,jobDomain,jobFitsProfile};
+  window.SFJobs={resumeSignals,localOpportunities,scoreOpportunity,jobFactors,profileText,collectJobContext,hourlyPay,PAY_FLOOR,parseJobSearchHtml,kmBetween,urgencyForJob,deriveJobQuery,jobQueries,isStudentNurse,currentPayHour,keepStrongJobs,postingLooksReal,seekDailyJobs,lifeSignals,jobDomain,jobFitsProfile};
   window.briefingHomeHTML=()=>{
     const b=data(),jobs=dailyJobs(),min=!!b.minimized;
     const emptyDue=b.daily&&b.daily.d===todayKey()&&b.daily.v===2&&!(b.daily.items||[]).length&&(!b.daily.at||Date.now()-b.daily.at>15*60*1000);
@@ -500,6 +539,7 @@
         <label class="m">Radius (km)<input id="brad" type="number" min="10" max="120" value="${esc(b.radiusKm)}"></label>
         <label class="m">Current job<input id="bjob" value="${esc(p.currentJob)}"></label>
         <label class="m">Current pay ($/hour)<input id="bpay" value="${esc(p.currentPay)}"></label>
+        <label class="m">Minimum pay ($/hour)<input id="bmin" value="${esc(p.minPay)}"></label>
       </div>
       <label class="m">Role<input id="bq" value="${esc(b.query)}"></label>
       <button class="b sm pri" data-a="briefsettings">Save</button>
@@ -524,7 +564,7 @@
 
   const done=()=>{save();render()};
   Object.assign(ACTIONS,{
-    briefsettings:()=>{const b=data(),p=b.preferences;const nextPlace=($('bp')&&val('bp').trim())||b.place;if(nextPlace!==b.place){b.lat=null;b.lon=null;b.cityId=null}b.query=($('bq')&&val('bq').trim())||'';b.place=nextPlace;b.radiusKm=Math.max(10,Math.min(120,+(($('brad')&&val('brad'))||b.radiusKm)||40));p.currentJob=($('bjob')&&val('bjob').trim())||'';p.currentPay=($('bpay')&&val('bpay').trim())||'';b.daily=null;done();seekDailyJobs(true)},
+    briefsettings:()=>{const b=data(),p=b.preferences;const nextPlace=($('bp')&&val('bp').trim())||b.place;if(nextPlace!==b.place){b.lat=null;b.lon=null;b.cityId=null}b.query=($('bq')&&val('bq').trim())||'';b.place=nextPlace;b.radiusKm=Math.max(10,Math.min(120,+(($('brad')&&val('brad'))||b.radiusKm)||40));p.currentJob=($('bjob')&&val('bjob').trim())||'';p.currentPay=($('bpay')&&val('bpay').trim())||'';p.minPay=($('bmin')&&val('bmin').trim())||'';b.daily=null;done();seekDailyJobs(true)},
     briefmin:()=>{const b=data();b.minimized=!b.minimized;done()},
     briefloc:async()=>{const b=data();b.lat=null;b.lon=null;b.place='';b.cityId=null;await detectArea(true);b.daily=null;await seekDailyJobs(true);done()},
     briefsearch:()=>{const b=data();b.query=val('bq').trim();b.place=val('bp').trim();done()},

@@ -1851,6 +1851,7 @@ window.SFNeuralNet = (() => {
 
   function primePrevState(stateOverride, hourOverride) {
     const enc = encodeContext(stateOverride, hourOverride);
+    if (typeof window !== 'undefined' && window._sfSimActive) return enc.flat.slice();
     _prevX = enc.flat.slice();
     _prevHour = Number.isFinite(hourOverride) ? hourOverride : new Date().getHours();
     persistCausalContext(ensureNet(), _prevX, _prevHour);
@@ -2085,20 +2086,53 @@ window.SFNeuralNet = (() => {
     };
   }
 
+  function pushSavedWithoutDroppingLive(buf, maxLen, sample, liveIds) {
+    if (!sample) return;
+    if (sample.id && buf.some(row => row && row.id === sample.id)) return;
+    if (buf.length >= maxLen) {
+      const counts = {};
+      buf.forEach(item => { counts[item.stratum] = (counts[item.stratum] || 0) + 1; });
+      let evictIdx = -1, maxC = -1;
+      for (let i = 0; i < buf.length; i++) {
+        if (!buf[i] || buf[i].isHard) continue;
+        if (buf[i].id && liveIds.has(buf[i].id)) continue;
+        const c = counts[buf[i].stratum] || 1;
+        if (c > maxC) { maxC = c; evictIdx = i; }
+      }
+      if (evictIdx < 0) return;
+      buf.splice(evictIdx, 1);
+    }
+    buf.push(sample);
+  }
+
+  function restoreSavedOptimizer(hv) {
+    if (!hv || typeof hv !== 'object') return;
+    if (hv.anchorWeights && isValidMat(hv.anchorWeights.W1, H1_DIM, IN_DIM)) _heavy.anchorWeights = hv.anchorWeights;
+    if (hv.fisherDiag && isValidMat(hv.fisherDiag.W1, H1_DIM, IN_DIM)) _heavy.fisherDiag = hv.fisherDiag;
+    if (hv.moments && hv.moments.m && isValidMat(hv.moments.m.W1, H1_DIM, IN_DIM)) _heavy.moments = hv.moments;
+    if (Array.isArray(hv.upgradeLog) && hv.upgradeLog.length && !(_heavy.upgradeLog && _heavy.upgradeLog.length)) {
+      _heavy.upgradeLog = hv.upgradeLog.slice(0, UPGRADE_LOG_MAX);
+    }
+    if (!_heavy.lastWiringSnap && hv.lastWiringSnap) _heavy.lastWiringSnap = hv.lastWiringSnap;
+  }
+
   function mergeSavedSamples(hv) {
+    const liveValIds = new Set((_heavy.validationSet || []).map(s => s && s.id).filter(Boolean));
+    const liveRepIds = new Set((_heavy.replayBuffer || []).map(s => s && s.id).filter(Boolean));
     if (Array.isArray(hv.validationSet)) {
       hv.validationSet.forEach(s => {
         if (!s || !s.id || s.synthetic) return;
         if (_heavy.validationSet.some(v => v && v.id === s.id)) return;
         if (_heavy.replayBuffer.some(r => r && r.id === s.id)) return;
-        pushValidation(s, _heavy);
+        pushSavedWithoutDroppingLive(_heavy.validationSet, VAL_MAX, s, liveValIds);
       });
     }
     if (Array.isArray(hv.replayBuffer)) {
       hv.replayBuffer.forEach(s => {
         if (!s || !s.id || s.synthetic) return;
         if (_heavy.replayBuffer.some(r => r && r.id === s.id)) return;
-        pushReplay(s, _heavy);
+        if (_heavy.validationSet.some(v => v && v.id === s.id)) return;
+        pushSavedWithoutDroppingLive(_heavy.replayBuffer, REPLAY_MAX, s, liveRepIds);
       });
     }
     if (Array.isArray(hv.ingestQueue)) mergeIngestSamples(hv.ingestQueue);
@@ -2114,6 +2148,11 @@ window.SFNeuralNet = (() => {
     // and still take the durable replay that was saved before this session.
     if (!force && savedVer < liveVer) {
       mergeSavedSamples(hv);
+      // Boot training already advanced the live optimizer. Keep those anchors, fisher, and moments.
+      if (Array.isArray(hv.upgradeLog) && hv.upgradeLog.length && !(_heavy.upgradeLog && _heavy.upgradeLog.length)) {
+        _heavy.upgradeLog = hv.upgradeLog.slice(0, UPGRADE_LOG_MAX);
+      }
+      if (!_heavy.lastWiringSnap && hv.lastWiringSnap) _heavy.lastWiringSnap = hv.lastWiringSnap;
       _heavy.modelVer = Math.max(_heavy.modelVer || 0, liveVer);
       net.telemetry.replaySize = _heavy.replayBuffer.length;
       net.telemetry.validationSize = _heavy.validationSet.length;
@@ -2122,12 +2161,7 @@ window.SFNeuralNet = (() => {
     if (!force && (_heavy.replayBuffer.length || _heavy.validationSet.length || _ingestQueue.length)) {
       mergeSavedSamples(hv);
       _heavy.modelVer = Math.max(savedVer, liveVer);
-      if (savedVer >= liveVer) {
-        if (hv.anchorWeights && isValidMat(hv.anchorWeights.W1, H1_DIM, IN_DIM)) _heavy.anchorWeights = hv.anchorWeights;
-        if (hv.fisherDiag && isValidMat(hv.fisherDiag.W1, H1_DIM, IN_DIM)) _heavy.fisherDiag = hv.fisherDiag;
-        if (hv.moments && hv.moments.m && isValidMat(hv.moments.m.W1, H1_DIM, IN_DIM)) _heavy.moments = hv.moments;
-      }
-      if (Array.isArray(hv.upgradeLog) && !(_heavy.upgradeLog && _heavy.upgradeLog.length)) _heavy.upgradeLog = hv.upgradeLog.slice(0, UPGRADE_LOG_MAX);
+      restoreSavedOptimizer(hv);
       net.telemetry.replaySize = _heavy.replayBuffer.length;
       net.telemetry.validationSize = _heavy.validationSet.length;
       return true;

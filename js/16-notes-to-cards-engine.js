@@ -99,8 +99,13 @@ window.SFNoteEngine = (() => {
     return (String(text || '').toLowerCase().match(/[a-zà-ÿ0-9]{3,}/g) || []).filter(w => !STOP.has(w));
   }
 
-  const SUBJECT_VERB = /^(?:is|are|was|were|increases?|decreases?|reduces?|lowers?|raises?|falls?|blocks?|inhibits?|prevents?|stimulates?|allows?|causes?|caused|stabilizes?|moves?|initiates?|delays?|sets?|creates?|produces?|begins?|releases?|binds?|limits?|forms?|buffers?|reabsorbs?|contracts?|depends?|emulsif(?:y|ies)|coordinates?|slows?|depolarizes?|requires?|stays?|occurs?|converts?|constricts?|opens?|catalyz(?:e|es)|senses?|keeps?|controls?|secretes?|receives?|ejects?|conducts?|stores?|filters?|breaks?|absorbs?|maintains?|refracts?|acts?|returns?|relax(?:es)?|fires?|enters?|reaches?|expands?)$/i;
-  const ACTION_VERB = /\b(?:increases?|decreases?|reduces?|lowers?|raises?|blocks?|inhibits?|stimulates?|allows?|causes?|slows?|emulsif(?:y|ies)|coordinates?|releases?|initiates?|converts?|constricts?|opens?|catalyz(?:e|es)|senses?|delays?|reabsorbs?|begins?|buffers?|produces?|limits?|keeps?|creates?|forms?|depends?|binds?|contracts?|controls?|secretes?|receives?|ejects?|conducts?|stores?|filters?|breaks?|absorbs?|maintains?|refracts?|acts?|returns?|relax(?:es)?|fires?)\b/i;
+  const SUBJECT_VERB = /^(?:is|are|was|were|increases?|decreases?|reduces?|lowers|raises?|falls?|blocks?|inhibits?|prevents|stimulates?|allows?|causes?|caused|stabilizes?|moves?|initiates?|delays?|sets?|creates?|produces?|begins?|releases?|binds?|limits?|forms?|buffers?|reabsorbs?|contracts?|depends?|emulsif(?:y|ies)|coordinates?|slows?|depolarizes?|requires?|stays?|occurs?|converts?|constricts?|opens?|catalyz(?:e|es)|senses?|keeps?|controls|secretes?|receives?|ejects?|conducts?|stores|filters|breaks?|absorbs?|maintains?|refracts?|acts|returns|relax(?:es)?|fires?|enters?|reaches?|expands?|changes|carries|pumps|works|focuses)$/i;
+  const ACTION_VERB = /\b(?:increases?|decreases?|reduces?|lowers|raises?|blocks?|inhibits?|stimulates?|allows?|causes?|slows?|emulsif(?:y|ies)|coordinates?|releases?|initiates?|converts?|constricts?|opens?|catalyz(?:e|es)|senses?|delays?|reabsorbs?|begins?|buffers?|produces?|limits?|keeps?|creates?|forms?|depends?|binds?|contracts?|controls|secretes?|receives?|ejects?|conducts?|stores|filters|breaks?|absorbs?|maintains?|refracts?|acts|returns|relax(?:es)?|fires?|changes|prevents|carries|pumps|works|focuses)\b/i;
+  // Plural notes use the bare verb. Those bare forms also appear inside subjects
+  // such as "lower esophageal sphincter" and "venous return", so they count as verbs
+  // only after a plural subject has already been read.
+  const PLURAL_VERB = /^(?:lower|prevent|control|store|filter|act|return|change|carry|pump|work|focus)$/i;
+  const PLURAL_ACTION_VERB = /\b(?:lower|prevent|control|store|filter|act|return|change|carry|pump|work|focus)\b/i;
 
   function subjectOf(sentence) {
     const raw = String(sentence || '').replace(/[.]+$/, '').trim();
@@ -111,7 +116,12 @@ window.SFNoteEngine = (() => {
     if (colonHead) return colonHead;
     const words = stripped.split(/\s+/).filter(Boolean);
     let cut = 0;
-    while (cut < words.length && cut < 8 && !SUBJECT_VERB.test(words[cut].replace(/[^A-Za-zÀ-ÿ0-9-]/g, ''))) cut += 1;
+    while (cut < words.length && cut < 8) {
+      const word = words[cut].replace(/[^A-Za-zÀ-ÿ0-9-]/g, '');
+      const subjectSoFar = words.slice(0, cut).join(' ');
+      if (SUBJECT_VERB.test(word) || (subjectSoFar && pluralSubject(subjectSoFar) && PLURAL_VERB.test(word))) break;
+      cut += 1;
+    }
     if (cut > 0 && cut < words.length) {
       const subject = words.slice(0, cut).join(' ').replace(/[,:;]+$/, '');
       if (/^(?:sa|av|sinoatrial|atrioventricular)$/i.test(subject) && /\bnode\b/i.test(raw)) return `${subject} node`;
@@ -129,11 +139,17 @@ window.SFNoteEngine = (() => {
 
   function pluralSubject(subject) {
     const value = String(subject || '');
+    if (/\blens\b/i.test(value)) return false;
     return /\b(?:receptors|inhibitors|baroreceptors|cells|organs|salts|platelets)\b/i.test(value) || (/s$/i.test(value) && !/(ss|us|is|sis|tes|diabetes)$/i.test(value));
   }
 
   function sourceHasWord(source, token) {
-    const word = String(token || '').toLowerCase().replace(/[^a-z0-9à-ÿ]+/g, '');
+    const raw = String(token || '').trim();
+    if (/\s/.test(raw)) {
+      const phrase = raw.toLowerCase().replace(/\s+/g, ' ');
+      return String(source || '').toLowerCase().includes(phrase);
+    }
+    const word = raw.toLowerCase().replace(/[^a-z0-9à-ÿ]+/g, '');
     if (!word) return false;
     return new RegExp(`(?:^|[^a-z0-9à-ÿ])${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:$|[^a-z0-9à-ÿ])`, 'i').test(String(source || ''));
   }
@@ -168,7 +184,7 @@ window.SFNoteEngine = (() => {
       || /\bdoes\b.+\b(?:and|causes|constricts|converts)\b.+\bdo\?/i.test(f)
       || /\bto do\?/i.test(f)
       || /\bwhat are type 1 diabetes\b/i.test(f)
-      || /^(?:what is|what are)\b.+\b(?:receives?|ejects?|conducts?|controls?|secretes?|stores?|filters?|breaks?|absorbs?|maintains?|refracts?|acts?|returns?|relax(?:es|ed)?|fires?|increases?|decreases?|raises?|lowers?|contracts?)\b/i.test(f)
+      || /^(?:what is|what are)\s+(?:(?:the|a|an)\s+)?(?:\S+\s+){1,8}(?:receives?|ejects?|conducts?|controls|secretes?|stores|filters|breaks?|absorbs?|maintains?|refracts?|acts|returns|relax(?:es|ed)?|fires?|increases?|decreases?|raises?|lowers|contracts?|changes|prevents|carries|pumps|works|focuses)\b/i.test(f)
       || whenClauseLacksVerb(f);
   }
 
@@ -192,9 +208,9 @@ window.SFNoteEngine = (() => {
     if (/\bmacula densa\b/i.test(src) && /\bmacula\b/i.test(f) && !/\bmacula densa\b/i.test(f)) return true;
     if (/\bcarbonic anhydrase\b/i.test(src) && /\bcarbonic\b/i.test(f) && !/\bcarbonic anhydrase\b/i.test(f)) return true;
     if (/\bmedulla oblongata\b/i.test(src) && /\bmedulla\b/i.test(f) && !/\bmedulla oblongata\b/i.test(f)) return true;
-    if (/\bthyroid gland\b/i.test(src) && /\bthyroid\b/i.test(f) && !/\bthyroid gland\b/i.test(f)) return true;
+    if (/\bthyroid gland\b/i.test(src) && /\bthyroid\b/i.test(f) && !/\bthyroid gland\b/i.test(f) && !/\bthyroid hormone\b/i.test(f)) return true;
     if (/\bsmall intestine\b/i.test(src) && /\bsmall\b/i.test(f) && !/\bsmall intestine\b/i.test(f)) return true;
-    if (/\bleft ventricle\b/i.test(src) && /\bventricle\b/i.test(f) && !/\bleft ventricle\b/i.test(f)) return true;
+    if (/\bleft ventricle\b/i.test(src) && /\bventricle\b/i.test(f) && !/\bleft ventricle\b/i.test(f) && !/\bright ventricle\b/i.test(f)) return true;
     if (/\bbundle of His\b/i.test(src) && /\bbundle\b/i.test(f) && !/\bbundle of His\b/i.test(f)) return true;
     return false;
   }
@@ -832,6 +848,35 @@ window.SFNoteEngine = (() => {
     return made;
   }
 
+  // Nursing action and threshold sentences get cards from their own words.
+  // Generic "causes" sentences stay on the existing generator so physiology cards are unchanged.
+  const ACTION_START = /^(?:do not|don't|never|hold|withhold|stop|discontinue|notify|call|report|check|assess|monitor|verify|ensure|measure|take|give|administer|apply|place|position|elevate|raise|lower|avoid|start|document|ne pas|ne jamais|s'assurer|suspend|arr[êe]t|cess|avis|appel|v[ée]rifi|[ée]valu|surveill|administr|donn|mesur|prendre|prenez|plac|install|positionn|[ée]lev|[ée]vit|reten)[a-zà-ÿ]*(?![a-zà-ÿ])/i;
+  const THRESHOLD = /(?<![\w.,])\d+(?:[.,]\d+)?(?:\/\d+)?(?:\s*(?:to|à|-|–)\s*\d+(?:[.,]\d+)?)?\s*(?:(?:bpm|mmol\/L|mEq\/L|mg\/dL|mmHg|mcg|mg|mL(?:\/h(?:ours?|r)?)?|L\/min|kg|g|°C|minutes?|min|seconds?|secondes?|hours?|heures?|units?|unités?|battements(?:\/min| par minute)?|breaths\/min)(?![a-zà-ÿ])|%)/gi;
+
+  function clinicalCards(raw) {
+    const text = String(raw || '').trim().replace(/\.$/, '').replace(/’/g, "'");
+    if (!text || /^#/.test(text)) return [];
+    const fr = /[àâçéèêëîïôûù]|(?:^|\s)(?:si|avant|ne pas|le|la|les|une?|des)\s/i.test(text);
+    const out = [];
+    const add = (front, back, angle) => out.push({ front, back, angle, sourceText: raw, clinical: true });
+    const actionCard = (lead, action, angle) => add(
+      fr ? `${lead} : que devez-vous faire ?` : `${lead}: what should you do?`, action, angle);
+    let m;
+    if ((m = text.match(/^((?:if|when|whenever|si|lorsque|quand|s')\s*[^,]+),\s*(.+)$/i)) && ACTION_START.test(m[2])) {
+      actionCard(m[1], m[2], 'if_cond');
+    } else if ((m = text.match(/^((?:before|avant)(?![a-zà-ÿ])[^,]+),\s*(.+)$/i)) && ACTION_START.test(m[2])) {
+      actionCard(m[1], m[2], 'before_if');
+    } else if ((m = text.match(/^(.+?)\s+((?:if|si|when|lorsque)\s+.+)$/i)) && ACTION_START.test(m[1])) {
+      actionCard(m[2].charAt(0).toUpperCase() + m[2].slice(1), m[1], 'if_cond');
+    }
+    THRESHOLD.lastIndex = 0;
+    (text.match(THRESHOLD) || []).forEach(num => {
+      add(text.replace(num, () => `{{c1::${num}}}`), num, 'if_cond');
+    });
+    THRESHOLD.lastIndex = 0;
+    return out;
+  }
+
   function generateFromText(rawText, opts = {}) {
     const m = ensureMatrix();
     const nnMod = (typeof window !== 'undefined' && window.SFNeuralNet && SFNeuralNet.isEnabled && SFNeuralNet.isEnabled() && SFNeuralNet.getGenMatrixModulation)
@@ -881,7 +926,10 @@ window.SFNoteEngine = (() => {
 
     // Track entity index across propositions for Connections
     const entityMap = {};
+    const clinical = props.map(p => clinicalCards(p.raw));
+    const hasActionCard = idx => clinical[idx].some(c => !/\{\{c\d+::/.test(c.front));
     props.forEach((p, idx) => {
+      if (hasActionCard(idx)) return;
       p.entities.forEach(ent => {
         const k = ent.toLowerCase();
         if (!entityMap[k]) entityMap[k] = [];
@@ -890,9 +938,20 @@ window.SFNoteEngine = (() => {
     });
 
     props.forEach((p, idx) => {
+      if (hasActionCard(idx)) {
+        clinical[idx].forEach(c => pushCand(c.front, c.back, c.angle, { sourceText: c.sourceText, clinical: true }));
+        return;
+      }
+      clinical[idx].forEach(c => pushCand(c.front, c.back, c.angle, { sourceText: c.sourceText, clinical: true }));
       const subject = p.subject || p.anchor;
       let label = p.condClause || p.anchor;
-      if (/^its\b/i.test(label) && subject) label = label.replace(/^its\b/i, /^(?:the)\s+/i.test(p.raw) ? `the ${subject}` : subject);
+      if (/^its\b/i.test(label) && subject) {
+        const rest = label.replace(/^its\s+/i, '');
+        const restHead = rest.split(/\s+/)[0] || '';
+        if (restHead && !new RegExp(`\\b${restHead.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(subject)) {
+          label = `${/^(?:the)\s+/i.test(p.raw) ? `the ${subject}` : subject} ${rest}`.replace(/\s+/g, ' ').trim();
+        }
+      }
       const isColonDef = /^[^:]{2,60}:\s+.+/.test(p.raw);
       const hasExplicitIf = /\b(?:if|whenever|assuming|suppose|given that)\b/i.test(p.raw) || /\bwhen\b/i.test(p.raw);
       const plural = pluralSubject(subject);
@@ -903,14 +962,14 @@ window.SFNoteEngine = (() => {
         pushCand(`${plural ? 'What are' : 'What is'} ${article}${subject}?`, p.mechanism, 'if_cond', { sourceText: p.raw });
       } else if (hasExplicitIf) {
         pushCand(`What happens when ${label}?`, p.mechanism, 'if_cond', { sourceText: p.raw });
-      } else if (subject && ACTION_VERB.test(p.raw)) {
+      } else if (subject && (ACTION_VERB.test(p.raw) || (plural && PLURAL_ACTION_VERB.test(p.raw)))) {
         pushCand(`What ${plural ? 'do' : 'does'} ${article}${subject} do?`, p.mechanism, 'if_cond', { sourceText: p.raw });
       } else {
         pushCand(`${plural ? 'What are' : 'What is'} ${article}${subject}?`, p.mechanism, 'if_cond', { sourceText: p.raw });
       }
 
       if (effClozeRatio >= 0.2 && p.entities.length >= 2) {
-        const weakCloze = /^(heart|node|ace|does|increases|decreases|reduces|along|during|into|after|before|which|their|toward|mainly|collecting|return|returns|volume|pressure|impulse|fastest|threshold|output|relaxes|expands|constricts|enters|reaches|absorbs)$/i;
+        const weakCloze = /^(heart|node|ace|does|increases|decreases|reduces|along|during|into|after|before|which|their|toward|mainly|collecting|return|returns|volume|pressure|impulse|fastest|threshold|output|relaxes|expands|constricts|enters|reaches|absorbs|changes|prevents|carries|pumps|works)$/i;
         const targets = [...p.entities].filter(ent => ent.length >= 5 && !weakCloze.test(ent) && !new RegExp(`${ent.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-|-${ent.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i').test(p.raw)).sort((a, b) => b.length - a.length);
         if (!targets.length && p.entities.length) targets.push(p.entities[p.entities.length - 1]);
         for (const target of targets) {
@@ -933,7 +992,7 @@ window.SFNoteEngine = (() => {
         pushCand(`What precedes or triggers ${subject}?`, p.beforeClause, 'before_if', { sourceText: p.raw });
       }
       if (p.afterClause) {
-        pushCand(`What does ${subject} lead to?`, p.afterClause, 'after_if', { sourceText: p.raw });
+        pushCand(`What ${plural ? 'do' : 'does'} ${subject} lead to?`, p.afterClause, 'after_if', { sourceText: p.raw });
       }
 
       // 5. Visual / diagram cloze
@@ -1003,6 +1062,26 @@ window.SFNoteEngine = (() => {
       usedFront.add(key);
       selected.push(item);
     };
+    // Grounded clinical cards still land when earlier passes have filled maxCards.
+    const takeClinical = item => {
+      if (!item) return;
+      const key = String(item.front || '').toLowerCase();
+      if (usedFront.has(key)) return;
+      if (selected.length < maxCards) {
+        usedFront.add(key);
+        selected.push(item);
+        return;
+      }
+      let worst = -1;
+      for (let i = 0; i < selected.length; i++) {
+        if (selected[i].clinical) continue;
+        if (worst < 0 || (selected[i].score || 0) < (selected[worst].score || 0)) worst = i;
+      }
+      if (worst < 0) return;
+      usedFront.delete(String(selected[worst].front || '').toLowerCase());
+      usedFront.add(key);
+      selected[worst] = item;
+    };
     const seenSource = new Set();
     ranked.forEach(item => {
       const src = String(item.sourceText || '');
@@ -1011,6 +1090,16 @@ window.SFNoteEngine = (() => {
       take(item);
     });
     ranked.forEach(take);
+    // Threshold blanks are phrases such as "60 bpm", which the single-word source check rejects.
+    clinical.flat().forEach(c => {
+      const blank = (String(c.front || '').match(/\{\{c\d+::([^:}]+)(?:::[^}]+)?\}\}/i) || [])[1];
+      const source = String(c.sourceText || '');
+      const grounded = blank
+        ? source.toLowerCase().includes(String(blank).toLowerCase())
+        : groundedIn(c.back, source);
+      if (!grounded || ungrammaticalFront(c.front)) return;
+      takeClinical(Object.assign({}, c, { align: m.preferredAlign, score: 10, quality: 1, clinical: true }));
+    });
     if (!selected.length) {
       candidates.filter(c => (groundedIn(c.back, sourceAll) || /\{\{c\d+::/.test(c.front)) && !ungrammaticalFront(c.front) && !weakAnchorFront(c.front, c.sourceText || sourceAll) && !inventedClaim(c, c.sourceText || sourceAll)).slice(0, maxCards).forEach(c => selected.push(c));
     }
