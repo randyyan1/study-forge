@@ -114,6 +114,7 @@
   const LICENSED=/\b(rn|rpn|lpn|registered (practical )?nurse|licensed practical nurse|staff nurse|clinic nurse|nurse practitioner|charge nurse|nurse manager|clinical nurse educator|licensed nursing assistant|nursing supervisor|director of nursing|infirmi[eè]re? (autoris[ée]e?|auxiliaire|praticienne?))\b/i;
   const NEEDS_LICENCE=/\b(registered (practical )?nurse|licensed practical nurse|rn|rpn|lpn|nurse practitioner|staff nurse|charge nurse|clinic nurse|nurse manager|clinical nurse educator|licensed nursing assistant|nursing supervisor|director of nursing|nursing|nurses?|infirmi[eè]re?s?)\b/i;
   const STUDENT_OK=/personal support|\bpsw\b|care aide|health ?care aide|nurs(?:e'?s?|ing) aide|orderly|\bporters?\b|patient (care|transport|attendant)|\battendants?\b|nursing student|student nurse|[ée]tudiante?\s+infirmi[eè]re?|\bextern(?:ships?|e?s?)?\b|pr[ée]pos[ée]e?|aide[- ]soignant/i;
+  const STUDENT_AIDE=/nurs(?:e'?s?|ing) aides?/i;
   const STUDENT_JOB=/\b(student|[ée]tudiante?)\b/i;
   const nursingProgram=()=>{
     const ctx=collectJobContext();
@@ -180,9 +181,10 @@
     const role=String(data().query||'').trim().toLowerCase();
     if(!role&&isStudentNurse()){
       const title=String((job&&job.title)||'');
+      if(STUDENT_AIDE.test(title))return true;
       if(LICENSED.test(title))return false;
       if(STUDENT_OK.test(title))return true;
-      if(NEEDS_LICENCE.test(title))return false;
+      return false;
     }
     if(role){
       const hayLow=hay.toLowerCase();

@@ -1054,8 +1054,11 @@ test('student nurse search keeps student titles and skips licensed nurse titles'
   for (const title of ['External Nurse Specialist', 'Health Reporter', 'external auditor', 'External Affairs Officer', 'Reporter']) {
     assert.equal(fit(title), false, title);
   }
-  for (const title of ['registered nurse externe', 'RN externe', 'infirmière autorisée externe', 'registered nurse externship']) {
+  for (const title of ['registered nurse externe', 'RN externe', 'infirmière autorisée externe', 'registered nurse externship', 'RPN externe', 'LPN externship']) {
     assert.equal(fit(title), false, title);
+  }
+  for (const title of ['Staff Nurse Aide', 'Clinic Nurse Aide', 'staff nurse aide', 'clinic nurse aide']) {
+    assert.equal(fit(title), true, title);
   }
   const kept = ctx.SFJobs.keepStrongJobs([
     { title: 'External Nurse Specialist', pay: '$40.00 hourly' },
@@ -1076,6 +1079,27 @@ test('student nurse search keeps student titles and skips licensed nurse titles'
     { title: 'registered nurse', pay: '$45.00 hourly' }
   ]).map(job => job.title).join();
   assert.equal(kept, 'personal support worker,hospital porter,patient attendant,nursing extern,Nurse Externship,Nursing Externship,Externship,Externe,Infirmière externe');
+});
+
+test('student nurse search keeps nurse aides and drops Health Reporter on a clinical resume', () => {
+  const state = { briefing: { preferences: { resume: 'Nursing student in Ottawa. Hospital clinical placement and patient care.' }, accounts: {}, jobs: [], results: [] }, me: { bg: '' }, studyUnits: [], plan: { transcripts: [] }, mind: { journal: [] } };
+  const ctx = makeBrowserCtx({ S: state, esc: s => s, save: () => {}, render: () => {}, toast: () => {}, ACTIONS: {}, val: () => '', document: { addEventListener() {} } });
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/22-briefing.js'), 'utf8'), ctx);
+  const fit = title => ctx.SFJobs.jobFitsProfile({ title });
+  for (const title of ['Staff Nurse Aide', 'Clinic Nurse Aide', 'nurse aide', 'Nursing aide']) {
+    assert.equal(fit(title), true, title);
+  }
+  for (const title of ['Health Reporter', 'External Nurse Specialist', 'registered nurse', 'Staff Nurse', 'Clinic Nurse']) {
+    assert.equal(fit(title), false, title);
+  }
+  const kept = ctx.SFJobs.keepStrongJobs([
+    { title: 'Staff Nurse Aide', pay: '$28.00 hourly' },
+    { title: 'Clinic Nurse Aide', pay: '$28.50 hourly' },
+    { title: 'Health Reporter', pay: '$35.00 hourly' },
+    { title: 'External Nurse Specialist', pay: '$40.00 hourly' },
+    { title: 'personal support worker', pay: '$28.00 hourly' }
+  ]).map(job => job.title).join();
+  assert.equal(kept, 'Staff Nurse Aide,Clinic Nurse Aide,personal support worker');
 });
 
 test('empty resume with a Nursing program searches student roles', () => {
