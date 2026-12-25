@@ -36,11 +36,11 @@
     const local=(location.protocol!=='file:'&&location.origin)?[location.origin+'/job-proxy?url='+encodeURIComponent(url)]:[];
     const token=(typeof localStorage!=='undefined'&&localStorage.getItem('sf-stok'))||'';
     const relay=(location.protocol!=='file:'&&location.origin)?[location.origin+'/sf-cloud?mode=jobproxy&t='+encodeURIComponent(token)+'&url='+encodeURIComponent(url)]:[];
-    const tries=[...local,...relay,url,'https://api.allorigins.win/raw?url='+encodeURIComponent(url),'https://api.allorigins.win/get?url='+encodeURIComponent(url),'https://corsproxy.org/?'+encodeURIComponent(url)];
+    // Public relays are not used: they were unreliable and would see every search.
+    const tries=[...local,...relay,url];
     for(const href of tries){
-      // Public relays can hang without answering, which used to leave the card on "Looking…".
       const stop=typeof AbortController!=='undefined'?new AbortController():null;
-      const timer=stop?setTimeout(()=>stop.abort(),/allorigins|corsproxy/.test(href.slice(0,40))?5000:12000):0;
+      const timer=stop?setTimeout(()=>stop.abort(),12000):0;
       try{
         const r=await fetch(href,Object.assign({credentials:'omit'},stop?{signal:stop.signal}:{}));
         if(!r.ok)continue;
@@ -520,6 +520,48 @@
     }
     return out;
   };
+  // An installed web app cannot read Job Bank itself, so it uses a file of public postings collected daily.
+  // The whole file is downloaded and filtered here, so the saved city and study topics stay on the device.
+  const COLLECTED='https://raw.githubusercontent.com/randyyan1/study-forge/job-data/jobs.json';
+  const loadCollected=async()=>{
+    try{
+      const r=await fetch(COLLECTED,{credentials:'omit'});
+      if(!r.ok)return null;
+      const d=await r.json();
+      if(!d||!Array.isArray(d.jobs)||Date.now()-(+d.at||0)>10*864e5)return null;
+      return d;
+    }catch(_){return null}
+  };
+  const plainPlace=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[(),]/g,' ').replace(/\s+/g,' ').trim();
+  const placePoint=async(place,points)=>{
+    const b=data();
+    if(b.lat&&b.lon)return {lat:+b.lat,lon:+b.lon};
+    const want=plainPlace(place),keys=Object.keys(points||{});
+    const key=keys.find(k=>plainPlace(k)===want)||(/,/.test(place)?null:keys.find(k=>plainPlace(k).replace(/ [a-z]{2}$/,'')===want));
+    if(key)return points[key];
+    try{
+      const found=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=ca&q='+encodeURIComponent(place),{headers:{Accept:'application/json'}}).then(r=>r.json());
+      return found&&found[0]?{lat:+found[0].lat,lon:+found[0].lon}:null;
+    }catch(_){return null}
+  };
+  const seekCollected=async place=>{
+    const file=await loadCollected();
+    if(!file)return {status:'unreachable',items:[]};
+    const pt=await placePoint(place,file.points);
+    if(!pt)return {status:'nocity',items:[]};
+    const b=data();
+    b.lat=pt.lat;b.lon=pt.lon;
+    const near=file.jobs.filter(j=>j&&j.url&&j.lat&&j.lon).map(j=>Object.assign({},j,{distanceKm:Math.round(kmBetween(pt.lat,pt.lon,j.lat,j.lon))}));
+    if(!near.some(j=>j.distanceKm<=120))return {status:'uncovered',items:[]};
+    for(const km of [b.radiusKm,Math.min(120,b.radiusKm*2),120]){
+      const about={};
+      const found=withNearbyBelowFloor(near.filter(j=>j.distanceKm<=km));
+      found.forEach(j=>{about[j.url]=j.about||''});
+      const items=rankFound(found).map(j=>Object.assign(j,{verified:true,about:about[j.url]})).sort((a,c)=>scoreOpportunity(c)-scoreOpportunity(a)).slice(0,12);
+      if(items.length)return {status:'ok',items,km,at:file.at};
+    }
+    return {status:'none',items:[],km:120};
+  };
   const rankFound=items=>{
     const b=data();
     return items.filter(j=>j&&j.title&&safe(j.url)).map((j,i)=>{
@@ -553,6 +595,14 @@
       cityReached=false;
       const city=await lookupCity(area.place);
       const noCity=!city&&cityReached;
+      if(!city&&!cityReached){
+        const got=await seekCollected(area.place);
+        const kept=got.status!=='ok'&&b.daily?keepStrongJobs((b.daily.items||[]).filter(j=>j&&j.verified)):[];
+        if(kept.length)stamp(kept,'ok');else stamp(got.items,got.status,got.km);
+        seekBusy=false;
+        if(typeof renderBg==='function')renderBg();
+        return;
+      }
       if(city&&city.city_id){
         b.cityId=city.city_id;
         if(city.latitude&&city.longitude){b.lat=+city.latitude;b.lon=+city.longitude}
@@ -596,7 +646,7 @@
     seekBusy=false;
     if(typeof renderBg==='function')renderBg();
   };
-  window.SFJobs={studyConcepts,studyMatch,matchLine,fieldRoles,postingAbout,withNearbyBelowFloor,resumeSignals,localOpportunities,scoreOpportunity,jobFactors,profileText,collectJobContext,hourlyPay,PAY_FLOOR,parseJobSearchHtml,kmBetween,urgencyForJob,deriveJobQuery,jobQueries,isStudentNurse,currentPayHour,keepStrongJobs,postingLooksReal,seekDailyJobs,lifeSignals,jobDomain,jobFitsProfile};
+  window.SFJobs={studyConcepts,studyMatch,matchLine,fieldRoles,postingAbout,withNearbyBelowFloor,seekCollected,resumeSignals,localOpportunities,scoreOpportunity,jobFactors,profileText,collectJobContext,hourlyPay,PAY_FLOOR,parseJobSearchHtml,kmBetween,urgencyForJob,deriveJobQuery,jobQueries,isStudentNurse,currentPayHour,keepStrongJobs,postingLooksReal,seekDailyJobs,lifeSignals,jobDomain,jobFitsProfile};
   const jobsEmptyHTML=()=>{
     const b=data(),fr=S.uiLang==='fr',L=(en,f)=>fr?f:en;
     const status=(b.daily&&b.daily.status)||'';
@@ -612,7 +662,9 @@
     const search='https://www.jobbank.gc.ca/jobsearch/jobsearch?searchstring='+encodeURIComponent(query)+'&locationstring='+encodeURIComponent(b.place);
     const km=+b.daily.radiusKm||b.radiusKm;
     const text=status==='unreachable'
-      ?L('Postings could not be loaded here. The desktop app or local server can load them, or you can open the same search.','Les offres n’ont pas pu être chargées ici. L’application de bureau ou le serveur local peut les charger, ou ouvrez la même recherche.')
+      ?L('Postings could not be loaded right now. Check your connection, or open the same search.','Les offres n’ont pas pu être chargées. Vérifiez votre connexion ou ouvrez la même recherche.')
+      :status==='uncovered'
+      ?L('Postings are not collected for your area yet, but you can open the same search.','Les offres de votre région ne sont pas encore recueillies, mais vous pouvez ouvrir la même recherche.')
       :L(`No matching postings within ${km} km today.`,`Aucune offre correspondante à moins de ${km} km aujourd’hui.`);
     return line(text)+`<div class="sf-actions-tight" style="margin-top:8px"><button class="b sm" data-a="briefretry">${L('Try again','Réessayer')}</button>${link(search,L('Open search','Ouvrir la recherche'))}</div>`;
   };
