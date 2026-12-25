@@ -2222,8 +2222,20 @@ test('unseen journal lines get a specific reflection and stay local', async () =
     'I packed my bag and the forgotten notebook was in it.',
     'I packed my bag and have not yet forgotten the notebook.',
     'I packed my bag and haven’t yet forgotten the notebook.',
-    "I packed my bag and haven't yet forgotten the notebook."
+    "I packed my bag and haven't yet forgotten the notebook.",
+    'I packed my bag and never left the notebook.',
+    'I packed my bag and have not left the notebook.',
+    'I packed my bag and have not yet left the notebook.'
   ];
+  const leftForgottenNotebookLines = [
+    'I packed my bag and left the forgotten notebook on the desk.',
+    'I packed my bag and left my forgotten notebook.'
+  ];
+  leftForgottenNotebookLines.forEach(line => {
+    const reply = ctx.SFJournalChat.reply(line, false);
+    assert.match(reply, /notebook stayed behind/i, line);
+    assert.match(matcherOnly.SFJournalChat.reply(line, false), /notebook stayed behind/i, `matcher ${line}`);
+  });
   packedForgottenNotebookLines.forEach(line => {
     const reply = ctx.SFJournalChat.reply(line, false);
     assert.doesNotMatch(reply, /notebook stayed behind/i, line);
@@ -2288,7 +2300,11 @@ test('unseen journal lines get a specific reflection and stay local', async () =
   assert.doesNotMatch(frenchKeptNotebookStraight, /cahier est resté derrière/i);
   const frenchSplitNegation = [
     "J'ai préparé mon sac et je n'ai pas encore oublié le cahier.",
-    'J’ai préparé mon sac et je n’ai pas encore oublié le cahier.'
+    'J’ai préparé mon sac et je n’ai pas encore oublié le cahier.',
+    "J'ai préparé mon sac et je n'ai pas déjà oublié le cahier.",
+    'J’ai préparé mon sac et je n’ai pas déjà oublié le cahier.',
+    "J'ai préparé mon sac et je n'ai pas réellement oublié le cahier.",
+    'J’ai préparé mon sac et je n’ai pas réellement oublié le cahier.'
   ];
   frenchSplitNegation.forEach(line => {
     const reply = ctx.SFJournalChat.reply(line, false);
@@ -2322,9 +2338,33 @@ test('unseen journal lines get a specific reflection and stay local', async () =
   });
   assert.equal(therapistOk({ user: 'I packed my bag and have not forgotten the notebook.', kind: 'therapy', lang: 'en', style: 'adhd' }, stayedBehind), false);
   assert.equal(therapistOk({ user: "J'ai préparé mon sac et je n'ai pas oublié le cahier.", kind: 'therapy', lang: 'fr', style: 'adhd' }, frenchStayedBehind), false);
+  [
+    'I packed my bag and left the notebook.',
+    'I packed my bag and forgot my notebook.',
+    'I packed my bag and left the forgotten notebook on the desk.',
+    'I packed my bag and left my forgotten notebook.'
+  ].forEach(user => {
+    assert.equal(therapistOk({ user, kind: 'therapy', lang: 'en', style: 'adhd' }, genericKept), false, `generic ${user}`);
+    assert.equal(therapistOk({ user, kind: 'therapy', lang: 'en', style: 'adhd' }, stayedBehind), true, `stayed ${user}`);
+  });
+  [
+    'I packed my bag and never left the notebook.',
+    'I packed my bag and have not left the notebook.',
+    'I packed my bag and have not yet left the notebook.'
+  ].forEach(user => {
+    const reply = ctx.SFJournalChat.reply(user, false);
+    assert.doesNotMatch(reply, /notebook stayed behind/i, user);
+    assert.match(reply, /still with you|what you just wrote/i, user);
+    assert.doesNotMatch(matcherOnly.SFJournalChat.reply(user, false), /notebook stayed behind/i, `matcher ${user}`);
+    ['holdout', 'therapy'].forEach(kind => {
+      assert.equal(therapistOk({ user, kind, lang: 'en', style: 'adhd' }, stayedBehind), false, `${kind} ${user}`);
+    });
+  });
   assert.match(ctx.SFJournalChat.reply('I packed my bag and forgot the notebook.', false), /notebook stayed behind/i);
+  assert.match(ctx.SFJournalChat.reply('I packed my bag and left the notebook.', false), /notebook stayed behind/i);
   assert.match(ctx.SFJournalChat.reply('I packed my bag the night before and still left the notebook on the desk.', false), /notebook stayed behind/i);
   assert.match(ctx.SFJournalChat.reply('J’ai préparé mon sac et j’ai oublié le cahier.', false), /cahier est resté derrière/i);
+  assert.doesNotMatch(ctx.SFJournalChat.reply('I packed my bag with the forgotten notebook.', false), /notebook stayed behind/i);
   const frenchMiss = ctx.SFJournalChat.reply('On m’a dit que j’avais raté quelque chose.', false);
   assert.doesNotMatch(frenchMiss, /sourire a été lu comme un manque/i);
   const frenchNotes = ctx.SFJournalChat.reply('J’ai les ai effacées, les notes.', false);

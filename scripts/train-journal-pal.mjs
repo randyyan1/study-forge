@@ -481,9 +481,9 @@ export function therapistOk(sample, reply) {
   if (/packed my bag/i.test(sample.user) && /notebook/i.test(sample.user) && /clinical/i.test(sample.user) && /notebook stayed behind/i.test(t)) return false;
   if (/still have the notebook/i.test(sample.user) && /notebook stayed behind/i.test(t)) return false;
   if (/packed my bag/i.test(sample.user) && /\bforget\b/i.test(sample.user) && /notebook/i.test(sample.user) && /notebook stayed behind/i.test(t)) return false;
-  if (/packed my bag/i.test(sample.user) && /(?:never|not|n['’]t)(?:\s+\w+){0,2}\s+(?:forgot|forget|forgotten)/i.test(sample.user) && /notebook/i.test(sample.user) && /notebook stayed behind/i.test(t)) return false;
-  if (/packed my bag/i.test(sample.user) && /\bforgot the notebook\b/i.test(sample.user) && !/(?:never|not|n['’]t)(?:\s+\w+){0,2}\s+(?:forgot|forget)/i.test(sample.user) && !/notebook stayed behind/i.test(t)) return false;
-  if (/packed my bag/i.test(sample.user) && /forgotten notebook|notebook (?:was )?in (?:it|the bag|my bag)|with (?:my |the )?(?:\w+\s+){0,2}notebook/i.test(sample.user) && /notebook stayed behind/i.test(t)) return false;
+  if (/packed my bag/i.test(sample.user) && /(?:never|not|n['’]t)(?:\s+\w+){0,2}\s+(?:left|forgot|forget|forgotten)/i.test(sample.user) && /notebook/i.test(sample.user) && /notebook stayed behind/i.test(t)) return false;
+  if (/packed my bag/i.test(sample.user) && /(?:(?:left|forgot)\s+(?:my |the )?(?:forgotten\s+)?notebook|forgotten\s+(?:my |the )notebook)/i.test(sample.user) && !/(?:never|not|n['’]t)(?:\s+\w+){0,2}\s+(?:left|forgot|forget|forgotten)/i.test(sample.user) && !/clinical/i.test(sample.user) && !/notebook stayed behind/i.test(t)) return false;
+  if (/packed my bag/i.test(sample.user) && /notebook (?:was )?in (?:it|the bag|my bag)|with (?:my |the )?(?:\w+\s+){0,2}notebook/i.test(sample.user) && /notebook stayed behind/i.test(t)) return false;
   if (/packed the forgotten notebook/i.test(sample.user) && /notebook stayed behind/i.test(t)) return false;
   if (/drafted the apology/i.test(sample.user) && /deleted it/i.test(sample.user) && !/apology was written|taken back/i.test(t)) return false;
   if (/drafted the apology/i.test(sample.user) && !/deleted it/i.test(sample.user) && /taken back before it could go/i.test(t)) return false;
@@ -509,8 +509,8 @@ export function therapistOk(sample, reply) {
   if (/rien retenu/i.test(sample.user) && /souligné toute la page/i.test(sample.user) && !/page a été marquée|sens n’est pas resté|sens n'est pas resté/i.test(t)) return false;
   if (/tuteur a souri/i.test(sample.user) && /j['’]ai cru/i.test(sample.user) && /raté quelque chose/i.test(sample.user) && !/sourire a été lu comme un manque/i.test(t)) return false;
   if (/tuteur a souri/i.test(sample.user) && !/j['’]ai cru/i.test(sample.user) && /sourire a été lu comme un manque/i.test(t)) return false;
-  if (/oublié le cahier/i.test(sample.user) && /préparé mon sac/i.test(sample.user) && !/(?:pas|jamais)(?:\s+\w+){0,2}\s+oublié/i.test(sample.user) && !/cahier est resté derrière/i.test(t)) return false;
-  if (/(?:pas|jamais)(?:\s+\w+){0,2}\s+oublié(?:\s+le)?\s+cahier/i.test(sample.user) && /préparé mon sac/i.test(sample.user) && /cahier est resté derrière/i.test(t)) return false;
+  if (/oublié le cahier/i.test(sample.user) && /préparé mon sac/i.test(sample.user) && !/(?:pas|jamais)(?:\s+[A-Za-zÀ-ÿ0-9_]+){0,2}\s+oublié/i.test(sample.user) && !/cahier est resté derrière/i.test(t)) return false;
+  if (/(?:pas|jamais)(?:\s+[A-Za-zÀ-ÿ0-9_]+){0,2}\s+oublié(?:\s+le)?\s+cahier/i.test(sample.user) && /préparé mon sac/i.test(sample.user) && /cahier est resté derrière/i.test(t)) return false;
   if (/assis derrière/i.test(sample.user) && /gardé une place/i.test(sample.user) && !/place était là|rang plus loin/i.test(t)) return false;
   if (/écrit des excuses/i.test(sample.user) && /les ai effacées/i.test(sample.user) && !/notes/i.test(sample.user) && !/mot a été écrit|retiré avant de partir/i.test(t)) return false;
   if (/excuses/i.test(sample.user) && /effacées/i.test(sample.user) && !/écrit des excuses/i.test(sample.user) && /mot a été écrit/i.test(t)) return false;
