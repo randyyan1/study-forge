@@ -23,6 +23,7 @@ const APP_SHELL = [
   './js/35-answer-feedback.js',
   './js/32-remember.js',
   './js/33-shift.js',
+  './js/34-discover.js',
   './js/20-personal-neural-net.js',
   './js/26-journal-companion.js',
   './data/journal-companion-pretrain.json',

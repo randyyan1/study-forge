@@ -55,6 +55,7 @@ function render(preserveAll=false){
   else if(sec=='tracking'){setRoute('plan', sub==='screentime'?'screentime':sub==='goals'?'goals':'cal');return}
   else if(sec=='plan'){if(window.sfRenderHub)sfRenderHub(v);else renderPlan(v)}
   else renderSettings(v);
+  if(window.SFShift)SFShift.place(v,`${sec}/${sub}`);
   const routeKey=`${sec}/${sub}/${typeof settingsTab!=='undefined'?settingsTab:''}`;
   if(window._sfLastRouteKey!==routeKey){window._sfLastRouteKey=routeKey;v.classList.remove('sf-view-in');void v.offsetWidth;v.classList.add('sf-view-in');}
   if(window.SFOcclusion)SFOcclusion.afterRender(v);

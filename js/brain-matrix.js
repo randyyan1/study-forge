@@ -1463,10 +1463,9 @@ Requirements:
 4. "targetWords": 5 pertinent academic or everyday precision words derived from their courses, weak areas, and journals, each with {"word":"","lang":"en|fr","def":"concise 1-sentence definition","why":"1-phrase link"}.
 5. "literature": 4 varied recommendations mixing formats: include at least ONE "Book", at least ONE "Poem" or "Short Story", and at least TWO "Research Paper" items. Each url MUST open the work itself: a full poem, book text, or article page. Never return a search-results URL, a ?term= query, or an empty url.
 6. "seedProblems": 2 original extrapolated practice problems matching their "matrixPointers" and "problemPractice" tracks (each: {"track":"math|chem|phys|eng|mcat|code","unit":"topic","lvl":2,"type":"mcq","prompt":"...","options":["...","...","...","..."],"ans":0,"hints":["..."],"sol":"..."}).
-7. "shift": if something they wrote deserves to take over a spot on their Home today, offer it. Make it personal, kind and unexpected, never generic advice. "slot" is "word" (a title and one line) or "read" (a title and a short paragraph). "because" MUST copy, word for word, the phrase of theirs it comes from. Never touch on loss, illness, conflict or crisis. Use null when nothing earns it.
 
 Return ONLY valid JSON:
-{"d":"${d}","source":"nightly-matrix","shift":{"slot":"word|read","title":"...","body":"...","because":"..."},"journalThread":"1-2 sentences linking recent journals and current reading to today","passage":{"title":"...","body":"..."},"aphorism":{"q":"...","a":"...","p":"..."},"wotd":{"w":"...","lang":"en","def":"...","ex":"..."},"targetWords":[{"word":"...","lang":"en","def":"...","why":"..."}],"literature":[{"type":"Book|Poem|Short Story|Research Paper","title":"...","author":"...","source":"PubMed|NIH/PMC|Mayo Clinic|Nature|Book|Poetry","url":"https://... or empty","why":"..."}],"seedProblems":[],"studyCue":"1 concrete study priority for today"}`;
+{"d":"${d}","source":"nightly-matrix","journalThread":"1-2 sentences linking recent journals and current reading to today","passage":{"title":"...","body":"..."},"aphorism":{"q":"...","a":"...","p":"..."},"wotd":{"w":"...","lang":"en","def":"...","ex":"..."},"targetWords":[{"word":"...","lang":"en","def":"...","why":"..."}],"literature":[{"type":"Book|Poem|Short Story|Research Paper","title":"...","author":"...","source":"PubMed|NIH/PMC|Mayo Clinic|Nature|Book|Poetry","url":"https://... or empty","why":"..."}],"seedProblems":[],"studyCue":"1 concrete study priority for today"}`;
   }
 
   // ---- Background AI Pre-Analyzer for Submitted Flashcard Decks ----
@@ -1752,6 +1751,8 @@ Return ONLY valid JSON:
   const getSyncTok = () => localStorage.getItem('sf-stok') || '';
 
   async function ensureSectionIAuto() {
+    // The AI may also invent changes to the app itself, once a day.
+    if (window.SFDiscover) SFDiscover.think().then(n => { if (n && !isTyping() && sec === 'plan') render(); });
     const H = hub(), d = logicalDay();
     const hasTodayPass = !!H.pass[d];
     const hasTodayQ = !!(S.mind.qai && S.mind.qai.d === d);
