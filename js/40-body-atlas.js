@@ -389,11 +389,15 @@ const V={box:null,on:false};
 let env=null;
 async function loadEnv(ren){
   if(env&&env.ren===ren)return env.tex;
-  const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('env'));i.src=DIR+'studio-light.png'});
+  const rt=await light(ren,DIR+'studio-light.png');env={ren,tex:rt.texture,rt};return rt.texture;
+}
+// real room or sky light, packed as colour (top half) and brightness (bottom half) in one small picture
+async function light(ren,src){
+  const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('env'));i.src=src});
   const W=img.width,H=img.height/2,c=document.createElement('canvas');c.width=W;c.height=H*2;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0);const p=x.getImageData(0,0,W,H*2).data,o=new Float32Array(W*H*3);
   for(let i=0;i<W*H;i++){const e=Math.pow(2,p[(i+W*H)*4]-128)/255;const j=((H-1-(i/W|0))*W+i%W)*3;for(let k=0;k<3;k++)o[j+k]=Math.min(28,p[i*4+k]*e)}
   const t=new THREE.DataTexture(o,W,H,THREE.RGBFormat,THREE.FloatType);t.mapping=THREE.EquirectangularReflectionMapping;t.minFilter=t.magFilter=THREE.LinearFilter;t.encoding=THREE.LinearEncoding;t.needsUpdate=true;
-  const g=new THREE.PMREMGenerator(ren);const rt=g.fromEquirectangular(t);g.dispose();t.dispose();env={ren,tex:rt.texture,rt};return rt.texture;
+  const g=new THREE.PMREMGenerator(ren);const rt=g.fromEquirectangular(t);g.dispose();t.dispose();return rt;
 }
 const phone=()=>Math.min(screen.width||999,screen.height||999)<500;
 function setup(box){
@@ -605,7 +609,7 @@ function setPeel(n,anim){
   if(anim&&V.ready&&from===0&&n>=1){V.wiping='skin';V.wipeRun={u:V.U.uWipeSkin,from:0,to:1,t:0,d:1.1,done:()=>{V.wiping=null;V.U.uWipeSkin.value=0;applyView()}}}
   applyView();
 }
-window.SFBody={V,section:drawSection,noise:noiseVolume,phone,TIS,PATTERN,PEEL,mount,unmount,find,frameParts,flyTo,home,select,setPeel,applyView,pushFx,resetState,pick,sysOf,boundsOf,dirty,
+window.SFBody={V,light,section:drawSection,noise:noiseVolume,phone,TIS,PATTERN,PEEL,mount,unmount,find,frameParts,flyTo,home,select,setPeel,applyView,pushFx,resetState,pick,sysOf,boundsOf,dirty,
   get view(){return view},get parts(){return M?M.parts:[]},get ready(){return !!V.ready},manifest:loadManifest,
   setView(o){Object.assign(view,o);applyView()},resetView(){const d=view.drape;view=defaultView();view.drape=d;if(V.state)applyView()},
   setFocus(ps){V.focusSet=ps?new Set(ps.map(p=>p.id)):null;applyView()},setFx(map){V.fx=map||new Map();applyView()}};
