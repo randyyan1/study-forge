@@ -576,7 +576,11 @@ function persistHeavyToIdb(force){
       });
       // A forced write is the backup-restore path. Once it lands, later saves may persist again.
       if(force){_idbHydrateFailed=false;_idbHydrated=true}
-    }catch(err){if(window.sfLogBgError)sfLogBgError('idb-persist',err)}
+    }catch(err){
+      if(window.sfLogBgError)sfLogBgError('idb-persist',err);
+      // A swallowed forced write would look like a successful restore while flush stayed locked.
+      if(force)throw err;
+    }
   };
   _persistChain=_persistChain.then(doPersist,doPersist);
   return _persistChain;
@@ -803,9 +807,9 @@ function flush(){
   if(_idbHydrated&&!_idbHydrateFailed){
     persistHeavyToIdb();
   }
-  // A failed hydrate leaves memory short of the durable store. Do not replace the last good
-  // local snapshot or the recovery blob with that partial copy.
-  if(_idbHydrateFailed)return;
+  // Do not replace localStorage or the recovery blob until hydration finished successfully.
+  // An in-progress hydrate still has pre-hydrate memory, and a failed hydrate is short of the durable store.
+  if(!_idbHydrated||_idbHydrateFailed)return;
   let packed='';
   const put=()=>{packed=buildCompactLsPayload();localStorage.setItem(K,packed)};
   try{put()}catch(e){prune();try{put()}catch(e2){if(typeof toast==='function')toast('Storage is full: download a backup in Settings')}}

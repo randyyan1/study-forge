@@ -2325,7 +2325,8 @@ test('real study events become neural samples and predictions feed matrix and ca
   assert.match(coreHydrate, /if\(!_idbHydrateFailed\)persistHeavyToIdb\(\)/);
   assert.match(coreHydrate, /if\(_idbHydrateFailed&&!force\)return _persistChain/);
   assert.match(coreHydrate, /if\(_idbHydrated&&!_idbHydrateFailed\)/);
-  assert.match(coreHydrate, /if\(_idbHydrateFailed\)return;/);
+  assert.match(coreHydrate, /if\(!_idbHydrated\|\|_idbHydrateFailed\)return;/);
+  assert.match(coreHydrate, /if\(force\)throw err/);
   assert.match(coreHydrate, /if\(!_idbHydrated\|\|_idbHydrateFailed\)throw new Error/);
   assert.match(coreHydrate, /tgetChecked\('__sf_state_backup'\)/);
   assert.match(coreHydrate, /if\(force\)\{_idbHydrateFailed=false;_idbHydrated=true\}/);
@@ -2541,7 +2542,7 @@ test('failed IndexedDB hydrate does not let sync upload partial history', async 
   assert.match(ctx.sm, /paused until local study history/i);
 });
 
-function makeIdbHarness(store, failKeys) {
+function makeIdbHarness(store, failKeys, failWrites = false) {
   return {
     open() {
       const req = {};
@@ -2569,6 +2570,11 @@ function makeIdbHarness(store, failKeys) {
                   put(value, key) {
                     const q = {};
                     queueMicrotask(() => {
+                      if (failWrites) {
+                        tx.error = new Error('write failed');
+                        if (tx.onerror) tx.onerror();
+                        return;
+                      }
                       store.set(key, value);
                       if (q.onsuccess) q.onsuccess();
                       if (tx.oncomplete) tx.oncomplete();
@@ -2685,6 +2691,118 @@ test('failed recovery blob read is treated as a failed hydrate', async () => {
   ctx.flush();
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(store.get('__sf_state_backup').json, goodBackup.json, 'An unread recovery blob must not be replaced after its read fails');
+});
+
+test('failed forced persist does not report a successful backup restore', async () => {
+  const core = fs.readFileSync(path.join(root, 'js/01a-core-ai.js'), 'utf8');
+  const start = core.indexOf('let _idbConn=null;');
+  const end = core.indexOf('function prune()');
+  const goodBackup = { t: 9, json: JSON.stringify({ cards: [{ id: 'durable-card' }] }) };
+  const store = new Map([
+    ['__sf_heavy', { cardShards: 1, books: [{ id: 'durable-book' }] }],
+    ['__sf_cards_s0', [{ id: 'durable-card', front: 'Kept', back: 'Safe' }]],
+    ['__sf_state_backup', goodBackup]
+  ]);
+  const state = {
+    cards: [{ id: 'partial-card', front: 'Partial', back: 'Memory' }],
+    books: [],
+    lib: [],
+    docs: [],
+    sessions: [],
+    mind: { journal: [] },
+    problems: { hist: [], qaDb: [] },
+    hub: { pass: {}, defs: {} },
+    brain: {},
+    t: 1
+  };
+  const lsWrites = [];
+  const failKeys = new Set(['__sf_heavy']);
+  const ctx = makeBrowserCtx({
+    S: state,
+    K: 'studyforge-v1',
+    _sfHadLocalState: true,
+    indexedDB: makeIdbHarness(store, failKeys),
+    navigator: {},
+    localStorage: { getItem: () => null, setItem(key, value) { lsWrites.push([key, value]); } },
+    document: { addEventListener() {}, hidden: false },
+    addEventListener() {},
+    logicalDay: () => '2026-12-24',
+    normState() {},
+    checkAch() {},
+    save() {},
+    renderBg() {}
+  });
+  vm.runInContext(core.slice(start, end), ctx);
+  await ctx.hydrateHeavyFromIdb();
+  assert.equal(vm.runInContext('_idbHydrateFailed', ctx), true);
+  ctx.indexedDB = makeIdbHarness(store, new Set(), true);
+  vm.runInContext('_idbConn=null', ctx);
+  await assert.rejects(() => ctx.restoreBackupObject({
+    cards: [{ id: 'restored-card', front: 'Restored', back: 'Full' }],
+    books: [{ id: 'restored-book' }],
+    lib: [],
+    docs: [],
+    sessions: [],
+    mind: { journal: [] },
+    problems: { hist: [], qaDb: [] },
+    hub: { pass: {}, defs: {} },
+    brain: {},
+    t: 2
+  }), /write failed/);
+  assert.equal(vm.runInContext('_idbHydrateFailed', ctx), true, 'A failed forced persist must leave the failed hydrate flag set');
+  ctx.flush();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(lsWrites.length, 0, 'A restore whose forced persist failed must not unlock localStorage saves');
+  assert.equal(store.get('__sf_state_backup').json, goodBackup.json, 'A failed forced persist must not replace the recovery blob');
+});
+
+test('flush before hydrate finishes does not replace recovery or localStorage', async () => {
+  const core = fs.readFileSync(path.join(root, 'js/01a-core-ai.js'), 'utf8');
+  const start = core.indexOf('let _idbConn=null;');
+  const end = core.indexOf('function prune()');
+  const goodBackup = { t: 9, json: JSON.stringify({ cards: [{ id: 'durable-card' }] }) };
+  const store = new Map([
+    ['__sf_heavy', { cardShards: 1, books: [{ id: 'durable-book' }] }],
+    ['__sf_cards_s0', [{ id: 'durable-card', front: 'Kept', back: 'Safe' }]],
+    ['__sf_state_backup', goodBackup]
+  ]);
+  const state = {
+    cards: [{ id: 'partial-card', front: 'Partial', back: 'Memory' }],
+    books: [],
+    lib: [],
+    docs: [],
+    sessions: [],
+    mind: { journal: [] },
+    problems: { hist: [], qaDb: [] },
+    hub: { pass: {}, defs: {} },
+    brain: {},
+    t: 1
+  };
+  const lsWrites = [];
+  const ctx = makeBrowserCtx({
+    S: state,
+    K: 'studyforge-v1',
+    _sfHadLocalState: true,
+    indexedDB: makeIdbHarness(store, new Set()),
+    navigator: {},
+    localStorage: { getItem: () => null, setItem(key, value) { lsWrites.push([key, value]); } },
+    document: { addEventListener() {}, hidden: false },
+    addEventListener() {},
+    logicalDay: () => '2026-12-24',
+    normState() {},
+    checkAch() {},
+    save() {},
+    renderBg() {}
+  });
+  vm.runInContext(core.slice(start, end), ctx);
+  const hydrating = ctx.hydrateHeavyFromIdb();
+  ctx.flush();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(lsWrites.length, 0, 'Flush during hydrate must not write the pre-hydrate snapshot to localStorage');
+  assert.equal(store.get('__sf_state_backup').json, goodBackup.json, 'Flush during hydrate must not replace the recovery blob');
+  await hydrating;
+  assert.equal(vm.runInContext('_idbHydrated', ctx), true);
+  assert.equal(vm.runInContext('_idbHydrateFailed', ctx), false);
 });
 
 function loadNotifyCtx(extra = {}) {
