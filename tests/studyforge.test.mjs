@@ -6847,7 +6847,7 @@ test('the job card says why it is empty and offers the next step', async () => {
   state.briefing.place = 'Ottawa, ON';
   await ctx.SFJobs.seekDailyJobs(true);
   assert.equal(state.briefing.daily.status, 'unreachable');
-  assert.match(ctx.briefingHomeHTML(), /could not be loaded here/);
+  assert.match(ctx.briefingHomeHTML(), /could not be loaded right now/);
   assert.match(ctx.briefingHomeHTML(), /data-a="briefretry"/);
   ctx.fetch = async () => ({ ok: true, text: async () => JSON.stringify({ response: { docs: [], note: 'x'.repeat(100) } }) });
   await ctx.SFJobs.seekDailyJobs(true);
@@ -7366,6 +7366,56 @@ test('answer feedback: text is escaped and French is complete', async () => {
   assert.match(html, /Quelle version/);
   assert.match(html, /Par étapes/);
   assert.doesNotMatch(html, /<img|<b>Un/);
+});
+
+test('the installed web app matches collected postings on the device', async () => {
+  const urls = [];
+  const state = studyState({ cards: [reviewedCard('First sign of dementia?', 'Memory loss.', 'Gero', 'Dementia', 1)] });
+  const job = (id, title, lat, lon, about) => ({ title, org: 'Clinic', location: 'Ottawa (ON)', pay: 'Salary $28.00 hourly', url: 'https://www.jobbank.gc.ca/jobsearch/jobposting/' + id, lat, lon, about });
+  const file = { v: 1, at: Date.now(), points: { 'ottawa, on': { lat: 45.42, lon: -75.69 } }, jobs: [
+    job(1, 'personal support worker', 45.40, -75.70, 'Tasks: Launder clothing'),
+    job(2, 'personal support worker', 45.41, -75.70, 'Target audience: Elderly'),
+    job(3, 'registered nurse', 45.41, -75.70, 'Elderly'),
+    job(4, 'personal support worker', 43.65, -79.38, 'Elderly')
+  ] };
+  const ctx = loadStudyCtx(state, {
+    location: { protocol: 'https:', origin: 'https://example.test' }, navigator: {},
+    fetch: async u => { urls.push(String(u)); if (/raw\.githubusercontent\.com/.test(u)) return { ok: true, json: async () => file }; throw new Error('blocked'); }
+  });
+  await ctx.SFJobs.seekDailyJobs(true);
+  assert.equal(state.briefing.daily.status, 'ok');
+  assert.deepEqual([...state.briefing.daily.items].map(j => j.url.split('/').pop()), ['2', '1']);
+  assert.match(ctx.briefingHomeHTML(), /older adults/);
+  const asked = urls.find(u => /raw\.githubusercontent/.test(u));
+  assert.doesNotMatch(asked, /ottawa|dementia/i);
+  assert.ok(!urls.some(u => /allorigins|corsproxy/.test(u)));
+  file.jobs = [job(4, 'personal support worker', 43.65, -79.38, '')];
+  state.briefing.daily = null;
+  await ctx.SFJobs.seekDailyJobs(true);
+  assert.equal(state.briefing.daily.status, 'uncovered');
+});
+
+test('the job collector reuses known postings and leaves private details out', async () => {
+  const { collect, loadParsers, employerLabel, dutiesOnly } = await import('../scripts/collect-jobs.mjs');
+  assert.equal(employerLabel('Marie Tremblay'), 'Private employer');
+  assert.equal(employerLabel('Bayanihan Home Care Inc.'), 'Bayanihan Home Care Inc.');
+  assert.doesNotMatch(dutiesOnly('Tasks: ' + 'Provide companionship. '.repeat(6) + 'Call 613-555-0100 or a@b.ca. Location Vanier , ON K1L 6P2'), /613|a@b|K1L/);
+  const article = id => `<article id="article-${id}"><a href="/jobsearch/jobposting/${id}"><span class="noctitle">tutor</span><li class="business">Learning Centre</li><li class="location">Ottawa (ON)</li><li class="salary">Salary $28.00 hourly</li></a></article>`;
+  const asked = [];
+  const get = async url => {
+    asked.push(url);
+    if (/suggest/.test(url)) return JSON.stringify({ response: { docs: [{ latitude: '45.42', longitude: '-75.69', city_id: '1' }] } });
+    if (/jobposting\//.test(url)) return '<main>job posting Tasks: ' + 'Teach maths. '.repeat(50) + '</main>';
+    return article(11) + article(12);
+  };
+  const previous = { points: {}, jobs: [{ url: 'https://www.jobbank.gc.ca/jobsearch/jobposting/11', title: 'tutor', about: 'kept', seen: Date.now() }] };
+  const { ok, data } = await collect({ get, parsers: loadParsers(), previous, cities: ['Ottawa, ON'], roles: ['tutor'] });
+  assert.equal(ok, true);
+  assert.equal(data.jobs.length, 2);
+  assert.equal(data.jobs.find(j => /11$/.test(j.url)).about, 'kept');
+  assert.ok(!asked.some(u => /jobposting\/11/.test(u)));
+  const down = await collect({ get: async () => '', parsers: loadParsers(), previous, cities: ['Ottawa, ON'], roles: ['tutor'] });
+  assert.equal(down.ok, false);
 });
 
 // ---------- Changes nobody listed in advance ----------
