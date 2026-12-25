@@ -70,7 +70,7 @@ window.SFJournalChat = (() => {
     if (/tired of pretending|pretending the week|not in crisis/.test(t)) return 'open';
     if (/tired|exhausted|épuisé|fatigué/.test(t) && !/tired of choosing|tired of pretending/.test(t)) return 'sleep';
     if (/stuck|can't start|cannot start|could not start|overwhelm|too much|time blind|shame|reject|scattered|ashamed|feels like a wall|feel stupid|need(?:ing)? so much time|commencer|dispers|honte|bloqu/.test(t)) return 'adhd';
-    if (/behind/.test(t) && !/(?:left(?:\s+behind)?|leave)\s+(?:my |the )?(?:forgotten\s+)?notebook(?:\s+behind)?|left behind\s+(?:my |the )?(?:forgotten\s+)?notebook|(?:my |the )?(?:forgotten\s+)?notebook(?:\s+was)?\s+left behind/i.test(t)) return 'adhd';
+    if (/behind/.test(t) && (/feel(?:s|ing)?\s+behind|felt\s+behind/i.test(t) || !/(?:left(?:\s+behind)?|leave)\s+(?:my |the )?(?:forgotten\s+)?notebook(?:\s+behind)?|left behind\s+(?:my |the )?(?:forgotten\s+)?notebook|(?:my |the )?(?:forgotten\s+)?notebook(?:\s+was)?\s+left behind/i.test(t))) return 'adhd';
     if (/drive|driving|\broad\b/.test(t)) return 'drive';
     if (/\bstudy\b|studying|étudier/.test(t)) return 'study';
     return 'open';
@@ -135,7 +135,7 @@ window.SFJournalChat = (() => {
       if (/message du professeur|ne l’ai pas ouvert|ne l'ai pas ouvert/i.test(t)) return 'On dirait que le message est arrivé, et qu’il est resté fermé.';
       if (/souligné toute la page/i.test(t) && /rien retenu/i.test(t)) return 'On dirait que la page a été marquée, et que le sens n’est pas resté.';
       if (/tuteur a souri/i.test(t) && /j['’]ai cru/i.test(t) && /raté quelque chose/i.test(t)) return 'On dirait que le sourire a été lu comme un manque, même sans un mot.';
-      if (/préparé mon sac/i.test(t) && /oublié le cahier/i.test(t) && !/(?:pas|jamais)(?:\s+[A-Za-zÀ-ÿ0-9_]+){0,2}\s+oublié/i.test(t)) return 'On dirait que le sac était prêt, et que le cahier est resté derrière.';
+      if (/préparé mon sac/i.test(t) && /oublié le cahier/i.test(t) && !/(?:pas|jamais)(?:\s+[A-Za-zÀ-ÿ0-9_]+){0,2}\s+oublié(?:\s+le)?\s+cahier/i.test(t)) return 'On dirait que le sac était prêt, et que le cahier est resté derrière.';
       if (/gardé une place/i.test(t) && /assis derrière/i.test(t)) return 'On dirait qu’une place était là, et que tu t’es mis un rang plus loin.';
       if (/écrit des excuses/i.test(t) && /les ai effacées/i.test(t) && !/notes/i.test(t)) return 'On dirait que le mot a été écrit, puis retiré avant de partir.';
       if (style === 'study' && (intent === 'open' || intent === 'study' || intent === 'exam' || intent === 'clinical')) return 'On dirait que cette partie de la journée d’étude est encore là.';
@@ -192,7 +192,7 @@ window.SFJournalChat = (() => {
     if (/left the study group early|told them I had a call/i.test(t)) return 'It sounds like you left early and gave a reason that ended the questions.';
     if (/underlined the whole page/i.test(t) && /could not say what the paragraph meant/i.test(t)) return 'It sounds like the page was marked, and the meaning still did not stay.';
     if (/tutor smiled/i.test(t) && /smile meant I had missed/i.test(t)) return 'It sounds like the smile was read as a miss, even without a word.';
-    if (/packed my bag/i.test(t) && /(?:(?:left(?:\s+behind)?|forgot|misplaced)\s+(?:my |the )?(?:forgotten\s+)?notebook|forgotten\s+(?:my |the )notebook|(?:my |the )?(?:forgotten\s+)?notebook\s+was\s+(?:left(?:\s+behind)?|forgotten|misplaced))/i.test(t) && !/(?:never|not|n['’]t)(?:\s+\w+){0,2}\s+(?:left(?:\s+behind)?|forgot|forget|forgotten|misplaced)\s+(?:my |the )?(?:forgotten\s+)?notebook/i.test(t) && !/(?:my |the )?(?:forgotten\s+)?notebook\s+was\s+(?:not|never)\s+(?:left(?:\s+behind)?|forgotten|misplaced)/i.test(t) && !/with (?:my |the )?(?:\w+\s+){0,2}notebook|put the (?:\w+\s+){0,2}notebook|still have the (?:forgotten\s+)?notebook|notebook (?:was )?in (?:it|the bag|my bag)/i.test(t)) return 'It sounds like the bag was ready, and the notebook stayed behind.';
+    if (/packed my bag/i.test(t) && /(?:(?:left(?:\s+behind)?|forgot|misplaced)\s+(?:my |the )?(?:forgotten\s+)?notebook|forgotten\s+(?:my |the )notebook|(?:my |the )?(?:forgotten\s+)?notebook\s+was\s+(?:left(?:\s+behind)?|forgotten|misplaced))/i.test(t) && !/(?:\bnever\b|\bnot\b|n['’]t)(?:\s+\w+){0,2}\s+(?:left(?:\s+behind)?|forgot|forget|forgotten|misplaced)\s+(?:my |the )?(?:forgotten\s+)?notebook/i.test(t) && !/(?:my |the )?(?:forgotten\s+)?notebook\s+was\s+(?:not|never)\s+(?:left(?:\s+behind)?|forgotten|misplaced)/i.test(t) && !/with (?:my |the )?(?:\w+\s+){0,2}notebook|put the (?:\w+\s+){0,2}notebook|still have the (?:forgotten\s+)?notebook|notebook (?:was )?in (?:it|the bag|my bag)/i.test(t)) return 'It sounds like the bag was ready, and the notebook stayed behind.';
     if (/drafted the apology/i.test(t) && /deleted it/i.test(t)) return 'It sounds like the apology was written, then taken back before it could go.';
     if (/wash the glassware that was not mine/i.test(t)) return 'It sounds like you stayed to finish a task that was not yours.';
     if (/name was on the list/i.test(t) && /checked it twice/i.test(t)) return 'It sounds like the list already had you, and checking it still did not settle that.';
@@ -310,7 +310,7 @@ window.SFJournalChat = (() => {
       if (/shame|ashamed|scatter/i.test(t)) return 'It sounds like finishing, shame, and scatter stayed heavy.';
       if (/wall|first page/i.test(t)) return 'It sounds like the first step into the work felt blocked, not like a lack of care.';
       if (/stupid|so much time/i.test(t)) return 'It sounds like needing more time turned into a harsh judgment of yourself.';
-      if (/behind/i.test(t) && !/(?:left(?:\s+behind)?|leave)\s+(?:my |the )?(?:forgotten\s+)?notebook(?:\s+behind)?|left behind\s+(?:my |the )?(?:forgotten\s+)?notebook|(?:my |the )?(?:forgotten\s+)?notebook(?:\s+was)?\s+left behind/i.test(t)) return 'It sounds like feeling behind is sitting heavier than the work itself.';
+      if (/behind/i.test(t) && (/feel(?:s|ing)?\s+behind|felt\s+behind/i.test(t) || !/(?:left(?:\s+behind)?|leave)\s+(?:my |the )?(?:forgotten\s+)?notebook(?:\s+behind)?|left behind\s+(?:my |the )?(?:forgotten\s+)?notebook|(?:my |the )?(?:forgotten\s+)?notebook(?:\s+was)?\s+left behind/i.test(t))) return 'It sounds like feeling behind is sitting heavier than the work itself.';
       if (/do not want advice|sit with|too much/i.test(t)) return 'It sounds like today was simply too much, and you want company with that, not a fix.';
       return 'It sounds like the demand landed harder than the task looked from the outside.';
     }

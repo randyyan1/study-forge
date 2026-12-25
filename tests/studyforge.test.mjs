@@ -2414,6 +2414,37 @@ test('unseen journal lines get a specific reflection and stay local', async () =
     assert.doesNotMatch(matcherOnly.SFJournalChat.reply(user, false), /feeling behind|notebook stayed behind/i, `matcher ${user}`);
     assert.equal(therapistOk({ user, kind: 'therapy', lang: 'en', style: 'adhd' }, 'It sounds like feeling behind is sitting heavier than the work itself. Do you want to say a little more?'), false, user);
   });
+  const cannotForgetMiss = 'I packed my bag and left the notebook. I cannot forget the notebook.';
+  const cannotForgetMissReply = ctx.SFJournalChat.reply(cannotForgetMiss, false);
+  assert.match(cannotForgetMissReply, /notebook stayed behind/i);
+  assert.match(matcherOnly.SFJournalChat.reply(cannotForgetMiss, false), /notebook stayed behind/i);
+  assert.equal(therapistOk({ user: cannotForgetMiss, kind: 'therapy', lang: 'en', style: 'adhd' }, cannotForgetMissReply), true);
+  assert.equal(therapistOk({ user: cannotForgetMiss, kind: 'therapy', lang: 'en', style: 'adhd' }, stayedBehind), true);
+  assert.equal(therapistOk({ user: cannotForgetMiss, kind: 'therapy', lang: 'en', style: 'adhd' }, genericKept), false);
+  const frenchMissUnrelatedNegation = 'J’ai préparé mon sac et j’ai oublié le cahier. Je n’ai pas oublié mon téléphone.';
+  const frenchMissUnrelatedNegationReply = ctx.SFJournalChat.reply(frenchMissUnrelatedNegation, false);
+  assert.match(frenchMissUnrelatedNegationReply, /cahier est resté derrière/i);
+  assert.match(matcherOnly.SFJournalChat.reply(frenchMissUnrelatedNegation, false), /cahier est resté derrière/i);
+  assert.match(ctx.SFJournalChat.reply("J'ai préparé mon sac et j'ai oublié le cahier. Je n'ai pas oublié mon téléphone.", false), /cahier est resté derrière/i);
+  assert.equal(therapistOk({ user: frenchMissUnrelatedNegation, kind: 'therapy', lang: 'fr', style: 'adhd' }, frenchMissUnrelatedNegationReply), true);
+  assert.equal(therapistOk({ user: frenchMissUnrelatedNegation, kind: 'therapy', lang: 'fr', style: 'adhd' }, frenchStayedBehind), true);
+  assert.equal(therapistOk({ user: frenchMissUnrelatedNegation, kind: 'therapy', lang: 'fr', style: 'adhd' }, frenchGenericKept), false);
+  const feelBehindLeftNotebook = 'I feel behind because I left my notebook at home.';
+  const feelBehindLeftNotebookReply = ctx.SFJournalChat.reply(feelBehindLeftNotebook, false);
+  const feelingBehindReply = 'It sounds like feeling behind is sitting heavier than the work itself. Do you want to say a little more?';
+  assert.match(feelBehindLeftNotebookReply, /feeling behind/i);
+  assert.match(matcherOnly.SFJournalChat.reply(feelBehindLeftNotebook, false), /feeling behind/i);
+  assert.match(ctx.SFJournalChat.reply('I feel behind.', false), /feeling behind/i);
+  assert.equal(therapistOk({ user: feelBehindLeftNotebook, kind: 'therapy', lang: 'en', style: 'adhd' }, feelBehindLeftNotebookReply), true);
+  assert.equal(therapistOk({ user: feelBehindLeftNotebook, kind: 'therapy', lang: 'en', style: 'adhd' }, feelingBehindReply), true);
+  const notebookWasLeftBehind = 'The notebook was left behind.';
+  const notebookWasLeftBehindReply = ctx.SFJournalChat.reply(notebookWasLeftBehind, false);
+  assert.doesNotMatch(notebookWasLeftBehindReply, /feeling behind|notebook stayed behind/i);
+  assert.match(notebookWasLeftBehindReply, /still with you|what you just wrote/i);
+  assert.doesNotMatch(matcherOnly.SFJournalChat.reply(notebookWasLeftBehind, false), /feeling behind|notebook stayed behind/i);
+  ['holdout', 'therapy'].forEach(kind => {
+    assert.equal(therapistOk({ user: notebookWasLeftBehind, kind, lang: 'en', style: 'adhd' }, feelingBehindReply), false, kind);
+  });
   const frenchNegatedFragments = [
     'je n’ai pas oublié le cahier',
     "je n'ai pas oublié le cahier",
