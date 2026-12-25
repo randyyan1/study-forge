@@ -620,6 +620,8 @@ window.SFNoteEngine = (() => {
     });
     // Ratings add up over months. Cap their pull so they never outrank card quality.
     boost = boost / (1 + Math.abs(boost) / 0.5);
+    // What was learned from rating other answers in the app counts here too.
+    if (window.SFFeedback) boost += SFFeedback.lean(`${card.front || ''} ${card.back || ''}`, 'cards') * 0.25;
     if (m.rules && m.rules.noInventedCounterfactual && inventedCounterfactual(card)) boost -= 0.5;
     return boost;
   }

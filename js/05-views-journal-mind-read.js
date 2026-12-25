@@ -307,7 +307,7 @@ function renderJournal(v){
             <button class="b pri" data-a="recap" data-v="week"${recapBusy?' disabled':''}>${recapBusy?'Synthesizing…':'Weekly Recap'}</button>
             <button class="b" data-a="recap" data-v="month"${recapBusy?' disabled':''}>Monthly Recap</button>
           </div>
-          ${recapTxt?`<div class="sq-tile sf-pre sf-note-body" style="margin-top:10px">${esc(recapTxt)}</div>`:''}
+          ${recapTxt?`<div class="sq-tile sf-pre sf-note-body" style="margin-top:10px">${esc(recapTxt)}</div>${recapBar()}`:''}
         </div>
       <div class="c">
         <div class="pillbar">

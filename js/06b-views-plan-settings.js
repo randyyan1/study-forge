@@ -522,6 +522,7 @@ function renderSettings(v){
       const jm=S.brain&&S.brain.journalMatrix||{};
       const matrixHtml=`<section class="c sq-card" style="margin-bottom:12px"><div class="pillbar"><h2>Answer grading</h2><span class="badge info">Local training</span></div>
         <p class="m">Checked answers train the local matrix and neural network. Journal chat grades each reply on its own and against the other choices.</p>
+        ${window.SFFeedback?`<p class="m">${esc(SFFeedback.summaryText())}</p>`:''}
         <textarea id="matrixTestSentence" placeholder="Paste a sentence to test card generation" style="min-height:90px">${esc(mt.input||'')}</textarea>
         <div class="sf-actions"><label class="m">Feedback repetitions <select id="matrixRepeat"><option value="1">1×</option><option value="2">2×</option><option value="3">3×</option></select></label><button class="b pri sm" data-a="matrixtest">Generate cards</button><button class="b sm" data-a="matrixsanity">Run sanity check</button></div>
         <div class="m">Last run: ${mt.at?new Date(mt.at).toLocaleString():'Never'}${mt.at?` · ${(mt.cards||[]).length} cards · ${mt.ms} ms · rated ${mt.rated||0} (${mt.good||0} good, ${mt.bad||0} needs work)`:''} · Matrix samples: ${ms.samples||0}${nnSum?` · Grown nodes: ${nnSum.grownNodes||0}${nnSum.lastGrowReason?' · '+esc(nnSum.lastGrowReason):''}`:''}${grades.n?` · Answer grades: ${grades.n} · avg ${Math.round(grades.sum/grades.n)}%`:''}${jm.samples?` · Journal grades: ${jm.samples}`:''}</div>

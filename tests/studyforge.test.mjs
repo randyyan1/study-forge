@@ -7131,3 +7131,238 @@ test('shift: odd data, French, escaping, leap days and size', () => {
   big.shift.today();
   assert.ok(Date.now() - t0 < 1500, 'took ' + (Date.now() - t0));
 });
+
+function makeFeedback({ cards = [], docs = [], brain = {}, extra = {} } = {}) {
+  const state = { brain, sec: {}, cards, docs, lib: [], uiLang: 'en' };
+  const heard = [], trained = [];
+  const ctx = makeBrowserCtx(Object.assign({
+    S: state, esc: t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
+    today: () => '2026-12-25', save: () => {}, render: () => {},
+    SFBus: { emit: (event, payload) => heard.push([event, payload]), on: () => {} },
+    SFNeuralNet: { trainStep: (sec, reward) => trained.push([sec, reward]) }
+  }, extra));
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/35-answer-feedback.js'), 'utf8'), ctx);
+  return { fb: ctx.SFFeedback, state, ctx, heard, trained };
+}
+const TWO = { short: 'Preload is the stretch on the ventricle before it contracts.', steps: '1. Blood fills the ventricle.\n2. The wall stretches.\n3. That stretch is preload.' };
+const answer = (o = {}) => Object.assign({ id: 'q1', surface: 'tutor', topics: ['cardiology'], text: TWO.short, fmt: 'short', versions: () => TWO }, o);
+
+test('answer feedback: rating, picking a version and undoing it', async () => {
+  const { fb, state, heard, trained } = makeFeedback();
+  let shown = TWO.short, rated = '';
+  const o = () => answer({ text: shown, onPick: t => { shown = t; }, onRate: r => { rated = r; } });
+  assert.match(fb.bar('t', o()), /Was this answer good\?/);
+  await fb.rate('t', 'bad');
+  assert.equal(rated, 'bad');
+  const two = fb.bar('t', o());
+  assert.match(two, /Which version works better/);
+  assert.match(two, /In steps/);
+  assert.equal(await fb.rate('t', 'good'), false, 'One rating per answer');
+  const steps = two.indexOf('In steps') < two.indexOf('data-v="b"') ? 'a' : 'b';
+  assert.equal(fb.pick('t', steps), true);
+  assert.equal(shown, TWO.steps);
+  assert.match(fb.bar('t', o()), /Kept\. You will see more answers in steps/);
+  assert.equal(state.brain.answerFeedback.log.length, 2);
+  assert.deepEqual([...new Set(heard.map(h => h[0]))], ['answer:rated']);
+  assert.deepEqual(trained.map(t => t[0]), ['problems', 'problems']);
+  assert.doesNotMatch(JSON.stringify(state.brain.answerFeedback), /ventricle/, 'Answers are never stored with the ratings');
+  assert.equal(fb.undo('t'), true);
+  assert.equal(shown, TWO.short);
+  assert.equal(rated, '');
+  assert.equal(state.brain.answerFeedback.log.length, 0);
+  assert.equal(fb.rank('tutor', ['cardiology'], ['short', 'steps'])[0].v < 0.2, true, 'Undo forgets what it taught');
+});
+
+test('answer feedback: one rating reaches similar answers, other subjects and other places, by how close they are', async () => {
+  const { fb } = makeFeedback();
+  const lead = (surface, topics) => { const r = Object.fromEntries(fb.rank(surface, topics, ['short', 'steps']).map(x => [x.f, x.v])); return r.steps - r.short; };
+  const at = () => ({ same: lead('tutor', ['cardiology']), subject: lead('explain', ['cardiology']), place: lead('tutor', ['algebra']), far: lead('explain', ['algebra']) });
+  const before = at();
+  fb.bar('t', answer());
+  await fb.rate('t', 'bad');
+  const once = at();
+  Object.keys(before).forEach(k => assert.ok(once[k] > before[k], `${k} moved after a single rating`));
+  const html = fb.bar('t', answer());
+  fb.pick('t', html.indexOf('In steps') < html.indexOf('data-v="b"') ? 'a' : 'b');
+  const after = at(), gain = k => after[k] - before[k];
+  assert.ok(gain('same') > gain('subject') && gain('same') > gain('place'), JSON.stringify(after));
+  assert.ok(gain('subject') > gain('far') && gain('place') > gain('far') && gain('far') > 0, JSON.stringify(after));
+});
+
+// Learners with a hidden taste. They rate and pick by it, with some noise.
+function liveFeedback(fb, taste, n, seed) {
+  let r = seed;
+  const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+  const F = ['short', 'steps', 'example', 'compare'], len = { short: 12, steps: 60, example: 55, compare: 45 };
+  const text = f => (f === 'steps' ? '1. one\n2. two\n' : '') + 'word '.repeat(len[f]);
+  const subjects = ['cardiology', 'algebra', 'genetics'];
+  return (async () => {
+    for (let i = 0; i < n; i++) {
+      const topic = subjects[Math.floor(rnd() * 3)], surface = rnd() < 0.5 ? 'tutor' : 'explain';
+      const f = fb.rank(surface, [topic], F)[0].f, p = v => 1 / (1 + Math.exp(-v));
+      const o = { id: 'a' + seed + '-' + i, surface, topics: [topic], text: text(f), fmt: f, versions: () => Object.fromEntries(F.map(x => [x, text(x)])) };
+      fb.bar('k', o);
+      await fb.rate('k', rnd() < p(taste(f, surface, topic)) ? 'good' : 'bad');
+      const html = fb.bar('k', o);
+      if (!/data-a="afpick"/.test(html)) continue;
+      const names = [...html.matchAll(/<b>[AB]<\/b> · ([^<]+)</g)].map(m => ({ Short: 'short', 'In steps': 'steps', 'With an example': 'example', 'Side by side': 'compare' }[m[1]]));
+      fb.pick('k', rnd() < p(2 * (taste(names[0], surface, topic) - taste(names[1], surface, topic))) ? 'a' : 'b');
+    }
+  })();
+}
+
+test('answer feedback: over time it finds what a learner likes, including where that differs', async () => {
+  let right = 0, total = 0, hits = 0, guesses = 0;
+  for (const seed of [11, 222, 3333, 44444, 555555]) {
+    const { fb } = makeFeedback();
+    // Steps in general, but short answers for algebra.
+    const taste = (f, s, t) => (t === 'algebra' ? { short: 1.5, steps: -0.5 } : { short: -1, steps: 1.5 })[f] || 0;
+    await liveFeedback(fb, taste, 60, seed);
+    [['cardiology', 'steps'], ['genetics', 'steps'], ['algebra', 'short']].forEach(([t, want]) => ['tutor', 'explain'].forEach(s => {
+      total++;
+      if (fb.rank(s, [t], ['short', 'steps', 'example', 'compare'])[0].f === want) right++;
+    }));
+    const sum = fb.summary();
+    hits += sum.right; guesses += sum.guessed;
+  }
+  assert.ok(right / total >= 0.8, `${right} of ${total}`);
+  assert.ok(hits / guesses > 0.6, `${hits} of ${guesses} picks guessed before learning from them`);
+});
+
+test('answer feedback: a subject never rated already leans the right way', async () => {
+  const { fb } = makeFeedback();
+  await liveFeedback(fb, f => ({ steps: 1.5, short: -1 }[f] || 0), 30, 77);
+  assert.equal(fb.rank('tutor', ['pharmacology'], ['short', 'steps', 'example', 'compare'])[0].f, 'steps');
+  assert.match(fb.guide('debrief', ['wound']), /numbered steps/);
+  assert.ok(fb.guide('chat') === '', 'Live Chat keeps its own way of replying');
+});
+
+test('answer feedback: it asks sometimes, less when ignored, and always leaves quiet buttons', () => {
+  const { fb, state } = makeFeedback();
+  const asked = [];
+  for (let i = 0; i < 40; i++) {
+    const html = fb.bar('a', answer({ id: 'n' + i, text: 'Answer number ' + i + ' about the heart.' }));
+    assert.equal(fb.bar('a', answer({ id: 'n' + i, text: 'Answer number ' + i + ' about the heart.' })), html, 'Drawing it again changes nothing');
+    assert.match(html, /data-a="afrate"/);
+    if (/Was this answer good/.test(html)) asked.push(i);
+  }
+  assert.equal(asked[0], 0);
+  assert.ok(asked.length >= 3 && asked.length <= 6, asked.join());
+  assert.ok(asked[2] - asked[1] > asked[1] - asked[0], asked.join());
+  state.sec.lockdown = true;
+  assert.equal(fb.bar('a', answer()), '');
+  assert.equal(fb.note({ surface: 'cards', text: 'x', good: true }), false);
+});
+
+test('answer feedback: card answers come from the saved material and follow the ratings', async () => {
+  const cards = [
+    { id: 'c1', front: 'What does furosemide do?', back: 'It blocks sodium reabsorption in the loop of Henle; more water leaves in the urine.', course: 'Pharmacology', unit: 'Diuretics' },
+    { id: 'c2', front: 'What does spironolactone do?', back: 'It blocks aldosterone, so sodium leaves in the urine and potassium stays.', course: 'Pharmacology', unit: 'Diuretics' },
+    { id: 'c3', front: 'The mitral valve sits between the {{c1::left atrium}} and left ventricle', back: 'left atrium', course: 'Cardiology' }
+  ];
+  const docs = [{ title: 'Renal notes', body: 'Furosemide acts within an hour. Loop diuretics such as furosemide lower potassium because sodium reabsorption falls.' }];
+  const { fb, state } = makeFeedback({ cards, docs });
+  const v = fb.cardVersions(cards[0], 'explain');
+  assert.match(v.links, /Renal notes/);
+  assert.match(v.compare, /spironolactone/);
+  assert.match(v.steps, /^1\. .+\n2\. /);
+  assert.match(fb.cardVersions(cards[2], 'explain').short, /between the left atrium and left ventricle/);
+  const first = fb.cardAnswer(cards[0], 'explain');
+  assert.equal(first.text, v[first.fmt]);
+  let shown = first.text;
+  const bar = () => fb.bar('card', fb.cardOpts(cards[0], 'explain', shown, t => { shown = t; }));
+  bar();
+  await fb.rate('card', 'bad');
+  const html = bar();
+  fb.pick('card', 'a');
+  assert.notEqual(shown, first.text, html);
+  assert.equal(cards[0].aiExplain, shown);
+  assert.equal(fb.cardAnswer(cards[0], 'explain').text, shown, 'The picked version stays');
+  assert.equal(fb.cardAnswer(cards[0], 'explain').fmt, cards[0].aiPick.explain);
+  assert.ok(state.brain.answerFeedback.log.every(e => e.t.includes('pharmacology')));
+  fb.undo('card');
+  assert.equal(shown, first.text);
+  assert.equal(cards[0].aiPick.explain, undefined, 'Undo unpins the version');
+  assert.equal(fb.cardAnswer({ id: 'z', front: '', back: '' }, 'explain').text, '');
+  const ai = Object.assign({}, cards[0], { id: 'ai', aiExplain: 'For example, a patient with swollen legs passes more urine within the hour.', _aiPreloaded: 2, aiPick: null });
+  assert.equal(fb.cardAnswer(ai, 'explain').text, ai.aiExplain, 'An AI explanation comes first');
+  await liveFeedback(fb, f => ({ steps: 3, example: -3 }[f] || 0), 25, 3);
+  assert.equal(fb.cardAnswer(ai, 'explain').fmt, 'steps', 'until the ratings clearly say otherwise');
+});
+
+test('answer feedback: with AI the versions are written on request, and a failed request falls back', async () => {
+  const prompts = [];
+  let reply = async () => ({ data: { a: 'One plain line about preload.', b: '1. First.\n2. Second.' } });
+  const { fb } = makeFeedback({ extra: { hasAI: () => true, askGemini: (p, o) => { prompts.push([p, o]); return reply(); } } });
+  fb.bar('t', answer({ task: 'Explain preload.' }));
+  assert.equal(prompts.length, 0, 'Showing or asking costs nothing');
+  await fb.rate('t', 'bad');
+  assert.equal(prompts.length, 1);
+  assert.equal(prompts[0][1].json, true);
+  assert.match(prompts[0][0], /^Explain preload\.[\s\S]*equally correct/);
+  assert.match(fb.bar('t', answer({ task: 'Explain preload.' })), /One plain line about preload/);
+  reply = async () => { throw new Error('OFFLINE'); };
+  fb.bar('u', answer({ id: 'q2', task: 'Explain preload.' }));
+  await fb.rate('u', 'bad');
+  assert.match(fb.bar('u', answer({ id: 'q2', task: 'Explain preload.' })), /The wall stretches/);
+  // Undone while the AI was still writing: the late versions are dropped.
+  let finish;
+  reply = () => new Promise(ok => { finish = ok; });
+  fb.bar('w', answer({ id: 'q3', task: 'Explain preload.' }));
+  const waiting = fb.rate('w', 'bad');
+  assert.match(fb.bar('w', answer({ id: 'q3', task: 'Explain preload.' })), /Writing another version/);
+  fb.undo('w');
+  finish({ data: { a: 'Late one.', b: 'Late two, longer than the first one.' } });
+  await waiting;
+  assert.match(fb.bar('w', answer({ id: 'q3', task: 'Explain preload.' })), /Was this answer good/);
+});
+
+test('answer feedback: card and chat ratings teach size, never a format, and praise for short cards is not a wish for short answers', () => {
+  const { fb, trained } = makeFeedback();
+  const long = 'word '.repeat(30), short = 'word '.repeat(6);
+  for (let i = 0; i < 25; i++) fb.note({ surface: 'cards', text: 'The heart pumps blood ' + i, good: true });
+  const r = fb.rank('explain', ['x'], ['short', 'steps']);
+  assert.equal(r[0].f, 'steps', JSON.stringify(r));
+  for (let i = 0; i < 8; i++) fb.notePair('cards', [], short, long, 'a');
+  assert.ok(fb.lean(short, 'cards') > fb.lean(long, 'cards') + 0.1);
+  assert.ok(Math.abs(fb.lean(long, 'cards')) <= 1);
+  assert.equal(trained.length, 0, 'Those places already train the network themselves');
+  assert.equal(fb.note({ surface: 'nowhere', text: 'x', good: true }), false);
+});
+
+test('answer feedback: two devices merge into the same learning whichever way round, and odd data is safe', async () => {
+  const a = makeFeedback(), b = makeFeedback();
+  await liveFeedback(a.fb, f => ({ steps: 1 }[f] || 0), 12, 5);
+  await liveFeedback(b.fb, f => ({ short: 1 }[f] || 0), 12, 9);
+  const x = a.state.brain.answerFeedback, y = b.state.brain.answerFeedback;
+  const one = a.fb.merge(x, y), two = a.fb.merge(y, x);
+  assert.equal(one.log.length, x.log.length + y.log.length);
+  assert.deepEqual(one.log.map(e => e.i), two.log.map(e => e.i));
+  assert.equal(a.fb.merge(x, x).log.length, x.log.length);
+  assert.equal(a.fb.merge(null, y), y);
+  assert.match(fs.readFileSync(path.join(root, 'js/08b-sync-boot.js'), 'utf8'), /m\.brain\.answerFeedback=SFFeedback\.merge\(m\.brain\.answerFeedback,/);
+  [null, 'x', { log: 'bad' }, { v: 1, log: [null, { k: 'r' }, { k: 'p', s: 'tutor' }, { k: 'r', s: 'tutor', x: [1] }], pace: null }].forEach(bad => {
+    const { fb } = makeFeedback({ brain: { answerFeedback: bad } });
+    const r = fb.rank('tutor', ['heart'], ['short', 'steps']);
+    assert.ok(r.every(o => Number.isFinite(o.v)), JSON.stringify([bad, r]));
+    assert.ok(fb.bar('t', answer()).length > 0);
+  });
+  const many = makeFeedback();
+  for (let i = 0; i < 400; i++) many.fb.note({ surface: 'cards', topics: ['cardiology'], text: 'A card ' + i, good: i % 2 === 0 });
+  assert.equal(many.state.brain.answerFeedback.log.length, 240);
+  assert.ok(JSON.stringify(many.state.brain.answerFeedback).length < 40000);
+});
+
+test('answer feedback: text is escaped and French is complete', async () => {
+  const { fb, state } = makeFeedback();
+  state.uiLang = 'fr';
+  const o = answer({ text: 'Un <img src=x> court.', versions: () => ({ steps: '1. <b>Un</b> pas.\n2. Deux pas de plus.' }) });
+  assert.match(fb.bar('t" onclick="x', o), /Cette réponse était-elle bonne/);
+  assert.doesNotMatch(fb.bar('t" onclick="x', o), /data-k="t" onclick/);
+  fb.bar('t', o);
+  await fb.rate('t', 'bad');
+  const html = fb.bar('t', o);
+  assert.match(html, /Quelle version/);
+  assert.match(html, /Par étapes/);
+  assert.doesNotMatch(html, /<img|<b>Un/);
+});

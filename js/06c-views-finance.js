@@ -309,7 +309,7 @@ function renderFinance(v){
           ${rec.invest.map(line=>`<div class="row"><div class="row-body">${esc(line)}</div></div>`).join('')}
         </div>
       </div>
-      ${rec.aiSummary?`<div class="c"><h3>Live Market Briefing</h3><div class="sf-pre">${esc(rec.aiSummary)}</div></div>`:''}
+      ${rec.aiSummary?`<div class="c"><h3>Live Market Briefing</h3><div class="sf-pre">${esc(rec.aiSummary)}</div>${window.SFFeedback?SFFeedback.bar('finance',{id:'finance',surface:'finance',text:rec.aiSummary}):''}</div>`:''}
       <div class="c">
         <div class="pillbar" style="margin-bottom:8px">
           <h2>Why · Public Academic Papers</h2>

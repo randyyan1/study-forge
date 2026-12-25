@@ -844,7 +844,7 @@ window.SFJournalChat = (() => {
       // Reflecting a short clinical line can reuse a few of its words. That should not
       // lose to a trained reply that names a study stretch the line never mentioned.
       const specific = inventsStudyStretch(text, reply) ? -3 : (echo > 0.45 ? -0.8 : (mentionsUser(text, reply) ? 0.08 : 0.18));
-      return { reply, grade: g, score: rank(reply) + style + trained + specific };
+      return { reply, grade: g, score: rank(reply) + style + trained + specific + (window.SFFeedback ? SFFeedback.lean(reply, 'chat') * 0.3 : 0) };
     }).sort((a, b) => b.score - a.score);
     return { chosen: list[0], ranked: list };
   }

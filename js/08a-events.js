@@ -492,6 +492,7 @@ const ACTIONS={
     if(window.SFJournalChat&&SFJournalChat.applyUserFeedback){
       await SFJournalChat.applyUserFeedback({user:prev&&prev.t||'',reply:row.t,good,kind:'good'});
     }
+    if(window.SFFeedback){SFFeedback.note({surface:'chat',text:row.t,good});save()}
     chatPaint();
   },
   chatpair:async t=>{
@@ -507,8 +508,12 @@ const ACTIONS={
     if(window.SFJournalChat&&SFJournalChat.applyUserFeedback){
       await SFJournalChat.applyUserFeedback({user,reply:better,better,worse,kind:'pair'});
     }
+    if(window.SFFeedback){SFFeedback.note({surface:'chat',better,worse});save()}
     chatPaint();
   },
+  afrate:t=>SFFeedback.rate(t.dataset.k,t.dataset.v),
+  afpick:t=>SFFeedback.pick(t.dataset.k,t.dataset.v),
+  afundo:t=>SFFeedback.undo(t.dataset.k),
   qj:()=>setRoute('journal','write'),
   bradd:t=>{
     const list=(S.mind.brec&&S.mind.brec.items)||[];
@@ -592,9 +597,11 @@ const ACTIONS={
   recap:async t=>{
     const span=t.dataset.v;recapBusy=true;render();
     const summary=`Journal entries: ${S.mind.journal.length}, Cards: ${S.cards.length}, Words mastered: ${S.words.filter(w=>w.lvl==4).length}/${S.words.length}, Goals: ${S.plan.goals.map(g=>g.title+' '+g.prog+'%').join(', ')}`;
+    const offline=()=>recapOffline(window.SFFeedback?SFFeedback.rank('recap',[],['short','steps'])[0].f:'short');
+    recapTask=`Write a warm, insightful ${span}ly recap (<140 words) synthesizing growth across: ${summary}. Recent journal: ${S.mind.journal.slice(-6).map(j=>String(j.txt||'').slice(0,220)).join(' | ')}`;
     if(hasAI()){
-      try{recapTxt=(await askGemini(`Write a warm, insightful ${span}ly recap (<140 words) synthesizing growth across: ${summary}. Recent journal: ${S.mind.journal.slice(-6).map(j=>String(j.txt||'').slice(0,220)).join(' | ')}`,{maxOut:350})).text}catch(x){recapTxt='Offline synthesis: '+summary}
-    }else recapTxt='Quantitative Synthesis: '+summary;
+      try{recapTxt=(await askGemini(recapTask,{maxOut:350,surface:'recap'})).text}catch(x){recapTxt=offline()}
+    }else recapTxt=offline();
     recapBusy=false;render();
   },
 
@@ -1249,7 +1256,8 @@ const ACTIONS={
         if(labPaperB64)extra.push({inlineData:{mimeType:'image/jpeg',data:labPaperB64}});
       }
       try{
-        labGradeRes=(await askGemini(`Run a warm, clinical PEARLS nursing lab post-debrief for "${L.title}".\nRubric Kinetic Steps: ${L.steps.join('; ')}\nRequired Verbalizations: ${L.verbal.join('; ')}\nStudent Spoken/Typed Talk-Through: "${combined.slice(0,2500)}"\n${kineticSummary}\nGive: 1) What went well, 2) Specific gaps or sterility risks, and 3) One focused Socratic follow-up question to strengthen clinical judgment.`,{partsExtra:extra,maxOut:700})).text;
+        labGradeTask=`Run a warm, clinical PEARLS nursing lab post-debrief for "${L.title}".\nRubric Kinetic Steps: ${L.steps.join('; ')}\nRequired Verbalizations: ${L.verbal.join('; ')}\nStudent Spoken/Typed Talk-Through: "${combined.slice(0,2500)}"\n${kineticSummary}\nGive: 1) What went well, 2) Specific gaps or sterility risks, and 3) One focused Socratic follow-up question to strengthen clinical judgment.`;
+        labGradeRes=(await askGemini(labGradeTask,{partsExtra:extra,maxOut:700,surface:'debrief',topics:window.SFFeedback?SFFeedback.topicWords(L.title):[]})).text;
       }catch(x){labGradeRes=`Self-Audit Ready (${autoHits.length}/${L.steps.length} steps matched from recall).${kineticSummary?' '+kineticSummary:''}`}
     }else{
       const miss=L.steps.length-autoHits.length;
@@ -1274,17 +1282,17 @@ const ACTIONS={
     const q=val('labDebIn').trim();if(!q)return;
     const L=allLabs()[labIdx];
     labDebrief.push({r:'u',t:q});labDebriefBusy=true;render();
+    const topics=window.SFFeedback?SFFeedback.topicWords(L.title):[];
+    let ans='',fmt;
     if(hasAI()){
-      try{
-        const ans=(await askGemini(`Nursing lab debrief follow-up for "${L.title}". Rubric: ${L.steps.join('; ')}. Previous feedback: ${labGradeRes.slice(0,500)}. Student asks: "${q}". Reply concisely as a supportive clinical preceptor (<95 words).`)).text;
-        labDebrief.push({r:'a',t:ans});
-      }catch(x){labDebrief.push({r:'a',t:`Rubric cue: verify "${L.steps[0]}" and maintain sterile boundaries throughout.`})}
-    }else{
-      const ql=q.toLowerCase();
-      const rel=L.steps.find(s=>s.toLowerCase().split(/\W+/).filter(w=>w.length>4).some(w=>ql.includes(w)))||L.steps.find((_,i)=>labAudit[i]!=='ok')||L.steps[0];
-      const sterileTip=/border|touch|glove|steril|waist|drop/.test(ql)?'If sterility is compromised (including the 1-inch outer border or hands dropping below waist), stop, verbalize the breach, discard contaminated supply, and restart with fresh sterile field/gloves. ':'';
-      labDebrief.push({r:'a',t:`${sterileTip}For "${L.title}", anchor on: "${rel}". Required verbal check: "${L.verbal[0]||''}".`});
+      try{ans=(await askGemini(labDebriefTask(L,q),{surface:'debrief',topics})).text}catch(x){}
     }
+    if(!ans){
+      const made=labDebriefOffline(L,q);
+      fmt=window.SFFeedback?SFFeedback.rank('debrief',topics,made)[0].f:'short';
+      ans=made[fmt];
+    }
+    labDebrief.push({r:'a',t:ans,f:fmt});
     labDebriefBusy=false;render();
   },
 
@@ -1338,10 +1346,10 @@ const ACTIONS={
   matrixtest:()=>{const raw=val('matrixTestSentence').trim();if(!raw)return toast('Enter a sentence first.');const started=Date.now();const made=SFNoteEngine.generateFromText(raw,{maxCards:8,existingCards:S.cards||[]});const cards=(SFNoteEngine.cardList?SFNoteEngine.cardList(made):(made&&made.cards)||[]).slice(0,8);if(!cards.length)return toast('No cards came out of that sentence.');S.brain=S.brain||{};S.brain.matrixTest={at:Date.now(),ms:Date.now()-started,input:raw,cards:cards.map(c=>({front:c.front,back:c.back,angle:c.angle,genAngle:c.angle||c.genAngle}))};S.brain.matrixPair=null;save();render()},
   matrixpairhome:()=>{settingsTab='developer';devSubTab='tweaks';setRoute('settings','')},
   matrixpair:()=>{const raw=(val('matrixTestSentence')||'').trim()||((S.brain&&S.brain.matrixTest&&S.brain.matrixTest.input)||'')||((S.cards||[])[0]?`${S.cards[0].front} ${S.cards[0].back}`:'');if(!raw)return toast('Add a sentence or a card first.');const pair=SFNoteEngine.generatePair(raw,{existingCards:S.cards||[]});S.brain=S.brain||{};S.brain.matrixPair={at:Date.now(),sentence:raw,a:pair.a,b:pair.b,choice:''};save();render()},
-  matrixrate:t=>{const test=S.brain&&S.brain.matrixTest,c=test&&test.cards&&test.cards[+t.dataset.i];if(!c)return;const reps=Math.max(1,Math.min(3,+val('matrixRepeat')||1));SFNoteEngine.rateGeneratedCard(c,t.dataset.rating,reps);test.rated=(test.rated||0)+1;test.good=(test.good||0)+(t.dataset.rating==='good'?1:0);test.bad=(test.bad||0)+(t.dataset.rating==='bad'?1:0);save();render()},
-  matrixpairrate:t=>{const pair=S.brain&&S.brain.matrixPair;if(!pair||pair.choice)return;const choice=t.dataset.rating;pair.choice=choice;const keep=choice==='a'?pair.a:choice==='b'?pair.b:null;const drop=choice==='a'?pair.b:choice==='b'?pair.a:null;S.brain.matrixPairHistory=Array.isArray(S.brain.matrixPairHistory)?S.brain.matrixPairHistory:[];S.brain.matrixPairHistory.push({at:Date.now(),choice,a:pair.a&&pair.a.front,b:pair.b&&pair.b.front});if(S.brain.matrixPairHistory.length>12)S.brain.matrixPairHistory=S.brain.matrixPairHistory.slice(-12);if(keep){SFNoteEngine.rateGeneratedCard(Object.assign({genAngle:keep.genAngle||keep.angle},keep),'good',1);if(drop)SFNoteEngine.rateGeneratedCard(Object.assign({genAngle:drop.genAngle||drop.angle},drop),'bad',1);let card=(S.cards||[]).find(c=>c.front===keep.front&&c.back===keep.back);if(!card){card={id:rid(),front:keep.front,back:keep.back,deck:'Generated',course:'Generated',unit:'Matrix',genAngle:keep.genAngle||keep.angle||'if_cond',program:'General',year:'Year 1',ease:2.5,int:0,reps:0,due:0};S.cards.push(card)}card.pairReview={a:pair.a,b:pair.b,picked:choice};if(drop){const contrast={id:rid(),front:`Which version is the better card for this idea?\nA: ${pair.a.front}\nB: ${pair.b.front}`,back:`Kept ${choice==='a'?'A':'B'}. Rejected: ${drop.front} — ${drop.back}`,deck:'Generated',course:'Generated',unit:'Matrix',genAngle:'connection',program:'General',year:'Year 1',ease:2.5,int:0,reps:0,due:0};if(!(S.cards||[]).some(c=>c.front===contrast.front))S.cards.push(contrast)}if(window.SFNeuralNet&&SFNeuralNet.trainStep)SFNeuralNet.trainStep('study',1.05,undefined,{source:'card-feedback',angle:keep.genAngle||keep.angle,recallY:0.9})}else{if(pair.a)SFNoteEngine.rateGeneratedCard(Object.assign({genAngle:pair.a.genAngle||pair.a.angle},pair.a),'bad',1);if(pair.b)SFNoteEngine.rateGeneratedCard(Object.assign({genAngle:pair.b.genAngle||pair.b.angle},pair.b),'bad',1);if(window.SFNeuralNet&&SFNeuralNet.trainStep)SFNeuralNet.trainStep('study',0.35,undefined,{source:'card-feedback',recallY:0.2})}save();toast(keep?'Kept that version, added a contrast card, and trained the local matrix.':'Both versions marked for the local matrix to avoid.');render()},
-  reviewpair:t=>{const c=curCard;if(!c||!c.pairReview||c.pairReview.picked)return;const choice=t.dataset.rating;c.pairReview.picked=choice;const keep=choice==='a'?c.pairReview.a:choice==='b'?c.pairReview.b:null;if(keep){c.front=keep.front;c.back=keep.back;c.genAngle=keep.genAngle||keep.angle||c.genAngle;SFNoteEngine.rateGeneratedCard(c,'good',1)}else SFNoteEngine.rateGeneratedCard(c,'bad',1);c.matrixRating=keep?'good':'bad';S.brain=S.brain||{};S.brain.matrixPairHistory=Array.isArray(S.brain.matrixPairHistory)?S.brain.matrixPairHistory:[];S.brain.matrixPairHistory.push({at:Date.now(),choice,where:'review'});if(S.brain.matrixPairHistory.length>12)S.brain.matrixPairHistory=S.brain.matrixPairHistory.slice(-12);if(window.SFNeuralNet&&SFNeuralNet.trainStep)SFNeuralNet.trainStep('study',keep?1:0.35,undefined,{source:'card-feedback',recallY:keep?0.85:0.2});save();render()},
-  genrate:t=>{const c=(S.cards||[]).find(x=>String(x.id)===String(t.dataset.id));if(!c||!c.genAngle||c.matrixRating)return;const good=t.dataset.rating==='good';SFNoteEngine.rateGeneratedCard(c,good?'good':'bad',1);c.matrixRating=good?'good':'bad';save();toast(good?'Thanks — local card generation feedback saved.':'Thanks — the matrix will reduce this card style.');render()},
+  matrixrate:t=>{const test=S.brain&&S.brain.matrixTest,c=test&&test.cards&&test.cards[+t.dataset.i];if(!c)return;const reps=Math.max(1,Math.min(3,+val('matrixRepeat')||1));SFNoteEngine.rateGeneratedCard(c,t.dataset.rating,reps);if(window.SFFeedback)SFFeedback.note({surface:'cards',text:c.front+' '+c.back,good:t.dataset.rating==='good'});test.rated=(test.rated||0)+1;test.good=(test.good||0)+(t.dataset.rating==='good'?1:0);test.bad=(test.bad||0)+(t.dataset.rating==='bad'?1:0);save();render()},
+  matrixpairrate:t=>{const pair=S.brain&&S.brain.matrixPair;if(!pair||pair.choice)return;const choice=t.dataset.rating;pair.choice=choice;if(window.SFFeedback&&pair.a&&pair.b)SFFeedback.notePair('cards',[],pair.a.front+' '+pair.a.back,pair.b.front+' '+pair.b.back,choice);const keep=choice==='a'?pair.a:choice==='b'?pair.b:null;const drop=choice==='a'?pair.b:choice==='b'?pair.a:null;S.brain.matrixPairHistory=Array.isArray(S.brain.matrixPairHistory)?S.brain.matrixPairHistory:[];S.brain.matrixPairHistory.push({at:Date.now(),choice,a:pair.a&&pair.a.front,b:pair.b&&pair.b.front});if(S.brain.matrixPairHistory.length>12)S.brain.matrixPairHistory=S.brain.matrixPairHistory.slice(-12);if(keep){SFNoteEngine.rateGeneratedCard(Object.assign({genAngle:keep.genAngle||keep.angle},keep),'good',1);if(drop)SFNoteEngine.rateGeneratedCard(Object.assign({genAngle:drop.genAngle||drop.angle},drop),'bad',1);let card=(S.cards||[]).find(c=>c.front===keep.front&&c.back===keep.back);if(!card){card={id:rid(),front:keep.front,back:keep.back,deck:'Generated',course:'Generated',unit:'Matrix',genAngle:keep.genAngle||keep.angle||'if_cond',program:'General',year:'Year 1',ease:2.5,int:0,reps:0,due:0};S.cards.push(card)}card.pairReview={a:pair.a,b:pair.b,picked:choice};if(drop){const contrast={id:rid(),front:`Which version is the better card for this idea?\nA: ${pair.a.front}\nB: ${pair.b.front}`,back:`Kept ${choice==='a'?'A':'B'}. Rejected: ${drop.front} — ${drop.back}`,deck:'Generated',course:'Generated',unit:'Matrix',genAngle:'connection',program:'General',year:'Year 1',ease:2.5,int:0,reps:0,due:0};if(!(S.cards||[]).some(c=>c.front===contrast.front))S.cards.push(contrast)}if(window.SFNeuralNet&&SFNeuralNet.trainStep)SFNeuralNet.trainStep('study',1.05,undefined,{source:'card-feedback',angle:keep.genAngle||keep.angle,recallY:0.9})}else{if(pair.a)SFNoteEngine.rateGeneratedCard(Object.assign({genAngle:pair.a.genAngle||pair.a.angle},pair.a),'bad',1);if(pair.b)SFNoteEngine.rateGeneratedCard(Object.assign({genAngle:pair.b.genAngle||pair.b.angle},pair.b),'bad',1);if(window.SFNeuralNet&&SFNeuralNet.trainStep)SFNeuralNet.trainStep('study',0.35,undefined,{source:'card-feedback',recallY:0.2})}save();toast(keep?'Kept that version, added a contrast card, and trained the local matrix.':'Both versions marked for the local matrix to avoid.');render()},
+  reviewpair:t=>{const c=curCard;if(!c||!c.pairReview||c.pairReview.picked)return;const choice=t.dataset.rating;c.pairReview.picked=choice;if(window.SFFeedback&&c.pairReview.a&&c.pairReview.b)SFFeedback.notePair('cards',SFFeedback.cardTopics(c),c.pairReview.a.front+' '+c.pairReview.a.back,c.pairReview.b.front+' '+c.pairReview.b.back,choice);const keep=choice==='a'?c.pairReview.a:choice==='b'?c.pairReview.b:null;if(keep){c.front=keep.front;c.back=keep.back;c.genAngle=keep.genAngle||keep.angle||c.genAngle;SFNoteEngine.rateGeneratedCard(c,'good',1)}else SFNoteEngine.rateGeneratedCard(c,'bad',1);c.matrixRating=keep?'good':'bad';S.brain=S.brain||{};S.brain.matrixPairHistory=Array.isArray(S.brain.matrixPairHistory)?S.brain.matrixPairHistory:[];S.brain.matrixPairHistory.push({at:Date.now(),choice,where:'review'});if(S.brain.matrixPairHistory.length>12)S.brain.matrixPairHistory=S.brain.matrixPairHistory.slice(-12);if(window.SFNeuralNet&&SFNeuralNet.trainStep)SFNeuralNet.trainStep('study',keep?1:0.35,undefined,{source:'card-feedback',recallY:keep?0.85:0.2});save();render()},
+  genrate:t=>{const c=(S.cards||[]).find(x=>String(x.id)===String(t.dataset.id));if(!c||!c.genAngle||c.matrixRating)return;const good=t.dataset.rating==='good';SFNoteEngine.rateGeneratedCard(c,good?'good':'bad',1);if(window.SFFeedback)SFFeedback.note({surface:'cards',topics:SFFeedback.cardTopics(c),text:c.front+' '+c.back,good});c.matrixRating=good?'good':'bad';save();toast(good?'Thanks — local card generation feedback saved.':'Thanks — the matrix will reduce this card style.');render()},
   cardimp:t=>{const c=(S.cards||[]).find(x=>String(x.id)===String(t.dataset.id));if(!c)return;c.important=!c.important;save();render()},
   matrixsanity:()=>{const m=SFNoteEngine.ensureMatrix(),t=S.brain.matrixTest||{},cards=t.cards||[];const checks=[['Generated cards',cards.length>0,cards.length+' from last run'],['Distinct prompts',new Set(cards.map(c=>c.front)).size===cards.length,(new Set(cards.map(c=>c.front)).size)+' unique'],['Answers present',cards.every(c=>String(c.back||'').trim().length>0),cards.filter(c=>c.back).length+'/'+cards.length+' with answers'],['Matrix samples',m.samples>=0,(m.samples||0)+' samples'],['Local feedback',true,(m.negativeFeedback||0)+' negative signals']];S.brain.matrixSanity={at:Date.now(),checks,passed:checks.filter(x=>x[1]).length,total:checks.length};save();render()},
   crdel:t=>{S.plan.courses=S.plan.courses.filter(x=>x.id!=t.dataset.id);save();if(window.SFBus)SFBus.emit('grade:updated',{});render()},
@@ -1866,13 +1874,15 @@ async function runCardAI(kind){
   if(!curCard)return;
   cardOptOpen=true;
   if(kind==='ex'){
-    cardFb=curCard.aiExplain||(window.SFBrain&&SFBrain.buildOfflineCardExplain?SFBrain.buildOfflineCardExplain(curCard):curCard.back);
+    cardFb=window.SFFeedback?SFFeedback.cardAnswer(curCard,'explain').text:(curCard.aiExplain||curCard.back);
+    cardFbKind='explain';
     if(!curCard.aiExplain){curCard.aiExplain=cardFb;save()}
     render();return;
   }
   if(kind==='mn'){
     if(/^Hook \[/.test(String(curCard.aiMnemonic||'')))curCard.aiMnemonic='';
-    cardFb=curCard.aiMnemonic||(window.SFBrain&&SFBrain.buildOfflineCardMnemonic?SFBrain.buildOfflineCardMnemonic(curCard):'Picture the key idea as one vivid action, then say the action aloud once.');
+    cardFb=window.SFFeedback?SFFeedback.cardAnswer(curCard,'mnemonic').text:(curCard.aiMnemonic||curCard.back);
+    cardFbKind='mnemonic';
     if(!curCard.aiMnemonic){curCard.aiMnemonic=cardFb;save()}
     render();return;
   }
@@ -1927,6 +1937,48 @@ function generateFlashcardAnswer(card){
   if(!core)return explain||`A direct answer to “${front||'this question'}” is not in the saved notes yet.`;
   const extra=related.filter(x=>x&&x!==core).slice(0,2);
   return [core,explain,extra.length?('Related: '+extra.join(' ')):'',].filter(Boolean).join(' ');
+}
+
+// Rating bars for answers whose text lives in view state.
+function cardFbBar(){
+  const c=curCard;
+  if(!window.SFFeedback||!c||!cardFbKind)return '';
+  return SFFeedback.bar('card',SFFeedback.cardOpts(c,cardFbKind,cardFb,t=>{if(curCard===c)cardFb=t}));
+}
+function recapBar(){
+  if(!window.SFFeedback||!recapTxt)return '';
+  return SFFeedback.bar('recap',{id:'recap',surface:'recap',text:recapTxt,task:recapTask,versions:()=>({short:recapOffline('short'),steps:recapOffline('steps')}),onPick:t=>{recapTxt=t}});
+}
+function recapOffline(fmt){
+  const W=S.words||[],rows=[['Journal entries',S.mind.journal.length],['Cards',S.cards.length],['Words mastered',`${W.filter(w=>w.lvl==4).length}/${W.length}`]].concat((S.plan.goals||[]).slice(0,6).map(g=>[g.title,(+g.prog||0)+'%']));
+  return fmt==='steps'?rows.map(([k,v])=>`- ${k}: ${v}`).join('\n'):rows.map(([k,v])=>`${k}: ${v}`).join(', ');
+}
+function labGradeBar(L){
+  if(!window.SFFeedback||!labGradeRes)return '';
+  const miss=L.steps.filter((_,i)=>labAudit[i]!=='ok');
+  return SFFeedback.bar('labgrade',{id:'labgrade:'+labStartedTs,surface:'debrief',topics:SFFeedback.topicWords(L.title),text:labGradeRes,task:labGradeTask,
+    versions:()=>miss.length?{short:`Look again at: ${miss[0]}`,steps:miss.slice(0,5).map((s,i)=>`${i+1}. ${s}`).join('\n')}:{},onPick:t=>{labGradeRes=t}});
+}
+function labDebriefBar(L){
+  const i=labDebrief.length-1,m=labDebrief[i],q=labDebrief[i-1];
+  if(!window.SFFeedback||!m||m.r!=='a')return '';
+  return SFFeedback.bar('labdeb',{id:'labdeb:'+labStartedTs+':'+i,surface:'debrief',topics:SFFeedback.topicWords(L.title),text:m.t,fmt:m.f,task:q?labDebriefTask(L,q.t):'',
+    versions:()=>q?labDebriefOffline(L,q.t):{},onPick:(t,f)=>{m.t=t;m.f=f}});
+}
+function labDebriefTask(L,q){
+  return `Nursing lab debrief follow-up for "${L.title}". Rubric: ${L.steps.join('; ')}. Previous feedback: ${labGradeRes.slice(0,500)}. Student asks: "${q}". Reply concisely as a supportive clinical preceptor (<95 words).`;
+}
+function labDebriefOffline(L,q){
+  const ql=String(q).toLowerCase();
+  const hit=L.steps.findIndex(s=>s.toLowerCase().split(/\W+/).filter(w=>w.length>4).some(w=>ql.includes(w)));
+  const at=Math.max(0,hit>=0?hit:L.steps.findIndex((_,i)=>labAudit[i]!=='ok'));
+  if(/border|touch|glove|steril|waist|drop/.test(ql))return {
+    short:'If sterility is compromised (including the 1-inch outer border or hands dropping below waist), stop, verbalize the breach, discard contaminated supply, and restart with fresh sterile field/gloves.',
+    steps:'1. Stop as soon as sterility is in doubt. The 1-inch outer border and hands below the waist both count.\n2. Say the breach out loud.\n3. Discard the contaminated supplies.\n4. Restart with a fresh sterile field and gloves.'
+  };
+  const near=L.steps.slice(Math.max(0,at-1),at+2),out={short:`For "${L.title}", anchor on: "${L.steps[at]}".${L.verbal[0]?` Required verbal check: "${L.verbal[0]}".`:''}`};
+  if(near.length>1)out.steps=near.map((x,i)=>`${i+1}. ${x}${Math.max(0,at-1)+i===at?' (this one)':''}`).join('\n');
+  return out;
 }
 
 function startSpeechRecognizer({lang,continuous=false,interimResults=false,maxAlternatives=1,onAssign,onResult,onError,onEnd}){

@@ -1159,6 +1159,18 @@ html.wordhunt-lock .main,html.focus-lock .main{max-width:none;padding:0;margin:0
 .focus-fs{align-items:center;justify-content:center;gap:18px;text-align:center}
 .focus-fs .sf-big-val{font-size:clamp(48px,14vw,92px)}
 .clarify-echo{margin:10px 0 12px;padding:10px 0;border-top:1px solid var(--bd)}
+.ans-fb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;width:100%;margin:8px 0 0}
+.rv-fb+.ans-fb{max-width:760px;margin-inline:auto}
+.ans-fb .b{margin:0}
+.ans-fb .ans-quiet{background:transparent;color:var(--mut);padding:5px 8px}
+.ans-fb .ans-quiet:hover{background:var(--surf);color:var(--fg)}
+.ans-two{flex-direction:column;align-items:stretch;gap:8px}
+.ans-two>.b{align-self:center}
+.ans-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:8px}
+.ans-opt{display:flex;flex-direction:column;gap:6px;text-align:left;font:inherit;font-size:14.5px;line-height:1.5;cursor:pointer;overflow-wrap:anywhere}
+.ans-opt:hover{background:color-mix(in srgb,var(--fg) 8%,var(--surf))}
+.ans-opt:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.sq-tile .ans-opt,.sq-tile .ans-fb .b:not(.ans-quiet){background:var(--card)}
 .chat-rate{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .chat-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
 .chat-pair .sq-tile{cursor:pointer}
