@@ -112,13 +112,18 @@
   };
   // A nursing student cannot apply to RN/RPN posts. Keep the catalog pay floor unless the user sets a minimum.
   const LICENSED=/\b(rn|rpn|registered (practical )?nurse|infirmi[eè]re? (autoris[ée]e?|auxiliaire))\b/i;
-  const NEEDS_LICENCE=/\b(registered (practical )?nurse|rn|rpn|nurse practitioner|staff nurse|charge nurse|infirmi[eè]re?s?)\b/i;
-  const STUDENT_OK=/personal support|\bpsw\b|care aide|health ?care aide|nurse'?s? aide|orderly|porter|patient (care|transport|attendant)|attendant|nursing student|student nurse|extern|pr[ée]pos[ée]e?|aide[- ]soignant/i;
+  const NEEDS_LICENCE=/\b(registered (practical )?nurse|licensed practical nurse|rn|rpn|lpn|nurse practitioner|staff nurse|charge nurse|clinic nurse|nurse manager|clinical nurse educator|licensed nursing assistant|nurses?|infirmi[eè]re?s?)\b/i;
+  const STUDENT_OK=/personal support|\bpsw\b|care aide|health ?care aide|nurse'?s? aide|orderly|porter|patient (care|transport|attendant)|attendant|nursing student|student nurse|[ée]tudiante?\s+infirmi[eè]re?|extern|pr[ée]pos[ée]e?|aide[- ]soignant/i;
+  const nursingProgram=()=>{
+    const ctx=collectJobContext();
+    return /\bnursing\b|sciences infirmi/i.test([ctx.program].concat(ctx.programs||[]).join(' '));
+  };
   const isStudentNurse=()=>{
     const p=data().preferences;
     if(LICENSED.test(p.currentJob||''))return false;
     const t=[p.resume,p.skills,p.currentJob,(S.me&&S.me.bg)||''].join(' ');
-    return /nursing student|student nurse|(student|[ée]tudiante?)[^.\n]{0,40}(nurs|infirm)|(nurs|infirm)[^.\n]{0,40}(student|[ée]tudiante?)/i.test(t);
+    if(/nursing student|student nurse|(student|[ée]tudiante?)[^.\n]{0,40}(nurs|infirm)|(nurs|infirm)[^.\n]{0,40}(student|[ée]tudiante?)/i.test(t))return true;
+    return !String(p.resume||'').trim()&&nursingProgram();
   };
   const jobQueries=()=>{
     if(data().query)return [data().query];

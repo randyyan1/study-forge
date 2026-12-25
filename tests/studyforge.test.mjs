@@ -843,8 +843,21 @@ test('journal weekly and monthly analysis appear only when entries warrant them'
   assert.equal(ctx.journalCrisis('I feel unsafe inside my own head tonight.'), true);
   assert.equal(ctx.journalCrisis('Je veux me tuer ce soir.'), true);
   assert.equal(ctx.journalCrisis("I don't want to live."), true);
+  assert.equal(ctx.journalCrisis("I don't want to live anymore."), true);
   assert.equal(ctx.journalCrisis('Je ne veux plus vivre.'), true);
+  assert.equal(ctx.journalCrisis("Je n'ai plus envie de vivre."), true);
   assert.equal(ctx.journalCrisis("I don't want to live in Ottawa."), false);
+  assert.equal(ctx.journalCrisis("I don't want to live in Toronto"), false);
+  assert.equal(ctx.journalCrisis("I don't want to live at home"), false);
+  assert.equal(ctx.journalCrisis("I don't want to live with this pain."), false);
+  assert.equal(ctx.journalCrisis("I don't want to live with my parents."), false);
+  assert.equal(ctx.journalCrisis("I don't want to live on campus."), false);
+  assert.equal(ctx.journalCrisis("I don't want to live like this."), false);
+  assert.equal(ctx.journalCrisis("I don't want to live through another exam week."), false);
+  assert.equal(ctx.journalCrisis("J'ai encore plus envie de vivre."), false);
+  assert.equal(ctx.journalCrisis("J'ai envie de plus vivre."), false);
+  assert.equal(ctx.journalCrisis("J'ai encore plus le goût de vivre."), false);
+  assert.equal(ctx.journalCrisis('plus envie de vivre'), false);
   assert.equal(ctx.journalCrisis('I want to disappear into clinical.'), false);
   assert.match(ctx.journalLocalReply('Clinical was heavy and I could not sleep.', false), /still open|here with what you just wrote|hear|Clinical|sleep/i);
   assert.doesNotMatch(ctx.journalLocalReply('Clinical was heavy and I could not sleep.', false), /how did that make you feel/i);
@@ -981,6 +994,36 @@ test('nursing students see student-level roles above the pay floor, not licensed
   state.briefing.preferences.currentJob = 'Registered nurse';
   assert.equal(ctx.SFJobs.isStudentNurse(), false);
   assert.equal(ctx.SFJobs.deriveJobQuery(), 'nurse');
+});
+
+test('student nurse search keeps student titles and skips licensed nurse titles', () => {
+  const state = { briefing: { preferences: { resume: 'Nursing student in Ottawa.' }, accounts: {}, jobs: [], results: [] }, me: { bg: '' }, studyUnits: [], plan: { transcripts: [] }, mind: { journal: [] } };
+  const ctx = makeBrowserCtx({ S: state, esc: s => s, save: () => {}, render: () => {}, toast: () => {}, ACTIONS: {}, val: () => '', document: { addEventListener() {} } });
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/22-briefing.js'), 'utf8'), ctx);
+  const fit = title => ctx.SFJobs.jobFitsProfile({ title });
+  for (const title of ['Licensed Practical Nurse', 'Clinic Nurse', 'Nurse Manager', 'Nurse', 'Clinical Nurse Educator', 'licensed nursing assistant', 'registered nurse']) {
+    assert.equal(fit(title), false, title);
+  }
+  for (const title of ['personal support worker', 'health care aide', 'nursing student', 'porter', 'student nurse', 'nurse aide', 'Étudiante infirmière', 'étudiant infirmier']) {
+    assert.equal(fit(title), true, title);
+  }
+});
+
+test('empty resume with a Nursing program searches student roles', () => {
+  const unitState = { briefing: { preferences: { resume: '' }, accounts: {}, jobs: [], results: [] }, me: { bg: '' }, studyUnits: [{ program: 'Nursing', course: 'Pathophysiology' }], plan: { courses: [], transcripts: [] }, mind: { journal: [] }, problems: { matrixPointers: [] } };
+  const unitCtx = makeBrowserCtx({ S: unitState, esc: s => s, save: () => {}, render: () => {}, toast: () => {}, ACTIONS: {}, val: () => '', document: { addEventListener() {} } });
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/22-briefing.js'), 'utf8'), unitCtx);
+  assert.equal(unitCtx.SFJobs.isStudentNurse(), true);
+  assert.equal(unitCtx.SFJobs.deriveJobQuery(), 'personal support worker');
+  assert.equal(unitCtx.SFJobs.jobFitsProfile({ title: 'registered nurse' }), false);
+  assert.equal(unitCtx.SFJobs.jobFitsProfile({ title: 'personal support worker' }), true);
+
+  const transcriptState = { briefing: { preferences: { resume: '' }, accounts: {}, jobs: [], results: [] }, me: { bg: '' }, studyUnits: [], plan: { courses: [], transcripts: [{ programName: 'Nursing', courses: [] }] }, mind: { journal: [] }, problems: { matrixPointers: [] } };
+  const transcriptCtx = makeBrowserCtx({ S: transcriptState, esc: s => s, save: () => {}, render: () => {}, toast: () => {}, ACTIONS: {}, val: () => '', document: { addEventListener() {} } });
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/22-briefing.js'), 'utf8'), transcriptCtx);
+  assert.equal(transcriptCtx.SFJobs.isStudentNurse(), true);
+  assert.equal(transcriptCtx.SFJobs.deriveJobQuery(), 'personal support worker');
+  assert.equal(transcriptCtx.SFJobs.jobFitsProfile({ title: 'Nurse' }), false);
 });
 
 test('import folder follows the latest class unit and job search keeps a saved area', () => {
@@ -1654,7 +1697,14 @@ test('journal companion stays in English unless the text is actually French', ()
   const french = ctx.SFJournalChat.reply('Je ne peux pas commencer le travail. Je me sens dispersé.', false);
   assert.match(french, /On dirait|Je suis/i);
   assert.match(ctx.SFJournalChat.reply("I don't want to live.", false), /trusted person|crisis line/i);
-  assert.match(ctx.SFJournalChat.reply('Je veux plus vivre.', false), /personne de confiance|ligne de crise/i);
+  assert.match(ctx.SFJournalChat.reply("I don't want to live anymore.", false), /trusted person|crisis line/i);
+  assert.match(ctx.SFJournalChat.reply('Je ne veux plus vivre.', false), /personne de confiance|ligne de crise/i);
+  for (const line of ["I don't want to live with this pain.", "I don't want to live with my parents.", "I don't want to live on campus.", "I don't want to live like this.", "I don't want to live through another exam week.", "I don't want to live in Toronto", "I don't want to live at home"]) {
+    assert.doesNotMatch(ctx.SFJournalChat.reply(line, false), /crisis line|9-8-8/i, line);
+  }
+  for (const line of ["J'ai encore plus envie de vivre.", "J'ai envie de plus vivre.", "J'ai encore plus le goût de vivre.", 'plus envie de vivre', 'Je veux plus vivre.']) {
+    assert.doesNotMatch(ctx.SFJournalChat.reply(line, false), /ligne de crise|9-8-8/i, line);
+  }
   const disappearClinical = ctx.SFJournalChat.reply('I want to disappear into clinical.', false);
   assert.doesNotMatch(disappearClinical, /crisis line|9-8-8/i);
   assert.match(disappearClinical, /clinical/i);
