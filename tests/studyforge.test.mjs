@@ -1455,7 +1455,7 @@ test('training side effects stay tied to real study outcomes', () => {
   const events = fs.readFileSync(path.join(root, 'js/08a-events.js'), 'utf8');
   const matrix = fs.readFileSync(path.join(root, 'js/brain-matrix.js'), 'utf8');
   assert.doesNotMatch(companion, /trainFromTurn\(/);
-  assert.doesNotMatch(nnSrc, /route:changed/);
+  // Opening a section is not a sample. Time spent working in it is a weak one, tested with the visit test below.
   assert.doesNotMatch(briefing, /trainStep\('plan'/);
   assert.match(events, /trainStep\('read',q\/5,undefined,\{source:'literature-rating'/);
   assert.doesNotMatch(events, /for\(let n=1;n<=3;n\+\+\)SFNeuralNet\.trainStep\('read'/);
@@ -6253,6 +6253,147 @@ test('optional IBKR poll fails closed and never calls Apps Script', async () => 
     if (prevUrl == null) delete process.env.KILL_SWITCH_STATUS_URL; else process.env.KILL_SWITCH_STATUS_URL = prevUrl;
     if (prevLegacy == null) delete process.env.APPS_SCRIPT_STATUS_URL; else process.env.APPS_SCRIPT_STATUS_URL = prevLegacy;
   }
+});
+
+function makeNeuralCtx(extra = {}) {
+  const state = {
+    cards: [], lib: [], books: [], words: [],
+    problems: { hist: [], daily: {}, tracks: {} },
+    mind: { journal: [], focus: {}, readScores: [], echoes: [] },
+    plan: { goals: [], courses: [] },
+    finance: {},
+    brain: { policy: {}, cardGenMatrix: { angleWeights: {} } }
+  };
+  const ctx = makeBrowserCtx(Object.assign({ S: state, save: () => {}, today: () => '2026-12-24' }, extra));
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/20-personal-neural-net.js'), 'utf8'), ctx);
+  return ctx;
+}
+
+// A learner with habits: study when cards are due and read otherwise in the morning,
+// problems until the quota is met in the afternoon.
+function habitSamples(seed, count) {
+  let a = seed;
+  const rnd = () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296; };
+  return Array.from({ length: count }, () => {
+    const hour = rnd() < 0.5 ? 9 : 15;
+    const x = Array.from({ length: 64 }, () => 0.3 + 0.1 * rnd());
+    const due = rnd();
+    const quota = rnd();
+    x[0] = due;
+    x[17] = quota;
+    x[59] = (Math.sin((2 * Math.PI * hour) / 24) + 1) / 2;
+    const section = hour === 9 ? (due > 0.5 ? 'study' : 'read') : (quota < 0.5 ? 'problems' : 'notes');
+    return { x, hour, section };
+  });
+}
+
+test('personal net learns habits the hourly baseline cannot see, without drifting to journal', () => {
+  const nn = makeNeuralCtx().SFNeuralNet;
+  habitSamples(11, 220).forEach(s => nn.trainStep(s.section, 1, s.x, { hour: s.hour }));
+  const unseen = habitSamples(99, 200).map(s => ({ x: s.x, hour: s.hour, targetIdx: nn.SECTIONS.indexOf(s.section) }));
+  const cmp = nn.evaluateAgainstBaselines(nn.ensureNet(), { validationSet: unseen });
+  assert.ok(cmp.nnActAcc > cmp.baseActAcc + 0.15, `net ${cmp.nnActAcc} vs baseline ${cmp.baseActAcc}`);
+  const journal = unseen.reduce((sum, s) => sum + nn.forward(s.x).probs[5], 0) / unseen.length;
+  assert.ok(journal < 0.15, `journal share ${journal} for a learner who never journals`);
+});
+
+test('extra journal nodes do not raise the journal prediction', () => {
+  const nn = makeNeuralCtx().SFNeuralNet;
+  const x = habitSamples(5, 1)[0].x;
+  const before = nn.forward(x).probs[5];
+  for (let i = 0; i < 20; i++) nn.ensureNamedNode(`train-journal-${i}`, 'journal');
+  assert.ok(nn.forward(x).probs[5] <= before + 0.02);
+});
+
+test('background worker trains with the same code as the main thread', () => {
+  const nn = makeNeuralCtx().SFNeuralNet;
+  habitSamples(3, 40).forEach(s => nn.trainStep(s.section, 1, s.x, { hour: s.hour, recallY: 0.8, sec: 7 }));
+  const net = nn.ensureNet();
+  const hv = nn.exportHeavyState();
+  const gates = [1, 1, 1, 1, 1, 1];
+  const local = nn.consolidateLocal(net, net, hv.anchorWeights, hv.fisherDiag, hv.moments, hv.replayBuffer, hv.validationSet, net.hyper, gates);
+
+  let workerSrc = '';
+  const wlCtx = makeBrowserCtx({
+    SFNeuralNet: nn,
+    navigator: { hardwareConcurrency: 8, userAgent: 'Macintosh Mac OS X' },
+    performance: { now: () => 0 },
+    Blob: class { constructor(parts) { workerSrc = parts.join(''); } },
+    URL: { createObjectURL: () => 'blob:x', revokeObjectURL() {} },
+    Worker: class { postMessage() {} }
+  });
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/19-workload-optimizer.js'), 'utf8'), wlCtx);
+  wlCtx.SFWorkload.runHeavy('neuralConsolidate', {}, () => null);
+  const replies = [];
+  const self = { postMessage: m => replies.push(m) };
+  vm.runInContext(workerSrc, vm.createContext({ self, performance: { now: () => 0 } }));
+  self.onmessage({ data: JSON.parse(JSON.stringify({
+    id: 1, kind: 'neuralConsolidate', net, anchor: hv.anchorWeights, fisher: hv.fisherDiag, moments: hv.moments,
+    batch: hv.replayBuffer, valSlice: hv.validationSet, hyper: net.hyper, gmGates: gates
+  })) });
+  assert.equal(replies[0].error, undefined);
+  assert.equal(JSON.stringify(replies[0].result.weights), JSON.stringify(local.weights));
+  assert.equal(replies[0].result.promoted, local.promoted);
+});
+
+function neuralBusCtx() {
+  const listeners = {};
+  let now = Date.parse('2026-12-24T15:00:00Z');
+  class Clock extends Date {
+    constructor(...a) { super(...(a.length ? a : [now])); }
+    static now() { return now; }
+  }
+  let handler = null;
+  const ctx = makeNeuralCtx({
+    Date: Clock,
+    document: { hidden: false, addEventListener: (type, fn) => { listeners[type] = fn; } },
+    SFBus: { on: (_, fn) => { handler = fn; } }
+  });
+  const nn = ctx.SFNeuralNet;
+  return {
+    ctx, nn, listeners,
+    emit: (event, payload) => handler({ event, payload }),
+    wait: sec => { now += sec * 1000; }
+  };
+}
+
+test('the network learns from time spent in a section that emits no events of its own', () => {
+  const { nn, emit, wait, listeners } = neuralBusCtx();
+  const count = sec => (nn.ensureNet().sectionCounts || {})[sec] || 0;
+  emit('route:changed', { sec: 'plan', sub: 'cal' });
+  emit('route:changed', { sec: 'mind', sub: 'words' });
+  const before = count('mind');
+  listeners.click();
+  wait(30);
+  emit('route:changed', { sec: 'read', sub: 'books' });
+  assert.equal(count('mind'), before + 1);
+  // Too short, no input, or already taught by a real event: not counted
+  const read = count('read');
+  listeners.click();
+  wait(5);
+  emit('route:changed', { sec: 'read', sub: 'reader' });
+  wait(60);
+  emit('route:changed', { sec: 'journal', sub: 'write' });
+  assert.equal(count('read'), read);
+  const journal = count('journal');
+  listeners.keydown();
+  emit('journal:saved', {});
+  wait(60);
+  emit('route:changed', { sec: 'settings', sub: '' });
+  assert.equal(count('journal'), journal + 1);
+});
+
+test('finished goals and followed-through decisions pull harder, and never count as card recall', () => {
+  const { ctx, nn } = neuralBusCtx();
+  ctx.S.plan.goals = [{ id: 'g1', prog: 100 }, { id: 'g2', prog: 40 }];
+  const map = nn.mapEventToTarget;
+  assert.ok(map('goal:updated', { id: 'g1' }).reward > map('goal:updated', { id: 'g2' }).reward);
+  assert.ok(map('decision:outcome', { section: 'read', actualOutcome: 1 }).reward > map('decision:outcome', { section: 'read', actualOutcome: 0 }).reward);
+  assert.equal(map('decision:outcome', { section: 'read', actualOutcome: 0 }).reward, 0.25);
+  ['goal:updated', 'focus:completed'].forEach(ev => {
+    const { meta } = map(ev, { id: 'g1' });
+    assert.ok(meta.recallY == null && meta.ok == null && meta.acc == null);
+  });
 });
 
 test('condition notes keep the condition on the front and the outcome on the back', () => {
