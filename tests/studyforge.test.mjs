@@ -1011,6 +1011,29 @@ test('nursing students see student-level roles above the pay floor, not licensed
   assert.equal(ctx.SFJobs.deriveJobQuery(), 'nurse');
 });
 
+test('comma decimals in minimum pay stay hourly floors', () => {
+  const state = { briefing: { preferences: { resume: 'Nursing student in Ottawa.' }, accounts: {}, jobs: [], results: [] }, me: { bg: '' }, studyUnits: [], mind: { journal: [] } };
+  const ctx = makeBrowserCtx({ S: state, esc: s => s, save: () => {}, render: () => {}, toast: () => {}, ACTIONS: {}, val: () => '', document: { addEventListener() {} } });
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/22-briefing.js'), 'utf8'), ctx);
+  const titles = () => ctx.SFJobs.keepStrongJobs([
+    { title: 'personal support worker', pay: '$28.00 hourly' },
+    { title: 'personal support worker', pay: '$23.00 hourly' },
+    { title: 'personal support worker', pay: '$22.50 hourly' },
+    { title: 'personal support worker', pay: '$22.00 hourly' },
+    { title: 'registered nurse', pay: '$45.00 hourly' }
+  ]).map(job => `${job.title}:${job.pay}`).join();
+  const keptAt22 = 'personal support worker:$28.00 hourly,personal support worker:$23.00 hourly,personal support worker:$22.50 hourly,personal support worker:$22.00 hourly';
+  const keptAt2250 = 'personal support worker:$28.00 hourly,personal support worker:$23.00 hourly,personal support worker:$22.50 hourly';
+  for (const minPay of ['22', '$22', '$22/hour', '22/hour']) {
+    state.briefing.preferences.minPay = minPay;
+    assert.equal(titles(), keptAt22, minPay);
+  }
+  for (const minPay of ['22.50', '22,50', '$22,50', '22,50/hour', '$22,50/hour']) {
+    state.briefing.preferences.minPay = minPay;
+    assert.equal(titles(), keptAt2250, minPay);
+  }
+});
+
 test('student nurse search keeps student titles and skips licensed nurse titles', () => {
   const state = { briefing: { preferences: { resume: 'Nursing student in Ottawa.' }, accounts: {}, jobs: [], results: [] }, me: { bg: '' }, studyUnits: [], plan: { transcripts: [] }, mind: { journal: [] } };
   const ctx = makeBrowserCtx({ S: state, esc: s => s, save: () => {}, render: () => {}, toast: () => {}, ACTIONS: {}, val: () => '', document: { addEventListener() {} } });
@@ -1022,6 +1045,117 @@ test('student nurse search keeps student titles and skips licensed nurse titles'
   for (const title of ['personal support worker', 'health care aide', 'nursing student', 'porter', 'student nurse', 'nurse aide', "nurse's aide", 'nurses aide', 'Nursing aide', 'Étudiante infirmière', 'étudiant infirmier']) {
     assert.equal(fit(title), true, title);
   }
+  for (const title of ['hospital porter', 'patient attendant', 'patient care attendant', 'patient transport attendant', 'nursing extern', 'extern', 'attendant']) {
+    assert.equal(fit(title), true, title);
+  }
+  for (const title of ['Nurse Externship', 'Nursing Externship', 'Externship', 'Externe', 'Nurse Extern', 'Nursing Extern', 'Infirmière externe']) {
+    assert.equal(fit(title), true, title);
+  }
+  for (const title of ['External Nurse Specialist', 'Health Reporter', 'external auditor', 'External Affairs Officer', 'Reporter']) {
+    assert.equal(fit(title), false, title);
+  }
+  for (const title of ['registered nurse externe', 'RN externe', 'infirmière autorisée externe', 'registered nurse externship', 'RPN externe', 'LPN externship']) {
+    assert.equal(fit(title), false, title);
+  }
+  for (const title of ['Staff Nurse Aide', 'Clinic Nurse Aide', 'staff nurse aide', 'clinic nurse aide']) {
+    assert.equal(fit(title), true, title);
+  }
+  for (const title of ['Externat', 'Externats', 'Externat en soins infirmiers', 'externat', 'externats']) {
+    assert.equal(fit(title), true, title);
+  }
+  for (const title of [
+    'Personal Support Worker - RN Supervision',
+    'Nursing Extern - Pathway to RN',
+    'hospital porter - RN Supervision',
+    'Hospital Porter RN Supervision',
+    'patient attendant - RN Supervision',
+    'patient attendant RN supervision',
+    'PSW - RN Supervision',
+    'PSW RN Supervision',
+    'personal support worker',
+    'nursing extern',
+    'porter'
+  ]) {
+    assert.equal(fit(title), true, title);
+  }
+  const kept = ctx.SFJobs.keepStrongJobs([
+    { title: 'External Nurse Specialist', pay: '$40.00 hourly' },
+    { title: 'Health Reporter', pay: '$35.00 hourly' },
+    { title: 'personal support worker', pay: '$28.00 hourly' },
+    { title: 'hospital porter', pay: '$27.00 hourly' },
+    { title: 'patient attendant', pay: '$27.50 hourly' },
+    { title: 'nursing extern', pay: '$28.50 hourly' },
+    { title: 'Nurse Externship', pay: '$29.00 hourly' },
+    { title: 'Nursing Externship', pay: '$29.50 hourly' },
+    { title: 'Externship', pay: '$30.00 hourly' },
+    { title: 'Externe', pay: '$30.50 hourly' },
+    { title: 'Infirmière externe', pay: '$31.00 hourly' },
+    { title: 'registered nurse externe', pay: '$40.00 hourly' },
+    { title: 'RN externe', pay: '$41.00 hourly' },
+    { title: 'infirmière autorisée externe', pay: '$42.00 hourly' },
+    { title: 'registered nurse externship', pay: '$43.00 hourly' },
+    { title: 'registered nurse', pay: '$45.00 hourly' },
+    { title: 'Externat en soins infirmiers', pay: '$28.75 hourly' },
+    { title: 'Personal Support Worker - RN Supervision', pay: '$28.25 hourly' },
+    { title: 'Nursing Extern - Pathway to RN', pay: '$29.25 hourly' }
+  ]).map(job => job.title).join();
+  assert.equal(kept, 'personal support worker,hospital porter,patient attendant,nursing extern,Nurse Externship,Nursing Externship,Externship,Externe,Infirmière externe,Externat en soins infirmiers,Personal Support Worker - RN Supervision,Nursing Extern - Pathway to RN');
+});
+
+test('student nurse search keeps Externat titles and RN supervision student roles', () => {
+  const resumes = [
+    'Nursing student in Ottawa.',
+    'Nursing student in Ottawa. Hospital clinical placement and patient care.'
+  ];
+  for (const resume of resumes) {
+    const state = { briefing: { preferences: { resume }, accounts: {}, jobs: [], results: [] }, me: { bg: '' }, studyUnits: [], plan: { transcripts: [] }, mind: { journal: [] } };
+    const ctx = makeBrowserCtx({ S: state, esc: s => s, save: () => {}, render: () => {}, toast: () => {}, ACTIONS: {}, val: () => '', document: { addEventListener() {} } });
+    vm.runInContext(fs.readFileSync(path.join(root, 'js/22-briefing.js'), 'utf8'), ctx);
+    const fit = title => ctx.SFJobs.jobFitsProfile({ title });
+    for (const title of ['Externat', 'Externats', 'Externat en soins infirmiers', 'Externe', 'Nurse Externship', 'Nursing Externship', 'Externship', 'Nurse Extern', 'Nursing Extern', 'Infirmière externe', 'nurse aide', 'Staff Nurse Aide', 'Clinic Nurse Aide']) {
+      assert.equal(fit(title), true, `${resume} :: ${title}`);
+    }
+    for (const title of ['Personal Support Worker - RN Supervision', 'Nursing Extern - Pathway to RN', 'hospital porter - RN Supervision', 'patient attendant - RN Supervision', 'PSW - RN Supervision']) {
+      assert.equal(fit(title), true, `${resume} :: ${title}`);
+    }
+    for (const title of ['RN externe', 'registered nurse externe', 'registered nurse', 'nursing supervisor', 'director of nursing', 'Health Reporter', 'External Nurse Specialist', 'RPN externe', 'LPN externship']) {
+      assert.equal(fit(title), false, `${resume} :: ${title}`);
+    }
+    const kept = ctx.SFJobs.keepStrongJobs([
+      { title: 'Externat', pay: '$28.00 hourly' },
+      { title: 'Externats', pay: '$28.10 hourly' },
+      { title: 'Externat en soins infirmiers', pay: '$28.20 hourly' },
+      { title: 'Personal Support Worker - RN Supervision', pay: '$28.30 hourly' },
+      { title: 'Nursing Extern - Pathway to RN', pay: '$28.40 hourly' },
+      { title: 'RN externe', pay: '$40.00 hourly' },
+      { title: 'registered nurse externe', pay: '$41.00 hourly' },
+      { title: 'Health Reporter', pay: '$35.00 hourly' },
+      { title: 'External Nurse Specialist', pay: '$40.00 hourly' },
+      { title: 'registered nurse', pay: '$45.00 hourly' }
+    ]).map(job => job.title).join();
+    assert.equal(kept, 'Externat,Externats,Externat en soins infirmiers,Personal Support Worker - RN Supervision,Nursing Extern - Pathway to RN', resume);
+  }
+});
+
+test('student nurse search keeps nurse aides and drops Health Reporter on a clinical resume', () => {
+  const state = { briefing: { preferences: { resume: 'Nursing student in Ottawa. Hospital clinical placement and patient care.' }, accounts: {}, jobs: [], results: [] }, me: { bg: '' }, studyUnits: [], plan: { transcripts: [] }, mind: { journal: [] } };
+  const ctx = makeBrowserCtx({ S: state, esc: s => s, save: () => {}, render: () => {}, toast: () => {}, ACTIONS: {}, val: () => '', document: { addEventListener() {} } });
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/22-briefing.js'), 'utf8'), ctx);
+  const fit = title => ctx.SFJobs.jobFitsProfile({ title });
+  for (const title of ['Staff Nurse Aide', 'Clinic Nurse Aide', 'nurse aide', 'Nursing aide']) {
+    assert.equal(fit(title), true, title);
+  }
+  for (const title of ['Health Reporter', 'External Nurse Specialist', 'registered nurse', 'Staff Nurse', 'Clinic Nurse']) {
+    assert.equal(fit(title), false, title);
+  }
+  const kept = ctx.SFJobs.keepStrongJobs([
+    { title: 'Staff Nurse Aide', pay: '$28.00 hourly' },
+    { title: 'Clinic Nurse Aide', pay: '$28.50 hourly' },
+    { title: 'Health Reporter', pay: '$35.00 hourly' },
+    { title: 'External Nurse Specialist', pay: '$40.00 hourly' },
+    { title: 'personal support worker', pay: '$28.00 hourly' }
+  ]).map(job => job.title).join();
+  assert.equal(kept, 'Staff Nurse Aide,Clinic Nurse Aide,personal support worker');
 });
 
 test('empty resume with a Nursing program searches student roles', () => {
