@@ -1,5 +1,5 @@
 /* StudyForge v8 Offline-First App Shell + CDN Runtime/Pre-Warm Cache Service Worker */
-const SHELL_CACHE = 'studyforge-v8-shell-v116';
+const SHELL_CACHE = 'studyforge-v8-shell-v118';
 const CDN_CACHE = 'studyforge-v8-cdn-v1';
 const APP_SHELL = [
   './',
@@ -19,6 +19,7 @@ const APP_SHELL = [
   './js/02-navigation-state.js',
   './js/brain-matrix.js',
   './js/21-behavior-telemetry.js',
+  './js/31-decision-learner.js',
   './js/20-personal-neural-net.js',
   './js/26-journal-companion.js',
   './data/journal-companion-pretrain.json',
@@ -39,6 +40,8 @@ const APP_SHELL = [
   './js/08a-events.js',
   './js/08b-sync-boot.js',
   './js/25-notify.js',
+  './js/29-study-topics.js',
+  './js/30-literature-picks.js',
   './js/22-briefing.js',
   './js/24-program-reference.js',
   './js/23-ui-tweaks.js',

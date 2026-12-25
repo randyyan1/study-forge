@@ -13,6 +13,7 @@ An offline-first, connected study, reading, and journaling workspace built to ru
 - `js/01b-tts-words-i18n.js` — Neural/browser TTS, AI HD Ear, PIN & AES-GCM crypto, unified Anki Word DB (with `SFBus`), EN/FR i18n, and silent milestones.
 - `js/02-navigation-state.js` — Navigation structure, router (with hash deep-linking), view state, session modals, study/grade helpers, and live chat journal.
 - `js/brain-matrix.js` — **Central nervous system**: `SFBus` cross-section event bus, `SFBrain` live signal engine, Exam Countdown Pacing Calculator, Burnout / Load Guard, Eisenhower Decision Matrix state, cross-section context banners, and Section I nightly synthesis.
+- `js/31-decision-learner.js` — Learns from every event, click and screen change. Predicts the next activity and how it will go, checks each prediction, and feeds the Decision Matrix as far as its record allows.
 - `js/03-wordhunt-eye-coach.js` — Word Hunt swipe + trie solver, Eye Training canvas, and Speak & Read coach.
 - `js/04a-anatomy-data.js` — 3D anatomy, pathology, chemistry, and OSCE lab reference data.
 - `js/04b-3d-labs-pdf.js` — Three.js 3D anatomy/chemistry engine, lab camera observer, and PDF.js reader.
@@ -23,6 +24,8 @@ An offline-first, connected study, reading, and journaling workspace built to ru
 - `js/08a-events.js` — Declarative `ACTIONS` map delegation, closed-loop Reading → Cards/Lab generator, full `SFBus` mutator wiring, pointer/keyboard handlers.
 - `js/08b-sync-boot.js` — `SFHub` Cloud Sync, Electron weekly auto-backup bridge, PWA install / SW registration, IndexedDB hydration, and boot.
 - `js/28-drive-cloud.js` — Drive folder sync, overnight brief handoff, and remote kill-switch polling. No Apps Script deployment.
+- `js/29-study-topics.js` — One recency-weighted topic list from reviewed cards, reading, imports and journal entries, used by job matching and literature.
+- `js/30-literature-picks.js` — Open-access paper picks from Europe PMC for the current study topics. Only topic words are sent.
 - `js/09-palette-shortcuts.js` — `⌘K` / `Ctrl+K` Command Palette, `⌘⇧F` / `Ctrl+Shift+F` Quick card, and flashcard/word-drill shortcuts (`Space`, `1–4`).
 - `desktop/` — Hardened OS launchers (`Start-StudyForge-Mac.command`, `Start-StudyForge-Windows.ps1` loopback-by-default with `-Lan` opt-in), Electron `9.0.0` wrapper (`package.json`, `main.js`, `preload.js`, `entitlements.mac.plist`, `README-MAC.md`), local cloud handler (`sf-cloud.mjs`, `sf-serve.mjs`), IBKR VPS Relay (`ibkr-relay-template.mjs`), and Linux VPS scripts (`vps/`).
 

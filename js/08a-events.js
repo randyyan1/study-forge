@@ -337,7 +337,7 @@ const ACTIONS={
   },
   libopenote:async t=>{
     const doc=(S.lib||[]).find(x=>x.id==t.dataset.id);if(!doc)return;
-    doc.opened=true;save();
+    doc.opened=true;doc.openedAt=Date.now();save();
     noteActiveId=doc.id;
     setRoute('study','notes');
     openGoalGate('Notes',doc.title,async(goal,min)=>{
@@ -562,10 +562,19 @@ const ACTIONS={
     save();toast('Rating saved');render();
   },
   litsearch:async()=>{
-    if(!window.SFResearch||!hasAI())return;
+    // Study topics first: this search needs no AI key.
+    if(window.SFLit&&SFLit.topics(1).length){
+      const run=SFLit.refresh(true);
+      render();
+      const ok=await run;
+      toast(ok?'Papers updated from your study topics':'No new papers found right now');
+      render();
+      if(ok||!hasAI())return;
+    }
+    if(!window.SFResearch||!hasAI()){toast('Review, read or import something first so papers can match it');return}
     render();
     try{
-      const r=await SFResearch.researchPapers(S.me&&S.me.bg?S.me.bg:'Chemistry, Physics, Medicine, Nursing');
+      const r=await SFResearch.researchPapers(window.SFTopics&&SFTopics.terms({limit:1}).length?SFTopics.terms({limit:6}).map(t=>t.term):(S.me&&S.me.bg?S.me.bg:undefined));
       const open=(r&&Array.isArray(r.data)?r.data:[]).filter(it=>it&&window.isOpenLiteratureUrl&&isOpenLiteratureUrl(it.url));
       if(open.length){
         S.mind.brec={d:today(),items:open.slice(0,6)};
@@ -673,7 +682,7 @@ const ACTIONS={
   // Reading & Closed-Loop Cards / OSCE Labs
   ropen:t=>{
     const doc=S.lib.find(x=>x.id==t.dataset.id);if(!doc)return;
-    doc.opened=true;save();
+    doc.opened=true;doc.openedAt=Date.now();save();
     openGoalGate('Reading',doc.title,async(goal,min)=>{
       cd=doc;
       const getPgs=(window.SFStorage&&SFStorage.tgetPages)?SFStorage.tgetPages:tget;
@@ -988,6 +997,7 @@ const ACTIONS={
   },
   notesel:async t=>{
     const doc=(S.lib||[]).find(x=>x.id==t.dataset.id);if(!doc)return;
+    doc.openedAt=Date.now();
     noteActiveId=doc.id;
     openGoalGate('Notes',doc.title,async(goal,min)=>{
       cd=doc;
@@ -1011,7 +1021,7 @@ const ACTIONS={
     const putPgs=(window.SFStorage&&SFStorage.tputPages)?SFStorage.tputPages:tput;
     await putPgs(fid,pages);
     const doc={id:fid,title:note.title,n:pages.length||1,pos:0,hl:[],isPdf:false,ext:'TXT',wpm:(S.rd&&S.rd.baseWpm)||210};
-    S.lib.push(doc);save();
+    doc.ts=Date.now();S.lib.push(doc);save();
     noteActiveId=doc.id;
     openGoalGate('Notes',doc.title,(goal,min)=>{
       cd=doc;rtx=pages;pdfDocObj=null;readerFs=false;noteReaderActive=true;
@@ -1131,7 +1141,7 @@ const ACTIONS={
     await runImport([],text);
   },
   gen:async()=>{if(!hasAI())return;const p=val('p').trim();if(!p)return;const pr=(val('progIn')||'General').trim()||'General',yr=(val('yearIn')||'Year 1').trim()||'Year 1',cr=(val('crsIn')||val('d')||'AI Generated').trim()||'AI Generated',un=(val('unitIn')||'Unit 1').trim()||'Unit 1',dk=(val('d')||cr||'AI Generated').trim()||'AI Generated';genBusy=true;render();try{const r=await askGemini(`Turn into 5 flashcards. Return ONLY JSON array [{"front":"","back":""}]:\n${p.slice(0,4000)}`,{json:true,bg:false,maxOut:700});if(Array.isArray(r.data)){r.data.forEach(c=>{addCard(c.front,c.back,dk);const nc=S.cards[S.cards.length-1];nc.program=pr;nc.year=yr;nc.course=cr;nc.unit=un});save();emitCardChange({source:'ai',count:r.data.length,deck:dk});addMsg=`Generated ${r.data.length} cards into ${dk}.`}}catch(x){addMsg='Generation failed: '+x.message}genBusy=false;render()},
-  nadd:()=>{const ti=val('nt').trim();if(!ti)return;const body=val('noteBody').trim();S.docs.push({id:rid(),title:ti,url:val('nu').trim(),body});if(window.SFBrain&&SFBrain.observeWriting)SFBrain.observeWriting(ti+' '+body,'Note');save();toast('Note saved to Library');render()},
+  nadd:()=>{const ti=val('nt').trim();if(!ti)return;const body=val('noteBody').trim();S.docs.push({id:rid(),ts:Date.now(),title:ti,url:val('nu').trim(),body});if(window.SFBrain&&SFBrain.observeWriting)SFBrain.observeWriting(ti+' '+body,'Note');save();toast('Note saved to Library');render()},
   notetoreader:async()=>{
     const ti=val('nt').trim()||'Imported Note', body=val('noteBody').trim();
     if(!body){toast('Paste or import note text first');return}
@@ -1140,7 +1150,7 @@ const ACTIONS={
     if(curP.trim())pages.push(curP.trim());
     const fid=rid();await tput(fid,pages);
     const doc={id:fid,title:ti,n:pages.length||1,pos:0,hl:[],isPdf:false,wpm:(S.rd&&S.rd.baseWpm)||210};
-    S.lib.push(doc);save();
+    doc.ts=Date.now();S.lib.push(doc);save();
     cd=doc;rtx=pages;pdfDocObj=null;readerFs=true;readerChrome=true;rsOpen=false;rHlOpen=false;rToolsOpen=false;rQuickMode='';rLastDocKey='';
     pageActiveMs=0;if(typeof resumeReaderClock==='function')resumeReaderClock();else pageStartTs=Date.now();
     toast('Opened in Reader');setRoute('read','reader');
