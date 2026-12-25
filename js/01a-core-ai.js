@@ -622,13 +622,37 @@ async function quarantineDurableLiveWritten(quarantine){
   if(expectCards.some(id=>!cardSet.has(id))||expectBooks.some(id=>!bookSet.has(id)))return false;
   return true;
 }
+async function liveSnapshotDurable(snap){
+  try{return !!(snap&&snap.ok&&await heavySnapshotRestored(snap))}catch(_){return false}
+}
 async function quarantineUnrestoredBackup(snap){
   // If the live snapshot cannot be written back, hide the leftover backup so the
   // next hydrate cannot reload it as if restore had succeeded.
   const marker={t:Date.now(),heavy:snap&&snap.ok?snap.heavy:null,shards:snap&&snap.ok?snap.shards:[]};
-  // A failed marker write must leave __sf_heavy and shards intact. The next boot
-  // still needs those keys to reload cards and books that exist only in IndexedDB.
-  try{await tputStrict('__sf_restore_quarantine',marker)}catch(_){return}
+  let marked=false;
+  try{await tputStrict('__sf_restore_quarantine',marker);marked=true}catch(_){}
+  if(!marked){
+    // Live rollback writes may have failed, so leftover __sf_heavy is the backup.
+    // Keep that store if the live snapshot is already durable. Otherwise write the
+    // live snapshot back, or save it on a fallback key the next boot can reload.
+    if(await liveSnapshotDurable(snap))return;
+    try{
+      if(snap&&snap.ok){
+        await rewriteHeavyStore(snap);
+        if(await liveSnapshotDurable(snap))return;
+      }
+    }catch(_){}
+    try{
+      await persistHeavyToIdb(true);
+      if(await liveSnapshotDurable(snap))return;
+    }catch(_){}
+    try{
+      await tputStrict('__sf_restore_live',marker);
+    }catch(_){}
+    // A failed marker write must not delete __sf_heavy or rewrite shards. Hydrate
+    // reloads the fallback live snapshot when that write landed.
+    return;
+  }
   try{
     const curRead=await tgetChecked('__sf_heavy');
     const cur=curRead.ok?curRead.value:null;
@@ -932,22 +956,29 @@ async function hydrateHeavyFromIdb(){
       }
     }catch(_){_idbHydrateFailed=true}
   }
+  let qReadOk=true;
+  let quarantine=null;
   const qRead=await tgetChecked('__sf_restore_quarantine');
-  if(!qRead.ok)_idbHydrateFailed=true;
-  const quarantine=qRead.ok?qRead.value:null;
+  if(!qRead.ok){qReadOk=false;_idbHydrateFailed=true}
+  else if(qRead.value)quarantine=qRead.value;
+  if(qReadOk&&!quarantine){
+    const liveRead=await tgetChecked('__sf_restore_live');
+    if(!liveRead.ok){qReadOk=false;_idbHydrateFailed=true}
+    else if(liveRead.value)quarantine=liveRead.value;
+  }
   const quarantined=!!quarantine;
   const hvRead=await tgetChecked('__sf_heavy');
   if(!hvRead.ok)_idbHydrateFailed=true;
   let hv=hvRead.ok?hvRead.value:null;
   let quarantineShards=null;
   // A failed quarantine read must not merge leftover backup __sf_heavy. A readable
-  // marker must reload the saved live snapshot, including cards and books that the
-  // compact localStorage copy truncated.
+  // marker, including the fallback live snapshot, must reload cards and books that
+  // the compact localStorage copy truncated.
   if(quarantined){
     if(quarantine.heavy&&typeof quarantine.heavy==='object')hv=quarantine.heavy;
     if(Array.isArray(quarantine.shards))quarantineShards=quarantine.shards;
   }
-  if(hv&&typeof hv==='object'&&qRead.ok){
+  if(hv&&typeof hv==='object'&&qReadOk){
     if((+hv.cardShards||0)>0){
       const cur=Array.isArray(S.cards)?S.cards:[];
       const byId=new Map();
@@ -1044,7 +1075,10 @@ async function hydrateHeavyFromIdb(){
       // persistHeavyToIdb swallows non-forced write failures. Matching in-memory
       // or leftover backup counts must not delete the marker unless durable live
       // cards and books from the quarantine snapshot were actually written.
-      if(await quarantineDurableLiveWritten(quarantine))await tdel('__sf_restore_quarantine');
+      if(await quarantineDurableLiveWritten(quarantine)){
+        await tdel('__sf_restore_quarantine');
+        await tdel('__sf_restore_live');
+      }
     }).catch(()=>{});
   }
   if(changed&&typeof save==='function')save();

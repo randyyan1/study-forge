@@ -4578,6 +4578,107 @@ test('failed quarantine marker write does not delete live IndexedDB history', as
   assert.equal((store.get('__sf_heavy').books || []).some(book => book.id === 'live-book-0'), true);
 });
 
+test('failed marker write after leftover backup still reloads the live 901-card library', async () => {
+  const core = fs.readFileSync(path.join(root, 'js/01a-core-ai.js'), 'utf8');
+  const start = core.indexOf('let _idbConn=null;');
+  const end = core.indexOf('// ==================== AI CONFIG');
+  const liveCards = Array.from({ length: 901 }, (_, i) => ({ id: `live-card-${i}`, front: 'Live', back: 'Safe' }));
+  const liveBooks = Array.from({ length: 81 }, (_, i) => ({ id: `live-book-${i}` }));
+  const backupCards = Array.from({ length: 901 }, (_, i) => ({ id: `backup-card-${i}`, front: 'Backup', back: 'Copy' }));
+  const backupBooks = Array.from({ length: 81 }, (_, i) => ({ id: `backup-book-${i}` }));
+  const truncatedJson = JSON.stringify({ cards: liveCards.slice(0, 900), books: liveBooks.slice(-80) });
+  const store = new Map([
+    ['__sf_heavy', { cardShards: 1, cardCount: 901, books: liveBooks, journal: [], sessions: [], neuralHeavy: null, t: 1 }],
+    ['__sf_cards_s0', liveCards],
+    ['__sf_state_backup', { t: 9, json: truncatedJson }]
+  ]);
+  let backupPersisted = false;
+  const restoreIdb = makeAtomicIdbHarness(store, {
+    failWrite(key, value) {
+      if (key === '__sf_heavy' && value && Array.isArray(value.books) && value.books.some(book => book && String(book.id || '').startsWith('backup-book-'))) {
+        backupPersisted = true;
+      }
+      if (key === '__sf_restore_quarantine') return true;
+      return backupPersisted && key === '__sf_heavy' && value && Array.isArray(value.books) && value.books[0] && String(value.books[0].id || '').startsWith('live-book-');
+    }
+  });
+  let lsValue = truncatedJson;
+  const ctx = makeBrowserCtx({
+    S: liveLibraryState(901, 81),
+    K: 'studyforge-v1',
+    _sfHadLocalState: true,
+    indexedDB: restoreIdb,
+    navigator: {},
+    localStorage: {
+      getItem: () => lsValue,
+      setItem(key, value) { if (key === 'studyforge-v1') lsValue = value; },
+      removeItem() { lsValue = null; }
+    },
+    document: { addEventListener() {}, hidden: false },
+    addEventListener() {},
+    logicalDay: () => '2026-12-24',
+    normState() {},
+    checkAch() {},
+    renderBg() {},
+    setTimeout,
+    clearTimeout,
+    SFWorkload: { profile: () => ({ saveDebounceMs: 10 }) }
+  });
+  vm.runInContext(core.slice(start, end), ctx);
+  await ctx.hydrateHeavyFromIdb();
+  await new Promise(resolve => setImmediate(resolve));
+  ctx.setTimeout = () => { throw new Error('save failed'); };
+  await assert.rejects(
+    () => ctx.restoreBackupObject(backupRestorePayload('backup-card-0', 'backup-book-0', { cards: backupCards, books: backupBooks })),
+    /could not restore previous study history/
+  );
+  assert.equal(ctx.S.cards.some(card => card.id === 'live-card-900'), true);
+  assert.equal(ctx.S.books.some(book => book.id === 'live-book-0'), true);
+  const truncatedStore = new Map([...store.entries()].map(([key, value]) => [key, value]));
+  const emptyStore = new Map([...store.entries()].map(([key, value]) => [key, value]));
+  async function bootLibrary(bootStore, hadLocal, ls) {
+    const boot = makeBrowserCtx({
+      S: hadLocal ? Object.assign(liveLibraryState(901, 81), JSON.parse(truncatedJson)) : liveLibraryState(0, 0),
+      K: 'studyforge-v1',
+      _sfHadLocalState: hadLocal,
+      indexedDB: makeAtomicIdbHarness(bootStore),
+      navigator: {},
+      localStorage: { getItem: () => ls, setItem() {}, removeItem() {} },
+      document: { addEventListener() {}, hidden: false },
+      addEventListener() {},
+      logicalDay: () => '2026-12-24',
+      normState() {},
+      checkAch() {},
+      save() {},
+      renderBg() {},
+      toast() {}
+    });
+    vm.runInContext(core.slice(start, end), boot);
+    await boot.hydrateHeavyFromIdb();
+    await boot.persistHeavyToIdb();
+    await new Promise(resolve => setImmediate(resolve));
+    return boot;
+  }
+  const truncatedBoot = await bootLibrary(truncatedStore, true, truncatedJson);
+  assert.equal(truncatedBoot.S.cards.length, 901, 'A truncated boot after a failed marker write must reload 901 live cards');
+  assert.equal(truncatedBoot.S.books.length, 81, 'A truncated boot after a failed marker write must reload 81 live books');
+  assert.equal(truncatedBoot.S.cards.some(card => card.id === 'live-card-900'), true);
+  assert.equal(truncatedBoot.S.books.some(book => book.id === 'live-book-0'), true);
+  assert.equal(truncatedBoot.S.cards.some(card => String(card.id || '').startsWith('backup-card-')), false);
+  assert.equal(truncatedBoot.S.books.some(book => String(book.id || '').startsWith('backup-book-')), false);
+  assert.equal((truncatedStore.get('__sf_cards_s0') || []).some(card => card.id === 'live-card-900'), true);
+  assert.equal((truncatedStore.get('__sf_heavy').books || []).some(book => book.id === 'live-book-0'), true);
+  const emptyBoot = await bootLibrary(emptyStore, false, null);
+  assert.equal(emptyBoot.S.cards.length, 901, 'An empty boot after a failed marker write must reload 901 live cards');
+  assert.equal(emptyBoot.S.books.length, 81, 'An empty boot after a failed marker write must reload 81 live books');
+  assert.equal(emptyBoot.S.cards.some(card => card.id === 'live-card-900'), true);
+  assert.equal(emptyBoot.S.books.some(book => book.id === 'live-book-0'), true);
+  assert.equal(emptyBoot.S.cards.some(card => String(card.id || '').startsWith('backup-card-')), false);
+  assert.equal(emptyBoot.S.books.some(book => String(book.id || '').startsWith('backup-book-')), false);
+  assert.equal((emptyStore.get('__sf_cards_s0') || []).some(card => card.id === 'live-card-900'), true);
+  assert.equal((emptyStore.get('__sf_heavy').books || []).some(book => book.id === 'live-book-0'), true);
+});
+
 test('failed quarantine read does not merge leftover backup history', async () => {
   const core = fs.readFileSync(path.join(root, 'js/01a-core-ai.js'), 'utf8');
   const start = core.indexOf('let _idbConn=null;');
