@@ -20,7 +20,7 @@ window.SFLink = (() => {
       const putPgs = (window.SFStorage && SFStorage.tputPages) ? SFStorage.tputPages : tput;
       await putPgs(fid, pages);
       doc = { id: fid, title: note.title, n: pages.length || 1, pos: 0, hl: [], isPdf: false, ext: 'TXT', wpm: (S.rd && S.rd.baseWpm) || 210 };
-      S.lib.push(doc);
+      doc.ts = Date.now(); S.lib.push(doc);
       save();
     }
     cd = doc;
@@ -50,6 +50,7 @@ window.SFLink = (() => {
     pageActiveMs = 0;
     if (typeof resumeReaderClock === 'function') resumeReaderClock();
     else pageStartTs = Date.now();
+    doc.openedAt = Date.now();
     if (window.SFBus) SFBus.emit('link:reader', { id: doc.id, from: fromSec, title: doc.title });
     setRoute('read', 'reader');
     return true;
@@ -119,7 +120,7 @@ window.SFLink = (() => {
       course: String((meta && meta.course) || '').trim(),
       unit: String((meta && meta.unit) || '').trim()
     };
-    S.lib.push(doc);
+    doc.ts = Date.now(); S.lib.push(doc);
     save();
     if (window.SFBus) SFBus.emit('notes:imported', { id: fid, title: doc.title, ext: extBadge });
     return doc;

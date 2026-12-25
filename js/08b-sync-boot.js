@@ -24,7 +24,7 @@ async function passage(forceLive){
   H.last=d; save();
   const bank=window.SFContentBank?SFContentBank.forDay(d):null;
   const passBody=H.pass[d]||(bank?`${bank.passage.title}\n\n${bank.passage.body}`:'');
-  const picks=(S.mind&&S.mind.brec&&Array.isArray(S.mind.brec.items)&&S.mind.brec.items)|| (bank?bank.literature:[]);
+  const picks=window.SFLit?SFLit.picks(bank,6):(S.mind&&S.mind.brec&&Array.isArray(S.mind.brec.items)&&S.mind.brec.items)|| (bank?bank.literature:[]);
   const paper=picks.find(x=>/paper|research|article/i.test(x.type||''))||(bank?bank.paper:null);
   const wotdToday=H.wotd&&H.wotd[d];
   const o=document.createElement('div'); o.className='overlay';

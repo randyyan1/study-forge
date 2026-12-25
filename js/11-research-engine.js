@@ -54,8 +54,9 @@ Return ONLY a JSON array: [{"ticker":"...","price":0,"note":"1-line note"}]`;
   }
 
   async function researchPapers(interests = ['Chemistry', 'Physics', 'Medicine', 'Nursing', 'Research']) {
-    const topics = interests.filter(Boolean).join(', ') || 'Chemistry, Physics, Medicine, Nursing, Research';
-    const prompt = `Find 4 high-impact recent or foundational open-access papers/reviews across: ${topics}.
+    const topics = (Array.isArray(interests) ? interests : [interests]).filter(Boolean).join(', ') || 'Chemistry, Physics, Medicine, Nursing, Research';
+    const prompt = `Find 4 high-impact recent or foundational open-access papers/reviews about: ${topics}.
+Each one must be about at least one of those topics, and "why" must say which.
 Use ONLY trusted domains (NIH, NHLBI, NIDDK, PMC article pages, Mayo Clinic, Nature, NEJM).
 Each url must open that paper or article directly. Do not return search pages, ?term= queries, or homepages.
 Return ONLY a JSON array: [{"type":"Research Paper","title":"","author":"","source":"","url":"https://...","why":"1 concise sentence"}]`;

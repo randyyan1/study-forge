@@ -176,13 +176,14 @@ function renderTodayHomeView(v) {
   const passTxt = (H.pass && H.pass[dKey]) || '';
   const passTitle = passTxt ? passTxt.split('\n')[0].slice(0, 72) : (bank ? bank.passage.title : 'Today’s Read');
   const passBody = passTxt ? passTxt.split('\n').slice(1).join('\n').trim() || passTxt : (bank ? bank.passage.body : '');
-  const basePicks = (S.mind && S.mind.brec && Array.isArray(S.mind.brec.items) && S.mind.brec.items.length)
+  if (window.SFLit) SFLit.ensure();
+  const basePicks = window.SFLit ? SFLit.picks(bank, 6) : (S.mind && S.mind.brec && Array.isArray(S.mind.brec.items) && S.mind.brec.items.length)
     ? S.mind.brec.items
     : (bank ? bank.literature : []);
   const probWeak = (window.SFProblems && SFProblems.getSummary && SFProblems.getSummary().weak) || [];
   const weakMatchRe = probWeak.length ? new RegExp(probWeak.map(w => String(w.label || w.track || '').replace(/[^a-z]/gi, '')).filter(Boolean).join('|'), 'i') : null;
-  const picks = weakMatchRe ? basePicks.slice().sort((a, b) => (weakMatchRe.test(`${b.field || ''} ${b.title || ''} ${b.why || ''}`) ? 1 : 0) - (weakMatchRe.test(`${a.field || ''} ${a.title || ''} ${a.why || ''}`) ? 1 : 0)) : basePicks;
-  const rBusy = window.SFResearch && SFResearch.isBusy();
+  const picks = weakMatchRe && !window.SFLit ? basePicks.slice().sort((a, b) => (weakMatchRe.test(`${b.field || ''} ${b.title || ''} ${b.why || ''}`) ? 1 : 0) - (weakMatchRe.test(`${a.field || ''} ${a.title || ''} ${a.why || ''}`) ? 1 : 0)) : basePicks;
+  const rBusy = (window.SFResearch && SFResearch.isBusy()) || (window.SFLit && SFLit.isBusy());
 
   v.innerHTML = hubTabsHTML() + homeNextStepHTML() + `
     <div class="home-top-grid">
@@ -216,7 +217,7 @@ function renderTodayHomeView(v) {
     <section class="c sq-card home-literature">
       <div class="pillbar" style="margin-bottom:10px">
         <h2>Literature &amp; Research Recommendations</h2>
-        ${hasAI() ? `<button class="b sm" data-a="litsearch"${rBusy ? ' disabled' : ''}>${rBusy ? 'Searching…' : 'Curate Papers'}</button>` : ''}
+        ${hasAI() || window.SFLit ? `<button class="b sm" data-a="litsearch"${rBusy ? ' disabled' : ''}>${rBusy ? 'Searching…' : 'Curate Papers'}</button>` : ''}
       </div>
       <div class="grid-2">
         ${picks.slice(0, 2).map((it, i) => {

@@ -1082,6 +1082,8 @@ mark.sf-hl{background:rgba(250,204,21,.42);color:inherit;padding:1px 3px;border-
 .clarify-btn.flash{animation:sfFlash 1.1s ease-in-out infinite}
 .clarify-btn.urgent{color:#dc2626;animation:sfFlash .55s ease-in-out infinite}
 @keyframes sfFlash{0%,100%{opacity:1}50%{opacity:.25}}
+.job-why{margin:2px 0 6px;line-height:1.45}
+#jobcity{flex:1 1 150px;min-width:0;margin:0}
 .job-card{margin-top:8px;padding:8px 0;border-top:1px solid var(--bd)}
 .job-apply{color:#dc2626;font-weight:700}
 .job-why{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}

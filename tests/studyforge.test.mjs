@@ -1022,6 +1022,29 @@ test('nursing students see student-level roles above the pay floor, not licensed
   assert.equal(ctx.SFJobs.deriveJobQuery(), 'nurse');
 });
 
+test('comma decimals in minimum pay stay hourly floors', () => {
+  const state = { briefing: { preferences: { resume: 'Nursing student in Ottawa.' }, accounts: {}, jobs: [], results: [] }, me: { bg: '' }, studyUnits: [], mind: { journal: [] } };
+  const ctx = makeBrowserCtx({ S: state, esc: s => s, save: () => {}, render: () => {}, toast: () => {}, ACTIONS: {}, val: () => '', document: { addEventListener() {} } });
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/22-briefing.js'), 'utf8'), ctx);
+  const titles = () => ctx.SFJobs.keepStrongJobs([
+    { title: 'personal support worker', pay: '$28.00 hourly' },
+    { title: 'personal support worker', pay: '$23.00 hourly' },
+    { title: 'personal support worker', pay: '$22.50 hourly' },
+    { title: 'personal support worker', pay: '$22.00 hourly' },
+    { title: 'registered nurse', pay: '$45.00 hourly' }
+  ]).map(job => `${job.title}:${job.pay}`).join();
+  const keptAt22 = 'personal support worker:$28.00 hourly,personal support worker:$23.00 hourly,personal support worker:$22.50 hourly,personal support worker:$22.00 hourly';
+  const keptAt2250 = 'personal support worker:$28.00 hourly,personal support worker:$23.00 hourly,personal support worker:$22.50 hourly';
+  for (const minPay of ['22', '$22', '$22/hour', '22/hour']) {
+    state.briefing.preferences.minPay = minPay;
+    assert.equal(titles(), keptAt22, minPay);
+  }
+  for (const minPay of ['22.50', '22,50', '$22,50', '22,50/hour', '$22,50/hour']) {
+    state.briefing.preferences.minPay = minPay;
+    assert.equal(titles(), keptAt2250, minPay);
+  }
+});
+
 test('student nurse search keeps student titles and skips licensed nurse titles', () => {
   const state = { briefing: { preferences: { resume: 'Nursing student in Ottawa.' }, accounts: {}, jobs: [], results: [] }, me: { bg: '' }, studyUnits: [], plan: { transcripts: [] }, mind: { journal: [] } };
   const ctx = makeBrowserCtx({ S: state, esc: s => s, save: () => {}, render: () => {}, toast: () => {}, ACTIONS: {}, val: () => '', document: { addEventListener() {} } });
@@ -1033,6 +1056,117 @@ test('student nurse search keeps student titles and skips licensed nurse titles'
   for (const title of ['personal support worker', 'health care aide', 'nursing student', 'porter', 'student nurse', 'nurse aide', "nurse's aide", 'nurses aide', 'Nursing aide', 'Étudiante infirmière', 'étudiant infirmier']) {
     assert.equal(fit(title), true, title);
   }
+  for (const title of ['hospital porter', 'patient attendant', 'patient care attendant', 'patient transport attendant', 'nursing extern', 'extern', 'attendant']) {
+    assert.equal(fit(title), true, title);
+  }
+  for (const title of ['Nurse Externship', 'Nursing Externship', 'Externship', 'Externe', 'Nurse Extern', 'Nursing Extern', 'Infirmière externe']) {
+    assert.equal(fit(title), true, title);
+  }
+  for (const title of ['External Nurse Specialist', 'Health Reporter', 'external auditor', 'External Affairs Officer', 'Reporter']) {
+    assert.equal(fit(title), false, title);
+  }
+  for (const title of ['registered nurse externe', 'RN externe', 'infirmière autorisée externe', 'registered nurse externship', 'RPN externe', 'LPN externship']) {
+    assert.equal(fit(title), false, title);
+  }
+  for (const title of ['Staff Nurse Aide', 'Clinic Nurse Aide', 'staff nurse aide', 'clinic nurse aide']) {
+    assert.equal(fit(title), true, title);
+  }
+  for (const title of ['Externat', 'Externats', 'Externat en soins infirmiers', 'externat', 'externats']) {
+    assert.equal(fit(title), true, title);
+  }
+  for (const title of [
+    'Personal Support Worker - RN Supervision',
+    'Nursing Extern - Pathway to RN',
+    'hospital porter - RN Supervision',
+    'Hospital Porter RN Supervision',
+    'patient attendant - RN Supervision',
+    'patient attendant RN supervision',
+    'PSW - RN Supervision',
+    'PSW RN Supervision',
+    'personal support worker',
+    'nursing extern',
+    'porter'
+  ]) {
+    assert.equal(fit(title), true, title);
+  }
+  const kept = ctx.SFJobs.keepStrongJobs([
+    { title: 'External Nurse Specialist', pay: '$40.00 hourly' },
+    { title: 'Health Reporter', pay: '$35.00 hourly' },
+    { title: 'personal support worker', pay: '$28.00 hourly' },
+    { title: 'hospital porter', pay: '$27.00 hourly' },
+    { title: 'patient attendant', pay: '$27.50 hourly' },
+    { title: 'nursing extern', pay: '$28.50 hourly' },
+    { title: 'Nurse Externship', pay: '$29.00 hourly' },
+    { title: 'Nursing Externship', pay: '$29.50 hourly' },
+    { title: 'Externship', pay: '$30.00 hourly' },
+    { title: 'Externe', pay: '$30.50 hourly' },
+    { title: 'Infirmière externe', pay: '$31.00 hourly' },
+    { title: 'registered nurse externe', pay: '$40.00 hourly' },
+    { title: 'RN externe', pay: '$41.00 hourly' },
+    { title: 'infirmière autorisée externe', pay: '$42.00 hourly' },
+    { title: 'registered nurse externship', pay: '$43.00 hourly' },
+    { title: 'registered nurse', pay: '$45.00 hourly' },
+    { title: 'Externat en soins infirmiers', pay: '$28.75 hourly' },
+    { title: 'Personal Support Worker - RN Supervision', pay: '$28.25 hourly' },
+    { title: 'Nursing Extern - Pathway to RN', pay: '$29.25 hourly' }
+  ]).map(job => job.title).join();
+  assert.equal(kept, 'personal support worker,hospital porter,patient attendant,nursing extern,Nurse Externship,Nursing Externship,Externship,Externe,Infirmière externe,Externat en soins infirmiers,Personal Support Worker - RN Supervision,Nursing Extern - Pathway to RN');
+});
+
+test('student nurse search keeps Externat titles and RN supervision student roles', () => {
+  const resumes = [
+    'Nursing student in Ottawa.',
+    'Nursing student in Ottawa. Hospital clinical placement and patient care.'
+  ];
+  for (const resume of resumes) {
+    const state = { briefing: { preferences: { resume }, accounts: {}, jobs: [], results: [] }, me: { bg: '' }, studyUnits: [], plan: { transcripts: [] }, mind: { journal: [] } };
+    const ctx = makeBrowserCtx({ S: state, esc: s => s, save: () => {}, render: () => {}, toast: () => {}, ACTIONS: {}, val: () => '', document: { addEventListener() {} } });
+    vm.runInContext(fs.readFileSync(path.join(root, 'js/22-briefing.js'), 'utf8'), ctx);
+    const fit = title => ctx.SFJobs.jobFitsProfile({ title });
+    for (const title of ['Externat', 'Externats', 'Externat en soins infirmiers', 'Externe', 'Nurse Externship', 'Nursing Externship', 'Externship', 'Nurse Extern', 'Nursing Extern', 'Infirmière externe', 'nurse aide', 'Staff Nurse Aide', 'Clinic Nurse Aide']) {
+      assert.equal(fit(title), true, `${resume} :: ${title}`);
+    }
+    for (const title of ['Personal Support Worker - RN Supervision', 'Nursing Extern - Pathway to RN', 'hospital porter - RN Supervision', 'patient attendant - RN Supervision', 'PSW - RN Supervision']) {
+      assert.equal(fit(title), true, `${resume} :: ${title}`);
+    }
+    for (const title of ['RN externe', 'registered nurse externe', 'registered nurse', 'nursing supervisor', 'director of nursing', 'Health Reporter', 'External Nurse Specialist', 'RPN externe', 'LPN externship']) {
+      assert.equal(fit(title), false, `${resume} :: ${title}`);
+    }
+    const kept = ctx.SFJobs.keepStrongJobs([
+      { title: 'Externat', pay: '$28.00 hourly' },
+      { title: 'Externats', pay: '$28.10 hourly' },
+      { title: 'Externat en soins infirmiers', pay: '$28.20 hourly' },
+      { title: 'Personal Support Worker - RN Supervision', pay: '$28.30 hourly' },
+      { title: 'Nursing Extern - Pathway to RN', pay: '$28.40 hourly' },
+      { title: 'RN externe', pay: '$40.00 hourly' },
+      { title: 'registered nurse externe', pay: '$41.00 hourly' },
+      { title: 'Health Reporter', pay: '$35.00 hourly' },
+      { title: 'External Nurse Specialist', pay: '$40.00 hourly' },
+      { title: 'registered nurse', pay: '$45.00 hourly' }
+    ]).map(job => job.title).join();
+    assert.equal(kept, 'Externat,Externats,Externat en soins infirmiers,Personal Support Worker - RN Supervision,Nursing Extern - Pathway to RN', resume);
+  }
+});
+
+test('student nurse search keeps nurse aides and drops Health Reporter on a clinical resume', () => {
+  const state = { briefing: { preferences: { resume: 'Nursing student in Ottawa. Hospital clinical placement and patient care.' }, accounts: {}, jobs: [], results: [] }, me: { bg: '' }, studyUnits: [], plan: { transcripts: [] }, mind: { journal: [] } };
+  const ctx = makeBrowserCtx({ S: state, esc: s => s, save: () => {}, render: () => {}, toast: () => {}, ACTIONS: {}, val: () => '', document: { addEventListener() {} } });
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/22-briefing.js'), 'utf8'), ctx);
+  const fit = title => ctx.SFJobs.jobFitsProfile({ title });
+  for (const title of ['Staff Nurse Aide', 'Clinic Nurse Aide', 'nurse aide', 'Nursing aide']) {
+    assert.equal(fit(title), true, title);
+  }
+  for (const title of ['Health Reporter', 'External Nurse Specialist', 'registered nurse', 'Staff Nurse', 'Clinic Nurse']) {
+    assert.equal(fit(title), false, title);
+  }
+  const kept = ctx.SFJobs.keepStrongJobs([
+    { title: 'Staff Nurse Aide', pay: '$28.00 hourly' },
+    { title: 'Clinic Nurse Aide', pay: '$28.50 hourly' },
+    { title: 'Health Reporter', pay: '$35.00 hourly' },
+    { title: 'External Nurse Specialist', pay: '$40.00 hourly' },
+    { title: 'personal support worker', pay: '$28.00 hourly' }
+  ]).map(job => job.title).join();
+  assert.equal(kept, 'Staff Nurse Aide,Clinic Nurse Aide,personal support worker');
 });
 
 test('empty resume with a Nursing program searches student roles', () => {
@@ -6472,4 +6606,135 @@ test('learned habits change which suggestion comes first, but never lower an exa
   const exam = ctx.SFBrain.getMatrix().quads.do.find(it => it.id === 'auto-exam-e1');
   assert.equal(exam.learnedPts, 0);
   assert.equal(ctx.SFBrain.topAction().id, 'auto-exam-e1');
+});
+
+const DAY_MS = 864e5;
+const dayAgo = n => new Date(Date.now() - n * DAY_MS).toISOString().slice(0, 10);
+const reviewedCard = (front, back, course, unit, ago) => ({ id: front, front, back, course, unit, deck: course, reps: 1, int: 2, due: Date.now() + (2 - ago) * DAY_MS, lapses: 0, timeHist: [{ d: dayAgo(ago), sec: 8, q: 2 }] });
+function studyState(extra = {}) {
+  return Object.assign({
+    briefing: { place: 'Ottawa, ON', preferences: { resume: 'Nursing student in Ottawa.' }, accounts: {}, jobs: [], results: [] },
+    cards: [], books: [], lib: [], docs: [], words: [], studyUnits: [], me: { bg: '' },
+    plan: { courses: [], events: [], transcripts: [] }, problems: { matrixPointers: [] }, mind: { journal: [], rev: {} }
+  }, extra);
+}
+function loadStudyCtx(state, extra = {}) {
+  const ctx = makeBrowserCtx(Object.assign({
+    S: state, esc: s => String(s || ''), save: () => {}, render: () => {}, toast: () => {}, ACTIONS: {}, val: () => '', $: () => null,
+    encodeURIComponent, document: { addEventListener() {} }, logicalDay: () => new Date().toISOString().slice(0, 10)
+  }, extra));
+  for (const f of ['js/29-study-topics.js', 'js/30-literature-picks.js', 'js/22-briefing.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx);
+  return ctx;
+}
+
+test('study topics combine reviews, reading, imports and journal, with recent work first', () => {
+  const ctx = loadStudyCtx(studyState({
+    cards: [
+      reviewedCard('What raises preload in heart failure?', 'Fluid retention.', 'Patho', 'Heart failure', 1),
+      reviewedCard('First sign of dementia?', 'Memory loss.', 'Gero', 'Dementia', 2),
+      reviewedCard('Where is glycogen stored?', 'Liver and muscle.', 'Biochem', 'Glycogen', 60)
+    ],
+    lib: [{ id: 'a', title: 'Heart failure chapter', n: 10, pos: 4, ts: Date.now() - DAY_MS, openedAt: Date.now(), topics: ['ejection fraction'] }],
+    mind: { rev: {}, journal: [{ d: dayAgo(1), txt: 'Cared for someone with dementia today. Argued with Julien about rent.' }] }
+  }));
+  const terms = ctx.SFTopics.terms({ limit: 60 });
+  const by = Object.fromEntries(terms.map(t => [t.term, t]));
+  assert.equal(terms[0].term, 'heart failure');
+  assert.equal(terms[0].weight, 1);
+  assert.ok(by['heart failure'].sources.review > 0 && by['heart failure'].sources.read > 0 && by['heart failure'].sources.import > 0);
+  assert.ok(by.dementia.sources.journal > 0 && by.dementia.sources.review > 0);
+  assert.ok(by['ejection fraction']);
+  assert.ok(!by.glycogen || by.glycogen.weight < by.dementia.weight);
+  assert.ok(!by.julien && !by.rent, 'private journal words must not become topics');
+  assert.ok(ctx.SFTopics.score('Dementia care in heart failure').score > 0.5);
+  assert.equal(ctx.SFTopics.score('delivery driver').score, 0);
+});
+
+test('journal entries about crisis or abuse never feed study topics', () => {
+  const ctx = loadStudyCtx(studyState({ mind: { rev: {}, journal: [{ d: dayAgo(0), txt: 'I feel burned out and I want to die.' }, { d: dayAgo(0), txt: 'He was abusive and I slept badly.' }] } }));
+  assert.equal(ctx.SFTopics.terms({ limit: 10 }).length, 0);
+});
+
+test('job matches follow the study topics through the posting duties', () => {
+  const state = studyState({ cards: [reviewedCard('First sign of dementia?', 'Memory loss.', 'Gero', 'Dementia', 1)] });
+  const ctx = loadStudyCtx(state);
+  const older = { title: 'personal support worker', payHour: 28, distanceKm: 5, about: 'Tasks Provide companionship. Target audience Elderly' };
+  const plainJob = { title: 'personal support worker', payHour: 28, distanceKm: 5, about: 'Tasks Launder clothing and household linens' };
+  assert.ok(ctx.SFJobs.scoreOpportunity(older) > ctx.SFJobs.scoreOpportunity(plainJob));
+  assert.match(ctx.SFJobs.matchLine(older), /older adults.*You reviewed “dementia”/);
+  assert.equal(ctx.SFJobs.matchLine(plainJob), '');
+  assert.ok(ctx.SFJobs.jobQueries().includes('home support worker'));
+});
+
+test('course and book titles become a role instead of a job search phrase', () => {
+  const chem = loadStudyCtx(studyState({ briefing: { place: 'Ottawa, ON', preferences: {}, accounts: {}, jobs: [], results: [] }, studyUnits: [{ program: 'Science', course: 'CHM 1311 Principles of Chemistry', unit: 'Bonding' }], books: [{ title: 'Being Mortal', log: [] }] }));
+  assert.equal(chem.SFJobs.deriveJobQuery(), 'laboratory assistant');
+  assert.equal(chem.SFJobs.jobFitsProfile({ title: 'laboratory technician' }), true);
+  assert.equal(chem.SFJobs.jobFitsProfile({ title: 'delivery driver' }), false);
+  const none = loadStudyCtx(studyState({ briefing: { place: 'Ottawa, ON', preferences: {}, accounts: {}, jobs: [], results: [] }, books: [{ title: 'The Yellow Wallpaper', log: [] }] }));
+  assert.equal(none.SFJobs.deriveJobQuery(), '');
+  assert.match(none.briefingHomeHTML(), /Add the role you want/);
+});
+
+test('care profiles do not match nursery, career or lawn care postings', () => {
+  const state = studyState();
+  state.briefing.preferences = { resume: 'Registered nurse in Ottawa.', currentJob: 'Registered nurse' };
+  const ctx = loadStudyCtx(state);
+  for (const title of ['nursery worker', 'career advisor', 'lawn care technician', 'customer care agent', 'greenhouse and nursery labourer']) assert.equal(ctx.SFJobs.jobFitsProfile({ title }), false, title);
+  for (const title of ['registered nurse', 'nursing care aide', 'patient care coordinator']) assert.equal(ctx.SFJobs.jobFitsProfile({ title }), true, title);
+});
+
+test('nearby matches under the default floor are kept and labelled, but a typed minimum is strict', () => {
+  const state = studyState();
+  const ctx = loadStudyCtx(state);
+  const found = [{ title: 'personal support worker', pay: '$25.00 hourly' }, { title: 'personal support worker', pay: '$28.00 hourly' }];
+  const kept = ctx.SFJobs.withNearbyBelowFloor(found);
+  assert.deepEqual([...kept].map(j => !!j.belowFloor), [true, false]);
+  assert.equal(ctx.SFJobs.keepStrongJobs(kept).length, 2);
+  state.briefing.preferences.minPay = '26';
+  assert.equal(ctx.SFJobs.withNearbyBelowFloor(found).length, 1);
+  assert.equal(ctx.SFJobs.keepStrongJobs(kept).length, 1);
+});
+
+test('the job card says why it is empty and offers the next step', async () => {
+  const state = studyState();
+  state.briefing.place = '';
+  const ctx = loadStudyCtx(state, { location: { protocol: 'https:', origin: 'https://example.test' }, fetch: async () => { throw new Error('offline'); }, navigator: {} });
+  assert.match(ctx.briefingHomeHTML(), /Add your city/);
+  assert.match(ctx.briefingHomeHTML(), /data-a="briefcity"/);
+  state.briefing.place = 'Ottawa, ON';
+  await ctx.SFJobs.seekDailyJobs(true);
+  assert.equal(state.briefing.daily.status, 'unreachable');
+  assert.match(ctx.briefingHomeHTML(), /could not be loaded here/);
+  assert.match(ctx.briefingHomeHTML(), /data-a="briefretry"/);
+  ctx.fetch = async () => ({ ok: true, text: async () => JSON.stringify({ response: { docs: [], note: 'x'.repeat(100) } }) });
+  await ctx.SFJobs.seekDailyJobs(true);
+  assert.equal(state.briefing.daily.status, 'nocity');
+  assert.match(ctx.briefingHomeHTML(), /city was not found/);
+});
+
+test('literature picks search the study topics and send only topic words', async () => {
+  const urls = [];
+  const state = studyState({
+    cards: [reviewedCard('What raises preload in heart failure?', 'Fluid retention.', 'Patho', 'Heart failure', 1)],
+    mind: { rev: {}, journal: [{ d: dayAgo(0), txt: 'Told Julien I am scared about heart failure clinicals.' }] }
+  });
+  const result = [
+    { pmcid: 'PMC1', title: 'Heart failure in rats', pubYear: '2025', abstractText: 'heart failure' },
+    { pmcid: 'PMC2', title: 'Preload and heart failure: a review.', pubYear: '2024', authorString: 'Roy A, Li B.', abstractText: 'Preload in heart failure.', citedByCount: 12, journalInfo: { journal: { title: 'Cardiology' } } }
+  ];
+  const ctx = loadStudyCtx(state, { navigator: { onLine: true }, fetch: async u => { urls.push(decodeURIComponent(String(u))); return { ok: true, json: async () => ({ resultList: { result } }) }; } });
+  assert.equal(await ctx.SFLit.refresh(true), true);
+  const items = ctx.SFLit.picks({ literature: [] }, 4);
+  assert.equal(items[0].url, 'https://pmc.ncbi.nlm.nih.gov/articles/PMC2/');
+  assert.match(items[0].why, /heart failure/);
+  assert.ok(urls.every(u => u.startsWith('https://www.ebi.ac.uk/') && !/julien|scared|fluid retention/i.test(u)));
+});
+
+test('paper research accepts a plain background string', async () => {
+  let asked = '';
+  const ctx = makeBrowserCtx({ S: { brain: {} }, hasAI: () => true, askGemini: async q => { asked = q; return { data: [] }; } });
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/11-research-engine.js'), 'utf8'), ctx);
+  await ctx.SFResearch.researchPapers('Nursing student');
+  assert.match(asked, /about: Nursing student\./);
 });
