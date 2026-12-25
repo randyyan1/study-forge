@@ -360,6 +360,13 @@ async function sync(manual){
     if(manual&&typeof render==='function')render();
     return;
   }
+  // Restore holds the backup in memory before it is durable. Sync must not upload,
+  // merge, or persist that unrestored copy, including auto-sync and visibility sync.
+  if(typeof _restorePending!=='undefined'&&_restorePending){
+    sm='Sync paused until backup restore finishes.';
+    if(manual&&typeof render==='function')render();
+    return;
+  }
   if(!gpw()){sm='Add the passphrase first.';if(manual)render();return}
   const can=window.SFCloud?await SFCloud.canSync():false;
   if(!can){sm=surl()?'Connect Google Drive, or open the local Study Forge server.':'Add a Drive folder link or open the local Study Forge server.';if(manual)render();return}
