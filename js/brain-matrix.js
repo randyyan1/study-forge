@@ -424,7 +424,7 @@ window.SFBrain = (() => {
       return a && a.connected ? (k + ':' + (a.summary || a.name || '1')) : '';
     }).join(',');
     const learned = (S.brain && S.brain.choiceModel && S.brain.choiceModel.choices) || 0;
-    const rev = `${S.t || 0}|${logicalDay()}|${learned}|${new Date().getHours()}|${(S.cards || []).length}|${(S.problems && S.problems.hist || []).length}|${nnOn}|${nnSteps}|${mc.manualOverride ? 1 : 0}|${evCount}|${(S.plan && S.plan.transcripts || []).length}|${latestTr ? (latestTr.gpa || '') + ':' + (latestTr.id || '') : ''}|${jobRev}|${accSig}|${pw}`;
+    const rev = `${S.t || 0}|${logicalDay()}|${learned}|${new Date().getHours()}|${(S.cards || []).length}|${(S.problems && S.problems.hist || []).length}|${nnOn}|${nnSteps}|${mc.manualOverride ? 1 : 0}|${evCount}|${(S.plan && S.plan.transcripts || []).length}|${latestTr ? (latestTr.gpa || '') + ':' + (latestTr.id || '') : ''}|${jobRev}|${accSig}|${((S.mind && S.mind.journal) || []).length}|${window.SFShift && SFShift.reachOut() ? 1 : 0}|${pw}`;
     if (window.__sfMatrixBuilding) return { signals: {}, quads: { do: [], schedule: [], quick: [], reflect: [] }, criteria: null, stateContext: null, rankFlips: [] };
     if (!pw && window.SFWorkload && SFWorkload.memo) {
       return SFWorkload.memo('brain:matrix', rev, () => getMatrixUncached(opts));
@@ -479,6 +479,20 @@ window.SFBrain = (() => {
         detail: `Hardest: ${String(c0.front || '').slice(0, 52)}`,
         cta: 'Fix Now',
         action: { type: 'leechFix', id: c0.id }
+      });
+    }
+
+    const near = window.SFShift ? SFShift.reachOut() : null;
+    if (near) {
+      quads.do.push({
+        id: 'auto-day-' + near.fact.key.replace(/[^\w-]+/g, '-'),
+        hint: { urgency: 0.96, impact: 0.9, effortMin: 5 },
+        auto: true,
+        source: 'Remembered',
+        title: near.title,
+        detail: near.detail,
+        cta: 'Open calendar',
+        action: { type: 'route', g: 'plan', s: 'agenda' }
       });
     }
 
@@ -823,7 +837,7 @@ window.SFBrain = (() => {
     const kind = suggestionKind(id);
     const pts = (+mc.kinds[kind] || 0) * 8;
     // Ignoring an exam or a rest prompt never makes it matter less.
-    return kind === 'exam' || kind === 'fatigue' ? Math.max(0, pts) : pts;
+    return kind === 'exam' || kind === 'fatigue' || kind === 'day' ? Math.max(0, pts) : pts;
   }
   // Call when the user opens a suggestion, so the outcome that follows can train the matrix.
   function startDecision(id) {
@@ -833,6 +847,7 @@ window.SFBrain = (() => {
     if (!item) return null;
     snapshotMatrixScores(all);
     learnSuggestion(id, 0.5);
+    if (/^auto-day-/.test(id) && window.SFShift) SFShift.reachedOut();
     if (!window.SFBehavior || !SFBehavior.recordDecisionRun) return null;
     return SFBehavior.recordDecisionRun({
       optionId: item.id,
@@ -1448,9 +1463,10 @@ Requirements:
 4. "targetWords": 5 pertinent academic or everyday precision words derived from their courses, weak areas, and journals, each with {"word":"","lang":"en|fr","def":"concise 1-sentence definition","why":"1-phrase link"}.
 5. "literature": 4 varied recommendations mixing formats: include at least ONE "Book", at least ONE "Poem" or "Short Story", and at least TWO "Research Paper" items. Each url MUST open the work itself: a full poem, book text, or article page. Never return a search-results URL, a ?term= query, or an empty url.
 6. "seedProblems": 2 original extrapolated practice problems matching their "matrixPointers" and "problemPractice" tracks (each: {"track":"math|chem|phys|eng|mcat|code","unit":"topic","lvl":2,"type":"mcq","prompt":"...","options":["...","...","...","..."],"ans":0,"hints":["..."],"sol":"..."}).
+7. "shift": if something they wrote deserves to take over a spot on their Home today, offer it. Make it personal, kind and unexpected, never generic advice. "slot" is "word" (a title and one line) or "read" (a title and a short paragraph). "because" MUST copy, word for word, the phrase of theirs it comes from. Never touch on loss, illness, conflict or crisis. Use null when nothing earns it.
 
 Return ONLY valid JSON:
-{"d":"${d}","source":"nightly-matrix","journalThread":"1-2 sentences linking recent journals and current reading to today","passage":{"title":"...","body":"..."},"aphorism":{"q":"...","a":"...","p":"..."},"wotd":{"w":"...","lang":"en","def":"...","ex":"..."},"targetWords":[{"word":"...","lang":"en","def":"...","why":"..."}],"literature":[{"type":"Book|Poem|Short Story|Research Paper","title":"...","author":"...","source":"PubMed|NIH/PMC|Mayo Clinic|Nature|Book|Poetry","url":"https://... or empty","why":"..."}],"seedProblems":[],"studyCue":"1 concrete study priority for today"}`;
+{"d":"${d}","source":"nightly-matrix","shift":{"slot":"word|read","title":"...","body":"...","because":"..."},"journalThread":"1-2 sentences linking recent journals and current reading to today","passage":{"title":"...","body":"..."},"aphorism":{"q":"...","a":"...","p":"..."},"wotd":{"w":"...","lang":"en","def":"...","ex":"..."},"targetWords":[{"word":"...","lang":"en","def":"...","why":"..."}],"literature":[{"type":"Book|Poem|Short Story|Research Paper","title":"...","author":"...","source":"PubMed|NIH/PMC|Mayo Clinic|Nature|Book|Poetry","url":"https://... or empty","why":"..."}],"seedProblems":[],"studyCue":"1 concrete study priority for today"}`;
   }
 
   // ---- Background AI Pre-Analyzer for Submitted Flashcard Decks ----
@@ -1780,7 +1796,7 @@ Return ONLY valid JSON:
           json: true,
           search: true,
           model: window.SF_V8_DECISION_MATRIX_MODELS.researchPrimary,
-          maxOut: 1200
+          maxOut: 1500
         })).data;
         applyBrief(res);
         statusMsg = cloudErr

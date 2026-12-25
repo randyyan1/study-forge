@@ -57,11 +57,11 @@ window.SFRemember = (() => {
 
   // ---- Old journal entries ----
   // Things nobody should be surprised with. Crisis wording is checked separately.
-  const TENDER = /\b(?:died|death|dead|dying|funeral|passed away|grief|grieving|miscarriage|cancer|abus\w*|assault\w*|rape\w*|violen\w*|overdose|relapse\w*|panic attack|divorce\w*|broke up|breakup|cheated|hate myself|worthless|hopeless|d[ée]c[ée]d\w*|mort|morte|deuil|fun[ée]railles|fausse couche|viol|agress\w*|rechute|rupture|s[ée]par[ée]s?|je me d[ée]teste)(?![\wà-ÿ])/i;
+  const TENDER = /\b(?:died|death|dead|dying|funeral|passed away|grief|grieving|miscarriage|cancer|abus[\wà-ÿ]*|assault[\wà-ÿ]*|rape[\wà-ÿ]*|violen[\wà-ÿ]*|overdose|relapse[\wà-ÿ]*|panic attack|divorce[\wà-ÿ]*|broke up|breakup|cheated|hate myself|worthless|hopeless|d[ée]c[ée]d[\wà-ÿ]*|mort|morte|deuil|fun[ée]railles|fausse couche|viol|agress[\wà-ÿ]*|rechute|rupture|s[ée]par[ée]s?|je me d[ée]teste)(?![\wà-ÿ])/i;
   const CUES = [
     ['plan', 3, /\b(?:i want to|i'd like to|i hope|i will|i'll|i'm going to|i plan to|i decided|i need to|i should|my goal|je veux|j'aimerais|j'esp[èe]re|je vais|j'ai d[ée]cid[ée]|je dois|il faut que je)(?![\wà-ÿ])/i],
-    ['worry', 2.5, /\b(?:worried|nervous|scared|afraid|not sure|unsure|confus\w*|struggl\w*|can't figure|inqui[èe]t\w*|stress[ée]\w*|peur|pas s[ûu]re?)(?![\wà-ÿ])/i],
-    ['start', 2, /\b(?:first (?:day|time|week)|started|starting|began|met|applied|signed up|premi[èe]re? (?:jour|fois|semaine)|commenc[ée]\w*|rencontr[ée]\w*|postul[ée]\w*)(?![\wà-ÿ])/i],
+    ['worry', 2.5, /\b(?:worried|nervous|scared|afraid|not sure|unsure|confus[\wà-ÿ]*|struggl[\wà-ÿ]*|can't figure|inqui[èe]t[\wà-ÿ]*|stress[ée][\wà-ÿ]*|peur|pas s[ûu]re?)(?![\wà-ÿ])/i],
+    ['start', 2, /\b(?:first (?:day|time|week)|started|starting|began|met|applied|signed up|premi[èe]re? (?:jour|fois|semaine)|commenc[ée][\wà-ÿ]*|rencontr[ée][\wà-ÿ]*|postul[ée][\wà-ÿ]*)(?![\wà-ÿ])/i],
     ['idea', 1.5, /\b(?:i realized|i learned|i noticed|i think|i believe|it felt|proud|j'ai compris|j'ai appris|je pense|je crois|fi[èe]re?)(?![\wà-ÿ])/i]
   ];
   const inCrisis = txt => typeof journalCrisis === 'function' && journalCrisis(txt);
@@ -122,7 +122,7 @@ window.SFRemember = (() => {
   // ---- Pop-up ----
   function due() {
     const g = goalCheck();
-    return { any: !!g || !!memory(), now: !!(g && g.soon) };
+    return { any: !!g || !!memory() || !!(window.SFShift && SFShift.ask()), now: !!(g && g.soon) };
   }
   function when(d) {
     return new Date(d + 'T12:00:00').toLocaleDateString(S.uiLang === 'fr' ? 'fr-CA' : 'en-CA', { month: 'long', day: 'numeric', year: 'numeric' });
@@ -136,7 +136,7 @@ window.SFRemember = (() => {
       <div class="echo-calligraphy" style="margin:6px 0">“${esc(m.line)}”</div><label class="m"><b>${esc(t[m.kind])}</b>
       <textarea id="memAns" rows="2" placeholder="${esc(t.answer)}"></textarea></label>
       <div class="sf-actions-tight" style="margin-top:8px">${[['save', t.save], ['later', t.later], ['never', t.never]].map(([v, label], i) => `<button class="b sm${i ? '' : ' pri'}" data-a="memask" data-v="${v}" data-id="${esc(m.entry.id)}">${esc(label)}</button>`).join('')}</div></div>`;
-    return goal + mem;
+    return goal + (window.SFShift ? SFShift.askHTML() : '') + mem;
   }
 
   function answerGoal(id, v) {
@@ -186,5 +186,6 @@ window.SFRemember = (() => {
       else if (t.dataset.v === 'save') toast('Write a line first');
     };
   }
-  return { goalCheck, memory, due, html, answerGoal, answerMemory };
+  const isTender = txt => TENDER.test(String(txt || '')) || inCrisis(String(txt || ''));
+  return { ownWords, isTender, goalCheck, memory, due, html, answerGoal, answerMemory };
 })();

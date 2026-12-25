@@ -462,7 +462,7 @@ Decision Matrix:
 ${JSON.stringify(digest || {}).slice(0, 4800)}
 
 Return ONLY valid JSON:
-{"d":"${d}","source":"nightly-matrix","journalThread":"1-2 sentences","passage":{"title":"...","body":"..."},"aphorism":{"q":"...","a":"...","p":"..."},"wotd":{"w":"...","lang":"en","def":"...","ex":"..."},"targetWords":[{"word":"...","lang":"en","def":"...","why":"..."}],"literature":[{"type":"Book","title":"...","author":"...","source":"Book","url":"https://...","why":"..."}],"seedProblems":[],"studyCue":"1 concrete study priority for today"}`;
+{"d":"${d}","source":"nightly-matrix","shift":{"slot":"word|read","title":"...","body":"...","because":"exact phrase from their journal, or null for the whole shift when nothing fits; never loss, illness or conflict"},"journalThread":"1-2 sentences","passage":{"title":"...","body":"..."},"aphorism":{"q":"...","a":"...","p":"..."},"wotd":{"w":"...","lang":"en","def":"...","ex":"..."},"targetWords":[{"word":"...","lang":"en","def":"...","why":"..."}],"literature":[{"type":"Book","title":"...","author":"...","source":"Book","url":"https://...","why":"..."}],"seedProblems":[],"studyCue":"1 concrete study priority for today"}`;
 }
 
 export async function runOvernightBrief({ digest, folderLink } = {}) {
