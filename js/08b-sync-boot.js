@@ -410,6 +410,17 @@ async function sync(manual){
         const sealed=await encryptBackup(syncSnap,gpw());
         if(restoreBlocksSync())paused=true;
         if(!paused){
+          // Restore can start and finish while encryptBackup is awaiting PBKDF2.
+          // Recheck the live snapshot so a sealed pre-restore copy is not uploaded.
+          const nnHeavyNow=(window.SFNeuralNet&&SFNeuralNet.exportHeavyState)?SFNeuralNet.exportHeavyState():null;
+          const syncNow=(S.cards&&S.cards.length>2500)?JSON.parse(buildCompactLsPayload()):Object.assign({},S);
+          if(nnHeavyNow)syncNow._neuralHeavy=nnHeavyNow;
+          if(JSON.stringify(syncNow)!==syncSnap){
+            paused=true;
+            sm='Sync paused because local study history changed.';
+          }
+        }
+        if(!paused){
           const putRes=await rl(sealed,SFBrain.buildDigest(),dNotes,dShards);
           if(restoreBlocksSync())paused=true;
           if(!paused&&putRes&&!putRes.err){

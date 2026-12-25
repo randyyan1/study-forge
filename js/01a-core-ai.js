@@ -546,20 +546,139 @@ async function snapshotHeavyStore(){
 async function rewriteHeavyStore(snap){
   if(!snap||!snap.ok)return;
   const curRead=await tgetChecked('__sf_heavy');
-  const cur=curRead.ok?curRead.value:null;
+  if(!curRead.ok)throw new Error('Could not read local study history before rollback');
+  const cur=curRead.value;
   const extra=Math.max(cur&&(+cur.cardShards||0)||0, snap.shards.length);
-  // Write keys one at a time so a failed restore waits until cards and books are both back.
-  for(let si=0;si<snap.shards.length;si++){
-    if(snap.shards[si]!=null)await tputStrict(`__sf_cards_s${si}`,snap.shards[si]);
-    else await tdelStrict(`__sf_cards_s${si}`);
+  // Card shards and __sf_heavy must land together. Separate writes can leave live
+  // cards beside backup books if a later metadata write fails.
+  const d=await idb();
+  await new Promise((ok,no)=>{
+    const tx=d.transaction('t','readwrite'), st=tx.objectStore('t');
+    for(let si=0;si<snap.shards.length;si++){
+      if(snap.shards[si]!=null)st.put(snap.shards[si],`__sf_cards_s${si}`);
+      else st.delete(`__sf_cards_s${si}`);
+    }
+    for(let si=snap.shards.length;si<extra;si++)st.delete(`__sf_cards_s${si}`);
+    if(snap.heavy)st.put(snap.heavy,'__sf_heavy');
+    else st.delete('__sf_heavy');
+    tx.oncomplete=ok;tx.onerror=()=>no(tx.error||new Error('write failed'));
+  });
+}
+function heavyCardIds(shards){
+  const ids=[];
+  (Array.isArray(shards)?shards:[]).forEach(sh=>{
+    (Array.isArray(sh)?sh:[]).forEach(c=>{if(c&&c.id)ids.push(c.id)});
+  });
+  return ids;
+}
+function heavyBookIds(heavy){
+  return (heavy&&Array.isArray(heavy.books)?heavy.books:[]).map(b=>b&&b.id).filter(Boolean);
+}
+async function heavySnapshotRestored(snap){
+  if(!snap||!snap.ok)return false;
+  const cur=await snapshotHeavyStore();
+  if(!cur.ok)return false;
+  // persistHeavyToIdb rebuilds __sf_heavy from memory, so S.t or other metadata
+  // can drift even when live cards, books, and cardShards were written back.
+  const snapShards=snap.heavy&&typeof snap.heavy==='object'?(+snap.heavy.cardShards||snap.shards.length):snap.shards.length;
+  const curShards=cur.heavy&&typeof cur.heavy==='object'?(+cur.heavy.cardShards||cur.shards.length):cur.shards.length;
+  if(curShards!==snapShards||cur.shards.length!==snap.shards.length)return false;
+  if(JSON.stringify(heavyCardIds(cur.shards))!==JSON.stringify(heavyCardIds(snap.shards)))return false;
+  if(JSON.stringify(heavyBookIds(cur.heavy))!==JSON.stringify(heavyBookIds(snap.heavy)))return false;
+  const extraRead=await tgetChecked(`__sf_cards_s${snap.shards.length}`);
+  if(!extraRead.ok||extraRead.value!=null)return false;
+  return true;
+}
+async function restoreHeavySnapshot(snap){
+  if(!snap||!snap.ok)return;
+  let lastErr=null;
+  // A single aborted rewrite can leave IndexedDB on the backup. Retry until the
+  // pre-restore cards, books, and cardShards are durable again.
+  for(let attempt=0;attempt<8;attempt++){
+    try{
+      await rewriteHeavyStore(snap);
+      if(await heavySnapshotRestored(snap))return;
+      lastErr=new Error('Rollback did not restore the pre-restore study history');
+    }catch(e){lastErr=e}
+    await Promise.resolve();
   }
-  for(let si=snap.shards.length;si<extra;si++)await tdelStrict(`__sf_cards_s${si}`);
-  if(snap.heavy)await tputStrict('__sf_heavy',snap.heavy);
-  else await tdelStrict('__sf_heavy');
+  throw lastErr||new Error('could not restore previous study history');
+}
+async function quarantineDurableLiveWritten(quarantine){
+  // Matching counts are not enough: leftover backup __sf_heavy can have the same
+  // card and book totals as the live snapshot. Clear quarantine only after the
+  // durable store actually holds the quarantined live card and book ids.
+  const qHeavy=quarantine&&quarantine.heavy;
+  if(!qHeavy||typeof qHeavy!=='object')return false;
+  const cur=await snapshotHeavyStore();
+  if(!cur.ok||!cur.heavy)return false;
+  const qShards=Array.isArray(quarantine.shards)?quarantine.shards:[];
+  const expectCards=heavyCardIds(qShards);
+  const expectBooks=heavyBookIds(qHeavy);
+  const gotCards=heavyCardIds(cur.shards);
+  const gotBooks=heavyBookIds(cur.heavy);
+  if(expectCards.length!==gotCards.length||expectBooks.length!==gotBooks.length)return false;
+  const cardSet=new Set(gotCards), bookSet=new Set(gotBooks);
+  if(expectCards.some(id=>!cardSet.has(id))||expectBooks.some(id=>!bookSet.has(id)))return false;
+  return true;
+}
+async function liveSnapshotDurable(snap){
+  try{return !!(snap&&snap.ok&&await heavySnapshotRestored(snap))}catch(_){return false}
+}
+async function quarantineUnrestoredBackup(snap){
+  // If the live snapshot cannot be written back, hide the leftover backup so the
+  // next hydrate cannot reload it as if restore had succeeded.
+  const marker={t:Date.now(),heavy:snap&&snap.ok?snap.heavy:null,shards:snap&&snap.ok?snap.shards:[]};
+  let marked=false;
+  try{await tputStrict('__sf_restore_quarantine',marker);marked=true}catch(_){}
+  if(!marked){
+    // Live rollback writes may have failed, so leftover __sf_heavy is the backup.
+    // Keep that store if the live snapshot is already durable. Otherwise write the
+    // live snapshot back, or save it on a fallback key the next boot can reload.
+    if(await liveSnapshotDurable(snap))return;
+    try{
+      if(snap&&snap.ok){
+        await rewriteHeavyStore(snap);
+        if(await liveSnapshotDurable(snap))return;
+      }
+    }catch(_){}
+    try{
+      await persistHeavyToIdb(true);
+      if(await liveSnapshotDurable(snap))return;
+    }catch(_){}
+    try{
+      await tputStrict('__sf_restore_live',marker);
+    }catch(_){}
+    // A failed marker write must not delete __sf_heavy or rewrite shards. Hydrate
+    // reloads the fallback live snapshot when that write landed.
+    return;
+  }
+  try{
+    const curRead=await tgetChecked('__sf_heavy');
+    const cur=curRead.ok?curRead.value:null;
+    const extra=Math.max(cur&&(+cur.cardShards||0)||0, snap&&snap.ok?snap.shards.length:0, 1);
+    const d=await idb();
+    await new Promise((ok,no)=>{
+      const tx=d.transaction('t','readwrite'), st=tx.objectStore('t');
+      if(snap&&snap.ok){
+        for(let si=0;si<snap.shards.length;si++){
+          if(snap.shards[si]!=null)st.put(snap.shards[si],`__sf_cards_s${si}`);
+          else st.delete(`__sf_cards_s${si}`);
+        }
+      }
+      for(let si=(snap&&snap.ok?snap.shards.length:0);si<extra+2;si++)st.delete(`__sf_cards_s${si}`);
+      st.delete('__sf_heavy');
+      tx.oncomplete=ok;tx.onerror=()=>no(tx.error||new Error('write failed'));
+    });
+  }catch(_){}
 }
 async function rememberMediaKey(prevMedia,key){
   if(prevMedia.has(key))return;
-  prevMedia.set(key,await tget(key));
+  const read=await tgetChecked(key);
+  // tget returns null for both a missing key and a failed read. A failed media
+  // read must not look missing, or rollback would delete unread durable media.
+  if(!read.ok)throw new Error('Could not read local media before restore');
+  prevMedia.set(key,read.value);
 }
 async function rememberDocPages(prevMedia,id){
   await rememberMediaKey(prevMedia,id);
@@ -594,10 +713,9 @@ async function restoreBackupObject(rawObj){
     // Finish any persist that started on the live snapshot before swapping memory.
     try{await _persistChain}catch(_){}
     heavySnap=await snapshotHeavyStore();
-    // A restore that is recovering a failed hydrate may still be unable to reread
-    // the durable store. Keep going, and rewrite IndexedDB on failure only when
-    // the pre-restore snapshot was readable.
-    if(!heavySnap.ok&&!_idbHydrateFailed)throw new Error('Could not read local study history before restore');
+    // An unreadable pre-restore snapshot cannot be rewritten later. Do not overwrite
+    // IndexedDB, including when restore is recovering a failed hydrate.
+    if(!heavySnap.ok)throw new Error('Could not read local study history before restore');
     S=clean;normState();
     const nh=(bundle&&bundle.neuralHeavy)||legacyHeavy;
     if(nh&&window.SFNeuralNet&&SFNeuralNet.hydrateHeavyState){
@@ -632,9 +750,32 @@ async function restoreBackupObject(rawObj){
     // A forced persist or an in-flight write may already have stored the backup.
     // Put the pre-restore heavy state and card shards back before reporting failure.
     try{await _persistChain}catch(_){}
-    try{await rewriteHeavyStore(heavySnap)}catch(_){}
-    try{await restoreMediaSnapshot(prevMedia)}catch(_){}
-    if(prevRecovery)try{await tput('__sf_state_backup',prevRecovery)}catch(_){}
+    let rollbackErr=null;
+    try{await restoreHeavySnapshot(heavySnap)}catch(e){
+      rollbackErr=e;
+      try{await persistHeavyToIdb(true)}catch(_){}
+      try{
+        if(heavySnap&&heavySnap.ok){
+          for(let si=heavySnap.shards.length;;si++){
+            const extraRead=await tgetChecked(`__sf_cards_s${si}`);
+            if(!extraRead.ok||extraRead.value==null)break;
+            await tdelStrict(`__sf_cards_s${si}`);
+          }
+        }
+        if(heavySnap&&heavySnap.ok&&await heavySnapshotRestored(heavySnap))rollbackErr=null;
+      }catch(_){}
+      if(rollbackErr){
+        await quarantineUnrestoredBackup(heavySnap);
+        try{
+          if(heavySnap&&heavySnap.ok&&await heavySnapshotRestored(heavySnap))rollbackErr=null;
+        }catch(_){}
+      }
+    }
+    try{await restoreMediaSnapshot(prevMedia)}catch(e){if(!rollbackErr)rollbackErr=e}
+    if(prevRecovery)try{await tputStrict('__sf_state_backup',prevRecovery)}catch(e){if(!rollbackErr)rollbackErr=e}
+    // A swallowed rollback would report the original restore error while durable
+    // cards, books, or media stayed mixed or unrestored.
+    if(rollbackErr)throw new Error(((err&&err.message)||'Restore failed')+'; could not restore previous study history');
     throw err;
   }finally{
     _restorePending=false;
@@ -815,28 +956,52 @@ async function hydrateHeavyFromIdb(){
       }
     }catch(_){_idbHydrateFailed=true}
   }
+  let qReadOk=true;
+  let quarantine=null;
+  const qRead=await tgetChecked('__sf_restore_quarantine');
+  if(!qRead.ok){qReadOk=false;_idbHydrateFailed=true}
+  else if(qRead.value)quarantine=qRead.value;
+  if(qReadOk&&!quarantine){
+    const liveRead=await tgetChecked('__sf_restore_live');
+    if(!liveRead.ok){qReadOk=false;_idbHydrateFailed=true}
+    else if(liveRead.value)quarantine=liveRead.value;
+  }
+  const quarantined=!!quarantine;
   const hvRead=await tgetChecked('__sf_heavy');
   if(!hvRead.ok)_idbHydrateFailed=true;
-  const hv=hvRead.ok?hvRead.value:null;
-  if(hv&&typeof hv==='object'){
+  let hv=hvRead.ok?hvRead.value:null;
+  let quarantineShards=null;
+  // A failed quarantine read must not merge leftover backup __sf_heavy. A readable
+  // marker, including the fallback live snapshot, must reload cards and books that
+  // the compact localStorage copy truncated.
+  if(quarantined){
+    if(quarantine.heavy&&typeof quarantine.heavy==='object')hv=quarantine.heavy;
+    if(Array.isArray(quarantine.shards))quarantineShards=quarantine.shards;
+  }
+  if(hv&&typeof hv==='object'&&qReadOk){
     if((+hv.cardShards||0)>0){
       const cur=Array.isArray(S.cards)?S.cards:[];
       const byId=new Map();
       for(let si=0;si<hv.cardShards;si++){
-        const shRead=await tgetChecked(`__sf_cards_s${si}`);
-        if(!shRead.ok)_idbHydrateFailed=true;
-        const sh=shRead.ok?shRead.value:null;
+        let sh=null;
+        if(quarantineShards){
+          sh=quarantineShards[si];
+        }else{
+          const shRead=await tgetChecked(`__sf_cards_s${si}`);
+          if(!shRead.ok)_idbHydrateFailed=true;
+          sh=shRead.ok?shRead.value:null;
+        }
         if(Array.isArray(sh))sh.forEach(c=>{if(c&&c.id)byId.set(c.id,c)});
       }
       cur.forEach(c=>{if(c&&c.id)byId.set(c.id,Object.assign({},byId.get(c.id)||{},c))});
-      if(byId.size>cur.length){S.cards=[...byId.values()];changed=true}
+      if(byId.size>cur.length||quarantined){S.cards=[...byId.values()];changed=true}
     }
     if(Array.isArray(hv.books)&&hv.books.length){
       const cur=Array.isArray(S.books)?S.books:[];
       const byId=new Map();
       hv.books.forEach(b=>{if(b&&b.id)byId.set(b.id,b)});
       cur.forEach(b=>{if(b&&b.id)byId.set(b.id,Object.assign({},byId.get(b.id)||{},b))});
-      if(byId.size>cur.length){S.books=[...byId.values()];changed=true}
+      if(byId.size>cur.length||quarantined){S.books=[...byId.values()];changed=true}
     }
     if(Array.isArray(hv.lib)&&hv.lib.length){
       const cur=Array.isArray(S.lib)?S.lib:[];
@@ -905,6 +1070,17 @@ async function hydrateHeavyFromIdb(){
   // Write the merged heavy state now, including any startup neural queue.
   // A failed IndexedDB read must not overwrite unread cards, books, notes, or neural history.
   if(!_idbHydrateFailed)persistHeavyToIdb();
+  if(quarantined&&!_idbHydrateFailed){
+    Promise.resolve(_persistChain).then(async()=>{
+      // persistHeavyToIdb swallows non-forced write failures. Matching in-memory
+      // or leftover backup counts must not delete the marker unless durable live
+      // cards and books from the quarantine snapshot were actually written.
+      if(await quarantineDurableLiveWritten(quarantine)){
+        await tdel('__sf_restore_quarantine');
+        await tdel('__sf_restore_live');
+      }
+    }).catch(()=>{});
+  }
   if(changed&&typeof save==='function')save();
   if(changed&&typeof renderBg==='function')renderBg();
 }
