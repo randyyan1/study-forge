@@ -23,7 +23,8 @@ window.SFResearch = (() => {
         json: !!opts.json,
         search: opts.search !== false,
         model,
-        maxOut: opts.maxOut || 900
+        maxOut: opts.maxOut || 900,
+        surface: opts.surface || ''
       });
       lastStatus = 'Updated ' + new Date().toLocaleTimeString();
       if (window.SFBus) SFBus.emit('research:done', { query, topic: opts.topic || 'general', data: res.data || res.text });
@@ -42,7 +43,7 @@ window.SFResearch = (() => {
     const prompt = `Provide a concise, educational market overview and risk-aware research summary for: ${tickers}.
 Include 1) Current macro trend / key drivers, 2) Practical diversification note for a student investor, 3) 3 educational watch-items.
 Add a brief disclaimer that this is educational research, not personalized financial advice. Keep under 160 words.`;
-    return search(prompt, { topic: 'finance', search: true, maxOut: 450 });
+    return search(prompt, { topic: 'finance', search: true, maxOut: 450, surface: 'finance' });
   }
 
   async function researchQuotes(holdings = []) {

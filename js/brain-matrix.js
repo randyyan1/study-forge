@@ -1485,9 +1485,10 @@ Return ONLY valid JSON:
     if (!lead && !back) return 'Picture the key idea as one vivid action, then say the action aloud once.';
     if (!lead) return `Picture “${back}” as a short scene. Make its main action oversized and unusual, then replay that image to retrieve the answer.`;
     if (!back) return `Turn “${lead}” into a vivid scene and attach the answer you recall to one clear action in that scene.`;
-    const actor = lead.slice(0, 80);
-    const result = back.slice(0, 140);
-    return `Picture ${actor} physically causing ${result}. Freeze that one exaggerated action, then replay the scene out loud to retrieve the answer.`;
+    const asked = lead.match(/^(?:what|how|why|when|where)\s+(?:does|do|did|is|are|was|were|happens\s+(?:to|when|if))\s+(?:the\s+|an?\s+)?(.+?)(?:\s+(?:do|mean|work|cause))?$/i);
+    const actor = (asked ? asked[1] : lead).slice(0, 80);
+    const result = back.slice(0, 140).replace(/[.;,\s]+$/, '');
+    return `Picture ${actor} as a character, physically causing this: ${result}. Freeze that one exaggerated action, then replay the scene out loud to retrieve the answer.`;
   }
   function buildOfflineCardWhyQ(card) {
     const f = String(card.front || '').replace(/\{\{c\d+::([^:}]+)(?:::[^}]+)?\}\}/gi, '$1').replace(/\s+/g, ' ').trim().slice(0, 90);
@@ -1515,14 +1516,16 @@ Return ONLY valid JSON:
           const batch = targets.filter(c => (c._aiPreloaded || 0) < 2).slice(0, 8);
           if (!batch.length) continue;
           try {
+            const liked = window.SFFeedback ? SFFeedback.guide('explain', SFFeedback.cardTopics(batch[0])) : '';
             const payload = batch.map(c => ({ id: c.id, front: String(c.front || '').slice(0, 180), back: String(c.back || '').slice(0, 180), deck: c.deck }));
-            const r = await askGemini(`Pre-analyze these flashcards in concise clinical/academic style. A mnemonic must be a vivid, specific, memorable image or short story tied to the card's actual meaning; never use random initials, acronyms, or acrostics. Return ONLY JSON array [{"id":"","explain":"<45 words","mnemonic":"<25 words","whyq":"one short question (<20 words) that makes the learner explain WHY this card is true, specific to its content"}]:\n${JSON.stringify(payload)}`, { json: true, maxOut: 900 });
+            const r = await askGemini(`Pre-analyze these flashcards in concise clinical/academic style. A mnemonic must be a vivid, specific, memorable image or short story tied to the card's actual meaning; never use random initials, acronyms, or acrostics. Return ONLY JSON array [{"id":"","explain":"<45 words","mnemonic":"<25 words","whyq":"one short question (<20 words) that makes the learner explain WHY this card is true, specific to its content"}]${liked ? `\nFor "explain": ${liked}` : ''}:\n${JSON.stringify(payload)}`, { json: true, maxOut: 900 });
             if (r && Array.isArray(r.data)) {
               r.data.forEach(item => {
                 const c = batch.find(x => x.id === item.id);
                 if (c) {
-                  if (item.explain) c.aiExplain = String(item.explain).trim();
-                  if (item.mnemonic) c.aiMnemonic = String(item.mnemonic).trim();
+                  // A version the user picked stays.
+                  if (item.explain && !(c.aiPick && c.aiPick.explain)) c.aiExplain = String(item.explain).trim();
+                  if (item.mnemonic && !(c.aiPick && c.aiPick.mnemonic)) c.aiMnemonic = String(item.mnemonic).trim();
                   if (item.whyq) c.aiWhyQ = String(item.whyq).trim();
                   c._aiPreloaded = 2;
                 }

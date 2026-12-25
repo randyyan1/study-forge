@@ -197,6 +197,42 @@ window.SFProblems = (() => {
     return parts.join(' ');
   }
 
+  // The same help in other formats. Before the answer is checked, nothing here gives it away.
+  function offlineTutorVersions(prob, question) {
+    const out = { short: buildOfflineProblemAnswer(prob, question) };
+    const hints = (Array.isArray(prob.hints) ? prob.hints : []).slice(0, hintsShown + 1);
+    const work = graded && prob.sol
+      ? String(prob.sol).split(/(?<=[.;])\s+|\n+/).map(s => s.trim()).filter(s => s.length > 2).slice(0, 6)
+      : ['Write down what the problem gives you and what it asks for.'].concat(hints, 'Try it, then check your answer for the full working.');
+    if (work.length >= 2) out.steps = work.map((s, i) => `${i + 1}. ${s}`).join('\n');
+    const twin = CAT && prob.unit ? CAT.generateFor(prob.track, prob.unit, false, prob.lvl || 2) : null;
+    if (twin && twin.sol && twin.unit === prob.unit && twin.prompt !== prob.prompt) out.example = `A similar one: ${twin.prompt}\nHow it works: ${twin.sol}`;
+    return out;
+  }
+  const qaTopics = item => window.SFFeedback ? SFFeedback.topicWords(item.label, item.unit) : [];
+  function qaBar(prob, item) {
+    if (!window.SFFeedback || !item) return '';
+    // A sync can swap in a newer copy of the list while an answer is on screen.
+    const copies = () => new Set([item, ((S.problems && S.problems.qaDb) || []).find(x => x && x.id === item.id) || item]);
+    return SFFeedback.bar('tutor', {
+      id: item.id, surface: 'tutor', topics: qaTopics(item), text: item.a, fmt: item.f, rated: item.rate || '',
+      task: tutorPrompt(prob, item.q), versions: () => offlineTutorVersions(prob, item.q),
+      onPick: (t, f) => copies().forEach(x => { x.a = t; x.f = f; }), onRate: r => copies().forEach(x => { x.rate = r; })
+    });
+  }
+  function tutorPrompt(prob, q) {
+    const meta = KHAN_TRACKS[prob.track] || { label: prob.track };
+    const guide = graded
+      ? 'The learner has already attempted this problem; you may walk through the exact solution clearly.'
+      : 'The learner has NOT checked their answer yet; guide them Socratically without spoiling the final answer or option letter.';
+    return `You are a concise STEM & coding tutor inside Study Forge (${meta.label} · ${prob.unit}).
+Problem: ${prob.prompt}
+${prob.hints && prob.hints.length ? 'Hints: ' + prob.hints.join(' | ') : ''}
+${graded && prob.sol ? 'Solution: ' + prob.sol : ''}
+Learner question: "${q}"
+${guide} Reply in under 110 words.`;
+  }
+
   async function askProblemQuestion() {
     if (!curProb || qaBusy) return;
     const inp = $('probQaIn');
@@ -205,25 +241,20 @@ window.SFProblems = (() => {
     qaDraft = q;
     qaBusy = true;
     render();
-    let ans = '';
+    let ans = '', fmt;
     const targetProb = curProb;
+    const topics = qaTopics({ label: (KHAN_TRACKS[targetProb.track] || {}).label, unit: targetProb.unit });
     if (typeof hasAI === 'function' && hasAI() && navigator.onLine) {
       try {
-        const meta = KHAN_TRACKS[targetProb.track] || { label: targetProb.track };
-        const guide = graded
-          ? 'The learner has already attempted this problem; you may walk through the exact solution clearly.'
-          : 'The learner has NOT checked their answer yet; guide them Socratically without spoiling the final answer or option letter.';
-        const prompt = `You are a concise STEM & coding tutor inside Study Forge (${meta.label} · ${targetProb.unit}).
-Problem: ${targetProb.prompt}
-${targetProb.hints && targetProb.hints.length ? 'Hints: ' + targetProb.hints.join(' | ') : ''}
-${graded && targetProb.sol ? 'Solution: ' + targetProb.sol : ''}
-Learner question: "${q}"
-${guide} Reply in under 110 words.`;
-        const r = await askGemini(prompt, { maxOut: 260, bg: false });
+        const r = await askGemini(tutorPrompt(targetProb, q), { maxOut: 260, bg: false, surface: 'tutor', topics });
         ans = (r && r.text) ? String(r.text).trim() : '';
       } catch (_) {}
     }
-    if (!ans) ans = buildOfflineProblemAnswer(targetProb, q);
+    if (!ans) {
+      const made = offlineTutorVersions(targetProb, q);
+      fmt = window.SFFeedback ? SFFeedback.rank('tutor', topics, made)[0].f : 'short';
+      ans = made[fmt];
+    }
     const P = ensureState();
     const meta = KHAN_TRACKS[targetProb.track] || { label: targetProb.track };
     P.qaDb.unshift({
@@ -236,7 +267,8 @@ ${guide} Reply in under 110 words.`;
       unit: targetProb.unit || 'General',
       prompt: targetProb.prompt,
       q,
-      a: ans
+      a: ans,
+      f: fmt
     });
     if (P.qaDb.length > 300) P.qaDb = P.qaDb.slice(0, 300);
     updateMatrixPointer(targetProb.track, targetProb.unit, true);
@@ -252,7 +284,11 @@ ${guide} Reply in under 110 words.`;
     qaBusy = false;
     save();
     render();
-    setTimeout(() => { const el = $('probQaIn'); if (el) el.focus(); }, 0);
+    setTimeout(() => {
+      const el = $('probQaIn'), log = $('probQaLog');
+      if (log) log.scrollTop = log.scrollHeight;
+      if (el) el.focus();
+    }, 0);
   }
 
   function qaToCard(id) {
@@ -813,10 +849,10 @@ ${tk === 'code'
               <div class="pillbar" style="margin-bottom:6px">
                 <b>Problem AI Chat</b>
               </div>
-              ${curQaList.length ? `<div class="sf-scroll-q" style="max-height:170px;margin-bottom:8px">${curQaList.map(item => `<div style="padding:5px 0;border-bottom:1px solid var(--bd)">
+              ${curQaList.length ? `<div class="sf-scroll-q" id="probQaLog" style="max-height:240px;margin-bottom:8px">${curQaList.map(item => `<div style="padding:5px 0;border-bottom:1px solid var(--bd)">
                 <div style="font-size:13.5px"><b>Q:</b> ${esc(item.q)}</div>
                 <div class="m sf-pre" style="font-size:13px;margin-top:2px"><b>A:</b> ${esc(item.a)}</div>
-              </div>`).join('')}</div>` : ''}
+              </div>`).join('')}</div>${qaBusy ? '' : qaBar(prob, curQaList[curQaList.length - 1])}` : ''}
               <div class="sf-inline-pair">
                 <input id="probQaIn" placeholder="Ask a question about this problem…" value="${esc(qaDraft)}" style="margin:0"${qaBusy ? ' disabled' : ''}>
                 <button class="b sm pri sq-btn" style="margin:0;flex-shrink:0" data-prob="askai"${qaBusy ? ' disabled' : ''}>${qaBusy ? 'Thinking…' : 'Ask AI'}</button>

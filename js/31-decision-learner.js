@@ -20,6 +20,8 @@ window.SFLearner = (() => {
     'focus:completed': 'mind', 'eye:completed': 'mind', 'coach:graded': 'mind', 'words:changed': 'mind',
     'goal:updated': 'plan', 'event:added': 'plan', 'grade:updated': 'plan', 'screentime:logged': 'plan', 'finance:updated': 'plan'
   };
+  // Rating an answer shows what is being worked on. A poor answer is not the user's miss.
+  const ANSWER_KIND = { explain: 'review', mnemonic: 'review', cards: 'review', debrief: 'review', tutor: 'problems', chat: 'journal', recap: 'journal', finance: 'plan' };
   const HOUR = 3600e3, DAY = 24 * HOUR;
   const HALF_LIFE = 21 * DAY;   // older behaviour counts for less
   const NEW_SITTING = 30 * 60e3; // after this long, returning to the same activity is a fresh choice
@@ -278,6 +280,7 @@ window.SFLearner = (() => {
     SFBus.on('*', ({ event, payload }) => {
       const p = payload && typeof payload === 'object' ? payload : {};
       if (event === 'route:changed') { learn(routeKind(p.sec, p.sub), 0.3, null); return; }
+      if (event === 'answer:rated') { learn(ANSWER_KIND[p.surface], 0.3, null); return; }
       if (EVENT_KIND[event]) learn(EVENT_KIND[event], 1, outcomeOf(event, p));
     });
   }

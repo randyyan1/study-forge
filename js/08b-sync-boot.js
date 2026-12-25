@@ -180,6 +180,7 @@ function merge(a,b){
     }
   }
   if(window.SFShift)m.mind.shift=SFShift.merge(m.mind.shift,om.shift);
+  if(window.SFFeedback)m.brain.answerFeedback=SFFeedback.merge(m.brain.answerFeedback,o.brain&&o.brain.answerFeedback);
   if(window.SFLearner)m.brain.choiceModel=SFLearner.merge(m.brain.choiceModel,o.brain&&o.brain.choiceModel);
   const mBh=m.brain&&m.brain.behavior, oBh=o.brain&&o.brain.behavior;
   if((mBh||oBh)&&window.SFBehavior&&SFBehavior.mergeRemote){
@@ -209,6 +210,9 @@ function merge(a,b){
   m.problems.customQueue=U(np.customQueue,op.customQueue);
   m.problems.savedConcepts=U(np.savedConcepts,op.savedConcepts);
   m.problems.qaDb=U(np.qaDb,op.qaDb).slice(0,300);
+  // An answer rated on the other device keeps its rating and the version picked there.
+  const qaRated=new Map((op.qaDb||[]).filter(q=>q&&q.id&&q.rate!==undefined).map(q=>[q.id,q]));
+  m.problems.qaDb.forEach(q=>{const r=q&&q.rate===undefined&&qaRated.get(q.id);if(r)Object.assign(q,{a:r.a,f:r.f,rate:r.rate})});
   m.problems.roadmapProgress=Object.assign({},op.roadmapProgress||{},np.roadmapProgress||{});
   if(o.sec||m.sec){
     const os=o.sec||{}, ms=m.sec||{};
