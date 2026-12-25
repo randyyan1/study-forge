@@ -99,13 +99,18 @@ window.SFNoteEngine = (() => {
     return (String(text || '').toLowerCase().match(/[a-zà-ÿ0-9]{3,}/g) || []).filter(w => !STOP.has(w));
   }
 
-  const SUBJECT_VERB = /^(?:is|are|was|were|increases?|decreases?|reduces?|lowers|raises?|falls?|blocks?|inhibits?|prevents|stimulates?|allows?|causes?|caused|stabilizes?|moves?|initiates?|delays?|sets?|creates?|produces?|begins?|releases?|binds?|limits?|forms?|buffers?|reabsorbs?|contracts?|depends?|emulsif(?:y|ies)|coordinates?|slows?|depolarizes?|requires?|stays?|occurs?|converts?|constricts?|opens?|catalyz(?:e|es)|senses?|keeps?|controls|secretes?|receives?|ejects?|conducts?|stores|filters|breaks?|absorbs?|maintains?|refracts?|acts|returns|relax(?:es)?|fires?|enters?|reaches?|expands?|changes|carries|pumps|works|focuses)$/i;
-  const ACTION_VERB = /\b(?:increases?|decreases?|reduces?|lowers|raises?|blocks?|inhibits?|stimulates?|allows?|causes?|slows?|emulsif(?:y|ies)|coordinates?|releases?|initiates?|converts?|constricts?|opens?|catalyz(?:e|es)|senses?|delays?|reabsorbs?|begins?|buffers?|produces?|limits?|keeps?|creates?|forms?|depends?|binds?|contracts?|controls|secretes?|receives?|ejects?|conducts?|stores|filters|breaks?|absorbs?|maintains?|refracts?|acts|returns|relax(?:es)?|fires?|changes|prevents|carries|pumps|works|focuses)\b/i;
+  const SUBJECT_VERB = /^(?:is|are|was|were|increases?|decreases?|reduces?|lowers|raises?|falls?|blocks?|inhibits?|prevents|stimulates?|allows?|causes?|caused|stabilizes?|moves?|initiates?|delays?|sets?|creates?|produces?|begins?|releases?|binds?|limits?|forms?|buffers?|reabsorbs?|contracts?|depends?|emulsif(?:y|ies)|coordinates?|slows?|depolarizes?|requires?|stays?|occurs?|converts?|constricts?|opens?|catalyz(?:e|es)|senses?|keeps?|controls|secretes?|receives?|ejects?|conducts?|stores|filters|breaks?|absorbs?|maintains?|refracts?|acts|returns|relax(?:es)?|fires?|enters?|reaches?|expands?|changes|carries|pumps|works|focuses|narrows|widens|dilates|detects?|supports|relays|regulates|transports|activates|synthesizes|protects|contains|removes|provides|delivers|transmits|treats)$/i;
+  const ACTION_VERB = /\b(?:increases?|decreases?|reduces?|lowers|raises?|blocks?|inhibits?|stimulates?|allows?|causes?|slows?|emulsif(?:y|ies)|coordinates?|releases?|initiates?|converts?|constricts?|opens?|catalyz(?:e|es)|senses?|delays?|reabsorbs?|begins?|buffers?|produces?|limits?|keeps?|creates?|forms?|depends?|binds?|contracts?|controls|secretes?|receives?|ejects?|conducts?|stores|filters|breaks?|absorbs?|maintains?|refracts?|acts|returns|relax(?:es)?|fires?|changes|prevents|carries|pumps|works|focuses|narrows|widens|dilates|detects?|supports|relays|regulates|transports|activates|synthesizes|protects|contains|removes|provides|delivers|transmits|treats)\b/i;
   // Plural notes use the bare verb. Those bare forms also appear inside subjects
   // such as "lower esophageal sphincter" and "venous return", so they count as verbs
   // only after a plural subject has already been read.
-  const PLURAL_VERB = /^(?:lower|prevent|control|store|filter|act|return|change|carry|pump|work|focus)$/i;
-  const PLURAL_ACTION_VERB = /\b(?:lower|prevent|control|store|filter|act|return|change|carry|pump|work|focus)\b/i;
+  const PLURAL_VERB = /^(?:lower|prevent|control|store|filter|act|return|change|carry|pump|work|focus|detect|support|relay|regulate|transport|activate|synthesize|protect|contain|remove|provide|deliver|transmit|treat|narrow|widen|dilate)$/i;
+  const PLURAL_ACTION_VERB = /\b(?:lower|prevent|control|store|filter|act|return|change|carry|pump|work|focus|detect|support|relay|regulate|transport|activate|synthesize|protect|contain|remove|provide|deliver|transmit|treat|narrow|widen|dilate)\b/i;
+  // Verbs that are never nouns in a heading. "The heart pumps blood: ..." is a clause,
+  // while "Glycogen stores: ..." and "Common causes of edema: ..." are terms.
+  const CLAUSE_VERB = /^(?:is|are|was|were|has|have|pumps|secretes|produces|inhibits|stimulates|prevents|allows|binds|carries|converts|absorbs|reabsorbs|requires|depends|occurs|maintains|receives|ejects|conducts|relaxes|reaches|keeps|senses|constricts|coordinates|transports|regulates)$/i;
+  // Singular nouns that end in s, checked against the head noun of the subject.
+  const SINGULAR_S = /(?:ss|us|is|['’]s|diabetes|pancreas|pons|atlas|lens|biceps|triceps|quadriceps|forceps|herpes|rabies|scabies|measles|mumps|ascites|caries|series|gas|bias|graves|aids|physics|genetics|ethics|statistics|mathematics|economics|obstetrics|pediatrics)$/i;
 
   function subjectOf(sentence) {
     const raw = String(sentence || '').replace(/[.]+$/, '').trim();
@@ -134,13 +139,42 @@ window.SFNoteEngine = (() => {
 
   function colonSubject(sentence) {
     const colon = String(sentence || '').match(/^([^:]{2,60}):\s+/);
-    return colon ? colon[1].replace(/^(?:the|a|an)\s+/i, '').trim() : '';
+    if (!colon) return '';
+    const head = colon[1].replace(/^(?:the|a|an)\s+/i, '').trim();
+    return head.split(/\s+/).slice(1).some(word => CLAUSE_VERB.test(word)) ? '' : head;
+  }
+
+  // Splits "if/when" sentences into the condition and its outcome. The condition can open
+  // the sentence, follow a short lead-in ("In the kidney, if ..."), or trail the outcome.
+  function parseCondition(sentence) {
+    const raw = String(sentence || '').replace(/\.\s*$/, '').trim();
+    const m = raw.match(/^(.*?)\b(?:if|when|whenever|assuming|suppose|given that)\s+([^,;]+)([,;])\s*(.+)$/i);
+    if (m) {
+      const lead = m[1].trim();
+      const cond = m[2].trim();
+      const rest = m[4].trim();
+      if (!lead) return { cond, outcome: rest };
+      if (/:/.test(lead)) return null;
+      if (/[,;]$/.test(lead) || /^(?:and|but|so|then|also|however|thus|therefore)$/i.test(lead) || /\bthat$/i.test(lead)) {
+        const place = lead.replace(/[,;]+$/, '').trim();
+        const scoped = /^(?:in|during|at|with|after|within|for|on|under)\s/i.test(place) && wordCount(place) <= 5;
+        return { cond: scoped ? `${cond} ${place.charAt(0).toLowerCase()}${place.slice(1)}` : cond, outcome: rest };
+      }
+      return { cond, outcome: `${lead}${m[3]} ${rest}` };
+    }
+    const trailing = raw.match(/^([^:]+?)\s+when\s+(.+)$/i);
+    if (trailing) return { cond: trailing[2].trim(), outcome: trailing[1].trim() };
+    // "Check if ..." and "even if ..." do not state a condition with an outcome.
+    const trailingIf = raw.match(/^([^:]+?)\s+if\s+(.+)$/i);
+    if (!trailingIf || wordCount(trailingIf[1]) < 3 || /\b(?:ask|assess|check|determine|see|know|wonder|decide|confirm|verify|as|even|only|what)$/i.test(trailingIf[1])) return null;
+    return { cond: trailingIf[2].trim(), outcome: trailingIf[1].trim() };
   }
 
   function pluralSubject(subject) {
-    const value = String(subject || '');
-    if (/\blens\b/i.test(value)) return false;
-    return /\b(?:receptors|inhibitors|baroreceptors|cells|organs|salts|platelets)\b/i.test(value) || (/s$/i.test(value) && !/(ss|us|is|sis|tes|diabetes)$/i.test(value));
+    const value = String(subject || '').trim();
+    if (/\b(?:receptors|inhibitors|baroreceptors|cells|organs|salts|platelets)\b/i.test(value)) return true;
+    const head = value.split(/\s+(?:of|in|for|with|from)\s+/i)[0];
+    return /s$/i.test(head) && !SINGULAR_S.test(head);
   }
 
   function sourceHasWord(source, token) {
@@ -184,7 +218,7 @@ window.SFNoteEngine = (() => {
       || /\bdoes\b.+\b(?:and|causes|constricts|converts)\b.+\bdo\?/i.test(f)
       || /\bto do\?/i.test(f)
       || /\bwhat are type 1 diabetes\b/i.test(f)
-      || /^(?:what is|what are)\s+(?:(?:the|a|an)\s+)?(?:\S+\s+){1,8}(?:receives?|ejects?|conducts?|controls|secretes?|stores|filters|breaks?|absorbs?|maintains?|refracts?|acts|returns|relax(?:es|ed)?|fires?|increases?|decreases?|raises?|lowers|contracts?|changes|prevents|carries|pumps|works|focuses)\b/i.test(f)
+      || /^(?:what is|what are)\s+(?:(?:the|a|an)\s+)?(?:\S+\s+){1,8}(?:receives?|ejects?|conducts?|controls|secretes?|stores|filters|breaks?|absorbs?|maintains?|refracts?|acts|returns|relax(?:es|ed)?|fires?|increases?|decreases?|raises?|lowers|contracts?|changes|prevents|carries|pumps|works|focuses|narrows|widens|dilates|detects?|supports|relays|regulates|transports|activates|synthesizes|protects|contains|removes|provides|delivers|transmits|treats)\s+\w/i.test(f)
       || whenClauseLacksVerb(f);
   }
 
@@ -232,6 +266,19 @@ window.SFNoteEngine = (() => {
 
   function clamp(v, lo, hi) {
     return Math.max(lo, Math.min(hi, v));
+  }
+
+  // Angle weights only matter relative to each other. Nearly every signal is a small
+  // increase, so without this all six drift to the ceiling and stop ranking anything.
+  const ANGLE_MIN = 0.4, ANGLE_MAX = 2.0;
+  const ANGLE_KEYS = Object.keys(DEFAULT_ANGLES);
+  const ANGLE_MEAN = ANGLE_KEYS.reduce((a, k) => a + DEFAULT_ANGLES[k], 0) / ANGLE_KEYS.length;
+  function rebalanceAngles(weights) {
+    const mean = ANGLE_KEYS.reduce((a, k) => a + (+weights[k] || 1), 0) / ANGLE_KEYS.length;
+    ANGLE_KEYS.forEach(k => {
+      weights[k] = Math.round(clamp((+weights[k] || 1) * ANGLE_MEAN / mean, ANGLE_MIN, ANGLE_MAX) * 1e4) / 1e4;
+    });
+    return weights;
   }
 
   function observeUserCard(card, source = 'add', silent = false) {
@@ -286,6 +333,7 @@ window.SFNoteEngine = (() => {
     } else if (/\bconnect|\blink|\brelate|\bcompare|\bdiffer/i.test(front)) {
       m.angleWeights.connection = clamp(m.angleWeights.connection + 0.05, 0.4, 2.0);
     }
+    rebalanceAngles(m.angleWeights);
     if (!silent && window.SFBus && SFBus.emitLight) {
       SFBus.emitLight('genmatrix:updated', { source, clozeRatio: m.clozeRatio, samples: m.samples });
     }
@@ -300,7 +348,8 @@ window.SFNoteEngine = (() => {
     // Reward angles that create crisp recall (Good/Easy fast) or expose useful gaps (Again/Hard slightly boosts)
     const fast = Number(secSpent) > 0 && Number(secSpent) <= 8;
     const delta = q === 0 ? 0.04 : q === 1 ? 0.02 : (q === 2 && fast ? 0.01 : q === 3 ? -0.02 : 0);
-    m.angleWeights[ang] = Math.round(clamp(m.angleWeights[ang] + delta, 0.45, 2.0) * 100) / 100;
+    m.angleWeights[ang] = clamp(m.angleWeights[ang] + delta, ANGLE_MIN, ANGLE_MAX);
+    rebalanceAngles(m.angleWeights);
     if (window.SFBus && SFBus.emitLight) {
       SFBus.emitLight('genmatrix:updated', { angle: ang, q, samples: m.samples });
     }
@@ -314,7 +363,8 @@ window.SFNoteEngine = (() => {
     const n = Math.max(1, Math.min(3, Math.round(+repeats || 1)));
     if (hasAngle) {
       const delta = (rating === 'good' ? 0.04 : -0.06) * n;
-      m.angleWeights[ang] = Math.round(clamp(m.angleWeights[ang] + delta, 0.4, 2) * 100) / 100;
+      m.angleWeights[ang] = clamp(m.angleWeights[ang] + delta, ANGLE_MIN, ANGLE_MAX);
+      rebalanceAngles(m.angleWeights);
     }
     if (rating === 'good') for (let i=0;i<n;i++) observeUserCard(card, 'matrix-feedback', true);
     else m.negativeFeedback = (m.negativeFeedback || 0) + n;
@@ -568,8 +618,21 @@ window.SFNoteEngine = (() => {
       if (row.rating === 'good' && (sameAngle || similarFront)) boost += row.deduced ? 0.08 : 0.12;
       if (row.rating === 'bad' && (sameAngle || similarFront || (row.rule === 'reject-invented-counterfactual' && inventedCounterfactual(card)))) boost -= row.deduced ? 0.1 : 0.16;
     });
+    // Ratings add up over months. Cap their pull so they never outrank card quality.
+    boost = boost / (1 + Math.abs(boost) / 0.5);
+    // What was learned from rating other answers in the app counts here too.
+    if (window.SFFeedback) boost += SFFeedback.lean(`${card.front || ''} ${card.back || ''}`, 'cards') * 0.25;
     if (m.rules && m.rules.noInventedCounterfactual && inventedCounterfactual(card)) boost -= 0.5;
     return boost;
+  }
+
+  // How closely a note sentence matches what was recently reviewed, read, imported or journaled (0 to 1).
+  function topicFit(text) {
+    if (typeof window === 'undefined' || !window.SFTopics || !SFTopics.score) return 0;
+    try {
+      const fit = SFTopics.score(String(text || ''));
+      return clamp(+(fit && fit.score) || 0, 0, 1);
+    } catch (_) { return 0; }
   }
 
   function shorten(s, maxWords) {
@@ -640,20 +703,15 @@ window.SFNoteEngine = (() => {
       // Extract RST discourse slots: condition (IF), negation (IF NOT), prerequisite (BEFORE IF), consequence (AFTER IF)
       let condClause = '', anchor = '', mechanism = '', beforeClause = '', afterClause = '', negOutcome = '';
 
-      const mIf = raw.match(/\b(?:if|when|whenever|assuming|suppose|given that)\s+([^,;]+)[,;]\s*(.+)/i)
-        || raw.match(/^(.+?)\s+\bwhen\s+(.+)$/i);
+      const condition = parseCondition(raw);
       const mUnless = raw.match(/\b(.+?)\s+\b(?:unless|except when|without)\s+(.+)/i);
       const mBefore = raw.match(/\b(?:before|prior to|requires|prerequisite for|first)\s+([^,;]+)[,;]\s*(.+)/i);
       const mAfter = raw.match(/\b(.+?)\s+(?:therefore|thus|consequently|leading to|leads to|results in|triggers|then|subsequently)\s+(.+)/i);
-      const mColon = raw.match(/^([^:]{3,60}):\s*(.+)$/);
+      const mColon = colonSubject(raw) ? raw.match(/^([^:]{3,60}):\s*(.+)$/) : null;
 
-      if (mIf && /^(?:if|when|whenever|assuming|suppose|given that)\b/i.test(raw)) {
-        condClause = mIf[1].trim();
-        mechanism = mIf[2].trim().replace(/\.$/, '');
-        anchor = condClause;
-      } else if (mIf) {
-        condClause = mIf[2].trim().replace(/\.$/, '');
-        mechanism = mIf[1].trim().replace(/\.$/, '');
+      if (condition) {
+        condClause = condition.cond;
+        mechanism = condition.outcome;
         anchor = condClause;
       } else if (mUnless) {
         mechanism = mUnless[1].trim();
@@ -765,18 +823,18 @@ window.SFNoteEngine = (() => {
     const alpha = source === 'manual' ? 0.16 : 0.08;
     list.forEach(tag => {
       if (tag === 'inversion') {
-        cand.if_not = clamp((cand.if_not || 1) + alpha * 1.4, 0.4, 2.5);
-        cand.before_if = clamp((cand.before_if || 1) + alpha * 0.6, 0.4, 2.5);
-        cand.after_if = clamp((cand.after_if || 1) + alpha * 0.6, 0.4, 2.5);
+        cand.if_not = clamp((cand.if_not || 1) + alpha * 1.4, ANGLE_MIN, ANGLE_MAX);
+        cand.before_if = clamp((cand.before_if || 1) + alpha * 0.6, ANGLE_MIN, ANGLE_MAX);
+        cand.after_if = clamp((cand.after_if || 1) + alpha * 0.6, ANGLE_MIN, ANGLE_MAX);
       } else if (tag === 'numeric_miss') {
-        cand.if_cond = clamp((cand.if_cond || 1) + alpha * 1.2, 0.4, 2.5);
+        cand.if_cond = clamp((cand.if_cond || 1) + alpha * 1.2, ANGLE_MIN, ANGLE_MAX);
       } else if (tag === 'cloze_gap') {
-        cand.visual_cloze = clamp((cand.visual_cloze || 1) + alpha * 1.0, 0.4, 2.5);
+        cand.visual_cloze = clamp((cand.visual_cloze || 1) + alpha * 1.0, ANGLE_MIN, ANGLE_MAX);
       } else if (tag === 'omission') {
-        cand.connection = clamp((cand.connection || 1) + alpha * 0.8, 0.4, 2.5);
+        cand.connection = clamp((cand.connection || 1) + alpha * 0.8, ANGLE_MIN, ANGLE_MAX);
       }
     });
-    Object.keys(cand).forEach(k => { cand[k] = Math.round(clamp(cand[k], 0.4, 2.5) * 100) / 100; });
+    rebalanceAngles(cand);
     // Shadow validation gate: never promote a regression against recent review outcomes
     const delta = validateCandidateMatrixOnRecentOutcomes(cand);
     if (delta < -0.01) {
@@ -867,7 +925,11 @@ window.SFNoteEngine = (() => {
     } else if ((m = text.match(/^((?:before|avant)(?![a-zà-ÿ])[^,]+),\s*(.+)$/i)) && ACTION_START.test(m[2])) {
       actionCard(m[1], m[2], 'before_if');
     } else if ((m = text.match(/^(.+?)\s+((?:if|si|when|lorsque)\s+.+)$/i)) && ACTION_START.test(m[1])) {
-      actionCard(m[2].charAt(0).toUpperCase() + m[2].slice(1), m[1], 'if_cond');
+      // "Hold X if Y, and notify Z" has two actions. Keep the second one in the answer.
+      const more = m[2].match(/^(.+?)(,?\s+(?:and|then|et|puis)(?:\s+then)?\s+|[,;]\s+)(.+)$/i);
+      const second = more && ACTION_START.test(more[3]) ? more : null;
+      const cond = second ? second[1] : m[2];
+      actionCard(cond.charAt(0).toUpperCase() + cond.slice(1), second ? m[1] + second[2] + second[3] : m[1], 'if_cond');
     }
     THRESHOLD.lastIndex = 0;
     (text.match(THRESHOLD) || []).forEach(num => {
@@ -952,7 +1014,7 @@ window.SFNoteEngine = (() => {
           label = `${/^(?:the)\s+/i.test(p.raw) ? `the ${subject}` : subject} ${rest}`.replace(/\s+/g, ' ').trim();
         }
       }
-      const isColonDef = /^[^:]{2,60}:\s+.+/.test(p.raw);
+      const isColonDef = !!colonSubject(p.raw);
       const hasExplicitIf = /\b(?:if|whenever|assuming|suppose|given that)\b/i.test(p.raw) || /\bwhen\b/i.test(p.raw);
       const plural = pluralSubject(subject);
       const article = /^(?:the)\s+/i.test(String(p.raw || '').replace(/^(?:if|when)\s+/i, '')) || /^(sa|av)\b/i.test(subject) ? 'the ' : '';
@@ -963,13 +1025,14 @@ window.SFNoteEngine = (() => {
       } else if (hasExplicitIf) {
         pushCand(`What happens when ${label}?`, p.mechanism, 'if_cond', { sourceText: p.raw });
       } else if (subject && (ACTION_VERB.test(p.raw) || (plural && PLURAL_ACTION_VERB.test(p.raw)))) {
-        pushCand(`What ${plural ? 'do' : 'does'} ${article}${subject} do?`, p.mechanism, 'if_cond', { sourceText: p.raw });
-      } else {
+        pushCand(`What ${plural ? 'do' : 'does'} ${article}${subject} do?`, p.afterClause ? p.raw.replace(/\.$/, '') : p.mechanism, 'if_cond', { sourceText: p.raw });
+      } else if (!p.afterClause) {
+        // A consequence is not a definition. The "lead to" card below asks for it instead.
         pushCand(`${plural ? 'What are' : 'What is'} ${article}${subject}?`, p.mechanism, 'if_cond', { sourceText: p.raw });
       }
 
       if (effClozeRatio >= 0.2 && p.entities.length >= 2) {
-        const weakCloze = /^(heart|node|ace|does|increases|decreases|reduces|along|during|into|after|before|which|their|toward|mainly|collecting|return|returns|volume|pressure|impulse|fastest|threshold|output|relaxes|expands|constricts|enters|reaches|absorbs|changes|prevents|carries|pumps|works)$/i;
+        const weakCloze = /^(remember|recall|heart|node|ace|does|increases|decreases|reduces|along|during|into|after|before|which|their|toward|mainly|collecting|return|returns|volume|pressure|impulse|fastest|threshold|output|relaxes|expands|constricts|enters|reaches|absorbs|changes|prevents|carries|pumps|works)$/i;
         const targets = [...p.entities].filter(ent => ent.length >= 5 && !weakCloze.test(ent) && !new RegExp(`${ent.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-|-${ent.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i').test(p.raw)).sort((a, b) => b.length - a.length);
         if (!targets.length && p.entities.length) targets.push(p.entities[p.entities.length - 1]);
         for (const target of targets) {
@@ -1046,10 +1109,15 @@ window.SFNoteEngine = (() => {
     });
 
     const sourceAll = String(rawText || '');
+    const fitBySource = new Map();
+    const fitOf = src => {
+      if (!fitBySource.has(src)) fitBySource.set(src, topicFit(src));
+      return fitBySource.get(src);
+    };
     const ranked = candidates
       .map(c => Object.assign({}, c, {
         quality: cardQuality(c, c.sourceText || sourceAll),
-        score: (c.score || 1) + cardQuality(c, c.sourceText || sourceAll) + trainingBoost(c)
+        score: (c.score || 1) + cardQuality(c, c.sourceText || sourceAll) + trainingBoost(c) + fitOf(c.sourceText || sourceAll) * 0.6
       }))
       .filter(c => c.quality >= 0.55)
       .sort((a, b) => b.score - a.score);
@@ -1087,6 +1155,13 @@ window.SFNoteEngine = (() => {
       const src = String(item.sourceText || '');
       if (!src || seenSource.has(src) || /\{\{c\d+::/.test(item.front)) return;
       seenSource.add(src);
+      take(item);
+    });
+    // The learned cloze ratio sets how many blanks come before other question types get a turn.
+    const isClozeCard = item => /\{\{c\d+::/.test(item.front);
+    let clozeLeft = Math.max(1, Math.round(effClozeRatio * maxCards));
+    ranked.forEach(item => {
+      if (isClozeCard(item) && clozeLeft-- <= 0) return;
       take(item);
     });
     ranked.forEach(take);

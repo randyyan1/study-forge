@@ -159,7 +159,8 @@ function renderStudy(v){
           </div>
           <button class="b pri" style="width:100%;min-height:48px;font-size:16.5px;margin:0" data-a="labsubmit"${labBusy?' disabled':''}>${labBusy?'Preparing Post-Session Debrief…':'Finish & Start Post-Debrief'}</button>
         `:`
-          <div class="sq-tile sf-pre sf-note-body" style="margin-bottom:12px">${esc(labGradeRes)}</div>
+          <div class="sq-tile sf-pre sf-note-body">${esc(labGradeRes)}</div>
+          <div style="margin-bottom:12px">${labGradeBar(L)}</div>
           ${labFrames.length?`<div class="c sq-card"><h3>Captured Checkpoints</h3><div class="frame-strip">${labFrames.map(f=>`<div><img src="data:image/jpeg;base64,${f.data||f}"><div class="m" style="font-size:11px;text-align:center">${esc(f.ts||'')}</div></div>`).join('')}</div></div>`:''}
           <div class="grid-2" style="margin-top:12px">
             <div class="c sq-card">
@@ -177,7 +178,8 @@ function renderStudy(v){
               <h3>Required Verbal Script Rubric</h3>
               ${L.verbal.map((s,i)=>`<div class="row"><b>${i+1}.</b><span class="row-body">${esc(s)}</span></div>`).join('')}
               <h3 style="margin-top:14px">Guided Debrief Q&amp;A</h3>
-              ${labDebrief.map(m=>`<div class="sq-tile sf-note-body" style="margin:4px 0"><b>${m.r=='u'?'You':'Preceptor'}:</b> ${esc(m.t)}</div>`).join('')}
+              ${labDebrief.map(m=>`<div class="sq-tile sf-note-body" style="margin:4px 0"><b>${m.r=='u'?'You':'Preceptor'}:</b> <span class="sf-pre">${esc(m.t)}</span></div>`).join('')}
+              ${labDebriefBar(L)}
               <div class="sf-inline-pair" style="margin-top:6px">
                 <input id="labDebIn" placeholder="Ask a debrief question">
                 <button class="b pri sm" data-a="labdeb"${labDebriefBusy?' disabled':''}>${labDebriefBusy?'…':'Ask'}</button>
@@ -331,7 +333,7 @@ function renderStudy(v){
         ${window.SFInk?`<button class="b sm rv-ink-toggle" data-ink-act="tog">✎ ${(curCard.important||curCard.genAngle)?'Add by hand':(window.SFInk.isOpen()?'Ink tools':'Write with stylus')}</button>${SFInk.toolbarHTML(curCard,1,{card:true,hand:!!(curCard.important||curCard.genAngle)})}`:''}
         <button class="b sm" data-a="cardimp" data-id="${esc(curCard.id)}">${curCard.important?'☆ Unmark important':'★ Mark important'}</button>
       </div>
-      ${cardFb&&!cardCheckOpen?`<div class="sq-tile rv-fb sf-pre">${esc(cardFb)}</div>`:''}`;
+      ${cardFb&&!cardCheckOpen?`<div class="sq-tile rv-fb sf-pre">${esc(cardFb)}</div>${cardFbBar()}`:''}`;
   }
 
   let botHtml='';

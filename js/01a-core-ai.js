@@ -1273,10 +1273,12 @@ async function askOllama(fullPrompt,{json=false,maxOut=900}={}){
   return {text,sources:[]};
 }
 
-async function askGemini(prompt,{json=false,search=false,model='',partsExtra=[],bg=true,maxOut=900}={}){
+async function askGemini(prompt,{json=false,search=false,model='',partsExtra=[],bg=true,maxOut=900,surface='',topics=[]}={}){
   const catalogGuide=bg&&window.SFCatalog&&SFCatalog.promptGuidance?SFCatalog.promptGuidance().slice(0,480):'';
   const pRule=catalogGuide?`[Adaptive guidance]\n${catalogGuide}\n\n`:(bg&&S.brain&&S.brain.policy&&S.brain.policy.promptRules?`[Adaptive guidance]\n${S.brain.policy.promptRules.slice(0,320)}\n\n`:'');
-  const bgx=(bg&&S.me&&S.me.bg?`[Learner background: use only when it truly helps, never quote it back]\n${S.me.bg.slice(0,500)}\n\n`:'')+pRule;
+  const liked=surface&&window.SFFeedback?SFFeedback.guide(surface,topics):'';
+  const style=liked?`[Answer style: a preference, never at the cost of being correct]\n${liked}\n\n`:'';
+  const bgx=(bg&&S.me&&S.me.bg?`[Learner background: use only when it truly helps, never quote it back]\n${S.me.bg.slice(0,500)}\n\n`:'')+pRule+style;
   const fullPrompt=bgx+String(prompt||'').slice(0,6000);
   // Strict local-private routing: when Ollama engine is active, ALL text/JSON requests stay local
   // (ignoring search:true) so nothing ever leaks to cloud even if a Gemini key is also configured.

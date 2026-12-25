@@ -22,7 +22,7 @@ function hubTabsHTML() {
     weekday: 'long', month: 'short', day: 'numeric'
   });
   return `<div class="hub-tabs-bar">
-    <h2 class="hub-date-title">${esc(dateLabel)}</h2>
+    ${(isToday && window.SFShift && SFShift.titleHTML(dateLabel)) || `<h2 class="hub-date-title">${esc(dateLabel)}</h2>`}
     <div class="hub-tab-strip">
       <button class="b sm${isToday?' pri':''}" data-a="navgo" data-g="plan" data-s="cal">${esc(tr('today'))}</button>
       <button class="b sm${isAgenda?' pri':''}" data-a="navgo" data-g="plan" data-s="agenda">${esc(tr('calendar'))}</button>
@@ -143,6 +143,20 @@ function decisionMatrixOverviewHTML() {
   </div>`;
 }
 
+// One suggestion, drawn from everything done in the app.
+const homeNextStep = () => SFBrain.topAction({ skip: it => /^auto-(?:transcript|job-accounts|daily|st$)/.test(it.id) });
+function homeNextStepHTML() {
+  if (!window.SFBrain) return '';
+  const act = homeNextStep();
+  if (!act.id) return '';
+  return `<section class="c sq-card home-next" style="margin-bottom:14px">
+    <div class="pillbar">
+      <div class="row-body"><div class="m"><b>NEXT STEP</b></div><b>${esc(act.title)}</b><div class="m">${esc(act.why || act.detail || '')}</div></div>
+      <button class="b pri sm" data-dm="top">${esc(act.cta)}</button>
+    </div>
+  </section>`;
+}
+
 function renderTodayHomeView(v) {
   const dKey = logicalDay();
   const H = (S.hub = Object.assign({ roll: 4, wotd: {}, st: {}, defs: {}, pass: {}, last: '' }, S.hub || {}));
@@ -162,27 +176,30 @@ function renderTodayHomeView(v) {
   const passTxt = (H.pass && H.pass[dKey]) || '';
   const passTitle = passTxt ? passTxt.split('\n')[0].slice(0, 72) : (bank ? bank.passage.title : 'Today’s Read');
   const passBody = passTxt ? passTxt.split('\n').slice(1).join('\n').trim() || passTxt : (bank ? bank.passage.body : '');
-  const basePicks = (S.mind && S.mind.brec && Array.isArray(S.mind.brec.items) && S.mind.brec.items.length)
+  if (window.SFLit) SFLit.ensure();
+  const basePicks = window.SFLit ? SFLit.picks(bank, 6) : (S.mind && S.mind.brec && Array.isArray(S.mind.brec.items) && S.mind.brec.items.length)
     ? S.mind.brec.items
     : (bank ? bank.literature : []);
   const probWeak = (window.SFProblems && SFProblems.getSummary && SFProblems.getSummary().weak) || [];
   const weakMatchRe = probWeak.length ? new RegExp(probWeak.map(w => String(w.label || w.track || '').replace(/[^a-z]/gi, '')).filter(Boolean).join('|'), 'i') : null;
-  const picks = weakMatchRe ? basePicks.slice().sort((a, b) => (weakMatchRe.test(`${b.field || ''} ${b.title || ''} ${b.why || ''}`) ? 1 : 0) - (weakMatchRe.test(`${a.field || ''} ${a.title || ''} ${a.why || ''}`) ? 1 : 0)) : basePicks;
-  const rBusy = window.SFResearch && SFResearch.isBusy();
+  const picks = weakMatchRe && !window.SFLit ? basePicks.slice().sort((a, b) => (weakMatchRe.test(`${b.field || ''} ${b.title || ''} ${b.why || ''}`) ? 1 : 0) - (weakMatchRe.test(`${a.field || ''} ${a.title || ''} ${a.why || ''}`) ? 1 : 0)) : basePicks;
+  const rBusy = (window.SFResearch && SFResearch.isBusy()) || (window.SFLit && SFLit.isBusy());
 
-  v.innerHTML = hubTabsHTML() + `
-    <div class="home-top-grid">
-      ${window.briefingHomeHTML ? window.briefingHomeHTML() : '<section class="c sq-card home-briefing"><h2>Briefing</h2></section>'}
-      <div class="home-feature-stack">
-      <section class="c sq-card">
+  // What the app remembers can take over either of these spots for the day.
+  const shiftRead = window.SFShift ? SFShift.cardHTML('read') : '';
+  const shiftWord = window.SFShift ? SFShift.cardHTML('word') : '';
+
+  // Order follows what the user goes for most, learned from use.
+  const lead = window.SFShift ? SFShift.lead() : '';
+  const readCard = shiftRead || `<section class="c sq-card">
         <div class="pillbar" style="margin-bottom:8px">
           <span class="m"><b>TODAY’S READ</b></span>
           <span class="m">${esc(dKey)}</span>
         </div>
         <h2 style="margin:0 0 8px">${esc(passTitle)}</h2>
         <div class="sf-pre" style="font-size:15px;line-height:1.65">${esc(passBody)}</div>
-      </section>
-      <section class="c sq-card">
+      </section>`;
+  const wordCard = shiftWord || `<section class="c sq-card">
         <div class="pillbar" style="margin-bottom:8px">
           <span class="m"><b>WORD OF THE DAY</b></span>
           <div class="sf-actions-tight">
@@ -194,15 +211,12 @@ function renderTodayHomeView(v) {
         <h1 style="font-size:clamp(28px,4vw,40px);margin:4px 0 8px;letter-spacing:-0.02em">${esc(wObj.w)}</h1>
         <p style="font-size:16px;line-height:1.55;margin:0 0 8px">${esc(wObj.def)}</p>
         ${wObj.ex ? `<div class="echo-calligraphy" style="font-size:19px;margin:8px 0 0">“${esc(wObj.ex)}”</div>` : ''}
-      </section>
-      </div>
-    </div>
-
-    ${S.mind&&S.mind.litAsk?`<section class="c sq-card" style="margin-bottom:14px"><div class="m">Was this literature page useful?</div><div class="sf-actions-tight" style="margin-top:6px">${[1,2,3,4,5].map(n=>`<button class="b sm" data-a="litrate" data-q="${n}">${n}</button>`).join('')}</div></section>`:''}
+      </section>`;
+  const litBlock = `${S.mind&&S.mind.litAsk?`<section class="c sq-card" style="margin-bottom:14px"><div class="m">Was this literature page useful?</div><div class="sf-actions-tight" style="margin-top:6px">${[1,2,3,4,5].map(n=>`<button class="b sm" data-a="litrate" data-q="${n}">${n}</button>`).join('')}</div></section>`:''}
     <section class="c sq-card home-literature">
       <div class="pillbar" style="margin-bottom:10px">
         <h2>Literature &amp; Research Recommendations</h2>
-        ${hasAI() ? `<button class="b sm" data-a="litsearch"${rBusy ? ' disabled' : ''}>${rBusy ? 'Searching…' : 'Curate Papers'}</button>` : ''}
+        ${hasAI() || window.SFLit ? `<button class="b sm" data-a="litsearch"${rBusy ? ' disabled' : ''}>${rBusy ? 'Searching…' : 'Curate Papers'}</button>` : ''}
       </div>
       <div class="grid-2">
         ${picks.slice(0, 2).map((it, i) => {
@@ -220,7 +234,18 @@ function renderTodayHomeView(v) {
           </div>`;
         }).join('')}
       </div>
-    </section>
+    </section>`;
+
+  v.innerHTML = hubTabsHTML() + homeNextStepHTML() + `
+    ${lead === 'literature' ? litBlock : ''}
+    <div class="home-top-grid">
+      ${window.briefingHomeHTML ? window.briefingHomeHTML() : '<section class="c sq-card home-briefing"><h2>Briefing</h2></section>'}
+      <div class="home-feature-stack">
+      ${lead === 'mind' ? wordCard + readCard : readCard + wordCard}
+      </div>
+    </div>
+
+    ${lead === 'literature' ? '' : litBlock}
     <div class="home-today-tools">
       ${typeof trackingWinsHTML==='function'?trackingWinsHTML():''}
     </div>
@@ -247,25 +272,16 @@ document.addEventListener('click', e => {
   const t = e.target.closest('[data-dm]');
   if (!t) return;
   const act = t.dataset.dm;
-  if (act === 'top') SFBrain.executeAction(SFBrain.topAction().action);
+  if (act === 'top') {
+    const next = homeNextStep();
+    if (next.id) SFBrain.startDecision(next.id);
+    SFBrain.executeAction(next.action);
+  }
   else if (act === 'exec') {
     const qk = t.dataset.q, id = t.dataset.id;
     const mat = SFBrain.getMatrix();
-    const allItems = ['do', 'schedule', 'quick', 'reflect'].flatMap(k => mat.quads[k] || []);
     const item = (mat.quads[qk] || []).find(x => x.id === id);
-    SFBrain.snapshotMatrixScores(allItems);
-    if (item && window.SFBehavior && SFBehavior.recordDecisionRun) {
-      SFBehavior.recordDecisionRun({
-        optionId: item.id,
-        criteriaWeights: mat.criteria ? mat.criteria.blended : null,
-        estEffortMin: item.calibratedEffortMin || item.estEffortMin || 15,
-        confidence: item.confidence || 'Med',
-        blockers: item.blockers || [],
-        predictedScore: (item.activeScore || 50) / 100,
-        section: item.section || 'study',
-        topic: item.title
-      });
-    }
+    if (item) SFBrain.startDecision(item.id);
     if (item && item.action) SFBrain.executeAction(item.action);
   } else if (act === 'override') {
     const on = SFBrain.toggleManualOverride();

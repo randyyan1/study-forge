@@ -368,7 +368,7 @@ function renderSettings(v){
     const backupText=dk&&dk.desktop
       ?`Folder: ${dk.backupDir}${dk.lastBackupFile?' · Last: '+dk.lastBackupFile:''}${dk.lastStatus?' · Status: '+dk.lastStatus.toUpperCase()+(dk.lastSha256?' ('+dk.lastSha256.slice(0,10)+'…)':dk.lastError?' ('+dk.lastError+')':''):''}`
       :'Available automatically inside the StudyForge Desktop app.';
-    body=`<div class="grid-2">
+    body=`${window.SFShared?SFShared.cardHTML():''}<div class="grid-2">
       <div class="c">
         <h2>Security &amp; Backups</h2>
         <div class="sf-inline-pair">
@@ -442,7 +442,19 @@ function renderSettings(v){
       const src=(nn&&nn.activeSource)||{activity:'hourly-baseline',recall:'avg-baseline',latency:'avg-baseline'};
       const sugCount=(S.brain&&Array.isArray(S.brain.proposals)?S.brain.proposals:[]).filter(x=>x&&x.source==='neural-suggestion').length;
       const ledgerCount=Array.isArray(S.brain&&S.brain.decisionLedger)?S.brain.decisionLedger.length:0;
-      const nnHtml=nn?`<div class="c sq-card">
+      const ln=window.SFLearner?SFLearner.accuracy():null;
+      const lnHtml=ln?`<div class="c sq-card">
+        <h2 style="margin:0 0 6px">What the decision matrix predicts</h2>
+        <p class="m">It guesses what you will do next and how it will go, using everything you do in the app. Each guess is checked against what you really did.</p>
+        <div class="mgrid m4">
+          <div class="mbox"><b style="font-size:15px">${ln.interactions}</b><span>Interactions learned from</span></div>
+          <div class="mbox"><b style="font-size:15px">${ln.scored?ln.right+'%':'—'}</b><span>First guess right</span></div>
+          <div class="mbox"><b style="font-size:15px">${ln.scored?ln.habit+'%':'—'}</b><span>Always guessing your top habit</span></div>
+          <div class="mbox"><b style="font-size:15px">${ln.trust}%</b><span>Influence on suggestions</span></div>
+        </div>
+        <div class="m" style="margin-top:8px">${ln.scored<5?'Too early to judge. It needs a few days of use.':`Next: ${ln.next.map(x=>`${esc(x.label)} ${Math.round(x.chance*100)}%`).join(' · ')}`}</div>
+      </div>`:'';
+      const nnHtml=lnHtml+(nn?`<div class="c sq-card">
         <div class="pillbar" style="margin-bottom:10px;flex-wrap:wrap;gap:8px">
           <div style="display:flex;align-items:center;gap:8px">
             <h2 style="margin:0">Autonomous Training Stats</h2>
@@ -463,7 +475,7 @@ function renderSettings(v){
           <div class="row" style="padding:6px 0"><div class="row-body"><b>Background Card Synthesis</b><div class="m">${gm?gm.samples||0:0} cards observed · Cloze ${Math.round(((gm&&gm.clozeRatio)||0.25)*100)}% · Avg ${Math.round((gm&&gm.avgFrontWords)||11)}w / ${Math.round((gm&&gm.avgBackWords)||14)}w</div></div></div>
           <div class="row" style="padding:6px 0"><div class="row-body"><b>Decision &amp; Search Ledger</b><div class="m">${ledgerCount} logged runs · Calib Err ${Number(tm.calibError||0).toFixed(3)} · Rollbacks ${tm.rollbacks||0}</div></div></div>
         </div>
-      </div>`:'';
+      </div>`:'');
 
       const gl=window.SFGameLink?SFGameLink.status():null;
       const glLine=!gl?'':!gl.enabled?'Off. Nothing is shared with the game.':gl.active?`${gl.samples} decisions read from the game${gl.exportedAt?', last on '+new Date(gl.exportedAt).toLocaleDateString():''}. They shape simulated practice and slightly adjust focus and pace.`:`${gl.samples} of ${gl.needed} decisions needed. Play the game on this computer, or load its file.`;
@@ -519,6 +531,7 @@ function renderSettings(v){
       const jm=S.brain&&S.brain.journalMatrix||{};
       const matrixHtml=`<section class="c sq-card" style="margin-bottom:12px"><div class="pillbar"><h2>Answer grading</h2><span class="badge info">Local training</span></div>
         <p class="m">Checked answers train the local matrix and neural network. Journal chat grades each reply on its own and against the other choices.</p>
+        ${window.SFFeedback?`<p class="m">${esc(SFFeedback.summaryText())}</p>`:''}
         <textarea id="matrixTestSentence" placeholder="Paste a sentence to test card generation" style="min-height:90px">${esc(mt.input||'')}</textarea>
         <div class="sf-actions"><label class="m">Feedback repetitions <select id="matrixRepeat"><option value="1">1×</option><option value="2">2×</option><option value="3">3×</option></select></label><button class="b pri sm" data-a="matrixtest">Generate cards</button><button class="b sm" data-a="matrixsanity">Run sanity check</button></div>
         <div class="m">Last run: ${mt.at?new Date(mt.at).toLocaleString():'Never'}${mt.at?` · ${(mt.cards||[]).length} cards · ${mt.ms} ms · rated ${mt.rated||0} (${mt.good||0} good, ${mt.bad||0} needs work)`:''} · Matrix samples: ${ms.samples||0}${nnSum?` · Grown nodes: ${nnSum.grownNodes||0}${nnSum.lastGrowReason?' · '+esc(nnSum.lastGrowReason):''}`:''}${grades.n?` · Answer grades: ${grades.n} · avg ${Math.round(grades.sum/grades.n)}%`:''}${jm.samples?` · Journal grades: ${jm.samples}`:''}</div>

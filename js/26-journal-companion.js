@@ -69,7 +69,8 @@ window.SFJournalChat = (() => {
     if (/mistake|replaying|replayed|does not feel small|spoken up/.test(t)) return 'replay';
     if (/tired of pretending|pretending the week|not in crisis/.test(t)) return 'open';
     if (/tired|exhausted|épuisé|fatigué/.test(t) && !/tired of choosing|tired of pretending/.test(t)) return 'sleep';
-    if (/stuck|can't start|cannot start|could not start|overwhelm|too much|time blind|shame|reject|scattered|behind|ashamed|feels like a wall|feel stupid|need(?:ing)? so much time|commencer|dispers|honte|bloqu/.test(t)) return 'adhd';
+    if (/stuck|can't start|cannot start|could not start|overwhelm|too much|time blind|shame|reject|scattered|ashamed|feels like a wall|feel stupid|need(?:ing)? so much time|commencer|dispers|honte|bloqu/.test(t)) return 'adhd';
+    if (/behind/.test(t) && (/feel(?:s|ing)?\s+behind|felt\s+behind/i.test(t) || !/(?:left(?:\s+behind)?|leave)\s+(?:my |the )?(?:forgotten\s+)?notebook(?:\s+behind)?|left behind\s+(?:my |the )?(?:forgotten\s+)?notebook|(?:my |the )?(?:forgotten\s+)?notebook(?:\s+was)?\s+left behind/i.test(t))) return 'adhd';
     if (/drive|driving|\broad\b/.test(t)) return 'drive';
     if (/\bstudy\b|studying|étudier/.test(t)) return 'study';
     return 'open';
@@ -101,12 +102,77 @@ window.SFJournalChat = (() => {
     const hay = String(reply || '').toLowerCase();
     return u.filter(w => hay.includes(w)).length / u.length;
   }
+  function inventsStudyStretch(user, reply) {
+    const said = String(reply || '');
+    const line = String(user || '');
+    if (!/study stretch|journée d['’]étude/i.test(said)) return false;
+    if (/\bstudy\b|studying|étudier/i.test(line)) return false;
+    // Study style intentionally answers clinical lines with the study-stretch matcher.
+    // That reply is tone-deaf only outside study style.
+    if (mode() === 'study') return false;
+    return intentOf(line) === 'clinical';
+  }
   function findTrainedReply(text) {
     const rows = journalTrainingRows();
     const key = String(text || '').trim().toLowerCase();
-    const hits = rows.filter(row => row && row.checked && row.rating === 'good' && String(row.user || '').trim().toLowerCase() === key && row.reply && echoOverlap(text, row.reply) <= 0.35 && !/you should|checklist|that stretch of the day stayed with you|sounds like I /i.test(row.reply));
+    const hits = rows.filter(row => row && row.checked && row.rating === 'good' && String(row.user || '').trim().toLowerCase() === key && row.reply && echoOverlap(text, row.reply) <= 0.35 && !/you should|checklist|that stretch of the day stayed with you|sounds like I /i.test(row.reply) && !inventsStudyStretch(text, row.reply));
     hits.sort((a, b) => echoOverlap(text, a.reply) - echoOverlap(text, b.reply));
     return hits[0] ? String(hits[0].reply) : '';
+  }
+  // Everyday lines that match none of the specific replies. Each entry covers a kind of
+  // moment, not one sentence, and is skipped when the matched word is negated.
+  const EVERYDAY = {
+    en: [
+      [/\b(?:med(?:ication)? error|wrong (?:dose|patient|answer|room)|messed up|screwed up)\b/i, 'It sounds like the slip is still on your mind, along with what it could have meant.'],
+      [/\b(?:mix(?:ed|ing)? up|confus(?:ed|ing)|(?:don['’]t|do not|didn['’]t|did not|can['’]t|cannot) (?:understand|get it|remember))\b/i, 'It sounds like this keeps tangling, even after you have gone over it.', 'any'],
+      [/\b(?:argued|argument|fought|yelled|shouted|had a fight)\b/i, 'It sounds like the disagreement did not end when the talking did.'],
+      [/\b(?:heard nothing back|no reply|never heard back|haven['’]t heard back|have not heard back|ghosted)\b/i, 'It sounds like you put yourself forward, and the silence is hard to read.', 'any'],
+      [/\b(?:rejected|rejection|turned (?:me )?down|did not get the|didn['’]t get the)\b/i, 'It sounds like that no took something out of the day.', 'any'],
+      [/\b(?:did not|didn['’]t) say (?:anything|a word)\b|\bkept (?:it )?quiet\b|\bbit my tongue\b/i, 'It sounds like something bothered you, and it went unsaid.', 'any'],
+      [/\b(?:nervous|anxious|worried|worrying|dreading|stressed)\b/i, 'It sounds like the worry got there before the thing itself did.'],
+      [/\b(?:frustrated|frustrating|annoyed|annoying|irritated|unfair)\b/i, 'It sounds like this rubbed against you, and it has not smoothed out yet.'],
+      [/\b(?:sad|cried|crying|heartbroken|upset)\b/i, 'It sounds like the sadness was close to the surface.'],
+      [/\b(?:stayed in bed|did nothing all day|wasted the (?:day|evening|weekend))\b/i, 'It sounds like the day stayed small, and that may be all there was room for.'],
+      [/\b(?:skipped|missed|put off|procrastinated)\b/i, 'It sounds like the plan slipped, and part of you noticed.'],
+      [/\b(?:headache|migraine|nauseous|sick|sore)\b/i, 'It sounds like your body was asking for some of the attention today.'],
+      [/\b(?:got|received|scored) (?:an? )?(?:\d{1,3}\s*(?:%|percent)?|[A-F][+-]?)(?=\s+(?:on|in)\b)/, 'It sounds like the number is in, and you are still working out what it means to you.'],
+      [/\b(?:finally|actually) (?:understood|understand|got it|clicked|made sense)\b|\bit clicked\b/i, 'It sounds like something came into focus, and that is worth noticing.', 'good'],
+      [/\b(?:proud|pleased with)\b/i, 'It sounds like there is some real pride in that.', 'good'],
+      [/\b(?:grateful|thankful)\b/i, 'It sounds like something good reached you, and you let it in.', 'good'],
+      [/\b(?:excited|can['’]t wait|looking forward)\b/i, 'It sounds like part of you is already leaning toward it.', 'good'],
+      [/\b(?:laughed|had fun|great time|good time|enjoyed)\b/i, 'It sounds like that time felt easy, and some of it came with you.', 'good'],
+      [/\b(?:happy|glad|passed|went well)\b/i, 'It sounds like that went the way you hoped, and you let yourself notice.', 'good']
+    ],
+    fr: [
+      [/\b(?:erreur de médicament|mauvaise dose|trompée?)(?![a-zà-ÿ])/i, 'On dirait que l’erreur te suit encore, avec ce qu’elle aurait pu vouloir dire.'],
+      [/\b(?:je mélange|confond|confus|ne comprends pas)/i, 'On dirait que ça continue de s’emmêler, même après y être revenu.', 'any'],
+      [/\b(?:disput|engueul|chicane)/i, 'On dirait que le désaccord ne s’est pas arrêté avec la conversation.'],
+      [/\b(?:pas eu de réponse|aucune nouvelle|sans nouvelles)/i, 'On dirait que tu t’es avancé, et que le silence est difficile à lire.', 'any'],
+      [/\b(?:nerveu(?:x|se)|anxieu(?:x|se)|inqui[eè]te?|stressée?)(?![a-zà-ÿ])/i, 'On dirait que l’inquiétude est arrivée avant la chose elle-même.'],
+      [/\b(?:frustrée?|énervée?|agacée?|injuste)(?![a-zà-ÿ])/i, 'On dirait que ça a frotté, et que ce n’est pas encore apaisé.'],
+      [/\b(?:triste|pleuré)(?![a-zà-ÿ])/i, 'On dirait que la tristesse était tout près.'],
+      [/\b(?:restée? au lit|rien fait de la journée)/i, 'On dirait que la journée est restée petite, et que c’est peut-être tout ce qu’il y avait de place.', 'any'],
+      [/\b(?:sauté|manqué|repoussé)(?![a-zà-ÿ])/i, 'On dirait que le plan a glissé, et qu’une part de toi l’a remarqué.'],
+      [/\b(?:enfin compris|vraiment compris)/i, 'On dirait que quelque chose s’est éclairci, et que ça mérite d’être remarqué.', 'good'],
+      [/\b(?:fière?)(?![a-zà-ÿ])/i, 'On dirait qu’il y a une vraie fierté là-dedans.', 'good'],
+      [/\b(?:hâte|content|contente|heureu(?:x|se)|réussi)(?![a-zà-ÿ])/i, 'On dirait que quelque chose de bon a trouvé sa place aujourd’hui.', 'good'],
+      [/\b(?:avons ri|a ri|on a rigolé|bien amusée?s?)(?![a-zà-ÿ])/i, 'On dirait que ce moment était léger, et qu’il en reste un peu.', 'good']
+    ]
+  };
+  // Stay with the plain reply when a line is darker than its everyday words suggest.
+  const HEAVY = /\b(?:die|died|dying|dead|death|disappear|gone|worthless|hopeless|pointless|alone|empty|hate|myself|anymore|funeral|mort|morte|mourir|décéd|disparaître|seule?|vide|déteste)/i;
+  function everydayScene(text, fr) {
+    const t = String(text || '');
+    if (HEAVY.test(t)) return '';
+    const negated = fr
+      ? /(?:\b(?:pas|jamais|plus|rien)(?:\s+[\wà-ÿ]+){0,2}\s*)$/i
+      : /(?:\b(?:not|never|no|without|hardly)|n['’]t)(?:\s+\w+){0,2}\s*$/i;
+    const rows = fr ? EVERYDAY.fr : EVERYDAY.en;
+    const hits = rows.filter(([re, , kind]) => {
+      const m = re.exec(t);
+      return m && (kind === 'any' || !negated.test(t.slice(0, m.index)));
+    });
+    return hits.length ? hits[0][1] : '';
   }
   function mentionsUser(text, reply) {
     const skip = new Set(['about', 'could', 'would', 'there', 'their', 'really', 'still', 'feels', 'feeling', 'because', 'everyone', 'things']);
@@ -122,6 +188,11 @@ window.SFJournalChat = (() => {
       if (/resté devant la salle|devant la salle/i.test(t)) return 'On dirait que rester devant la salle était plus facile que d’y entrer.';
       if (/rangé mon bureau|au lieu d’ouvrir|au lieu d'ouvrir/i.test(t)) return 'On dirait que ranger a pris la place d’ouvrir le chapitre.';
       if (/message du professeur|ne l’ai pas ouvert|ne l'ai pas ouvert/i.test(t)) return 'On dirait que le message est arrivé, et qu’il est resté fermé.';
+      if (/souligné toute la page/i.test(t) && /rien retenu/i.test(t)) return 'On dirait que la page a été marquée, et que le sens n’est pas resté.';
+      if (/tuteur a souri/i.test(t) && /j['’]ai cru/i.test(t) && /raté quelque chose/i.test(t)) return 'On dirait que le sourire a été lu comme un manque, même sans un mot.';
+      if (/préparé mon sac/i.test(t) && /oublié le cahier/i.test(t) && !/(?:pas|jamais)(?:\s+[A-Za-zÀ-ÿ0-9_]+){0,2}\s+oublié(?:\s+le)?\s+cahier/i.test(t)) return 'On dirait que le sac était prêt, et que le cahier est resté derrière.';
+      if (/gardé une place/i.test(t) && /assis derrière/i.test(t)) return 'On dirait qu’une place était là, et que tu t’es mis un rang plus loin.';
+      if (/écrit des excuses/i.test(t) && /les ai effacées/i.test(t) && !/notes/i.test(t)) return 'On dirait que le mot a été écrit, puis retiré avant de partir.';
       if (style === 'study' && (intent === 'open' || intent === 'study' || intent === 'exam' || intent === 'clinical')) return 'On dirait que cette partie de la journée d’étude est encore là.';
       if (style === 'general' && intent === 'open') return 'Je suis avec toi dans ce que tu viens d’écrire.';
       if (intent === 'adhd') {
@@ -155,7 +226,7 @@ window.SFJournalChat = (() => {
       if (/relu le message|pas répondu/i.test(t)) return 'On dirait que le message a été relu, et que la réponse est restée en attente.';
       if (/stylo a glissé|recommencé la page/i.test(t)) return 'On dirait qu’un trait de trop a fait recommencer toute la page.';
       if (/unfinished|inachev/i.test(t)) return 'On dirait que la journée est restée ouverte, sans vraiment se fermer.';
-      return 'On dirait que ce que tu viens d’écrire est encore là.';
+      return everydayScene(t, true) || 'On dirait que ce que tu viens d’écrire est encore là.';
     }
     if (/coffee I did not want|barista would stop looking/i.test(t)) return 'It sounds like the purchase was less about the drink and more about ending the look.';
     if (/notes are neat|cannot explain the pathway/i.test(t)) return 'It sounds like the page stayed tidy, and saying it out loud still did not come.';
@@ -174,6 +245,23 @@ window.SFJournalChat = (() => {
     if (/watched without typing|group chat kept going/i.test(t)) return 'It sounds like the chat kept moving, and you stayed outside it without typing.';
     if (/sleep at eleven|already one/i.test(t)) return 'It sounds like the plan to rest was set, and the hour moved past it.';
     if (/left the study group early|told them I had a call/i.test(t)) return 'It sounds like you left early and gave a reason that ended the questions.';
+    if (/underlined the whole page/i.test(t) && /could not say what the paragraph meant/i.test(t)) return 'It sounds like the page was marked, and the meaning still did not stay.';
+    if (/tutor smiled/i.test(t) && /smile meant I had missed/i.test(t)) return 'It sounds like the smile was read as a miss, even without a word.';
+    if (/packed my bag/i.test(t) && /(?:(?:left(?:\s+behind)?|forgot|misplaced)\s+(?:my |the )?(?:forgotten\s+)?notebook|forgotten\s+(?:my |the )notebook|(?:my |the )?(?:forgotten\s+)?notebook\s+was\s+(?:left(?:\s+behind)?|forgotten|misplaced))/i.test(t) && !/(?:\bnever\b|\bnot\b|n['’]t)(?:\s+\w+){0,2}\s+(?:left(?:\s+behind)?|forgot|forget|forgotten|misplaced)\s+(?:my |the )?(?:forgotten\s+)?notebook/i.test(t) && !/(?:my |the )?(?:forgotten\s+)?notebook\s+was\s+(?:not|never)\s+(?:left(?:\s+behind)?|forgotten|misplaced)/i.test(t) && !/with (?:my |the )?(?:\w+\s+){0,2}notebook|put the (?:\w+\s+){0,2}notebook|still have the (?:forgotten\s+)?notebook|notebook (?:was )?in (?:it|the bag|my bag)/i.test(t)) return 'It sounds like the bag was ready, and the notebook stayed behind.';
+    if (/drafted the apology/i.test(t) && /deleted it/i.test(t)) return 'It sounds like the apology was written, then taken back before it could go.';
+    if (/wash the glassware that was not mine/i.test(t)) return 'It sounds like you stayed to finish a task that was not yours.';
+    if (/name was on the list/i.test(t) && /checked it twice/i.test(t)) return 'It sounds like the list already had you, and checking it still did not settle that.';
+    if (/recording played/i.test(t) && /staring at the wall/i.test(t)) return 'It sounds like the recording ran, and your attention was somewhere else.';
+    if (/shoes were by the door/i.test(t) && /had not gone in/i.test(t)) return 'It sounds like you were ready at the door, and going in still did not happen.';
+    if (/group decided without me/i.test(t) && /said that was fine|called that fine|said it was fine(?!\s+to\b)/i.test(t)) return 'It sounds like the decision happened without you, and you called that fine.';
+    if (/rewrote the subject line/i.test(t) && /never opened a new message/i.test(t)) return 'It sounds like the heading kept changing, and the message itself was never started.';
+    if (/repeated their sentence back/i.test(t) && !/group chat/i.test(t)) return 'It sounds like their words came back out, and yours stayed unsaid.';
+    if (/bus was early/i.test(t) && /still felt late/i.test(t)) return 'It sounds like the ride arrived ahead of time, and you still felt behind.';
+    if (/graded paper/i.test(t) && /did not turn it over/i.test(t)) return 'It sounds like the sheet stayed turned away, and reading it waited.';
+    if (/friend said proud/i.test(t) && /changed the topic to the weather/i.test(t)) return 'It sounds like the kind words landed, and the subject moved somewhere safer.';
+    if (/highlighter ran dry/i.test(t) && /reason to stop/i.test(t) && !/scrolling/i.test(t)) return 'It sounds like the marker stopping became a reason to stop too.';
+    if (/opened the calendar/i.test(t) && /saw tomorrow/i.test(t) && /closed the laptop/i.test(t) && !/without looking/i.test(t)) return 'It sounds like the next day was on the screen, and the computer closed on it.';
+    if (/said I was fine before anyone asked/i.test(t)) return 'It sounds like the easy answer came out first, with no question yet.';
     if (/reread|lecture slide|words stopped meaning/i.test(t) && !/exam|quiz|examen/i.test(t)) return 'It sounds like the same page kept going and the meaning stopped landing.';
     if (/borrow my notes|said yes even though/i.test(t)) return 'It sounds like you agreed, and the cost of that yes stayed with you.';
     if (/elevator was broken|climbed six flights/i.test(t)) return 'It sounds like the climb took what you needed before the day even started.';
@@ -277,7 +365,7 @@ window.SFJournalChat = (() => {
       if (/shame|ashamed|scatter/i.test(t)) return 'It sounds like finishing, shame, and scatter stayed heavy.';
       if (/wall|first page/i.test(t)) return 'It sounds like the first step into the work felt blocked, not like a lack of care.';
       if (/stupid|so much time/i.test(t)) return 'It sounds like needing more time turned into a harsh judgment of yourself.';
-      if (/behind/i.test(t)) return 'It sounds like feeling behind is sitting heavier than the work itself.';
+      if (/behind/i.test(t) && (/feel(?:s|ing)?\s+behind|felt\s+behind/i.test(t) || !/(?:left(?:\s+behind)?|leave)\s+(?:my |the )?(?:forgotten\s+)?notebook(?:\s+behind)?|left behind\s+(?:my |the )?(?:forgotten\s+)?notebook|(?:my |the )?(?:forgotten\s+)?notebook(?:\s+was)?\s+left behind/i.test(t))) return 'It sounds like feeling behind is sitting heavier than the work itself.';
       if (/do not want advice|sit with|too much/i.test(t)) return 'It sounds like today was simply too much, and you want company with that, not a fix.';
       return 'It sounds like the demand landed harder than the task looked from the outside.';
     }
@@ -361,7 +449,7 @@ window.SFJournalChat = (() => {
     if (/compliment|felt borrowed|someone else/i.test(t)) return 'It sounds like the praise arrived and still did not feel like it was meant for you.';
     if (/standing up|called it a break/i.test(t)) return 'It sounds like the pause was named as rest, and it still was not rest.';
     if (/relief, then guilt|guilt for the relief/i.test(t)) return 'It sounds like the relief arrived, and a harder feeling followed it.';
-    if (/tightness|caffeine|shaking|skills check/i.test(t)) return 'It sounds like your body is still holding the moment, even after the explanation or the result.';
+    if (/tightness|caffeine|shaking|skills check/i.test(t) && !/\bpassed\b/i.test(t)) return 'It sounds like your body is still holding the moment, even after the explanation or the result.';
     if (/scholarship|unopened|afraid it is a no/i.test(t)) return 'It sounds like the unopened news is keeping you braced for a no.';
     if (/guilt|guilty|awful/i.test(t)) return 'It sounds like guilt is still attached to what happened.';
     if (/afraid|scared|fear/i.test(t)) return 'It sounds like fear is sitting close to this.';
@@ -380,7 +468,7 @@ window.SFJournalChat = (() => {
     if (/wrote the plan|have not opened the book/i.test(t)) return 'It sounds like the plan was written, and beginning the work is still waiting.';
     if (/felt like a guest|roommate was kind/i.test(t)) return 'It sounds like the kindness arrived, and it still left you feeling out of place.';
     if (/checking the portal|nothing will change/i.test(t)) return 'It sounds like the refreshing is trying to settle something that still will not settle.';
-    return 'It sounds like what you just wrote is still with you.';
+    return everydayScene(t, false) || 'It sounds like what you just wrote is still with you.';
   }
   function historyAsks(hist) {
     return String(hist || '').split('\n').filter(line => /^Companion:\s*/.test(line)).map(line => line.replace(/^Companion:\s*/, '')).join(' ');
@@ -485,6 +573,7 @@ window.SFJournalChat = (() => {
     if (deduction.rating === 'good' && g.pct < 70) return false;
     if (deduction.rating === 'bad' && g.pct >= 70 && !/you should|checklist|heaviest|most urgent/i.test(deduction.reply)) return false;
     if (deduction.rating === 'good' && /starting, or staying with it/i.test(deduction.reply) && !/start|stuck|scatter|ashamed|behind/i.test(deduction.user)) return false;
+    if (deduction.rating === 'good' && inventsStudyStretch(deduction.user, deduction.reply)) return false;
     if (deduction.rating === 'good' && echoOverlap(deduction.user, deduction.reply) > 0.55 && !/unfinished/i.test(deduction.user)) return false;
     if (deduction.rule === 'same-specific-reflect' && deduction.rating === 'good' && !mentionsUser(deduction.user, deduction.reply) && !/sounds like|on dirait|here with/i.test(deduction.reply)) return false;
     return (String(deduction.reply).match(/\?/g) || []).length <= 1;
@@ -721,6 +810,7 @@ window.SFJournalChat = (() => {
     if (/waiting on a result/i.test(said) && /left it for later|subject line|did not send the email/i.test(user) && !/result|grade|scholarship/i.test(user)) return true;
     if (/clinical moment|left the floor|from that shift/i.test(said) && !/clinical|clinic|patient|shift|attending|preceptor|ward|floor|placement/i.test(user)) return true;
     if (/reaching out and getting no return/i.test(said) && /watched without typing|without typing/i.test(user)) return true;
+    if (inventsStudyStretch(user, said)) return true;
     return false;
   }
   function liveMatrix() {
@@ -751,8 +841,10 @@ window.SFJournalChat = (() => {
       const style = /trusted person|crisis line|personne de confiance|ligne de crise/i.test(reply) ? matrix.crisisHold : (/feel|sounds like|On dirait|still open|still on your mind|stay with/i.test(reply) ? matrix.reflectAsk : matrix.generic);
       const trained = trainingBoost(text, reply);
       const echo = echoOverlap(text, reply);
-      const specific = echo > 0.45 ? -0.8 : (mentionsUser(text, reply) ? 0.08 : 0.18);
-      return { reply, grade: g, score: rank(reply) + style + trained + specific };
+      // Reflecting a short clinical line can reuse a few of its words. That should not
+      // lose to a trained reply that names a study stretch the line never mentioned.
+      const specific = inventsStudyStretch(text, reply) ? -3 : (echo > 0.45 ? -0.8 : (mentionsUser(text, reply) ? 0.08 : 0.18));
+      return { reply, grade: g, score: rank(reply) + style + trained + specific + (window.SFFeedback ? SFFeedback.lean(reply, 'chat') * 0.3 : 0) };
     }).sort((a, b) => b.score - a.score);
     return { chosen: list[0], ranked: list };
   }

@@ -28,10 +28,14 @@ if (mainJs.includes('unsafe-eval')) throw new Error('DESKTOP_CSP must not contai
 if (mainJs.includes('/__desktop/backup')) throw new Error('Remove legacy loopback HTTP backup endpoint');
 const winPs1 = fs.readFileSync('desktop/Start-StudyForge-Windows.ps1', 'utf8');
 if (winPs1.includes('Access-Control-Allow-Origin: *')) throw new Error('Start-StudyForge-Windows.ps1 must not emit wildcard CORS');
-const glbs = fs.readdirSync('models/nih').filter((f) => f.endsWith('.glb'));
-if (glbs.length < 7) throw new Error('Expected 7 NIH GLB organs');
+const glbs = fs.readdirSync('models/real').filter((f) => f.endsWith('.glb'));
+if (glbs.length < 5) throw new Error('Expected the 5 lab and spacecraft models in models/real');
 for (const g of glbs) {
-  const hdr = fs.readFileSync('models/nih/' + g).subarray(0, 4).toString('ascii');
+  const hdr = fs.readFileSync('models/real/' + g).subarray(0, 4).toString('ascii');
   if (hdr !== 'glTF') throw new Error('Invalid GLB magic in: ' + g);
 }
-console.log('CI Audit Passed:', jsFiles.length, 'JS files,', glbs.length, 'NIH GLBs.');
+const body = JSON.parse(fs.readFileSync('models/body/manifest.json', 'utf8'));
+for (const c of Object.keys(body.chunks)) {
+  if (!fs.existsSync(`models/body/${c}.bin`)) throw new Error('Missing body mesh: ' + c);
+}
+console.log('CI Audit Passed:', jsFiles.length, 'JS files,', glbs.length, 'GLB models,', Object.keys(body.chunks).length, 'body meshes.');

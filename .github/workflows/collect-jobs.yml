@@ -1,0 +1,51 @@
+name: Collect job postings
+
+# Public Job Bank postings for the installed web app, refreshed once a day.
+# The result is one file on the job-data branch, so main and the site deploy are not touched.
+on:
+  schedule:
+    - cron: '20 9 * * *'
+  workflow_dispatch:
+  push:
+    branches: ["main"]
+    paths:
+      - scripts/collect-jobs.mjs
+      - .github/workflows/collect-jobs.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: collect-jobs
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Get the previous file
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          if git fetch --depth 1 origin job-data; then
+            git show FETCH_HEAD:jobs.json > "$RUNNER_TEMP/previous.json" || true
+          fi
+      - name: Collect postings
+        run: node scripts/collect-jobs.mjs "$RUNNER_TEMP/out/jobs.json" "$RUNNER_TEMP/previous.json"
+      - name: Publish to the job-data branch
+        run: |
+          cd "$RUNNER_TEMP/out"
+          git init -q -b job-data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add jobs.json
+          git commit -q -m "Update job postings"
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" push -q --force "https://github.com/${GITHUB_REPOSITORY}.git" job-data
+        env:
+          GH_TOKEN: ${{ github.token }}

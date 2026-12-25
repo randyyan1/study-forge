@@ -23,7 +23,8 @@ window.SFResearch = (() => {
         json: !!opts.json,
         search: opts.search !== false,
         model,
-        maxOut: opts.maxOut || 900
+        maxOut: opts.maxOut || 900,
+        surface: opts.surface || ''
       });
       lastStatus = 'Updated ' + new Date().toLocaleTimeString();
       if (window.SFBus) SFBus.emit('research:done', { query, topic: opts.topic || 'general', data: res.data || res.text });
@@ -42,7 +43,7 @@ window.SFResearch = (() => {
     const prompt = `Provide a concise, educational market overview and risk-aware research summary for: ${tickers}.
 Include 1) Current macro trend / key drivers, 2) Practical diversification note for a student investor, 3) 3 educational watch-items.
 Add a brief disclaimer that this is educational research, not personalized financial advice. Keep under 160 words.`;
-    return search(prompt, { topic: 'finance', search: true, maxOut: 450 });
+    return search(prompt, { topic: 'finance', search: true, maxOut: 450, surface: 'finance' });
   }
 
   async function researchQuotes(holdings = []) {
@@ -54,8 +55,9 @@ Return ONLY a JSON array: [{"ticker":"...","price":0,"note":"1-line note"}]`;
   }
 
   async function researchPapers(interests = ['Chemistry', 'Physics', 'Medicine', 'Nursing', 'Research']) {
-    const topics = interests.filter(Boolean).join(', ') || 'Chemistry, Physics, Medicine, Nursing, Research';
-    const prompt = `Find 4 high-impact recent or foundational open-access papers/reviews across: ${topics}.
+    const topics = (Array.isArray(interests) ? interests : [interests]).filter(Boolean).join(', ') || 'Chemistry, Physics, Medicine, Nursing, Research';
+    const prompt = `Find 4 high-impact recent or foundational open-access papers/reviews about: ${topics}.
+Each one must be about at least one of those topics, and "why" must say which.
 Use ONLY trusted domains (NIH, NHLBI, NIDDK, PMC article pages, Mayo Clinic, Nature, NEJM).
 Each url must open that paper or article directly. Do not return search pages, ?term= queries, or homepages.
 Return ONLY a JSON array: [{"type":"Research Paper","title":"","author":"","source":"","url":"https://...","why":"1 concise sentence"}]`;

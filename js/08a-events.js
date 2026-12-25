@@ -215,7 +215,7 @@ const ACTIONS={
     const sectionGains={};
     document.querySelectorAll('[data-nngain]').forEach(el=>{sectionGains[el.dataset.nngain]=+el.value||1});
     SFNeuralNet.updateHyper({
-      lr:+val('nnLr')||0.028,
+      lr:+val('nnLr')||0.01,
       l2:+val('nnL2')||0.0004,
       momentum:+val('nnMom')||0.9,
       ewcLambda:$('nnEwc')?+$('nnEwc').value:0.35,
@@ -337,7 +337,7 @@ const ACTIONS={
   },
   libopenote:async t=>{
     const doc=(S.lib||[]).find(x=>x.id==t.dataset.id);if(!doc)return;
-    doc.opened=true;save();
+    doc.opened=true;doc.openedAt=Date.now();save();
     noteActiveId=doc.id;
     setRoute('study','notes');
     openGoalGate('Notes',doc.title,async(goal,min)=>{
@@ -492,6 +492,7 @@ const ACTIONS={
     if(window.SFJournalChat&&SFJournalChat.applyUserFeedback){
       await SFJournalChat.applyUserFeedback({user:prev&&prev.t||'',reply:row.t,good,kind:'good'});
     }
+    if(window.SFFeedback){SFFeedback.note({surface:'chat',text:row.t,good});save()}
     chatPaint();
   },
   chatpair:async t=>{
@@ -507,8 +508,12 @@ const ACTIONS={
     if(window.SFJournalChat&&SFJournalChat.applyUserFeedback){
       await SFJournalChat.applyUserFeedback({user,reply:better,better,worse,kind:'pair'});
     }
+    if(window.SFFeedback){SFFeedback.note({surface:'chat',better,worse});save()}
     chatPaint();
   },
+  afrate:t=>SFFeedback.rate(t.dataset.k,t.dataset.v),
+  afpick:t=>SFFeedback.pick(t.dataset.k,t.dataset.v),
+  afundo:t=>SFFeedback.undo(t.dataset.k),
   qj:()=>setRoute('journal','write'),
   bradd:t=>{
     const list=(S.mind.brec&&S.mind.brec.items)||[];
@@ -562,10 +567,19 @@ const ACTIONS={
     save();toast('Rating saved');render();
   },
   litsearch:async()=>{
-    if(!window.SFResearch||!hasAI())return;
+    // Study topics first: this search needs no AI key.
+    if(window.SFLit&&SFLit.topics(1).length){
+      const run=SFLit.refresh(true);
+      render();
+      const ok=await run;
+      toast(ok?'Papers updated from your study topics':'No new papers found right now');
+      render();
+      if(ok||!hasAI())return;
+    }
+    if(!window.SFResearch||!hasAI()){toast('Review, read or import something first so papers can match it');return}
     render();
     try{
-      const r=await SFResearch.researchPapers(S.me&&S.me.bg?S.me.bg:'Chemistry, Physics, Medicine, Nursing');
+      const r=await SFResearch.researchPapers(window.SFTopics&&SFTopics.terms({limit:1}).length?SFTopics.terms({limit:6}).map(t=>t.term):(S.me&&S.me.bg?S.me.bg:undefined));
       const open=(r&&Array.isArray(r.data)?r.data:[]).filter(it=>it&&window.isOpenLiteratureUrl&&isOpenLiteratureUrl(it.url));
       if(open.length){
         S.mind.brec={d:today(),items:open.slice(0,6)};
@@ -583,9 +597,11 @@ const ACTIONS={
   recap:async t=>{
     const span=t.dataset.v;recapBusy=true;render();
     const summary=`Journal entries: ${S.mind.journal.length}, Cards: ${S.cards.length}, Words mastered: ${S.words.filter(w=>w.lvl==4).length}/${S.words.length}, Goals: ${S.plan.goals.map(g=>g.title+' '+g.prog+'%').join(', ')}`;
+    const offline=()=>recapOffline(window.SFFeedback?SFFeedback.rank('recap',[],['short','steps'])[0].f:'short');
+    recapTask=`Write a warm, insightful ${span}ly recap (<140 words) synthesizing growth across: ${summary}. Recent journal: ${S.mind.journal.slice(-6).map(j=>String(j.txt||'').slice(0,220)).join(' | ')}`;
     if(hasAI()){
-      try{recapTxt=(await askGemini(`Write a warm, insightful ${span}ly recap (<140 words) synthesizing growth across: ${summary}. Recent journal: ${S.mind.journal.slice(-6).map(j=>String(j.txt||'').slice(0,220)).join(' | ')}`,{maxOut:350})).text}catch(x){recapTxt='Offline synthesis: '+summary}
-    }else recapTxt='Quantitative Synthesis: '+summary;
+      try{recapTxt=(await askGemini(recapTask,{maxOut:350,surface:'recap'})).text}catch(x){recapTxt=offline()}
+    }else recapTxt=offline();
     recapBusy=false;render();
   },
 
@@ -673,7 +689,7 @@ const ACTIONS={
   // Reading & Closed-Loop Cards / OSCE Labs
   ropen:t=>{
     const doc=S.lib.find(x=>x.id==t.dataset.id);if(!doc)return;
-    doc.opened=true;save();
+    doc.opened=true;doc.openedAt=Date.now();save();
     openGoalGate('Reading',doc.title,async(goal,min)=>{
       cd=doc;
       const getPgs=(window.SFStorage&&SFStorage.tgetPages)?SFStorage.tgetPages:tget;
@@ -988,6 +1004,7 @@ const ACTIONS={
   },
   notesel:async t=>{
     const doc=(S.lib||[]).find(x=>x.id==t.dataset.id);if(!doc)return;
+    doc.openedAt=Date.now();
     noteActiveId=doc.id;
     openGoalGate('Notes',doc.title,async(goal,min)=>{
       cd=doc;
@@ -1011,7 +1028,7 @@ const ACTIONS={
     const putPgs=(window.SFStorage&&SFStorage.tputPages)?SFStorage.tputPages:tput;
     await putPgs(fid,pages);
     const doc={id:fid,title:note.title,n:pages.length||1,pos:0,hl:[],isPdf:false,ext:'TXT',wpm:(S.rd&&S.rd.baseWpm)||210};
-    S.lib.push(doc);save();
+    doc.ts=Date.now();S.lib.push(doc);save();
     noteActiveId=doc.id;
     openGoalGate('Notes',doc.title,(goal,min)=>{
       cd=doc;rtx=pages;pdfDocObj=null;readerFs=false;noteReaderActive=true;
@@ -1131,7 +1148,7 @@ const ACTIONS={
     await runImport([],text);
   },
   gen:async()=>{if(!hasAI())return;const p=val('p').trim();if(!p)return;const pr=(val('progIn')||'General').trim()||'General',yr=(val('yearIn')||'Year 1').trim()||'Year 1',cr=(val('crsIn')||val('d')||'AI Generated').trim()||'AI Generated',un=(val('unitIn')||'Unit 1').trim()||'Unit 1',dk=(val('d')||cr||'AI Generated').trim()||'AI Generated';genBusy=true;render();try{const r=await askGemini(`Turn into 5 flashcards. Return ONLY JSON array [{"front":"","back":""}]:\n${p.slice(0,4000)}`,{json:true,bg:false,maxOut:700});if(Array.isArray(r.data)){r.data.forEach(c=>{addCard(c.front,c.back,dk);const nc=S.cards[S.cards.length-1];nc.program=pr;nc.year=yr;nc.course=cr;nc.unit=un});save();emitCardChange({source:'ai',count:r.data.length,deck:dk});addMsg=`Generated ${r.data.length} cards into ${dk}.`}}catch(x){addMsg='Generation failed: '+x.message}genBusy=false;render()},
-  nadd:()=>{const ti=val('nt').trim();if(!ti)return;const body=val('noteBody').trim();S.docs.push({id:rid(),title:ti,url:val('nu').trim(),body});if(window.SFBrain&&SFBrain.observeWriting)SFBrain.observeWriting(ti+' '+body,'Note');save();toast('Note saved to Library');render()},
+  nadd:()=>{const ti=val('nt').trim();if(!ti)return;const body=val('noteBody').trim();S.docs.push({id:rid(),ts:Date.now(),title:ti,url:val('nu').trim(),body});if(window.SFBrain&&SFBrain.observeWriting)SFBrain.observeWriting(ti+' '+body,'Note');save();toast('Note saved to Library');render()},
   notetoreader:async()=>{
     const ti=val('nt').trim()||'Imported Note', body=val('noteBody').trim();
     if(!body){toast('Paste or import note text first');return}
@@ -1140,7 +1157,7 @@ const ACTIONS={
     if(curP.trim())pages.push(curP.trim());
     const fid=rid();await tput(fid,pages);
     const doc={id:fid,title:ti,n:pages.length||1,pos:0,hl:[],isPdf:false,wpm:(S.rd&&S.rd.baseWpm)||210};
-    S.lib.push(doc);save();
+    doc.ts=Date.now();S.lib.push(doc);save();
     cd=doc;rtx=pages;pdfDocObj=null;readerFs=true;readerChrome=true;rsOpen=false;rHlOpen=false;rToolsOpen=false;rQuickMode='';rLastDocKey='';
     pageActiveMs=0;if(typeof resumeReaderClock==='function')resumeReaderClock();else pageStartTs=Date.now();
     toast('Opened in Reader');setRoute('read','reader');
@@ -1156,30 +1173,27 @@ const ACTIONS={
   },
   ndel:t=>{S.docs=S.docs.filter(x=>x.id!=t.dataset.id);save();render()},
   del:t=>{S.cards=S.cards.filter(c=>c.id!=t.dataset.id);save();emitCardChange({source:'del'});render()},
-  v3reset:()=>{if(t3.cam&&t3.ctl){t3.cam.position.set(0,anatModel=='body'?0.45:0.25,3.4);t3.ctl.target.set(0,anatModel=='body'?0.35:0,0);t3.ctl.update()}},
+  v3reset:()=>{if(window.SFReal)SFReal.reset()},
   v3unity:()=>{anatUnityOpen=!anatUnityOpen;render()},
   saveanatunity:()=>{S.unity.anatUrl=val('anatUnityIn').trim();save();render()},
-  v3model:t=>{anatModel=t.dataset.v;anatSelected=null;if(anatModel!='body')anatPathId='none';render()},
-  v3sys:t=>{anatPathSys=t.dataset.v;const first=PATHOLOGIES.find(p=>p.sys==anatPathSys);if(first&&anatPathId!='none')anatPathId=first.id;render()},
-  v3path:t=>{anatPathId=t.dataset.v;render()},
+  v3model:t=>{anatModel=t.dataset.v;anatSelected=null;render()},
   v3chemmode:t=>{anatChemMode=t.dataset.v;anatSelected=null;render()},
   v3card:()=>{if(anatSelected){const dk=anatModel=='chem'?'Chemistry 3D':anatModel=='phys'?'Physics 3D':anatModel=='eng'?'Engineering 3D':'Anatomy 3D';addCard(anatSelected.name,anatSelected.info,dk);save();emitCardChange({source:'3d',deck:dk});toast('Saved flashcard');render()}},
-  v3eng:t=>{engSubModel=t.dataset.v||'rocket';anatSelected=null;if(t3.sc&&typeof buildEngScene==='function'){buildEngScene();sync3DVisibility()}render()},
-  v3pathcard:()=>{const p=PATHOLOGIES.find(x=>x.id==anatPathId);if(p){addCard(p.name+' (Pathophysiology & Nursing Priority)',`Mechanism: ${p.mech} | Signs: ${p.signs} | Nursing: ${p.nursing}`,'Physiopathology');save();emitCardChange({source:'3d'});toast('Pathology saved to Flashcards')}},
+  v3eng:t=>{engSubModel=t.dataset.v||'rocket';anatSelected=null;render()},
   v3chemcard:()=>{
     if(anatChemMode=='mol'){const m=CHEM_MOLS[anatMol];if(m){addCard(`${m.name} (${m.formula})`,`Geometry: ${m.geom} | ${m.polarity} | ${m.bio}`,'Chemistry');save();emitCardChange({source:'3d'});toast('Molecule saved to Flashcards')}}
     else{const at=CHEM_ATOMS[anatAtom];if(at){addCard(`${at.name} (${anatAtom}, Z=${at.z})`,`Shells: ${at.shells.join(', ')} | ${at.role}`,'Chemistry');save();emitCardChange({source:'3d'});toast('Element saved to Flashcards')}}
   },
   v3del:async t=>{const id=t.dataset.id;S.models3d=(S.models3d||[]).filter(m=>m.id!=id);await tdel('glb_'+id);if(anatModel=='custom:'+id)anatModel='body';save();render()},
   v3play:()=>{anatPlaying=!anatPlaying;render()},
-  v3subject:t=>{anatSubject=t.dataset.v||'anat';anatModel=t.dataset.m||'body';anatSelected=null;if(anatModel!='body')anatPathId='none';render()},
+  v3subject:t=>{anatSubject=t.dataset.v||'anat';anatModel=t.dataset.m||'body';anatSelected=null;render()},
   v3open:t=>{anatModel=t.dataset.v||'body';anatSelected=null;setRoute('study','anat')},
   v3fs:()=>{anatFs=!anatFs;render()},
   v3phys:t=>{anatPhysSim=t.dataset.v||'pendulum';anatSelected=null;render()},
   v3spec:()=>{anatSpecOpen=!anatSpecOpen;render()},
   v3specsave:t=>{const k=t.dataset.k||anatModel;S.modelSpecs=S.modelSpecs||{};S.modelSpecs[k]=val('v3SpecTxt').trim();save();toast('Spec saved');render()},
-  v3wire:()=>{anatWire=!anatWire;render()},
-  v3tintreset:()=>{anatTint='';render()},
+  v3wire:()=>{anatWire=!anatWire;if(window.SFReal)SFReal.look();render()},
+  v3tintreset:()=>{anatTint='';if(window.SFReal)SFReal.look();render()},
   v3addsub:()=>{anatAddSubOpen=!anatAddSubOpen;render()},
   v3subadd:()=>{const lbl=val('v3SubIn').trim();if(!lbl)return;S.modelSubjects=S.modelSubjects||[];const id='sub_'+rid();S.modelSubjects.push({id,label:lbl,model:'body'});anatSubject=id;anatModel='body';anatAddSubOpen=false;save();render()},
   v3subdel:t=>{const id=t.dataset.id;S.modelSubjects=(S.modelSubjects||[]).filter(x=>x.id!=id);if(anatSubject===id){anatSubject='anat';anatModel='body'}save();render()},
@@ -1239,7 +1253,8 @@ const ACTIONS={
         if(labPaperB64)extra.push({inlineData:{mimeType:'image/jpeg',data:labPaperB64}});
       }
       try{
-        labGradeRes=(await askGemini(`Run a warm, clinical PEARLS nursing lab post-debrief for "${L.title}".\nRubric Kinetic Steps: ${L.steps.join('; ')}\nRequired Verbalizations: ${L.verbal.join('; ')}\nStudent Spoken/Typed Talk-Through: "${combined.slice(0,2500)}"\n${kineticSummary}\nGive: 1) What went well, 2) Specific gaps or sterility risks, and 3) One focused Socratic follow-up question to strengthen clinical judgment.`,{partsExtra:extra,maxOut:700})).text;
+        labGradeTask=`Run a warm, clinical PEARLS nursing lab post-debrief for "${L.title}".\nRubric Kinetic Steps: ${L.steps.join('; ')}\nRequired Verbalizations: ${L.verbal.join('; ')}\nStudent Spoken/Typed Talk-Through: "${combined.slice(0,2500)}"\n${kineticSummary}\nGive: 1) What went well, 2) Specific gaps or sterility risks, and 3) One focused Socratic follow-up question to strengthen clinical judgment.`;
+        labGradeRes=(await askGemini(labGradeTask,{partsExtra:extra,maxOut:700,surface:'debrief',topics:window.SFFeedback?SFFeedback.topicWords(L.title):[]})).text;
       }catch(x){labGradeRes=`Self-Audit Ready (${autoHits.length}/${L.steps.length} steps matched from recall).${kineticSummary?' '+kineticSummary:''}`}
     }else{
       const miss=L.steps.length-autoHits.length;
@@ -1264,17 +1279,17 @@ const ACTIONS={
     const q=val('labDebIn').trim();if(!q)return;
     const L=allLabs()[labIdx];
     labDebrief.push({r:'u',t:q});labDebriefBusy=true;render();
+    const topics=window.SFFeedback?SFFeedback.topicWords(L.title):[];
+    let ans='',fmt;
     if(hasAI()){
-      try{
-        const ans=(await askGemini(`Nursing lab debrief follow-up for "${L.title}". Rubric: ${L.steps.join('; ')}. Previous feedback: ${labGradeRes.slice(0,500)}. Student asks: "${q}". Reply concisely as a supportive clinical preceptor (<95 words).`)).text;
-        labDebrief.push({r:'a',t:ans});
-      }catch(x){labDebrief.push({r:'a',t:`Rubric cue: verify "${L.steps[0]}" and maintain sterile boundaries throughout.`})}
-    }else{
-      const ql=q.toLowerCase();
-      const rel=L.steps.find(s=>s.toLowerCase().split(/\W+/).filter(w=>w.length>4).some(w=>ql.includes(w)))||L.steps.find((_,i)=>labAudit[i]!=='ok')||L.steps[0];
-      const sterileTip=/border|touch|glove|steril|waist|drop/.test(ql)?'If sterility is compromised (including the 1-inch outer border or hands dropping below waist), stop, verbalize the breach, discard contaminated supply, and restart with fresh sterile field/gloves. ':'';
-      labDebrief.push({r:'a',t:`${sterileTip}For "${L.title}", anchor on: "${rel}". Required verbal check: "${L.verbal[0]||''}".`});
+      try{ans=(await askGemini(labDebriefTask(L,q),{surface:'debrief',topics})).text}catch(x){}
     }
+    if(!ans){
+      const made=labDebriefOffline(L,q);
+      fmt=window.SFFeedback?SFFeedback.rank('debrief',topics,made)[0].f:'short';
+      ans=made[fmt];
+    }
+    labDebrief.push({r:'a',t:ans,f:fmt});
     labDebriefBusy=false;render();
   },
 
@@ -1328,10 +1343,10 @@ const ACTIONS={
   matrixtest:()=>{const raw=val('matrixTestSentence').trim();if(!raw)return toast('Enter a sentence first.');const started=Date.now();const made=SFNoteEngine.generateFromText(raw,{maxCards:8,existingCards:S.cards||[]});const cards=(SFNoteEngine.cardList?SFNoteEngine.cardList(made):(made&&made.cards)||[]).slice(0,8);if(!cards.length)return toast('No cards came out of that sentence.');S.brain=S.brain||{};S.brain.matrixTest={at:Date.now(),ms:Date.now()-started,input:raw,cards:cards.map(c=>({front:c.front,back:c.back,angle:c.angle,genAngle:c.angle||c.genAngle}))};S.brain.matrixPair=null;save();render()},
   matrixpairhome:()=>{settingsTab='developer';devSubTab='tweaks';setRoute('settings','')},
   matrixpair:()=>{const raw=(val('matrixTestSentence')||'').trim()||((S.brain&&S.brain.matrixTest&&S.brain.matrixTest.input)||'')||((S.cards||[])[0]?`${S.cards[0].front} ${S.cards[0].back}`:'');if(!raw)return toast('Add a sentence or a card first.');const pair=SFNoteEngine.generatePair(raw,{existingCards:S.cards||[]});S.brain=S.brain||{};S.brain.matrixPair={at:Date.now(),sentence:raw,a:pair.a,b:pair.b,choice:''};save();render()},
-  matrixrate:t=>{const test=S.brain&&S.brain.matrixTest,c=test&&test.cards&&test.cards[+t.dataset.i];if(!c)return;const reps=Math.max(1,Math.min(3,+val('matrixRepeat')||1));SFNoteEngine.rateGeneratedCard(c,t.dataset.rating,reps);test.rated=(test.rated||0)+1;test.good=(test.good||0)+(t.dataset.rating==='good'?1:0);test.bad=(test.bad||0)+(t.dataset.rating==='bad'?1:0);save();render()},
-  matrixpairrate:t=>{const pair=S.brain&&S.brain.matrixPair;if(!pair||pair.choice)return;const choice=t.dataset.rating;pair.choice=choice;const keep=choice==='a'?pair.a:choice==='b'?pair.b:null;const drop=choice==='a'?pair.b:choice==='b'?pair.a:null;S.brain.matrixPairHistory=Array.isArray(S.brain.matrixPairHistory)?S.brain.matrixPairHistory:[];S.brain.matrixPairHistory.push({at:Date.now(),choice,a:pair.a&&pair.a.front,b:pair.b&&pair.b.front});if(S.brain.matrixPairHistory.length>12)S.brain.matrixPairHistory=S.brain.matrixPairHistory.slice(-12);if(keep){SFNoteEngine.rateGeneratedCard(Object.assign({genAngle:keep.genAngle||keep.angle},keep),'good',1);if(drop)SFNoteEngine.rateGeneratedCard(Object.assign({genAngle:drop.genAngle||drop.angle},drop),'bad',1);let card=(S.cards||[]).find(c=>c.front===keep.front&&c.back===keep.back);if(!card){card={id:rid(),front:keep.front,back:keep.back,deck:'Generated',course:'Generated',unit:'Matrix',genAngle:keep.genAngle||keep.angle||'if_cond',program:'General',year:'Year 1',ease:2.5,int:0,reps:0,due:0};S.cards.push(card)}card.pairReview={a:pair.a,b:pair.b,picked:choice};if(drop){const contrast={id:rid(),front:`Which version is the better card for this idea?\nA: ${pair.a.front}\nB: ${pair.b.front}`,back:`Kept ${choice==='a'?'A':'B'}. Rejected: ${drop.front} — ${drop.back}`,deck:'Generated',course:'Generated',unit:'Matrix',genAngle:'connection',program:'General',year:'Year 1',ease:2.5,int:0,reps:0,due:0};if(!(S.cards||[]).some(c=>c.front===contrast.front))S.cards.push(contrast)}if(window.SFNeuralNet&&SFNeuralNet.trainStep)SFNeuralNet.trainStep('study',1.05,undefined,{source:'card-feedback',angle:keep.genAngle||keep.angle,recallY:0.9})}else{if(pair.a)SFNoteEngine.rateGeneratedCard(Object.assign({genAngle:pair.a.genAngle||pair.a.angle},pair.a),'bad',1);if(pair.b)SFNoteEngine.rateGeneratedCard(Object.assign({genAngle:pair.b.genAngle||pair.b.angle},pair.b),'bad',1);if(window.SFNeuralNet&&SFNeuralNet.trainStep)SFNeuralNet.trainStep('study',0.35,undefined,{source:'card-feedback',recallY:0.2})}save();toast(keep?'Kept that version, added a contrast card, and trained the local matrix.':'Both versions marked for the local matrix to avoid.');render()},
-  reviewpair:t=>{const c=curCard;if(!c||!c.pairReview||c.pairReview.picked)return;const choice=t.dataset.rating;c.pairReview.picked=choice;const keep=choice==='a'?c.pairReview.a:choice==='b'?c.pairReview.b:null;if(keep){c.front=keep.front;c.back=keep.back;c.genAngle=keep.genAngle||keep.angle||c.genAngle;SFNoteEngine.rateGeneratedCard(c,'good',1)}else SFNoteEngine.rateGeneratedCard(c,'bad',1);c.matrixRating=keep?'good':'bad';S.brain=S.brain||{};S.brain.matrixPairHistory=Array.isArray(S.brain.matrixPairHistory)?S.brain.matrixPairHistory:[];S.brain.matrixPairHistory.push({at:Date.now(),choice,where:'review'});if(S.brain.matrixPairHistory.length>12)S.brain.matrixPairHistory=S.brain.matrixPairHistory.slice(-12);if(window.SFNeuralNet&&SFNeuralNet.trainStep)SFNeuralNet.trainStep('study',keep?1:0.35,undefined,{source:'card-feedback',recallY:keep?0.85:0.2});save();render()},
-  genrate:t=>{const c=(S.cards||[]).find(x=>String(x.id)===String(t.dataset.id));if(!c||!c.genAngle||c.matrixRating)return;const good=t.dataset.rating==='good';SFNoteEngine.rateGeneratedCard(c,good?'good':'bad',1);c.matrixRating=good?'good':'bad';save();toast(good?'Thanks — local card generation feedback saved.':'Thanks — the matrix will reduce this card style.');render()},
+  matrixrate:t=>{const test=S.brain&&S.brain.matrixTest,c=test&&test.cards&&test.cards[+t.dataset.i];if(!c)return;const reps=Math.max(1,Math.min(3,+val('matrixRepeat')||1));SFNoteEngine.rateGeneratedCard(c,t.dataset.rating,reps);if(window.SFFeedback)SFFeedback.note({surface:'cards',text:c.front+' '+c.back,good:t.dataset.rating==='good'});test.rated=(test.rated||0)+1;test.good=(test.good||0)+(t.dataset.rating==='good'?1:0);test.bad=(test.bad||0)+(t.dataset.rating==='bad'?1:0);save();render()},
+  matrixpairrate:t=>{const pair=S.brain&&S.brain.matrixPair;if(!pair||pair.choice)return;const choice=t.dataset.rating;pair.choice=choice;if(window.SFFeedback&&pair.a&&pair.b)SFFeedback.notePair('cards',[],pair.a.front+' '+pair.a.back,pair.b.front+' '+pair.b.back,choice);const keep=choice==='a'?pair.a:choice==='b'?pair.b:null;const drop=choice==='a'?pair.b:choice==='b'?pair.a:null;S.brain.matrixPairHistory=Array.isArray(S.brain.matrixPairHistory)?S.brain.matrixPairHistory:[];S.brain.matrixPairHistory.push({at:Date.now(),choice,a:pair.a&&pair.a.front,b:pair.b&&pair.b.front});if(S.brain.matrixPairHistory.length>12)S.brain.matrixPairHistory=S.brain.matrixPairHistory.slice(-12);if(keep){SFNoteEngine.rateGeneratedCard(Object.assign({genAngle:keep.genAngle||keep.angle},keep),'good',1);if(drop)SFNoteEngine.rateGeneratedCard(Object.assign({genAngle:drop.genAngle||drop.angle},drop),'bad',1);let card=(S.cards||[]).find(c=>c.front===keep.front&&c.back===keep.back);if(!card){card={id:rid(),front:keep.front,back:keep.back,deck:'Generated',course:'Generated',unit:'Matrix',genAngle:keep.genAngle||keep.angle||'if_cond',program:'General',year:'Year 1',ease:2.5,int:0,reps:0,due:0};S.cards.push(card)}card.pairReview={a:pair.a,b:pair.b,picked:choice};if(drop){const contrast={id:rid(),front:`Which version is the better card for this idea?\nA: ${pair.a.front}\nB: ${pair.b.front}`,back:`Kept ${choice==='a'?'A':'B'}. Rejected: ${drop.front} — ${drop.back}`,deck:'Generated',course:'Generated',unit:'Matrix',genAngle:'connection',program:'General',year:'Year 1',ease:2.5,int:0,reps:0,due:0};if(!(S.cards||[]).some(c=>c.front===contrast.front))S.cards.push(contrast)}if(window.SFNeuralNet&&SFNeuralNet.trainStep)SFNeuralNet.trainStep('study',1.05,undefined,{source:'card-feedback',angle:keep.genAngle||keep.angle,recallY:0.9})}else{if(pair.a)SFNoteEngine.rateGeneratedCard(Object.assign({genAngle:pair.a.genAngle||pair.a.angle},pair.a),'bad',1);if(pair.b)SFNoteEngine.rateGeneratedCard(Object.assign({genAngle:pair.b.genAngle||pair.b.angle},pair.b),'bad',1);if(window.SFNeuralNet&&SFNeuralNet.trainStep)SFNeuralNet.trainStep('study',0.35,undefined,{source:'card-feedback',recallY:0.2})}save();toast(keep?'Kept that version, added a contrast card, and trained the local matrix.':'Both versions marked for the local matrix to avoid.');render()},
+  reviewpair:t=>{const c=curCard;if(!c||!c.pairReview||c.pairReview.picked)return;const choice=t.dataset.rating;c.pairReview.picked=choice;if(window.SFFeedback&&c.pairReview.a&&c.pairReview.b)SFFeedback.notePair('cards',SFFeedback.cardTopics(c),c.pairReview.a.front+' '+c.pairReview.a.back,c.pairReview.b.front+' '+c.pairReview.b.back,choice);const keep=choice==='a'?c.pairReview.a:choice==='b'?c.pairReview.b:null;if(keep){c.front=keep.front;c.back=keep.back;c.genAngle=keep.genAngle||keep.angle||c.genAngle;SFNoteEngine.rateGeneratedCard(c,'good',1)}else SFNoteEngine.rateGeneratedCard(c,'bad',1);c.matrixRating=keep?'good':'bad';S.brain=S.brain||{};S.brain.matrixPairHistory=Array.isArray(S.brain.matrixPairHistory)?S.brain.matrixPairHistory:[];S.brain.matrixPairHistory.push({at:Date.now(),choice,where:'review'});if(S.brain.matrixPairHistory.length>12)S.brain.matrixPairHistory=S.brain.matrixPairHistory.slice(-12);if(window.SFNeuralNet&&SFNeuralNet.trainStep)SFNeuralNet.trainStep('study',keep?1:0.35,undefined,{source:'card-feedback',recallY:keep?0.85:0.2});save();render()},
+  genrate:t=>{const c=(S.cards||[]).find(x=>String(x.id)===String(t.dataset.id));if(!c||!c.genAngle||c.matrixRating)return;const good=t.dataset.rating==='good';SFNoteEngine.rateGeneratedCard(c,good?'good':'bad',1);if(window.SFFeedback)SFFeedback.note({surface:'cards',topics:SFFeedback.cardTopics(c),text:c.front+' '+c.back,good});c.matrixRating=good?'good':'bad';save();toast(good?'Thanks — local card generation feedback saved.':'Thanks — the matrix will reduce this card style.');render()},
   cardimp:t=>{const c=(S.cards||[]).find(x=>String(x.id)===String(t.dataset.id));if(!c)return;c.important=!c.important;save();render()},
   matrixsanity:()=>{const m=SFNoteEngine.ensureMatrix(),t=S.brain.matrixTest||{},cards=t.cards||[];const checks=[['Generated cards',cards.length>0,cards.length+' from last run'],['Distinct prompts',new Set(cards.map(c=>c.front)).size===cards.length,(new Set(cards.map(c=>c.front)).size)+' unique'],['Answers present',cards.every(c=>String(c.back||'').trim().length>0),cards.filter(c=>c.back).length+'/'+cards.length+' with answers'],['Matrix samples',m.samples>=0,(m.samples||0)+' samples'],['Local feedback',true,(m.negativeFeedback||0)+' negative signals']];S.brain.matrixSanity={at:Date.now(),checks,passed:checks.filter(x=>x[1]).length,total:checks.length};save();render()},
   crdel:t=>{S.plan.courses=S.plan.courses.filter(x=>x.id!=t.dataset.id);save();if(window.SFBus)SFBus.emit('grade:updated',{});render()},
@@ -1392,7 +1407,8 @@ const ACTIONS={
     const echo=(window.SFBrain&&SFBrain.clarifyEcho)?SFBrain.clarifyEcho():null;
     const pending=S.brain&&S.brain.eyeDiffPending;
     const root=$('modalRoot');
-    if(!root||(!qs.length&&!echo&&!pending))return;
+    const kept=window.SFRemember?SFRemember.html({quiet:!!echo}):'';
+    if(!root||(!qs.length&&!echo&&!pending&&!kept))return;
     S.clarify=S.clarify||{};
     S.clarify.lastAskedAt=Date.now();
     save();
@@ -1400,8 +1416,8 @@ const ACTIONS={
     const diffHtml=pending?`<div class="clarify-echo"><div class="m"><b>Eye training difficulty</b></div><div class="m">The matrix suggests a larger step: speed ${esc(String(pending.curSpeed))}x → ${esc(String(pending.speed))}x, ball size ${esc(String(pending.curSize))}px → ${esc(String(pending.size))}px. Confirm before this large jump is applied.</div><div class="sf-actions-tight" style="margin-top:8px"><button class="b sm pri" data-a="eyediffyes">Apply increase</button><button class="b sm" data-a="eyediffno">Keep current</button></div></div>`:'';
     root.innerHTML=`<div class="overlay" data-a="clarifyclose"><div class="modal sq-card clarify-modal">
       <div class="pillbar"><h2>Clarify</h2><button class="b sm" data-a="clarifyclose">Close</button></div>
-      ${echoHtml}${diffHtml}
-      ${qs.map((q,i)=>`<label class="m"><b>${esc(q.q)}</b><input id="cl_${esc(q.id)}" value="${esc(q.value||'')}" placeholder="${esc(q.hint||'')}"></label>`).join('')||(!echo&&!pending?'<div class="m">Nothing else is needed right now.</div>':'')}
+      ${kept}${echoHtml}${diffHtml}
+      ${qs.map((q,i)=>`<label class="m"><b>${esc(q.q)}</b><input id="cl_${esc(q.id)}" value="${esc(q.value||'')}" placeholder="${esc(q.hint||'')}"></label>`).join('')||(!echo&&!pending&&!kept?'<div class="m">Nothing else is needed right now.</div>':'')}
       ${qs.length?`<button class="b pri" data-a="clarifysave">Save answers</button>`:''}
     </div></div>`;
   },
@@ -1875,13 +1891,15 @@ async function runCardAI(kind){
   if(!curCard)return;
   cardOptOpen=true;
   if(kind==='ex'){
-    cardFb=curCard.aiExplain||(window.SFBrain&&SFBrain.buildOfflineCardExplain?SFBrain.buildOfflineCardExplain(curCard):curCard.back);
+    cardFb=window.SFFeedback?SFFeedback.cardAnswer(curCard,'explain').text:(curCard.aiExplain||curCard.back);
+    cardFbKind='explain';
     if(!curCard.aiExplain){curCard.aiExplain=cardFb;save()}
     render();return;
   }
   if(kind==='mn'){
     if(/^Hook \[/.test(String(curCard.aiMnemonic||'')))curCard.aiMnemonic='';
-    cardFb=curCard.aiMnemonic||(window.SFBrain&&SFBrain.buildOfflineCardMnemonic?SFBrain.buildOfflineCardMnemonic(curCard):'Picture the key idea as one vivid action, then say the action aloud once.');
+    cardFb=window.SFFeedback?SFFeedback.cardAnswer(curCard,'mnemonic').text:(curCard.aiMnemonic||curCard.back);
+    cardFbKind='mnemonic';
     if(!curCard.aiMnemonic){curCard.aiMnemonic=cardFb;save()}
     render();return;
   }
@@ -1936,6 +1954,48 @@ function generateFlashcardAnswer(card){
   if(!core)return explain||`A direct answer to “${front||'this question'}” is not in the saved notes yet.`;
   const extra=related.filter(x=>x&&x!==core).slice(0,2);
   return [core,explain,extra.length?('Related: '+extra.join(' ')):'',].filter(Boolean).join(' ');
+}
+
+// Rating bars for answers whose text lives in view state.
+function cardFbBar(){
+  const c=curCard;
+  if(!window.SFFeedback||!c||!cardFbKind)return '';
+  return SFFeedback.bar('card',SFFeedback.cardOpts(c,cardFbKind,cardFb,t=>{if(curCard===c)cardFb=t}));
+}
+function recapBar(){
+  if(!window.SFFeedback||!recapTxt)return '';
+  return SFFeedback.bar('recap',{id:'recap',surface:'recap',text:recapTxt,task:recapTask,versions:()=>({short:recapOffline('short'),steps:recapOffline('steps')}),onPick:t=>{recapTxt=t}});
+}
+function recapOffline(fmt){
+  const W=S.words||[],rows=[['Journal entries',S.mind.journal.length],['Cards',S.cards.length],['Words mastered',`${W.filter(w=>w.lvl==4).length}/${W.length}`]].concat((S.plan.goals||[]).slice(0,6).map(g=>[g.title,(+g.prog||0)+'%']));
+  return fmt==='steps'?rows.map(([k,v])=>`- ${k}: ${v}`).join('\n'):rows.map(([k,v])=>`${k}: ${v}`).join(', ');
+}
+function labGradeBar(L){
+  if(!window.SFFeedback||!labGradeRes)return '';
+  const miss=L.steps.filter((_,i)=>labAudit[i]!=='ok');
+  return SFFeedback.bar('labgrade',{id:'labgrade:'+labStartedTs,surface:'debrief',topics:SFFeedback.topicWords(L.title),text:labGradeRes,task:labGradeTask,
+    versions:()=>miss.length?{short:`Look again at: ${miss[0]}`,steps:miss.slice(0,5).map((s,i)=>`${i+1}. ${s}`).join('\n')}:{},onPick:t=>{labGradeRes=t}});
+}
+function labDebriefBar(L){
+  const i=labDebrief.length-1,m=labDebrief[i],q=labDebrief[i-1];
+  if(!window.SFFeedback||!m||m.r!=='a')return '';
+  return SFFeedback.bar('labdeb',{id:'labdeb:'+labStartedTs+':'+i,surface:'debrief',topics:SFFeedback.topicWords(L.title),text:m.t,fmt:m.f,task:q?labDebriefTask(L,q.t):'',
+    versions:()=>q?labDebriefOffline(L,q.t):{},onPick:(t,f)=>{m.t=t;m.f=f}});
+}
+function labDebriefTask(L,q){
+  return `Nursing lab debrief follow-up for "${L.title}". Rubric: ${L.steps.join('; ')}. Previous feedback: ${labGradeRes.slice(0,500)}. Student asks: "${q}". Reply concisely as a supportive clinical preceptor (<95 words).`;
+}
+function labDebriefOffline(L,q){
+  const ql=String(q).toLowerCase();
+  const hit=L.steps.findIndex(s=>s.toLowerCase().split(/\W+/).filter(w=>w.length>4).some(w=>ql.includes(w)));
+  const at=Math.max(0,hit>=0?hit:L.steps.findIndex((_,i)=>labAudit[i]!=='ok'));
+  if(/border|touch|glove|steril|waist|drop/.test(ql))return {
+    short:'If sterility is compromised (including the 1-inch outer border or hands dropping below waist), stop, verbalize the breach, discard contaminated supply, and restart with fresh sterile field/gloves.',
+    steps:'1. Stop as soon as sterility is in doubt. The 1-inch outer border and hands below the waist both count.\n2. Say the breach out loud.\n3. Discard the contaminated supplies.\n4. Restart with a fresh sterile field and gloves.'
+  };
+  const near=L.steps.slice(Math.max(0,at-1),at+2),out={short:`For "${L.title}", anchor on: "${L.steps[at]}".${L.verbal[0]?` Required verbal check: "${L.verbal[0]}".`:''}`};
+  if(near.length>1)out.steps=near.map((x,i)=>`${i+1}. ${x}${Math.max(0,at-1)+i===at?' (this one)':''}`).join('\n');
+  return out;
 }
 
 function startSpeechRecognizer({lang,continuous=false,interimResults=false,maxAlternatives=1,onAssign,onResult,onError,onEnd}){
@@ -2348,15 +2408,12 @@ document.addEventListener('change',async e=>{
     render();
   }
   else if(e.target.dataset.a=='deck'){deck=e.target.value;curCard=null;qz=null;mt=null;render()}
-  else if(e.target.dataset.layer&&t3.layers[e.target.dataset.layer]){anatLayerVis[e.target.dataset.layer]=e.target.checked;t3.layers[e.target.dataset.layer].visible=e.target.checked}
-  else if(e.target.dataset.clip!=null&&t3.clips[+e.target.dataset.clip])t3.clips[+e.target.dataset.clip].constant=+e.target.value;
-  else if(id=='arrSel'){anatArr=e.target.value}
   else if(id=='molSel'){anatMol=e.target.value;anatSelected=null;render()}
   else if(id=='atomSel'){anatAtom=e.target.value;anatSelected=null;render()}
   else if(id=='v3Spd'){anatSpeed=+e.target.value;render()}
-  else if(id=='v3Morph'){anatMorph=+e.target.value;render()}
-  else if(id=='v3Scale'){anatScale=+e.target.value;render()}
-  else if(id=='v3Tint'){anatTint=e.target.value}
+  else if(id=='v3Morph'){anatMorph=+e.target.value;if(window.SFReal)SFReal.look()}
+  else if(id=='v3Scale'){anatScale=+e.target.value;if(window.SFReal)SFReal.look()}
+  else if(id=='v3Tint'){anatTint=e.target.value;if(window.SFReal)SFReal.look()}
   else if(e.target.dataset.kinetic){labKinetic[e.target.dataset.kinetic]=e.target.checked}
   else if(id=='echoPhotoIn'&&e.target.files&&e.target.files.length){
     S.mind.photos=Array.isArray(S.mind.photos)?S.mind.photos:[];
@@ -2388,7 +2445,7 @@ document.addEventListener('change',async e=>{
     await tput('glb_'+mid,buf);
     S.models3d=S.models3d||[];
     S.models3d.push({id:mid,name:customName,file:f.name});
-    anatModel='custom:'+mid;anatPathId='none';anatSelected=null;
+    anatModel='custom:'+mid;anatSelected=null;
     save();toast('Saved 3D model offline: '+customName);render();
   }
   else if(id=='labVidIn'&&e.target.files[0]){labFrames=await extractVideoFrames(e.target.files[0],4);render()}

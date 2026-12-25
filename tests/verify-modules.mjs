@@ -171,4 +171,14 @@ if (/b64=u=>btoa\(String\.fromCharCode\(\.\.\.u\)\)/.test(ttsSrc)) {
   throw new Error('encryptBackup must encode large ciphertexts without spreading the byte array');
 }
 
+// Every file the service worker precaches must be in the GitHub Pages artifact.
+// One missing file fails cache.addAll, and with it offline use and app updates.
+const pagesYml = fs.readFileSync(path.join(root, '.github/workflows/pages.yml'), 'utf8');
+const shellBlock = sw.slice(sw.indexOf('APP_SHELL = ['), sw.indexOf('];', sw.indexOf('APP_SHELL = [')));
+for (const [, rel] of shellBlock.matchAll(/'\.\/([^']+)'/g)) {
+  if (!fs.existsSync(path.join(root, rel))) throw new Error(`APP_SHELL file does not exist: ${rel}`);
+  const top = rel.includes('/') ? rel.split('/')[0] : rel;
+  if (!new RegExp(`\\bcp [^\\n]*(?<![\\w.-])${top.replace(/\./g, '\\.')}(?![\\w.-])`).test(pagesYml)) throw new Error(`APP_SHELL file missing from pages.yml: ${rel}`);
+}
+
 console.log(`Module & Security Verification Passed: ${jsFiles.length} JS modules, ${requiredSymbols.length} contracts, CSP synced.`);

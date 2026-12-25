@@ -27,7 +27,7 @@ function render(preserveAll=false){
   const ae=document.activeElement;
   const shouldKeep=preserveAll||(_lastRenderKey===rKey&&isTyping()&&v.contains(ae));
   // Protect live real-time canvases, timers & Apple Pencil ink strokes from background innerHTML rebuilds
-  if(preserveAll&&((sec=='mind'&&sub=='eye'&&eyeRunning)||(sec=='mind'&&sub=='wordhunt'&&wh&&!wh.over&&wdrag)||(sec=='study'&&sub=='anat'&&t3&&t3.ren)||(window.SFInk&&SFInk.isDrawing()))){
+  if(preserveAll&&((sec=='mind'&&sub=='eye'&&eyeRunning)||(sec=='mind'&&sub=='wordhunt'&&wh&&!wh.over&&wdrag)||(sec=='study'&&sub=='anat'&&(t3&&t3.ren||window.SFBodyView&&SFBodyView.live||window.SFReal&&SFReal.live))||(window.SFInk&&SFInk.isDrawing()))){
     return;
   }
   let snap=[];
@@ -55,6 +55,7 @@ function render(preserveAll=false){
   else if(sec=='tracking'){setRoute('plan', sub==='screentime'?'screentime':sub==='goals'?'goals':'cal');return}
   else if(sec=='plan'){if(window.sfRenderHub)sfRenderHub(v);else renderPlan(v)}
   else renderSettings(v);
+  if(window.SFShift)SFShift.place(v,`${sec}/${sub}`);
   const routeKey=`${sec}/${sub}/${typeof settingsTab!=='undefined'?settingsTab:''}`;
   if(window._sfLastRouteKey!==routeKey){window._sfLastRouteKey=routeKey;v.classList.remove('sf-view-in');void v.offsetWidth;v.classList.add('sf-view-in');}
   if(window.SFOcclusion)SFOcclusion.afterRender(v);
@@ -231,8 +232,9 @@ function renderJournal(v){
     const bank=window.SFContentBank?SFContentBank.forDay(dKey):null;
     const passTxt=(S.hub&&S.hub.pass&&S.hub.pass[dKey])||'';
     const fallbackPass=bank?bank.passage:{title:'Today’s Read',body:''};
-    const picks=(S.mind.brec&&S.mind.brec.items)||(bank?bank.literature:[]);
-    const rBusy=window.SFResearch&&SFResearch.isBusy();
+    if(window.SFLit)SFLit.ensure();
+    const picks=window.SFLit?SFLit.picks(bank,6):(S.mind.brec&&S.mind.brec.items)||(bank?bank.literature:[]);
+    const rBusy=(window.SFResearch&&SFResearch.isBusy())||(window.SFLit&&SFLit.isBusy());
     const qDisplay=q||(bank?bank.aphorism:{q:'Small, steady steps outlast frantic sprints.',a:'Study Forge',p:''});
     v.innerHTML=`
       <div class="c">
@@ -256,7 +258,7 @@ function renderJournal(v){
         <div class="c">
           <div class="pillbar">
             <h2>Literature &amp; Research</h2>
-            ${hasAI()?`<button class="b sm" style="margin:0" data-a="litsearch"${!hasAI()||rBusy?' disabled':''}>${rBusy?'Searching…':'Curate Papers'}</button>`:''}
+            ${hasAI()||window.SFLit?`<button class="b sm" style="margin:0" data-a="litsearch"${rBusy?' disabled':''}>${rBusy?'Searching…':'Curate Papers'}</button>`:''}
           </div>
           ${picks.map((it,i)=>{
             const kind=it.type||'Book';
@@ -273,7 +275,7 @@ function renderJournal(v){
               </div>
               <div class="sf-actions-tight">
                 ${safeUrl?`<button class="b sm" data-a="litopen" data-url="${esc(safeUrl)}" data-title="${esc(it.title)}">Open ↗</button>`:''}
-                <button class="b sm pri" data-a="bradd" data-i="${i}">${isBook?'+ Book Log':'+ Save Note'}</button>
+                <button class="b sm pri" data-a="bradd" data-i="${i}" data-title="${esc(it.title)}" data-author="${esc(it.author||'')}" data-type="${esc(kind)}" data-url="${esc(it.url||'')}" data-why="${esc(it.why||'')}">${isBook?'+ Book Log':'+ Save Note'}</button>
               </div>
             </div>`;
           }).join('')}
@@ -306,7 +308,7 @@ function renderJournal(v){
             <button class="b pri" data-a="recap" data-v="week"${recapBusy?' disabled':''}>${recapBusy?'Synthesizing…':'Weekly Recap'}</button>
             <button class="b" data-a="recap" data-v="month"${recapBusy?' disabled':''}>Monthly Recap</button>
           </div>
-          ${recapTxt?`<div class="sq-tile sf-pre sf-note-body" style="margin-top:10px">${esc(recapTxt)}</div>`:''}
+          ${recapTxt?`<div class="sq-tile sf-pre sf-note-body" style="margin-top:10px">${esc(recapTxt)}</div>${recapBar()}`:''}
         </div>
       <div class="c">
         <div class="pillbar">

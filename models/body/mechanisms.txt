@@ -1,0 +1,1411 @@
+# athero | cardio | Atherosclerosis (hardening of the arteries) | arteriosclerosis, coronary artery disease, CAD, plaque, angina, hardening of arteries | Atherosclerosis @NBK507799
+- Where it starts | High pressure, smoking, diabetes and high LDL injure the inner lining of large arteries, mostly where they branch and flow is turbulent. | on heart coronary aorta carotid; glow coronary; from front 1.1
+- Fat slips into the wall | LDL particles pass through the injured lining, get trapped underneath and oxidise. White cells follow and swallow them, becoming foam cells. | tube artery plaque=.25 wbc=.6
+- The plaque grows | Foam cells, dead cells and smooth muscle build a fatty core under a fibrous cap. At first the artery widens to make room, then the channel narrows. | tube artery plaque=.8 thick=.2
+- Demand outruns supply | At rest enough blood gets by. With exercise the narrowed artery cannot deliver more, so the muscle beyond it is briefly starved. That is stable angina. | muscle ischemia=.6 flow=.45 beat=1
+- The danger | A thin cap can tear. The exposed core sets off a clot that can close the artery within minutes. | tube artery plaque=.85 rupture=.9 clot=.6 plt=.8
+= chest:Tightness with effort that eases with rest; legs:Calf pain when walking; neck:Bruit over a narrowed carotid
++ Track blood pressure, lipids, glucose and smoking. Teach that chest pain at rest, or lasting over 5 minutes despite nitroglycerin, needs emergency care.
+
+# mi | cardio | Heart attack (myocardial infarction) | MI, STEMI, NSTEMI, acute coronary syndrome, ACS, coronary thrombosis, heart attack | Acute ST-Segment Elevation Myocardial Infarction (STEMI) @NBK532281
+- A plaque waits in a coronary artery | A fatty plaque with a thin cap sits in the wall of an artery that feeds the heart itself. | on heart coronary; plaque lad .8; glow lad; from front 1
+- The cap tears | The cap ruptures and exposes the fatty core. Platelets stick, activate and pile up within minutes. | tube artery plaque=.75 rupture=1 plt=1
+- A clot closes the artery | Fibrin and red cells complete the clot and blood stops flowing past it. | tube artery plaque=.75 rupture=.9 clot=1
+- The muscle beyond starves | Without oxygen the muscle stops contracting within a minute or so. Injury spreads as a wave from the inner wall outward. | on heart coronary; ischemia heart .9 @lad:.05 "Muscle with no blood supply"; clot lad 1; hr 105; weak .35; from front .9
+- Cells die | After about 20 to 40 minutes cells begin to die. Their membranes leak troponin into the blood, which is what the test measures. | muscle ischemia=.7 dead=.6 leak=.9 flow=.05 beat=.3
+- Healing leaves a scar | White cells clear the dead muscle and collagen replaces it over weeks. Scar holds, but it does not pump and can disturb the rhythm. | muscle dead=.2 fibrosis=.9 wbc=.4 beat=.5
+= chest:Crushing pressure; larm:Pain spreading down the left arm; jaw:Jaw pain; face:Pale and sweating; belly:Nausea | pale .5
++ 12-lead ECG within 10 minutes, aspirin if not contraindicated, continuous monitoring, IV access, oxygen only if SpO2 is low. Prepare for rapid opening of the artery. Watch for ventricular arrhythmia.
+
+# hf | cardio | Heart failure | CHF, congestive heart failure, left heart failure, right heart failure, cardiomyopathy | Heart Failure (Congestive Heart Failure) @NBK430873
+- The pump weakens | After a heart attack, long high blood pressure or valve disease, the left ventricle squeezes or relaxes poorly and sends less blood forward. | on heart aorta pulmvein; swell heart .35; weak .55; hr 98; from front 1
+- The body answers in the wrong way | Low output switches on sympathetic nerves and the renin-angiotensin-aldosterone system. Vessels tighten and the kidneys keep salt and water, which loads the tired heart more. | on heart kidneys renalart adrenals; glow kidneys; hr 105; weak .5; from front 1.2
+- Muscle remodels | Under constant strain the muscle cells change shape and fibrous tissue grows between them. The chamber stretches and the beat gets weaker. | muscle thin=.5 fibrosis=.45 beat=.4
+- Blood backs up into the lungs | Pressure rises behind the left heart, into the pulmonary veins and capillaries. | on heart lungs pulmvein; edema lungs .75; weak .5; hr 108; rr 26; from front 1.15
+- Fluid floods the air sacs | High capillary pressure pushes fluid into the air sacs, so oxygen has further to travel. This is pulmonary edema. | alveoli fluid=.8 o2=.35
+- The right side fails too | The right heart cannot push against the congested lungs. Blood backs up into the neck veins, liver and legs. | on heart liver ivc svc jugular legveins; swell liver .3; swell jugular .6; swell ivc .3; from front 2.2
+= chest:Breathless, worse lying flat, crackles; neck:Raised jugular veins; belly:Tender swollen liver; feet:Pitting ankle swelling; whole:Tired, sudden weight gain | pale .25
++ Sit upright, oxygen if low, diuretics as ordered, daily weight at the same time, strict intake and output, potassium checks. Report a gain of about 1 kg in a day or 2 kg in a week.
+
+# arrhythmia | cardio | Atrial fibrillation | AF, afib, arrhythmia, irregular heartbeat, cardiac arrhythmia | Atrial Fibrillation @NBK526072
+- The normal beat | The sinus node in the right atrium fires, the atria squeeze together, and one signal at a time passes to the ventricles. | on heart coronary; electric heart .5 @sanode:.02 "Sinus node"; hr 72; from front .85
+- The atria change | Stretch, age, high pressure and scar alter the atrial muscle, so signals travel unevenly. | muscle fibrosis=.5 disarray=.6 beat=.4
+- Many wavelets at once | Triggers, often from the pulmonary veins, set off chaotic circling signals. The atria quiver instead of squeezing. | on heart pulmvein; electric atria 1 "Chaotic signals"; quiver atria; irregular; hr 128; from front .8
+- The ventricles follow unevenly | The AV node lets signals through at random, so the pulse is irregular and often fast. Filling time drops and output falls. | on heart aorta; electric heart .6; irregular; hr 135; weak .3; from front .9
+- Blood stands still and clots | In the quivering left atrium, mostly in its appendage, blood pools and clots. | tube vein clot=.6 flow=.15 plt=.6
+- A clot can reach the brain | A piece breaks off, travels up a carotid artery and blocks a brain artery. This is why blood thinners matter. | on heart carotid mca brain aorta; clot mcaL 1; ischemia brain .7 @mcaL:.04 "Blocked brain artery"; irregular; hr 120; from left 1.4
+= chest:Fluttering or pounding; arms:Irregularly irregular pulse; head:Light-headed; whole:Tired, short of breath with effort
++ Count the apical pulse for a full minute and compare with the radial. Watch for stroke signs with FAST. Teach anticoagulant safety and rate-control medicines.
+
+# vfib | cardio | Ventricular fibrillation (cardiac arrest) | VF, V-fib, cardiac arrest, sudden cardiac death | Ventricular Fibrillation @NBK537120
+- A trigger in damaged muscle | Starved or scarred ventricle conducts unevenly. An early beat from the Purkinje fibres or muscle lands at a vulnerable moment. | on heart coronary; ischemia heart .7 @lad:.05; hr 110; from front .85
+- The signal breaks into circles | One wave splits into many re-entry circles that never stop. | muscle disarray=.8 ischemia=.4 beat=.2
+- The ventricles only quiver | No organised squeeze means no output. The pulse is gone within seconds. | on heart aorta; electric heart 1 "Disorganised electrical activity"; quiver heart; still; from front .85
+- The brain runs out of oxygen | Consciousness is lost in about 10 seconds. Lasting brain injury starts within about 4 to 6 minutes. | on brain carotid heart; ischemia brain .9; still; from left 1.3
+- A shock resets it | Defibrillation stops all the cells at once so the sinus node can take over again. Compressions keep some blood moving until then. | on heart; glow heart; hr 70; from front .85
+= whole:Collapse, no response; neck:No pulse; chest:No breathing or gasping only; face:Grey then blue | blue .5
++ Call for help, start high-quality CPR at 100 to 120 per minute, defibrillate as soon as possible, epinephrine per ACLS. Look for reversible causes.
+
+# heartblock | cardio | Complete heart block (third-degree AV block) | third degree heart block, CHB, AV block, bradycardia | Third-Degree Atrioventricular Block @NBK545199
+- The relay between atria and ventricles | Normally the AV node pauses each signal briefly, then passes it down the His bundle to the ventricles. | on heart; electric heart .5 @avnode:.02 "AV node"; hr 72; from front .8
+- The relay fails | Scar with age, a heart attack or drugs such as beta blockers stop conduction through the AV node or His bundle. | muscle fibrosis=.6 beat=.4
+- Two rhythms, unconnected | The atria keep beating at their own rate. A slow backup pacemaker below the block drives the ventricles at about 20 to 40 or 40 to 60 beats per minute. | on heart aorta; electric atria .7; hr 36; from front .85
+- Too few beats for the brain | Output falls and the person may faint suddenly. | on brain carotid heart; ischemia brain .5; hr 34; from left 1.4
+= head:Fainting or near fainting; arms:Very slow pulse; whole:Tired, low blood pressure; chest:Breathless
++ Monitor continuously, assess blood pressure and mental state, stop AV-blocking drugs as ordered, have transcutaneous pacing ready, prepare for a pacemaker.
+
+# essential | cardio | High blood pressure (hypertension) | hypertension, HTN, essential hypertension, primary hypertension, high blood pressure | Essential Hypertension @NBK539859
+- Pressure is flow times resistance | The kidneys keep more salt and water, and small arteries stay tighter than they should. Both raise the pressure. | on heart aorta kidneys renalart; glow kidneys; hr 80; from front 1.6
+- Hormones and nerves push it up | Renin, angiotensin II and aldosterone tighten vessels and hold sodium. Sympathetic nerves add to it. | cell potassium signal=.9 channel=.9 cargo=.9
+- Small arteries thicken | The muscle in the wall grows and the channel narrows, so resistance becomes fixed. | tube artery thick=.9 narrow=.35
+- The heart works against a wall | The left ventricle thickens to push harder. Thick muscle is stiff and needs more oxygen. | on heart aorta; swell heart .25; tint heart red .25; hr 80; from front .9
+- Silent damage | Over years the pressure injures the arteries of the brain, eyes, kidneys and heart, usually without symptoms. | nephron scler=.6 swell=.2 flow=.7
+= whole:Usually no symptoms at all; head:Headache only when very high; eyes:Narrowed retinal vessels
++ Take readings seated, arm at heart level, after 5 minutes of rest. Teach low salt, activity, taking medicines daily even when well, and rising slowly.
+
+# htn | cardio | Hypertensive emergency | hypertensive crisis, malignant hypertension | Hypertensive Crisis @NBK507701
+- Pressure jumps | Blood pressure rises above about 180/120 with new organ damage. That damage, not the number alone, makes it an emergency. | on heart aorta carotid brain kidneys; glow aorta; hr 96; from front 1.8
+- The lining tears | Mechanical stress injures the small artery lining. Vessels leak, platelets activate and fibrin plugs form. | tube artery thick=.5 narrow=.4 dead=.7 leak=.7 plt=.8 clot=.25
+- The brain swells | Forced over-flow leaks fluid into brain tissue. | on brain; edema brain .85; swell brain .25; from left .9
+- Kidneys and heart suffer | Filters are starved and scarred while the heart strains against the load. | nephron scler=.3 blood=.6 flow=.5 dead=.4
+= head:Severe headache, confusion; eyes:Blurred vision; chest:Chest pain or breathlessness; back:Tearing pain suggests dissection
++ Lower pressure in a controlled way with IV medicine, usually by no more than about 25% in the first hour, unless dissection or another target applies. Neuro checks, ECG and urine output.
+
+# shock | cardio | Septic shock | shock, sepsis, distributive shock, blood poisoning, septicemia | Shock @NBK531492
+- Infection reaches the blood | Bacteria or their toxins spread from the lungs, urine, belly or skin. | blood germs=.8 wbc=.6
+- The defence overreacts | White cells release a flood of cytokines through the whole body, not only at the infection. | tube capillary wbc=.9 germs=.4 leak=.3
+- Vessels open and leak | Arteries relax, pressure falls, and fluid leaves the capillaries into the tissues. | tube capillary wide=.7 leak=1 wbc=.6
+- Tiny clots block flow | Clotting switches on in the small vessels while blood is shunted past the cells. | tube capillary clot=.5 plt=.9 flow=.35
+- Cells switch to emergency fuel | Without enough oxygen they make lactate, and acid builds up. | muscle ischemia=.7 beat=.35 flow=.3
+- Organs fail | Lungs flood, kidneys stop making urine, the brain is confused and the heart weakens. | on heart lungs kidneys brain liver aorta; edema lungs .7; ischemia kidneys .8; ischemia brain .5; ischemia liver .4; hr 132; rr 32; weak .3; from front 1.6
+= whole:Fever or low temperature; skin:Warm and flushed at first, later cold and mottled; head:New confusion; chest:Fast breathing and pulse; belly:Little urine | red .25
++ Cultures, then broad antibiotics within the first hour, lactate, IV crystalloid, norepinephrine to keep MAP at 65 or above. Watch mental state, urine and lactate trend.
+
+# hypovol | cardio | Hypovolemic shock (blood or fluid loss) | hemorrhagic shock, bleeding, hypovolemia, dehydration | Hypovolemia and Hypovolemic Shock @NBK513297
+- Volume is lost | Bleeding, vomiting, diarrhoea or burns drain the circulation. | blood rbc=.35 plt=.3 wbc=.2
+- The heart has little to pump | Less blood returns, so each beat pushes out less. The rate rises to make up for it. | on heart ivc svc aorta; tint ivc pale .6; hr 128; weak .35; from front 1.2
+- Skin and gut are sacrificed | Tight vessels steer the remaining blood to the brain and heart. | tube artery narrow=.8 rbc=.5
+- Tissue goes without oxygen | Cells make lactate and the kidneys stop filtering. | nephron flow=.15 dead=.5 filtrate=.1
+- The spiral | Acid and cold weaken the heart and stop clotting, which worsens the loss. | on heart kidneys brain; ischemia kidneys .8; ischemia brain .5; hr 142; weak .6; from front 1.5
+= skin:Cold, clammy, slow capillary refill; arms:Fast thready pulse; head:Anxious then drowsy; belly:Little urine | pale .8
++ Stop the bleeding, two large IV lines, warmed fluids or blood, keep warm, watch urine output. Falling blood pressure is a late sign.
+
+# cardshock | cardio | Cardiogenic shock | pump failure | Cardiogenic Shock @NBK482255
+- The pump fails | Usually after a large heart attack, a big part of the left ventricle stops squeezing. | on heart coronary aorta; ischemia heart 1 @lad:.06; weak .75; hr 118; from front .9
+- Pressure falls, so the coronaries starve | Low pressure means less blood for the heart muscle itself, which weakens it further. | muscle ischemia=.9 flow=.2 beat=.3
+- Vessels clamp down | The body tightens arteries to hold pressure, but the weak heart must now push harder. | tube artery narrow=.7 flow=.4
+- Blood backs up into the lungs | Fluid fills the air sacs and oxygen falls. | alveoli fluid=.85 o2=.25
+= chest:Breathless with crackles; skin:Cold and clammy; arms:Weak pulse, low pressure; head:Confused; belly:Little urine | pale .7
++ Find and open the blocked artery, support pressure with inotropes or a pump device, give fluids carefully. Monitor arterial pressure, lungs and urine.
+
+# dvt | cardio | Deep vein thrombosis | DVT, blood clot in leg, venous thrombosis, VTE | Deep Venous Thrombosis @NBK507708
+- Three things invite a clot | Slow flow, an injured vein wall and thicker clotting blood. This is Virchow's triad. | on legveins; glow legveinL; from front 1
+- It starts behind a valve | In the pocket of a calf vein valve, flow is slowest. Platelets, fibrin and red cells gather there. | tube vein clot=.4 flow=.25 plt=.7 wbc=.3
+- The clot grows up the leg | It fills the vein and can extend into the thigh. | on legveins; clot femveinL 1 "Clot in the deep vein"; swell calfL .3; from front 1
+- Blood cannot leave the leg | Pressure rises behind the clot, so fluid is pushed into the tissue. | tube vein clot=.95 leak=.8 wbc=.4
+- The real danger | A piece can break off, ride through the right heart and block a lung artery. | on legveins ivc heart pulmart lungs; clot pulmart .9 "Pulmonary embolus"; hr 112; from front 2.4
+= lcalf:One calf swollen, warm and tender; lthigh:Heavy, aching leg; chest:Sudden breathlessness means the clot may have moved
++ Measure and compare both calves, give anticoagulants as ordered, do not massage the leg, watch for bleeding and for sudden breathlessness or chest pain.
+
+# varicose | cardio | Varicose veins and venous insufficiency | venous insufficiency, venous stasis, CVI | Varicose Veins @NBK470194
+- Valves keep blood climbing | Leg veins rely on one-way valves and the calf muscles to push blood up to the heart. | on legveins calfL calfR; glow saphenous; from front 1.3
+- The valves stop meeting | With age, pregnancy, standing or an old clot, the vein wall stretches and the valves leak. | tube vein wide=.8 back=1 flow=.4
+- Pressure stays high at the ankle | Blood falls back down and the surface veins bulge and twist. | on legveins saphenous; swell saphenous 1; tint saphenous purple .5; from front 1
+- Skin suffers | Fluid, red cells and iron leak into the skin. It turns brown, hard and may break into an ulcer above the inner ankle. | block skin edema=.6 inflam=.5 ulcer=.6 leak=.6
+= legs:Heavy, aching legs worse at day's end; lcalf:Twisted bulging veins; feet:Swelling and brown skin at the ankle
++ Leg raising above the heart, walking, compression once arterial disease is ruled out, skin care. Check ankle pulses before compression.
+
+# pad | cardio | Peripheral artery disease | PAD, PVD, claudication, critical limb ischemia | Peripheral Arterial Disease @NBK430745
+- Plaque in the leg arteries | The same fatty plaque as in the heart narrows the arteries of the pelvis, thigh and calf. | on legart; plaque femartL .9; glow femartL; from front 1.1
+- The channel narrows | At first the artery widens to compensate, then flow drops. | tube artery plaque=.95 flow=.5
+- Walking hurts | Working calf muscle needs far more blood than the narrowed artery can deliver, so it cramps and eases with rest. | muscle skeletal ischemia=.8 flow=.25 beat=.4
+- Tissue starves even at rest | In severe disease the foot aches at night, wounds do not heal and toes can die. | on legart footL; necrosis footL .7 @toeL:.03; ischemia footL .6; from front .5
+= lcalf:Cramp on walking that stops with rest; feet:Cold, pale, hairless, weak pulses; toe:Painful ulcers or black toes | pale .15
++ Compare pulses and ankle-brachial index, protect the feet, encourage walking programmes, stop smoking. A sudden cold, painful, pulseless leg is an emergency.
+
+# aaa | cardio | Abdominal aortic aneurysm | AAA, aortic aneurysm, triple A | Abdominal Aortic Aneurysm @NBK470237
+- The wall loses its strength | Below the kidney arteries the aorta has fewer elastic layers. Smoking, age and inflammation break down its elastin and collagen. | on aorta abaorta kidneys renalart; glow abaorta; from front 1.2
+- It balloons | The wider the vessel, the higher the tension on its wall, so it keeps growing. | tube artery bulge=.7 thick=0
+- A pulsing bulge | Most cause no symptoms and are found on a scan. Risk of rupture climbs above about 5.5 cm. | on aorta abaorta kidneys spine; swell abaorta 1 "Aneurysm"; hr 84; from front .9
+- It bursts | Blood pours behind the belly lining and pressure collapses. | on aorta abaorta kidneys spine; swell abaorta 1; bleed abaorta 1; hr 135; weak .4; from front .9
+= belly:Pulsing mass; back:Sudden severe back or flank pain; whole:Collapse, low pressure | pale .4
++ Do not press deeply on a pulsing mass. Sudden pain with low pressure means call surgery now. Control blood pressure, stop smoking and keep screening scans.
+
+# dissection | cardio | Aortic dissection | dissecting aorta, tearing aorta | Aortic Dissection @NBK441963
+- High pressure on a weak wall | Years of high pressure, or a tissue disorder such as Marfan, weaken the middle layer of the aorta. | on heart aorta arch; glow ascaorta; hr 95; from front .9
+- The lining tears | A tear opens in the inner layer, most often in the ascending aorta. | tube artery rupture=.8 plaque=.25 ulcer=.8
+- Blood splits the wall | Each beat drives blood between the layers and makes a false channel beside the true one. | tube artery bulge=.6 ulcer=1 leak=.4
+- Branches are cut off | The false channel can press closed the arteries to the heart, brain, kidneys or legs, or burst into the heart sac. | on heart aorta carotid kidneys arch; bleed aorta .8; ischemia kidneyL .7; hr 118; from front 1.5
+= chest:Sudden tearing pain, worst at the start; back:Pain moving between the shoulder blades; arms:Different blood pressure in each arm; head:Faint or stroke signs | pale .4
++ Measure pressure in both arms, beta blocker first to slow the heart, then lower pressure, strong pain relief, urgent CT and surgery for ascending tears. Avoid anticoagulants.
+
+# aorticst | cardio | Aortic stenosis | AS, valve stenosis, narrowed aortic valve | Aortic Stenosis @NBK557628
+- A stiff valve | The three thin leaflets of the aortic valve collect calcium with age, or earlier if born with two leaflets. | on heart aorticvalve ascaorta; glow aorticvalve; plaque aorticvalve .9; from front .7
+- The opening shrinks | Leaflets no longer fold back, so the ventricle must push blood through a small gap. | tube artery narrow=.85 thick=.6
+- The ventricle thickens | Working against that load, the left ventricle grows thick, stiff and hungry for oxygen. | on heart ascaorta; swell heart .28; tint heart red .3; hr 78; from front .9
+- It cannot keep up | Exercise needs more output than the gap allows. Later the ventricle dilates and fails. | muscle thick=.8 ischemia=.45 fibrosis=.3
+= chest:Chest pain with effort; head:Fainting with effort; whole:Breathlessness, tired; neck:Murmur heard into the neck
++ The three warning signs are angina, fainting and breathlessness. Use nitrates and diuretics with care because output depends on filling. Teach reporting of new symptoms and prepare for valve replacement.
+
+# mitralreg | cardio | Mitral regurgitation | leaking mitral valve, MR, mitral valve prolapse, mitral insufficiency | Mitral Regurgitation @NBK553135
+- The mitral valve seals the left ventricle | Two leaflets held by cords and papillary muscles shut each time the ventricle squeezes. | on heart mitral papillary; glow mitral; from left .7
+- It no longer seals | Prolapse, a torn cord, a dilated ventricle or damage after a heart attack leaves a gap. | on heart mitral papillary; crack mitral .9 "Leaflets do not meet"; hr 80; from left .6
+- Blood goes backwards | With each beat part of the blood returns to the left atrium instead of going to the body. | tube vein back=1 wide=.4
+- The chambers stretch | Atrium and ventricle enlarge to hold the extra volume. Pressure then backs up into the lungs, and the stretched atrium may fibrillate. | on heart pulmvein lungs; swell heart .35; edema lungs .5; hr 96; irregular; from front 1.1
+= chest:Breathless, blowing murmur at the apex; whole:Tired; legs:Swelling when late
++ Listen for the murmur and lung crackles, watch weight and rhythm. Sudden breathlessness after a heart attack may be a ruptured papillary muscle and is an emergency.
+
+# endocarditis | cardio | Infective endocarditis | heart valve infection, vegetations | Infective Endocarditis @NBK557641
+- A rough spot on a valve | Healthy lining resists germs. A damaged or artificial valve, or injected drugs, leave a rough surface with platelets and fibrin. | on heart valves; glow valves; from front .7
+- Bacteria land | Germs from the mouth, skin or a line enter the blood and stick to that spot. | blood germs=.7 plt=.8
+- A vegetation grows | Bacteria, fibrin and platelets build a clump where white cells cannot reach them well. | on heart valves; pus mitral .9 "Vegetation"; pus aorticvalve .7; hr 100; from front .65
+- The valve is eaten away | Leaflets tear or perforate, so blood leaks back and the heart can fail. | on heart valves; crack mitral .9; pus mitral .8; weak .3; hr 112; from front .65
+- Pieces fly off | Infected fragments block vessels in the brain, spleen, kidneys, lungs or skin. | on heart brain spleen kidneys; pus brain .4 @mcaL:.02; necrosis spleen .5; necrosis kidneyL .4; hr 112; from front 1.7
+= whole:Fever, night sweats, weight loss; hands:Splinter lines under nails, tender finger spots; chest:New murmur; eyes:Tiny haemorrhages | red .12
++ Take blood cultures from separate sites before antibiotics. Expect weeks of IV antibiotics. Watch for stroke signs and new breathlessness.
+
+# tamponade | cardio | Pericarditis and cardiac tamponade | pericardial effusion, pericarditis, tamponade | Cardiac Tamponade @NBK431090
+- A snug sac around the heart | The pericardium normally holds only a thin film of fluid so the heart can move freely. | on heart; from front .9
+- The sac is inflamed or bleeds | Infection, a heart attack, kidney failure, cancer or injury lets fluid collect. | on heart; inflame heart .8; pool heart 1 "Fluid in the sac"; hr 96; from front .9
+- Pressure squeezes the heart | The sac stretches only slowly. A fast build-up presses on the thin-walled right heart so it cannot fill. | on heart ivc svc; atrophy heart .5; pool heart 1 "Tense, full sac"; hr 124; weak .6; from front .9
+- Veins back up, output drops | Blood waits outside in the neck veins while pressure in the arteries falls. | on heart svc ivc jugular aorta; swell jugular .9; swell svc .5; swell ivc .5; hr 130; weak .7; from front 1.4
+= neck:Swollen neck veins; chest:Muffled heart sounds, sharp pain eased by leaning forward; arms:Pulse weaker on breathing in, low pressure | pale .5
++ Low pressure, swollen neck veins and muffled sounds are Beck's triad. Call for help, keep fluids going, prepare for urgent drainage of the sac.
+
+# hcm | cardio | Hypertrophic cardiomyopathy | HCM, HOCM, enlarged septum, athlete sudden death | Hypertrophic Cardiomyopathy @NBK430788
+- A muscle gene misprint | Inherited changes in the proteins of the heart's contracting units make the muscle grow without a reason. | muscle thick=.5 disarray=.3
+- The septum thickens | The wall between the ventricles thickens the most, to 15 mm or more. | on heart; swell heart .3; tint heart red .3; from front .85
+- Cells lose their order | Fibres cross at odd angles with scar between them. That is where dangerous rhythms begin. | muscle thick=.9 disarray=1 fibrosis=.4
+- The way out narrows | During hard squeezing the thick septum and the mitral leaflet can block the outflow. | on heart aorticvalve mitral ascaorta; glow aorticvalve; hr 120; from front .7
+= chest:Chest pain or breathlessness with effort; head:Fainting during sport; whole:Sometimes sudden death with no warning
++ Avoid dehydration and intense competitive effort unless cleared by a specialist. Be careful with nitrates and diuretics. Screen close relatives.
+
+# dcm | cardio | Dilated cardiomyopathy | DCM, enlarged heart, alcoholic cardiomyopathy, peripartum | Dilated Cardiomyopathy @NBK441911
+- Muscle is injured | Genes, viruses, alcohol, some cancer drugs or late pregnancy can injure heart muscle. Often no cause is found. | muscle wbc=.4 dead=.25
+- The wall thins and stretches | The chambers enlarge and the walls become thin. | on heart; swell heart .6; weak .6; hr 95; from front .95
+- Weak squeeze | Stretched fibres pull poorly, so more blood stays behind after each beat. | muscle thin=.85 fibrosis=.4 beat=.25
+- Valves are pulled apart, clots can form | The mitral and tricuspid valves leak and slow blood may clot inside the ventricle. | on heart mitral tricuspid lungs; swell heart .6; edema lungs .5; weak .6; from front 1.1
+= chest:Breathless, worse lying flat; feet:Ankle swelling; whole:Tired; arms:Irregular pulse
++ Same priorities as heart failure: daily weight, salt and fluid advice, medicines on time, watch rhythm and signs of clots.
+
+# rheumatic | cardio | Rheumatic heart disease | rheumatic fever, mitral stenosis, strep | Rheumatic Heart Disease @NBK538286
+- It begins as a strep throat | Group A streptococcus infects the throat. Left untreated, trouble can follow about 3 weeks later. | on trachea tongue tonsil; inflame tongue .5; glow larynx; from left .9
+- Mistaken identity | Antibodies made against strep also recognise proteins in the heart, joints, skin and brain. | cells node ab=.9 attack=.7
+- The valves inflame | Small lesions form along the edges of the mitral valve, and often the aortic. | on heart valves; inflame mitral 1; inflame aorticvalve .7; hr 105; from front .65
+- Years later, scar | Repeated attacks fuse and thicken the leaflets, leaving a narrow, stiff valve. | on heart mitral; fibrosis mitral 1 "Fused, scarred leaflets"; swell heart .2; from left .6
+= knee:Joint pain that moves from joint to joint; whole:Fever; chest:New murmur, breathless; skin:Pink ring-shaped rash
++ Treat strep throat fully. After rheumatic fever, regular penicillin prevents repeat attacks. Check for murmurs and breathlessness.
+
+# raynaud | cardio | Raynaud phenomenon | white fingers, vasospasm, cold fingers | Raynaud Disease @NBK499833
+- Cold or stress is the trigger | Skin nerves sense cold and tell the finger arteries to tighten. | on arteriesarm handL; glow handL; from front .5
+- The spasm goes too far | The small arteries clamp shut. | tube artery narrow=1 flow=.1 rbc=.3
+- White, then blue, then red | No blood turns the finger white, trapped blood without oxygen turns it blue, and returning flow turns it red. | on handL arteriesarm; tint handL blue .6; from front .4
+- When it is part of another disease | In scleroderma or lupus the vessel walls are damaged too, and fingertips can ulcerate. | tube artery thick=.9 narrow=.7 flow=.25
+= hands:Fingers turn white, blue, then red with numbness and pain
++ Keep the whole body warm, wear gloves, stop smoking and avoid decongestants. Check fingertips for sores.
+
+# asthma | resp | Asthma | bronchospasm, wheeze, reactive airway | Asthma @NBK430901
+- A sensitive airway | The bronchi carry air to the lungs. In asthma their lining is always slightly inflamed. | on trachea bronchi lungs; glow bronchi; rr 16; from front 1
+- A trigger meets IgE | Pollen, dust, cold air, exercise or a virus sets off mast cells coated with IgE. They burst and release histamine and leukotrienes. | cell histamine signal=.9 degran=.9
+- Muscle clamps, lining swells | Smooth muscle around the airway tightens within minutes. Hours later eosinophils arrive and the wall swells. | tube airway narrow=.65 thick=.6 wbc=.5
+- Mucus plugs the gap | Goblet cells pour out thick mucus that fills what is left. | tube airway narrow=.75 thick=.8 mucus=.9 wbc=.5
+- Air gets trapped | Air gets in but cannot get out fast enough. The chest over-inflates and breathing out whistles. | on bronchi lungs diaphragm; inflame bronchi .8; swell lungs .25; rr 30; from front 1.05
+= chest:Wheeze and tightness, long breath out; neck:Neck muscles pulling; face:Cannot finish a sentence; whole:Fast pulse
++ Sit upright, short-acting beta agonist, oxygen to target, early steroids, peak flow before and after. A silent chest or drowsiness means exhaustion and is an emergency.
+
+# copd | resp | COPD (emphysema and chronic bronchitis) | emphysema, chronic bronchitis, chronic obstructive pulmonary disease, smoker's lung | Chronic Obstructive Pulmonary Disease (COPD) @NBK559281
+- Smoke reaches the airways | Years of smoke or dust draw neutrophils, macrophages and T cells into the lungs. | on trachea bronchi lungs; tint lungs dark .4; from front 1.05
+- The airway lining changes | Mucus glands grow and cilia die, so mucus stays and the small airways narrow. This is chronic bronchitis. | tube airway thick=.8 mucus=.7 dead=.7 wbc=.5
+- Enzymes dissolve the walls | Neutrophil elastase and other enzymes break down the elastic walls between air sacs. | alveoli wallbreak=.6 wbc=.5
+- Fewer, bigger spaces | Many small sacs merge into large ones. There is less surface for oxygen and no spring to push air out. This is emphysema. | alveoli wallbreak=1 o2=.5
+- The chest stays full | Air is trapped, the lungs over-inflate and the diaphragm is pushed flat. | on lungs diaphragm bronchi; emphysema lungs .9; swell lungs .35; rr 24; from front 1.1
+- Strain on the right heart | Low oxygen tightens lung arteries. The right ventricle strains and can fail. This is cor pulmonale. | on lungs heart pulmart; emphysema lungs .8; swell heart .25; glow pulmart; hr 98; from front 1.1
+= chest:Barrel chest, long wheezy breath out; mouth:Pursed-lip breathing, chronic cough with sputum; hands:Blue fingertips in late disease | blue .15
++ Oxygen to a target of 88 to 92% in those who retain CO2, pursed-lip breathing, tripod position, inhalers with spacer. Watch for drowsiness from rising CO2.
+
+# pneumonia | resp | Pneumonia | lung infection, lobar pneumonia, bronchopneumonia, chest infection | Community-Acquired Pneumonia @NBK430749
+- Germs get past the guards | Bacteria or viruses are breathed in or slip down from the throat when cough, cilia or immunity are weak. | on trachea bronchi lungs; glow bronchi; from front 1
+- The air sacs react | Macrophages call for help. Capillaries swell and leak, and neutrophils pour in. | alveoli fluid=.4 wbc=.6 pus=.2
+- The sacs fill with pus | Fluid, red cells, white cells and bacteria replace the air. The lobe becomes solid like liver. This is consolidation. | alveoli pus=.95 wbc=1 o2=.3
+- One lobe turns solid | Blood still flows past sacs with no air, so it leaves without oxygen. | on lungs bronchi; consolidate lobeRL .95 "Consolidated lobe"; rr 28; hr 108; from right 1
+- Clearing up | With treatment, macrophages digest the debris and it is coughed up. The lung usually recovers fully. | alveoli pus=.25 wbc=.5 o2=.8
+= chest:Cough with rusty or green sputum, sharp pain on breathing in; whole:Fever and chills; head:Confusion in older people | red .12
++ Sputum and blood cultures if ordered, antibiotics on time, oxygen, deep breathing and mobilising, fluids. Count the breathing rate for a full minute.
+
+# tb | resp | Tuberculosis | TB, consumption, Mycobacterium tuberculosis | Tuberculosis Overview @NBK441916
+- Breathed in | Tiny droplets carrying Mycobacterium tuberculosis float for hours and settle deep in the lungs. | on trachea lungs; glow lungs; from front 1
+- Swallowed but not killed | Macrophages engulf the bacteria, but the waxy germs survive and multiply inside. | alveoli wbc=.8 pus=.15
+- Walled off | Immune cells build a tight ball around them, a granuloma, with a dead cheesy centre. Most people stay well at this point. This is latent TB. | on lungs mednodes; tumor lungs .5 @lobeRU:.022 "Granuloma"; from front .95
+- It breaks out | If immunity falls, the centre turns liquid and empties into an airway. That leaves a cavity full of bacteria, usually near the top of the lung. | on lungs bronchi; necrosis lobeRU .8 @lobeRU:.035 "Cavity"; pus lobeRU .5; rr 22; from front .95
+- It can travel | Through the blood it may reach the spine, kidneys, brain or lymph nodes. | on lungs spine kidneys brain cervnodes; necrosis lobeRU .7; pus spine .3; swell cervnodes .5; from front 1.9
+= chest:Cough over 3 weeks, sometimes with blood; whole:Fever, drenching night sweats, weight loss | pale .2
++ Airborne precautions: negative-pressure room and fitted N95. Sputum samples, directly observed therapy, liver tests. Teach that months of tablets are needed even when well.
+
+# ards | resp | Acute respiratory distress syndrome | ARDS, shock lung, non-cardiogenic pulmonary edema | Acute Respiratory Distress Syndrome @NBK436002
+- A distant or direct hit | Sepsis, pneumonia, aspiration, trauma or pancreatitis sets off whole-lung inflammation. | on lungs trachea; inflame lungs .6; rr 26; from front 1.05
+- The barrier fails | Neutrophils injure both the capillary lining and the thin cells of the air sac, so protein-rich fluid leaks in. | alveoli fluid=.7 wbc=.8 o2=.35
+- A glassy membrane forms | Dead cells and protein line the sacs as hyaline membranes. Surfactant is lost and sacs collapse. | alveoli fluid=.5 membrane=.95 collapse=.45 o2=.2
+- Stiff, wet lungs | Blood passes flooded and collapsed sacs, so oxygen stays low even with extra oxygen. | on lungs trachea; edema lungs 1; inflame lungs .3; rr 36; hr 122; from front 1.05
+- Healing or scarring | Many recover over weeks. In some, fibrous tissue leaves the lungs stiff. | alveoli fibrosis=.8 o2=.55
+= chest:Severe breathlessness within a week of the trigger; face:Blue lips despite oxygen; whole:Exhausted, fast pulse | blue .4
++ Low tidal volume ventilation, PEEP, prone positioning when severe, careful fluids. Turn, protect skin and watch for pneumothorax.
+
+# pe | resp | Pulmonary embolism | PE, lung clot, saddle embolus | Acute Pulmonary Embolism @NBK560551
+- It starts in a leg vein | Most lung clots form in the deep veins of the legs or pelvis. | on legveins ivc; clot femveinL 1 "Clot in the thigh"; from front 1.5
+- It breaks loose | The clot rides up the vena cava and through the right heart. | on ivc heart pulmart lungs; clot ivc .8; hr 100; from front 1.5
+- It lodges in a lung artery | It jams where the arteries branch. Beyond it there is air but no blood. | on heart lungs pulmart; clot pulmart 1 "Embolus"; ischemia lobeRL .8; hr 118; rr 28; from front 1
+- Air without blood | These sacs still breathe but give no oxygen to the blood, while other areas get more blood than they can load. | alveoli clot=1 o2=.45
+- The right heart strains | Pressure in the lung arteries jumps. The thin right ventricle stretches and output can collapse. | on heart pulmart lungs; clot pulmart 1; swell heart .3; weak .5; hr 132; from front .95
+= chest:Sudden breathlessness, sharp pain on breathing in; whole:Fast pulse, feeling of doom; mouth:Coughing blood sometimes; lcalf:A swollen calf may be the source | blue .2
++ Oxygen, sit up, anticoagulate as ordered, prepare for CT angiography. Low blood pressure means a massive embolus: call for clot-dissolving treatment.
+
+# pneumo | resp | Pneumothorax and tension pneumothorax | collapsed lung, tension pneumothorax, air in chest | Pneumothorax Overview @NBK538316
+- A gentle vacuum holds the lung open | The space between lung and chest wall sits below air pressure, so the lung stays expanded. | on lungs trachea diaphragm; rr 14; from front 1.05
+- Air gets in | A burst blister on the lung, a rib or a needle lets air into that space. | on lungs ribs; glow lungL; crack lungL .3 @lobeLU:.03; from front 1.05
+- The lung shrinks | The vacuum is lost and the elastic lung falls in on itself. | on lungs ribs trachea; atrophy lungL 1 "Collapsed lung"; swell lungL -.45; rr 28; from front 1.05
+- Sacs close | Collapsed air sacs carry no air, so blood passes through unchanged. | alveoli collapse=1 o2=.35
+- Tension: a one-way valve | If air enters but cannot leave, pressure pushes the heart and windpipe across and squeezes the great veins. Output collapses. | on lungs heart trachea svc ivc jugular; atrophy lungL 1; swell lungL -.5; swell jugular .8; hr 138; weak .7; rr 36; from front 1.1
+= chest:Sudden one-sided sharp pain, no breath sounds on that side; neck:Windpipe pushed away and swollen veins in tension; face:Blue lips, low pressure in tension | blue .3
++ Tension pneumothorax is treated on signs alone with immediate needle decompression, then a chest drain. Watch the drain for bubbling, swinging and air under the skin.
+
+# effusion | resp | Pleural effusion | fluid around the lung, empyema, hemothorax | Pleural Effusion @NBK448189
+- A slippery film | A few millilitres of fluid let the lung slide in the chest. It is made and drained all the time. | on lungs diaphragm; rr 15; from front 1.05
+- The balance tips | Heart failure raises pressure, low albumin lowers the pull back into vessels, and infection or cancer makes vessels leak. | tube capillary leak=.9 wbc=.3
+- Fluid gathers at the base | Gravity pools it above the diaphragm and it presses on the lung. | on lungs diaphragm heart; pool lobeRL .62 "Fluid collects here"; atrophy lobeRL .35; rr 24; from back 1.05
+- The lung under it collapses | Squeezed air sacs close and oxygen falls. | alveoli collapse=.8 o2=.5
+= chest:Breathless, dull to tapping, quiet breath sounds at the base; rchest:Sharp pain if the lining is inflamed
++ Sit upright, lean on the good lung if comfortable. Prepare for a tap: consent, position sitting forward, no more than about 1.5 L at once, then watch for pneumothorax.
+
+# cf | resp | Cystic fibrosis | CF, CFTR, mucoviscidosis | Cystic Fibrosis @NBK493206
+- One faulty channel | A child inherits two faulty copies of the CFTR gene, which makes a chloride channel in the lining of ducts. | cell sodium channel=.15 resist=.9 cargo=.9
+- Mucus loses its water | Without chloride and water moving out, mucus becomes thick and sticky. | tube airway mucus=.9 thick=.3
+- Germs settle in | Trapped mucus breeds bacteria such as Pseudomonas. Repeated infection widens and scars the airways. | tube airway mucus=.8 germs=.9 wbc=.9 wide=.4 dead=.5
+- The pancreas is blocked too | Thick secretions plug its ducts. Fat is not digested, and the gland scars. | on pancreas duodenum lungs liver; fibrosis pancreas .9; inflame lungs .5; from front 1.2
+- Whole body effect | Lungs, pancreas, liver, gut and sperm ducts are affected, and sweat is very salty. | on lungs pancreas liver intestine; inflame lungs .8; patches lungs .6; fibrosis pancreas .7; rr 26; from front 1.6
+= chest:Constant wet cough and infections; belly:Greasy stools, poor weight gain; skin:Salty sweat; hands:Clubbed fingertips
++ Airway clearance before meals, inhaled mucus thinners, enzymes with every meal, high-calorie diet, keep people with CF apart to avoid sharing germs.
+
+# ipf | resp | Pulmonary fibrosis | IPF, interstitial lung disease, scarring of the lungs | Idiopathic Pulmonary Fibrosis @NBK448162
+- Tiny repeated injuries | Smoke, age, reflux and infections injure the thin lining cells of the air sacs again and again. | alveoli o2=.95 wbc=.2
+- Repair goes wrong | Instead of healing, fibroblasts are switched on and keep laying down collagen. | alveoli fibrosis=.5 o2=.75
+- Thick walls | Oxygen must cross a scarred wall, so it falls quickly during exercise. | alveoli fibrosis=1 o2=.4
+- Honeycomb lungs | The scar starts at the bases and edges and shrinks the lungs. | on lungs; fibrosis lungs .95; swell lungs -.15; rr 28; from back 1.05
+= chest:Dry cough, fine velcro crackles at the bases; whole:Breathless on effort; hands:Clubbed fingers | blue .12
++ Oxygen for low levels on walking, pacing and energy saving, vaccines, stop smoking, antifibrotic drug side effects. Talk early about goals of care.
+
+# lungca | resp | Lung cancer | bronchogenic carcinoma, NSCLC, small cell | Lung Cancer @NBK482357
+- Carcinogens hit the lining | Smoke, radon or asbestos damage the DNA of airway lining cells year after year. | cells lung tumor=.1
+- Control genes break | Changes in genes such as KRAS, EGFR and p53 let cells divide without a stop signal. | cells lung tumor=.55 vessels=.4
+- It invades | The tumour breaks through, grows its own vessels and presses on airways. | cells lung tumor=1 vessels=1 invade=.8
+- A mass in the lung | It can block a bronchus, bleed, or press on nerves and veins nearby. | on lungs bronchi heart mednodes; tumor lobeRU 1 @lobeRU:.04 "Tumour"; swell mednodes .6; from front 1
+- Spread | Cells travel to lymph nodes, brain, bone, liver and adrenal glands. | on lungs brain liver adrenals spine; tumor lobeRU 1 @lobeRU:.04; tumor brain .6 @mcaL:.02; tumor liver .7; tumor adrenals .6; from front 2
+= chest:New lasting cough, blood in sputum, chest pain; whole:Weight loss; neck:Hoarse voice, swollen face if the vena cava is pressed
++ Report coughing blood, facial swelling or new back pain with weak legs. Pain and breathlessness relief, nutrition, support to stop smoking.
+
+# edema | resp | Pulmonary edema | fluid in the lungs, flash pulmonary edema, water in the lungs | Pulmonary Edema @NBK557611
+- Pressure decides | In lung capillaries, blood pressure pushes fluid out and protein pulls it back. Lymph vessels clear the small excess. | tube capillary flow=1 leak=.15
+- The left heart cannot keep up | Pressure rises backwards into the lung capillaries. | on heart lungs pulmvein; swell pulmvein .4; weak .5; hr 112; from front 1
+- Fluid pours into the sacs | First the walls fill with water, then the sacs flood. | alveoli fluid=.95 o2=.2
+- Pink froth | Air bubbling through the fluid makes foam, and red cells tint it pink. | on lungs heart trachea; edema lungs 1; rr 36; hr 125; from front 1
+= chest:Severe breathlessness, crackles, pink frothy sputum; whole:Must sit upright, cold sweat; face:Blue lips | blue .35
++ Sit up with legs down, oxygen or CPAP, IV furosemide and nitrates as ordered, watch urine output, blood pressure and potassium.
+
+# atelectasis | resp | Atelectasis | collapsed air sacs, post-op lung collapse | Atelectasis @NBK545316
+- Shallow breaths | After surgery, pain, lying flat and anaesthesia keep breaths small, so the lowest sacs are not opened. | on lungs diaphragm; rr 22; glow lobeRL; from back 1.05
+- Air is absorbed | Mucus blocks a small airway. The air beyond it is taken up by the blood and the sacs empty. | tube airway mucus=.9
+- The sacs fall shut | Walls stick together. Surfactant is lost, which makes it harder to reopen them. | alveoli collapse=.95 o2=.5
+- Low oxygen at the bases | Blood still flows to the closed part, and trapped mucus can turn into pneumonia. | on lungs diaphragm; atrophy lobeRL .9; atrophy lobeLL .8; rr 26; from back 1.05
+= chest:Quiet or crackling bases, fast shallow breathing; whole:Low oxygen, mild fever
++ Incentive spirometer about 10 breaths an hour while awake, good pain relief, sit up and walk early, support the wound while coughing.
+
+# osa | resp | Obstructive sleep apnea | OSA, sleep apnea, snoring | Obstructive Sleep Apnea @NBK459252
+- Muscles hold the throat open by day | When awake, tongue and throat muscles keep the airway wide. | on tongue pharynx trachea epiglottis; from left .7
+- They relax in sleep | The tongue and soft palate fall back, more so with neck fat, a small jaw, or alcohol. | on tongue pharynx trachea epiglottis; swell tongue .4; tint tongue red .2; from left .6
+- The airway closes | The chest keeps trying, but no air moves for 10 seconds or longer. | tube airway narrow=.95
+- Oxygen falls, the brain wakes | A brief arousal opens the throat with a snort, then it starts again, many times an hour. | on brain tongue heart lungs; ischemia brain .4; electric brain .5; hr 105; from left 1.4
+- The long-term cost | Each episode surges adrenaline. Blood pressure, heart rhythm and stroke risk rise. | tube artery thick=.7 narrow=.5
+= neck:Loud snoring with pauses and gasps; head:Morning headache, sleepy by day; whole:High blood pressure
++ CPAP every night, side sleeping, weight loss, no alcohol or sedatives at bedtime. Extra monitoring after anaesthesia or opioids.
+
+# covid | resp | COVID-19 | SARS-CoV-2, coronavirus, covid pneumonia | Features, Evaluation, and Treatment of Coronavirus (COVID-19) @NBK554776
+- The spike finds its lock | Spike proteins bind ACE2 receptors on cells of the nose, throat and lungs. | cell virus virus=1 inside=.6 signal=.8
+- The cell becomes a factory | The virus releases its RNA, and the cell makes new viruses until it dies. | cells lung virus=1 dead=.35
+- The air sacs are hit | Lining cells die, fluid leaks and sacs fill. | alveoli fluid=.65 wbc=.7 membrane=.4 o2=.4
+- Both lungs, mostly at the edges | An overactive immune response widens the damage in severe cases. | on lungs trachea; patches lungs .9; inflame lungs .5; rr 30; hr 108; from back 1.05
+- Clots | Inflamed vessel linings set off clots in the lungs, legs, heart and brain. | tube capillary clot=.8 wbc=.6 plt=.9 virus=1
+= whole:Fever, aches, tiredness; mouth:Cough, loss of smell or taste; chest:Breathless about a week in; face:Oxygen can be low before it feels bad | red .1
++ Isolate with the right PPE, watch oxygen especially in the second week, prone positioning, clot prevention, vaccination.
+
+# stroke | neuro | Ischemic stroke | stroke, CVA, brain attack, cerebral infarction, TIA | Ischemic Stroke @NBK499997
+- The middle cerebral artery | It feeds the areas for face, arm, speech and movement. | on brain carotid mca; glow mca; from left .95
+- It is blocked | A clot from the heart, or from a plaque in the carotid, jams the artery. | tube artery plaque=.5 clot=1
+- A core dies, a rim waits | Neurons at the centre die within minutes. Around them lies the penumbra, silent but still alive. That is the part treatment can save. | on brain mca; necrosis brain .9 @mcaL:.028 "Dead core"; ischemia brain .8 @mcaL:.06 "Penumbra: can still be saved"; from left .9
+- Cells swell and burst | Without energy the pumps stop. Glutamate and calcium flood in and destroy the cell. | neuron swell=.9 calcium=.9 fire=.3 dead=.4
+- Swelling follows | Over 2 to 5 days the dead area swells and can press on the rest of the brain. | on brain; edema brain .9 @mcaL:.07; swell brain .12; from left .9
+= face:One side droops; rarm:Arm drifts down on the opposite side; mouth:Slurred or lost speech; rleg:Weak leg; eyes:Looks toward the injured side
++ Note the time last seen well. CT at once, glucose, nothing by mouth until swallowing is tested. Clot-dissolving drugs up to 4.5 hours, clot removal up to 24 hours in selected people.
+
+# ich | neuro | Hemorrhagic stroke (bleeding in the brain) | intracerebral hemorrhage, ICH, brain bleed | Hemorrhagic Stroke Overview @NBK559173
+- Tiny arteries under pressure | Years of high pressure weaken the thin arteries deep in the brain. | on brain mca basalganglia; glow basalganglia; from left 1
+- One bursts | Most bleeds are in the basal ganglia, then the thalamus, lobes, cerebellum and brainstem. | on basalganglia brain; bleed basalganglia 1 "Blood in the basal ganglia"; hr 88; from front .7
+- The clot grows | Blood pushes through brain tissue and can keep expanding for hours. | cells brain dead=.5 water=.6 vessels=.8
+- Pressure rises | The skull cannot stretch, so blood and swelling squeeze the rest of the brain and its blood supply. | on brain; edema brain .8; bleed brain .7 @basalganglia:.05; swell brain .2; hr 56; rr 9; from left .95
+= head:Sudden severe headache, vomiting, falling alertness; rarm:Weakness on one side; eyes:Unequal pupils when pressure is high
++ No blood thinners or clot-dissolving drugs. Control blood pressure as ordered, reverse anticoagulants, head up 30 degrees, neuro checks often.
+
+# sah | neuro | Subarachnoid hemorrhage (ruptured aneurysm) | SAH, brain aneurysm, berry aneurysm, thunderclap headache | Subarachnoid hemorrhage @M000701
+- A weak bulge at a fork | Where brain arteries branch, the wall can thin and balloon into a berry aneurysm. | on brainart; swell acom .8; glow acom; from below .7
+- It bursts | High-pressure blood shoots into the space around the brain. | tube artery bulge=1 leak=.9 rupture=.6
+- Blood coats the brain | It irritates the linings and raises the pressure in the skull at once. | on brain brainart; bleed brain .8 "Blood over the surface"; from below .85
+- Arteries go into spasm | Between about day 3 and 14, blood breakdown products make arteries clamp, which can cause a stroke. | tube artery narrow=.9 flow=.35
+= head:Worst headache of life, within a minute; neck:Stiff neck; eyes:Light hurts; whole:May pass out
++ Quiet room, blood pressure control, prevent straining, nimodipine on time, watch for new weakness or drowsiness which may be spasm or a second bleed.
+
+# icp | neuro | Raised intracranial pressure | increased ICP, brain swelling, brain herniation, Cushing triad, cerebral edema | Increased Intracranial Pressure @NBK482119
+- A closed box | The skull holds brain, blood and fluid. If one grows, the others must shrink. | on brain skull ventricles; from left 1
+- Something takes up space | Injury, bleeding, tumour or blocked fluid adds volume. At first fluid and venous blood move out to make room. | on brain ventricles; edema brain .6; swell brain .1; from left .95
+- The reserve runs out | Pressure climbs steeply and squeezes the vessels. Flow to the brain is arterial pressure minus the pressure in the skull. | tube artery narrow=.7 flow=.3
+- Cells starve and swell more | Starved cells take in water, which raises the pressure again. | cells brain water=1 grow=.6 dead=.25
+- The brainstem is pushed down | The brain shifts toward the opening at the skull base and presses on the centres for breathing and consciousness. | on brain brainstem cerebellum cord; swell brain .22; edema brain .8; ischemia brainstem .9 "Brainstem squeezed"; hr 46; rr 8; from left .9
+= head:Headache worse in the morning, vomiting; eyes:One large, slow pupil; whole:Drowsy, then unresponsive; chest:Late: slow pulse, irregular breathing, high systolic pressure
++ Head at 30 degrees and midline, no coughing or hip bending, watch GCS and pupils, mannitol or hypertonic saline as ordered. Falling alertness is the earliest sign.
+
+# epidural | neuro | Epidural and subdural hematoma | subdural hematoma, epidural hematoma, head injury bleed, SDH, EDH | Epidural Hematoma @NBK518982
+- A blow to the temple | The bone here is thin and an artery, the middle meningeal, runs in a groove beneath it. | on skull brain; crack temporalbone .9 "Fracture"; from left .85
+- The artery tears | Arterial blood strips the tough outer lining away from the bone and forms a lens-shaped clot. | on skull brain; bleed brain .9 @mcaL:.05; from left .85
+- A clear spell | The person may wake up and seem fine while the clot grows. | on brain; bleed brain 1 @mcaL:.06; swell brain .1; hr 70; from left .9
+- Then a rapid slide | The brain is pushed aside and pressed on the brainstem. In a subdural bleed, torn veins do this more slowly, over days or weeks. | on brain brainstem; bleed brain 1 @mcaL:.07; edema brain .7; ischemia brainstem .8; hr 48; rr 8; from front .95
+= head:Head injury, awake for a while, then drowsy; eyes:One large pupil; rarm:Weakness on the opposite side
++ Any drop in alertness after a head injury needs an urgent CT and surgeon. Frequent neuro checks, no sedatives that hide change, ask about blood thinners.
+
+# concussion | neuro | Concussion and brain injury | TBI, traumatic brain injury, mild head injury | Concussion @NBK537017
+- The brain moves inside the skull | A jolt speeds up, stops or twists the head and stretches the brain. | on brain skull; quiver brain; from left .95
+- Axons are stretched | Long nerve fibres are pulled, and channels in them open at once. | neuron fire=1 calcium=.7 swell=.3
+- An energy crisis | Pumps work hard to restore balance just as blood flow and sugar use fall. | cells brain shrink=.15 glow=.8 water=.3
+- Function is disturbed, structure mostly intact | Scans are usually normal. A second blow before recovery can cause severe swelling. | on brain; electric brain .4; inflame brain .3; from left .95
+= head:Headache, foggy, memory gap; eyes:Light bothers, double vision; belly:Nausea; whole:Poor balance, irritable
++ Rest for a day or two, then return step by step. Go back at once for repeated vomiting, worsening headache, unequal pupils, seizure or drowsiness.
+
+# seizure | neuro | Epilepsy and seizures | seizure, status epilepticus, convulsion, fits | Status Epilepticus @NBK430686
+- Normal signals are balanced | Glutamate excites, GABA calms. Neurons fire in small independent groups. | synapse release=.6 firing=.4
+- The brake fails | Too much excitation or too little GABA lets a group of neurons fire together. | neuron fire=1 sync=1 calcium=.5
+- A focus fires | It may start at one place, such as a scar or the temporal lobe. | on brain hippocampus; electric brain 1 @hippoL:.03 "Seizure focus"; from left .95
+- It spreads | When it reaches both sides consciousness is lost. The body stiffens, then jerks. | on brain; electric brain 1 "Whole-brain discharge"; hr 130; from left .95
+- If it does not stop | After 5 minutes it is status epilepticus. GABA receptors are pulled inside the cell, so drugs work less, and neurons begin to die. | synapse receptors=.35 firing=1 release=1 dead=.3
+= head:Loss of awareness; arms:Stiffening then rhythmic jerks; mouth:Tongue biting, drooling; whole:Sleepy and confused afterwards
++ Protect the head, turn to the side, nothing in the mouth, time it. Benzodiazepine at 5 minutes, check glucose, oxygen, suction ready.
+
+# meningitis | neuro | Bacterial meningitis | meningitis, meningococcal, brain lining infection | Meningitis @NBK459360
+- Germs reach the blood | Bacteria from the nose, ear or sinuses enter the bloodstream. | blood germs=.8 wbc=.4
+- They cross into the brain's fluid | A few species cross the blood-brain barrier into the space around the brain, where there are few defences. | tube capillary germs=.9 leak=.5 wbc=.5
+- The linings inflame | White cells rush in and the fluid turns cloudy with pus. | on brain cord; pus brain .85 "Pus over the brain"; inflame cord .6; hr 118; from left 1.05
+- Swelling and blocked flow | Vessels leak, fluid cannot drain and pressure rises. Inflamed vessels can clot and cause strokes. | on brain ventricles; pus brain .6; edema brain .7; swell brain .12; from left .95
+= head:Severe headache, confusion; neck:Stiff neck; eyes:Light hurts; whole:High fever; skin:Purple spots that do not fade when pressed suggest meningococcus | red .15
++ Antibiotics within the hour, with dexamethasone if ordered, and never delayed for a scan. Droplet precautions for 24 hours of treatment, dim room, neuro checks.
+
+# alzheimer | neuro | Alzheimer disease | dementia, memory loss | Alzheimer Disease @NBK499922
+- Memory begins in the hippocampus | This is usually the first region to fail. | on brain hippocampus; glow hippocampus; from left .95
+- Plaques between cells | Beta-amyloid pieces clump outside neurons and disturb their connections. | neuron amyloid=1 wbc=.3 fire=.4
+- Tangles inside cells | Tau protein comes loose from the cell's inner rails and twists into tangles, so supplies stop moving. | neuron amyloid=.7 tangles=1 fire=.2
+- Synapses and acetylcholine are lost | Cells that make acetylcholine die, and signals weaken. | synapse release=.2 vesicles=.3 plaque=.8 dead=.3
+- The brain shrinks | Folds thin, spaces widen, and the loss spreads from memory to language, judgement and self-care. | on brain hippocampus ventricles; atrophy brain .9 "Shrunken folds"; swell brain -.08; from left .95
+= head:Forgets recent events, repeats questions; mouth:Trouble finding words; whole:Gets lost, needs help with daily tasks
++ Calm routine, short clear sentences, one step at a time, safe home, watch for pain or infection behind sudden change. Support the carer.
+
+# parkinson | neuro | Parkinson disease | PD, tremor, shaking palsy | Parkinson Disease @NBK470193
+- A small dark nucleus | The substantia nigra in the midbrain makes dopamine for the basal ganglia, which smooth out movement. | on brain midbrain basalganglia; glow midbrain; from left .85
+- Lewy bodies build up | Alpha-synuclein folds wrongly, clumps inside neurons and slowly kills them. | neuron lewy=1 dead=.35 fire=.3
+- Dopamine runs out | Symptoms appear once a large share, often more than half, of these cells or their endings is gone. | synapse release=.12 vesicles=.2 reuptake=.4
+- The movement brake sticks | Without dopamine the basal ganglia hold back movement. | on brain basalganglia midbrain; atrophy midbrain .9; ischemia basalganglia .5; from front .85
+= hands:Resting pill-rolling tremor; arms:Stiff, little arm swing; face:Fixed expression, soft voice; feet:Small shuffling steps; whole:Slow to start, stooped, falls
++ Give levodopa exactly on time. Rise slowly, use a cue such as stepping over a line when frozen, watch swallowing, and avoid metoclopramide and haloperidol.
+
+# ms | neuro | Multiple sclerosis | MS, demyelination | Multiple Sclerosis @NBK499849
+- Myelin speeds the signal | Fatty myelin around axons lets signals jump quickly along. | neuron myelin=1 fire=.9
+- The immune system crosses over | T and B cells get through the blood-brain barrier and mistake myelin for an enemy. | tube capillary wbc=1 leak=.5
+- Myelin is stripped | Signals slow, leak or stop. Between attacks some myelin grows back. | neuron myelin=.15 wbc=1 fire=.7
+- Plaques scatter through the brain and cord | They favour the area by the ventricles, the optic nerves, brainstem and cord, so symptoms vary widely. | on brain cord opticnerve; patches brain .9 "Plaques"; patches cord .8; patches opticnerve .8; from left 1.4
+- Axons are lost | Over years bare axons die and disability builds up between attacks. | neuron myelin=.05 dead=.7 fire=.2
+= eyes:Painful blurred vision in one eye; arms:Numbness or tingling; legs:Weak, stiff legs; belly:Bladder urgency; whole:Deep fatigue, worse in heat
++ Space activities and avoid overheating. Steroids for attacks, disease-modifying drugs with infection checks, bladder plan, fall safety.
+
+# als | neuro | ALS (motor neuron disease) | amyotrophic lateral sclerosis, Lou Gehrig, MND | Amyotrophic Lateral Sclerosis @NBK556151
+- Two neurons for every movement | One runs from the motor cortex to the cord, the next from the cord to the muscle. | on brain motorcortex cord; glow motorcortex; from left 1.5
+- Both kinds die | Proteins such as TDP-43 clump inside and the cells slowly fail. | neuron tangles=.4 dead=.8 fire=.15
+- Muscles lose their nerve | Without its nerve the muscle twitches, weakens and wastes. | muscle skeletal thin=.9 beat=.1 fibrosis=.25
+- The weakness spreads | Hands, legs, speech, swallowing and finally the breathing muscles. Feeling usually stays normal. | on brain motorcortex cord diaphragm handL forearmL; atrophy motorcortex .9; atrophy cord .7; atrophy handL .9; atrophy diaphragm .7; rr 24; from front 1.9
+= hands:Weak, wasted hands with twitching; mouth:Slurred speech, choking; legs:Stiffness, trips; chest:Weak breathing lying down
++ Check swallowing and breathing often, early talk about feeding tube and breathing support, prevent pressure injury, agree a way to communicate.
+
+# mg | neuro | Myasthenia gravis | MG, myasthenic crisis | Myasthenia Gravis @NBK559331
+- The normal handshake | A nerve releases acetylcholine, it crosses the gap and lands on muscle receptors. | synapse muscle release=.9 firing=.8
+- Antibodies block the receptors | They sit on the receptors, call in complement and cause receptors to be destroyed. | synapse muscle block=.95 receptors=.4 release=.9 firing=.7
+- Weakness grows with use | Each repeat releases a little less acetylcholine, and too few receptors are left to respond. | muscle skeletal beat=.12
+- The thymus is often involved | Most people have an overgrown thymus, and about 1 in 10 have a tumour in it. | on thymus heart; swell thymus .6; glow thymus; from front 1
+= eyes:Drooping lids, double vision, worse by evening; mouth:Tired chewing, nasal speech; neck:Head drop; chest:Weak breathing is a crisis
++ Give pyridostigmine on time, before meals. Watch vital capacity and swallowing. Check every new drug, since some antibiotics and magnesium worsen it.
+
+# gbs | neuro | Guillain-Barre syndrome | GBS, ascending paralysis, polyneuropathy | Guillain-Barre Syndrome @NBK532254
+- An infection comes first | Often a gut or chest infection 1 to 3 weeks earlier, such as Campylobacter. | blood germs=.7 wbc=.5
+- Look-alike molecules | Antibodies against the germ also fit molecules on nerve fibres. | neuron wbc=.9 myelin=.7 fire=.7
+- Myelin is stripped from nerves | Signals slow, then fail. | neuron myelin=.1 wbc=1 fire=.3
+- Weakness climbs | It begins in the feet and rises over days, equal on both sides, and can reach the breathing muscles. | on sciatic nerveslimb cord diaphragm; inflame nerveslimb .9; inflame sciatic 1; atrophy diaphragm .5; rr 26; from front 2
+= feet:Tingling, then weakness that climbs; knee:Lost reflexes; chest:Shallow breathing; face:Facial weakness; arms:Swinging blood pressure and pulse
++ Measure vital capacity often and prepare for ventilation if it falls. IVIG or plasma exchange, pain relief, clot prevention. Most recover over months.
+
+# huntington | neuro | Huntington disease | Huntington chorea | Huntington Disease @NBK559166
+- One repeated letter code | A CAG sequence in the HTT gene repeats too many times. One faulty copy is enough, so each child has a 50% chance. | cells brain amyloid=.3 glow=.3
+- A sticky protein | The long huntingtin protein clumps and disturbs the neuron. | neuron lewy=.9 dead=.4 fire=.6
+- The caudate and putamen waste | Loss of these braking cells releases unwanted movements. | on brain basalganglia ventricles; atrophy basalganglia 1 "Shrinking caudate and putamen"; from front .85
+- The rest follows | Movement slows, thinking and mood decline over 10 to 20 years. | on brain basalganglia; atrophy brain .7; atrophy basalganglia 1; from left .95
+= arms:Jerky, dance-like movements; face:Grimacing; head:Irritable, low mood, poor planning; mouth:Trouble swallowing
++ High-calorie soft food, upright meals, padded safe surroundings, ask about mood and suicide risk, genetic counselling for family.
+
+# migraine | neuro | Migraine | migraine headache, aura | Migraine Headache @NBK560787
+- A sensitive brain | Genes, sleep loss, hormones or certain foods lower the threshold. | on brain hypothalamus; glow hypothalamus; from left .95
+- A slow wave crosses the cortex | In people with aura, a wave of firing then silence creeps over the visual area. It causes zigzags or blind spots. | on brain occipital; electric brain .9 @occipital:.04 "Spreading wave"; from back .95
+- The trigeminal nerve is switched on | Its endings around the vessels of the brain linings release CGRP and other pain messengers. | synapse release=1 firing=.9
+- Vessels dilate and leak | This keeps the nerve irritated and the throbbing going. | tube artery wide=.6 leak=.5 wbc=.2
+= head:Throbbing, often one-sided, 4 to 72 hours; eyes:Zigzags, light hurts; belly:Nausea and vomiting; ears:Sound hurts
++ Dark quiet room, treat early, limit pain-tablet days to avoid rebound headache, diary of triggers. A sudden worst-ever headache is not a migraine until proven.
+
+# sci | neuro | Spinal cord injury | paraplegia, quadriplegia, tetraplegia, spinal shock, autonomic dysreflexia | Spinal Cord Injuries @NBK560721
+- The bones protect the cord | A fall or crash can break or shift a vertebra into the canal. | on cspine cord skull; crack cspine .9 "Broken vertebra"; from left .8
+- The first injury | The cord is bruised, stretched or cut in an instant. | on cspine cord; bleed cord .9 @c5:.03 "Bruised cord"; from left .6
+- The second injury | Over hours, swelling, poor flow and glutamate kill more cells around it. | neuron swell=.8 calcium=.9 wbc=.6 dead=.5
+- Signals stop below the level | Movement and feeling below the injury are lost. High injuries also stop breathing and drop the pulse and pressure. | on brain cord nerveslimb diaphragm; necrosis cord .9 @c5:.03; atrophy nerveslimb .6; hr 48; weak .3; from back 2.3
+= neck:Neck pain; arms:Weak or numb depending on the level; legs:Cannot move or feel; belly:Cannot pass urine; chest:Weak breathing if above C5
++ Keep the spine still, protect the airway, watch for low pressure with slow pulse. Later, a pounding headache with high pressure is autonomic dysreflexia: sit up and look for a full bladder.
+
+# bell | neuro | Bell palsy | facial palsy, facial nerve paralysis | Bell Palsy @NBK482290
+- One nerve moves the face | The facial nerve passes through a narrow bony canal beside the ear. | on temporalbone skull facemuscles; glow temporalbone; from left .8
+- The nerve swells in a tight tunnel | Inflammation, possibly from a reactivated herpes virus, swells it and cuts off its own blood supply. | neuron swell=.6 wbc=.7 myelin=.4 fire=.2 germs=.3
+- One whole side of the face goes still | Forehead, eyelid and mouth on that side all stop. In a stroke the forehead usually still moves. | on facemuscles skull; atrophy facemusclesL .9 "Paralysed side"; from front .75
+= face:One side droops, forehead included; eyes:Eye will not close; ears:Sounds seem loud; mouth:Altered taste, drooling
++ Steroids within 72 hours. Protect the eye: drops by day, ointment and tape at night. Check for stroke if the forehead still moves or an arm is weak.
+
+# carpal | neuro | Carpal tunnel syndrome | CTS, median nerve compression | Carpal Tunnel Syndrome @NBK448179
+- A narrow tunnel at the wrist | Nine tendons and the median nerve share a space under a tight ligament. | on mediannerve wristbones handL forearmL; glow mediannerve; from front .5
+- Pressure builds | Swollen tendon linings, pregnancy, diabetes or repeated bending raise the pressure and block the veins that drain the nerve. | tube vein narrow=.8 leak=.5 flow=.3
+- The nerve is squeezed | Myelin thins at the pinch and signals slow. | neuron myelin=.35 swell=.3 fire=.4
+- Thumb muscles waste | If it lasts, axons die and the pad at the base of the thumb flattens. | on mediannerve thenarL wristbones; inflame mediannerve .9; atrophy thenarL 1; from front .4
+= hands:Tingling in thumb, index and middle finger, worse at night, shaken out; arms:Ache into the forearm; hands:Drops things
++ Night splint with the wrist straight, rest from repeated bending, watch for thumb weakness. After surgery check finger colour, movement and feeling.
+
+# neuropathy | neuro | Diabetic neuropathy | peripheral neuropathy, nerve damage, diabetic foot | Diabetic Peripheral Neuropathy @NBK442009
+- Sugar injures small vessels and nerves | High glucose makes damaging by-products and stresses the nerve cells. | tube capillary thick=.8 narrow=.4 sugar=1
+- The longest nerves fail first | The feet are furthest from the cord, so they are hit first, in a stocking pattern. | on sciatic nerveslimb; inflame tibialnerve .9; glow footL; from front 1.4
+- Fibres die back | Pain and temperature go first, then vibration and position. | neuron myelin=.4 dead=.6 fire=.25
+- A painless wound | A blister is not felt, pressure continues, blood supply is poor and an ulcer forms. | block skin ulcer=.9 germs=.6 inflam=.4 wbc=.3
+= feet:Burning, pins and needles, then numb; toe:Painless ulcers; legs:Unsteady; belly:Slow stomach, dizziness on standing
++ Daily foot check with a mirror, never barefoot, well-fitting shoes, monofilament test, steady glucose. Any new wound needs care the same day.
+
+# glioma | neuro | Glioblastoma (brain tumour) | GBM, brain cancer, brain tumor, glioma | Glioblastoma Multiforme @NBK558954
+- Support cells turn malignant | Mutations let glial cells divide without control. | cells brain tumor=.4 vessels=.3
+- It feeds itself | The tumour calls in new, leaky vessels, while its centre outgrows its supply and dies. | cells brain tumor=1 vessels=1 invade=.9 dead=.3
+- It threads through the brain | Fingers of cells creep along nerve pathways, so it cannot be fully removed. | on brain; tumor brain 1 @frontal:.032 "Tumour"; edema brain .6 @frontal:.07; from left .95
+- Pressure and lost function | Growth and swelling press on nearby areas and raise the pressure in the skull. | on brain ventricles; tumor brain 1 @frontal:.04; edema brain .8; swell brain .1; from front .95
+= head:Headache worse in the morning, seizures, personality change; arms:Weakness on one side; mouth:Speech trouble
++ Seizure safety, steroids for swelling with glucose checks, neuro checks, honest talk about goals and early palliative support.
+
+# depression | neuro | Depression | major depressive disorder, MDD | Major Depressive Disorder @NBK559078
+- Many causes together | Genes, stress, illness, loss and isolation combine. No single chemical explains it. | on brain hippocampus amygdala; glow amygdala; from left .95
+- Signals of mood change | Serotonin, norepinephrine and dopamine signalling are altered. Common medicines keep more of them in the gap. | synapse release=.35 reuptake=.9 firing=.3
+- Stress hormones stay high | Long-lasting cortisol affects the hippocampus and prefrontal cortex. | cell cortisol signal=.95 inside=.5
+- Fewer connections | Neurons in these areas lose branches and links. With treatment, these links can recover over weeks. | on brain hippocampus frontalcortex; atrophy hippocampus .5; atrophy frontalcortex .35; from left .95
+= head:Low mood or no interest for 2 weeks or more, poor concentration; whole:Sleep and appetite change, no energy; chest:Hopelessness, thoughts of death need urgent help
++ Ask directly and calmly about suicidal thoughts and plans; asking does not plant the idea. Medicines take 2 to 6 weeks, and risk can rise early in treatment.
+
+# schizo | neuro | Schizophrenia | psychosis | Schizophrenia @NBK539864
+- Wiring and genes | Many genes and early-life factors affect how brain circuits mature. | on brain frontalcortex; glow frontalcortex; from left .95
+- Too much dopamine in one pathway | Overactive dopamine signalling in deep circuits is linked to hearing voices and false beliefs. | synapse release=1 firing=1 receptors=1
+- Too little in another | Less dopamine and glutamate activity in the frontal lobes is linked to flat emotion and low drive. | on brain frontalcortex basalganglia; electric basalganglia .9; atrophy frontalcortex .4; from front .95
+- What medicines do | Antipsychotics block D2 receptors, which quiets voices but can cause stiffness and restlessness. | synapse release=1 block=.7 firing=.4
+= ears:Hears voices; head:Fixed false beliefs, muddled thought; face:Little expression; whole:Withdraws from people
++ Low noise, clear simple words, do not argue with or agree to the belief. Ask what the voices say. Watch for muscle stiffness, fever and weight gain on medicines.
+
+# t1d | endo | Type 1 diabetes | T1D, juvenile diabetes, insulin-dependent, diabetes mellitus type 1, diabetes | Type 1 Diabetes @NBK507713
+- Islets in the pancreas | Small islands of beta cells make insulin, the key that lets sugar into cells. | on pancreas duodenum; glow pancreas; from front .7
+- T cells attack the beta cells | In people with certain genes the immune system destroys them silently for months or years. | cells islet attack=1 dead=.4 granules=.4
+- Insulin runs out | Symptoms start when most beta cells are gone. | cells islet attack=.4 dead=1 granules=.05 shrink=.4
+- Sugar is locked out | Without insulin, glucose channels stay inside the cell and sugar stays in the blood. | cell insulin signal=.02 channel=.1 cargo=1
+- Sugar spills into urine | The kidneys cannot reclaim it all. It drags water out and causes thirst. | nephron sugar=1 filtrate=1
+= whole:Weight loss, tired; mouth:Extreme thirst; belly:Passes a lot of urine; head:Hungry, blurred vision
++ Insulin is always needed, even when not eating. Teach glucose checks, hypoglycaemia treatment and sick-day rules with ketone testing.
+
+# t2d | endo | Type 2 diabetes | T2D, insulin resistance, diabetes mellitus type 2, diabetes | Type 2 Diabetes @NBK513253
+- Cells stop listening | Extra fat inside the belly and muscle, inactivity and genes weaken the insulin signal inside cells. | cell insulin signal=1 resist=.85 channel=.3 cargo=1
+- The pancreas works overtime | Beta cells make more and more insulin to compensate. | cells islet grow=.8 granules=1 enzyme=.6
+- Beta cells wear out | Over years many fail, some with amyloid deposits, and sugar rises. | cells islet dead=.6 amyloid=.7 granules=.2 shrink=.3
+- The liver adds more | Not held back by insulin, the liver keeps releasing sugar. | on liver pancreas muscleleg; glow liver; fatty liver .6; from front 1.2
+- Vessels are damaged | High sugar injures vessels in the eyes, kidneys, nerves, heart and brain. | tube artery plaque=.6 thick=.6
+= whole:Often no symptoms for years; mouth:Thirst; skin:Slow-healing wounds, dark velvety neck folds; eyes:Blurred vision; feet:Numb feet
++ A1C every 3 to 6 months, foot, eye and kidney checks each year, meals and activity plan, medicines. Watch for low sugar with insulin or sulfonylureas.
+
+# dka | endo | Diabetic ketoacidosis | DKA, ketoacidosis | Adult Diabetic Ketoacidosis @NBK560723
+- No insulin, plenty of sugar | A missed dose or an infection leaves cells starving in a sea of glucose. | cell insulin signal=.02 channel=.08 cargo=1
+- Fat is burned instead | Fat breaks down into fatty acids, and the liver turns these into acidic ketones. | on liver kidneys; fatty liver .7; glow liver; tint liver yellow .3; from front 1.2
+- Sugar drags water out | Litres of fluid, sodium and potassium are lost in urine. | nephron sugar=1 filtrate=1 flow=.7
+- The blood turns acid | Potassium leaves the cells. Blood levels may look normal while the body is short of it. | cell potassium cargo=1 channel=.9 signal=.3
+- Breathing tries to fix it | Deep fast breaths blow off carbon dioxide to raise the pH. | on lungs diaphragm heart brain; rr 32; breath 1.6; hr 122; ischemia brain .35; from front 1.3
+= chest:Deep fast breathing; mouth:Fruity breath, dry mouth; belly:Pain and vomiting; head:Drowsy; whole:Thirst, lots of urine | pale .3
++ Fluids first, check potassium before insulin, then IV insulin, hourly glucose and regular potassium. Add glucose when sugar falls and keep insulin until the acidosis clears.
+
+# hypogly | endo | Hypoglycemia (low blood sugar) | low blood sugar, insulin shock | Hypoglycemia @NBK534841
+- More insulin than sugar | Too much insulin or sulfonylurea, a missed meal, exercise or alcohol. | cell insulin signal=1 channel=1 cargo=.15
+- The alarm hormones | Glucagon tells the liver to release its store. Adrenaline adds sweating, shaking and a fast pulse. | on liver pancreas adrenals heart; glow adrenals; glow liver; hr 122; from front 1.4
+- The brain is starved | The brain depends almost entirely on blood glucose and stores almost none. | on brain; ischemia brain .8; from left .95
+- Neurons fail | Confusion, then seizure, coma and, if long enough, permanent injury. | neuron fire=.15 dead=.3 swell=.4
+= hands:Shaking, sweating; head:Confused, irritable, odd behaviour; chest:Pounding heart; mouth:Hunger, tingling lips | pale .4
++ If awake, 15 g of fast sugar and recheck in 15 minutes. If not able to swallow, IV dextrose or IM glucagon. Then a snack, and find the cause.
+
+# thyroid | endo | Graves disease (overactive thyroid) | hyperthyroidism, thyrotoxicosis, thyroid storm, goitre | Graves Disease @NBK448195
+- The thyroid sets the pace | It sits in front of the windpipe and makes T3 and T4 on orders from TSH. | on thyroid trachea larynx; glow thyroid; from front .6
+- An antibody pretends to be TSH | It switches on the TSH receptor and never lets go. | cell thyroid signal=1 receptors=1 antibody=1 cargo=1
+- The gland grows and overproduces | Cells multiply and pour out hormone. The gland becomes full of vessels. | cells thyroid grow=.9 enzyme=1 vessels=1 granules=1
+- Everything speeds up | Heart rate, heat, bowel and nerves all run fast, and the heart can go into fibrillation. | on thyroid heart trachea; swell thyroid .8 "Goitre"; hr 135; irregular; from front 1
+- The eyes are pushed forward | The same antibodies inflame tissue behind the eyes. | on eyes eyemuscles skull; swell eyemuscles .6; inflame eyemuscles .9; from left .6
+= eyes:Bulging, staring eyes; neck:Swollen thyroid; chest:Fast or irregular pulse; hands:Fine tremor, warm moist skin; whole:Weight loss, cannot stand heat | red .2
++ Watch pulse, rhythm and temperature. High fever, racing heart and confusion is thyroid storm: call for help. Protect the eyes. Report sore throat on antithyroid drugs.
+
+# hypothyroid | endo | Hashimoto disease (underactive thyroid) | hypothyroidism, myxedema | Hashimoto Thyroiditis @NBK459262
+- The thyroid under attack | Lymphocytes enter the gland, and antibodies against thyroid peroxidase appear. | cells thyroid attack=1 ab=.7
+- Follicles are destroyed | Hormone-making tissue is replaced by immune cells and scar. | cells thyroid dead=.7 fibrosis=.8 granules=.1 attack=.5
+- Hormone falls, TSH rises | The pituitary shouts louder, but the gland cannot answer. | on thyroid pituitary brain; fibrosis thyroid .9; glow pituitary; from left 1
+- Everything slows | Heart, bowel, thinking and heat production all slow down. | on heart thyroid intestine; hr 48; weak .25; from front 1.7
+= whole:Tired, weight gain, feels cold; skin:Dry skin, thin hair, puffy face; chest:Slow pulse; belly:Constipation; head:Slow thinking, low mood | pale .3
++ Levothyroxine on an empty stomach, apart from calcium and iron, for life. Start low in heart disease. Very cold, drowsy and slow is myxedema coma.
+
+# adrenal | endo | Addison disease and adrenal crisis | adrenal insufficiency, Addisonian crisis, low cortisol | Adrenal Crisis @NBK499968
+- Two small glands above the kidneys | They make cortisol for stress and aldosterone to hold salt. | on adrenals kidneys; glow adrenals; from front .7
+- The gland fails | The immune system, TB or bleeding destroys it. Stopping long-term steroids suddenly has the same effect on cortisol. | cells adrenal attack=.9 dead=.8 granules=.05 shrink=.5
+- Salt and water are lost | Without aldosterone, sodium leaves in urine and potassium builds up. | nephron filtrate=1 flow=.6
+- Stress strikes | An infection or surgery demands cortisol that is not there. Vessels do not hold pressure and sugar falls. | on heart aorta adrenals kidneys; atrophy adrenals 1; hr 130; weak .5; from front 1.4
+= whole:Severe weakness, collapse; belly:Pain, vomiting; arms:Very low blood pressure; skin:Darkened skin creases and gums in long-term disease | bronze .4
++ IV hydrocortisone at once, saline with glucose, check potassium and sugar. Never stop steroids suddenly. Teach sick-day doubling and a medical alert bracelet.
+
+# cushing | endo | Cushing syndrome | hypercortisolism, high cortisol, steroid excess | Hypercortisolism (Cushing Syndrome) @NBK551526
+- Too much cortisol | Most often from steroid tablets. Otherwise a pituitary, adrenal or lung tumour drives it. | on pituitary adrenals kidneys brain; tumor pituitary .7; swell adrenals .6; glow adrenals; from front 1.6
+- Sugar goes up | Cortisol tells the liver to make sugar and blocks insulin. | cell cortisol signal=1 inside=1 cargo=1
+- Protein is broken down | Muscle, skin, vessel walls and bone lose their building material. | muscle skeletal thin=.8 beat=.2
+- Bones thin | Bone building slows, so fractures come easily. | bone loss=.7 clasts=.6 blasts=.05
+- Fat moves to the centre | It gathers on the face, upper back and belly while arms and legs get thin. | body; tint skin red .1; from front 1
+= face:Round red face; back:Fat pad between the shoulders; belly:Purple stretch marks, central fat; skin:Thin skin, easy bruising; legs:Weak thighs; whole:High pressure and sugar
++ Watch glucose, blood pressure, potassium and infection, which may be hidden. Prevent falls. Taper steroids, never stop suddenly.
+
+# siadh | endo | SIADH (too much water hormone) | inappropriate ADH, hyponatremia, low sodium | Syndrome of Inappropriate Antidiuretic Hormone Secretion @NBK507777
+- ADH saves water | The hypothalamus makes it and the posterior pituitary releases it when the blood is too concentrated. | on hypothalamus pituitary brain kidneys; glow pituitary; from left 1.2
+- It will not switch off | Small-cell lung cancer, brain disease, pneumonia or drugs such as SSRIs keep ADH high. | cell adh signal=1 channel=1 cargo=1
+- Water floods back | Water channels stay open in the collecting ducts, so little dark urine is made. | nephron filtrate=.25 flow=1
+- Sodium is diluted, brain cells swell | Water moves from thin blood into cells. The brain, locked in the skull, suffers most. | cells brain water=1 grow=.7
+- Pressure on the brain | Fast drops cause seizures and coma. | on brain kidneys; edema brain .85; swell brain .12; from left 1
+= head:Headache, confusion, seizures; belly:Nausea, little dark urine; legs:Cramps; whole:No obvious swelling
++ Fluid restriction, daily weight, seizure precautions. Raise sodium slowly, usually by no more than 8 to 10 mmol/L a day, to avoid damage to the brainstem.
+
+# di | endo | Diabetes insipidus (AVP disorder) | DI, arginine vasopressin deficiency, vasopressin | Arginine Vasopressin Disorder (Diabetes Insipidus) @NBK470458
+- The water hormone is missing or ignored | Head injury or pituitary surgery stops ADH. In the kidney form, lithium or genes make the kidney deaf to it. | on hypothalamus pituitary brain kidneys; atrophy pituitary .9; glow pituitary; from left 1.2
+- Water channels stay shut | The collecting ducts cannot take water back. | cell adh signal=.05 channel=.05 cargo=1
+- Litres of clear urine | Up to 3 to 20 litres a day leave as almost pure water. | nephron filtrate=1 flow=1 dilate=.5
+- The blood concentrates | Sodium rises and water leaves brain cells, which shrink. | cells brain shrink=.8
+= mouth:Constant thirst for cold water; belly:Large amounts of pale urine; whole:Dry, fast pulse, weight loss; head:Restless, confused if water is not replaced
++ Match fluids to losses, hourly urine and specific gravity, daily weight. Desmopressin for the central form. After giving it, watch for low sodium.
+
+# acromegaly | endo | Acromegaly (excess growth hormone) | gigantism, growth hormone excess, pituitary adenoma | Acromegaly @NBK431086
+- A small pituitary tumour | A benign adenoma in the front of the pituitary makes growth hormone without control. | on pituitary brain opticnerve; tumor pituitary 1 "Adenoma"; from left .8
+- The liver answers with IGF-1 | This messenger tells tissues all over to grow. | on liver pituitary; glow liver; from front 1.8
+- Tissues enlarge | Bones thicken, cartilage and soft tissue grow. In a child before the growth plates close, height soars. | cells gland grow=1 granules=.9
+- Pressure from the tumour | It presses on the crossing of the optic nerves and takes away side vision. | on pituitary opticnerve eyes brain; tumor pituitary 1; swell pituitary .9; ischemia opticnerve .7; from left .7
+= hands:Rings and shoes no longer fit; face:Larger jaw, nose and brow; head:Headache, loss of side vision; whole:Sweating, sore joints, high sugar and pressure
++ After pituitary surgery through the nose: no nose blowing, bending or straws, test clear nasal drip for spinal fluid, watch urine for diabetes insipidus.
+
+# hyperpara | endo | Hyperparathyroidism (high calcium) | hypercalcemia, high PTH | Primary Hyperparathyroidism @NBK441895
+- Four tiny glands guard calcium | They sit behind the thyroid and release PTH when calcium falls. | on parathyroid thyroid trachea; glow parathyroid; from back .55
+- One grows and ignores the off switch | Usually a single benign adenoma. | cells gland grow=.9 enzyme=.9 granules=1
+- Bone gives up its calcium | PTH drives osteoclasts to dissolve bone. | bone loss=.65 clasts=1
+- Kidneys and gut keep more | Calcium in urine forms stones, and high calcium slows nerves and gut. | on kidneys ureters parathyroid; plaque kidneys .5; glow ureters; from front 1.6
+= whole:Often found on a blood test; lback:Kidney stones; legs:Bone pain, weak muscles; belly:Constipation, stomach pain; head:Tired, low mood, confused
++ Plenty of fluids, keep moving, no thiazides. After surgery watch for tingling lips, cramps and voice change, which signal low calcium or nerve injury.
+
+# pheo | endo | Pheochromocytoma | adrenal tumour, catecholamine tumor | Pheochromocytoma @NBK589700
+- A tumour in the adrenal core | Chromaffin cells make adrenaline and noradrenaline. | on adrenals kidneys; tumor adrenalL 1 "Tumour"; from front .7
+- It releases in bursts | Stress, a meal, pressure on the belly or surgery sets it off. | cells adrenal tumor=.7 enzyme=1 granules=1
+- Vessels clamp, heart races | Blood pressure shoots up within minutes. | tube artery narrow=.9 flow=1.4
+- The strain | Attacks can cause stroke, heart failure or arrhythmia. | on heart aorta adrenals; tumor adrenalL 1; hr 150; from front 1.2
+= head:Pounding headache; skin:Drenching sweat; chest:Racing heart; whole:Very high pressure in attacks, panic | pale .4
++ Do not press on the belly. Alpha blocker first and only then a beta blocker, or pressure can soar. Watch pressure closely around surgery.
+
+# conn | endo | Primary aldosteronism (Conn syndrome) | hyperaldosteronism, Conn | Hyperaldosteronism @NBK499983
+- One adrenal makes too much aldosterone | A small adenoma, or overgrowth of both glands. | on adrenals kidneys; tumor adrenalR .8; glow adrenals; from front .7
+- The kidney holds salt and wastes potassium | Aldosterone opens sodium channels and pushes potassium into the urine. | cell potassium signal=1 channel=1 cargo=1 inside=.6
+- Volume and pressure rise | The heart and vessels thicken more than from ordinary high pressure. | tube artery thick=.8 narrow=.3
+- Low potassium weakens muscle and rhythm | Cells cannot reset properly. | muscle beat=.3 disarray=.3
+= whole:High pressure that resists three drugs; legs:Weak, cramping muscles; belly:Lots of urine; chest:Palpitations
++ Check potassium before and during treatment, monitor rhythm, spironolactone or surgery. Teach home pressure checks.
+
+# aki | renal | Acute kidney injury | AKI, acute renal failure, acute tubular necrosis, ATN, kidney failure, renal failure | Acute Kidney Injury @NBK441896
+- Each kidney has about a million filters | Blood enters a tiny knot of capillaries, and what filters through becomes urine. | nephron flow=1 filtrate=1
+- Before, in or after the kidney | Low blood flow, injury inside the kidney, or a blockage below it. Low flow and toxins cause the most hospital cases. | on kidneys renalart aorta ureters bladder; ischemia kidneys .7; hr 112; from front 1.2
+- Tubule cells die | Starved cells lose their brush border, come loose and plug the tubules as muddy casts. | nephron dead=.9 casts=.9 flow=.4 filtrate=.2
+- Waste, water and potassium build up | Creatinine and urea climb and acid cannot leave. | cell potassium cargo=1 channel=.4 signal=.4
+- The heart is at risk | High potassium changes the rhythm, and extra fluid fills the lungs. | on heart kidneys lungs; electric heart .8; edema lungs .5; swell kidneys .15; hr 58; irregular; from front 1.4
+- Recovery | Tubule cells can grow back over days to weeks. A flood of dilute urine often comes first. | nephron dead=.2 filtrate=1 dilate=.3
+= belly:Little urine; feet:Swelling; chest:Breathless, irregular pulse; head:Drowsy, nauseated
++ Hourly urine, daily weight, potassium with ECG, stop drugs that harm kidneys, adjust doses. Less than 0.5 mL/kg/h for 6 hours needs reporting.
+
+# ckd | renal | Chronic kidney disease | CKD, chronic renal failure, ESRD, uremia, chronic kidney failure, renal failure | Chronic Kidney Disease @NBK535404
+- Years of pressure or sugar | Diabetes and high blood pressure injure the filters slowly. | nephron scler=.4 swell=.4 blood=0
+- Survivors overwork | The remaining filters run at higher pressure to keep up, which wears them out too. | nephron scler=.7 swell=.6 leak=.5
+- Scar replaces kidney | Filters, tubules and vessels turn to scar and the kidneys shrink. | on kidneys renalart aorta; atrophy kidneys .9 "Small, scarred kidneys"; fibrosis kidneys .7; from front 1.1
+- Hormones fail | Less erythropoietin means anaemia. Less active vitamin D means weak bones. | bone loss=.6 clasts=.8 soft=.4
+- The whole body feels it | Pressure, swelling, itching and heart disease follow. | on heart kidneys lungs spine; atrophy kidneys .9; swell heart .25; edema lungs .3; from front 1.7
+= whole:Tired, pale, itchy; feet:Swelling; head:High pressure, poor concentration; belly:Poor appetite, metallic taste | pale .35
++ Protect the kidneys: no NSAIDs, control pressure and sugar, check potassium and phosphate. Do not use the fistula arm for blood pressure or blood draws.
+
+# nephrotic | renal | Nephrotic syndrome | proteinuria, minimal change disease, membranous nephropathy | Nephrotic Syndrome @NBK470444
+- A filter with three layers | Capillary lining, membrane and podocyte feet keep protein in the blood. | nephron flow=1
+- The podocytes let go | Their feet flatten or detach, so albumin slips through, more than 3.5 g a day in adults. | nephron leak=1 swell=.3 deposits=.3
+- Blood loses its pull | With little albumin, water leaks from vessels into the tissues. | tube capillary leak=1
+- The liver tries to help | It makes more protein, and more cholesterol with it. Loss of clot-preventing proteins makes clots likely. | on liver kidneys renalvein; glow liver; clot renalvein .7; from front 1.2
+= face:Puffy eyes in the morning; feet:Pitting swelling; belly:Foamy urine, swollen belly; lcalf:Risk of clots
++ Daily weight, check urine protein, low salt, steroids as ordered, prevent infection. Leg swelling on one side or breathlessness may be a clot.
+
+# gn | renal | Glomerulonephritis (after strep) | nephritic syndrome, PSGN, post-streptococcal | Infection-Related Glomerulonephritis @NBK538255
+- A sore throat or skin infection | Strep is fought off, and antibodies are made. | cells node ab=.8 granules=.6
+- Immune complexes stick in the filter | 1 to 3 weeks after a throat infection, and longer after a skin infection, antibody clumps lodge there. | nephron deposits=1 wbc=.5
+- The filter inflames | White cells and swollen cells block the capillaries. | nephron deposits=.8 wbc=1 mesang=.7 crescent=.3 flow=.4
+- Blood gets through | Red cells leak into the urine and turn it cola-coloured. Salt and water stay behind. | nephron blood=.9 leak=.3 filtrate=.3 flow=.4
+= belly:Dark cola urine, little of it; face:Puffy eyes; whole:High blood pressure; head:Headache
++ Blood pressure, daily weight, salt and fluid limits. Most children recover fully. Rising pressure with headache needs urgent review.
+
+# stones | renal | Kidney stones | nephrolithiasis, renal colic, renal calculi, urolithiasis | Renal Calculi, Nephrolithiasis @NBK442014
+- Urine too concentrated | Too little water or too much calcium, oxalate or uric acid. Crystals come out of solution. | tube duct stone=.15 flow=.6
+- Crystals join | They stick, grow on the kidney's inner surface and become a stone. | on kidneys ureters; plaque kidneys .4; glow kidneyL; from front 1.1
+- It drops into the ureter | The ureter is about 3 to 4 mm wide. The stone jams at a narrow point. | tube duct stone=1 flow=.1
+- Pressure causes the pain | The ureter squeezes against the blockage and the kidney swells. | on kidneys ureters bladder; swell kidneyL .3; swell ureterL .7; glow ureterL; from front 1.2
+= lback:Sudden waves of severe flank pain to the groin; belly:Blood in urine, nausea; whole:Cannot lie still
++ Pain relief, strain all urine, drink enough for over 2.5 litres of urine a day. Fever with a blocked kidney is an emergency.
+
+# uti | renal | Kidney infection (pyelonephritis) | pyelonephritis, urosepsis, kidney infection | Acute Pyelonephritis @NBK519537
+- Bacteria climb | Usually E. coli from the bowel enters the urethra and bladder, then goes up the ureter. | on bladder ureters kidneys urethra; inflame bladder .7; glow ureters; from front 1.2
+- They hold on tight | Tiny hairs called fimbriae grip the lining so urine cannot wash them out. | tube duct germs=1 wbc=.4
+- The kidney fights back | Neutrophils fill the tubules and form white cell casts. | nephron wbc=1 casts=.5 swell=.3
+- Swollen, infected kidney | Small abscesses can form, and bacteria may enter the blood. | on kidneys ureters bladder; pus kidneyR .8 "Infected kidney"; swell kidneyR .2; hr 112; from front 1.1
+= rback:Flank pain when tapped; whole:Fever, shaking chills; belly:Burning, frequent urination, nausea; head:Confusion in older people | red .15
++ Urine culture before antibiotics, then give them on time. Fluids, watch for sepsis, remove unneeded catheters.
+
+# cystitis | renal | Bladder infection (UTI) | UTI, cystitis, urinary tract infection, urine infection | Acute Cystitis @NBK459322
+- A short path | Bowel bacteria reach the bladder through the urethra, which is short in women. | on bladder urethra ureters; glow urethra; from front .8
+- They stick and invade | E. coli grips the bladder lining and slips inside its cells. | block bladder germs=.9 inflam=.4
+- The lining inflames | It sheds cells, bleeds a little and becomes very sensitive. | block bladder germs=.6 inflam=1 wbc=.8 bleed=.25 shed=.5
+- A twitchy bladder | It feels full with only a little urine. | on bladder ureters; inflame bladder 1; swell bladder -.2; from front .7
+= pelvis:Burning when passing urine, urgency, pain above the pubic bone; belly:Cloudy or bloody urine; head:Older people may only be confused
++ Clean-catch sample, full antibiotic course, fluids. Fever, flank pain or vomiting means it may have reached the kidney.
+
+# pkd | renal | Polycystic kidney disease | PKD, ADPKD | Autosomal Dominant Polycystic Kidney Disease @NBK532934
+- An inherited fault | A faulty PKD1 or PKD2 gene upsets the tiny antenna, the cilium, on tubule cells. | nephron dilate=.3
+- Tubules balloon | Cells multiply and pump fluid inward, making cysts that pinch off. | nephron dilate=1 filtrate=.4
+- Cysts crowd out the kidney | Over decades both kidneys become huge while working tissue is squeezed. | on kidneys aorta; swell kidneys .8 "Kidneys full of cysts"; cysts kidneys .9; from front 1.2
+- Not only the kidneys | Cysts grow in the liver and weak spots can form in brain arteries. | on kidneys liver brainart brain; swell kidneys .8; cysts kidneys .8; patches liver .5; swell acom .8; from front 2.4
+= belly:Enlarged belly, flank pain, blood in urine; head:High blood pressure, sudden severe headache is an emergency
++ Control blood pressure, avoid contact sport and NSAIDs, treat infection early, offer family screening.
+
+# diabneph | renal | Diabetic kidney disease | diabetic nephropathy, diabetes kidney | Diabetic Nephropathy @NBK534200
+- Too much sugar, too much pressure | High glucose widens the vessel into the filter, so the filter runs under high pressure. | nephron sugar=1 swell=.5 flow=1.4
+- The membrane thickens | Matrix builds up between the capillaries. | nephron sugar=.7 mesang=.9 scler=.3
+- Albumin leaks | A small leak of albumin is the first warning on tests. | nephron leak=.8 mesang=.8 scler=.4
+- Round scars | Nodules of scar close the filters and kidney function falls. | nephron scler=1 leak=.7 mesang=1 flow=.4
+= belly:No symptoms early, later foamy urine; feet:Swelling; whole:High pressure, tired
++ Yearly urine albumin and eGFR, ACE inhibitor or ARB with potassium checks, glucose and pressure targets.
+
+# hyperk | renal | High potassium (hyperkalemia) | hyperkalemia, potassium, electrolyte imbalance | Hyperkalemia @NBK470284
+- Potassium belongs inside cells | A pump keeps about 98% of it inside. The small amount outside sets how ready nerve and muscle are to fire. | cell potassium signal=.5 channel=.7 cargo=.6
+- It builds up in the blood | Failing kidneys, some blood pressure drugs, crushed tissue or acid raise it. | nephron flow=.4 filtrate=.2 dead=.4
+- Cells cannot reset | The resting voltage drifts, sodium channels stay shut and conduction slows. | muscle beat=.3 disarray=.4
+- The rhythm falls apart | Tall T waves, then wide complexes, then cardiac arrest. | on heart kidneys; electric heart .8; hr 44; irregular; weak .5; from front 1
+= chest:Palpitations or none at all; legs:Weak, heavy muscles; whole:Often no warning before arrhythmia
++ ECG now. IV calcium protects the heart, insulin with glucose moves potassium into cells, then remove it. Exclude a sample that broke down in the tube.
+
+# rcc | renal | Kidney cancer | renal cell carcinoma, RCC, clear cell | Renal Cancer @NBK558975
+- It starts in the tubule lining | Often after loss of the VHL gene on chromosome 3. | cells gland tumor=.3 fibrosis=0
+- The cell thinks it lacks oxygen | It calls in many new vessels, so these tumours are very rich in blood. | cells gland tumor=.9 vessels=1
+- A mass in the kidney | It may grow silently into the renal vein. | on kidneys renalvein ivc renalart; tumor kidneyL 1 @.1,.5,.2,.55 "Tumour"; from front 1
+- Spread | To lungs, bone, liver and brain. | on kidneys lungs spine liver; tumor kidneyL 1 @.1,.5,.2,.55; tumor lungs .5; tumor spine .5; from front 1.8
+= belly:Blood in urine without pain; lback:Flank pain or lump when large; whole:Weight loss, fever
++ Painless blood in urine always needs investigation. After surgery watch urine from the remaining kidney, bleeding and breathing.
+
+# gerd | digestive | Acid reflux (GERD) | GERD, GORD, heartburn, reflux esophagitis, Barrett | Gastroesophageal Reflux Disease (GERD) @NBK554462
+- A ring of muscle keeps acid down | The lower oesophageal sphincter and the diaphragm together close the way up. | on esophagus stomach diaphragm; glow les; from front 1
+- It relaxes when it should not | Obesity, pregnancy, a hiatal hernia, some foods and drugs weaken it. | on esophagus stomach; ischemia les .4; swell les .4 "Loose ring of muscle"; from front .8
+- Acid burns the lining | The oesophagus has no thick mucus coat like the stomach. | block bladder acid=1 inflam=.9 ulcer=.3
+- The lining may change | After years, cells can turn into an intestinal type. This is Barrett oesophagus, which slightly raises cancer risk. | on esophagus stomach; inflame esophagus .9 @bottom; ulcer esophagus .5 @bottom; from front .8
+= chest:Burning behind the breastbone after meals or lying down; mouth:Sour taste, hoarse voice; neck:Trouble swallowing is a warning sign
++ Smaller meals, none within 3 hours of bed, raise the bed head, weight loss, PPI 30 to 60 minutes before breakfast. First rule out the heart when chest pain is new.
+
+# ulcer | digestive | Peptic ulcer | stomach ulcer, duodenal ulcer, gastric ulcer, PUD, H. pylori | Peptic Ulcer Disease @NBK534792
+- Mucus holds off the acid | The stomach lining makes mucus and bicarbonate, helped by prostaglandins. | block stomach mucus=1 acid=.6
+- H. pylori or NSAIDs strip the defence | The germ lives in the mucus and inflames the lining. NSAIDs block prostaglandins. | block stomach mucus=.3 acid=.8 germs=.9 inflam=.5
+- A crater forms | Acid and pepsin digest a hole through the lining. | block stomach mucus=.1 acid=1 germs=.6 inflam=.7 ulcer=.8 wbc=.5
+- Bleeding or a hole | It can erode an artery, or go right through the wall. | on stomach duodenum pancreas; ulcer stomach 1 @.3,-.2,.6,.35 "Ulcer"; bleed duodenum .5; from front .9
+= epi:Burning pain, better or worse with food; mouth:Vomit like coffee grounds; belly:Black tarry stools; whole:Sudden rigid belly means perforation
++ Test for H. pylori, finish all the antibiotics, stop NSAIDs. Sudden severe pain with a board-like belly: nothing by mouth and call the surgeon.
+
+# giBleed | digestive | Upper gastrointestinal bleeding | GI bleed, melena, hematemesis | Upper Gastrointestinal Bleeding @NBK470300
+- Where it comes from | Most often a peptic ulcer, then varices, a tear from vomiting, or gastritis. | on esophagus stomach duodenum; glow stomach; from front 1
+- A vessel is eroded | An ulcer reaches an artery in the wall. | block stomach ulcer=.9 bleed=1 acid=.5
+- Blood in the gut | Acid turns it black, so it looks like coffee grounds or tar. Fast bleeding stays red. | on esophagus stomach duodenum intestine; bleed stomach 1; bleed duodenum .8; hr 124; from front 1.1
+- Volume loss | The pulse climbs before the pressure falls. | on heart ivc stomach; bleed stomach 1; tint ivc pale .7; hr 138; weak .4; from front 1.5
+= mouth:Vomiting blood or coffee grounds; belly:Black, sticky, smelly stools; head:Dizzy on standing; skin:Pale, cold | pale .6
++ Two large IV lines, blood type and cross-match, nothing by mouth, PPI, watch pulse and pressure, prepare for endoscopy within 24 hours.
+
+# appendicitis | digestive | Appendicitis | burst appendix, appendix | Appendicitis @NBK493193
+- A small dead-end tube | The appendix hangs from the first part of the large bowel. | on appendix cecum ileum colon; glow appendix; from front .8
+- The opening is blocked | Hard stool, swollen lymph tissue or rarely a tumour. Mucus builds up behind it. | tube bowel stone=.9 mucus=.6 flow=.1
+- Pressure shuts its blood supply | Bacteria multiply in the closed, starved tube. | block colon germs=.9 inflam=.9 wbc=.8 edema=.7 ulcer=.3
+- Pain moves | First vague around the navel, then sharp in the lower right when the belly lining is touched. | on appendix cecum ileum colon; inflame appendix 1 "Inflamed appendix"; swell appendix .7; hr 104; from front .7
+- It can burst | Pus spreads into the belly. | on appendix cecum ileum colon; necrosis appendix .8; pus appendix 1; pus cecum .6; hr 122; from front .8
+= belly:Pain starts around the navel; rlq:Then settles in the lower right, worse on letting go; whole:Low fever, no appetite, nausea | red .08
++ Nothing by mouth, IV fluids, antibiotics, pain relief, no heat on the belly. Sudden relief followed by worse pain suggests it burst.
+
+# crohn | digestive | Crohn disease | IBD, inflammatory bowel disease, regional enteritis | Crohn Disease @NBK436021
+- An overactive gut defence | Genes, gut bacteria and environment set off T cells against the bowel wall. | block bowel wbc=.8 inflam=.6 flat=.2
+- Patchy, anywhere | It can affect the gut from mouth to anus, most often the end of the small bowel, with healthy gaps between. | on ileum cecum colon intestine; patches ileum .9 "Patchy inflammation"; inflame ileum .5; from front .9
+- Through the whole wall | Deep cracks and swelling reach every layer. | block bowel ulcer=.9 inflam=.9 wbc=.9 edema=.7 flat=.6
+- Narrowing and tunnels | Scar tightens the bowel and channels called fistulas can form to other organs. | tube bowel thick=1 narrow=.6 ulcer=.7 wbc=.6
+= rlq:Cramping pain; belly:Diarrhoea, often without blood; whole:Weight loss, fever, tired; mouth:Mouth sores; knee:Joint pain
++ Nutrition and weight, stool chart, watch for obstruction, abscess and fever. Stop smoking. Check for infection before immune-lowering drugs.
+
+# uc | digestive | Ulcerative colitis | UC, IBD, inflammatory bowel disease | Ulcerative Colitis @NBK459282
+- A leaky barrier | Thin mucus lets bacteria reach the lining of the colon. | block colon mucus=.15 germs=.8 inflam=.4
+- It begins at the rectum | It spreads upward without gaps and stays in the colon. | on rectum sigmoid colon; inflame rectum 1; inflame sigmoid .9; inflame colon .6; from front 1
+- Only the inner layer | The lining is raw, bleeds easily and pus fills the glands. | block colon inflam=1 ulcer=.35 bleed=.7 wbc=.9 mucus=.1
+- Danger: toxic megacolon | Deep inflammation paralyses the colon, which balloons and can burst. | on colon rectum sigmoid; swell colon .5 "Dangerously wide colon"; inflame colon 1; hr 126; from front 1.1
+= llq:Cramping before a bowel movement; belly:Bloody diarrhoea with urgency; whole:Tired, pale, fever in severe attacks | pale .25
++ Count and describe stools, fluids and electrolytes, watch haemoglobin. A swollen, tender belly with fever and fast pulse is an emergency. Regular colonoscopy.
+
+# celiac | digestive | Celiac disease | coeliac, gluten | Celiac Disease @NBK441900
+- Villi absorb food | Millions of finger-like villi line the small bowel. | block bowel
+- Gluten gets through | Gliadin from wheat, barley and rye crosses the lining, and an enzyme called tTG changes it. | block bowel leak=.5 wbc=.3
+- T cells attack | In people with HLA-DQ2 or DQ8, the immune system damages the lining. | block bowel wbc=1 inflam=.6 flat=.5
+- Villi flatten | Much less surface is left to take in iron, calcium, vitamins and fat. | block bowel flat=1 wbc=.7
+- Effects far from the gut | Low iron and weak bones may be the only sign. | on duodenum jejunum spine; atrophy duodenum .7; inflame duodenum .6; porous spine .7; from front 1.5
+= belly:Bloating, diarrhoea or none; whole:Tired from low iron; skin:Itchy blistering rash on elbows and knees; legs:Bone pain | pale .3
++ Do not stop gluten before testing. Afterwards avoid it strictly for life, including crumbs, sauces and some medicines. Check iron, folate, B12, vitamin D and bone density.
+
+# divertic | digestive | Diverticulitis | diverticulosis, diverticula | Diverticular Disease of the Colon @NBK541110
+- Pressure in the colon | Hard small stools make the colon squeeze harder, most in the sigmoid. | on sigmoid colon rectum; glow sigmoid; from front 1
+- Pouches push out | The lining bulges through weak spots where vessels enter the muscle. That is diverticulosis. | block colon pouch=.9
+- A pouch breaks down | Its thin wall erodes, and bacteria leak into the fat around it. | block colon pouch=1 inflam=.9 germs=.8 wbc=.9
+- Abscess or perforation | A small leak is walled off as an abscess. A large one spreads through the belly. | on sigmoid colon rectum bladder; inflame sigmoid 1; pus sigmoid .8 "Abscess"; hr 108; from front .9
+= llq:Steady pain in the lower left; whole:Fever; belly:Constipation or diarrhoea, bloating
++ Rest the bowel as ordered, pain relief, antibiotics when needed, watch for a rigid belly. Build up fibre only after the attack has settled.
+
+# cirrhosis | digestive | Cirrhosis and portal hypertension | liver failure, scarred liver, ascites, portal hypertension | Hepatic Cirrhosis @NBK482419
+- A healthy lobule | Blood trickles past plates of liver cells toward a central vein. | liver flow=1
+- Repeated injury | Alcohol, hepatitis B or C, or fat keeps killing cells. Stellate cells change into scar-makers. | liver inflam=.8 fat=.4 dead=.3 fibrosis=.2
+- Bands of scar | Collagen rings islands of regrowing cells. The liver becomes hard and knobbly. | liver fibrosis=1 nodules=1 flow=.3
+- Blood cannot get through | Pressure in the portal vein rises, the spleen swells and fluid weeps into the belly. | on liver spleen portal stomach; fibrosis liver 1 "Hard, nodular liver"; swell portal .6; swell spleen .5; from front 1.1
+- The liver's jobs fail | Bilirubin turns the skin yellow, clotting proteins fall and ammonia clouds the brain. | on liver brain spleen; fibrosis liver 1; ischemia brain .5; swell spleen .5; from front 2.3
+= skin:Yellow skin and eyes, spider veins; belly:Swollen with fluid; hands:Flapping tremor, red palms; head:Confusion; legs:Swelling, easy bruising | yellow .55
++ Daily weight and girth, watch for bleeding and confusion. Lactulose for 2 to 3 soft stools a day. No alcohol, NSAIDs or sedatives.
+
+# varices | digestive | Esophageal varices | bleeding varices, portal hypertension bleed | Esophageal Varices @NBK448078
+- The way through the liver is blocked | In cirrhosis portal pressure climbs from 5 to 10 up to 15 to 20 mmHg. | on liver portal spleen; fibrosis liver 1; swell portal .8 "High pressure"; from front 1
+- Blood finds detours | It flows backwards through small veins at the bottom of the oesophagus. | on portal gastricvein esophagus stomach liver; swell gastricvein 1; glow gastricvein; from front .95
+- Thin veins balloon | They sit just under the lining and stretch. | tube vein bulge=.9 wide=.5 back=.6 flow=.5
+- One bursts | Bleeding is fast, and poor clotting makes it worse. | on esophagus stomach liver; bleed esophagus 1 @bottom; bleed stomach .9; hr 136; weak .4; from front 1
+= mouth:Vomiting large amounts of bright blood; belly:Black stools, swollen belly; skin:Pale, yellow; head:Confused, faint | yellow .3
++ Protect the airway first. Large IV lines, blood, octreotide, antibiotics, urgent banding. Beta blockers lower the risk before a bleed.
+
+# hepb | digestive | Viral hepatitis | hepatitis A, hepatitis B, hepatitis C, liver infection | Hepatitis B @NBK555945
+- The virus reaches the liver | B and C travel by blood and body fluids. A and E come through food or water. | on liver portal intestine; glow liver; from front 1.1
+- It enters liver cells | The virus uses the cell to copy itself and does little direct harm. | liver germs=1
+- The immune attack does the damage | T cells kill infected liver cells. | liver inflam=1 dead=.5 germs=.6 bile=.3
+- Bilirubin builds up | Injured cells cannot clear it, so skin and eyes turn yellow and urine turns dark. | on liver gallbladder; inflame liver .9; tint liver yellow .5; swell liver .2; from front .9
+- Clear it or carry it | Most adults clear hepatitis B. Hepatitis C often becomes chronic and can lead to scarring and cancer. | liver fibrosis=.6 inflam=.5 germs=.4
+= skin:Yellow skin and eyes; ruq:Ache under the right ribs; belly:Nausea, dark urine, pale stools; whole:Tired, mild fever | yellow .6
++ Standard precautions, hand washing, rest, no alcohol or paracetamol overuse. Vaccines exist for A and B, and tablets cure most hepatitis C. New confusion means liver failure.
+
+# nafld | digestive | Fatty liver disease | NAFLD, MASLD, NASH, steatosis | The Emerging Role of Bariatric Surgery in the Management of Nonalcoholic Fatty Liver Disease @NBK594273
+- Insulin resistance feeds the liver | Extra weight and high insulin send fatty acids to the liver. | on liver pancreas stomach; fatty liver .4; from front 1.1
+- Fat fills the cells | Droplets of fat swell the liver cells. | liver fat=1
+- Some livers inflame | Fat turns toxic, cells balloon and die, and white cells arrive. This is steatohepatitis. | liver fat=.8 inflam=.8 dead=.35
+- Scarring | In some people scar builds over years and can end in cirrhosis. | liver fat=.4 fibrosis=.8 nodules=.5 inflam=.4
+= whole:Usually no symptoms, tired; ruq:Vague fullness under the right ribs
++ Losing 7 to 10% of body weight can reverse it. Activity, less sugar and alcohol, control diabetes and lipids.
+
+# gallstone | digestive | Gallstones and cholecystitis | cholecystitis, cholelithiasis, biliary colic, gallbladder | Acute Cholecystitis @NBK459171
+- Bile stored for fat | The gallbladder squeezes bile into the bowel after a fatty meal. | on gallbladder bileducts liver duodenum; glow gallbladder; from front .8
+- Stones form | Too much cholesterol or pigment in bile settles into crystals and then stones. | tube duct stone=.5 flow=.6
+- One blocks the duct | The gallbladder squeezes against it and causes waves of pain. | tube duct stone=1 flow=.05
+- The wall inflames | Trapped bile irritates it, pressure cuts its blood supply and bacteria may grow. | on gallbladder bileducts liver duodenum; inflame gallbladder 1; swell gallbladder .5 "Swollen gallbladder"; hr 106; from front .7
+- If the main duct is blocked | Bile backs up and turns the skin yellow, or the pancreas inflames. | on bileducts gallbladder liver pancreas; swell bileducts .8; tint liver yellow .5; inflame pancreas .5; from front .9
+= ruq:Pain after fatty meals, catches on a deep breath when pressed; back:Pain to the right shoulder blade; whole:Fever, vomiting; skin:Yellow if the duct is blocked
++ Nothing by mouth, IV fluids, pain relief, antibiotics, prepare for surgery. Fever, jaundice and pain together suggest an infected duct and are urgent.
+
+# pancreatitis | digestive | Acute pancreatitis | pancreas inflammation | Acute Pancreatitis @NBK482468
+- Enzymes made safely switched off | The pancreas sends digestive enzymes to the bowel, where they are activated. | on pancreas pancduct duodenum gallbladder; glow pancduct; from front .75
+- Switched on too early | A gallstone at the duct opening or heavy alcohol use lets trypsin wake up inside the gland. | cells pancreas enzyme=.7 granules=1
+- The gland digests itself | Cells, fat and vessels are attacked. | cells pancreas enzyme=1 dead=.8 vessels=.6 attack=.6
+- Swelling, bleeding, dead tissue | Fluid pours into the space behind the stomach. | on pancreas duodenum spleen; inflame pancreas 1; necrosis pancreas .6 "Dead tissue"; swell pancreas .4; hr 124; from front .75
+- The whole body reacts | Leaky vessels drop the pressure and can flood the lungs. Calcium may fall. | on pancreas lungs kidneys heart; necrosis pancreas .6; edema lungs .6; ischemia kidneys .5; hr 130; rr 28; from front 1.6
+= epi:Severe pain boring through to the back, eased by leaning forward; belly:Vomiting, swollen belly; whole:Fever, fast pulse; flank:Bruising is a late sign
++ IV fluids, strong pain relief, early feeding when tolerated, watch calcium, glucose, oxygen and urine. Lipase over 3 times normal supports the diagnosis.
+
+# bowel | digestive | Bowel obstruction | small bowel obstruction, ileus, SBO, volvulus | Small Bowel Obstruction @NBK448079
+- The tube is blocked | Scar bands from old surgery are the main cause, then hernias and tumours. | on intestine colon stomach; glow ileum; from front 1.1
+- It fills up behind the block | Swallowed air and litres of digestive fluid collect. | tube bowel narrow=.9 thick=.3 flow=.1
+- The bowel swells | It pushes hard at first, with waves of cramp, then tires. | on intestine stomach colon; swell jejunum .5 "Swollen bowel"; swell stomach .25; swell ileum .3; hr 112; from front 1.1
+- Fluid is lost into the bowel | The body dries out and salts fall. | tube bowel leak=.9 wide=.5 thick=.5 flow=.1
+- Strangled | If blood supply is cut, the wall dies and bursts within hours. | on intestine sma mesentery; necrosis jejunum .9 "Dying bowel"; hr 128; from front 1
+= belly:Cramping, swollen belly, no gas or stool; mouth:Vomiting, green then foul; whole:Dry, fast pulse
++ Nothing by mouth, nasogastric tube, IV fluids with electrolytes, measure output. Constant severe pain with fever means strangulation and surgery.
+
+# colonca | digestive | Colorectal cancer | colon cancer, bowel cancer, rectal cancer, polyps | Colon Cancer @NBK470380
+- It begins as a polyp | A gene called APC fails and a small growth appears on the lining. | block colon polyp=.7
+- Ten or so years of changes | KRAS and then p53 fail. The polyp becomes a cancer. | block colon tumor=.8 polyp=.4 bleed=.2
+- It breaks through the wall | It bleeds and may narrow the bowel. | block colon tumor=1 ulcer=.3 bleed=.5 inflam=.3
+- Where it sits matters | On the right it bleeds quietly and causes low iron. On the left it narrows the bowel. | on colon rectum sigmoid liver; tumor sigmoid 1 "Tumour"; tumor asccolon .8 "Tumour"; from front 1.1
+- Spread | Through lymph nodes, and through the portal vein to the liver. | on colon sigmoid liver lungs abnodes portal; tumor sigmoid 1; tumor liver .9; tumor lungs .4; swell abnodes .7; from front 1.6
+= belly:Change in bowel habit, blood in stool; whole:Tired from low iron, weight loss; llq:Cramps, narrow stools | pale .2
++ Screening from age 45 finds polyps before cancer. Low iron in a man or an older woman needs investigation. Stoma teaching: a pink, moist stoma is healthy.
+
+# cdiff | digestive | C. difficile infection | C diff, pseudomembranous colitis, antibiotic diarrhea | Clostridioides difficile infection @NBK431054
+- Antibiotics clear the good bacteria | The normal gut community protects the colon. | on colon intestine rectum; glow colon; from front 1.1
+- C. difficile takes the space | Its spores survive on hands and surfaces, are swallowed and wake in the colon. | block colon germs=1 mucus=.2
+- Toxins attack the lining | Toxins A and B break the cells apart. Fluid pours out. | block colon germs=.8 inflam=1 leak=.8 wbc=.8 shed=.6
+- Yellow plaques | Dead cells, fibrin and pus form patches called pseudomembranes. | on colon rectum sigmoid; pus colon .8 "Pseudomembranes"; inflame colon .7; hr 110; from front 1.1
+= belly:Watery diarrhoea 3 or more times a day, cramps, distinct smell; whole:Fever, dehydration
++ Contact precautions, gown and gloves. Wash hands with soap and water since alcohol gel does not kill spores. Stop the causing antibiotic, bleach-based cleaning.
+
+# pancca | digestive | Pancreatic cancer | pancreas tumour, PDAC | Pancreatic Cancer @NBK518996
+- Hidden behind the stomach | It grows for a long time before causing symptoms. | on pancreas stomach duodenum bileducts; glow pancreas; from front .85
+- Duct cells turn malignant | Most have a KRAS mutation, and build a dense scar around themselves. | cells pancreas tumor=.9 fibrosis=.8 vessels=.2 invade=.5
+- It presses on the bile duct | Tumours in the head block bile, so painless jaundice appears. | on pancreas bileducts gallbladder duodenum liver; tumor pancreas 1 @right "Tumour in the head"; swell bileducts .8; swell gallbladder .5; tint liver yellow .5; from front .8
+- It reaches nerves and vessels | Pain goes through to the back. It spreads early to liver and belly lining. | on pancreas liver celiac sma portal; tumor pancreas 1; tumor liver .7; from front 1
+= skin:Yellow skin, itching; epi:Dull pain through to the back; belly:Pale greasy stools, dark urine; whole:Weight loss, new diabetes | yellow .5
++ Enzymes with meals, pain relief, watch glucose and clots, early palliative support alongside treatment.
+
+# peritonitis | digestive | Peritonitis | perforated bowel, ruptured viscus | Septic Peritonitis @NBK526129
+- The belly lining is clean | A thin membrane covers the organs and holds only a little fluid. | on stomach intestine colon liver; from front 1.2
+- Something leaks | A burst ulcer, appendix or bowel spills acid, stool or germs. | block stomach ulcer=1 germs=.9 acid=.9 leak=.5
+- The lining inflames | Vessels leak litres of fluid and pus into the belly. Fibrin tries to wall it off. | on stomach intestine colon liver mesentery; inflame intestine .9; pus intestine .6; pus colon .5; hr 126; from front 1.1
+- The bowel stops, sepsis starts | Germs and toxins enter the blood. | tube capillary germs=.8 wbc=.8 leak=.9 wide=.5
+= belly:Severe pain, rigid as a board, worse with any movement; whole:Fever, fast pulse, lies very still; mouth:Vomiting | pale .3
++ Nothing by mouth, IV fluids and antibiotics, pain relief, urgent surgery. Watch for falling pressure and urine.
+
+# hernia | digestive | Hernia | inguinal hernia, strangulated hernia | Hernia @M000960
+- A weak place in the wall | The belly wall is thinner in the groin, where the cord to the testis passes. | on abwall inguinal intestine; glow inguinal; from front 1
+- Something pushes through | Lifting, coughing or straining forces fat or bowel into the gap. | on intestine abwall inguinal; swell ileum .2; glow inguinal; from front .8
+- Trapped | If it cannot slide back, stool and gas are blocked. | tube bowel narrow=.8 flow=.1 thick=.4
+- Strangled | The neck cuts off blood and the bowel dies. | on intestine inguinal; necrosis ileum .9 "Trapped, dying bowel"; hr 120; from front .9
+= pelvis:Groin lump that grows on standing or coughing; belly:Sudden constant pain, vomiting if strangled
++ A lump that becomes hard, painful, red or cannot be pushed back is an emergency. Do not force it. After repair no heavy lifting for several weeks.
+
+# fracture | musculo | Bone fracture and healing | broken bone, fracture, callus, broken arm, broken leg, broken wrist | Fracture Healing Overview @NBK551678
+- Force beats strength | A fall or blow breaks the hard outer bone and tears its vessels. | on tibiaL fibulaL; crack tibiaL 1 "Fracture"; from front .9
+- A clot fills the gap | Blood gathers in hours and brings cells and signals. | bone crack=1 wbc=.8 clasts=.2
+- A soft bridge | Over 2 to 3 weeks fibrous tissue and cartilage join the ends. | bone crack=.6 callus=.5 blasts=.6
+- A hard bridge | Osteoblasts turn it into woven bone over 6 to 12 weeks. | bone crack=.2 callus=1 blasts=1
+- Remodelling | For months to years osteoclasts and osteoblasts reshape it along the lines of load. | bone callus=.3 clasts=.6 blasts=.7
+= lcalf:Pain, swelling, odd shape, cannot bear weight; feet:Check colour, warmth, movement and feeling below the break
++ Splint as found, raise, ice. Check the 5 Ps: pain, pallor, pulse, tingling, paralysis. Breathlessness with confusion and tiny skin spots after a femur fracture suggests fat embolism.
+
+# osteo | musculo | Osteoporosis | brittle bones, low bone density, vertebral fracture, hip fracture | Osteoporosis in Females @NBK559156
+- Bone is always rebuilt | Osteoclasts remove old bone and osteoblasts lay new. Peak mass comes in the third decade. | bone clasts=.35 blasts=.6
+- Removal wins | After menopause, with age, steroids or low vitamin D, more is removed than replaced. | bone loss=.45 clasts=.9 blasts=.2
+- Struts thin and snap | Once the cross-links are lost, the bone cannot carry load. | bone loss=.95 clasts=.8 blasts=.1
+- Fragile places | The spine, hip and wrist break with small falls. | on spine hips femurs radius; porous spine .9; porous femurs .8; porous hips .6; crack lspine .7 "Crushed vertebra"; from front 1.7
+= back:Sudden back pain, loss of height, stooped; hip:Broken hip after a simple fall; whole:No symptoms before a fracture
++ Fall-proof the home, weight-bearing exercise, calcium and vitamin D. Bisphosphonate: empty stomach, full glass of water, upright for 30 minutes.
+
+# oa | musculo | Osteoarthritis | OA, degenerative joint disease, wear and tear arthritis | Osteoarthritis @NBK482326
+- Smooth cartilage | It lets bones glide almost without friction. | joint knee
+- The surface frays | Load, age, old injury and enzymes roughen and crack it. | joint knee wear=.45 fluid=.25
+- Down to bone | Cartilage is lost and bone rubs on bone. | joint knee wear=1 spur=.5 tear=.4
+- Bone reacts | It hardens and grows spurs, and the joint space narrows. | on kneebones menisci; porous kneebones .3; crack kneebones .3; glow kneebones; from front .8
+= knee:Ache with use, better with rest, stiff under 30 minutes in the morning; hands:Bony lumps on finger joints; hip:Groin pain
++ Exercise and muscle strength help most, weight loss, walking stick in the opposite hand, topical NSAID first. After joint replacement: clot prevention and early walking.
+
+# ra | musculo | Rheumatoid arthritis | RA, autoimmune arthritis | Rheumatoid Arthritis @NBK441999
+- It begins before the joints hurt | In people with certain genes, smoking or other triggers alter proteins, and antibodies form against them. | cells node ab=1 attack=.6
+- The joint lining is invaded | T cells, B cells and macrophages release TNF and IL-6. | joint pannus=.3 wbc=.9 ab=.7 fluid=.7
+- The lining overgrows | A thick sheet called pannus creeps over the cartilage. | joint pannus=1 wbc=.7 fluid=.6 wear=.3
+- Bone and cartilage are eaten | Joints loosen and drift out of line. | joint pannus=.9 erosion=1 wear=.8 wbc=.5
+- Not only joints | It can affect lungs, heart, eyes and blood. | on handbones wristbones lungs heart; inflame handbones 1; inflame wristbones .9; inflame lungs .3; from front 2
+= hands:Swollen, warm knuckles on both sides, stiff over an hour in the morning; whole:Tired, low fever, weight loss; feet:Sore balls of the feet
++ Early disease-modifying drugs prevent damage. Watch for infection, liver and blood counts on methotrexate with folic acid. Warm shower in the morning, joint protection.
+
+# gout | musculo | Gout | uric acid, gouty arthritis, podagra | Gout @NBK546606
+- Too much uric acid | It comes from breaking down purines. Kidneys that clear it slowly, alcohol, some diuretics and rich food raise it. | blood sugar=.3
+- Crystals form | In a cool joint it settles as sharp needles. | joint crystals=.6 fluid=.3
+- Neutrophils swallow them | They burst and release IL-1, and the joint flares within hours. | joint crystals=.9 wbc=1 fluid=.9
+- The big toe | The joint at its base is the classic first site. | on footbonesL toeL; inflame toeL 1 "Red-hot joint"; from front .35
+- Years of attacks | Lumps of crystals called tophi erode bone, and stones form in kidneys. | joint crystals=1 erosion=.8 wear=.6
+= toe:Sudden red, hot, swollen, extremely painful joint, often at night; whole:Slight fever; hands:Chalky lumps in long-term gout
++ Rest and raise, NSAID, colchicine or steroid early. Do not stop allopurinol during a flare. Plenty of water, less alcohol and sugary drinks.
+
+# osteomy | musculo | Osteomyelitis | bone infection | Osteomyelitis @NBK532250
+- Germs reach the bone | By blood, from a nearby ulcer, or through an injury or surgery. Staph aureus is most common. | blood germs=.8 wbc=.4
+- They settle where flow is slow | They stick to bone and form a film that hides them. | bone germs=.8 wbc=.4
+- Pus under pressure | Pus cannot escape hard bone, so it squeezes the vessels shut. | bone germs=.9 wbc=1 pus=.8 clasts=.6
+- Dead bone | A piece without blood, a sequestrum, shelters germs from antibiotics. | bone dead=.9 pus=.7 loss=.4 germs=.7
+= lcalf:Deep constant bone pain, warm swelling, draining wound; whole:Fever, may be absent in diabetes
++ Cultures before antibiotics, 4 to 6 weeks of treatment, line care, surgery to remove dead bone. Any ulcer that shows bone is infected until proven otherwise.
+
+# rhabdo | musculo | Rhabdomyolysis | muscle breakdown, crush injury | Rhabdomyolysis @NBK448168
+- Muscle is overwhelmed | Crush injury, lying long on the floor, extreme exercise, heat or some drugs. | on thighL thighR calfL calfR; ischemia thighL .9; from front 1.2
+- Cells run out of energy | Pumps stop, calcium floods in and enzymes dissolve the cell. | muscle skeletal ischemia=.6 edema=.5 torn=.5 beat=.05
+- The contents spill | Myoglobin, potassium, phosphate and CK rush into the blood. | muscle skeletal dead=.8 torn=.9 leak=1 beat=0
+- The kidneys clog | Myoglobin forms casts and poisons the tubules. | nephron casts=1 dead=.8 filtrate=.2 flow=.6
+- Potassium threatens the heart | It can cause sudden arrhythmia. | on heart kidneys thighL; electric heart .8; ischemia kidneys .7; necrosis thighL .7; hr 50; irregular; from front 2.3
+= legs:Painful, swollen, weak muscles; belly:Dark cola-coloured urine, little of it; chest:Palpitations
++ IV fluids early aiming for about 200 to 300 mL of urine an hour in adults as ordered, ECG and potassium, CK trend, check for compartment syndrome.
+
+# compartment | musculo | Compartment syndrome | acute compartment syndrome, fasciotomy | Acute Compartment Syndrome and Fasciotomy @NBK556153
+- Muscles in tight sleeves | Tough fascia wraps groups of muscle, nerve and vessels, and does not stretch. | on calfL tibiaL calfvesselsL; glow calfL; from front .8
+- Swelling inside | A fracture, crush, tight cast or returning blood flow raises the pressure. | on calfL tibiaL calfvesselsL; crack tibiaL .9; swell calfL .35; bleed calfL .5; from front .8
+- Veins are squeezed first | Blood gets in but not out, so pressure climbs further. | tube vein narrow=.95 leak=.9 flow=.1
+- Muscle and nerve die | Damage begins within about 6 hours. | muscle skeletal ischemia=1 dead=.6 edema=1 flow=.05 beat=0
+= lcalf:Pain far worse than expected, worse when toes are stretched; feet:Tingling; whole:Pulse can still be present until late
++ Remove or split casts and dressings, keep the limb at heart level, not raised, no ice. Call the surgeon at once for fasciotomy.
+
+# dmd | musculo | Duchenne muscular dystrophy | DMD, muscular dystrophy, Becker | Duchenne Muscular Dystrophy @NBK482346
+- One missing protein | A faulty gene on the X chromosome means no dystrophin, so it mainly affects boys. | muscle skeletal beat=.4
+- Membranes tear | Dystrophin anchors the fibre. Without it each contraction tears the membrane and calcium leaks in. | muscle skeletal torn=.7 leak=.6 beat=.4
+- Fibres die faster than they heal | Muscle is replaced by fat and scar. Calves may look big. | muscle skeletal dead=.3 fat=.9 fibrosis=.7 thin=.4 beat=.15
+- It climbs | Hips and thighs first, then arms, breathing muscles and heart. | on thighL thighR glutes heart diaphragm calfL calfR; atrophy thighL .9; atrophy thighR .9; atrophy glutes .8; swell calfL .3; swell calfR .3; from back 2.2
+= legs:Pushes on thighs to stand up, frequent falls, large calves; chest:Later weak breathing and heart; back:Curved spine
++ Steroids slow it. Keep joints moving, avoid long bed rest, yearly heart and breathing tests, no succinylcholine for anaesthesia.
+
+# disc | musculo | Herniated disc and sciatica | slipped disc, sciatica, lumbar disc herniation, radiculopathy | Disk Herniation @NBK441822
+- Cushions between bones | Each disc has a soft centre inside a tough ring. | on lspine ldisc cauda; glow ldisc; from left .8
+- The ring weakens | With age the centre dries and the ring cracks, most often at L4 to L5 and L5 to S1. | on lspine ldisc cauda; crack ldisc .8; from left .7
+- The centre pushes out | It presses on a nerve root and leaks irritating chemicals. | on lspine ldisc cauda sciatic; swell ldisc .3 "Disc bulging back"; inflame cauda .8; from back .8
+- Pain runs down the leg | The brain feels it along the path of the nerve. | on lspine ldisc sciatic tibialnerve; inflame sciatic 1 "Sciatic nerve"; inflame tibialnerve .7; from back 1.5
+= back:Low back pain; legs:Shooting pain below the knee, worse on coughing or sitting; feet:Tingling, weak foot lift
++ Keep moving gently, most settle in 6 to 12 weeks. Numbness in the saddle area or loss of bladder or bowel control is cauda equina: emergency surgery.
+
+# rotator | musculo | Rotator cuff tear | shoulder tear, impingement, supraspinatus | Rotator Cuff Injury @NBK547664
+- Four muscles hold the shoulder | They keep the ball of the arm bone centred in a shallow socket. | on rotatorcuff scapula humerus clavicle; glow supraspinatus; from back .6
+- A tendon wears thin | The supraspinatus tendon passes under a bony arch, has a poor blood supply and degenerates with age. | on rotatorcuff scapula humerus clavicle; inflame supraspinatus .9 "Worn tendon"; from back .5
+- It tears | A fall, or simply lifting, finishes it. | muscle skeletal torn=1 beat=.15 wbc=.4
+- The ball rides up | Without its hold the arm is weak overhead, and the muscle wastes and fills with fat. | muscle skeletal thin=.7 fat=.6 fibrosis=.3 beat=.1
+= rshoulder:Pain reaching overhead and at night lying on it; arms:Weak when lifting to the side
++ Pain relief, physiotherapy, avoid long immobilisation which stiffens the joint. After repair: sling, no active lifting until cleared.
+
+# meniscus | musculo | Meniscus tear | knee cartilage tear, torn meniscus, ACL, knee injury | Knee Meniscal Tears @NBK431067
+- Two C-shaped cushions | They spread load between thigh and shin bone. | joint knee
+- A twist on a bent knee | The meniscus is caught and split. In older knees it frays with little force. | joint knee tear=1 fluid=.4
+- Poor blood supply | Only the outer rim has vessels, so inner tears rarely heal. | joint knee tear=.9 wbc=.2 fluid=.8
+- Later wear | Losing the cushion loads the cartilage and speeds arthritis. | joint knee tear=1 wear=.7 spur=.3
+= knee:Pain on the joint line, clicking, locking, swelling over a day
++ Rest, ice, compression, raise. A knee locked in one position needs urgent review. Strengthen the thigh muscles.
+
+# sle | musculo | Lupus (SLE) | systemic lupus erythematosus, SLE | Systemic Lupus Erythematosus @NBK535405
+- Clearing dead cells goes wrong | Pieces of the cell nucleus stay around and alarm the immune system, driven by interferon. | cells node dead=.5 ab=.5 granules=.4
+- Antibodies against the self | B cells make antibodies to DNA and nuclear proteins. | blood ab=1 clump=.3 wbc=.4
+- Complexes settle in vessels and filters | Complement is used up and tissue is inflamed. | nephron deposits=1 wbc=.8 leak=.7 blood=.5
+- Many organs at once | Skin, joints, kidneys, blood, heart and lung linings and brain. | on heart lungs kidneys brain handbones; inflame kidneys .9; inflame lungs .4; inflame heart .5; inflame handbones .8; patches brain .4; from front 2.2
+= face:Butterfly rash across cheeks after sun; hands:Sore swollen joints; whole:Deep fatigue, fever; chest:Pain on breathing in; feet:Swelling if kidneys are involved | red .08
++ Sun protection, hydroxychloroquine with eye checks, urine protein at every visit, infection watch. Pregnancy needs planning.
+
+# anky | musculo | Ankylosing spondylitis | axial spondyloarthritis, bamboo spine | Ankylosing Spondylitis @NBK470173
+- Where tendon meets bone | Inflammation starts at these anchor points, often in people with HLA-B27. | on sacrum hips spine; inflame sacrum 1 "Inflamed sacroiliac joints"; from back 1
+- Immune cells erode the edge | TNF and IL-17 drive the damage. | joint pannus=.4 wbc=.8 erosion=.7
+- New bone fills in | Healing overshoots, and bony bridges grow between vertebrae. | bone callus=.9 blasts=1 clasts=.2
+- A fused spine | The spine becomes stiff and brittle like bamboo. | on spine ribs sacrum hips; fibrosis spine .9 "Fused spine"; from back 1.4
+= back:Low back pain and stiffness before age 45, better with movement, worse at rest; eyes:Painful red eye; chest:Ribs do not expand fully
++ Daily stretching and posture, sleep flat, NSAIDs then biologics. Any neck injury is an unstable fracture until proven otherwise.
+
+# rickets | musculo | Osteomalacia and rickets | vitamin D deficiency, soft bones | Osteomalacia @NBK551616
+- Vitamin D brings in calcium | Skin makes it in sunlight, then liver and kidney activate it. | on liver kidneys intestine; glow kidneys; glow liver; from front 1.5
+- Without it calcium runs short | The gut absorbs little, and the body takes calcium from bone. | block bowel leak=.2
+- New bone stays soft | The protein frame is laid but not hardened. | bone soft=1 loss=.25 blasts=.6 clasts=.5
+- Bones bend or crack | Children's legs bow. Adults have aching hips and small cracks. | on femurs tibias hips spine; porous femurs .6; crack femurs .5; porous tibias .5; from front 1.5
+= legs:Aching bones, waddling walk, bowed legs in children; hip:Hip pain; whole:Weak thigh muscles
++ Vitamin D and calcium, safe sunlight, check calcium levels. Ask about covered skin, gut disease and seizure medicines.
+
+# bph | repro | Enlarged prostate (BPH) | BPH, benign prostatic hyperplasia, urinary retention, prostate | Benign Prostatic Hyperplasia @NBK558920
+- The prostate wraps the urethra | It sits under the bladder with the urine tube running through it. | on prostate bladder urethra rectum; glow prostate; from left .5
+- It grows from the inside | With age, hormones make the inner zone multiply. | cells prostate grow=1 granules=.5
+- The tube is squeezed | Tissue bulk and tight muscle both narrow it. | tube duct narrow=.9 thick=.6 flow=.3
+- The bladder strains | Its wall thickens, then tires and stays partly full. | on bladder prostate ureters kidneys; swell prostate .6 "Enlarged prostate"; swell bladder .4; from front 1
+- Pressure backs up | Urine left behind breeds infection and stones and can harm the kidneys. | on bladder prostate ureters kidneys; swell bladder .5; swell ureters .7; swell kidneys .2; from front 1.3
+= pelvis:Weak stream, straining, dribbling, not empty; belly:Up at night to pass urine; whole:Sudden inability to pass urine is an emergency
++ Bladder scan, catheter for retention. Avoid decongestants and antihistamines. Alpha blockers cause dizziness on standing.
+
+# prostateca | repro | Prostate cancer | prostate adenocarcinoma, PSA | Prostate Cancer @NBK470550
+- It starts at the outer edge | So it seldom blocks urine early. | on prostate bladder rectum seminal; tumor prostate .7 @back "Tumour"; from left .45
+- Fed by testosterone | Hormone signals tell the cancer cells to grow. | cells prostate tumor=.9 vessels=.4 granules=.4
+- It breaks out | Through the capsule to the seminal vesicles and nearby nodes. | cells prostate tumor=1 invade=.9 vessels=.6
+- It favours bone | The spine and pelvis are common sites, with dense painful deposits. | on prostate spine sacrum hips; tumor prostate 1; tumor lspine .7; tumor hips .6; from front 1.6
+= pelvis:Often no symptoms, later weak stream or blood; back:New back pain; legs:Weakness with back pain is an emergency
++ Discuss PSA testing. After surgery: catheter care, bladder training, sexual health support. New back pain with weak legs means cord compression.
+
+# torsion | repro | Testicular torsion | twisted testicle | Testicular Torsion @NBK448199
+- The testis hangs on a cord | The cord carries its artery, vein and duct. | on testes epididymis deferens; glow testes; from front .5
+- It twists | Often in teenagers whose testis is loosely attached. | on testes epididymis deferens; swell testisL .3; tint testisL purple .5 "Twisted cord"; from front .4
+- Veins close first, then the artery | It swells, turns blue and starves. | tube vein narrow=1 flow=.05 leak=.6
+- Hours count | Most can be saved within 6 hours, few after 24. | cells testis dead=1 vessels=.1 shrink=.3
+= pelvis:Sudden severe pain on one side, high-riding testis; belly:Nausea, vomiting
++ Call urology at once. Do not wait for a scan if signs are clear. Nothing by mouth, prepare for surgery.
+
+# endometriosis | repro | Endometriosis | pelvic pain, endometrioma | Endometriosis @NBK567777
+- Womb lining in the wrong place | Tissue like the lining of the womb grows outside it, on ovaries, tubes and the pelvic wall. | female; on uterus ovaries tubes bladder rectum; patches ovaries .9; patches tubes .7 "Implants"; from front .6
+- It follows the monthly cycle | Hormones make it thicken and bleed, but the blood has no way out. | block womb inflam=.7 bleed=.9 shed=.6
+- Inflammation and scar | The body reacts with inflammation, nerves grow in and organs stick together. | cells ovary fibrosis=.8 attack=.6 vessels=.7
+- Cysts and lost fertility | Old blood collects in ovarian cysts, and scar can block the tubes. | female; on uterus ovaries tubes; swell ovaryL .8 "Cyst of old blood"; bleed ovaryL .7; fibrosis tubes .8; from front .5
+= pelvis:Severe period pain, pain with sex; belly:Pain on opening bowels, bloating; back:Low back ache; whole:Tired, trouble conceiving
++ Believe the pain. NSAIDs, hormonal treatment, surgery when needed. Keep a symptom diary, offer fertility and emotional support.
+
+# pcos | repro | Polyendocrine metabolic ovarian syndrome (PMOS, once called PCOS) | polycystic ovary syndrome, PCOS, PMOS, polycystic ovarian, anovulation | Polyendocrine metabolic ovarian syndrome @M000369
+- Hormones out of step | The pituitary releases more LH than FSH. | female; on pituitary uterus ovaries brain; glow pituitary; glow ovaries; from front 2.6
+- Insulin adds fuel | High insulin makes the ovaries produce more androgens. | cell insulin signal=1 resist=.6 channel=.5 cargo=1
+- Follicles stall | Many start to grow but none is released, so they line up as small cysts. | cells ovary grow=.6 granules=.8 enzyme=.3
+- No ovulation | Periods are rare, and the womb lining builds up without shedding. | female; on uterus ovaries tubes; swell ovaries .5 "Many small follicles"; cysts ovaries .8; from front .5
+= pelvis:Irregular or missing periods; face:Acne, facial hair; belly:Weight around the middle; whole:Trouble conceiving, higher diabetes risk
++ Small weight loss can restore cycles. Check glucose, lipids and blood pressure, ask about mood. Regular bleeding protects the womb lining.
+
+# ectopic | repro | Ectopic pregnancy | tubal pregnancy | Ectopic Pregnancy @NBK539860
+- The normal journey | The egg is fertilised in the tube and swept to the womb by tiny hairs. | female; on uterus tubes ovaries; glow tubes; from front .5
+- It gets stuck | Past infection, surgery, smoking or endometriosis damages the tube. | tube duct narrow=.6 dead=.8 stone=.35 flow=.2
+- It implants in the tube | The embryo burrows into a wall that is far too thin. | female; on uterus tubes ovaries; swell tubeL .9 "Pregnancy in the tube"; glow tubeL; from front .45
+- The tube bursts | Usually by 6 to 10 weeks. Heavy bleeding fills the belly. | female; on uterus tubes ovaries; bleed tubeL 1; bleed uterus .4; hr 138; weak .4; from front .5
+= pelvis:One-sided pain, light bleeding, missed period; rshoulder:Shoulder-tip pain from blood under the diaphragm; whole:Faint, pale, fast pulse | pale .55
++ Any woman of child-bearing age with belly pain needs a pregnancy test. Two IV lines, blood group and Rh, prepare for surgery. Anti-D if Rh negative.
+
+# preeclampsia | repro | Preeclampsia | eclampsia, toxemia, HELLP, high blood pressure in pregnancy | Preeclampsia @NBK570611
+- The placenta's arteries stay narrow | Early in pregnancy they should widen, but do not. | tube artery narrow=.6 thick=.6 flow=.4
+- A starved placenta sends out signals | They injure the vessel lining all over the mother's body. | tube capillary dead=.9 leak=.7 plt=.8
+- Vessels tighten and leak | Pressure rises after 20 weeks and protein leaks into urine. | nephron swell=.7 leak=.9 flow=.5
+- Organs are hurt | The brain, liver, kidneys and clotting all suffer. A seizure makes it eclampsia. | on brain liver kidneys heart; edema brain .8; necrosis liver .5; ischemia kidneys .7; electric brain .5; hr 104; from front 1.8
+= head:Severe headache; eyes:Flashing lights, blurred vision; ruq:Pain under the right ribs; face:Sudden swelling of face and hands; whole:Pressure 140/90 or above
++ Magnesium sulphate prevents seizures: check reflexes, breathing and urine, keep calcium gluconate ready. Quiet room, control pressure. Delivery is the cure, and risk continues for weeks after birth.
+
+# breastca | repro | Breast cancer | ductal carcinoma, mammary carcinoma | Breast Cancer @NBK482286
+- Milk ducts and lobules | Most breast cancers begin in the lining of a duct. | female; on breasts ribs; glow breasts; from front .8
+- Cells fill the duct | Oestrogen, age and genes such as BRCA1 and BRCA2 play a part. | cells breast tumor=.45 vessels=.2
+- They break through | The cancer enters surrounding tissue and calls in vessels. | cells breast tumor=1 vessels=1 invade=.9
+- A hard lump | It may pull on the skin or nipple. | female; on breasts axnodes ribs; tumor breastL 1 @.1,.3,.1,.35 "Tumour"; from front .8
+- First stop: the armpit nodes | Then bone, lung, liver and brain. | female; on breasts axnodes lungs liver spine; tumor breastL 1 @.1,.3,.1,.35; tumor axnodes .9; tumor liver .5; tumor lspine .5; from front 1.4
+= lchest:New painless hard lump, dimpled skin, nipple change or discharge; larm:Lump in the armpit
++ Mammogram screening finds it early. After node removal: no blood pressure or needles in that arm, early arm exercises, watch for lymphedema.
+
+# cervca | repro | Cervical cancer | HPV, cervix cancer | Cervical Cancer @NBK431093
+- A very common virus | HPV passes on through sex. Most people clear it within 2 years. | cell virus virus=1 inside=.9
+- High-risk types stay | HPV 16 and 18 switch off the cell's brakes, p53 and Rb. | cells gland virus=.9 tumor=.3
+- Slow change | Precancer develops over years, which screening can catch. | cells gland tumor=.7 virus=.4
+- Cancer of the cervix | It grows into nearby tissue and can block the ureters. | female; on cervix uterus vagina bladder ureters; tumor cervix 1 "Tumour"; from front .6
+= pelvis:Bleeding after sex or between periods, watery discharge; back:Pain and leg swelling in late disease
++ HPV vaccine, best before first contact. Regular Pap or HPV tests. Any bleeding after menopause needs checking.
+
+# fibroid | repro | Uterine fibroids | leiomyoma, myoma, heavy periods | Uterine Leiomyomata @NBK546680
+- Muscle of the womb | A single muscle cell starts to multiply. | cells gland tumor=.4 fibrosis=.4
+- Hormones feed it | It grows during the fertile years and shrinks after menopause. It is benign. | cell estrogen signal=1 cargo=.8 inside=.7
+- Where it sits decides the symptoms | Under the lining it causes heavy bleeding. Large ones press on bladder and bowel. | female; on uterus bladder rectum ovaries; tumor uterus 1 @.2,.4,.4,.5 "Fibroid"; swell uterus .4; from front .55
+- Heavy bleeding | Monthly loss can lead to low iron. | block womb bleed=1 shed=.6 thick=.6
+= pelvis:Heavy, long periods, pressure, frequent urination; whole:Tired and pale from low iron | pale .3
++ Count pads, check haemoglobin, iron. Treatment depends on symptoms and wish for children.
+
+# pid | repro | Pelvic inflammatory disease | PID, salpingitis, chlamydia, gonorrhea | Pelvic Inflammatory Disease @NBK499959
+- Infection climbs | Chlamydia, gonorrhoea or vaginal bacteria pass the cervix. | female; on cervix uterus tubes ovaries vagina; inflame cervix 1; glow uterus; from front .55
+- The tubes inflame | The delicate hair cells are destroyed and pus collects. | tube duct germs=.9 wbc=.9 dead=.8 thick=.5
+- Abscess | Tube and ovary can fuse into a pocket of pus. | female; on uterus tubes ovaries; pus tubes 1 "Pus in the tube"; pus ovaryL .7; swell tubes .5; hr 112; from front .5
+- Scar stays | Blocked tubes cause infertility, ectopic pregnancy and long-term pain. | female; on uterus tubes ovaries; fibrosis tubes 1; from front .5
+= pelvis:Dull lower belly pain, pain on moving the cervix, discharge; whole:Fever
++ Treat early, even before results. Finish antibiotics, treat partners, no sex until all are treated. Test for pregnancy and other infections.
+
+# ovca | repro | Ovarian cancer | ovary tumour | Epithelial Ovarian Cancer @NBK567760
+- Quiet start | Many begin at the end of the tube and settle on the ovary. | female; on ovaries tubes uterus; tumor ovaryR .7; from front .5
+- Fast division | Faulty p53, and sometimes BRCA genes, allow it. | cells ovary tumor=1 vessels=.7
+- Cells float away | They shed into belly fluid and seed the lining. | female; on ovaries uterus intestine liver mesentery; tumor ovaryR 1; tumor intestine .5; tumor mesentery .7 "Seeds on the lining"; from front 1.1
+- Fluid builds up | Ascites swells the belly, and bowel can be blocked. | tube capillary leak=1 wbc=.2
+= belly:Bloating, swollen belly, full quickly; pelvis:Pelvic pressure, frequent urination; whole:Tired, weight change
++ New bloating most days for weeks in a woman over 50 deserves a check. After surgery watch bowel function, clots and nutrition.
+
+# ida | blood | Iron deficiency anemia | anemia, anaemia, low iron, IDA | Iron Deficiency and Microcytic Hypochromic Anemia @NBK560876
+- Iron is lost or missing | Heavy periods, slow bleeding from the gut, pregnancy, poor diet or poor absorption. | on stomach duodenum colon uterus; glow duodenum; bleed colon .3; from front 1.3
+- Stores empty first | Ferritin falls long before the blood count does. | bone marrow=1 blasts=.1 clasts=.1
+- Small pale cells | Without iron the marrow cannot fill red cells with haemoglobin. | blood size=.7 pale=1 rbc=.7
+- Less oxygen carried | The heart speeds up to make up for it. | on heart lungs; hr 112; tint heart pale .4; from front 1
+= whole:Tired, breathless on effort; skin:Pale, cold hands; mouth:Sore tongue, craving ice; hands:Brittle, spoon-shaped nails | pale .6
++ Find the source of the loss. Iron on alternate days or daily, with vitamin C, away from tea, milk and antacids. Stools turn dark. Recheck in 4 weeks.
+
+# b12 | blood | Vitamin B12 deficiency anemia | pernicious anemia, megaloblastic anemia, macrocytic | Vitamin B12 Deficiency @NBK441923
+- B12 needs an escort | Stomach cells make intrinsic factor, which carries B12 to the end of the small bowel. | on stomach ileum intestine; glow stomach; glow ileum; from front 1.1
+- The escort is missing | In pernicious anaemia the immune system attacks these stomach cells. Diet, surgery and metformin are other causes. | block stomach wbc=.8 thin=.8 inflam=.3 acid=.05
+- Cells cannot divide well | Red cells come out few and too large. | blood big=1 size=1.15 rbc=.55
+- Nerves suffer too | Myelin in the cord and nerves breaks down, sometimes without anaemia. | neuron myelin=.3 fire=.4 dead=.2
+= whole:Tired, pale; mouth:Smooth, sore red tongue; feet:Tingling, unsteady walk; head:Memory and mood change | pale .4
++ B12 by injection or high-dose tablets, often for life. Folate alone hides the anaemia while nerve damage goes on. Fall safety.
+
+# sickle | blood | Sickle cell disease | sickle cell anemia, vaso-occlusive crisis, HbS | Sickle Cell Disease @NBK482164
+- One changed letter | A change in the beta-globin gene makes haemoglobin S. It is inherited from both parents. | blood rbc=1
+- Low oxygen bends the cell | Haemoglobin S sticks together into stiff rods and the cell takes a sickle shape. Cold, dehydration and infection set it off. | blood sickle=.8 rbc=.85
+- A traffic jam | Stiff cells stick to vessel walls and block small vessels. | tube capillary sickle=1 clot=.35 wbc=.5 flow=.2
+- Pain and organ damage | Tissue beyond the block starves: bones, lungs, spleen, brain. | on femurs lungs spleen brain spine kidneys; ischemia femurs .8; ischemia lungs .5; atrophy spleen .8; hr 108; from front 2.1
+- Cells die young | They last 10 to 20 days instead of 120, so anaemia and jaundice follow. | blood sickle=.5 rbc=.45 frag=.3
+= whole:Sudden severe pain in bones; chest:Chest pain, fever, low oxygen (acute chest syndrome); skin:Pale, yellow eyes; hands:Swollen fingers in babies | yellow .25
++ Treat pain within an hour and believe it. Fluids, warmth, oxygen if low. Fever over 38.5 is an emergency. Watch for stroke, chest syndrome and a suddenly large spleen.
+
+# thal | blood | Thalassemia | beta thalassemia, Cooley anemia | Beta Thalassemia @NBK531481
+- Haemoglobin needs matching chains | Two alpha and two beta chains make one unit. | blood rbc=1
+- Too few beta chains | Leftover alpha chains clump and kill red cells while still in the marrow. | bone marrow=1 leuk=.3 dead=.1
+- Small, pale, fragile cells | Few reach the blood, and they do not last. | blood size=.72 pale=.8 rbc=.5 frag=.3
+- Marrow expands, iron builds up | Bones widen, spleen and liver swell. Transfusions add iron that harms heart and liver. | on spleen liver heart skull pancreas; swell spleen .7; swell liver .25; tint liver bronze .6; tint heart bronze .4; from front 1.6
+= whole:Tired, pale, slow growth; face:Prominent cheek and forehead bones; belly:Large spleen; skin:Bronze tint from iron | pale .4
++ Transfusion checks, iron-removing medicine, infection risk after spleen removal, genetic counselling. Carriers do not need iron unless tests show it is low.
+
+# aiha | blood | Hemolytic anemia | autoimmune hemolytic anemia, AIHA, G6PD, hemolysis | Hemolytic anemia @M000571
+- Red cells normally live 120 days | Then the spleen recycles them. | blood rbc=1
+- Marked for removal | In the immune form, antibodies stick to red cells. In G6PD deficiency, some drugs or fava beans damage them instead. | blood ab=1 clump=.4
+- Bites from the spleen | Macrophages nibble the membrane, leaving round, fragile cells. | blood sphere=.8 ab=.5 rbc=.55
+- Broken cells spill out | Bilirubin rises and turns the skin yellow, and the spleen swells. | on spleen liver heart; swell spleen .5; tint liver yellow .4; hr 112; from front 1.2
+= skin:Pale and yellow; belly:Dark urine, fullness on the left; whole:Tired, breathless; back:Back pain in a sudden attack | yellow .45
++ Compare haemoglobin, reticulocytes, LDH, bilirubin and Coombs test. Steroids for the warm immune type. Keep a list of drugs to avoid in G6PD deficiency.
+
+# leukemia | blood | Leukemia | AML, ALL, acute leukemia, blood cancer | Acute Myeloid Leukemia @NBK507875
+- The marrow is the factory | Stem cells grow into red cells, white cells and platelets. | bone marrow=1 blasts=.1 clasts=.05
+- One cell goes wrong | Mutations stop it maturing but let it multiply. | bone leuk=.45 blasts=.05 clasts=.05
+- Blasts take over | Immature cells crowd out everything else. | bone leuk=1 blasts=0 clasts=0
+- Shortage in the blood | Too few red cells, too few platelets, and white cells that do not work. | blood blasts=.9 rbc=.45 plt=.05 wbc=.05
+- They settle elsewhere | Liver, spleen, gums, nodes and sometimes the brain linings. | on spleen liver cervnodes axnodes femurs; swell spleen .6; swell liver .25; swell cervnodes .7; from front 1.8
+= skin:Bruises, tiny red spots, pale; whole:Tired, fever, infections; mouth:Bleeding or swollen gums; legs:Bone pain | petechiae .5
++ Any fever over 38 with low neutrophils: antibiotics within the hour. No rectal temperatures or injections into muscle. Bleeding precautions, watch for tumour lysis.
+
+# cll | blood | Chronic myeloid leukemia | CML, Philadelphia chromosome, chronic leukemia | Chronic Myelogenous Leukemia @NBK531459
+- Two chromosomes swap ends | Pieces of 9 and 22 trade places and make the Philadelphia chromosome. | cells node glow=.4 granules=.2
+- A switch stuck on | The new BCR-ABL protein tells the cell to keep dividing. | cell virus signal=0 inside=.6 cargo=.3
+- Too many white cells | They mature, but far too many are made. | blood wbc=1 blasts=.3 plt=.9
+- The spleen swells | It fills with these cells. Without treatment it turns into acute leukaemia. | on spleen liver stomach; swell spleen .8 "Very large spleen"; from front 1.1
+= belly:Fullness on the left, full after small meals; whole:Tired, night sweats, weight loss
++ Daily tablets that block BCR-ABL control it for most people, so never skip doses. Regular blood tests, avoid blows to the belly with a large spleen.
+
+# lymphoma2 | blood | Lymphoma | Hodgkin lymphoma, non-Hodgkin lymphoma, swollen lymph nodes | Hodgkin Lymphoma @NBK499969
+- Nodes filter lymph | Lymphocytes wait there for germs. | on cervnodes axnodes mednodes ingnodes thoracicduct spleen; glow cervnodes; from front 1.6
+- A lymphocyte turns malignant | In Hodgkin lymphoma these are giant Reed-Sternberg cells with two mirror nuclei. | cells node tumor=.5 grow=.2
+- They call a crowd | Signals bring in many normal cells, so the node swells. | cells node tumor=.7 attack=.7 vessels=.5
+- It spreads node to node | Hodgkin usually moves in order from one group to the next. | on cervnodes axnodes mednodes spleen ingnodes abnodes; swell cervnodes 1; tumor cervnodes .9 "Enlarged nodes"; tumor mednodes .8; swell mednodes .8; from front 1.6
+= neck:Painless, rubbery lump; whole:Fever, drenching night sweats, weight loss; skin:Itching; chest:Cough or pressure from nodes in the chest
++ Any node that stays large over 4 weeks needs review. During treatment watch for infection, and for face swelling that suggests pressure on the vena cava.
+
+# myeloma | blood | Multiple myeloma | plasma cell cancer, MM | Multiple Myeloma @NBK534764
+- Plasma cells make antibodies | Each makes one kind to fight infection. | cells node ab=.7 granules=.6
+- One clone multiplies | It fills the marrow and makes a useless antibody. | bone leuk=.9 tumor=.3 blasts=.05
+- Holes in the bone | It switches on osteoclasts and stops repair. | bone loss=.7 clasts=1 tumor=.8 blasts=0
+- Kidneys clog | Light chains form casts in the tubules, and high calcium adds harm. | nephron casts=1 dead=.5 filtrate=.3
+= back:Bone pain, broken vertebra; whole:Tired, repeated infections; mouth:Thirst from high calcium; belly:Constipation, foamy urine | pale .3
++ Remember CRAB: calcium, renal, anaemia, bone. Plenty of fluids, no NSAIDs, gentle handling, new leg weakness is an emergency.
+
+# hiv | blood | HIV and AIDS | HIV, AIDS, human immunodeficiency virus | HIV and AIDS @NBK534860
+- It enters by blood or sex | Or from mother to child. The virus looks for cells with a CD4 receptor. | cell virus virus=1 signal=.8
+- It writes itself into the cell | The enzyme reverse transcriptase turns its RNA into DNA, which joins the cell's own DNA. | cell virus virus=.7 inside=1 channel=.4
+- Helper T cells are lost | New viruses burst out and CD4 cells fall over years. | cells node virus=1 dead=.7 attack=.3
+- The defence collapses | Below 200 CD4 cells, harmless germs become deadly. That is AIDS. | on cervnodes axnodes lungs brain thymus; atrophy cervnodes .6; patches lungs .8 "Opportunistic infection"; from front 1.5
+= whole:Flu-like illness 2 to 4 weeks after infection, then years without symptoms; mouth:Thrush; chest:Pneumonia; skin:Rashes; neck:Swollen nodes
++ Daily treatment keeps the virus undetectable, and undetectable means it is not passed on by sex. Adherence support, vaccines, PrEP for partners.
+
+# hemophilia | blood | Hemophilia | haemophilia, factor VIII deficiency, bleeding disorder | Hemophilia A @NBK470265
+- Clotting is a chain | Factors switch each other on and end in a fibrin mesh. | tube artery rupture=.5 clot=.6 plt=.8
+- One link is missing | Factor VIII is low in type A, and factor IX in type B. The gene is on the X chromosome, so mostly boys are affected. | blood plt=.8 fibrin=.1
+- Platelets plug, fibrin does not hold | Bleeding starts again hours after an injury. | tube artery rupture=.7 plt=1 leak=.8 clot=.1
+- Bleeding into joints | Blood inflames the lining, and repeated bleeds destroy the joint. | joint knee fluid=1 pannus=.5 wear=.7 wbc=.3
+= knee:Warm, swollen, painful joint; skin:Large deep bruises; head:Headache after a bump is an emergency
++ Give the missing factor first, then examine. No aspirin, NSAIDs or injections into muscle. Rest, ice, compress, raise.
+
+# itp | blood | Immune thrombocytopenia (low platelets) | ITP, thrombocytopenia, low platelets | Immune Thrombocytopenia @NBK562282
+- Platelets plug tiny leaks | Every day small vessels are sealed without notice. | blood plt=1
+- Antibodies coat them | Often after a viral infection in children, or without a known cause in adults. | blood plt=.6 ab=.8
+- The spleen eats them | Macrophages clear coated platelets quickly. | on spleen liver; glow spleen; inflame spleen .5; from front 1
+- Leaks show in the skin | Pinpoint red spots appear where pressure is highest. | block skin inflam=.3 bleed=.35 thin=.2
+= legs:Tiny red spots that do not fade; skin:Easy bruising; mouth:Bleeding gums, nosebleeds; head:Severe headache means possible brain bleed | petechiae .8
++ Soft toothbrush, no aspirin or NSAIDs, no straining, no contact sport. Below 10,000 to 20,000 platelets the risk of serious bleeding rises.
+
+# dic | blood | Disseminated intravascular coagulation | DIC, consumptive coagulopathy | Disseminated Intravascular Coagulation @NBK441834
+- Something floods the blood with a clotting signal | Sepsis, major injury, cancer or a problem at birth releases tissue factor. | tube capillary germs=.5 dead=.6 wbc=.6
+- Clots form everywhere | Tiny clots block small vessels in many organs. | tube capillary clot=.8 plt=1 flow=.2
+- Supplies run out | Platelets, fibrinogen and factors are used up. | blood plt=.05 fibrin=.8 frag=.5 rbc=.7
+- Now it bleeds | Clotting and bleeding happen at the same time while organs fail. | on kidneys lungs brain liver heart; petechiae kidneys .8; bleed lungs .5; petechiae brain .6; ischemia liver .5; hr 134; from front 1.6
+= skin:Bleeding from drip sites, bruises, black fingertips; mouth:Bleeding gums; whole:Shock; belly:Blood in urine | petechiae .9
++ Treat the cause. Low platelets and fibrinogen with long PT and high D-dimer point to it. Platelets and plasma if bleeding. Pressure on puncture sites, no new needles than needed.
+
+# malaria | blood | Malaria | Plasmodium, mosquito fever | Malaria Overview @NBK551711
+- A mosquito bite | A female Anopheles injects parasites, which reach the liver within an hour. | on liver skin; glow liver; from front 1.4
+- They multiply in liver cells | One becomes thousands over a week or more, without symptoms. | liver germs=.8 dead=.15
+- They invade red cells | Inside, they eat haemoglobin and grow. | blood parasite=1
+- Cells burst together | New parasites and debris cause the wave of chills and fever. | blood parasite=.8 frag=.7 rbc=.6
+- Sticky cells block the brain | In falciparum malaria, infected cells cling to small vessels. | on brain spleen liver kidneys; petechiae brain .8 "Cerebral malaria"; swell spleen .5; ischemia kidneys .5; hr 124; from front 2.1
+= whole:Waves of chills, high fever, then sweating; head:Headache, confusion is an emergency; skin:Pale, yellow; belly:Large spleen | yellow .2
++ Fever in anyone back from a malaria area is malaria until a blood film says no. Repeat the film. Check glucose, watch for confusion and dark urine.
+
+# anaphylaxis | blood | Anaphylaxis (severe allergy) | allergic reaction, allergy, anaphylactic shock, bee sting | Anaphylaxis @NBK482124
+- The first meeting | Exposure to a food, sting or drug makes IgE antibodies, which sit on mast cells and wait. | cell histamine signal=.2 degran=0
+- The second meeting | The allergen links the antibodies and mast cells burst within seconds to minutes. | cell histamine signal=1 degran=1
+- Vessels open and leak | Up to a third of the fluid can leave the blood within about 10 minutes. | tube capillary wide=.9 leak=1
+- The airway swells shut | Throat and bronchi swell and tighten. | tube airway narrow=.8 thick=1 mucus=.4
+- Pressure collapses | Without adrenaline the heart runs empty. | on heart larynx tongue lungs trachea; swell tongue .4; inflame larynx 1 "Swollen airway"; hr 142; weak .6; rr 34; from left 1.2
+= skin:Hives, flushing, itching; mouth:Swollen lips and tongue; neck:Tight throat, hoarse voice, high-pitched breathing; chest:Wheeze; belly:Cramps, vomiting; whole:Faint | red .35
++ Adrenaline into the outer thigh now, repeat every 5 to 15 minutes. Lie flat with legs up, or sit up if breathing is hard. Oxygen, fluids, observe for a second wave.
+
+# lymphoma | blood | Lymphedema | swollen arm, lymphatic obstruction, elephantiasis | Lymphedema @NBK537239
+- Lymph vessels are the drains | They return about 2 to 4 litres of fluid a day to the blood. | on thoracicduct axnodes ingnodes cervnodes; glow thoracicduct; from front 1.8
+- The drain is blocked | Node surgery, radiation, infection or a condition present from birth. | on axnodes armveinsL; atrophy axnodes 1 "Nodes removed or scarred"; from front 1.1
+- Protein-rich fluid stays | It draws in more water and white cells. | block skin edema=.9 wbc=.6 leak=.4
+- Tissue hardens | Fat and scar build up, and infections come easily. | block skin edema=.8 scar=.9 thick=.8 inflam=.3
+= larm:Heavy, tight, swollen arm; hands:Skin on the finger cannot be pinched up; legs:Leg swelling after pelvic surgery
++ No blood pressure, needles or tight sleeves on that side. Skin care, compression, special massage, exercise. Redness with fever needs antibiotics the same day.
+
+# sepsisLymph | blood | Enlarged or ruptured spleen | splenic rupture, splenic sequestration, splenomegaly, mono | Splenic Sequestration Crisis @NBK553164
+- A soft, blood-rich filter | The spleen sits under the left ribs, clears old red cells and holds immune cells. | on spleen stomach ribs kidneyL; glow spleen; from left 1.2
+- It swells | Mono, portal hypertension, leukaemia, or sickle cells trapped inside it. | on spleen stomach kidneyL; swell spleen .8 "Enlarged spleen"; from front .9
+- It traps or tears | In sequestration a large part of the blood is caught in it. A blow can tear its thin capsule. | on spleen stomach kidneyL; bleed spleen 1; swell spleen .7; hr 134; weak .4; from front .9
+- Shock | Blood pools in the belly or in the spleen itself. | blood rbc=.3 plt=.3
+= belly:Pain in the upper left, rigid belly; lshoulder:Pain in the left shoulder tip; skin:Pale, cold, fast pulse | pale .6
++ With a large spleen: no contact sport and do not press hard on it. After removal: vaccines, and any fever is an emergency.
+
+# mono | blood | Mononucleosis | mono, glandular fever, EBV, Epstein-Barr | Mononucleosis @NBK470387
+- Passed on by saliva | Epstein-Barr virus infects the throat. The incubation is about 4 to 7 weeks. | on tongue pharynx cervnodes; inflame pharynx .9; glow cervnodes; from left .8
+- It hides in B cells | T cells multiply to fight them. These are the unusual lymphocytes seen on a blood film. | cells node virus=.8 attack=1
+- Nodes, tonsils and spleen swell | The spleen is soft and can tear. | on cervnodes spleen liver axnodes; swell cervnodes .9; swell spleen .7 "Swollen, fragile spleen"; from front 1.4
+- Then it sleeps | The virus stays for life in a few B cells, usually without trouble. | cells node virus=.15 attack=.2
+= neck:Swollen nodes at the back of the neck; mouth:Very sore throat, white patches; whole:Deep fatigue for weeks, fever; belly:Large spleen
++ Rest, fluids, pain relief. No contact sport for at least 3 to 4 weeks. Amoxicillin often causes a rash. Sudden left belly pain is an emergency.
+
+# glaucoma | sensory | Acute angle-closure glaucoma | angle closure, eye pressure | Acute Angle-Closure Glaucoma @NBK430857
+- Fluid flows through the eye | It is made behind the iris, passes the pupil and drains at the angle in front. | on eyes; from eyefront 1
+- The angle closes | In eyes with a shallow front chamber, a wide pupil lets the iris block the drain. | on iris cornea sclera opticnerve; glow iris; swell iris .3; from eyefront 1
+- Pressure shoots up | It can rise from below 21 to over 50 mmHg in hours. | on iris cornea sclera opticnerve; edema cornea .9 "Cloudy, swollen cornea"; inflame sclera .8; from eyefront 1
+- The optic nerve is crushed | Nerve fibres die and lost sight does not come back. | on opticnerve sclera eyes; ischemia opticnerve 1 "Optic nerve"; from left .45
+= eyes:Sudden severe eye pain, red eye, halos, blurred sight; head:Headache; belly:Nausea, vomiting
++ Emergency. Lie on the back, pressure-lowering drops and acetazolamide as ordered, no dilating drops, no dark room. Laser opens a new path.
+
+# poag | sensory | Open-angle glaucoma | glaucoma, chronic glaucoma | Open Angle Glaucoma @NBK441887
+- The drain clogs slowly | The angle is open but the mesh inside it lets less fluid through. | on eyes opticnerve; glow iris; from eyefront 1
+- Pressure pushes backward | Often high, though it can be in the normal range. | on sclera opticnerve; swell sclera .08; glow opticnerve; from left .45
+- Nerve fibres die off | Ganglion cells at the back of the eye are lost bit by bit. | neuron dead=.7 fire=.2 myelin=.7
+- Side vision goes first | The brain fills in the gaps, so people do not notice. | on opticnerve brain eyes occipital; atrophy opticnerve .9; from left 1.1
+= eyes:No pain and no warning, slow loss of side vision; head:Bumps into things, trouble at night late on
++ Drops every day for life. Press the inner corner of the eye for a minute, wait 5 minutes between drops. Family should be tested. Beta blocker drops can slow the pulse.
+
+# cataract | sensory | Cataract | cloudy lens | Cataract @NBK539699
+- A clear lens | Its proteins are packed in perfect order, with no blood vessels. | on lens iris sclera cornea; glow lens; from eyefront 1
+- Proteins clump | Age, sunlight, smoking, diabetes or steroids make them unfold and stick together. | cells gland amyloid=.9 granules=.1
+- The lens turns cloudy | Light scatters instead of focusing. | on lens iris sclera cornea; tint lens white .8 "Cloudy lens behind the pupil"; tint iris white .8; from eyefront .7
+= eyes:Slowly blurred, faded sight, glare at night, no pain
++ After surgery: shield at night, no rubbing, bending or heavy lifting for about a week. Growing pain, redness or falling sight needs a call the same day.
+
+# amd | sensory | Macular degeneration | AMD, ARMD, age-related macular degeneration | Macular Degeneration @NBK560778
+- The macula sees detail | It lies at the centre of the retina and is fed from the layer beneath. | block retina
+- Waste builds up | Yellow deposits, drusen, collect under the pigment layer. | block retina scale=.4 thin=.3
+- Dry form | Light cells and pigment layer waste away slowly. | block retina thin=.9 scar=.4 necro=.3
+- Wet form | Fragile new vessels grow through, leak and bleed. Sight can drop within days. | block retina bleed=.8 leak=.8 edema=.6 detach=.25
+= eyes:Blurred centre, straight lines look wavy, side vision stays
++ Check an Amsler grid daily, one eye at a time. New wavy lines need an eye doctor within days. Injections into the eye for the wet form. Stop smoking.
+
+# retina | sensory | Retinal detachment | detached retina, floaters, flashes | Retinal Detachment @NBK551502
+- The retina lines the eye like wallpaper | It takes oxygen from the layer behind it. | block retina
+- A tear | With age the gel in the eye shrinks and can tug a hole in the retina. | block retina ulcer=.45
+- Fluid gets behind it | It peels away. Light cells without oxygen begin to die. | block retina detach=.9 leak=.4
+- A curtain falls | If the macula comes off, central sight is lost and may not fully return. | on eyes opticnerve sclera; necrosis sclera .6; glow opticnerve; from left .4
+= eyes:Sudden shower of floaters, flashes, a curtain across the sight, no pain
++ Eye emergency. Keep still, position the head as told, nothing by mouth. After a gas bubble: face-down posture and no flying until it is gone.
+
+# dretina | sensory | Diabetic retinopathy | diabetes eye disease | Diabetic Retinopathy @NBK560805
+- Sugar weakens tiny vessels | The support cells around retinal capillaries die. | tube capillary sugar=1 dead=.8 bulge=.4
+- They leak | Fluid and fat enter the retina. Swelling at the centre blurs sight. | block retina leak=.8 edema=.7 bleed=.3
+- Then they close | Starved retina calls for new vessels. | tube capillary clot=.7 flow=.1
+- Fragile new vessels | They bleed into the eye and pull on the retina. | block retina bleed=1 detach=.6 scar=.4
+= eyes:No symptoms early, then blurred or patchy sight, floaters
++ Eye check every year even with good sight. Control glucose, blood pressure and lipids. Laser or injections save sight if early.
+
+# meniere | sensory | Meniere disease (vertigo) | vertigo, vestibular, dizziness, BPPV | Meniere Disease @NBK536955
+- Balance and hearing share one fluid | The inner ear lies deep in the temporal bone. | on temporalbone skull ears brainstem; glow temporalbone; from left .7
+- Too much inner fluid | Endolymph builds up and stretches its thin membranes. The exact cause is not known. | block retina edema=.8 detach=.6 leak=.3
+- The signals go wrong | Hair cells misfire, so the brain thinks the head is spinning. | neuron fire=1 sync=.4 swell=.4
+- Hearing fades | Low tones go first, and attacks come and go. | on temporalbone skull ears brain; electric temporalbone .7; from left .7
+= ears:Ringing, fullness, hearing that comes and goes; head:Spinning for 20 minutes to 12 hours; belly:Nausea and vomiting; whole:Falls
++ During an attack: lie still, dim light, bed low, help when walking. Less salt and caffeine. A first severe vertigo with speech or walking trouble may be a stroke.
+
+# otitis | sensory | Middle ear infection | otitis media, ear infection, earache | Acute Otitis Media @NBK470332
+- A small air-filled room | The middle ear is aired by the Eustachian tube, which is short and flat in children. | on ears temporalbone skull; glow temporalbone; from left .7
+- The tube swells shut | A cold blocks it, and fluid is drawn into the room. | tube duct thick=.9 narrow=.7 mucus=.7
+- Germs multiply | Pus builds up and pushes on the eardrum. | block bladder germs=.8 wbc=.9 inflam=1 leak=.4
+- Pressure and pain | The drum bulges and may burst, which eases the pain. | on ears temporalbone skull; inflame temporalbone .9; pus temporalbone .5; from left .7
+= ears:Ear pain, dull hearing, sometimes discharge; whole:Fever, a small child pulls the ear and sleeps badly
++ Pain relief first. Antibiotics for the very young, severe or lasting cases. Swelling behind the ear means mastoiditis and is urgent.
+
+# burns | skin | Burns | thermal burn, scald, burn injury | Acute and Chronic Thermal Burn Evaluation and Management @NBK430730
+- Skin keeps water in and germs out | Epidermis on top, dermis with vessels and nerves, fat below. | block skin
+- Superficial | Only the top layer: red, dry and painful, like sunburn. | block skin burn=.35 inflam=.7
+- Partial thickness | Into the dermis: blisters, wet and very painful. | block skin burn=.6 blister=.8 leak=.6 inflam=.6
+- Full thickness | All layers are dead, leathery or charred. It does not hurt there because the nerves are gone. | block skin burn=1 necro=.8
+- The whole body leaks | In large burns vessels leak everywhere for about a day and volume crashes. | tube capillary leak=1 wide=.6 rbc=.6
+= skin:Red, blistered or white and leathery areas; face:Singed nose hair, soot or hoarse voice suggest a burned airway; whole:Fast pulse, little urine | red .35
++ Cool running water for 20 minutes, no ice. Airway first. Fluids by the Parkland formula: 4 mL x kg x percent burned, half in the first 8 hours from the burn. Urine target 0.5 mL/kg/h in adults.
+
+# psoriasis | skin | Psoriasis | plaque psoriasis | Psoriasis @NBK448194
+- Skin renews itself in about a month | Cells rise slowly from the bottom to the top. | block skin
+- The immune system speeds it up | Dendritic and T cells release TNF, IL-23 and IL-17. | block skin wbc=1 inflam=.5
+- Cells pile up | They reach the top in days without maturing. | block skin wbc=.6 inflam=.8 thick=1 scale=.5
+- Silvery plaques | Thick red patches with loose scales form on elbows, knees and scalp. | block skin scale=1 inflam=.9 thick=.8
+= arms:Red plaques with silver scale on elbows; knee:And on knees; head:Scaly scalp; hands:Pitted nails, stiff swollen fingers
++ Moisturise daily, medicines as ordered, avoid skin injury and some drugs such as lithium and beta blockers. Ask about joints and mood. Not contagious.
+
+# eczema | skin | Eczema (atopic dermatitis) | atopic dermatitis | Atopic Dermatitis @NBK448071
+- A leaky barrier | Less filaggrin and fewer skin fats let water out and irritants in. | block skin leak=.5 thin=.2
+- The immune system reacts | Th2 cells release IL-4, IL-13 and IL-31, which causes the itch. | block skin inflam=.7 wbc=.8 leak=.4
+- Itch and scratch | Scratching breaks the skin more and lets in Staph bacteria. | block skin inflam=1 ulcer=.25 germs=.6 leak=.6
+- Thick skin | Years of rubbing make it thick and leathery. | block skin thick=1 scar=.4 inflam=.4
+= arms:Itchy, dry red patches in the elbow folds; legs:And behind the knees; face:Cheeks in babies; whole:Poor sleep from itching
++ Thick moisturiser within minutes of a short lukewarm bath. Steroid cream thinly on red areas. Cut nails short. Yellow crusts or painful blisters need review.
+
+# melanoma | skin | Melanoma and skin cancer | skin cancer, malignant melanoma, mole, basal cell | Malignant Melanoma @NBK470409
+- Pigment cells protect from sun | Melanocytes sit at the base of the epidermis. | block skin
+- UV damages their DNA | Often a BRAF mutation switches on growth. | block skin tumor=.3 inflam=.15
+- It spreads sideways, then down | Depth decides the outlook. | block skin tumor=.8
+- It reaches vessels | Then nodes, lung, liver, brain. | block skin tumor=1 bleed=.3 ulcer=.2
+- Distant spread | Even a thin-looking spot can seed far away. | on axnodes lungs liver brain; tumor axnodes .8; tumor lungs .7; tumor liver .6; tumor brain .5; from front 1.9
+= skin:Mole that is Asymmetric, has uneven Border or Colour, Diameter over 6 mm, or is Evolving; legs:Common site in women; back:Common site in men
++ Full skin check monthly, photos of moles, shade and SPF 30 or more. Any changing or bleeding mole needs a doctor soon.
+
+# acne | skin | Acne | pimples, acne vulgaris | Acne Vulgaris @NBK459173
+- Hair follicle with an oil gland | Hormones increase the oil at puberty. | block skin
+- The pore plugs | Sticky skin cells and oil form a blackhead or whitehead. | block skin polyp=.35 mucus=.1
+- Bacteria multiply | Cutibacterium acnes feeds on the oil. | block skin polyp=.5 germs=.9 inflam=.5
+- The wall breaks | White cells rush in and a red, pus-filled bump forms, which may scar. | block skin polyp=.6 inflam=1 wbc=.9 germs=.5
+= face:Blackheads, red bumps, pus spots; back:Also on back and chest; head:Can lower self-esteem
++ Gentle wash twice a day, no squeezing, 6 to 8 weeks before improvement. Isotretinoin causes birth defects: two forms of contraception and pregnancy tests.
+
+# pressure | skin | Pressure injury (bedsore) | bedsore, pressure ulcer, decubitus | Pressure Injury @NBK553107
+- Skin over bone | The tailbone, heels and hips carry the weight when lying still. | on sacrum hips heels spine; glow sacrum; glow heels; from back 1.8
+- Pressure closes the vessels | After about 2 hours, or less in frail people, tissue begins to starve. | tube capillary narrow=1 flow=.02
+- It dies from the inside out | Muscle and fat near the bone are hurt before the skin shows it. | block skin necro=.5 inflam=.6
+- An open wound | From skin loss, down to fat, muscle or bone. | block skin ulcer=1 necro=.5 germs=.5 wbc=.4
+= back:Redness over the tailbone that does not fade when pressed; feet:Sore heels; whole:Fever and smell when infected
++ Turn every 2 hours, float the heels, keep dry, no massage on red areas, protein-rich food, support mattress. Stage it and measure it weekly.
+
+# cellulitis | skin | Cellulitis | skin infection, erysipelas | Cellulitis @NBK549770
+- A small break | A crack between the toes, a cut or a bite lets germs in. | block skin ulcer=.2 germs=.4
+- Strep or staph spread | They move through the deeper skin and fat. | block skin germs=1 inflam=.6 wbc=.4
+- Vessels open and leak | The area turns red, hot and swollen, with a spreading edge. | block skin inflam=1 edema=.8 wbc=.9 germs=.6
+- Into the blood | Without treatment it can reach the lymph and blood. | on ingnodes legveins calfL; inflame calfL .9; swell ingnodes .7; hr 112; from front 1.4
+= lcalf:Warm, red, tender area that grows; whole:Fever, chills; pelvis:Sore groin nodes | red .05
++ Mark the edge with a pen and the time. Raise the limb, antibiotics, treat athlete's foot. Pain far worse than it looks means possible flesh-eating infection: call now.
+
+# urticaria | skin | Hives (urticaria) | urticaria, angioedema, allergic rash | Urticaria @NBK555910
+- Mast cells sit in the skin | They carry sacs of histamine. | cell histamine signal=.3 degran=0
+- They empty | Allergy, infection, pressure, cold or no clear trigger. | cell histamine signal=.9 degran=1
+- Vessels leak | Fluid lifts the skin into a wheal. | block skin wheal=1 inflam=.7 leak=.3
+- It fades and moves | Each spot is gone within 24 hours without a mark. | block skin wheal=.3 inflam=.3
+= skin:Raised, itchy, pale-centred bumps that move around; mouth:Swollen lips or tongue is a warning | red .2
++ Non-drowsy antihistamine, cool cloths, find triggers. With trouble breathing, faintness or a swollen tongue: treat as anaphylaxis.
+
+# shingles | skin | Shingles (herpes zoster) | herpes zoster, varicella zoster, postherpetic neuralgia | Herpes Zoster @NBK441824
+- A virus that never left | After chickenpox it hides in nerve roots beside the spine. | on cord spine nerveroots; glow nerveroots; from back 1.2
+- It wakes | Age, stress or low immunity lets it multiply. | neuron germs=1 wbc=.7 swell=.4 fire=.8
+- It travels down one nerve | Pain comes days before the rash. | on nerveroots intercostalnerves spine ribs; inflame intercostalnerves 1 "One nerve, one side"; from left 1.1
+- Blisters in a stripe | They stop at the midline. | block skin blister=.7 inflam=.9 germs=.4 leak=.3
+- Nerve pain can stay | Damaged fibres keep firing for months. | neuron fire=1 sync=.5 dead=.35 myelin=.6
+= lchest:Burning pain, then a band of blisters on one side; eyes:Blisters near the eye are urgent; whole:Tired, mild fever
++ Antivirals within 72 hours. Cover the rash, keep away from pregnant women and people with weak immunity until crusted. Vaccine from age 50.
+

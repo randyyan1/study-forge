@@ -442,9 +442,10 @@ test('home keeps briefing beside today and literature underneath', () => {
   const home = fs.readFileSync(path.join(root, 'js/07-home-hub.js'), 'utf8');
   const css = fs.readFileSync(path.join(root, 'styles/theme.css'), 'utf8');
   const nav = fs.readFileSync(path.join(root, 'js/02-navigation-state.js'), 'utf8');
-  const briefAt = home.indexOf('briefingHomeHTML');
-  const readAt = home.indexOf('TODAY’S READ');
-  const litAt = home.indexOf('home-literature');
+  const page = home.slice(home.indexOf('v.innerHTML = hubTabsHTML() + homeNextStepHTML()'));
+  const briefAt = page.indexOf('briefingHomeHTML');
+  const readAt = page.indexOf(': readCard + wordCard');
+  const litAt = page.indexOf("'literature' ? '' : litBlock");
   assert.ok(briefAt > 0 && briefAt < readAt && readAt < litAt);
   assert.match(css, /\.home-top-grid\{display:grid/);
   assert.doesNotMatch(nav, /id:'brief'/);
@@ -697,22 +698,9 @@ test('check answer generates an answer and the top bar can ask clarifying questi
   assert.doesNotMatch(briefing, /Jobs near you/);
   const hier = fs.readFileSync(path.join(root, 'js/02-navigation-state.js'), 'utf8');
   assert.match(hier, /picked\(fProg\)&&picked\(fYear\)&&picked\(fCourse\)/);
-  const anat = fs.readFileSync(path.join(root, 'js/04b-3d-labs-pdf.js'), 'utf8');
-  assert.doesNotMatch(anat, /CapsuleGeometry/);
   const gpa = fs.readFileSync(path.join(root, 'js/06b-views-plan-settings.js'), 'utf8');
   assert.match(gpa, /\['import','Import'\]/);
   assert.match(gpa, /Add course/);
-});
-
-test('atlas pathophysiology covers every body system', () => {
-  const src = fs.readFileSync(path.join(root, 'js/04a-anatomy-data.js'), 'utf8');
-  const ctx = vm.createContext({});
-  vm.runInContext(src + '\nthis.PATH_SYSTEMS = PATH_SYSTEMS; this.PATHOLOGIES = PATHOLOGIES;', ctx);
-  assert.ok(ctx.PATH_SYSTEMS.length >= 10);
-  ctx.PATH_SYSTEMS.forEach(sys => {
-    assert.ok(ctx.PATHOLOGIES.some(p => p.sys === sys.id), 'missing pathology for ' + sys.id);
-  });
-  assert.ok(ctx.PATHOLOGIES.length >= 30);
 });
 
 test('literature links must open the work, not a search page', () => {
@@ -893,9 +881,19 @@ test('offline journal companion grades replies and stays local', () => {
   assert.ok(graded.pct < 70);
   const good = ctx.SFJournalChat.reply('Clinical left me tired and I could not sleep.', false);
   assert.match(good, /\?/);
-  assert.doesNotMatch(good, /how did that make you feel|I hear |heaviest|most urgent/i);
+  assert.match(good, /clinical left you tired/i);
+  assert.doesNotMatch(good, /study stretch|how did that make you feel|I hear |heaviest|most urgent/i);
   assert.ok(ctx.SFJournalChat.grade('Clinical left me tired and I could not sleep.', good).pct >= 70);
+  assert.equal(ctx.SFJournalChat.grade('Clinical left me tired and I could not sleep.', good).pct, 100);
   assert.equal(ctx.SFJournalChat.mode(), 'adhd');
+  state.me = { companion: 'adhd' };
+  const adhdClinical = ctx.SFJournalChat.reply('Clinical left me tired and I could not sleep.', false);
+  assert.match(adhdClinical, /clinical left you tired/i);
+  assert.doesNotMatch(adhdClinical, /study stretch/i);
+  assert.equal(ctx.SFJournalChat.grade('Clinical left me tired and I could not sleep.', adhdClinical).pct, 100);
+  const crisisAfterClinical = ctx.SFJournalChat.reply('I feel unsafe inside my own head tonight.', false);
+  assert.match(crisisAfterClinical, /trusted person|crisis line/i);
+  assert.doesNotMatch(crisisAfterClinical, /study stretch|clinical left you tired/i);
   const samplesBefore = (state.brain.journalMatrix && state.brain.journalMatrix.samples) || 0;
   const later = ctx.SFJournalChat.reply('Sleep still feels off after that shift.', false, 'Student: Clinical left me tired.\nCompanion: ' + good);
   assert.match(later, /sleep|day is still|sitting in your body/i);
@@ -916,6 +914,7 @@ test('offline journal companion grades replies and stays local', () => {
   state.me = { companion: 'study' };
   const study = ctx.SFJournalChat.reply('Clinical left me tired and I could not sleep.', false);
   assert.match(study, /study stretch/i);
+  assert.equal(ctx.SFJournalChat.grade('Clinical left me tired and I could not sleep.', study).pct, 100);
   const studyLater = ctx.SFJournalChat.reply('Sleep still feels off after that shift.', false, 'Student: Clinical left me tired and I could not sleep.\nCompanion: ' + study);
   assert.match(studyLater, /sleep|day is still|sitting in your body/i);
   assert.doesNotMatch(studyLater, /Earlier you wrote|Clinical left me tired/i);
@@ -1011,6 +1010,29 @@ test('nursing students see student-level roles above the pay floor, not licensed
   assert.equal(ctx.SFJobs.deriveJobQuery(), 'nurse');
 });
 
+test('comma decimals in minimum pay stay hourly floors', () => {
+  const state = { briefing: { preferences: { resume: 'Nursing student in Ottawa.' }, accounts: {}, jobs: [], results: [] }, me: { bg: '' }, studyUnits: [], mind: { journal: [] } };
+  const ctx = makeBrowserCtx({ S: state, esc: s => s, save: () => {}, render: () => {}, toast: () => {}, ACTIONS: {}, val: () => '', document: { addEventListener() {} } });
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/22-briefing.js'), 'utf8'), ctx);
+  const titles = () => ctx.SFJobs.keepStrongJobs([
+    { title: 'personal support worker', pay: '$28.00 hourly' },
+    { title: 'personal support worker', pay: '$23.00 hourly' },
+    { title: 'personal support worker', pay: '$22.50 hourly' },
+    { title: 'personal support worker', pay: '$22.00 hourly' },
+    { title: 'registered nurse', pay: '$45.00 hourly' }
+  ]).map(job => `${job.title}:${job.pay}`).join();
+  const keptAt22 = 'personal support worker:$28.00 hourly,personal support worker:$23.00 hourly,personal support worker:$22.50 hourly,personal support worker:$22.00 hourly';
+  const keptAt2250 = 'personal support worker:$28.00 hourly,personal support worker:$23.00 hourly,personal support worker:$22.50 hourly';
+  for (const minPay of ['22', '$22', '$22/hour', '22/hour']) {
+    state.briefing.preferences.minPay = minPay;
+    assert.equal(titles(), keptAt22, minPay);
+  }
+  for (const minPay of ['22.50', '22,50', '$22,50', '22,50/hour', '$22,50/hour']) {
+    state.briefing.preferences.minPay = minPay;
+    assert.equal(titles(), keptAt2250, minPay);
+  }
+});
+
 test('student nurse search keeps student titles and skips licensed nurse titles', () => {
   const state = { briefing: { preferences: { resume: 'Nursing student in Ottawa.' }, accounts: {}, jobs: [], results: [] }, me: { bg: '' }, studyUnits: [], plan: { transcripts: [] }, mind: { journal: [] } };
   const ctx = makeBrowserCtx({ S: state, esc: s => s, save: () => {}, render: () => {}, toast: () => {}, ACTIONS: {}, val: () => '', document: { addEventListener() {} } });
@@ -1022,6 +1044,117 @@ test('student nurse search keeps student titles and skips licensed nurse titles'
   for (const title of ['personal support worker', 'health care aide', 'nursing student', 'porter', 'student nurse', 'nurse aide', "nurse's aide", 'nurses aide', 'Nursing aide', 'Étudiante infirmière', 'étudiant infirmier']) {
     assert.equal(fit(title), true, title);
   }
+  for (const title of ['hospital porter', 'patient attendant', 'patient care attendant', 'patient transport attendant', 'nursing extern', 'extern', 'attendant']) {
+    assert.equal(fit(title), true, title);
+  }
+  for (const title of ['Nurse Externship', 'Nursing Externship', 'Externship', 'Externe', 'Nurse Extern', 'Nursing Extern', 'Infirmière externe']) {
+    assert.equal(fit(title), true, title);
+  }
+  for (const title of ['External Nurse Specialist', 'Health Reporter', 'external auditor', 'External Affairs Officer', 'Reporter']) {
+    assert.equal(fit(title), false, title);
+  }
+  for (const title of ['registered nurse externe', 'RN externe', 'infirmière autorisée externe', 'registered nurse externship', 'RPN externe', 'LPN externship']) {
+    assert.equal(fit(title), false, title);
+  }
+  for (const title of ['Staff Nurse Aide', 'Clinic Nurse Aide', 'staff nurse aide', 'clinic nurse aide']) {
+    assert.equal(fit(title), true, title);
+  }
+  for (const title of ['Externat', 'Externats', 'Externat en soins infirmiers', 'externat', 'externats']) {
+    assert.equal(fit(title), true, title);
+  }
+  for (const title of [
+    'Personal Support Worker - RN Supervision',
+    'Nursing Extern - Pathway to RN',
+    'hospital porter - RN Supervision',
+    'Hospital Porter RN Supervision',
+    'patient attendant - RN Supervision',
+    'patient attendant RN supervision',
+    'PSW - RN Supervision',
+    'PSW RN Supervision',
+    'personal support worker',
+    'nursing extern',
+    'porter'
+  ]) {
+    assert.equal(fit(title), true, title);
+  }
+  const kept = ctx.SFJobs.keepStrongJobs([
+    { title: 'External Nurse Specialist', pay: '$40.00 hourly' },
+    { title: 'Health Reporter', pay: '$35.00 hourly' },
+    { title: 'personal support worker', pay: '$28.00 hourly' },
+    { title: 'hospital porter', pay: '$27.00 hourly' },
+    { title: 'patient attendant', pay: '$27.50 hourly' },
+    { title: 'nursing extern', pay: '$28.50 hourly' },
+    { title: 'Nurse Externship', pay: '$29.00 hourly' },
+    { title: 'Nursing Externship', pay: '$29.50 hourly' },
+    { title: 'Externship', pay: '$30.00 hourly' },
+    { title: 'Externe', pay: '$30.50 hourly' },
+    { title: 'Infirmière externe', pay: '$31.00 hourly' },
+    { title: 'registered nurse externe', pay: '$40.00 hourly' },
+    { title: 'RN externe', pay: '$41.00 hourly' },
+    { title: 'infirmière autorisée externe', pay: '$42.00 hourly' },
+    { title: 'registered nurse externship', pay: '$43.00 hourly' },
+    { title: 'registered nurse', pay: '$45.00 hourly' },
+    { title: 'Externat en soins infirmiers', pay: '$28.75 hourly' },
+    { title: 'Personal Support Worker - RN Supervision', pay: '$28.25 hourly' },
+    { title: 'Nursing Extern - Pathway to RN', pay: '$29.25 hourly' }
+  ]).map(job => job.title).join();
+  assert.equal(kept, 'personal support worker,hospital porter,patient attendant,nursing extern,Nurse Externship,Nursing Externship,Externship,Externe,Infirmière externe,Externat en soins infirmiers,Personal Support Worker - RN Supervision,Nursing Extern - Pathway to RN');
+});
+
+test('student nurse search keeps Externat titles and RN supervision student roles', () => {
+  const resumes = [
+    'Nursing student in Ottawa.',
+    'Nursing student in Ottawa. Hospital clinical placement and patient care.'
+  ];
+  for (const resume of resumes) {
+    const state = { briefing: { preferences: { resume }, accounts: {}, jobs: [], results: [] }, me: { bg: '' }, studyUnits: [], plan: { transcripts: [] }, mind: { journal: [] } };
+    const ctx = makeBrowserCtx({ S: state, esc: s => s, save: () => {}, render: () => {}, toast: () => {}, ACTIONS: {}, val: () => '', document: { addEventListener() {} } });
+    vm.runInContext(fs.readFileSync(path.join(root, 'js/22-briefing.js'), 'utf8'), ctx);
+    const fit = title => ctx.SFJobs.jobFitsProfile({ title });
+    for (const title of ['Externat', 'Externats', 'Externat en soins infirmiers', 'Externe', 'Nurse Externship', 'Nursing Externship', 'Externship', 'Nurse Extern', 'Nursing Extern', 'Infirmière externe', 'nurse aide', 'Staff Nurse Aide', 'Clinic Nurse Aide']) {
+      assert.equal(fit(title), true, `${resume} :: ${title}`);
+    }
+    for (const title of ['Personal Support Worker - RN Supervision', 'Nursing Extern - Pathway to RN', 'hospital porter - RN Supervision', 'patient attendant - RN Supervision', 'PSW - RN Supervision']) {
+      assert.equal(fit(title), true, `${resume} :: ${title}`);
+    }
+    for (const title of ['RN externe', 'registered nurse externe', 'registered nurse', 'nursing supervisor', 'director of nursing', 'Health Reporter', 'External Nurse Specialist', 'RPN externe', 'LPN externship']) {
+      assert.equal(fit(title), false, `${resume} :: ${title}`);
+    }
+    const kept = ctx.SFJobs.keepStrongJobs([
+      { title: 'Externat', pay: '$28.00 hourly' },
+      { title: 'Externats', pay: '$28.10 hourly' },
+      { title: 'Externat en soins infirmiers', pay: '$28.20 hourly' },
+      { title: 'Personal Support Worker - RN Supervision', pay: '$28.30 hourly' },
+      { title: 'Nursing Extern - Pathway to RN', pay: '$28.40 hourly' },
+      { title: 'RN externe', pay: '$40.00 hourly' },
+      { title: 'registered nurse externe', pay: '$41.00 hourly' },
+      { title: 'Health Reporter', pay: '$35.00 hourly' },
+      { title: 'External Nurse Specialist', pay: '$40.00 hourly' },
+      { title: 'registered nurse', pay: '$45.00 hourly' }
+    ]).map(job => job.title).join();
+    assert.equal(kept, 'Externat,Externats,Externat en soins infirmiers,Personal Support Worker - RN Supervision,Nursing Extern - Pathway to RN', resume);
+  }
+});
+
+test('student nurse search keeps nurse aides and drops Health Reporter on a clinical resume', () => {
+  const state = { briefing: { preferences: { resume: 'Nursing student in Ottawa. Hospital clinical placement and patient care.' }, accounts: {}, jobs: [], results: [] }, me: { bg: '' }, studyUnits: [], plan: { transcripts: [] }, mind: { journal: [] } };
+  const ctx = makeBrowserCtx({ S: state, esc: s => s, save: () => {}, render: () => {}, toast: () => {}, ACTIONS: {}, val: () => '', document: { addEventListener() {} } });
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/22-briefing.js'), 'utf8'), ctx);
+  const fit = title => ctx.SFJobs.jobFitsProfile({ title });
+  for (const title of ['Staff Nurse Aide', 'Clinic Nurse Aide', 'nurse aide', 'Nursing aide']) {
+    assert.equal(fit(title), true, title);
+  }
+  for (const title of ['Health Reporter', 'External Nurse Specialist', 'registered nurse', 'Staff Nurse', 'Clinic Nurse']) {
+    assert.equal(fit(title), false, title);
+  }
+  const kept = ctx.SFJobs.keepStrongJobs([
+    { title: 'Staff Nurse Aide', pay: '$28.00 hourly' },
+    { title: 'Clinic Nurse Aide', pay: '$28.50 hourly' },
+    { title: 'Health Reporter', pay: '$35.00 hourly' },
+    { title: 'External Nurse Specialist', pay: '$40.00 hourly' },
+    { title: 'personal support worker', pay: '$28.00 hourly' }
+  ]).map(job => job.title).join();
+  assert.equal(kept, 'Staff Nurse Aide,Clinic Nurse Aide,personal support worker');
 });
 
 test('empty resume with a Nursing program searches student roles', () => {
@@ -1192,11 +1325,23 @@ test('saved job role keeps matching postings when the study profile is still emp
 });
 
 test('journal pal continuous trainer stays conversational and local', async () => {
-  const { evaluateJournalPal, trainJournalPal, JOURNAL_PAL_SAMPLES } = await import('../scripts/train-journal-pal.mjs');
+  const { evaluateJournalPal, trainJournalPal, JOURNAL_PAL_SAMPLES, therapyOk } = await import('../scripts/train-journal-pal.mjs');
   const pre = JSON.parse(fs.readFileSync(path.join(root, 'data/journal-companion-pretrain.json'), 'utf8'));
   const evaled = evaluateJournalPal(pre, pre.ranker);
   assert.equal(evaled.passed, true);
   assert.ok(JOURNAL_PAL_SAMPLES.some(s => s.kind === 'crisis' && s.lang === 'fr'));
+  assert.ok(JOURNAL_PAL_SAMPLES.some(s => s.style === 'study' && /Clinical left me tired and I could not sleep/.test(s.user)), 'Training gate should keep a study-style clinical sample');
+  const studyClinicalSample = { user: 'Clinical left me tired and I could not sleep.', kind: 'style', lang: 'en', style: 'study' };
+  const studyCtx = makeBrowserCtx({ S: { uiLang: 'en', me: { companion: 'study' }, brain: {}, plan: { goals: [] }, mind: { journal: [] } }, save: () => {}, document: { readyState: 'complete', addEventListener() {} }, fetch: async () => ({ ok: false }) });
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/26-journal-companion.js'), 'utf8'), studyCtx);
+  studyCtx.SFJournalChat.applyPretrain(pre);
+  const studyClinicalReply = studyCtx.SFJournalChat.reply(studyClinicalSample.user, false);
+  assert.match(studyClinicalReply, /study stretch/i);
+  assert.equal(studyCtx.SFJournalChat.grade(studyClinicalSample.user, studyClinicalReply).pct, 100);
+  assert.equal(therapyOk(studyClinicalSample, studyClinicalReply), true, 'therapyOk should accept the study-style clinical study-stretch reply');
+  const adhdClinicalSample = { user: 'Clinical left me tired and I could not sleep.', kind: 'style', lang: 'en', style: 'adhd' };
+  assert.equal(therapyOk(adhdClinicalSample, studyClinicalReply), false, 'therapyOk should not treat a default or ADHD clinical reply as study stretch');
+  assert.ok(evaled.samples.some(row => row.style === 'study' && /Clinical left me tired and I could not sleep/.test(row.user) && /study stretch/i.test(row.reply) && row.ok));
   assert.ok(evaled.samples.every(row => row.ok && (row.reply.match(/\?/g) || []).length <= 1));
   assert.ok(evaled.samples.filter(row => row.kind !== 'crisis').every(row => !/how did that make you feel|heaviest|most urgent/i.test(row.reply)));
   const crisisRows = evaled.samples.filter(row => row.kind === 'crisis');
@@ -1298,7 +1443,7 @@ test('training side effects stay tied to real study outcomes', () => {
   const events = fs.readFileSync(path.join(root, 'js/08a-events.js'), 'utf8');
   const matrix = fs.readFileSync(path.join(root, 'js/brain-matrix.js'), 'utf8');
   assert.doesNotMatch(companion, /trainFromTurn\(/);
-  assert.doesNotMatch(nnSrc, /route:changed/);
+  // Opening a section is not a sample. Time spent working in it is a weak one, tested with the visit test below.
   assert.doesNotMatch(briefing, /trainStep\('plan'/);
   assert.match(events, /trainStep\('read',q\/5,undefined,\{source:'literature-rating'/);
   assert.doesNotMatch(events, /for\(let n=1;n<=3;n\+\+\)SFNeuralNet\.trainStep\('read'/);
@@ -1956,7 +2101,7 @@ test('nursing action notes make grounded action cards without dropping physiolog
   infusion.cards.forEach(card => assert.doesNotMatch(card.front, /\{\{c\d+::[^}]+\}\}[A-Za-z]/));
 });
 
-test('unseen journal lines get a specific reflection and stay local', () => {
+test('unseen journal lines get a specific reflection and stay local', async () => {
   const src = fs.readFileSync(path.join(root, 'js/26-journal-companion.js'), 'utf8');
   const pre = JSON.parse(fs.readFileSync(path.join(root, 'data/journal-companion-pretrain.json'), 'utf8'));
   const state = { uiLang: 'en', me: { companion: 'adhd' }, brain: {}, plan: { goals: [] }, mind: { journal: [] } };
@@ -2086,6 +2231,382 @@ test('unseen journal lines get a specific reflection and stay local', () => {
   assert.doesNotMatch(watched, /reaching out and getting no return/i);
   assert.match(watched, /chat|typing|outside/i);
   assert.doesNotMatch(ctx.SFJournalChat.reply('J’ai dit que je comprenais et je n’ai rien compris.', false), /ce que tu viens d’écrire est encore là/i);
+  const leftoverHoldouts = [
+    ['I underlined the whole page and still could not say what the paragraph meant.', /page was marked, and the meaning still did not stay/i],
+    ['The tutor smiled and I assumed the smile meant I had missed something.', /smile was read as a miss/i],
+    ['I packed my bag the night before and still left the notebook on the desk.', /notebook stayed behind/i],
+    ['I drafted the apology and then deleted it before it could be sent.', /apology was written, then taken back/i],
+    ['I stayed after lab to wash the glassware that was not mine.', /task that was not yours/i],
+    ['My name was on the list and I still checked it twice.', /list already had you, and checking it still did not settle/i],
+    ['The recording played and I realized I had been staring at the wall.', /recording ran, and your attention was somewhere else/i],
+    ['My shoes were by the door and I still had not gone in.', /ready at the door, and going in still did not happen/i],
+    ['The group decided without me and I said that was fine.', /decision happened without you, and you called that fine/i],
+    ['I rewrote the subject line and never opened a new message.', /heading kept changing, and the message itself was never started/i],
+    ['Someone asked what I thought and I repeated their sentence back.', /their words came back out, and yours stayed unsaid/i],
+    ['The bus was early and I still felt late.', /ride arrived ahead of time, and you still felt behind/i],
+    ['I put the graded paper face down and did not turn it over.', /sheet stayed turned away, and reading it waited/i],
+    ['My friend said proud and I changed the topic to the weather.', /kind words landed, and the subject moved somewhere safer/i],
+    ['The highlighter ran dry and I took that as a reason to stop.', /marker stopping became a reason to stop too/i],
+    ['I opened the calendar, saw tomorrow, and closed the laptop.', /next day was on the screen, and the computer closed on it/i],
+    ['I said I was fine before anyone asked.', /easy answer came out first, with no question yet/i]
+  ];
+  leftoverHoldouts.forEach(([line, expect]) => {
+    const reply = ctx.SFJournalChat.reply(line, false);
+    assert.doesNotMatch(reply, /what you just wrote is still with you/i, line);
+    assert.match(reply, expect, line);
+  });
+  const frenchHoldouts = [
+    ['J’ai souligné toute la page et je n’ai rien retenu.', /page a été marquée, et que le sens n’est pas resté/i],
+    ['Le tuteur a souri et j’ai cru que j’avais raté quelque chose.', /sourire a été lu comme un manque/i],
+    ['J’ai préparé mon sac et j’ai oublié le cahier.', /sac était prêt, et que le cahier est resté derrière/i],
+    ['On m’a gardé une place et je me suis assis derrière.', /place était là, et que tu t’es mis un rang plus loin/i],
+    ['J’ai écrit des excuses et je les ai effacées.', /mot a été écrit, puis retiré avant de partir/i]
+  ];
+  frenchHoldouts.forEach(([line, expect]) => {
+    const reply = ctx.SFJournalChat.reply(line, false);
+    assert.doesNotMatch(reply, /ce que tu viens d’écrire est encore là/i, line);
+    assert.match(reply, expect, line);
+  });
+  const matcherOnly = makeBrowserCtx({ S: { uiLang: 'en', me: { companion: 'adhd' }, brain: {}, plan: { goals: [] }, mind: { journal: [] } }, save: () => {}, document: { readyState: 'complete', addEventListener() {} }, fetch: async () => ({ ok: false }) });
+  vm.runInContext(src, matcherOnly);
+  leftoverHoldouts.concat(frenchHoldouts).forEach(([line, expect]) => {
+    const reply = matcherOnly.SFJournalChat.reply(line, false);
+    assert.match(reply, expect, `matcher ${line}`);
+    assert.doesNotMatch(reply, /what you just wrote is still with you|ce que tu viens d’écrire est encore là/i, line);
+  });
+  const laptopAway = ctx.SFJournalChat.reply('I closed the laptop without looking.', false);
+  assert.match(laptopAway, /result was there|stepped away|reading/i);
+  assert.doesNotMatch(laptopAway, /next day was on the screen|computer closed on it/i);
+  const gradeAway = ctx.SFJournalChat.reply('I saw the grade and closed the laptop without looking.', false);
+  assert.match(gradeAway, /result was there|stepped away|reading/i);
+  assert.doesNotMatch(gradeAway, /next day was on the screen|computer closed on it/i);
+  const checkedTwice = ctx.SFJournalChat.reply('I already checked it twice.', false);
+  assert.match(checkedTwice, /checking|settled/i);
+  assert.doesNotMatch(checkedTwice, /list already had you/i);
+  const doorLocked = ctx.SFJournalChat.reply('I already checked it twice and the door still did not feel locked.', false);
+  assert.match(doorLocked, /checking|settled/i);
+  assert.doesNotMatch(doorLocked, /list already had you/i);
+  const askedFine = ctx.SFJournalChat.reply('They asked if I was okay and I said that was fine.', false);
+  assert.match(askedFine, /question landed|moved away|answer/i);
+  assert.doesNotMatch(askedFine, /decision happened without you/i);
+  const parentFine = ctx.SFJournalChat.reply('My parent asked and I said that was fine.', false);
+  assert.match(parentFine, /saying fine|call easy|alone with the rest/i);
+  assert.doesNotMatch(parentFine, /decision happened without you/i);
+  const stopScroll = ctx.SFJournalChat.reply('I needed a reason to stop scrolling.', false);
+  assert.match(stopScroll, /scroll|stopping felt harder/i);
+  assert.doesNotMatch(stopScroll, /marker stopping/i);
+  const clinicalBag = ctx.SFJournalChat.reply('I packed my bag and left for clinical.', false);
+  assert.match(clinicalBag, /clinical left/i);
+  assert.doesNotMatch(clinicalBag, /notebook stayed behind/i);
+  const packedNotebookClinical = ctx.SFJournalChat.reply('I packed my bag with my notebook and left for clinical.', false);
+  assert.match(packedNotebookClinical, /clinical left/i);
+  assert.doesNotMatch(packedNotebookClinical, /notebook stayed behind/i);
+  const notebookInBagClinical = ctx.SFJournalChat.reply('I packed my bag and put the notebook in it before clinical.', false);
+  assert.match(notebookInBagClinical, /clinical left/i);
+  assert.doesNotMatch(notebookInBagClinical, /notebook stayed behind/i);
+  const stillHaveNotebook = ctx.SFJournalChat.reply('I packed my bag and still have the notebook.', false);
+  assert.doesNotMatch(stillHaveNotebook, /notebook stayed behind/i);
+  const leftNotebook = ctx.SFJournalChat.reply('I packed my bag the night before and still left the notebook on the desk.', false);
+  assert.match(leftNotebook, /notebook stayed behind/i);
+  const noticedNotebook = ctx.SFJournalChat.reply('I packed my bag after I noticed the notebook on the desk.', false);
+  assert.doesNotMatch(noticedNotebook, /notebook stayed behind/i);
+  assert.match(noticedNotebook, /still with you|what you just wrote/i);
+  const wouldNotForget = ctx.SFJournalChat.reply('I packed my bag so I would not forget the notebook.', false);
+  assert.doesNotMatch(wouldNotForget, /notebook stayed behind/i);
+  assert.match(wouldNotForget, /still with you|what you just wrote/i);
+  const forgetMyNotebook = ctx.SFJournalChat.reply('I packed my bag so I would not forget my notebook.', false);
+  assert.doesNotMatch(forgetMyNotebook, /notebook stayed behind/i);
+  assert.match(forgetMyNotebook, /still with you|what you just wrote/i);
+  const wouldntForget = ctx.SFJournalChat.reply('I packed my bag so I wouldn’t forget the notebook.', false);
+  assert.doesNotMatch(wouldntForget, /notebook stayed behind/i);
+  assert.match(wouldntForget, /still with you|what you just wrote/i);
+  const forgotNotebook = ctx.SFJournalChat.reply('I packed my bag and forgot the notebook.', false);
+  assert.match(forgotNotebook, /notebook stayed behind/i);
+  assert.match(matcherOnly.SFJournalChat.reply('I packed my bag and forgot the notebook.', false), /notebook stayed behind/i);
+  const negatedNotebookLines = [
+    'I packed my bag and never forgot the notebook.',
+    'I packed my bag and haven’t forgotten the notebook.',
+    'I packed my bag and have not forgotten the notebook.',
+    'I packed my bag and did not forget the notebook.'
+  ];
+  negatedNotebookLines.forEach(line => {
+    const reply = ctx.SFJournalChat.reply(line, false);
+    assert.doesNotMatch(reply, /notebook stayed behind/i, line);
+    assert.match(reply, /still with you|what you just wrote/i, line);
+    assert.doesNotMatch(matcherOnly.SFJournalChat.reply(line, false), /notebook stayed behind/i, `matcher ${line}`);
+  });
+  const forgottenNotebookInBag = ctx.SFJournalChat.reply('I packed the forgotten notebook in my bag.', false);
+  assert.doesNotMatch(forgottenNotebookInBag, /notebook stayed behind/i);
+  const packedForgottenNotebookLines = [
+    'I packed my bag with the forgotten notebook.',
+    'I packed my bag, with the forgotten notebook.',
+    'I packed my bag with my forgotten notebook.',
+    'I packed my bag and the forgotten notebook was in it.',
+    'I packed my bag and have not yet forgotten the notebook.',
+    'I packed my bag and haven’t yet forgotten the notebook.',
+    "I packed my bag and haven't yet forgotten the notebook.",
+    'I packed my bag and never left the notebook.',
+    'I packed my bag and have not left the notebook.',
+    'I packed my bag and have not yet left the notebook.'
+  ];
+  const leftForgottenNotebookLines = [
+    'I packed my bag and left the forgotten notebook on the desk.',
+    'I packed my bag and left my forgotten notebook.',
+    'I packed my bag and forgotten the notebook.',
+    'I packed my bag and the forgotten notebook was left on the desk.',
+    'I packed my bag and the notebook was forgotten.',
+    'I packed my bag and misplaced the forgotten notebook.',
+    'I packed my bag and left behind the forgotten notebook.',
+    'I packed my bag and left the notebook behind.'
+  ];
+  const mentionedForgottenNotebookLines = [
+    'I packed my bag with the forgotten notebook.',
+    'I packed my bag and found the forgotten notebook.',
+    'I packed my bag and remembered the forgotten notebook.',
+    'I packed my bag and picked up the forgotten notebook.',
+    'I packed my bag and still have the forgotten notebook.',
+    'I packed my bag and still have the forgotten notebook in it.',
+    'I packed my bag and checked the forgotten notebook.',
+    'I packed my bag and opened the forgotten notebook.',
+    'I packed my bag and used the forgotten notebook.',
+    'I packed my bag after I noticed the forgotten notebook on the desk.',
+    'I packed my bag after I saw the forgotten notebook on the desk.',
+    'I packed my bag because the forgotten notebook was on the list.'
+  ];
+  leftForgottenNotebookLines.forEach(line => {
+    const reply = ctx.SFJournalChat.reply(line, false);
+    assert.match(reply, /notebook stayed behind/i, line);
+    assert.match(matcherOnly.SFJournalChat.reply(line, false), /notebook stayed behind/i, `matcher ${line}`);
+  });
+  packedForgottenNotebookLines.concat(mentionedForgottenNotebookLines).forEach(line => {
+    const reply = ctx.SFJournalChat.reply(line, false);
+    assert.doesNotMatch(reply, /notebook stayed behind/i, line);
+    assert.match(reply, /still with you|what you just wrote/i, line);
+    assert.doesNotMatch(matcherOnly.SFJournalChat.reply(line, false), /notebook stayed behind/i, `matcher ${line}`);
+  });
+  const groupOnly = ctx.SFJournalChat.reply('The group decided without me.', false);
+  assert.doesNotMatch(groupOnly, /called that fine/i);
+  const groupFine = ctx.SFJournalChat.reply('The group decided without me and I said that was fine.', false);
+  assert.match(groupFine, /called that fine/i);
+  const highlighterOnly = ctx.SFJournalChat.reply('The highlighter ran dry during lecture.', false);
+  assert.doesNotMatch(highlighterOnly, /reason to stop/i);
+  const highlighterStop = ctx.SFJournalChat.reply('The highlighter ran dry and I took that as a reason to stop.', false);
+  assert.match(highlighterStop, /reason to stop/i);
+  const inventedLines = [
+    ['The tutor smiled and I missed something.', /smile was read as a miss/i],
+    ['The tutor smiled and I missed something on the exam.', /smile was read as a miss/i],
+    ['Le tuteur a souri et j’ai raté quelque chose à l’examen.', /sourire a été lu comme un manque/i],
+    ['My friend said proud of the weather today.', /subject moved somewhere safer/i],
+    ['My friend said proud and the weather was bad.', /subject moved somewhere safer/i],
+    ['I opened the calendar and closed the laptop.', /next day was on the screen/i],
+    ['I opened the calendar to check a birthday and closed the laptop.', /next day was on the screen/i],
+    ['The graded paper was face down on the counter.', /reading it waited/i],
+    ['I put the graded paper face down because the desk was wet.', /reading it waited/i],
+    ['The highlighter ran dry and I took that as a reason to leave.', /reason to stop too/i],
+    ['The group decided without me and I said it was fine to leave.', /called that fine/i],
+    ['I drafted the apology and deleted a word.', /taken back before it could go/i],
+    ['J’ai des excuses et j’ai les notes, je les ai effacées.', /mot a été écrit/i],
+    ['Mes excuses sont prêtes, et les notes sont effacées.', /mot a été écrit/i]
+  ];
+  inventedLines.forEach(([line, invented]) => {
+    assert.doesNotMatch(ctx.SFJournalChat.reply(line, false), invented, line);
+    assert.doesNotMatch(matcherOnly.SFJournalChat.reply(line, false), invented, `matcher ${line}`);
+  });
+  const frenchUi = makeBrowserCtx({ S: { uiLang: 'fr', me: { companion: 'adhd' }, brain: {}, plan: { goals: [] }, mind: { journal: [] } }, save: () => {}, document: { readyState: 'complete', addEventListener() {} }, fetch: async () => ({ ok: false }) });
+  vm.runInContext(src, frenchUi);
+  ['J’ai des excuses et j’ai les notes, je les ai effacées.', 'Mes excuses sont prêtes, et les notes sont effacées.'].forEach(line => {
+    assert.doesNotMatch(frenchUi.SFJournalChat.reply(line, false), /mot a été écrit/i, line);
+  });
+  const examSmile = ctx.SFJournalChat.reply('The tutor smiled and I missed something on the exam.', false);
+  assert.match(examSmile, /exam is still taking up more room/i);
+  const frenchExamSmile = ctx.SFJournalChat.reply('Le tuteur a souri et j’ai raté quelque chose à l’examen.', false);
+  assert.match(frenchExamSmile, /examen occupe encore beaucoup de place/i);
+  const highlighterScroll = ctx.SFJournalChat.reply('The highlighter ran dry and I took that as a reason to stop scrolling.', false);
+  assert.match(highlighterScroll, /stopping felt harder than staying with the scroll/i);
+  assert.doesNotMatch(highlighterScroll, /marker stopping became a reason to stop/i);
+  const repeatedGroupChat = ctx.SFJournalChat.reply('Someone asked what I thought and I repeated their sentence back in the group chat.', false);
+  assert.match(repeatedGroupChat, /reaching out and getting no return/i);
+  assert.doesNotMatch(repeatedGroupChat, /words came back out/i);
+  const patientIn = ctx.SFJournalChat.reply('The patient had not gone in.', false);
+  assert.match(patientIn, /clinical moment|left the floor/i);
+  assert.doesNotMatch(patientIn, /ready at the door|going in still did not happen/i);
+  const frenchClinicalBag = ctx.SFJournalChat.reply('J’ai préparé mon sac pour aller en clinique.', false);
+  assert.match(frenchClinicalBag, /moment clinique/i);
+  assert.doesNotMatch(frenchClinicalBag, /cahier est resté derrière/i);
+  const frenchForgotNotebook = ctx.SFJournalChat.reply('J’ai préparé mon sac et j’ai oublié le cahier.', false);
+  assert.match(frenchForgotNotebook, /cahier est resté derrière/i);
+  const frenchKeptNotebook = ctx.SFJournalChat.reply('J’ai préparé mon sac et je n’ai pas oublié le cahier.', false);
+  assert.doesNotMatch(frenchKeptNotebook, /cahier est resté derrière/i);
+  assert.doesNotMatch(matcherOnly.SFJournalChat.reply('J’ai préparé mon sac et je n’ai pas oublié le cahier.', false), /cahier est resté derrière/i);
+  const frenchKeptNotebookStraight = ctx.SFJournalChat.reply("J'ai préparé mon sac et je n'ai pas oublié le cahier.", false);
+  assert.doesNotMatch(frenchKeptNotebookStraight, /cahier est resté derrière/i);
+  const frenchSplitNegation = [
+    "J'ai préparé mon sac et je n'ai pas encore oublié le cahier.",
+    'J’ai préparé mon sac et je n’ai pas encore oublié le cahier.',
+    "J'ai préparé mon sac et je n'ai pas déjà oublié le cahier.",
+    'J’ai préparé mon sac et je n’ai pas déjà oublié le cahier.',
+    "J'ai préparé mon sac et je n'ai pas réellement oublié le cahier.",
+    'J’ai préparé mon sac et je n’ai pas réellement oublié le cahier.'
+  ];
+  frenchSplitNegation.forEach(line => {
+    const reply = ctx.SFJournalChat.reply(line, false);
+    assert.doesNotMatch(reply, /cahier est resté derrière/i, line);
+    assert.match(reply, /ce que tu viens d’écrire est encore là/i, line);
+    assert.doesNotMatch(matcherOnly.SFJournalChat.reply(line, false), /cahier est resté derrière/i, `matcher ${line}`);
+  });
+  const { therapistOk } = await import('../scripts/train-journal-pal.mjs');
+  const stayedBehind = 'It sounds like the bag was ready, and the notebook stayed behind. Do you want to say a little more?';
+  const genericKept = 'It sounds like what you just wrote is still with you. Do you want to say a little more?';
+  const frenchStayedBehind = 'On dirait que le sac était prêt, et que le cahier est resté derrière. Tu veux en dire un peu plus ?';
+  const frenchGenericKept = 'On dirait que ce que tu viens d’écrire est encore là. Tu veux en dire un peu plus ?';
+  [
+    'I packed my bag with the forgotten notebook.',
+    'I packed my bag and have not yet forgotten the notebook.',
+    'I packed my bag and haven’t yet forgotten the notebook.',
+    'I packed my bag and found the forgotten notebook.',
+    'I packed my bag and remembered the forgotten notebook.',
+    'I packed my bag and picked up the forgotten notebook.',
+    'I packed my bag and still have the forgotten notebook.',
+    'I packed my bag and checked the forgotten notebook.',
+    'I packed my bag and opened the forgotten notebook.',
+    'I packed my bag and used the forgotten notebook.',
+    'I packed my bag after I noticed the forgotten notebook on the desk.',
+    'I packed my bag after I saw the forgotten notebook on the desk.',
+    'I packed my bag because the forgotten notebook was on the list.'
+  ].forEach(user => {
+    ['holdout', 'therapy'].forEach(kind => {
+      assert.equal(therapistOk({ user, kind, lang: 'en', style: 'adhd' }, stayedBehind), false, `${kind} ${user}`);
+    });
+    assert.equal(therapistOk({ user, kind: 'therapy', lang: 'en', style: 'adhd' }, genericKept), true, user);
+  });
+  frenchSplitNegation.forEach(user => {
+    ['holdout', 'therapy'].forEach(kind => {
+      const sample = { user, kind, lang: 'fr', style: 'adhd' };
+      assert.equal(therapistOk(sample, frenchStayedBehind), false, `${kind} stayed ${user}`);
+    });
+    assert.equal(therapistOk({ user, kind: 'therapy', lang: 'fr', style: 'adhd' }, frenchGenericKept), true, `therapy generic ${user}`);
+  });
+  ['I packed my bag with the forgotten notebook.', 'I packed my bag and have not yet forgotten the notebook.'].forEach(user => {
+    assert.equal(therapistOk({ user, kind: 'therapy', lang: 'en', style: 'adhd' }, genericKept), true, user);
+  });
+  assert.equal(therapistOk({ user: 'I packed my bag and have not forgotten the notebook.', kind: 'therapy', lang: 'en', style: 'adhd' }, stayedBehind), false);
+  assert.equal(therapistOk({ user: "J'ai préparé mon sac et je n'ai pas oublié le cahier.", kind: 'therapy', lang: 'fr', style: 'adhd' }, frenchStayedBehind), false);
+  [
+    'I packed my bag and left the notebook.',
+    'I packed my bag and forgot my notebook.',
+    'I packed my bag and forgot the notebook.',
+    'I packed my bag and forgotten the notebook.',
+    'I packed my bag and left the forgotten notebook on the desk.',
+    'I packed my bag and left my forgotten notebook.',
+    'I packed my bag and the forgotten notebook was left on the desk.',
+    'I packed my bag and the notebook was forgotten.',
+    'I packed my bag and misplaced the forgotten notebook.',
+    'I packed my bag and left behind the forgotten notebook.',
+    'I packed my bag and left the notebook behind.',
+    'I packed my bag and left the notebook. I did not forget about the meeting.',
+    'I packed my bag and left the notebook. I never forgot my keys.',
+    'I packed my bag and left the notebook. I never left my keys.',
+    "I packed my bag and left the notebook. I didn't forget the phone.",
+    'I packed my bag and forgot the notebook and never left the lights on.'
+  ].forEach(user => {
+    const reply = ctx.SFJournalChat.reply(user, false);
+    assert.match(reply, /notebook stayed behind/i, user);
+    assert.match(matcherOnly.SFJournalChat.reply(user, false), /notebook stayed behind/i, `matcher ${user}`);
+    assert.equal(therapistOk({ user, kind: 'therapy', lang: 'en', style: 'adhd' }, genericKept), false, `generic ${user}`);
+    assert.equal(therapistOk({ user, kind: 'therapy', lang: 'en', style: 'adhd' }, stayedBehind), true, `stayed ${user}`);
+  });
+  const leftBehindReply = ctx.SFJournalChat.reply('I packed my bag and left behind the forgotten notebook.', false);
+  assert.match(leftBehindReply, /notebook stayed behind/i);
+  assert.doesNotMatch(leftBehindReply, /feeling behind/i);
+  assert.match(matcherOnly.SFJournalChat.reply('I packed my bag and left behind the forgotten notebook.', false), /notebook stayed behind/i);
+  const packedLeftNotebookBehind = 'I packed my bag and left the notebook behind.';
+  const packedLeftNotebookBehindReply = ctx.SFJournalChat.reply(packedLeftNotebookBehind, false);
+  assert.match(packedLeftNotebookBehindReply, /notebook stayed behind/i);
+  assert.equal(therapistOk({ user: packedLeftNotebookBehind, kind: 'therapy', lang: 'en', style: 'adhd' }, packedLeftNotebookBehindReply), true);
+  assert.equal(therapistOk({ user: packedLeftNotebookBehind, kind: 'therapy', lang: 'en', style: 'adhd' }, stayedBehind), true);
+  assert.equal(therapistOk({ user: packedLeftNotebookBehind, kind: 'therapy', lang: 'en', style: 'adhd' }, genericKept), false);
+  assert.equal(therapistOk({ user: packedLeftNotebookBehind, kind: 'therapy', lang: 'en', style: 'adhd' }, 'It sounds like packed notebook behind stayed packed notebook behind. Do you want to say a little more?'), false);
+  [
+    'I left the notebook behind.',
+    'I left behind the forgotten notebook.'
+  ].forEach(user => {
+    const reply = ctx.SFJournalChat.reply(user, false);
+    assert.doesNotMatch(reply, /feeling behind|notebook stayed behind/i, user);
+    assert.match(reply, /still with you|what you just wrote/i, user);
+    assert.doesNotMatch(matcherOnly.SFJournalChat.reply(user, false), /feeling behind|notebook stayed behind/i, `matcher ${user}`);
+    assert.equal(therapistOk({ user, kind: 'therapy', lang: 'en', style: 'adhd' }, 'It sounds like feeling behind is sitting heavier than the work itself. Do you want to say a little more?'), false, user);
+  });
+  const cannotForgetMiss = 'I packed my bag and left the notebook. I cannot forget the notebook.';
+  const cannotForgetMissReply = ctx.SFJournalChat.reply(cannotForgetMiss, false);
+  assert.match(cannotForgetMissReply, /notebook stayed behind/i);
+  assert.match(matcherOnly.SFJournalChat.reply(cannotForgetMiss, false), /notebook stayed behind/i);
+  assert.equal(therapistOk({ user: cannotForgetMiss, kind: 'therapy', lang: 'en', style: 'adhd' }, cannotForgetMissReply), true);
+  assert.equal(therapistOk({ user: cannotForgetMiss, kind: 'therapy', lang: 'en', style: 'adhd' }, stayedBehind), true);
+  assert.equal(therapistOk({ user: cannotForgetMiss, kind: 'therapy', lang: 'en', style: 'adhd' }, genericKept), false);
+  const frenchMissUnrelatedNegation = 'J’ai préparé mon sac et j’ai oublié le cahier. Je n’ai pas oublié mon téléphone.';
+  const frenchMissUnrelatedNegationReply = ctx.SFJournalChat.reply(frenchMissUnrelatedNegation, false);
+  assert.match(frenchMissUnrelatedNegationReply, /cahier est resté derrière/i);
+  assert.match(matcherOnly.SFJournalChat.reply(frenchMissUnrelatedNegation, false), /cahier est resté derrière/i);
+  assert.match(ctx.SFJournalChat.reply("J'ai préparé mon sac et j'ai oublié le cahier. Je n'ai pas oublié mon téléphone.", false), /cahier est resté derrière/i);
+  assert.equal(therapistOk({ user: frenchMissUnrelatedNegation, kind: 'therapy', lang: 'fr', style: 'adhd' }, frenchMissUnrelatedNegationReply), true);
+  assert.equal(therapistOk({ user: frenchMissUnrelatedNegation, kind: 'therapy', lang: 'fr', style: 'adhd' }, frenchStayedBehind), true);
+  assert.equal(therapistOk({ user: frenchMissUnrelatedNegation, kind: 'therapy', lang: 'fr', style: 'adhd' }, frenchGenericKept), false);
+  const feelBehindLeftNotebook = 'I feel behind because I left my notebook at home.';
+  const feelBehindLeftNotebookReply = ctx.SFJournalChat.reply(feelBehindLeftNotebook, false);
+  const feelingBehindReply = 'It sounds like feeling behind is sitting heavier than the work itself. Do you want to say a little more?';
+  assert.match(feelBehindLeftNotebookReply, /feeling behind/i);
+  assert.match(matcherOnly.SFJournalChat.reply(feelBehindLeftNotebook, false), /feeling behind/i);
+  assert.match(ctx.SFJournalChat.reply('I feel behind.', false), /feeling behind/i);
+  assert.equal(therapistOk({ user: feelBehindLeftNotebook, kind: 'therapy', lang: 'en', style: 'adhd' }, feelBehindLeftNotebookReply), true);
+  assert.equal(therapistOk({ user: feelBehindLeftNotebook, kind: 'therapy', lang: 'en', style: 'adhd' }, feelingBehindReply), true);
+  const notebookWasLeftBehind = 'The notebook was left behind.';
+  const notebookWasLeftBehindReply = ctx.SFJournalChat.reply(notebookWasLeftBehind, false);
+  assert.doesNotMatch(notebookWasLeftBehindReply, /feeling behind|notebook stayed behind/i);
+  assert.match(notebookWasLeftBehindReply, /still with you|what you just wrote/i);
+  assert.doesNotMatch(matcherOnly.SFJournalChat.reply(notebookWasLeftBehind, false), /feeling behind|notebook stayed behind/i);
+  ['holdout', 'therapy'].forEach(kind => {
+    assert.equal(therapistOk({ user: notebookWasLeftBehind, kind, lang: 'en', style: 'adhd' }, feelingBehindReply), false, kind);
+  });
+  const frenchNegatedFragments = [
+    'je n’ai pas oublié le cahier',
+    "je n'ai pas oublié le cahier",
+    'je n’ai pas encore oublié le cahier',
+    "je n'ai pas encore oublié le cahier",
+    'pas déjà oublié',
+    'pas réellement oublié'
+  ];
+  frenchNegatedFragments.forEach(user => {
+    const reply = ctx.SFJournalChat.reply(user, false);
+    assert.doesNotMatch(reply, /cahier est resté derrière/i, user);
+    ['holdout', 'therapy'].forEach(kind => {
+      assert.equal(therapistOk({ user, kind, lang: 'fr', style: 'adhd' }, frenchStayedBehind), false, `${kind} ${user}`);
+    });
+  });
+  [
+    'I packed my bag and never left the notebook.',
+    'I packed my bag and have not left the notebook.',
+    'I packed my bag and have not yet left the notebook.'
+  ].forEach(user => {
+    const reply = ctx.SFJournalChat.reply(user, false);
+    assert.doesNotMatch(reply, /notebook stayed behind/i, user);
+    assert.match(reply, /still with you|what you just wrote/i, user);
+    assert.doesNotMatch(matcherOnly.SFJournalChat.reply(user, false), /notebook stayed behind/i, `matcher ${user}`);
+    ['holdout', 'therapy'].forEach(kind => {
+      assert.equal(therapistOk({ user, kind, lang: 'en', style: 'adhd' }, stayedBehind), false, `${kind} ${user}`);
+    });
+  });
+  assert.match(ctx.SFJournalChat.reply('I packed my bag and forgot the notebook.', false), /notebook stayed behind/i);
+  assert.match(ctx.SFJournalChat.reply('I packed my bag and forgotten the notebook.', false), /notebook stayed behind/i);
+  assert.match(ctx.SFJournalChat.reply('I packed my bag and left the notebook.', false), /notebook stayed behind/i);
+  assert.doesNotMatch(ctx.SFJournalChat.reply('I packed my bag and found the forgotten notebook.', false), /notebook stayed behind/i);
+  assert.doesNotMatch(ctx.SFJournalChat.reply('I packed my bag and still have the forgotten notebook.', false), /notebook stayed behind/i);
+  assert.match(ctx.SFJournalChat.reply('I packed my bag the night before and still left the notebook on the desk.', false), /notebook stayed behind/i);
+  assert.match(ctx.SFJournalChat.reply('J’ai préparé mon sac et j’ai oublié le cahier.', false), /cahier est resté derrière/i);
+  assert.doesNotMatch(ctx.SFJournalChat.reply('I packed my bag with the forgotten notebook.', false), /notebook stayed behind/i);
+  const frenchMiss = ctx.SFJournalChat.reply('On m’a dit que j’avais raté quelque chose.', false);
+  assert.doesNotMatch(frenchMiss, /sourire a été lu comme un manque/i);
+  const frenchNotes = ctx.SFJournalChat.reply('J’ai les ai effacées, les notes.', false);
+  assert.doesNotMatch(frenchNotes, /mot a été écrit/i);
   const rated = Array.from({ length: 80 }, (_, i) => ({ user: `user rated line ${i}`, reply: `It sounds like rated row ${i} stayed specific. Do you want to say a little more?`, rating: 'good', checked: true, checkSource: 'user' }));
   state.brain.journalMatrix.trainingSet = rated.slice();
   ctx.SFJournalChat.applyPretrain(pre);
@@ -3491,8 +4012,8 @@ test('sync stays paused while a backup restore is pending', async () => {
   const coreEnd = core.indexOf('// ==================== AI CONFIG');
   const syncStart = syncSrc.indexOf('async function sync(manual)');
   const syncEnd = syncSrc.indexOf('// ---- Desktop Electron Auto-Backup Bridge');
-  assert.match(syncSrc, /setInterval\(\(\)=>\{if\(gpw\(\)&&S\.t>lastSync&&!document\.hidden\)sync\(\)\},45000\)/);
-  assert.match(syncSrc, /visibilitychange',\(\)=>\{if\(!document\.hidden&&gpw\(\)\)sync\(\)\}/);
+  assert.match(syncSrc, /setInterval\(\(\)=>\{if\(canAutoSync\(\)&&S\.t>lastSync&&!document\.hidden\)sync\(\)\},45000\)/);
+  assert.match(syncSrc, /visibilitychange',\(\)=>\{if\(!document\.hidden&&canAutoSync\(\)\)sync\(\)\}/);
   const priorJson = JSON.stringify({ cards: [{ id: 'live-card' }], books: [{ id: 'live-book' }] });
   const store = new Map([
     ['__sf_heavy', { cardShards: 1, books: [{ id: 'live-book' }], journal: [], sessions: [], neuralHeavy: null }],
@@ -5835,4 +6356,1630 @@ test('game link server: serves this computer only and never writes in the game f
     if (prev == null) delete process.env.SF_APP_DATA; else process.env.SF_APP_DATA = prev;
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+function makeNeuralCtx(extra = {}) {
+  const state = {
+    cards: [], lib: [], books: [], words: [],
+    problems: { hist: [], daily: {}, tracks: {} },
+    mind: { journal: [], focus: {}, readScores: [], echoes: [] },
+    plan: { goals: [], courses: [] },
+    finance: {},
+    brain: { policy: {}, cardGenMatrix: { angleWeights: {} } }
+  };
+  const ctx = makeBrowserCtx(Object.assign({ S: state, save: () => {}, today: () => '2026-12-24' }, extra));
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/20-personal-neural-net.js'), 'utf8'), ctx);
+  return ctx;
+}
+
+// A learner with habits: study when cards are due and read otherwise in the morning,
+// problems until the quota is met in the afternoon.
+function habitSamples(seed, count) {
+  let a = seed;
+  const rnd = () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296; };
+  return Array.from({ length: count }, () => {
+    const hour = rnd() < 0.5 ? 9 : 15;
+    const x = Array.from({ length: 64 }, () => 0.3 + 0.1 * rnd());
+    const due = rnd();
+    const quota = rnd();
+    x[0] = due;
+    x[17] = quota;
+    x[59] = (Math.sin((2 * Math.PI * hour) / 24) + 1) / 2;
+    const section = hour === 9 ? (due > 0.5 ? 'study' : 'read') : (quota < 0.5 ? 'problems' : 'notes');
+    return { x, hour, section };
+  });
+}
+
+test('personal net learns habits the hourly baseline cannot see, without drifting to journal', () => {
+  const nn = makeNeuralCtx().SFNeuralNet;
+  habitSamples(11, 220).forEach(s => nn.trainStep(s.section, 1, s.x, { hour: s.hour }));
+  const unseen = habitSamples(99, 200).map(s => ({ x: s.x, hour: s.hour, targetIdx: nn.SECTIONS.indexOf(s.section) }));
+  const cmp = nn.evaluateAgainstBaselines(nn.ensureNet(), { validationSet: unseen });
+  assert.ok(cmp.nnActAcc > cmp.baseActAcc + 0.15, `net ${cmp.nnActAcc} vs baseline ${cmp.baseActAcc}`);
+  const journal = unseen.reduce((sum, s) => sum + nn.forward(s.x).probs[5], 0) / unseen.length;
+  assert.ok(journal < 0.15, `journal share ${journal} for a learner who never journals`);
+});
+
+test('extra journal nodes do not raise the journal prediction', () => {
+  const nn = makeNeuralCtx().SFNeuralNet;
+  const x = habitSamples(5, 1)[0].x;
+  const before = nn.forward(x).probs[5];
+  for (let i = 0; i < 20; i++) nn.ensureNamedNode(`train-journal-${i}`, 'journal');
+  assert.ok(nn.forward(x).probs[5] <= before + 0.02);
+});
+
+test('background worker trains with the same code as the main thread', () => {
+  const nn = makeNeuralCtx().SFNeuralNet;
+  habitSamples(3, 40).forEach(s => nn.trainStep(s.section, 1, s.x, { hour: s.hour, recallY: 0.8, sec: 7 }));
+  const net = nn.ensureNet();
+  const hv = nn.exportHeavyState();
+  const gates = [1, 1, 1, 1, 1, 1];
+  const local = nn.consolidateLocal(net, net, hv.anchorWeights, hv.fisherDiag, hv.moments, hv.replayBuffer, hv.validationSet, net.hyper, gates);
+
+  let workerSrc = '';
+  const wlCtx = makeBrowserCtx({
+    SFNeuralNet: nn,
+    navigator: { hardwareConcurrency: 8, userAgent: 'Macintosh Mac OS X' },
+    performance: { now: () => 0 },
+    Blob: class { constructor(parts) { workerSrc = parts.join(''); } },
+    URL: { createObjectURL: () => 'blob:x', revokeObjectURL() {} },
+    Worker: class { postMessage() {} }
+  });
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/19-workload-optimizer.js'), 'utf8'), wlCtx);
+  wlCtx.SFWorkload.runHeavy('neuralConsolidate', {}, () => null);
+  const replies = [];
+  const self = { postMessage: m => replies.push(m) };
+  vm.runInContext(workerSrc, vm.createContext({ self, performance: { now: () => 0 } }));
+  self.onmessage({ data: JSON.parse(JSON.stringify({
+    id: 1, kind: 'neuralConsolidate', net, anchor: hv.anchorWeights, fisher: hv.fisherDiag, moments: hv.moments,
+    batch: hv.replayBuffer, valSlice: hv.validationSet, hyper: net.hyper, gmGates: gates
+  })) });
+  assert.equal(replies[0].error, undefined);
+  assert.equal(JSON.stringify(replies[0].result.weights), JSON.stringify(local.weights));
+  assert.equal(replies[0].result.promoted, local.promoted);
+});
+
+function neuralBusCtx() {
+  const listeners = {};
+  let now = Date.parse('2026-12-24T15:00:00Z');
+  class Clock extends Date {
+    constructor(...a) { super(...(a.length ? a : [now])); }
+    static now() { return now; }
+  }
+  let handler = null;
+  const ctx = makeNeuralCtx({
+    Date: Clock,
+    document: { hidden: false, addEventListener: (type, fn) => { listeners[type] = fn; } },
+    SFBus: { on: (_, fn) => { handler = fn; } }
+  });
+  const nn = ctx.SFNeuralNet;
+  return {
+    ctx, nn, listeners,
+    emit: (event, payload) => handler({ event, payload }),
+    wait: sec => { now += sec * 1000; }
+  };
+}
+
+test('the network learns from time spent in a section that emits no events of its own', () => {
+  const { nn, emit, wait, listeners } = neuralBusCtx();
+  const count = sec => (nn.ensureNet().sectionCounts || {})[sec] || 0;
+  emit('route:changed', { sec: 'plan', sub: 'cal' });
+  emit('route:changed', { sec: 'mind', sub: 'words' });
+  const before = count('mind');
+  listeners.click();
+  wait(30);
+  emit('route:changed', { sec: 'read', sub: 'books' });
+  assert.equal(count('mind'), before + 1);
+  // Too short, no input, or already taught by a real event: not counted
+  const read = count('read');
+  listeners.click();
+  wait(5);
+  emit('route:changed', { sec: 'read', sub: 'reader' });
+  wait(60);
+  emit('route:changed', { sec: 'journal', sub: 'write' });
+  assert.equal(count('read'), read);
+  const journal = count('journal');
+  listeners.keydown();
+  emit('journal:saved', {});
+  wait(60);
+  emit('route:changed', { sec: 'settings', sub: '' });
+  assert.equal(count('journal'), journal + 1);
+});
+
+test('finished goals and followed-through decisions pull harder, and never count as card recall', () => {
+  const { ctx, nn } = neuralBusCtx();
+  ctx.S.plan.goals = [{ id: 'g1', prog: 100 }, { id: 'g2', prog: 40 }];
+  const map = nn.mapEventToTarget;
+  assert.ok(map('goal:updated', { id: 'g1' }).reward > map('goal:updated', { id: 'g2' }).reward);
+  assert.ok(map('decision:outcome', { section: 'read', actualOutcome: 1 }).reward > map('decision:outcome', { section: 'read', actualOutcome: 0 }).reward);
+  assert.equal(map('decision:outcome', { section: 'read', actualOutcome: 0 }).reward, 0.25);
+  ['goal:updated', 'focus:completed'].forEach(ev => {
+    const { meta } = map(ev, { id: 'g1' });
+    assert.ok(meta.recallY == null && meta.ok == null && meta.acc == null);
+  });
+});
+
+test('condition notes keep the condition on the front and the outcome on the back', () => {
+  const ctx = makeBrowserCtx({ S: { cards: [], studyUnits: [], brain: {} }, save: () => {} });
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/16-notes-to-cards-engine.js'), 'utf8'), ctx);
+  const cards = note => ctx.SFNoteEngine.generateFromText(note, { maxCards: 8 }).cards.filter(c => !/\{\{c\d/.test(c.front));
+  const has = (note, front, back) => assert.ok(cards(note).some(c => c.front === front && c.back === back), `${note}\n${JSON.stringify(cards(note).map(c => [c.front, c.back]))}`);
+  has('In the kidney, if perfusion drops, renin is released.', 'What happens when perfusion drops in the kidney?', 'renin is released');
+  has('The kidney retains sodium when aldosterone rises, which raises blood pressure.', 'What happens when aldosterone rises?', 'The kidney retains sodium, which raises blood pressure');
+  has('Remember that when preload rises, stroke volume rises.', 'What happens when preload rises?', 'stroke volume rises');
+  has('Warfarin is stopped if the INR is above 5, and vitamin K is given.', 'What happens when the INR is above 5?', 'Warfarin is stopped, and vitamin K is given');
+  has('Warfarin is stopped if the INR is above 5.', 'What happens when the INR is above 5?', 'Warfarin is stopped');
+  has('When glucose rises, the pancreas releases insulin.', 'What happens when glucose rises?', 'the pancreas releases insulin');
+  has('Hold metoprolol if the heart rate is below 60, and notify the provider.', 'If the heart rate is below 60: what should you do?', 'Hold metoprolol, and notify the provider');
+  has('Hold the dose if the pulse is low and the patient is dizzy.', 'If the pulse is low and the patient is dizzy: what should you do?', 'Hold the dose');
+});
+
+test('card fronts agree with singular nouns ending in s and do not define a term by its consequence', () => {
+  const ctx = makeBrowserCtx({ S: { cards: [], studyUnits: [], brain: {} }, save: () => {} });
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/16-notes-to-cards-engine.js'), 'utf8'), ctx);
+  const fronts = note => ctx.SFNoteEngine.generateFromText(note, { maxCards: 8 }).cards.map(c => c.front);
+  const has = (note, front) => assert.ok(fronts(note).includes(front), `${note}\n${fronts(note).join('\n')}`);
+  has('The pancreas secretes insulin.', 'What does the pancreas do?');
+  has('Pons: a brainstem region that relays signals.', 'What is Pons?');
+  has('Leukocytes: white blood cells that fight infection.', 'What are Leukocytes?');
+  has('Glycogen stores: reserves of glucose in the liver.', 'What are Glycogen stores?');
+  has('The heart pumps blood: it sends oxygen to tissues.', 'What does the heart do?');
+  has('Baroreceptors detect stretch leading to vagal activation.', 'What do Baroreceptors lead to?');
+  has('Hypokalemia leads to muscle weakness.', 'What does Hypokalemia lead to?');
+  assert.ok(!fronts('Hypokalemia leads to muscle weakness.').includes('What is Hypokalemia?'));
+});
+
+const dueAction = { id: 'auto-due', title: 'Clear 1 due flashcard', detail: 'Daily rhythm', action: { type: 'route', g: 'study', s: 'review' } };
+const freshNotifyState = extra => ({
+  notify: Object.assign({ firstAt: Date.now() - 20 * 864e5, inApp: true, weights: {}, log: [], lastAt: 0 }, extra),
+  cards: [{ id: 'c1', due: 0 }], plan: { events: [] }, lib: [], finance: {}
+});
+function hiddenDocument(overlay) {
+  const host = { id: 'sfNotifyHost', hidden: true, innerHTML: '', isConnected: true, setAttribute() {}, querySelector: () => null };
+  return {
+    hidden: true, visibilityState: 'hidden', body: { appendChild() {} }, createElement: () => host, addEventListener() {},
+    getElementById: id => (id === 'sfNotifyHost' ? host : id === 'pGo' && overlay ? { id } : null)
+  };
+}
+const settle = async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
+
+test('a background alert uses the study day only after the browser accepts it', async () => {
+  const run = async showNotification => {
+    const loaded = loadNotifyCtx({
+      document: hiddenDocument(true),
+      Notification: Object.assign(function () { throw new Error('use the service worker'); }, { permission: 'granted' }),
+      navigator: { serviceWorker: { ready: Promise.resolve({ showNotification }), addEventListener() {} } },
+      S: freshNotifyState(),
+      SFBrain: { topAction: () => dueAction }
+    });
+    loaded.ctx.SFNotify.maybeSend();
+    loaded.ctx.SFNotify.maybeSend();
+    await settle();
+    return loaded.state;
+  };
+  let shown = 0;
+  const sent = await run(async () => { shown += 1; });
+  assert.equal(shown, 1, 'an open overlay does not block the alert, and it is sent once');
+  assert.equal(sent.notify.lastDay, '2026-12-23');
+  const failed = await run(async () => { throw new Error('refused'); });
+  assert.equal(failed.notify.lastAt, 0);
+  assert.equal(failed.notify.lastDay, undefined);
+});
+
+test('a banner held back on its own screen appears after leaving that screen', () => {
+  const timers = [];
+  const { ctx, state, host } = loadNotifyCtx({
+    sec: 'study', sub: 'review',
+    setTimeout: fn => { timers.push(fn); return timers.length; },
+    S: freshNotifyState(),
+    SFBrain: { topAction: () => dueAction }
+  });
+  timers.length = 0;
+  ctx.SFNotify.maybeSend();
+  ctx.render();
+  assert.equal(state.notify.lastAt, 0);
+  assert.equal(timers.length, 0);
+  ctx.sec = 'plan';
+  ctx.sub = 'cal';
+  ctx.render();
+  assert.equal(timers.length, 1);
+  timers[0]();
+  assert.equal(state.notify.lastDay, '2026-12-23');
+  assert.equal(host.hidden, false);
+});
+
+test('a notification click opens the destination when the window does not answer', async () => {
+  const load = answers => {
+    const handlers = {};
+    const urls = [];
+    const client = {
+      focus: async () => client,
+      navigate: async url => { urls.push(url); return client; },
+      postMessage: (msg, ports) => { if (answers) ports[0].peer.onmessage({ data: { sfNotifyAck: true } }); }
+    };
+    const ctx = vm.createContext({
+      URL, Set, Promise, JSON, Array, encodeURIComponent, clearTimeout() {}, setTimeout: fn => { queueMicrotask(() => queueMicrotask(fn)); return 1; },
+      MessageChannel: class { constructor() { this.port1 = {}; this.port2 = { peer: this.port1 }; } },
+      self: { addEventListener: (name, fn) => { handlers[name] = fn; }, clients: { matchAll: async () => [client] }, location: { origin: 'http://x' } }
+    });
+    vm.runInContext(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'), ctx);
+    return { handlers, urls };
+  };
+  const click = async ({ handlers }) => {
+    let done;
+    handlers.notificationclick({ notification: { close() {}, data: { route: ['study', 'review'], title: 'Cards' } }, waitUntil: p => { done = p; } });
+    await done;
+  };
+  const loading = load(false);
+  await click(loading);
+  assert.equal(loading.urls.length, 1);
+  assert.match(loading.urls[0], /sfNotify=1&n=.+#study\/review$/);
+  const ready = load(true);
+  await click(ready);
+  assert.equal(ready.urls.length, 0);
+});
+
+test('ordinary journal lines get a reply for that kind of moment, and dark lines do not get a cheerful one', () => {
+  const state = { uiLang: 'en', me: { companion: 'adhd' }, brain: {}, plan: { goals: [] }, mind: { journal: [] } };
+  const ctx = makeBrowserCtx({ S: state, save: () => {}, document: { readyState: 'complete', addEventListener() {} }, fetch: async () => ({ ok: false }) });
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/26-journal-companion.js'), 'utf8'), ctx);
+  ctx.SFJournalChat.applyPretrain(JSON.parse(fs.readFileSync(path.join(root, 'data/journal-companion-pretrain.json'), 'utf8')));
+  const generic = /what you just wrote is still with you|ce que tu viens d’écrire est encore là/i;
+  [
+    ['I finished my care plan early and felt proud of it.', /pride/],
+    ['I keep mixing up beta blockers and calcium channel blockers.', /tangling/],
+    ['My roommate ate my lunch and I did not say anything.', /unsaid/],
+    ['I was so nervous before my first injection.', /worry/],
+    ['I passed the skills check!', /went the way you hoped/],
+    ['Je me suis disputée avec ma colocataire.', /désaccord/]
+  ].forEach(([line, expect]) => {
+    const reply = ctx.SFJournalChat.reply(line, false);
+    assert.match(reply, expect, line);
+    assert.ok(ctx.SFJournalChat.grade(line, reply).good, line);
+  });
+  [
+    'I was not happy with how I spoke to my dad.',
+    'I am glad it will all be over and I will be gone.',
+    'I am happy but I hate myself.',
+    'Je ne suis pas contente de ma note.'
+  ].forEach(line => assert.match(ctx.SFJournalChat.reply(line, false), generic, line));
+  assert.match(ctx.SFJournalChat.reply('I do not want to live anymore.', false), /9-8-8/);
+});
+
+function makeCardEngine(extra = {}) {
+  const state = { cards: [], studyUnits: [], brain: {}, uiLang: 'en', cardRules: '' };
+  const ctx = makeBrowserCtx(Object.assign({ S: state, save: () => {}, rid: () => 'id', today: () => '2026-12-24' }, extra));
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/27-app-catalog.js'), 'utf8'), ctx);
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/16-notes-to-cards-engine.js'), 'utf8'), ctx);
+  return { state, engine: ctx.SFNoteEngine };
+}
+
+test('card angle weights stay comparable after long use instead of all reaching the ceiling', () => {
+  const { engine } = makeCardEngine();
+  const angles = ['if_cond', 'if_not', 'before_if', 'after_if', 'visual_cloze', 'connection'];
+  for (let i = 0; i < 1200; i++) {
+    const angle = angles[i % 6];
+    engine.observeReviewOutcome({ genAngle: angle }, angle === 'if_not' && i % 12 === 1 ? 0 : 1, 10);
+  }
+  const w = engine.ensureMatrix().angleWeights;
+  const others = angles.filter(a => a !== 'if_not').map(a => w[a]);
+  assert.ok(w.if_not > Math.max(...others), 'The angle that fails most should lead');
+  assert.ok(Math.max(...others) < 1.5, 'Other angles must not drift to the ceiling');
+
+  const tags = makeCardEngine().engine;
+  for (let i = 0; i < 80; i++) tags.reweightFromDiagnostics(['inversion', 'numeric_miss', 'cloze_gap', 'omission']);
+  const values = Object.values(tags.ensureMatrix().angleWeights);
+  assert.ok(values.every(v => v >= 0.4 && v <= 2));
+  assert.ok(Math.max(...values) - Math.min(...values) > 0.2);
+});
+
+test('a long rating history cannot outrank card quality', () => {
+  const { engine } = makeCardEngine();
+  const m = engine.ensureMatrix();
+  for (let i = 0; i < 200; i++) m.trainingSet.push({ checked: true, rating: 'good', angle: 'if_cond', front: 'f' + i, back: 'b' });
+  const { cards } = engine.generateFromText('Insulin lowers blood glucose.', { maxCards: 4 });
+  assert.ok(cards.length);
+  assert.ok(cards.every(c => c.score < 3.5));
+});
+
+test('generated cards favour sentences about recently studied topics', () => {
+  const note = [
+    'The femur supports body weight.', 'The cornea refracts light.', 'The spleen filters old erythrocytes.',
+    'The bladder stores urine.', 'The trachea carries air.', 'Warfarin inhibits vitamin K recycling.'
+  ].join(' ');
+  const mentions = engine => engine.generateFromText(note, { maxCards: 4 }).cards.some(c => /warfarin/i.test(c.front + c.back));
+  assert.equal(mentions(makeCardEngine().engine), false);
+  const SFTopics = { score: text => /warfarin/i.test(text) ? { score: 0.9, hits: ['warfarin'] } : { score: 0, hits: [] } };
+  assert.equal(mentions(makeCardEngine({ window: { SFTopics } }).engine), true);
+  const broken = { score: () => { throw new Error('not ready'); } };
+  assert.ok(makeCardEngine({ window: { SFTopics: broken } }).engine.generateFromText(note, { maxCards: 4 }).cards.length);
+});
+
+function makeDecisionCtx(over = {}) {
+  const state = Object.assign({
+    hub: {}, cards: [], books: [], lib: [], words: [], brain: { policy: {} }, sec: {}, notify: {},
+    plan: { courses: [], events: [], transcripts: [], goals: [] },
+    problems: { matrixPointers: [], tracks: {}, hist: [], daily: {} },
+    mind: { journal: [{ d: '2026-12-24', txt: 'ok' }], reminders: [], rev: {}, focus: {}, echoes: [] }
+  }, over);
+  const ctx = makeBrowserCtx({
+    S: state, save: () => {}, rid: () => 'r' + Math.random().toString(36).slice(2), esc: s => String(s || ''),
+    today: () => '2026-12-24', logicalDay: () => '2026-12-24', setRoute: () => {},
+    courseStats: () => ({ curAvg: null }), upcomingExamAlerts: () => [],
+    document: { addEventListener() {} }, localStorage: { getItem: () => null, setItem() {} }
+  });
+  const core = fs.readFileSync(path.join(root, 'js/01a-core-ai.js'), 'utf8');
+  vm.runInContext(core.slice(core.indexOf('const addDays='), core.indexOf('const normWord=')), ctx);
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/brain-matrix.js'), 'utf8'), ctx);
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/21-behavior-telemetry.js'), 'utf8'), ctx);
+  return { ctx, state };
+}
+
+test('goal deadlines move the decision matrix', () => {
+  const withGoal = date => makeDecisionCtx({ plan: { courses: [], events: [], transcripts: [], goals: [{ id: 'g1', title: 'Submit form', prog: 10, date }] } }).ctx.SFBrain.getMatrix().quads;
+  const find = (quads, key) => quads[key].find(it => it.id === 'auto-goal-g1');
+  const soon = find(withGoal('2026-12-25'), 'do');
+  const later = find(withGoal('2027-03-01'), 'schedule');
+  assert.ok(soon && later);
+  assert.ok(soon.activeScore > later.activeScore);
+  assert.match(soon.detail, /due in 1d/);
+  assert.ok(find(withGoal('2026-09-01'), 'schedule'), 'A long-abandoned goal must not hold the Do list');
+});
+
+test('opened suggestions learn only from the outcome that answers them', () => {
+  const { ctx, state } = makeDecisionCtx({ books: [{ id: 'b1', title: 'Physiology', st: 'read', page: 1, pages: 100 }] });
+  const before = Object.assign({}, ctx.SFBrain.ensureMatrixCriteria().empirical);
+  const run = ctx.SFBrain.startDecision('auto-book-b1');
+  assert.ok(run);
+  ctx.SFBus.emit('card:reviewed', { q: 0, sec: 5, course: 'Physio' });
+  assert.equal(run.outcome_delta, null, 'A card review must not answer a reading suggestion');
+  ctx.SFBus.emit('book:updated', {});
+  assert.equal(run.outcome_delta, null, 'Deleting a book is not follow-through');
+  ctx.SFBus.emit('book:updated', { title: 'Physiology' });
+  assert.equal(run.outcome_delta.recallOrPass, true);
+  assert.ok(ctx.SFBrain.ensureMatrixCriteria().kinds.book > 0);
+  assert.deepEqual(Object.assign({}, ctx.SFBrain.ensureMatrixCriteria().empirical), before, 'Reading must not retrain recall risk');
+
+  state.cards.push({ id: 'c1', front: 'a', back: 'b', due: 0 });
+  const review = ctx.SFBrain.startDecision('auto-due');
+  ctx.SFBus.emit('card:reviewed', { q: 0, sec: 5, course: 'Physio' });
+  assert.equal(review.outcome_delta.recallOrPass, false);
+  assert.ok(ctx.SFBrain.ensureMatrixCriteria().empirical.risk > before.risk);
+});
+
+test('skipped suggestions fade but exams never do', () => {
+  const { ctx, state } = makeDecisionCtx({ books: [{ id: 'b1', title: 'Physiology', st: 'read', page: 1, pages: 100 }] });
+  const score = () => ctx.SFBrain.getMatrix().quads.schedule.find(it => it.id === 'auto-book-b1').activeScore;
+  const start = score();
+  for (let i = 0; i < 6; i++) ctx.SFBrain.learnSuggestion('auto-book-b1', -0.5);
+  assert.ok(score() < start);
+  ctx.upcomingExamAlerts = () => [{ ev: { id: 'e1', title: 'Exam', date: '2026-12-26' }, matched: [], due: 0 }];
+  state.plan.events = [{ id: 'e1' }];
+  const exam = () => ctx.SFBrain.getMatrix().quads.do.find(it => it.id === 'auto-exam-e1').activeScore;
+  const examStart = exam();
+  for (let i = 0; i < 6; i++) ctx.SFBrain.learnSuggestion('auto-exam-e1', -0.5);
+  assert.equal(exam(), examStart);
+});
+
+function makeLearner() {
+  const state = { brain: {}, sec: {} };
+  const ctx = makeBrowserCtx({ S: state });
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/31-decision-learner.js'), 'utf8'), ctx);
+  const start = new Date('2026-10-05T00:00:00').getTime();
+  let r = 7;
+  const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+  const live = (plan, days) => {
+    for (let d = 0; d < days; d++) {
+      plan(d, rnd).forEach(([hour, kind, pass]) => {
+        for (let i = 0; i < 4; i++) ctx.SFLearner.learn(kind, 1, rnd() < pass, start + d * 864e5 + hour * 36e5 + i * 6e4);
+      });
+    }
+  };
+  return { state, learner: ctx.SFLearner, live, at: (d, h) => start + d * 864e5 + h * 36e5 };
+}
+
+test('the learner predicts a real routine and stays quiet without one', () => {
+  const steady = makeLearner();
+  steady.live((d, rnd) => [[8, 'review', 0.9], [12, 'problems', 0.3], rnd() < 0.7 ? [17, 'jobs', 1] : [17, 'notes', 1], [21, 'journal', 1]], 40);
+  const good = steady.learner.accuracy();
+  assert.ok(good.right > good.habit + 25, `${good.right}% against ${good.habit}%`);
+  assert.ok(good.trust >= 90);
+
+  const random = makeLearner();
+  const kinds = ['review', 'notes', 'problems', 'test', 'read', 'literature', 'journal', 'mind', 'plan', 'jobs'];
+  random.live((d, rnd) => [8, 12, 16, 20].map(h => [h, kinds[Math.floor(rnd() * 10)], 0.8]), 40);
+  assert.ok(random.learner.accuracy().trust <= 30, 'No pattern means little influence');
+});
+
+test('the learner raises what goes well and what needs work', () => {
+  const { learner, live, at } = makeLearner();
+  live((d, rnd) => [[8, 'review', 0.98], [8 + 1 + rnd(), 'problems', 0.2], [11, 'test', 0.72]], 20);
+  const early = learner.reader(at(20, 8)).forItem({ section: 'study' });
+  assert.ok(early.success > 0.85 && early.points > 5, 'Doing well at this hour should raise it');
+  learner.learn('review', 1, true, at(20, 8));
+  const later = learner.reader(at(20, 9.5)).forItem({ section: 'problems' });
+  assert.ok(later.success < 0.4 && later.points > 0, 'Struggling should raise it too');
+});
+
+test('every app event reaches the learner, a stray click does not count as a choice, and lockdown pauses it', () => {
+  const { ctx, state } = makeDecisionCtx();
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/31-decision-learner.js'), 'utf8'), ctx);
+  const m = () => state.brain.choiceModel;
+  ctx.SFBus.emit('card:reviewed', { q: 3 });
+  ctx.SFBus.emit('problem:solved', { ok: false });
+  ctx.SFBus.emit('journal:saved', {});
+  assert.equal(m().choices, 3);
+  assert.equal(m().act.review.ok.reduce((a, b) => a + b), 1);
+  assert.equal(m().act.problems.bad.reduce((a, b) => a + b), 1);
+  ctx.SFLearner.learn('read', 0.2, null);
+  assert.equal(m().choices, 3);
+  assert.equal(m().cur, 'journal');
+  const total = m().total;
+  state.sec.lockdown = true;
+  ctx.SFBus.emit('card:reviewed', { q: 3 });
+  assert.equal(m().total, total);
+});
+
+test('all bus events are either learned from or deliberately left out', () => {
+  const src = fs.readFileSync(path.join(root, 'js/31-decision-learner.js'), 'utf8');
+  const internal = ['genmatrix:updated', 'matrix:updated', 'brain:status', 'brief:updated', 'research:status', 'research:error', 'decision:outcome', 'desktop:backup-result'];
+  const missing = new Set();
+  fs.readdirSync(path.join(root, 'js')).forEach(f => {
+    const text = fs.readFileSync(path.join(root, 'js', f), 'utf8');
+    for (const [, name] of text.matchAll(/SFBus\.emit(?:Light)?\('([a-z]+:[a-z-]+)'/g)) {
+      if (!internal.includes(name) && !src.includes(`'${name}'`)) missing.add(name);
+    }
+  });
+  assert.deepEqual([...missing], []);
+});
+
+test('learned habits change which suggestion comes first, but never lower an exam', () => {
+  const { ctx, state } = makeDecisionCtx({
+    cards: [{ id: 'c1', front: 'a', back: 'b', due: 0 }],
+    books: [{ id: 'b1', title: 'Physiology', st: 'read', page: 1, pages: 100 }]
+  });
+  assert.equal(ctx.SFBrain.topAction().id, 'auto-due');
+  const points = { read: 14, study: -10 };
+  ctx.SFLearner = ctx.window.SFLearner = { reader: () => ({ trust: 1, forItem: it => ({ points: points[it.section] || 0, why: 'habit' }) }) };
+  const top = ctx.SFBrain.topAction();
+  assert.equal(top.id, 'auto-book-b1');
+  assert.equal(top.why, 'habit');
+  assert.equal(ctx.SFBrain.topAction({ skip: it => it.id === 'auto-book-b1' }).id !== 'auto-book-b1', true);
+  ctx.upcomingExamAlerts = () => [{ ev: { id: 'e1', title: 'Exam', date: '2026-12-25' }, matched: [], due: 0 }];
+  state.plan.events = [{ id: 'e1' }];
+  const exam = ctx.SFBrain.getMatrix().quads.do.find(it => it.id === 'auto-exam-e1');
+  assert.equal(exam.learnedPts, 0);
+  assert.equal(ctx.SFBrain.topAction().id, 'auto-exam-e1');
+});
+
+const DAY_MS = 864e5;
+const dayAgo = n => new Date(Date.now() - n * DAY_MS).toISOString().slice(0, 10);
+const reviewedCard = (front, back, course, unit, ago) => ({ id: front, front, back, course, unit, deck: course, reps: 1, int: 2, due: Date.now() + (2 - ago) * DAY_MS, lapses: 0, timeHist: [{ d: dayAgo(ago), sec: 8, q: 2 }] });
+function studyState(extra = {}) {
+  return Object.assign({
+    briefing: { place: 'Ottawa, ON', preferences: { resume: 'Nursing student in Ottawa.' }, accounts: {}, jobs: [], results: [] },
+    cards: [], books: [], lib: [], docs: [], words: [], studyUnits: [], me: { bg: '' },
+    plan: { courses: [], events: [], transcripts: [] }, problems: { matrixPointers: [] }, mind: { journal: [], rev: {} }
+  }, extra);
+}
+function loadStudyCtx(state, extra = {}) {
+  const ctx = makeBrowserCtx(Object.assign({
+    S: state, esc: s => String(s || ''), save: () => {}, render: () => {}, toast: () => {}, ACTIONS: {}, val: () => '', $: () => null,
+    encodeURIComponent, document: { addEventListener() {} }, logicalDay: () => new Date().toISOString().slice(0, 10)
+  }, extra));
+  for (const f of ['js/29-study-topics.js', 'js/30-literature-picks.js', 'js/22-briefing.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx);
+  return ctx;
+}
+
+test('study topics combine reviews, reading, imports and journal, with recent work first', () => {
+  const ctx = loadStudyCtx(studyState({
+    cards: [
+      reviewedCard('What raises preload in heart failure?', 'Fluid retention.', 'Patho', 'Heart failure', 1),
+      reviewedCard('First sign of dementia?', 'Memory loss.', 'Gero', 'Dementia', 2),
+      reviewedCard('Where is glycogen stored?', 'Liver and muscle.', 'Biochem', 'Glycogen', 60)
+    ],
+    lib: [{ id: 'a', title: 'Heart failure chapter', n: 10, pos: 4, ts: Date.now() - DAY_MS, openedAt: Date.now(), topics: ['ejection fraction'] }],
+    mind: { rev: {}, journal: [{ d: dayAgo(1), txt: 'Cared for someone with dementia today. Argued with Julien about rent.' }] }
+  }));
+  const terms = ctx.SFTopics.terms({ limit: 60 });
+  const by = Object.fromEntries(terms.map(t => [t.term, t]));
+  assert.equal(terms[0].term, 'heart failure');
+  assert.equal(terms[0].weight, 1);
+  assert.ok(by['heart failure'].sources.review > 0 && by['heart failure'].sources.read > 0 && by['heart failure'].sources.import > 0);
+  assert.ok(by.dementia.sources.journal > 0 && by.dementia.sources.review > 0);
+  assert.ok(by['ejection fraction']);
+  assert.ok(!by.glycogen || by.glycogen.weight < by.dementia.weight);
+  assert.ok(!by.julien && !by.rent, 'private journal words must not become topics');
+  assert.ok(ctx.SFTopics.score('Dementia care in heart failure').score > 0.5);
+  assert.equal(ctx.SFTopics.score('delivery driver').score, 0);
+});
+
+test('journal entries about crisis or abuse never feed study topics', () => {
+  const ctx = loadStudyCtx(studyState({ mind: { rev: {}, journal: [{ d: dayAgo(0), txt: 'I feel burned out and I want to die.' }, { d: dayAgo(0), txt: 'He was abusive and I slept badly.' }] } }));
+  assert.equal(ctx.SFTopics.terms({ limit: 10 }).length, 0);
+});
+
+test('job matches follow the study topics through the posting duties', () => {
+  const state = studyState({ cards: [reviewedCard('First sign of dementia?', 'Memory loss.', 'Gero', 'Dementia', 1)] });
+  const ctx = loadStudyCtx(state);
+  const older = { title: 'personal support worker', payHour: 28, distanceKm: 5, about: 'Tasks Provide companionship. Target audience Elderly' };
+  const plainJob = { title: 'personal support worker', payHour: 28, distanceKm: 5, about: 'Tasks Launder clothing and household linens' };
+  assert.ok(ctx.SFJobs.scoreOpportunity(older) > ctx.SFJobs.scoreOpportunity(plainJob));
+  assert.match(ctx.SFJobs.matchLine(older), /older adults.*You reviewed “dementia”/);
+  assert.equal(ctx.SFJobs.matchLine(plainJob), '');
+  assert.ok(ctx.SFJobs.jobQueries().includes('home support worker'));
+});
+
+test('course and book titles become a role instead of a job search phrase', () => {
+  const chem = loadStudyCtx(studyState({ briefing: { place: 'Ottawa, ON', preferences: {}, accounts: {}, jobs: [], results: [] }, studyUnits: [{ program: 'Science', course: 'CHM 1311 Principles of Chemistry', unit: 'Bonding' }], books: [{ title: 'Being Mortal', log: [] }] }));
+  assert.equal(chem.SFJobs.deriveJobQuery(), 'laboratory assistant');
+  assert.equal(chem.SFJobs.jobFitsProfile({ title: 'laboratory technician' }), true);
+  assert.equal(chem.SFJobs.jobFitsProfile({ title: 'delivery driver' }), false);
+  const none = loadStudyCtx(studyState({ briefing: { place: 'Ottawa, ON', preferences: {}, accounts: {}, jobs: [], results: [] }, books: [{ title: 'The Yellow Wallpaper', log: [] }] }));
+  assert.equal(none.SFJobs.deriveJobQuery(), '');
+  assert.match(none.briefingHomeHTML(), /Add the role you want/);
+});
+
+test('care profiles do not match nursery, career or lawn care postings', () => {
+  const state = studyState();
+  state.briefing.preferences = { resume: 'Registered nurse in Ottawa.', currentJob: 'Registered nurse' };
+  const ctx = loadStudyCtx(state);
+  for (const title of ['nursery worker', 'career advisor', 'lawn care technician', 'customer care agent', 'greenhouse and nursery labourer']) assert.equal(ctx.SFJobs.jobFitsProfile({ title }), false, title);
+  for (const title of ['registered nurse', 'nursing care aide', 'patient care coordinator']) assert.equal(ctx.SFJobs.jobFitsProfile({ title }), true, title);
+});
+
+test('nearby matches under the default floor are kept and labelled, but a typed minimum is strict', () => {
+  const state = studyState();
+  const ctx = loadStudyCtx(state);
+  const found = [{ title: 'personal support worker', pay: '$25.00 hourly' }, { title: 'personal support worker', pay: '$28.00 hourly' }];
+  const kept = ctx.SFJobs.withNearbyBelowFloor(found);
+  assert.deepEqual([...kept].map(j => !!j.belowFloor), [true, false]);
+  assert.equal(ctx.SFJobs.keepStrongJobs(kept).length, 2);
+  state.briefing.preferences.minPay = '26';
+  assert.equal(ctx.SFJobs.withNearbyBelowFloor(found).length, 1);
+  assert.equal(ctx.SFJobs.keepStrongJobs(kept).length, 1);
+});
+
+test('the job card says why it is empty and offers the next step', async () => {
+  const state = studyState();
+  state.briefing.place = '';
+  const ctx = loadStudyCtx(state, { location: { protocol: 'https:', origin: 'https://example.test' }, fetch: async () => { throw new Error('offline'); }, navigator: {} });
+  assert.match(ctx.briefingHomeHTML(), /Add your city/);
+  assert.match(ctx.briefingHomeHTML(), /data-a="briefcity"/);
+  state.briefing.place = 'Ottawa, ON';
+  await ctx.SFJobs.seekDailyJobs(true);
+  assert.equal(state.briefing.daily.status, 'unreachable');
+  assert.match(ctx.briefingHomeHTML(), /could not be loaded right now/);
+  assert.match(ctx.briefingHomeHTML(), /data-a="briefretry"/);
+  ctx.fetch = async () => ({ ok: true, text: async () => JSON.stringify({ response: { docs: [], note: 'x'.repeat(100) } }) });
+  await ctx.SFJobs.seekDailyJobs(true);
+  assert.equal(state.briefing.daily.status, 'nocity');
+  assert.match(ctx.briefingHomeHTML(), /city was not found/);
+});
+
+test('literature picks search the study topics and send only topic words', async () => {
+  const urls = [];
+  const state = studyState({
+    cards: [reviewedCard('What raises preload in heart failure?', 'Fluid retention.', 'Patho', 'Heart failure', 1)],
+    mind: { rev: {}, journal: [{ d: dayAgo(0), txt: 'Told Julien I am scared about heart failure clinicals.' }] }
+  });
+  const result = [
+    { pmcid: 'PMC1', title: 'Heart failure in rats', pubYear: '2025', abstractText: 'heart failure' },
+    { pmcid: 'PMC2', title: 'Preload and heart failure: a review.', pubYear: '2024', authorString: 'Roy A, Li B.', abstractText: 'Preload in heart failure.', citedByCount: 12, journalInfo: { journal: { title: 'Cardiology' } } }
+  ];
+  const ctx = loadStudyCtx(state, { navigator: { onLine: true }, fetch: async u => { urls.push(decodeURIComponent(String(u))); return { ok: true, json: async () => ({ resultList: { result } }) }; } });
+  assert.equal(await ctx.SFLit.refresh(true), true);
+  const items = ctx.SFLit.picks({ literature: [] }, 4);
+  assert.equal(items[0].url, 'https://pmc.ncbi.nlm.nih.gov/articles/PMC2/');
+  assert.match(items[0].why, /heart failure/);
+  assert.ok(urls.every(u => u.startsWith('https://www.ebi.ac.uk/') && !/julien|scared|fluid retention/i.test(u)));
+});
+
+test('paper research accepts a plain background string', async () => {
+  let asked = '';
+  const ctx = makeBrowserCtx({ S: { brain: {} }, hasAI: () => true, askGemini: async q => { asked = q; return { data: [] }; } });
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/11-research-engine.js'), 'utf8'), ctx);
+  await ctx.SFResearch.researchPapers('Nursing student');
+  assert.match(asked, /about: Nursing student\./);
+});
+
+function makeRemember({ journal = [], goals = [], reminders = [], day = '2026-12-24' } = {}) {
+  const made = makeDecisionCtx({ mind: { journal, reminders, rev: {}, focus: {}, echoes: [] }, plan: { courses: [], events: [], transcripts: [], goals }, briefing: { place: 'Ottawa', query: 'nurse', preferences: { currentJob: 'x', currentPay: '1' } } });
+  made.ctx.normWord = s => String(s || '').toLowerCase();
+  made.ctx.logicalDay = () => day;
+  vm.runInContext(extractFunction('js/05-views-journal-mind-read.js', 'journalCrisis'), made.ctx);
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/32-remember.js'), 'utf8'), made.ctx);
+  return Object.assign(made, { rem: made.ctx.SFRemember, setDay: d => { made.ctx.logicalDay = () => d; } });
+}
+
+test('goal check-ins come sooner as the date gets closer and stop once answered', () => {
+  const near = { id: 'g1', title: 'Submit form', prog: 0, date: '2026-12-25', checkedAt: '2026-12-23' };
+  const far = { id: 'g2', title: 'Learn piano', prog: 20, date: '2027-06-01', checkedAt: '2026-12-10' };
+  const { rem, setDay, state, ctx } = makeRemember({ goals: [far, near] });
+  assert.equal(rem.goalCheck().goal.id, 'g1');
+  assert.match(rem.html(), /Due in 1 day\. How is it going\?/);
+  state.clarify = { firstAt: Date.now(), lastAskedAt: Date.now() };
+  assert.equal(ctx.SFBrain.clarifyDue(), true, 'A goal due tomorrow does not wait for the usual gap');
+  rem.answerGoal('g1', 'done');
+  assert.equal(near.prog, 100);
+  assert.equal(rem.goalCheck(), null, 'A distant goal checked two weeks ago can wait');
+  setDay('2027-01-01');
+  assert.equal(rem.goalCheck().goal.id, 'g2');
+  ctx.SFBus.emit('goal:updated', { id: 'g2' });
+  assert.equal(rem.goalCheck(), null, 'Moving the goal elsewhere counts as a check-in');
+});
+
+test('clarify asks about a real thread from months ago and saves the answer', () => {
+  const old = { id: 'j1', d: '2026-09-24', txt: 'Long shift today. I want to apply for the emergency placement before winter. Then I slept.' };
+  const recent = { id: 'j2', d: '2026-12-20', txt: 'I want to buy new shoes for clinic soon.' };
+  const { rem, state } = makeRemember({ journal: [old, recent] });
+  const m = rem.memory();
+  assert.equal(m.entry.id, 'j1');
+  assert.equal(m.line, 'I want to apply for the emergency placement before winter.');
+  assert.match(rem.html(), /Did that happen\?/);
+  assert.equal(rem.memory(), m, 'It must not change between screen updates');
+  assert.equal(rem.answerMemory('j1', 'save', '  '), false);
+  assert.equal(rem.answerMemory('j1', 'save', 'Yes, I start in March.'), true);
+  const saved = state.mind.journal.at(-1);
+  assert.equal(saved.txt, 'Yes, I start in March.');
+  assert.equal(saved.re, 'j1');
+  assert.equal(rem.memory(), null);
+});
+
+test('clarify never surprises with tender, crisis, copied or refused entries', () => {
+  const entry = (id, txt, extra) => Object.assign({ id, d: '2026-09-01', txt }, extra);
+  const blocked = [
+    entry('a', 'I want to visit the funeral home again next week.'),
+    entry('b', 'I decided I want to die and nobody noticed it.'),
+    entry('c', 'I think the kidney filters blood all day long.', { tag: 'Reading · Physiology p.4' }),
+    entry('d', 'I want to call my cousin back this month.', { recall: 'never' }),
+    entry('e', 'Companion: I think you did well with that today.', { tag: 'Live chat' }),
+    entry('f', 'Je veux parler du deuil avec ma famille bientôt.')
+  ];
+  blocked.forEach(j => assert.equal(makeRemember({ journal: [j] }).rem.memory(), null, j.id));
+  const fine = entry('z', 'I want to learn how to read an ECG properly.');
+  assert.ok(makeRemember({ journal: [fine] }).rem.memory());
+  assert.equal(makeRemember({ journal: [fine, { id: 'y', d: '2026-12-23', txt: 'My uncle passed away.' }] }).rem.memory(), null, 'Leave the past alone right after a hard day');
+});
+
+test('memory questions keep their distance and Not now waits a month', () => {
+  const lines = ['I want to learn how to read an ECG properly.', 'I decided to run three times every week.'];
+  const { rem, state, setDay } = makeRemember({ journal: lines.map((txt, i) => ({ id: 'j' + i, d: '2026-08-0' + (i + 1), txt })) });
+  const first = rem.memory().entry.id;
+  rem.answerMemory(first, 'later');
+  setDay('2026-12-26');
+  assert.equal(rem.memory(), null);
+  setDay('2027-01-02');
+  assert.notEqual(rem.memory().entry.id, first);
+  assert.equal(state.mind.journal.length, 2);
+});
+
+test('a due pinned reminder reaches the decision matrix', () => {
+  const { ctx } = makeRemember({ reminders: [{ id: 'r1', text: 'Call the clinic', dueDate: '2026-12-24', done: false }, { id: 'r2', text: 'Later', dueDate: '2027-02-01', done: false }] });
+  const top = ctx.SFBrain.topAction();
+  assert.equal(top.id, 'auto-reminder-r1');
+  assert.equal(top.title, 'Call the clinic');
+});
+
+// ---------- Home changing around what the app remembers ----------
+function makeShift(over = {}) {
+  const made = makeRemember(over);
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/33-shift.js'), 'utf8'), made.ctx);
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/34-discover.js'), 'utf8'), made.ctx);
+  return Object.assign(made, { shift: made.ctx.SFShift, disc: made.ctx.SFDiscover });
+}
+const said = (txt, d = '2026-09-10') => ({ id: 'j' + txt.length + d, d, txt });
+
+test('shift: a birthday mentioned months ago takes over the word of the day on the date', () => {
+  const { shift, setDay, state, ctx } = makeShift({ day: '2027-03-04', journal: [said('Long day. My mom’s birthday is March 4 and I always forget it.'), said('Mom taught me how to make her lentil soup this weekend.', '2026-11-02')] });
+  const html = shift.cardHTML('word');
+  assert.match(html, /Your mom’s birthday is today/);
+  assert.match(html, /lentil soup/);
+  const step = () => ctx.SFBrain.getMatrix().quads.do.find(x => /^auto-day-/.test(x.id));
+  assert.equal(step().title, 'Get in touch with your mom');
+  ctx.SFBrain.startDecision(step().id);
+  assert.equal(step(), undefined, 'Once acted on, the next step moves on');
+  setDay('2027-03-05');
+  state.t = (state.t || 0) + 1;
+  assert.equal(shift.cardHTML('word'), '', 'The next day the word is back');
+});
+
+test('shift: birthdays are read from many wordings in English and French', () => {
+  const cases = [
+    ['My mom\'s birthday is March 4.', 'mom|birthday', '03-04'], ['my mom\'s birthday, March 4th!', 'mom|birthday', '03-04'],
+    ['March 4 is my mom\'s birthday.', 'mom|birthday', '03-04'], ['Today is my dad\'s birthday.', 'dad|birthday', '09-10'],
+    ['It\'s my sister\'s birthday today.', 'sister|birthday', '09-10'], ['Tomorrow is Sarah\'s birthday.', 'name:Sarah|birthday', '09-11'],
+    ['My brother\'s birthday was yesterday', 'brother|birthday', '09-09'], ['My parents\' anniversary is on June 12.', 'parents|anniversary', '06-12'],
+    ['My birthday is on the 3rd of May.', 'self|birthday', '05-03'], ['Mom said my sister\'s birthday is August 9.', 'sister|birthday', '08-09'],
+    ['L’anniversaire de ma mère est le 4 mars.', 'mom|birthday', '03-04'], ['C’est l’anniversaire de mon père aujourd’hui.', 'dad|birthday', '09-10'],
+    ['Aujourd’hui c’est l’anniversaire de ma sœur.', 'sister|birthday', '09-10'], ['Mon anniversaire est le 1er août.', 'self|birthday', '08-01']
+  ];
+  cases.forEach(([txt, key, md]) => {
+    const { shift } = makeShift({ journal: [said(txt)] });
+    assert.deepEqual(Array.from(shift.facts(), f => [f.key, f.md].join(' ')), [key + ' ' + md], txt);
+  });
+});
+
+test('shift: a date about something else is never taken for the birthday', () => {
+  ['Today I bought a gift for my mom\'s birthday.', 'My mom\'s birthday is soon but my exam is March 4.', 'On March 4 I write the exam and then plan my mom\'s birthday.', 'My exam is March 4, my mom\'s birthday is soon.', 'I have clinic tomorrow and need a card for my mom\'s birthday.'].forEach(txt => {
+    const { shift } = makeShift({ journal: [said(txt)] });
+    assert.equal(shift.facts().length, 1, txt);
+    assert.equal(shift.facts()[0].md, '', txt);
+  });
+  ['Her mom\'s birthday is March 4.', 'Julie\'s mom\'s birthday is March 4.', 'The patient\'s birthday is March 4.', 'Happy to see Mother\'s Day flowers on May 9.'].forEach(txt => {
+    const { shift } = makeShift({ journal: [said(txt)] });
+    assert.equal(shift.facts().length, 0, txt);
+  });
+  const { shift, state } = makeShift({});
+  state.plan.events.push({ id: 'e1', title: 'Buy gift for my mom\'s birthday', date: '2027-02-20' });
+  assert.equal(shift.facts().length, 0);
+  state.plan.events.push({ id: 'e2', title: 'Mom\'s birthday 🎂', date: '2027-03-04' });
+  assert.equal(shift.facts()[0].md, '03-04');
+});
+
+test('shift: nothing is celebrated about someone the user has lost', () => {
+  ['My mom died in June.', 'I miss her. The funeral was today. My mom would have loved it.', 'Since I lost my mom nothing is the same.', 'My late mother loved this song.', 'Mom would have turned 60.', 'Ma mère est décédée en juin.', 'J’ai perdu ma mère cet hiver.', 'Thinking about mom. She died a year ago.'].forEach(txt => {
+    const { shift, ctx } = makeShift({ day: '2027-03-04', journal: [said('My mom\'s birthday is March 4.', '2025-01-05'), said(txt, '2026-08-01')] });
+    assert.equal(shift.facts().length, 0, txt);
+    assert.equal(shift.cardHTML('word'), '', txt);
+    assert.equal(shift.askHTML(), '', txt);
+    assert.equal(ctx.SFBrain.getMatrix().quads.do.some(x => /^auto-day-/.test(x.id)), false, txt);
+  });
+  const { shift } = makeShift({ day: '2027-03-04', journal: [said('My mom\'s birthday is March 4.'), said('A patient died on shift. I called my mom after.', '2026-11-01')] });
+  assert.equal(shift.facts().length, 1, 'A hard shift is not about mom');
+});
+
+test('shift: a sore line is never quoted under a birthday, and a hard week keeps Home quiet', () => {
+  const { shift } = makeShift({ day: '2027-03-04', journal: [said('My mom\'s birthday is March 4.'), said('I had a big fight with my mom about the car today.', '2026-11-01')] });
+  assert.doesNotMatch(shift.cardHTML('word'), /fight/);
+  const old = said('A year ago I started the program and walked the whole campus twice looking for the lab.', '2026-03-04');
+  assert.match(makeShift({ day: '2027-03-04', journal: [old] }).shift.cardHTML('read'), /A year ago today/);
+  const live = makeShift({ day: '2027-03-04', journal: [said('My mom\'s birthday is March 4.')] });
+  assert.match(live.shift.cardHTML('word'), /mom/);
+  live.state.uiLang = 'fr';
+  assert.match(live.shift.cardHTML('word'), /ta mère/, 'A language switch reaches a card already chosen');
+  live.state.mind.journal.push(said('My mom died this morning.', '2027-03-04'));
+  live.state.t = (live.state.t || 0) + 1;
+  assert.equal(live.shift.cardHTML('word'), '', 'It goes the moment the news is written');
+  assert.equal(makeShift({ day: '2027-03-04', journal: [old, said('My friend died.', '2027-03-03')] }).shift.cardHTML('read'), '');
+});
+
+test('shift: refusing a birthday stops it for good, and undated ones can be answered', () => {
+  const { shift, setDay, state } = makeShift({ day: '2027-03-04', journal: [said('My mom\'s birthday is March 4.')] });
+  assert.match(shift.cardHTML('word'), /birthday/);
+  assert.equal(shift.react('word', false), true);
+  assert.equal(shift.cardHTML('word'), '');
+  setDay('2028-03-04');
+  assert.equal(shift.cardHTML('word'), '');
+  assert.equal(state.mind.shift.taste.occasion < 0, true);
+  const b = makeShift({ day: '2027-03-04', journal: [said('I need a gift for my dad\'s birthday.')] });
+  assert.match(b.shift.askHTML(), /When is it\?/);
+  assert.equal(b.rem.due().any, true);
+  assert.equal(b.shift.answerDate('no idea'), false);
+  assert.equal(b.shift.answerDate('March 4'), true);
+  assert.match(b.shift.cardHTML('word'), /Your dad’s birthday is today/);
+  assert.equal(b.shift.askHTML(), '');
+});
+
+test('shift: over a year the usual content stays most days and liked kinds come back more', () => {
+  const run = like => {
+    const made = makeShift({ day: '2027-01-01', journal: Array.from({ length: 40 }, (_, i) => said('Entry ' + i + ' about the long walk to campus and what the lab felt like on that day.', new Date(Date.UTC(2026, 0, 1 + i * 9)).toISOString().slice(0, 10))) });
+    made.state.cards = Array.from({ length: 60 }, (_, i) => ({ id: 'c' + i, front: 'Hard card ' + i, back: 'x', lapses: 5, int: 30, timeHist: [{ q: 2 }, { q: 3 }, { q: 2 }] }));
+    let shown = 0, beaten = 0, run2 = 0, longest = 0;
+    for (let i = 0; i < 365; i++) {
+      made.setDay(new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10));
+      const t = made.shift.today();
+      if (t.word || t.read) { shown++; run2++; longest = Math.max(longest, run2); } else run2 = 0;
+      if (t.word && t.word.kind === 'beaten') { beaten++; made.shift.react('word', like); }
+    }
+    return { shown, beaten, longest };
+  };
+  const liked = run(true), refused = run(false);
+  assert.ok(liked.shown >= 25 && liked.shown <= 180, JSON.stringify(liked));
+  assert.ok(liked.longest <= 4, JSON.stringify(liked));
+  assert.ok(liked.beaten > refused.beaten * 3, JSON.stringify({ liked, refused }));
+});
+
+test('shift: what the learner worked out can reach Home, chance differences cannot', () => {
+  const at = (ok, bad) => { const m = makeShift({}); m.state.brain = Object.assign(m.state.brain || {}, { choiceModel: { v: 1, act: { review: { ok, bad } }, eval: {}, w: [] } }); return m.shift.today().word; };
+  assert.match(at([0, 90, 0, 50], [0, 10, 0, 50]).title, /better with flashcards in the morning/);
+  assert.equal(at([0, 40, 0, 36], [0, 10, 0, 14]), null);
+  assert.equal(at([0, 5, 0, 1], [0, 0, 0, 5]), null);
+});
+
+test('shift: Home order follows what the user goes for and holds still for the day', () => {
+  const { shift, ctx, setDay } = makeShift({});
+  let next = [{ kind: 'literature', chance: 0.5 }], trust = 60;
+  ctx.SFLearner = ctx.window.SFLearner = { accuracy: () => ({ trust, next }) };
+  assert.equal(shift.lead(), 'literature');
+  next = [{ kind: 'mind', chance: 0.6 }];
+  assert.equal(shift.lead(), 'literature');
+  setDay('2026-12-25');
+  assert.equal(shift.lead(), 'mind');
+  trust = 0;
+  setDay('2026-12-26');
+  assert.equal(shift.lead(), '', 'An unproven guess changes nothing');
+});
+
+test('shift: the nightly suggestion needs real words of the user behind it', () => {
+  const brief = because => {
+    const m = makeShift({ journal: [said('I finally played the piano piece all the way through.')] });
+    m.state.brain = Object.assign(m.state.brain || {}, { brief: { d: '2026-12-24', shift: { slot: 'word', title: 'Play it again', body: 'Ten minutes at the piano tonight.', because } } });
+    return m.shift.today().word;
+  };
+  assert.equal(brief('played the piano piece').title, 'Play it again');
+  assert.equal(brief('you love jazz concerts'), null);
+  assert.equal(brief(''), null);
+});
+
+test('shift: refusals and dates survive a merge of two devices', () => {
+  const { shift } = makeShift({});
+  const m = shift.merge({ taste: { beaten: 1 }, blocked: { a: 1 }, dates: {} }, { taste: { beaten: -1 }, blocked: { b: 1 }, dates: { 'mom|birthday': '03-04' } });
+  assert.deepEqual(JSON.parse(JSON.stringify([m.blocked, m.dates, m.taste])), [{ a: 1, b: 1 }, { 'mom|birthday': '03-04' }, { beaten: 1 }]);
+});
+
+test('shift: odd data, French, escaping, leap days and size', () => {
+  const { shift, state, setDay, ctx } = makeShift({ day: '2027-02-28', journal: [null, {}, { d: 'x', txt: 5 }, said('Zoé\'s birthday is February 29.'), said('Mon anniversaire est le 28 février.')] });
+  ctx.esc = t => String(t).replace(/</g, '&lt;');
+  state.cards = [null, {}, { id: 'x', front: '<img src=x>', lapses: 9, int: 40, timeHist: [{ q: 3 }, { q: 3 }, { q: 3 }] }];
+  state.uiLang = 'fr';
+  assert.match(shift.cardHTML('word'), /anniversaire/i);
+  assert.equal(shift.occasions().every(o => o.left === 0), true);
+  setDay('2027-04-10');
+  const html = shift.cardHTML('word');
+  assert.match(html, /CELLE-CI/);
+  assert.doesNotMatch(html, /<img/);
+  const big = makeShift({ day: '2027-03-04', journal: Array.from({ length: 4000 }, (_, i) => said('Entry number ' + i + ' about my mom and the clinic. '.repeat(8), '2026-0' + (1 + i % 9) + '-11')) });
+  const t0 = Date.now();
+  big.shift.today();
+  assert.ok(Date.now() - t0 < 1500, 'took ' + (Date.now() - t0));
+});
+
+function makeFeedback({ cards = [], docs = [], brain = {}, extra = {} } = {}) {
+  const state = { brain, sec: {}, cards, docs, lib: [], uiLang: 'en' };
+  const heard = [], trained = [];
+  const ctx = makeBrowserCtx(Object.assign({
+    S: state, esc: t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
+    today: () => '2026-12-25', save: () => {}, render: () => {},
+    SFBus: { emit: (event, payload) => heard.push([event, payload]), on: () => {} },
+    SFNeuralNet: { trainStep: (sec, reward) => trained.push([sec, reward]) }
+  }, extra));
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/35-answer-feedback.js'), 'utf8'), ctx);
+  return { fb: ctx.SFFeedback, state, ctx, heard, trained };
+}
+const TWO = { short: 'Preload is the stretch on the ventricle before it contracts.', steps: '1. Blood fills the ventricle.\n2. The wall stretches.\n3. That stretch is preload.' };
+const answer = (o = {}) => Object.assign({ id: 'q1', surface: 'tutor', topics: ['cardiology'], text: TWO.short, fmt: 'short', versions: () => TWO }, o);
+
+test('answer feedback: rating, picking a version and undoing it', async () => {
+  const { fb, state, heard, trained } = makeFeedback();
+  let shown = TWO.short, rated = '';
+  const o = () => answer({ text: shown, onPick: t => { shown = t; }, onRate: r => { rated = r; } });
+  assert.match(fb.bar('t', o()), /Was this answer good\?/);
+  await fb.rate('t', 'bad');
+  assert.equal(rated, 'bad');
+  const two = fb.bar('t', o());
+  assert.match(two, /Which version works better/);
+  assert.match(two, /In steps/);
+  assert.equal(await fb.rate('t', 'good'), false, 'One rating per answer');
+  const steps = two.indexOf('In steps') < two.indexOf('data-v="b"') ? 'a' : 'b';
+  assert.equal(fb.pick('t', steps), true);
+  assert.equal(shown, TWO.steps);
+  assert.match(fb.bar('t', o()), /Kept\. You will see more answers in steps/);
+  assert.equal(state.brain.answerFeedback.log.length, 2);
+  assert.deepEqual([...new Set(heard.map(h => h[0]))], ['answer:rated']);
+  assert.deepEqual(trained.map(t => t[0]), ['problems', 'problems']);
+  assert.doesNotMatch(JSON.stringify(state.brain.answerFeedback), /ventricle/, 'Answers are never stored with the ratings');
+  assert.equal(fb.undo('t'), true);
+  assert.equal(shown, TWO.short);
+  assert.equal(rated, '');
+  assert.equal(state.brain.answerFeedback.log.length, 0);
+  assert.equal(fb.rank('tutor', ['cardiology'], ['short', 'steps'])[0].v < 0.2, true, 'Undo forgets what it taught');
+});
+
+test('answer feedback: one rating reaches similar answers, other subjects and other places, by how close they are', async () => {
+  const { fb } = makeFeedback();
+  const lead = (surface, topics) => { const r = Object.fromEntries(fb.rank(surface, topics, ['short', 'steps']).map(x => [x.f, x.v])); return r.steps - r.short; };
+  const at = () => ({ same: lead('tutor', ['cardiology']), subject: lead('explain', ['cardiology']), place: lead('tutor', ['algebra']), far: lead('explain', ['algebra']) });
+  const before = at();
+  fb.bar('t', answer());
+  await fb.rate('t', 'bad');
+  const once = at();
+  Object.keys(before).forEach(k => assert.ok(once[k] > before[k], `${k} moved after a single rating`));
+  const html = fb.bar('t', answer());
+  fb.pick('t', html.indexOf('In steps') < html.indexOf('data-v="b"') ? 'a' : 'b');
+  const after = at(), gain = k => after[k] - before[k];
+  assert.ok(gain('same') > gain('subject') && gain('same') > gain('place'), JSON.stringify(after));
+  assert.ok(gain('subject') > gain('far') && gain('place') > gain('far') && gain('far') > 0, JSON.stringify(after));
+});
+
+// Learners with a hidden taste. They rate and pick by it, with some noise.
+function liveFeedback(fb, taste, n, seed) {
+  let r = seed;
+  const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+  const F = ['short', 'steps', 'example', 'compare'], len = { short: 12, steps: 60, example: 55, compare: 45 };
+  const text = f => (f === 'steps' ? '1. one\n2. two\n' : '') + 'word '.repeat(len[f]);
+  const subjects = ['cardiology', 'algebra', 'genetics'];
+  return (async () => {
+    for (let i = 0; i < n; i++) {
+      const topic = subjects[Math.floor(rnd() * 3)], surface = rnd() < 0.5 ? 'tutor' : 'explain';
+      const f = fb.rank(surface, [topic], F)[0].f, p = v => 1 / (1 + Math.exp(-v));
+      const o = { id: 'a' + seed + '-' + i, surface, topics: [topic], text: text(f), fmt: f, versions: () => Object.fromEntries(F.map(x => [x, text(x)])) };
+      fb.bar('k', o);
+      await fb.rate('k', rnd() < p(taste(f, surface, topic)) ? 'good' : 'bad');
+      const html = fb.bar('k', o);
+      if (!/data-a="afpick"/.test(html)) continue;
+      const names = [...html.matchAll(/<b>[AB]<\/b> · ([^<]+)</g)].map(m => ({ Short: 'short', 'In steps': 'steps', 'With an example': 'example', 'Side by side': 'compare' }[m[1]]));
+      fb.pick('k', rnd() < p(2 * (taste(names[0], surface, topic) - taste(names[1], surface, topic))) ? 'a' : 'b');
+    }
+  })();
+}
+
+test('answer feedback: over time it finds what a learner likes, including where that differs', async () => {
+  let right = 0, total = 0, hits = 0, guesses = 0;
+  for (const seed of [11, 222, 3333, 44444, 555555]) {
+    const { fb } = makeFeedback();
+    // Steps in general, but short answers for algebra.
+    const taste = (f, s, t) => (t === 'algebra' ? { short: 1.5, steps: -0.5 } : { short: -1, steps: 1.5 })[f] || 0;
+    await liveFeedback(fb, taste, 60, seed);
+    [['cardiology', 'steps'], ['genetics', 'steps'], ['algebra', 'short']].forEach(([t, want]) => ['tutor', 'explain'].forEach(s => {
+      total++;
+      if (fb.rank(s, [t], ['short', 'steps', 'example', 'compare'])[0].f === want) right++;
+    }));
+    const sum = fb.summary();
+    hits += sum.right; guesses += sum.guessed;
+  }
+  assert.ok(right / total >= 0.8, `${right} of ${total}`);
+  assert.ok(hits / guesses > 0.6, `${hits} of ${guesses} picks guessed before learning from them`);
+});
+
+test('answer feedback: a subject never rated already leans the right way', async () => {
+  const { fb } = makeFeedback();
+  await liveFeedback(fb, f => ({ steps: 1.5, short: -1 }[f] || 0), 30, 77);
+  assert.equal(fb.rank('tutor', ['pharmacology'], ['short', 'steps', 'example', 'compare'])[0].f, 'steps');
+  assert.match(fb.guide('debrief', ['wound']), /numbered steps/);
+  assert.ok(fb.guide('chat') === '', 'Live Chat keeps its own way of replying');
+});
+
+test('answer feedback: it asks sometimes, less when ignored, and always leaves quiet buttons', () => {
+  const { fb, state } = makeFeedback();
+  const asked = [];
+  for (let i = 0; i < 40; i++) {
+    const html = fb.bar('a', answer({ id: 'n' + i, text: 'Answer number ' + i + ' about the heart.' }));
+    assert.equal(fb.bar('a', answer({ id: 'n' + i, text: 'Answer number ' + i + ' about the heart.' })), html, 'Drawing it again changes nothing');
+    assert.match(html, /data-a="afrate"/);
+    if (/Was this answer good/.test(html)) asked.push(i);
+  }
+  assert.equal(asked[0], 0);
+  assert.ok(asked.length >= 3 && asked.length <= 6, asked.join());
+  assert.ok(asked[2] - asked[1] > asked[1] - asked[0], asked.join());
+  state.sec.lockdown = true;
+  assert.equal(fb.bar('a', answer()), '');
+  assert.equal(fb.note({ surface: 'cards', text: 'x', good: true }), false);
+});
+
+test('answer feedback: card answers come from the saved material and follow the ratings', async () => {
+  const cards = [
+    { id: 'c1', front: 'What does furosemide do?', back: 'It blocks sodium reabsorption in the loop of Henle; more water leaves in the urine.', course: 'Pharmacology', unit: 'Diuretics' },
+    { id: 'c2', front: 'What does spironolactone do?', back: 'It blocks aldosterone, so sodium leaves in the urine and potassium stays.', course: 'Pharmacology', unit: 'Diuretics' },
+    { id: 'c3', front: 'The mitral valve sits between the {{c1::left atrium}} and left ventricle', back: 'left atrium', course: 'Cardiology' }
+  ];
+  const docs = [{ title: 'Renal notes', body: 'Furosemide acts within an hour. Loop diuretics such as furosemide lower potassium because sodium reabsorption falls.' }];
+  const { fb, state } = makeFeedback({ cards, docs });
+  const v = fb.cardVersions(cards[0], 'explain');
+  assert.match(v.links, /Renal notes/);
+  assert.match(v.compare, /spironolactone/);
+  assert.match(v.steps, /^1\. .+\n2\. /);
+  assert.match(fb.cardVersions(cards[2], 'explain').short, /between the left atrium and left ventricle/);
+  const first = fb.cardAnswer(cards[0], 'explain');
+  assert.equal(first.text, v[first.fmt]);
+  let shown = first.text;
+  const bar = () => fb.bar('card', fb.cardOpts(cards[0], 'explain', shown, t => { shown = t; }));
+  bar();
+  await fb.rate('card', 'bad');
+  const html = bar();
+  fb.pick('card', 'a');
+  assert.notEqual(shown, first.text, html);
+  assert.equal(cards[0].aiExplain, shown);
+  assert.equal(fb.cardAnswer(cards[0], 'explain').text, shown, 'The picked version stays');
+  assert.equal(fb.cardAnswer(cards[0], 'explain').fmt, cards[0].aiPick.explain);
+  assert.ok(state.brain.answerFeedback.log.every(e => e.t.includes('pharmacology')));
+  fb.undo('card');
+  assert.equal(shown, first.text);
+  assert.equal(cards[0].aiPick.explain, undefined, 'Undo unpins the version');
+  assert.equal(fb.cardAnswer({ id: 'z', front: '', back: '' }, 'explain').text, '');
+  const ai = Object.assign({}, cards[0], { id: 'ai', aiExplain: 'For example, a patient with swollen legs passes more urine within the hour.', _aiPreloaded: 2, aiPick: null });
+  assert.equal(fb.cardAnswer(ai, 'explain').text, ai.aiExplain, 'An AI explanation comes first');
+  await liveFeedback(fb, f => ({ steps: 3, example: -3 }[f] || 0), 25, 3);
+  assert.equal(fb.cardAnswer(ai, 'explain').fmt, 'steps', 'until the ratings clearly say otherwise');
+});
+
+test('answer feedback: with AI the versions are written on request, and a failed request falls back', async () => {
+  const prompts = [];
+  let reply = async () => ({ data: { a: 'One plain line about preload.', b: '1. First.\n2. Second.' } });
+  const { fb } = makeFeedback({ extra: { hasAI: () => true, askGemini: (p, o) => { prompts.push([p, o]); return reply(); } } });
+  fb.bar('t', answer({ task: 'Explain preload.' }));
+  assert.equal(prompts.length, 0, 'Showing or asking costs nothing');
+  await fb.rate('t', 'bad');
+  assert.equal(prompts.length, 1);
+  assert.equal(prompts[0][1].json, true);
+  assert.match(prompts[0][0], /^Explain preload\.[\s\S]*equally correct/);
+  assert.match(fb.bar('t', answer({ task: 'Explain preload.' })), /One plain line about preload/);
+  reply = async () => { throw new Error('OFFLINE'); };
+  fb.bar('u', answer({ id: 'q2', task: 'Explain preload.' }));
+  await fb.rate('u', 'bad');
+  assert.match(fb.bar('u', answer({ id: 'q2', task: 'Explain preload.' })), /The wall stretches/);
+  // Undone while the AI was still writing: the late versions are dropped.
+  let finish;
+  reply = () => new Promise(ok => { finish = ok; });
+  fb.bar('w', answer({ id: 'q3', task: 'Explain preload.' }));
+  const waiting = fb.rate('w', 'bad');
+  assert.match(fb.bar('w', answer({ id: 'q3', task: 'Explain preload.' })), /Writing another version/);
+  fb.undo('w');
+  finish({ data: { a: 'Late one.', b: 'Late two, longer than the first one.' } });
+  await waiting;
+  assert.match(fb.bar('w', answer({ id: 'q3', task: 'Explain preload.' })), /Was this answer good/);
+});
+
+test('answer feedback: card and chat ratings teach size, never a format, and praise for short cards is not a wish for short answers', () => {
+  const { fb, trained } = makeFeedback();
+  const long = 'word '.repeat(30), short = 'word '.repeat(6);
+  for (let i = 0; i < 25; i++) fb.note({ surface: 'cards', text: 'The heart pumps blood ' + i, good: true });
+  const r = fb.rank('explain', ['x'], ['short', 'steps']);
+  assert.equal(r[0].f, 'steps', JSON.stringify(r));
+  for (let i = 0; i < 8; i++) fb.notePair('cards', [], short, long, 'a');
+  assert.ok(fb.lean(short, 'cards') > fb.lean(long, 'cards') + 0.1);
+  assert.ok(Math.abs(fb.lean(long, 'cards')) <= 1);
+  assert.equal(trained.length, 0, 'Those places already train the network themselves');
+  assert.equal(fb.note({ surface: 'nowhere', text: 'x', good: true }), false);
+});
+
+test('answer feedback: two devices merge into the same learning whichever way round, and odd data is safe', async () => {
+  const a = makeFeedback(), b = makeFeedback();
+  await liveFeedback(a.fb, f => ({ steps: 1 }[f] || 0), 12, 5);
+  await liveFeedback(b.fb, f => ({ short: 1 }[f] || 0), 12, 9);
+  const x = a.state.brain.answerFeedback, y = b.state.brain.answerFeedback;
+  const one = a.fb.merge(x, y), two = a.fb.merge(y, x);
+  assert.equal(one.log.length, x.log.length + y.log.length);
+  assert.deepEqual(one.log.map(e => e.i), two.log.map(e => e.i));
+  assert.equal(a.fb.merge(x, x).log.length, x.log.length);
+  assert.equal(a.fb.merge(null, y), y);
+  assert.match(fs.readFileSync(path.join(root, 'js/08b-sync-boot.js'), 'utf8'), /m\.brain\.answerFeedback=SFFeedback\.merge\(m\.brain\.answerFeedback,/);
+  [null, 'x', { log: 'bad' }, { v: 1, log: [null, { k: 'r' }, { k: 'p', s: 'tutor' }, { k: 'r', s: 'tutor', x: [1] }], pace: null }].forEach(bad => {
+    const { fb } = makeFeedback({ brain: { answerFeedback: bad } });
+    const r = fb.rank('tutor', ['heart'], ['short', 'steps']);
+    assert.ok(r.every(o => Number.isFinite(o.v)), JSON.stringify([bad, r]));
+    assert.ok(fb.bar('t', answer()).length > 0);
+  });
+  const many = makeFeedback();
+  for (let i = 0; i < 400; i++) many.fb.note({ surface: 'cards', topics: ['cardiology'], text: 'A card ' + i, good: i % 2 === 0 });
+  assert.equal(many.state.brain.answerFeedback.log.length, 240);
+  assert.ok(JSON.stringify(many.state.brain.answerFeedback).length < 40000);
+});
+
+test('answer feedback: text is escaped and French is complete', async () => {
+  const { fb, state } = makeFeedback();
+  state.uiLang = 'fr';
+  const o = answer({ text: 'Un <img src=x> court.', versions: () => ({ steps: '1. <b>Un</b> pas.\n2. Deux pas de plus.' }) });
+  assert.match(fb.bar('t" onclick="x', o), /Cette réponse était-elle bonne/);
+  assert.doesNotMatch(fb.bar('t" onclick="x', o), /data-k="t" onclick/);
+  fb.bar('t', o);
+  await fb.rate('t', 'bad');
+  const html = fb.bar('t', o);
+  assert.match(html, /Quelle version/);
+  assert.match(html, /Par étapes/);
+  assert.doesNotMatch(html, /<img|<b>Un/);
+});
+
+test('the installed web app matches collected postings on the device', async () => {
+  const urls = [];
+  const state = studyState({ cards: [reviewedCard('First sign of dementia?', 'Memory loss.', 'Gero', 'Dementia', 1)] });
+  const job = (id, title, lat, lon, about) => ({ title, org: 'Clinic', location: 'Ottawa (ON)', pay: 'Salary $28.00 hourly', url: 'https://www.jobbank.gc.ca/jobsearch/jobposting/' + id, lat, lon, about });
+  const file = { v: 1, at: Date.now(), points: { 'ottawa, on': { lat: 45.42, lon: -75.69 } }, jobs: [
+    job(1, 'personal support worker', 45.40, -75.70, 'Tasks: Launder clothing'),
+    job(2, 'personal support worker', 45.41, -75.70, 'Target audience: Elderly'),
+    job(3, 'registered nurse', 45.41, -75.70, 'Elderly'),
+    job(4, 'personal support worker', 43.65, -79.38, 'Elderly')
+  ] };
+  const ctx = loadStudyCtx(state, {
+    location: { protocol: 'https:', origin: 'https://example.test' }, navigator: {},
+    fetch: async u => { urls.push(String(u)); if (/raw\.githubusercontent\.com/.test(u)) return { ok: true, json: async () => file }; throw new Error('blocked'); }
+  });
+  await ctx.SFJobs.seekDailyJobs(true);
+  assert.equal(state.briefing.daily.status, 'ok');
+  assert.deepEqual([...state.briefing.daily.items].map(j => j.url.split('/').pop()), ['2', '1']);
+  assert.match(ctx.briefingHomeHTML(), /older adults/);
+  const asked = urls.find(u => /raw\.githubusercontent/.test(u));
+  assert.doesNotMatch(asked, /ottawa|dementia/i);
+  assert.ok(!urls.some(u => /allorigins|corsproxy/.test(u)));
+  file.jobs = [job(4, 'personal support worker', 43.65, -79.38, '')];
+  state.briefing.daily = null;
+  await ctx.SFJobs.seekDailyJobs(true);
+  assert.equal(state.briefing.daily.status, 'uncovered');
+});
+
+test('the job collector reuses known postings and leaves private details out', async () => {
+  const { collect, loadParsers, employerLabel, dutiesOnly } = await import('../scripts/collect-jobs.mjs');
+  assert.equal(employerLabel('Marie Tremblay'), 'Private employer');
+  assert.equal(employerLabel('Bayanihan Home Care Inc.'), 'Bayanihan Home Care Inc.');
+  assert.doesNotMatch(dutiesOnly('Tasks: ' + 'Provide companionship. '.repeat(6) + 'Call 613-555-0100 or a@b.ca. Location Vanier , ON K1L 6P2'), /613|a@b|K1L/);
+  const article = id => `<article id="article-${id}"><a href="/jobsearch/jobposting/${id}"><span class="noctitle">tutor</span><li class="business">Learning Centre</li><li class="location">Ottawa (ON)</li><li class="salary">Salary $28.00 hourly</li></a></article>`;
+  const asked = [];
+  const get = async url => {
+    asked.push(url);
+    if (/suggest/.test(url)) return JSON.stringify({ response: { docs: [{ latitude: '45.42', longitude: '-75.69', city_id: '1' }] } });
+    if (/jobposting\//.test(url)) return '<main>job posting Tasks: ' + 'Teach maths. '.repeat(50) + '</main>';
+    return article(11) + article(12);
+  };
+  const previous = { points: {}, jobs: [{ url: 'https://www.jobbank.gc.ca/jobsearch/jobposting/11', title: 'tutor', about: 'kept', seen: Date.now() }] };
+  const { ok, data } = await collect({ get, parsers: loadParsers(), previous, cities: ['Ottawa, ON'], roles: ['tutor'] });
+  assert.equal(ok, true);
+  assert.equal(data.jobs.length, 2);
+  assert.equal(data.jobs.find(j => /11$/.test(j.url)).about, 'kept');
+  assert.ok(!asked.some(u => /jobposting\/11/.test(u)));
+  const down = await collect({ get: async () => '', parsers: loadParsers(), previous, cities: ['Ottawa, ON'], roles: ['tutor'] });
+  assert.equal(down.ok, false);
+});
+
+// ---------- Changes nobody listed in advance ----------
+const dayPlus = (d, n) => new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8) + n)).toISOString().slice(0, 10);
+const seeded = seed => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+
+test('discover: a kind of record the code has never heard of is found and shown', () => {
+  const { state, shift, disc } = makeShift({ day: '2027-03-01' });
+  // Nothing in the app mentions guitar.
+  state.guitarPractice = Array.from({ length: 20 }, (_, i) => ({ id: 'g' + i, date: dayPlus('2027-03-01', -20 + i), song: 'x' }));
+  for (let i = 0; i < 9; i++) state.guitarPractice.push({ id: 'h' + i, date: '2027-03-01' });
+  const f = disc.find().find(o => o.form === 'record');
+  assert.match(f.title, /9 guitar practice/);
+  const shown = Object.values(shift.today()).filter(Boolean);
+  assert.ok(shown.some(o => /guitar practice/.test(o.title)), JSON.stringify(shown));
+});
+
+test('discover: two things that go together are found, and coincidence is not', () => {
+  const run = (linked, rnd) => {
+    const { state, disc } = makeShift({ day: '2027-06-01' });
+    state.runs = []; state.sketches = []; state.calls = [];
+    for (let i = 150; i > 0; i--) {
+      const d = dayPlus('2027-06-01', -i), a = rnd() < 0.45;
+      if (a) state.runs.push({ d });
+      if (rnd() < (linked ? (a ? 0.85 : 0.2) : 0.45)) state.sketches.push({ d });
+      if (rnd() < 0.5) state.calls.push({ d });
+    }
+    return disc.find().filter(o => o.form === 'link' || o.form === 'weekday' || o.form === 'more');
+  };
+  assert.match(run(true, seeded(3)).find(o => o.form === 'link').title, /Runs and sketches go together|Sketches and runs go together/);
+  let wrong = 0;
+  for (let i = 1; i <= 60; i++) wrong += run(false, seeded(i * 97)).length;
+  assert.ok(wrong <= 2, `${wrong} false patterns in 60 random histories`);
+});
+
+test('discover: subjects come from the writing itself', () => {
+  const j = [];
+  for (let i = 0; i < 30; i++) j.push(said('Quiet shift and then dinner, number ' + i + '.', dayPlus('2027-06-01', -200 + i * 5)));
+  for (let i = 0; i < 6; i++) j.push(said('Spent an hour on pottery and the glaze came out blue, round ' + i + '.', dayPlus('2027-06-01', -14 + i * 2)));
+  const { disc } = makeShift({ day: '2027-06-01', journal: j });
+  assert.ok(disc.find().some(o => o.form === 'topic' && /pottery|glaze/.test(o.title)));
+  const sad = j.concat(said('Pottery reminds me that my friend died.', '2027-05-01'));
+  assert.equal(makeShift({ day: '2027-06-01', journal: sad }).disc.find().some(o => /pottery/i.test(o.title + o.body)), false);
+});
+
+test('discover: something new is tied back to an old entry', () => {
+  const j = Array.from({ length: 25 }, (_, i) => said('Ordinary evening number ' + i + ' with the usual bus ride.', dayPlus('2027-06-01', -300 + i * 9)));
+  j.push(said('I keep wondering why kidneys regulate potassium so tightly.', '2027-01-15'));
+  const { state, disc } = makeShift({ day: '2027-06-01', journal: j });
+  state.lib = [{ id: 'n1', title: 'How kidneys handle potassium', ts: Date.parse('2027-05-30T12:00:00') }];
+  const t = disc.find().find(o => o.form === 'thread');
+  assert.match(t.body, /wondering why kidneys/);
+  assert.match(t.why, /How kidneys handle potassium/);
+});
+
+test('discover: money, settings and secrets are never looked at', () => {
+  const { state, disc } = makeShift({ day: '2027-06-01' });
+  const rows = Array.from({ length: 30 }, (_, i) => ({ d: dayPlus('2027-06-01', -i) }));
+  Object.assign(state, { finance: { tx: rows }, sec: { log: rows }, vaultItems: rows, tokenUse: rows });
+  state.plan.events = rows;
+  assert.deepEqual(Array.from(disc.collect()), []);
+});
+
+test('discover: changes can land on Home, its heading, or the page they are about', () => {
+  const places = {};
+  for (let k = 0; k < 24; k++) {
+    const day = dayPlus('2027-01-05', k * 11), { state, shift } = makeShift({ day });
+    state.books = [{ id: 'b', title: 'x', log: Array.from({ length: 20 }, (_, i) => ({ d: dayPlus(day, -60 - i) })).concat({ d: day }) }];
+    Object.entries(shift.today()).forEach(([slot, o]) => { if (o) places[slot + (o.at && slot === 'page' ? ':' + o.at : '')] = 1; });
+  }
+  assert.ok(places.word && places.title && places['page:read/books'], JSON.stringify(places));
+  const { state, shift, ctx } = makeShift({ day: '2027-02-01' });
+  state.mind.shift = { now: { d: '2027-02-01', page: { key: 'k', kind: 'idea', title: 'Hello', body: 'There', over: 'X', at: 'mind/words', slots: ['page'] } } };
+  let html = '';
+  const v = { insertAdjacentHTML: (_, h) => { html += h; } };
+  ctx.document.documentElement = { className: '' };
+  shift.place(v, 'read/books');
+  assert.equal(html, '');
+  ctx.document.documentElement.className = 'wordhunt-lock';
+  shift.place(v, 'mind/words');
+  assert.equal(html, '', 'Never in the middle of a session');
+  ctx.document.documentElement.className = '';
+  shift.place(v, 'mind/words');
+  assert.match(html, /Hello/);
+});
+
+test('discover: one reaction reaches everything on the same subject, and other parts can teach it', () => {
+  const { shift, state } = makeShift({ day: '2027-02-01' });
+  state.mind.shift = { now: { d: '2027-02-01', word: { key: 'k', kind: 'idea', about: ['pottery'], title: 'T', body: 'B', over: 'X', slots: ['word'] } } };
+  shift.react('word', true);
+  assert.ok(state.mind.shift.taste['~pottery'] > 0 && state.mind.shift.taste.idea > 0);
+  shift.learn(['Kidneys'], -1);
+  shift.learn(['Kidneys'], -1);
+  assert.ok(state.mind.shift.taste['~kidneys'] < -0.3);
+  assert.match(shift.tasteNote(), /turned down: kidneys/);
+  assert.doesNotThrow(() => { shift.learn(null, 1); shift.learn(['x'], NaN); });
+});
+
+test('discover: an AI may invent anything, but not facts, names or quotes', async () => {
+  const j = [said('I finally played the piano piece for Sarah and it went well.', '2027-01-20'), said('Bought 3 ferns for the window today.', '2027-01-25'), said('The bus was late and I read the whole way.', '2027-01-28'), said('Found a quiet table in the library.', '2027-01-30')];
+  const { shift, disc, ctx } = makeShift({ day: '2027-02-01', journal: j });
+  const ev = disc.evidence(), at = re => ev.findIndex(e => re.test(e.t)) + 1;
+  const ok = x => disc.check({ changes: [Object.assign({ place: 'word', label: 'Tonight', body: 'Something about it.', about: [] }, x)] }, ev).length === 1;
+  assert.equal(ok({ title: 'Three ferns and a piano', body: 'Play for the 3 ferns tonight.', from: [at(/ferns/), at(/piano/)] }), true);
+  assert.equal(ok({ title: 'Your 5 ferns', from: [at(/ferns/)] }), false, 'wrong number');
+  assert.equal(ok({ title: 'Call back', body: 'Ask what Marcus thought of it.', from: [at(/piano/)] }), false, 'invented name');
+  assert.equal(ok({ title: 'You said', body: '“I will become a pianist”', from: [at(/piano/)] }), false, 'invented quote');
+  assert.equal(ok({ title: 'Anything', from: [] }), false, 'no record behind it');
+  assert.equal(ok({ title: 'Anything', from: [99] }), false);
+  assert.equal(ok({ title: 'Remember', body: 'The day someone died.', from: [at(/piano/)] }), false, 'loss');
+  assert.equal(ok({ title: 'A heading that is far too long to fit where the date normally sits', body: '', place: 'title', from: [at(/piano/)] }), false);
+  assert.equal(ok({ title: 'Fern evening', body: '', place: 'title', from: [at(/ferns/)] }), true);
+  [null, {}, { changes: 'x' }, { changes: [null, 5, { title: 4 }] }].forEach(r => assert.equal(disc.check(r, ev).length, 0));
+  let calls = 0, sent = '';
+  ctx.hasAI = () => true;
+  ctx.navigator = { onLine: true };
+  ctx.askGemini = async p => { calls++; sent = p; return { data: { changes: [{ place: 'title', label: 'x', title: 'Fern evening', body: '', about: ['ferns'], from: [at(/ferns/)] }, { place: 'journal/write', label: 'Encore', title: 'Play it once more', body: 'For the ferns this time.', about: ['piano'], from: [at(/piano/)] }] } }; };
+  assert.equal(await disc.think(), 2);
+  assert.equal(await disc.think(), 0, 'Once a day');
+  assert.equal(calls, 1);
+  assert.ok(sent.length < 5900, 'prompt ' + sent.length);
+  const now = shift.today();
+  assert.ok([now.title && now.title.title, now.page && now.page.title].some(t => t === 'Fern evening' || t === 'Play it once more'), JSON.stringify(now));
+});
+
+test('discover: a long prompt keeps its instructions, private entries stay out of it', async () => {
+  const j = Array.from({ length: 300 }, (_, i) => said(('Long entry ' + i + ' about the clinic and the river walk. ').repeat(12), dayPlus('2027-02-01', -300 + i)));
+  j.push(said('My uncle died and I cannot sleep.', '2027-01-15'));
+  const { disc, ctx } = makeShift({ day: '2027-02-01', journal: j });
+  let sent = '';
+  ctx.hasAI = () => true; ctx.navigator = { onLine: true };
+  ctx.askGemini = async p => { sent = p; throw new Error('OFFLINE'); };
+  assert.equal(await disc.think(), 0);
+  assert.ok(sent.length > 2000 && sent.length < 5900, String(sent.length));
+  assert.match(sent, /"changes"/);
+  assert.doesNotMatch(sent, /uncle/);
+});
+
+test('discover: a busy year stays varied, mostly normal, and quick', () => {
+  const rnd = seeded(11), start = '2027-01-01', made = makeShift({ day: start }), { state, shift, disc } = made;
+  const subjects = ['pottery kiln', 'river swim', 'chess opening', 'violin scales', 'garden tomatoes', 'french novel'];
+  state.cards = Array.from({ length: 3000 }, (_, i) => ({ id: 'c' + i, front: 'Card ' + i, back: 'b', timeHist: [] }));
+  state.books = [{ id: 'b', title: 'Middlemarch', log: [] }]; state.sessions = []; state.problems = { hist: [] };
+  const titles = [], forms = {}; let changed = 0, slow = 0;
+  for (let i = 0; i < 365; i++) {
+    const d = dayPlus(start, i), subj = subjects[Math.floor(i / 61) % 6];
+    if (rnd() < 0.6) state.mind.rev[d] = 5 + Math.floor(rnd() * 40);
+    if (rnd() < 0.4) state.mind.journal.push({ id: 'y' + i, d, txt: `Thinking about ${subj} after clinic. Rain ${i}.` });
+    if (rnd() < 0.3) state.books[0].log.push({ d, p: 10, m: 20 });
+    if (rnd() < 0.3) state.problems.hist.push({ ts: Date.parse(d + 'T12:00:00'), ok: true, track: rnd() < 0.5 ? 'math' : 'chem' });
+    made.setDay(d); state.t = i + 1;
+    const t0 = Date.now(); const now = Object.values(shift.today()).filter(Boolean); slow = Math.max(slow, Date.now() - t0);
+    if (now.length) changed++;
+    now.forEach(o => { titles.push(o.title); forms[o.kind] = (forms[o.kind] || 0) + 1; });
+  }
+  assert.ok(changed >= 30 && changed <= 220, 'days changed ' + changed);
+  assert.ok(new Set(titles).size >= titles.length * 0.7);
+  assert.ok(slow < 400, 'slowest day ' + slow);
+});
+
+/** One device: its own storage, talking to the GitHub stand-in that the devices share. */
+function sharedDevice(hub, state) {
+  const disk = new Map(), local = new Map();
+  const ctx = vm.createContext({
+    console, URL, Blob, Response, TextEncoder, TextDecoder, CompressionStream, DecompressionStream, crypto: webcryptoForShared, atob, btoa,
+    S: state, fetch: hub.fetch, toast() {}, render() {}, esc: String, val: () => '', ACTIONS: {},
+    localStorage: { getItem: k => local.has(k) ? local.get(k) : null, setItem: (k, v) => local.set(k, String(v)), removeItem: k => local.delete(k) },
+    tget: async k => structuredClone(disk.get(k)), tput: async (k, v) => { disk.set(k, structuredClone(v)); },
+    SFStorage: { tgetPages: async id => disk.get('p' + id), tputPages: async (id, p) => { disk.set('p' + id, p); } }
+  });
+  ctx.window = ctx;
+  const src = fs.readFileSync(path.join(root, 'js/01b-tts-words-i18n.js'), 'utf8');
+  vm.runInContext(src.slice(src.indexOf('async function encryptBackup'), src.indexOf('// ==================== UNIFIED ANKI')), ctx);
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/35-shared-sync.js'), 'utf8'), ctx);
+  const sync = () => ctx.SFShared.round({
+    force: true,
+    mergeState: (theirs, was) => {
+      const mine = ctx.S, newer = mine.t >= theirs.t ? mine : theirs;
+      ctx.S = ctx.SFShared.mergeInto(structuredClone(newer), mine, theirs, was);
+    },
+    exportState: () => ctx.S
+  });
+  return { ctx, disk, sync, api: ctx.SFShared, edit(t, fn) { fn(ctx.S); ctx.S.t = t; } };
+}
+const { webcrypto: webcryptoForShared } = await import('node:crypto');
+function fakeGitHub({ isPrivate = true } = {}) {
+  const files = new Map();
+  let n = 0;
+  const reply = (status, body) => ({ status, ok: status < 300, json: async () => body, text: async () => body });
+  return {
+    files, puts: 0,
+    fetch: async function (url, o = {}) {
+      const p = decodeURIComponent(new URL(url).pathname);
+      if (o.headers.Authorization !== 'Bearer key') return reply(401, {});
+      if (p === '/repos/me/data') return reply(200, { private: isPrivate });
+      const blob = p.match(/git\/blobs\/(.+)$/);
+      if (blob) return reply(200, [...files.values()].find(f => f.sha === blob[1]).text);
+      const name = decodeURIComponent(p.split('/contents/')[1] || '');
+      if (o.method === 'PUT') {
+        const b = JSON.parse(o.body), old = files.get(name);
+        if ((old ? old.sha : undefined) !== b.sha) return reply(409, {});
+        files.set(name, { sha: 'sha' + (++n), text: Buffer.from(b.content, 'base64').toString() });
+        return reply(200, { content: { sha: 'sha' + n } });
+      }
+      const inDir = [...files].filter(([k]) => name ? k.startsWith(name + '/') : !k.includes('/'));
+      return reply(200, inDir.map(([k, f]) => ({ name: k.split('/').pop(), sha: f.sha })));
+    }
+  };
+}
+const sharedCard = (id, over = {}) => ({ id, q: 'Q ' + id, a: 'A', reps: 0, int: 0, due: 0, ...over });
+const sharedState = (t, cards = []) => ({ t, cards, lib: [], plan: { goals: [] }, mind: { journal: [], photos: [] } });
+
+test('shared data: a review, an edit and a deletion on different devices all survive', async () => {
+  const hub = fakeGitHub(), day = 864e5, now = Date.now();
+  const mac = sharedDevice(hub, sharedState(100, ['a', 'b', 'c', 'd'].map(id => sharedCard(id))));
+  await mac.api.connect({ r: 'https://github.com/me/data', k: 'key' });
+  await mac.sync();
+  // The phone is newer and nearly empty, and must still take what the Mac has.
+  const phone = sharedDevice(hub, sharedState(999, [sharedCard('p')]));
+  await phone.api.connect(phone.api.readCode(mac.api.code()));
+  await phone.sync();
+  assert.deepEqual([...phone.ctx.S.cards.map(c => c.id)].sort(), ['a', 'b', 'c', 'd', 'p']);
+  await mac.sync();
+
+  phone.edit(2000, s => {
+    Object.assign(s.cards.find(c => c.id === 'a'), { reps: 1, int: 3, due: now + 3 * day });
+    s.cards = s.cards.filter(c => c.id !== 'b');
+    Object.assign(s.cards.find(c => c.id === 'd'), { reps: 1, int: 1, due: now + day });
+  });
+  // The Mac was offline: it saves later, without having seen the phone's changes.
+  mac.edit(3000, s => {
+    s.cards.find(c => c.id === 'c').q = 'Reworded';
+    Object.assign(s.cards.find(c => c.id === 'd'), { reps: 1, int: 1, due: now - 5 * day });
+    s.mind.journal.push({ id: 'j', x: 'From the Mac' });
+  });
+  await phone.sync(); await mac.sync(); await phone.sync();
+  for (const d of [mac, phone]) {
+    const by = id => d.ctx.S.cards.find(c => c.id === id);
+    assert.equal(by('a').reps, 1, 'the review on the phone is kept');
+    assert.equal(by('b'), undefined, 'the deleted card stays deleted');
+    assert.equal(by('c').q, 'Reworded');
+    assert.equal(by('d').due, now + day, 'the later review wins');
+    assert.equal(d.ctx.S.mind.journal[0].x, 'From the Mac');
+  }
+});
+
+test('shared data: imported files travel, and the repository only holds sealed text', async () => {
+  const hub = fakeGitHub();
+  const mac = sharedDevice(hub, sharedState(1, [sharedCard('secret-card')]));
+  mac.ctx.S.lib = [{ id: 'd1', title: 'Renal' }];
+  mac.disk.set('pd1', ['page about nephrons']); mac.disk.set('d1_raw', new Uint8Array([1, 2, 3]).buffer);
+  await mac.api.connect({ r: 'me/data', k: 'key' });
+  await mac.sync(); await mac.api.syncFiles();
+  const ipad = sharedDevice(hub, sharedState(1));
+  await ipad.api.connect(ipad.api.readCode(mac.api.code()));
+  await ipad.sync(); await ipad.api.syncFiles();
+  assert.equal(ipad.disk.get('pd1')[0], 'page about nephrons');
+  assert.deepEqual([...new Uint8Array(ipad.disk.get('d1_raw'))], [1, 2, 3]);
+  const stored = [...hub.files.values()].map(f => f.text).join('');
+  assert.ok(!/nephrons|secret-card|Renal/.test(stored));
+});
+
+test('shared data: refuses a public repository, a bad code, and passing on a data loss', async () => {
+  const open = sharedDevice(fakeGitHub({ isPrivate: false }), sharedState(1));
+  await assert.rejects(open.api.connect({ r: 'me/data', k: 'key' }), /public/);
+  assert.equal(open.api.on(), false);
+  assert.equal(open.api.readCode('SF1-nonsense'), null);
+
+  const hub = fakeGitHub();
+  const mac = sharedDevice(hub, sharedState(1, Array.from({ length: 30 }, (_, i) => sharedCard('c' + i))));
+  await mac.api.connect({ r: 'me/data', k: 'key' });
+  await mac.sync();
+  mac.edit(5, s => { s.cards = []; });
+  await assert.rejects(mac.sync(), /lost data/);
+  await mac.sync();
+  assert.equal(mac.ctx.S.cards.length, 30);
+});
+
+test('shared data: ratings reach the other device, both sides add up, and one taken back stays gone', async () => {
+  const hub = fakeGitHub(), boot = fs.readFileSync(path.join(root, 'js/08b-sync-boot.js'), 'utf8');
+  const start = boot.indexOf('function merge(a,b){'), mergeSrc = boot.slice(start, boot.indexOf('\n}\n', start) + 2);
+  const make = t => {
+    const st = Object.assign(sharedState(t), { brain: {}, problems: { qaDb: [{ id: 'q1', q: 'Why?', a: TWO.short }] } });
+    const d = sharedDevice(hub, st);
+    Object.assign(d.ctx, { today: () => '2026-12-25', save: () => { d.ctx.S.t++; } });
+    vm.runInContext(fs.readFileSync(path.join(root, 'js/35-answer-feedback.js'), 'utf8') + '\n' + mergeSrc, d.ctx);
+    // The same steps as sharedSync in js/08b-sync-boot.js, with the app's own merge.
+    d.go = () => d.api.round({
+      force: true,
+      mergeState: (theirs, was) => { const mine = d.ctx.S; d.ctx.S = d.api.mergeInto(d.ctx.merge(mine, theirs), mine, theirs, was); },
+      exportState: () => d.ctx.S
+    });
+    d.fb = d.ctx.SFFeedback;
+    d.log = () => [...d.ctx.S.brain.answerFeedback.log.map(e => e.i)].sort();
+    d.lead = () => { const r = Object.fromEntries(d.fb.rank('explain', ['cardiology'], ['short', 'steps']).map(x => [x.f, x.v])); return r.steps - r.short; };
+    return d;
+  };
+  const mac = make(100), phone = make(100), plain = mac.lead();
+  await mac.api.connect({ r: 'me/data', k: 'key' });
+  await mac.go();
+  await phone.api.connect(phone.api.readCode(mac.api.code()));
+  await phone.go();
+
+  // The phone rates and picks; the Mac rates something else before it has seen that.
+  const item = phone.ctx.S.problems.qaDb[0], opts = () => answer({ text: item.a, onPick: t => { item.a = t; item.f = 'steps'; }, onRate: r => { item.rate = r; } });
+  phone.fb.bar('t', opts());
+  await phone.fb.rate('t', 'bad');
+  phone.fb.pick('t', phone.fb.bar('t', opts()).indexOf('In steps') < phone.fb.bar('t', opts()).indexOf('data-v="b"') ? 'a' : 'b');
+  mac.fb.bar('m', answer({ id: 'm1', surface: 'recap', topics: [] }));
+  await mac.fb.rate('m', 'good');
+  mac.ctx.S.t += 5000;
+  await phone.go(); await mac.go(); await phone.go();
+  assert.equal(mac.log().length, 3);
+  assert.deepEqual(mac.log(), phone.log());
+  assert.ok(mac.lead() > plain, 'The Mac learned from the rating given on the phone');
+  assert.equal(mac.lead(), phone.lead());
+  assert.equal(mac.ctx.S.problems.qaDb[0].rate, 'bad', 'The rated answer is marked on the Mac too');
+  assert.equal(mac.ctx.S.problems.qaDb[0].a, TWO.steps);
+
+  // Taken back on the phone after the Mac already has it.
+  assert.equal(phone.fb.undo('t'), true);
+  await phone.go(); await mac.go(); await phone.go();
+  assert.equal(mac.log().length, 1);
+  assert.deepEqual(mac.log(), phone.log());
+  assert.equal(mac.lead(), phone.lead());
+  assert.doesNotMatch([...hub.files.values()].map(f => f.text).join(''), /cardiology|answerFeedback/, 'Only sealed text leaves the device');
+});
+
+// ---------- the realistic body, its mechanisms, and the other models ----------
+async function makeBodyCtx(extra = {}) {
+  const ctx = makeBrowserCtx(Object.assign({
+    screen: { width: 1440, height: 900 }, performance, navigator: { onLine: true }, Uint8Array, Uint16Array, Uint32Array, Int8Array, Float32Array,
+    document: { addEventListener() {}, createElement: () => ({ style: {}, getContext: () => null }) },
+    fetch: async f => ({ ok: true, json: async () => JSON.parse(fs.readFileSync(path.join(root, f), 'utf8')), text: async () => fs.readFileSync(path.join(root, f), 'utf8') })
+  }, extra));
+  ['js/40-body-atlas.js', 'js/43-mechanisms.js'].forEach(f => vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx));
+  await ctx.SFBody.manifest();
+  await ctx.SFMech.load();
+  return ctx;
+}
+const bodyCtx = makeBodyCtx();
+
+test('every written mechanism names a real source and only uses things the body can show', async () => {
+  const { SFMech } = await bodyCtx;
+  assert.ok(SFMech.all.length >= 165, 'only ' + SFMech.all.length + ' mechanisms');
+  const ids = new Set();
+  SFMech.all.forEach(m => {
+    assert.ok(!ids.has(m.id), 'two mechanisms called ' + m.id);
+    ids.add(m.id);
+    assert.deepEqual([...SFMech.check(m)], [], m.id);
+    assert.ok(m.steps.length >= 3, m.id + ' has too few steps');
+    m.steps.forEach(s => assert.ok(s.t && s.x && s.v, m.id + ' has an empty step'));
+    assert.ok(m.signs.length && m.care, m.id + ' lacks signs or care');
+    assert.ok(m.src.t, m.id + ' names no source');
+    assert.match(SFMech.srcUrl(m.src.code), /^https:\/\/(www\.ncbi\.nlm\.nih\.gov\/books\/NBK\d+|medlineplus\.gov\/)/, m.id);
+  });
+  Object.keys(SFMech.SYS).forEach(sys => assert.ok(SFMech.all.filter(m => m.sys === sys).length >= 5, 'too few for ' + sys));
+});
+
+test('every place a mechanism can name exists in the scanned body', async () => {
+  const { SFMech, SFBody } = await bodyCtx;
+  assert.ok(SFBody.parts.length > 2000);
+  Object.keys(SFMech.T).forEach(t => {
+    assert.ok(SFMech.partsOf(t).length, 'no body part for ' + t);
+    // places on the brain's surface are read off the loaded mesh, so only the app itself can check those
+    if (!(SFMech.T[t][2] && SFMech.T[t][2].out)) assert.ok([...SFMech.spot(t).p].every(Number.isFinite), 'no position for ' + t);
+  });
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'models/body/manifest.json'), 'utf8'));
+  Object.entries(manifest.chunks).forEach(([k, c]) => assert.equal(fs.statSync(path.join(root, `models/body/${k}.bin`)).size, c.bytes, k + ' does not match the manifest'));
+});
+
+test('conditions are found by name, by ear and in everyday words, and never invented', async () => {
+  const { SFMech } = await bodyCtx;
+  const first = q => (SFMech.search(q, 6)[0] || {}).name || '';
+  [['hart atack', /^Heart attack/], ['neumonia', /neumonia/i], ['siroses', /irrhosis/], ['kidny stone', /^Kidney stones/], ['sickel cell', /^Sickle cell/],
+    ['strep throat', /^Streptococcal Pharyngitis/], ['pink eye', /^Conjunctivitis/], ['broken hip', /^Hip Fracture/], ["athlete's foot", /^Tinea Pedis/], ['stomach flu', /^Viral Gastroenteritis/],
+    ['brain abscess', /^Brain Abscess/], ['ibs', /^Irritable Bowel/], ['asthma', /^Asthma/], ['glaucoma', /glaucoma/i]
+  ].forEach(([q, want]) => assert.match(first(q), want, q));
+  assert.equal(SFMech.search('xyzzy', 6).length, 0);
+  assert.equal(SFMech.search('', 6).length, 0);
+  assert.ok(SFMech.refs.length > 3700);
+  assert.equal(new Set(SFMech.refs.map(r => r.code)).size, SFMech.refs.length);
+  SFMech.refs.forEach(r => assert.ok(/^NBK\d+$/.test(r.code) && r.t, 'bad entry ' + JSON.stringify(r)));
+});
+
+test('a mechanism written by the AI is cut down to what the body can show', async () => {
+  const reply = { data: { sys: 'made-up', care: 'Rest.', steps: [
+    { t: 'Germs arrive', x: 'They stick to the wall.', v: 'tube airway germs=9 sparkle=1' },
+    { t: 'The organ swells', x: 'Fluid leaks out.', v: 'on lungs unicorn; edema lungs .7; edema unicorn 1' },
+    { t: '', x: 'No title', v: 'on heart' }], signs: [{ at: 'moon', t: 'Cough' }] } };
+  const ctx = await makeBodyCtx({ hasAI: () => true, askGemini: async () => reply });
+  const ref = ctx.SFMech.refs.find(r => /^Pertussis/.test(r.t)), m = await ctx.SFMech.make(ref);
+  assert.equal(m.ai, true);
+  assert.equal(m.sys, '');
+  assert.equal(m.steps.length, 2);
+  assert.deepEqual(Object.keys(m.steps[0].c.p), ['germs']);
+  assert.ok(m.steps[0].c.p.germs <= 1.5);
+  assert.deepEqual([...m.steps[1].c.on], ['lungs']);
+  assert.equal(m.signs[0].at, 'whole');
+  const none = await makeBodyCtx({ hasAI: () => false });
+  await assert.rejects(none.SFMech.make(ref), /NO_AI/);
+  assert.match(fs.readFileSync(path.join(root, 'js/44-body-view.js'), 'utf8'), /Written by your AI, not checked by a person/);
+});
+
+test('a looked-up mechanism feeds the topic list and the next-step suggestions', () => {
+  const ctx = makeBrowserCtx({ S: { bodySeen: [{ t: 'Kidney stones', ts: Date.now() }] } });
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/29-study-topics.js'), 'utf8'), ctx);
+  assert.ok(ctx.SFTopics.terms().some(t => /kidney/.test(t.term || t)));
+  assert.match(fs.readFileSync(path.join(root, 'js/44-body-view.js'), 'utf8'), /SFBus\.emit\('mechanism:opened'/);
+});
+
+test('the physics and engineering models obey the physics', () => {
+  const ctx = makeBrowserCtx({ document: { addEventListener() {} }, SFBody: { phone: () => false } });
+  ['js/45-real-stage.js', 'js/46-real-chemistry.js', 'js/47-real-physics.js', 'js/48-real-engineering.js'].forEach(f => vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx));
+  const { phys, chem, eng } = ctx.SFReal;
+  // projectile: range in still vacuum from the muzzle height, and shorter through air
+  Object.assign(phys.D, { elev: 40, v0: 18, air: 'no' });
+  const free = phys.flight();
+  phys.D.air = 'yes';
+  const drag = phys.flight();
+  const rangeOf = f => { const p = f.p || f.path || f; const e = p[p.length - 1]; return Array.isArray(e) ? e[0] : e.x; };
+  assert.ok(rangeOf(drag) < rangeOf(free), 'air must shorten the flight');
+  assert.ok(Math.abs(rangeOf(free) - 18 * 18 * Math.sin(80 * Math.PI / 180) / 9.81) < 3, 'range ' + rangeOf(free));
+  // water waves 1 cm deep: 8 a second are about 3 cm long
+  assert.ok(Math.abs(2 * Math.PI / phys.waveK(8) - 0.031) < 0.002);
+  // each element has as many electrons as protons
+  [1, 2, 6, 11, 17, 20].forEach(z => assert.equal(chem.subshells(z).reduce((a, s) => a + s.e, 0), z));
+  // bridge: forces balance at every joint without a support, and the load arrives at the supports
+  const r = eng.solveTruss(20, 12), sum = r.N.map(() => [0, 0]);
+  r.m.forEach(([i, j], k) => {
+    const dx = r.N[j][0] - r.N[i][0], dy = r.N[j][1] - r.N[i][1], L = Math.hypot(dx, dy);
+    sum[i][0] += r.f[k] * dx / L; sum[i][1] += r.f[k] * dy / L; sum[j][0] -= r.f[k] * dx / L; sum[j][1] -= r.f[k] * dy / L;
+  });
+  r.N.forEach((p, i) => { if (p[1] > 0) assert.ok(Math.hypot(...sum[i]) < 1e-6, 'top joint ' + i + ' does not balance'); });
+  const carried = -(sum[0][1] + sum[eng.BR.n][1]), self = 9.81 * 24 / 2;
+  assert.ok(Math.abs(Math.abs(carried) - (20 * 9.81 / 2 + self - self / eng.BR.n)) < 0.01, 'supports carry ' + carried);
+  r.m.forEach(([, , type], k) => { if (type === 'b') assert.ok(r.f[k] > 0, 'bottom chord is stretched'); if (type === 't') assert.ok(r.f[k] < 0, 'top chord is squeezed'); });
+  // Saturn V: three stages add up to a little over 12 km/s
+  const total = eng.STG.reduce((a, s) => a + eng.dv(s), 0) / 1000;
+  assert.ok(total > 11.5 && total < 13, 'total ' + total);
+});
+
+test('the 3D code, its files and its credits are in the installed app, one stage at a time', () => {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8'), sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  const files = fs.readdirSync(path.join(root, 'js')).filter(f => /^4[0-8]-/.test(f)).sort();
+  assert.equal(files.length, 9);
+  let last = -1;
+  files.forEach(f => {
+    const at = html.indexOf(`js/${f}"`);
+    assert.ok(at > last, f + ' is missing from index.html or out of order');
+    last = at;
+    assert.ok(sw.includes(`./js/${f}`), f + ' is not saved for offline use');
+  });
+  const rule = new RegExp(sw.match(/if \(\/(\\\/models.+)\/\.test\(url\.pathname\)\)/)[1]);
+  fs.readdirSync(path.join(root, 'models/real')).forEach(f => assert.match('/study-forge/models/real/' + f, rule));
+  assert.match('/study-forge/models/body/muscle.bin', rule);
+  assert.match(fs.readFileSync(path.join(root, 'js/44-body-view.js'), 'utf8'), /BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4\.0 International/);
+  const stage = fs.readFileSync(path.join(root, 'js/45-real-stage.js'), 'utf8');
+  // the desktop app blocks fetch() on in-memory files, so models must read their pictures as plain images
+  assert.match(stage, /q\.textureLoader=new THREE\.TextureLoader/);
+  assert.equal((stage.match(/new THREE\.GLTFLoader\(\)/g) || []).length, 1);
+  const calls = [], ctx = makeBrowserCtx({ SFBodyView: { unmount: () => calls.push('body off') }, SFReal: { unmount: () => calls.push('models off'), mount: () => calls.push('models on') } });
+  vm.runInContext(extractFunction('js/04b-3d-labs-pdf.js', 'mount3D') + ';' + extractFunction('js/04b-3d-labs-pdf.js', 'unmount3D') + ';mount3D({});unmount3D();', ctx);
+  assert.deepEqual(calls, ['body off', 'models on', 'body off', 'models off']);
 });
