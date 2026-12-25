@@ -6963,7 +6963,8 @@ test('a due pinned reminder reaches the decision matrix', () => {
 function makeShift(over = {}) {
   const made = makeRemember(over);
   vm.runInContext(fs.readFileSync(path.join(root, 'js/33-shift.js'), 'utf8'), made.ctx);
-  return Object.assign(made, { shift: made.ctx.SFShift });
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/34-discover.js'), 'utf8'), made.ctx);
+  return Object.assign(made, { shift: made.ctx.SFShift, disc: made.ctx.SFDiscover });
 }
 const said = (txt, d = '2026-09-10') => ({ id: 'j' + txt.length + d, d, txt });
 
@@ -7130,4 +7131,162 @@ test('shift: odd data, French, escaping, leap days and size', () => {
   const t0 = Date.now();
   big.shift.today();
   assert.ok(Date.now() - t0 < 1500, 'took ' + (Date.now() - t0));
+});
+
+// ---------- Changes nobody listed in advance ----------
+const dayPlus = (d, n) => new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8) + n)).toISOString().slice(0, 10);
+const seeded = seed => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+
+test('discover: a kind of record the code has never heard of is found and shown', () => {
+  const { state, shift, disc } = makeShift({ day: '2027-03-01' });
+  // Nothing in the app mentions guitar.
+  state.guitarPractice = Array.from({ length: 20 }, (_, i) => ({ id: 'g' + i, date: dayPlus('2027-03-01', -20 + i), song: 'x' }));
+  for (let i = 0; i < 9; i++) state.guitarPractice.push({ id: 'h' + i, date: '2027-03-01' });
+  const f = disc.find().find(o => o.form === 'record');
+  assert.match(f.title, /9 guitar practice/);
+  const shown = Object.values(shift.today()).filter(Boolean);
+  assert.ok(shown.some(o => /guitar practice/.test(o.title)), JSON.stringify(shown));
+});
+
+test('discover: two things that go together are found, and coincidence is not', () => {
+  const run = (linked, rnd) => {
+    const { state, disc } = makeShift({ day: '2027-06-01' });
+    state.runs = []; state.sketches = []; state.calls = [];
+    for (let i = 150; i > 0; i--) {
+      const d = dayPlus('2027-06-01', -i), a = rnd() < 0.45;
+      if (a) state.runs.push({ d });
+      if (rnd() < (linked ? (a ? 0.85 : 0.2) : 0.45)) state.sketches.push({ d });
+      if (rnd() < 0.5) state.calls.push({ d });
+    }
+    return disc.find().filter(o => o.form === 'link' || o.form === 'weekday' || o.form === 'more');
+  };
+  assert.match(run(true, seeded(3)).find(o => o.form === 'link').title, /Runs and sketches go together|Sketches and runs go together/);
+  let wrong = 0;
+  for (let i = 1; i <= 60; i++) wrong += run(false, seeded(i * 97)).length;
+  assert.ok(wrong <= 2, `${wrong} false patterns in 60 random histories`);
+});
+
+test('discover: subjects come from the writing itself', () => {
+  const j = [];
+  for (let i = 0; i < 30; i++) j.push(said('Quiet shift and then dinner, number ' + i + '.', dayPlus('2027-06-01', -200 + i * 5)));
+  for (let i = 0; i < 6; i++) j.push(said('Spent an hour on pottery and the glaze came out blue, round ' + i + '.', dayPlus('2027-06-01', -14 + i * 2)));
+  const { disc } = makeShift({ day: '2027-06-01', journal: j });
+  assert.ok(disc.find().some(o => o.form === 'topic' && /pottery|glaze/.test(o.title)));
+  const sad = j.concat(said('Pottery reminds me that my friend died.', '2027-05-01'));
+  assert.equal(makeShift({ day: '2027-06-01', journal: sad }).disc.find().some(o => /pottery/i.test(o.title + o.body)), false);
+});
+
+test('discover: something new is tied back to an old entry', () => {
+  const j = Array.from({ length: 25 }, (_, i) => said('Ordinary evening number ' + i + ' with the usual bus ride.', dayPlus('2027-06-01', -300 + i * 9)));
+  j.push(said('I keep wondering why kidneys regulate potassium so tightly.', '2027-01-15'));
+  const { state, disc } = makeShift({ day: '2027-06-01', journal: j });
+  state.lib = [{ id: 'n1', title: 'How kidneys handle potassium', ts: Date.parse('2027-05-30T12:00:00') }];
+  const t = disc.find().find(o => o.form === 'thread');
+  assert.match(t.body, /wondering why kidneys/);
+  assert.match(t.why, /How kidneys handle potassium/);
+});
+
+test('discover: money, settings and secrets are never looked at', () => {
+  const { state, disc } = makeShift({ day: '2027-06-01' });
+  const rows = Array.from({ length: 30 }, (_, i) => ({ d: dayPlus('2027-06-01', -i) }));
+  Object.assign(state, { finance: { tx: rows }, sec: { log: rows }, vaultItems: rows, tokenUse: rows });
+  state.plan.events = rows;
+  assert.deepEqual(Array.from(disc.collect()), []);
+});
+
+test('discover: changes can land on Home, its heading, or the page they are about', () => {
+  const places = {};
+  for (let k = 0; k < 24; k++) {
+    const day = dayPlus('2027-01-05', k * 11), { state, shift } = makeShift({ day });
+    state.books = [{ id: 'b', title: 'x', log: Array.from({ length: 20 }, (_, i) => ({ d: dayPlus(day, -60 - i) })).concat({ d: day }) }];
+    Object.entries(shift.today()).forEach(([slot, o]) => { if (o) places[slot + (o.at && slot === 'page' ? ':' + o.at : '')] = 1; });
+  }
+  assert.ok(places.word && places.title && places['page:read/books'], JSON.stringify(places));
+  const { state, shift, ctx } = makeShift({ day: '2027-02-01' });
+  state.mind.shift = { now: { d: '2027-02-01', page: { key: 'k', kind: 'idea', title: 'Hello', body: 'There', over: 'X', at: 'mind/words', slots: ['page'] } } };
+  let html = '';
+  const v = { insertAdjacentHTML: (_, h) => { html += h; } };
+  ctx.document.documentElement = { className: '' };
+  shift.place(v, 'read/books');
+  assert.equal(html, '');
+  ctx.document.documentElement.className = 'wordhunt-lock';
+  shift.place(v, 'mind/words');
+  assert.equal(html, '', 'Never in the middle of a session');
+  ctx.document.documentElement.className = '';
+  shift.place(v, 'mind/words');
+  assert.match(html, /Hello/);
+});
+
+test('discover: one reaction reaches everything on the same subject, and other parts can teach it', () => {
+  const { shift, state } = makeShift({ day: '2027-02-01' });
+  state.mind.shift = { now: { d: '2027-02-01', word: { key: 'k', kind: 'idea', about: ['pottery'], title: 'T', body: 'B', over: 'X', slots: ['word'] } } };
+  shift.react('word', true);
+  assert.ok(state.mind.shift.taste['~pottery'] > 0 && state.mind.shift.taste.idea > 0);
+  shift.learn(['Kidneys'], -1);
+  shift.learn(['Kidneys'], -1);
+  assert.ok(state.mind.shift.taste['~kidneys'] < -0.3);
+  assert.match(shift.tasteNote(), /turned down: kidneys/);
+  assert.doesNotThrow(() => { shift.learn(null, 1); shift.learn(['x'], NaN); });
+});
+
+test('discover: an AI may invent anything, but not facts, names or quotes', async () => {
+  const j = [said('I finally played the piano piece for Sarah and it went well.', '2027-01-20'), said('Bought 3 ferns for the window today.', '2027-01-25'), said('The bus was late and I read the whole way.', '2027-01-28'), said('Found a quiet table in the library.', '2027-01-30')];
+  const { shift, disc, ctx } = makeShift({ day: '2027-02-01', journal: j });
+  const ev = disc.evidence(), at = re => ev.findIndex(e => re.test(e.t)) + 1;
+  const ok = x => disc.check({ changes: [Object.assign({ place: 'word', label: 'Tonight', body: 'Something about it.', about: [] }, x)] }, ev).length === 1;
+  assert.equal(ok({ title: 'Three ferns and a piano', body: 'Play for the 3 ferns tonight.', from: [at(/ferns/), at(/piano/)] }), true);
+  assert.equal(ok({ title: 'Your 5 ferns', from: [at(/ferns/)] }), false, 'wrong number');
+  assert.equal(ok({ title: 'Call back', body: 'Ask what Marcus thought of it.', from: [at(/piano/)] }), false, 'invented name');
+  assert.equal(ok({ title: 'You said', body: '“I will become a pianist”', from: [at(/piano/)] }), false, 'invented quote');
+  assert.equal(ok({ title: 'Anything', from: [] }), false, 'no record behind it');
+  assert.equal(ok({ title: 'Anything', from: [99] }), false);
+  assert.equal(ok({ title: 'Remember', body: 'The day someone died.', from: [at(/piano/)] }), false, 'loss');
+  assert.equal(ok({ title: 'A heading that is far too long to fit where the date normally sits', body: '', place: 'title', from: [at(/piano/)] }), false);
+  assert.equal(ok({ title: 'Fern evening', body: '', place: 'title', from: [at(/ferns/)] }), true);
+  [null, {}, { changes: 'x' }, { changes: [null, 5, { title: 4 }] }].forEach(r => assert.equal(disc.check(r, ev).length, 0));
+  let calls = 0, sent = '';
+  ctx.hasAI = () => true;
+  ctx.navigator = { onLine: true };
+  ctx.askGemini = async p => { calls++; sent = p; return { data: { changes: [{ place: 'title', label: 'x', title: 'Fern evening', body: '', about: ['ferns'], from: [at(/ferns/)] }, { place: 'journal/write', label: 'Encore', title: 'Play it once more', body: 'For the ferns this time.', about: ['piano'], from: [at(/piano/)] }] } }; };
+  assert.equal(await disc.think(), 2);
+  assert.equal(await disc.think(), 0, 'Once a day');
+  assert.equal(calls, 1);
+  assert.ok(sent.length < 5900, 'prompt ' + sent.length);
+  const now = shift.today();
+  assert.ok([now.title && now.title.title, now.page && now.page.title].some(t => t === 'Fern evening' || t === 'Play it once more'), JSON.stringify(now));
+});
+
+test('discover: a long prompt keeps its instructions, private entries stay out of it', async () => {
+  const j = Array.from({ length: 300 }, (_, i) => said(('Long entry ' + i + ' about the clinic and the river walk. ').repeat(12), dayPlus('2027-02-01', -300 + i)));
+  j.push(said('My uncle died and I cannot sleep.', '2027-01-15'));
+  const { disc, ctx } = makeShift({ day: '2027-02-01', journal: j });
+  let sent = '';
+  ctx.hasAI = () => true; ctx.navigator = { onLine: true };
+  ctx.askGemini = async p => { sent = p; throw new Error('OFFLINE'); };
+  assert.equal(await disc.think(), 0);
+  assert.ok(sent.length > 2000 && sent.length < 5900, String(sent.length));
+  assert.match(sent, /"changes"/);
+  assert.doesNotMatch(sent, /uncle/);
+});
+
+test('discover: a busy year stays varied, mostly normal, and quick', () => {
+  const rnd = seeded(11), start = '2027-01-01', made = makeShift({ day: start }), { state, shift, disc } = made;
+  const subjects = ['pottery kiln', 'river swim', 'chess opening', 'violin scales', 'garden tomatoes', 'french novel'];
+  state.cards = Array.from({ length: 3000 }, (_, i) => ({ id: 'c' + i, front: 'Card ' + i, back: 'b', timeHist: [] }));
+  state.books = [{ id: 'b', title: 'Middlemarch', log: [] }]; state.sessions = []; state.problems = { hist: [] };
+  const titles = [], forms = {}; let changed = 0, slow = 0;
+  for (let i = 0; i < 365; i++) {
+    const d = dayPlus(start, i), subj = subjects[Math.floor(i / 61) % 6];
+    if (rnd() < 0.6) state.mind.rev[d] = 5 + Math.floor(rnd() * 40);
+    if (rnd() < 0.4) state.mind.journal.push({ id: 'y' + i, d, txt: `Thinking about ${subj} after clinic. Rain ${i}.` });
+    if (rnd() < 0.3) state.books[0].log.push({ d, p: 10, m: 20 });
+    if (rnd() < 0.3) state.problems.hist.push({ ts: Date.parse(d + 'T12:00:00'), ok: true, track: rnd() < 0.5 ? 'math' : 'chem' });
+    made.setDay(d); state.t = i + 1;
+    const t0 = Date.now(); const now = Object.values(shift.today()).filter(Boolean); slow = Math.max(slow, Date.now() - t0);
+    if (now.length) changed++;
+    now.forEach(o => { titles.push(o.title); forms[o.kind] = (forms[o.kind] || 0) + 1; });
+  }
+  assert.ok(changed >= 30 && changed <= 220, 'days changed ' + changed);
+  assert.ok(new Set(titles).size >= titles.length * 0.7);
+  assert.ok(slow < 400, 'slowest day ' + slow);
 });

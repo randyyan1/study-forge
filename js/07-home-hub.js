@@ -22,7 +22,7 @@ function hubTabsHTML() {
     weekday: 'long', month: 'short', day: 'numeric'
   });
   return `<div class="hub-tabs-bar">
-    <h2 class="hub-date-title">${esc(dateLabel)}</h2>
+    ${(isToday && window.SFShift && SFShift.titleHTML(dateLabel)) || `<h2 class="hub-date-title">${esc(dateLabel)}</h2>`}
     <div class="hub-tab-strip">
       <button class="b sm${isToday?' pri':''}" data-a="navgo" data-g="plan" data-s="cal">${esc(tr('today'))}</button>
       <button class="b sm${isAgenda?' pri':''}" data-a="navgo" data-g="plan" data-s="agenda">${esc(tr('calendar'))}</button>
