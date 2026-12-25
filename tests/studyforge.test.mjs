@@ -4054,18 +4054,109 @@ function makeAtomicIdbHarness(store, options = {}) {
   };
 }
 
-function heavyDurableTogether(store, liveCard, liveBook, backupCard, backupBook) {
+function heavyDurableLive(store, liveCard, liveBook) {
   const shard0 = store.get('__sf_cards_s0');
   const heavy = store.get('__sf_heavy') || {};
   const shardId = shard0 && shard0[0] && shard0[0].id;
   const bookId = heavy.books && heavy.books[0] && heavy.books[0].id;
-  const shards = +heavy.cardShards || 0;
-  const live = shardId === liveCard && bookId === liveBook && shards === 1 && !store.has('__sf_cards_s1');
-  const backup = shardId === backupCard && bookId === backupBook && shards === 2 && store.has('__sf_cards_s1');
-  return live || backup;
+  return shardId === liveCard && bookId === liveBook && (+heavy.cardShards || 0) === 1 && !store.has('__sf_cards_s1');
+}
+
+async function reloadAfterFailedRestore(core, store, lsValue) {
+  const start = core.indexOf('let _idbConn=null;');
+  const end = core.indexOf('// ==================== AI CONFIG');
+  const rebootLs = lsValue;
+  const reboot = makeBrowserCtx({
+    S: liveRestoreState('live-card', 'live-book'),
+    K: 'studyforge-v1',
+    _sfHadLocalState: !!rebootLs,
+    indexedDB: makeAtomicIdbHarness(store),
+    navigator: {},
+    localStorage: {
+      getItem: () => rebootLs,
+      setItem() {},
+      removeItem() {}
+    },
+    document: { addEventListener() {}, hidden: false },
+    addEventListener() {},
+    logicalDay: () => '2026-12-24',
+    normState() {},
+    checkAch() {},
+    save() {},
+    renderBg() {},
+    toast() {}
+  });
+  vm.runInContext(core.slice(start, end), reboot);
+  await reboot.hydrateHeavyFromIdb();
+  return reboot;
 }
 
 test('failed restore rollback keeps card shards and heavy metadata together', async () => {
+  const core = fs.readFileSync(path.join(root, 'js/01a-core-ai.js'), 'utf8');
+  const start = core.indexOf('let _idbConn=null;');
+  const end = core.indexOf('// ==================== AI CONFIG');
+  const priorJson = JSON.stringify({ cards: [{ id: 'live-card' }], books: [{ id: 'live-book' }] });
+  const store = new Map([
+    ['__sf_heavy', { cardShards: 1, books: [{ id: 'live-book' }], journal: [], sessions: [], neuralHeavy: null }],
+    ['__sf_cards_s0', [{ id: 'live-card', front: 'Live', back: 'Safe' }]],
+    ['__sf_state_backup', { t: 9, json: priorJson }]
+  ]);
+  let backupPersisted = false;
+  let liveHeavyRollbackFails = 0;
+  const indexedDB = makeAtomicIdbHarness(store, {
+    failWrite(key, value) {
+      if (key === '__sf_heavy' && value && Array.isArray(value.books) && value.books[0] && value.books[0].id === 'backup-book') {
+        backupPersisted = true;
+      }
+      if (backupPersisted && key === '__sf_heavy' && value && Array.isArray(value.books) && value.books[0] && value.books[0].id === 'live-book') {
+        liveHeavyRollbackFails += 1;
+        return liveHeavyRollbackFails === 1;
+      }
+      return false;
+    }
+  });
+  let lsValue = priorJson;
+  const ctx = makeBrowserCtx({
+    S: liveRestoreState('live-card', 'live-book'),
+    K: 'studyforge-v1',
+    _sfHadLocalState: true,
+    indexedDB,
+    navigator: {},
+    localStorage: {
+      getItem: () => lsValue,
+      setItem(key, value) { if (key === 'studyforge-v1') lsValue = value; },
+      removeItem() { lsValue = null; }
+    },
+    document: { addEventListener() {}, hidden: false },
+    addEventListener() {},
+    logicalDay: () => '2026-12-24',
+    normState() {},
+    checkAch() {},
+    renderBg() {},
+    setTimeout,
+    clearTimeout,
+    SFWorkload: { profile: () => ({ saveDebounceMs: 10 }) }
+  });
+  vm.runInContext(core.slice(start, end), ctx);
+  await ctx.hydrateHeavyFromIdb();
+  await new Promise(resolve => setImmediate(resolve));
+  ctx.setTimeout = () => { throw new Error('save failed'); };
+  const manyCards = Array.from({ length: 2501 }, (_, i) => ({ id: i === 0 ? 'backup-card' : `backup-card-${i}`, front: 'Backup', back: 'Copy' }));
+  await assert.rejects(
+    () => ctx.restoreBackupObject(backupRestorePayload('backup-card', 'backup-book', { cards: manyCards })),
+    /save failed/
+  );
+  assert.equal(ctx.S.cards[0].id, 'live-card', 'A failed restore must put memory back on the live card');
+  assert.equal(heavyDurableLive(store, 'live-card', 'live-book'), true, 'A failed restore must put live cards, books, and cardShards back in IndexedDB');
+  assert.equal(lsValue, priorJson);
+  const reboot = await reloadAfterFailedRestore(core, store, lsValue);
+  assert.equal(reboot.S.cards.some(card => card.id === 'backup-card'), false, 'Reload after a failed restore must not hydrate the backup card');
+  assert.equal(reboot.S.books.some(book => book.id === 'backup-book'), false, 'Reload after a failed restore must not merge the backup book');
+  assert.equal(reboot.S.cards.some(card => card.id === 'live-card'), true);
+  assert.equal(reboot.S.books.some(book => book.id === 'live-book'), true);
+});
+
+test('failed restore rollback that cannot rewrite IndexedDB does not hydrate the backup', async () => {
   const core = fs.readFileSync(path.join(root, 'js/01a-core-ai.js'), 'utf8');
   const start = core.indexOf('let _idbConn=null;');
   const end = core.indexOf('// ==================== AI CONFIG');
@@ -4115,13 +4206,13 @@ test('failed restore rollback keeps card shards and heavy metadata together', as
     () => ctx.restoreBackupObject(backupRestorePayload('backup-card', 'backup-book', { cards: manyCards })),
     /could not restore previous study history/
   );
-  assert.equal(ctx.S.cards[0].id, 'live-card', 'A failed restore must put memory back on the live card');
-  assert.equal(
-    heavyDurableTogether(store, 'live-card', 'live-book', 'backup-card', 'backup-book'),
-    true,
-    'A partway rollback must not leave live card shards beside backup books or cardShards'
-  );
+  assert.equal(ctx.S.cards[0].id, 'live-card');
   assert.equal(lsValue, priorJson);
+  const reboot = await reloadAfterFailedRestore(core, store, lsValue);
+  assert.equal(reboot.S.cards.some(card => card.id === 'backup-card'), false, 'A rollback that cannot finish must not let hydrate restore the backup card');
+  assert.equal(reboot.S.books.some(book => book.id === 'backup-book'), false, 'A rollback that cannot finish must not let hydrate merge the backup book');
+  assert.equal(reboot.S.cards.some(card => card.id === 'live-card'), true);
+  assert.equal(reboot.S.books.some(book => book.id === 'live-book'), true);
 });
 
 test('unreadable pre-restore snapshot does not overwrite IndexedDB', async () => {
