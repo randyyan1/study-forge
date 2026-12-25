@@ -39,7 +39,7 @@
   };
   const alreadyThere=item=>{
     if(typeof sec==='undefined')return false;
-    if(item&&item.action&&item.action.type==='examPrep')return false;
+    if(item&&item.action&&(item.action.type==='examPrep'||item.action.type==='leechFix'))return false;
     const route=item&&item.route||[];
     if(!route[0]||sec!==route[0])return false;
     if(route[1]&&typeof sub!=='undefined'&&sub!==route[1])return false;
@@ -178,7 +178,7 @@
     if(n.openAfterUnlock){n.openAfterUnlock=false;save()}
     return payload;
   };
-  let bannerTimer=0,showing=null,host=null,waitTimer=0,heldClick=null,wasLocked=false;
+  let bannerTimer=0,showing=null,host=null,waitTimer=0,heldClick=null,wasLocked=false,sending=false,skippedAt='';
 
   const ensureHost=()=>{
     if(host&&host.isConnected)return host;
@@ -200,11 +200,20 @@
     root.hidden=true;
     showing=null;
   };
+  // The click that follows a swipe would otherwise land on whatever is under the banner.
+  const swallowNextClick=()=>{
+    const stop=e=>{e.preventDefault();e.stopImmediatePropagation();done()};
+    const done=()=>document.removeEventListener('click',stop,true);
+    document.addEventListener('click',stop,true);
+    setTimeout(done,350);
+  };
   const bindBanner=el=>{
     let startY=0,dy=0,dragging=false;
     const onDown=e=>{
       dragging=true;dy=0;startY=e.clientY||(e.touches&&e.touches[0]&&e.touches[0].clientY)||0;
       el.classList.add('is-drag');
+      // Keep receiving moves after the pointer leaves the banner.
+      try{el.setPointerCapture(e.pointerId)}catch(_){}
     };
     const onMove=e=>{
       if(!dragging)return;
@@ -216,7 +225,7 @@
       if(!dragging)return;
       dragging=false;
       el.classList.remove('is-drag');
-      if(dy<-36){hideBanner();return}
+      if(dy<-36){swallowNextClick();hideBanner();return}
       el.style.transform='';
     };
     el.addEventListener('pointerdown',onDown);
@@ -302,42 +311,57 @@
     }catch(_){}
   };
 
-  const showSystem=payload=>{
-    if(!canSystemNotify()||typeof document==='undefined'||!document.hidden)return;
+  // Resolves true only once the browser has accepted the alert.
+  const showSystem=async payload=>{
+    if(!canSystemNotify()||!pageHidden())return false;
+    const title=payload.title||'Study Forge';
     const opts={body:payload.body||'',tag:'sf-'+(payload.kind||'alert'),data:payload,icon:'icons/icon-192.png'};
-    if(navigator.serviceWorker&&navigator.serviceWorker.ready){
-      navigator.serviceWorker.ready.then(reg=>reg.showNotification(payload.title||'Study Forge',opts)).catch(()=>{try{new Notification(payload.title||'Study Forge',opts)}catch(_){}});
-    }else{
-      try{new Notification(payload.title||'Study Forge',opts)}catch(_){}
+    const sw=navigator.serviceWorker;
+    if(sw&&sw.ready){
+      try{
+        // ready never settles when no worker is registered, so stop waiting after 4 seconds.
+        const reg=await Promise.race([sw.ready,new Promise(res=>setTimeout(()=>res(null),4000))]);
+        if(reg){await reg.showNotification(title,opts);return true}
+      }catch(_){}
     }
+    try{new Notification(title,opts);return true}catch(_){return false}
   };
+  const sentToday=()=>{const n=data();return !!n.lastAt&&n.lastDay===studyDay()};
   const show=item=>{
-    if(!item||!canDeliver())return false;
+    if(!item||!canDeliver()||sending)return false;
     const payload={
       kind:item.kind,title:item.title,body:item.body||'',at:Date.now(),
       route:item.route,action:item.action||null,docId:item.docId||'',eventId:item.eventId||''
     };
-    const n=data();
-    n.pending=payload;
-    if(pageHidden())showSystem(payload);
-    else showBanner(payload);
-    n.lastAt=Date.now();
-    n.lastFp=fingerprint(item);
-    n.lastDay=studyDay();
-    save();
+    const markSent=()=>{
+      const n=data();
+      n.pending=payload;
+      n.lastAt=Date.now();
+      n.lastFp=fingerprint(item);
+      n.lastDay=studyDay();
+      save();
+    };
+    if(!pageHidden()){showBanner(payload);markSent();return true}
+    sending=true;
+    showSystem(payload).then(shown=>{
+      sending=false;
+      if(shown)markSent();
+      else if(!pageHidden())maybeSend();
+    });
     return true;
   };
+  const hereKey=()=>(typeof sec!=='undefined'?sec:'')+'/'+(typeof sub!=='undefined'?sub:'');
   const maybeSend=()=>{
-    if(!canDeliver())return;
-    if(overlayOpen()){
+    if(!canDeliver()||sending||sentToday())return;
+    // An open overlay only covers in-app banners, not background alerts.
+    if(!pageHidden()&&overlayOpen()){
       if(!waitTimer)waitTimer=setTimeout(()=>{waitTimer=0;maybeSend()},600);
       return;
     }
-    const n=data();
     const item=matrixPick();
-    if(!item||alreadyThere(item))return;
-    if(n.lastDay===studyDay()&&n.lastAt)return;
-    if(n.lastFp===fingerprint(item)&&n.lastDay===studyDay())return;
+    if(!item)return;
+    if(alreadyThere(item)){skippedAt=hereKey();return}
+    skippedAt='';
     show(item);
   };
   const askFeedback=()=>{
@@ -390,6 +414,7 @@
   if(typeof navigator!=='undefined'&&navigator.serviceWorker){
     navigator.serviceWorker.addEventListener('message',e=>{
       if(e.data&&e.data.sfNotifyClick){
+        if(e.ports&&e.ports[0])e.ports[0].postMessage({sfNotifyAck:true});
         const clicked=Object.assign({},e.data.sfNotifyClick);
         data().pending=clicked;
         save();
@@ -419,6 +444,8 @@
         if(pendingClick)openPending(pendingClick);
         else setTimeout(maybeSend,400);
       }
+      // The banner was held back because its screen was already open. Try again after leaving it.
+      else if(skippedAt&&skippedAt!==hereKey()){skippedAt='';setTimeout(maybeSend,400)}
       wasLocked=nowLocked;
     };
     window.renderBg=()=>window.render(true);
@@ -451,6 +478,7 @@
   }catch(_){}
   setTimeout(bootNotify,900);
   document.addEventListener('visibilitychange',()=>{
-    if(document.visibilityState==='visible'){try{maybeSend()}catch(_){}}
+    // Visible: today's banner. Hidden: today's background alert, if nothing was shown yet.
+    try{maybeSend()}catch(_){}
   });
 })();

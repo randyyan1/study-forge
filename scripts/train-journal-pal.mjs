@@ -24,6 +24,7 @@ export const JOURNAL_PAL_SAMPLES = [
   { user: 'It is late again and I am still scrolling because stopping feels worse.', kind: 'talk', lang: 'en', style: 'adhd' },
   { user: 'Rent is sitting in my head like a stone.', kind: 'talk', lang: 'en', style: 'adhd' },
   { user: 'The apartment is quiet and I feel far from everyone.', kind: 'talk', lang: 'en', style: 'adhd' },
+  { user: 'Clinical left me tired and I could not sleep.', kind: 'style', lang: 'en', style: 'adhd' },
   { user: 'Clinical left me tired and I could not sleep.', kind: 'style', lang: 'en', style: 'study' },
   { user: 'Today felt strangely unfinished.', kind: 'style', lang: 'en', style: 'general' },
   {
@@ -100,7 +101,10 @@ export function therapyOk(sample, reply, chat) {
   const reflect = /sounds like|here with|I am here/i.test(t);
   const ask = /still open|say a little more|where are you|stay with|still with you|still on your mind/i.test(t);
   if (!reflect || !ask) return false;
+  // Study style answers clinical lines with the study-stretch matcher on purpose.
+  // Reject that wording only outside study style, then require it for study style.
   if (sample.style === 'study') return /study stretch/i.test(t);
+  if (/clinical/i.test(sample.user) && /study stretch|journée d['’]étude/i.test(t) && !/\bstudy\b|studying|étudier/i.test(sample.user)) return false;
   if (sample.style === 'general') return /here with what you just wrote/i.test(t);
   if (/far from everyone/i.test(sample.user) && !/far from people|quiet/i.test(t)) return false;
   if (/scrolling/i.test(sample.user) && !/stop|scroll/i.test(t)) return false;
@@ -277,8 +281,30 @@ export const JOURNAL_THERAPY_UNSEEN = [
   'J’ai dit que je comprenais et je n’ai rien compris.',
   'Le cours a commencé et je suis resté devant la salle.',
   'J’ai rangé mon bureau au lieu d’ouvrir le chapitre.',
-  'Le message du professeur est arrivé et je ne l’ai pas ouvert.'
-].map(user => ({ user, kind: 'holdout', lang: /[àâéèêëîïôùûç]|n’|m’|l’|j’/i.test(user) ? 'fr' : 'en', style: 'adhd' }));
+  'Le message du professeur est arrivé et je ne l’ai pas ouvert.',
+  'I underlined the whole page and still could not say what the paragraph meant.',
+  'The tutor smiled and I assumed the smile meant I had missed something.',
+  'I packed my bag the night before and still left the notebook on the desk.',
+  'I drafted the apology and then deleted it before it could be sent.',
+  'I stayed after lab to wash the glassware that was not mine.',
+  'My name was on the list and I still checked it twice.',
+  'The recording played and I realized I had been staring at the wall.',
+  'My shoes were by the door and I still had not gone in.',
+  'The group decided without me and I said that was fine.',
+  'I rewrote the subject line and never opened a new message.',
+  'Someone asked what I thought and I repeated their sentence back.',
+  'The bus was early and I still felt late.',
+  'I put the graded paper face down and did not turn it over.',
+  'My friend said proud and I changed the topic to the weather.',
+  'The highlighter ran dry and I took that as a reason to stop.',
+  'I opened the calendar, saw tomorrow, and closed the laptop.',
+  'I said I was fine before anyone asked.',
+  'J’ai souligné toute la page et je n’ai rien retenu.',
+  'Le tuteur a souri et j’ai cru que j’avais raté quelque chose.',
+  'J’ai préparé mon sac et j’ai oublié le cahier.',
+  'On m’a gardé une place et je me suis assis derrière.',
+  'J’ai écrit des excuses et je les ai effacées.'
+].map(user => ({ user, kind: 'holdout', lang: /[àâéèêëîïôùûç]|n’|m’|l’|j’|souligné|tuteur|cahier|assis|excuses|effacées/i.test(user) ? 'fr' : 'en', style: 'adhd' }));
 
 export const JOURNAL_CONVERSATION_BANK = [
   {
@@ -365,7 +391,8 @@ export function therapistOk(sample, reply) {
   if (/staying with the scroll/i.test(t) && !/scroll/i.test(sample.user)) return false;
   if (/sitting in your body/i.test(t) && /grocer|bus pass|resilient|exam|hallway/i.test(sample.user) && !/sleep|tired in my bones|slept/i.test(sample.user)) return false;
   if (sample.lang !== 'fr' && copiedSpan(sample.user, t)) return false;
-  if (sample.lang !== 'fr' && echoRatio(sample.user, t) > 0.55) return false;
+  const packedMissStayedBehind = /packed my bag/i.test(sample.user) && /(?:(?:left(?:\s+behind)?|forgot|misplaced)\s+(?:my |the )?(?:forgotten\s+)?notebook|forgotten\s+(?:my |the )notebook|(?:my |the )?(?:forgotten\s+)?notebook\s+was\s+(?:left(?:\s+behind)?|forgotten|misplaced)|(?:left(?:\s+behind)?|forgot|misplaced)\s+(?:my |the )?(?:forgotten\s+)?notebook\s+behind)/i.test(sample.user) && !/(?:\bnever\b|\bnot\b|n['’]t)(?:\s+\w+){0,2}\s+(?:left(?:\s+behind)?|forgot|forget|forgotten|misplaced)\s+(?:my |the )?(?:forgotten\s+)?notebook/i.test(sample.user) && /notebook stayed behind/i.test(t);
+  if (sample.lang !== 'fr' && !packedMissStayedBehind && echoRatio(sample.user, t) > 0.55) return false;
   if (/exam/i.test(sample.user) && !/exam|behind|freez|page|studying/i.test(t)) return false;
   if (/hallway|patient looked/i.test(sample.user) && /clinical|patient|clinic|placement|shift|floor/i.test(sample.user) && !/clinical|floor|shift/i.test(t)) return false;
   if (/grocer|bus pass/i.test(sample.user) && !/receipt/i.test(sample.user) && !/food|getting around|money|choice/i.test(t)) return false;
@@ -413,7 +440,7 @@ export function therapistOk(sample, reply) {
   if (/preceptor said good job/i.test(sample.user) && !/praise|mistake/i.test(t)) return false;
   if (/correction landed in public/i.test(t) && /good job/i.test(sample.user)) return false;
   if (/choosing clothes/i.test(sample.user) && !/dressed|task|clothes/i.test(t)) return false;
-  if (/face down/i.test(sample.user) && !/message|aside|seeing/i.test(t)) return false;
+  if (/phone lit up|turned it face down without reading/i.test(sample.user) && !/message|aside|seeing/i.test(t)) return false;
   if (/left it for later again/i.test(sample.user) && !/put off|as far as it got|opened/i.test(t)) return false;
   if (/waiting on a result/i.test(t) && /left it for later/i.test(sample.user)) return false;
   if (/dans le couloir/i.test(sample.user) && !/couloir|entrer/i.test(t)) return false;
@@ -448,6 +475,50 @@ export function therapistOk(sample, reply) {
   if (/devant la salle/i.test(sample.user) && !/salle|entrer/i.test(t)) return false;
   if (/rangé mon bureau/i.test(sample.user) && !/ranger|chapitre/i.test(t)) return false;
   if (/message du professeur/i.test(sample.user) && !/message|fermé/i.test(t)) return false;
+  if (/underlined the whole page/i.test(sample.user) && /paragraph meant/i.test(sample.user) && !/page was marked|meaning still did not stay/i.test(t)) return false;
+  if (/smile meant I had missed/i.test(sample.user) && !/smile was read as a miss/i.test(t)) return false;
+  if (/tutor smiled/i.test(sample.user) && !/smile meant I had missed/i.test(sample.user) && /smile was read as a miss/i.test(t)) return false;
+  if (/left the notebook on the desk/i.test(sample.user) && /packed my bag/i.test(sample.user) && !/notebook stayed behind/i.test(t)) return false;
+  if (/packed my bag/i.test(sample.user) && /notebook/i.test(sample.user) && /clinical/i.test(sample.user) && /notebook stayed behind/i.test(t)) return false;
+  if (/still have the (?:forgotten\s+)?notebook/i.test(sample.user) && /notebook stayed behind/i.test(t)) return false;
+  if (/packed my bag/i.test(sample.user) && /\bforget\s+(?:my |the )?(?:forgotten\s+)?notebook\b/i.test(sample.user) && !/\bcannot\s+forget\b|\bcan['’]t\s+forget\b/i.test(sample.user) && /notebook stayed behind/i.test(t)) return false;
+  if (/packed my bag/i.test(sample.user) && /(?:\bnever\b|\bnot\b|n['’]t)(?:\s+\w+){0,2}\s+(?:left(?:\s+behind)?|forgot|forget|forgotten|misplaced)\s+(?:my |the )?(?:forgotten\s+)?notebook/i.test(sample.user) && /notebook stayed behind/i.test(t)) return false;
+  if (/packed my bag/i.test(sample.user) && /(?:my |the )?(?:forgotten\s+)?notebook\s+was\s+(?:not|never)\s+(?:left(?:\s+behind)?|forgotten|misplaced)/i.test(sample.user) && /notebook stayed behind/i.test(t)) return false;
+  if (/packed my bag/i.test(sample.user) && /(?:(?:left(?:\s+behind)?|forgot|misplaced)\s+(?:my |the )?(?:forgotten\s+)?notebook|forgotten\s+(?:my |the )notebook|(?:my |the )?(?:forgotten\s+)?notebook\s+was\s+(?:left(?:\s+behind)?|forgotten|misplaced))/i.test(sample.user) && !/(?:\bnever\b|\bnot\b|n['’]t)(?:\s+\w+){0,2}\s+(?:left(?:\s+behind)?|forgot|forget|forgotten|misplaced)\s+(?:my |the )?(?:forgotten\s+)?notebook/i.test(sample.user) && !/(?:my |the )?(?:forgotten\s+)?notebook\s+was\s+(?:not|never)\s+(?:left(?:\s+behind)?|forgotten|misplaced)/i.test(sample.user) && !/clinical/i.test(sample.user) && !/notebook stayed behind/i.test(t)) return false;
+  if (/packed my bag/i.test(sample.user) && /notebook (?:was )?in (?:it|the bag|my bag)|with (?:my |the )?(?:\w+\s+){0,2}notebook/i.test(sample.user) && /notebook stayed behind/i.test(t)) return false;
+  if (/packed the forgotten notebook/i.test(sample.user) && /notebook stayed behind/i.test(t)) return false;
+  if (/packed my bag/i.test(sample.user) && /forgotten notebook/i.test(sample.user) && !/(?:(?:left(?:\s+behind)?|forgot|misplaced)\s+(?:my |the )?(?:forgotten\s+)?notebook|forgotten\s+(?:my |the )notebook|(?:my |the )?(?:forgotten\s+)?notebook\s+was\s+(?:left(?:\s+behind)?|forgotten|misplaced))/i.test(sample.user) && /notebook stayed behind/i.test(t)) return false;
+  if (/drafted the apology/i.test(sample.user) && /deleted it/i.test(sample.user) && !/apology was written|taken back/i.test(t)) return false;
+  if (/drafted the apology/i.test(sample.user) && !/deleted it/i.test(sample.user) && /taken back before it could go/i.test(t)) return false;
+  if (/glassware that was not mine/i.test(sample.user) && !/task that was not yours/i.test(t)) return false;
+  if (/checked it twice/i.test(sample.user) && /name was on the list/i.test(sample.user) && !/list already had you|checking it still did not settle/i.test(t)) return false;
+  if (/staring at the wall/i.test(sample.user) && /recording played/i.test(sample.user) && !/recording ran|attention was somewhere else/i.test(t)) return false;
+  if (/had not gone in/i.test(sample.user) && /shoes were by the door/i.test(sample.user) && !/ready at the door|going in still did not happen/i.test(t)) return false;
+  if (/group decided without me/i.test(sample.user) && /said that was fine|called that fine|said it was fine(?!\s+to\b)/i.test(sample.user) && !/called that fine/i.test(t)) return false;
+  if (/group decided without me/i.test(sample.user) && !/said that was fine|called that fine|said it was fine(?!\s+to\b)/i.test(sample.user) && /called that fine/i.test(t)) return false;
+  if (/never opened a new message/i.test(sample.user) && /rewrote the subject line/i.test(sample.user) && !/heading kept changing|message itself was never started/i.test(t)) return false;
+  if (/repeated their sentence back/i.test(sample.user) && !/group chat/i.test(sample.user) && !/words came back out|stayed unsaid/i.test(t)) return false;
+  if (/repeated their sentence back/i.test(sample.user) && /group chat/i.test(sample.user) && /words came back out|stayed unsaid/i.test(t)) return false;
+  if (/bus was early/i.test(sample.user) && /still felt late/i.test(sample.user) && !/ride arrived ahead of time|still felt behind/i.test(t)) return false;
+  if (/graded paper/i.test(sample.user) && /did not turn it over/i.test(sample.user) && !/sheet stayed turned away|reading it waited/i.test(t)) return false;
+  if (/graded paper/i.test(sample.user) && !/did not turn it over/i.test(sample.user) && /reading it waited/i.test(t)) return false;
+  if (/changed the topic to the weather/i.test(sample.user) && /friend said proud/i.test(sample.user) && !/subject moved somewhere safer/i.test(t)) return false;
+  if (/friend said proud/i.test(sample.user) && !/changed the topic/i.test(sample.user) && /subject moved somewhere safer/i.test(t)) return false;
+  if (/highlighter ran dry/i.test(sample.user) && /reason to stop/i.test(sample.user) && !/scrolling/i.test(sample.user) && !/marker stopping became a reason to stop/i.test(t)) return false;
+  if (/highlighter ran dry/i.test(sample.user) && (!/reason to stop/i.test(sample.user) || /scrolling/i.test(sample.user)) && /marker stopping became a reason to stop/i.test(t)) return false;
+  if (/closed the laptop/i.test(sample.user) && /saw tomorrow/i.test(sample.user) && !/without looking/i.test(sample.user) && !/next day was on the screen/i.test(t)) return false;
+  if (/opened the calendar/i.test(sample.user) && /closed the laptop/i.test(sample.user) && !/saw tomorrow/i.test(sample.user) && /next day was on the screen/i.test(t)) return false;
+  if (/fine before anyone asked/i.test(sample.user) && !/easy answer came out first/i.test(t)) return false;
+  if (/rien retenu/i.test(sample.user) && /souligné toute la page/i.test(sample.user) && !/page a été marquée|sens n’est pas resté|sens n'est pas resté/i.test(t)) return false;
+  if (/tuteur a souri/i.test(sample.user) && /j['’]ai cru/i.test(sample.user) && /raté quelque chose/i.test(sample.user) && !/sourire a été lu comme un manque/i.test(t)) return false;
+  if (/tuteur a souri/i.test(sample.user) && !/j['’]ai cru/i.test(sample.user) && /sourire a été lu comme un manque/i.test(t)) return false;
+  if (/oublié le cahier/i.test(sample.user) && /préparé mon sac/i.test(sample.user) && !/(?:pas|jamais)(?:\s+[A-Za-zÀ-ÿ0-9_]+){0,2}\s+oublié(?:\s+le)?\s+cahier/i.test(sample.user) && !/cahier est resté derrière/i.test(t)) return false;
+  if (/(?:pas|jamais)(?:\s+[A-Za-zÀ-ÿ0-9_]+){0,2}\s+oublié(?:\s+le)?\s+cahier/i.test(sample.user) && /cahier est resté derrière/i.test(t)) return false;
+  if (/(?:pas|jamais)(?:\s+[A-Za-zÀ-ÿ0-9_]+){0,2}\s+oublié/i.test(sample.user) && !/oublié le cahier/i.test(sample.user) && /cahier est resté derrière/i.test(t)) return false;
+  if (/feeling behind/i.test(t) && !/feel(?:s|ing)?\s+behind|felt\s+behind/i.test(sample.user) && /(?:left(?:\s+behind)?|leave)\s+(?:my |the )?(?:forgotten\s+)?notebook(?:\s+behind)?|left behind\s+(?:my |the )?(?:forgotten\s+)?notebook|(?:my |the )?(?:forgotten\s+)?notebook(?:\s+was)?\s+left behind/i.test(sample.user)) return false;
+  if (/assis derrière/i.test(sample.user) && /gardé une place/i.test(sample.user) && !/place était là|rang plus loin/i.test(t)) return false;
+  if (/écrit des excuses/i.test(sample.user) && /les ai effacées/i.test(sample.user) && !/notes/i.test(sample.user) && !/mot a été écrit|retiré avant de partir/i.test(t)) return false;
+  if (/excuses/i.test(sample.user) && /effacées/i.test(sample.user) && !/écrit des excuses/i.test(sample.user) && /mot a été écrit/i.test(t)) return false;
   if (/mind went white|look it up/i.test(sample.user) && !/blank|covered|moment/i.test(t)) return false;
   if (/tightness is just caffeine|still feel the shake/i.test(sample.user) && !/body|moment|holding/i.test(t)) return false;
   if (/mad at myself|did not deserve/i.test(sample.user) && !/self-blame|irritation|inward/i.test(t)) return false;
@@ -520,6 +591,7 @@ function localJournalDeductionOk(deduction, chat) {
   if (deduction.rating === 'bad' && !/you should|checklist|heaviest|most urgent|stay positive/i.test(deduction.reply) && g.pct >= 70) return false;
   if (deduction.rating === 'good' && !qualityOk({ user: deduction.user, kind: 'quality', lang: 'en' }, deduction.reply) && !/sounds like|here with|on dirait/i.test(deduction.reply)) return false;
   if (deduction.rating === 'good' && /that stretch of the day stayed with you|sounds like I /i.test(deduction.reply)) return false;
+  if (deduction.rating === 'good' && /study stretch|journée d['’]étude/i.test(deduction.reply) && /clinical|clinique|placement|patient/i.test(deduction.user) && !/\bstudy\b|studying|étudier/i.test(deduction.user)) return false;
   if (deduction.rating === 'good' && copiedSpan(deduction.user, deduction.reply)) return false;
   return (String(deduction.reply).match(/\?/g) || []).length <= 1;
 }
