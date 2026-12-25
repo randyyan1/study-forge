@@ -1,6 +1,8 @@
 // ==================== SHIFT ====================
-// Home rearranges itself around what the app remembers. Each noticer looks at something the
-// user wrote or did and may offer a replacement for a spot on Home. The usual content stays
+// The app rearranges itself around what it remembers. Offers come from js/34-discover.js,
+// which has no list of subjects, from an AI when one is set up, and from the few noticers
+// here that need care of their own, such as birthdays. An offer can take the word card, the
+// read, Home's heading, or the top of the page it is about. The usual content stays
 // unless an offer matters more that day. Which offers land is learned, and a kind that was
 // just used loses its pull, so there is no fixed schedule to get used to.
 window.SFShift = (() => {
@@ -256,6 +258,21 @@ window.SFShift = (() => {
         body: L(`Your first entry here was on ${pretty(first)}. You have written ${S.mind.journal.length} since.`, `Ta première entrée date du ${pretty(first)}. Tu en as écrit ${S.mind.journal.length} depuis.`), why: ''
       }] : [];
     },
+    // Whatever stood out in the app's own records.
+    found: () => (window.SFDiscover ? SFDiscover.find() : []).map(o => ({
+      kind: 'found:' + o.form, key: `found|${o.key}|${o.once || ''}`, about: o.about, at: o.at, pull: o.pull, title: o.title, body: o.body, why: o.why || '',
+      slots: ['word', 'page', ...(o.body.length > 110 ? ['read'] : []), ...(o.title.length <= 44 && !/thread/.test(o.form) ? ['title'] : [])],
+      over: L('NOTICED', 'REMARQUÉ')
+    })),
+    // Invented by the AI and already checked. An idea keeps for three days.
+    idea: () => {
+      const st = ideas();
+      if (!isDay(st.d) || daysFrom(st.d, logicalDay()) > 2 || daysFrom(st.d, logicalDay()) < 0) return [];
+      return (st.list || []).filter(x => x && x.title && !heavy(`${x.title} ${x.body}`)).map(x => {
+        const page = x.place.includes('/');
+        return { key: 'idea|' + x.title.toLowerCase(), about: x.about || [], at: page ? x.place : '', slots: [page ? 'page' : x.place], pull: 46, over: (x.over || L('For you', 'Pour toi')).toUpperCase(), title: x.title, body: x.body, why: (x.why || []).length ? L('From: ', 'D’après : ') + x.why.map(w => `“${w}”`).join(' · ') : '' };
+      });
+    },
     // The nightly brief may offer one of its own, but only about something the user really wrote.
     brief: () => {
       const b = S.brain && S.brain.brief, x = b && b.shift;
@@ -271,17 +288,41 @@ window.SFShift = (() => {
   function offers() {
     const out = [];
     Object.entries(NOTICERS).forEach(([kind, look]) => {
-      try { (look() || []).forEach(o => { if (o && o.title) out.push(Object.assign(o, { kind })); }); } catch (_) {}
+      try { (look() || []).forEach(o => { if (o && o.title) out.push(Object.assign({ kind }, o, { slots: o.slots || [o.slot] })); }); } catch (_) {}
     });
     return out;
   }
   // The usual content holds its spot with a value that rises right after a change.
-  function strength(o, s, day) {
+  function strength(o, s, day, slot) {
     if (o.must) return o.pull;
-    const rested = s.last[o.kind] ? Math.min(1, daysFrom(s.last[o.kind], day) / 10) : 1;
-    return o.pull * (1 + 0.7 * (+s.taste[o.kind] || 0)) * (0.3 + 0.7 * rested);
+    const rested = Math.min(1, ...traits(o).map(k => (s.last[k] ? daysFrom(s.last[k], day) / 10 : 1)));
+    const liked = Math.max(-1, Math.min(1, traits(o).reduce((a, k) => a + (+s.taste[k] || 0), 0) + 0.4 * (+s.taste['@' + slot] || 0)));
+    // A little chance, fixed for the day, keeps it from settling into a routine.
+    const luck = 0.88 + 0.24 * chance(day + slot + o.key);
+    return o.pull * (1 + 0.7 * liked) * (0.3 + 0.7 * rested) * luck;
   }
-  const keep = (s, day) => 20 + (s.lastAny ? 25 * Math.exp(-daysFrom(s.lastAny, day) / 2) : 0);
+  // What a reaction teaches about: the kind of change and each subject in it.
+  const traits = o => [o.kind, ...(o.about || []).map(a => '~' + String(a).toLowerCase())];
+  function chance(text) {
+    let h = 2166136261;
+    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+    h = Math.imul(h ^ (h >>> 15), 2246822507);
+    return ((h ^ (h >>> 13)) >>> 0) / 4294967296;
+  }
+  const SLOTS = ['word', 'read', 'title', 'page'];
+  function ideas() {
+    const s = store();
+    return (s.ideas = s.ideas && Array.isArray(s.ideas.list) ? s.ideas : { d: '', list: [] });
+  }
+  function setIdeas(v) { store().ideas = v; memo.key = ''; save(); }
+  // Tells the AI what landed before, in words.
+  function tasteNote() {
+    const s = store(), rows = Object.entries(s.taste).filter(([k]) => k[0] === '~').sort((a, b) => b[1] - a[1]);
+    const up = rows.filter(r => r[1] >= 0.3).slice(0, 6).map(r => r[0].slice(1)), down = rows.filter(r => r[1] <= -0.3).slice(-6).map(r => r[0].slice(1));
+    const shown = (s.shown || []).slice(-8);
+    return [up.length && `They liked changes about: ${up.join(', ')}.`, down.length && `They turned down: ${down.join(', ')}.`, shown.length && `Already shown, do not repeat: ${shown.join(' | ')}.`].filter(Boolean).join(' ');
+  }
+  const keep = (s, day) => 20 + (s.lastAny && s.lastAny !== day ? 25 * Math.exp(-daysFrom(s.lastAny, day) / 1.5) : 0);
 
   let memo = { key: '', value: {} };
   function today() {
@@ -291,48 +332,71 @@ window.SFShift = (() => {
     if (memo.key === key) return memo.value;
     if (!s.now || s.now.d !== day) {
       // Yesterday's change got no reaction either way. That counts slightly against its kind.
-      if (s.now) ['word', 'read'].forEach(slot => { const o = s.now[slot]; if (o && !o.must && !o.felt) feel(s, o.kind, -0.15); });
-      s.now = { d: day, word: null, read: null };
+      if (s.now) SLOTS.forEach(slot => { const o = s.now[slot]; if (o && !o.must && !o.felt) feel(s, o, slot, -0.15); });
+      s.now = { d: day };
     }
     const all = offers().filter(o => !s.blocked[o.key] && (o.must || !s.used[o.key] || s.used[o.key] === day));
     // After a hard day, only a date that can't wait may change anything.
     const hard = writings().some(w => w.id && isDay(w.d) && daysFrom(w.d, day) >= 0 && daysFrom(w.d, day) <= 3 && (tender(w.t) || LOSS.test(w.t)));
     let changed = false;
-    const bar = keep(s, day);
-    ['word', 'read'].forEach(slot => {
-      // Today's change follows the language, and goes if what was written since makes it unwelcome.
-      const live = s.now[slot] && all.find(o => o.key === s.now[slot].key);
-      if (live) Object.assign(s.now[slot], live);
-      if (s.now[slot] && ((hard && !s.now[slot].must) || (s.now[slot].kind === 'occasion' && !live))) s.now[slot] = null;
-      const cur = s.now[slot];
-      const fresh = all.filter(o => o.slot === slot && (o.must || !(s.now.hushed || hard))).map(o => ({ o, v: strength(o, s, day) })).sort((a, b) => b.v - a.v)[0];
-      // Settled for the day, unless something that can't wait turns up.
-      if (!fresh || (cur && (cur.must || !fresh.o.must)) || fresh.v < bar) return;
-      s.now[slot] = fresh.o;
-      s.last[fresh.o.kind] = day;
-      s.used[fresh.o.key] = day;
+    const base = keep(s, day);
+    // Today's changes follow the language, and go if what was written since makes them unwelcome.
+    SLOTS.forEach(slot => {
+      const cur = s.now[slot], live = cur && all.find(o => o.key === cur.key);
+      if (live) Object.assign(cur, live);
+      if (cur && ((hard && !cur.must) || (cur.kind === 'occasion' && !live))) s.now[slot] = null;
+    });
+    // Every offer is weighed against every spot it fits, and the strongest pairing goes first.
+    const pairs = all.filter(o => o.must || !(s.now.hushed || hard))
+      .flatMap(o => o.slots.filter(slot => slot !== 'page' || o.at).map(slot => ({ o, slot, v: strength(o, s, day, slot) - (slot === 'title' ? 4 : 0) })))
+      .sort((a, b) => b.v - a.v);
+    pairs.forEach(({ o, slot, v }) => {
+      const cur = s.now[slot], taken = SLOTS.filter(x => s.now[x]);
+      // Settled for the day, unless something that can't wait turns up. Each change makes the next harder to earn.
+      if (cur && (cur.must || !o.must)) return;
+      if (taken.some(x => s.now[x].key === o.key) || v < base + taken.length * 9) return;
+      s.now[slot] = o;
+      traits(o).forEach(k => { s.last[k] = day; });
+      s.shown = (s.shown || []).concat(clip(o.title, 60)).slice(-20);
+      s.used[o.key] = day;
       s.lastAny = day;
       changed = true;
     });
     const used = Object.keys(s.used);
     if (used.length > 200) used.sort((a, b) => (s.used[a] < s.used[b] ? -1 : 1)).slice(0, used.length - 200).forEach(k => delete s.used[k]);
-    memo = { key, value: { word: s.now.word, read: s.now.read } };
+    // Forget the oldest dates and the weakest opinions first.
+    const trim = (m, by) => { const k = Object.keys(m); if (k.length > 300) k.sort((a, b) => (by(m[a]) < by(m[b]) ? -1 : 1)).slice(0, k.length - 300).forEach(x => delete m[x]); };
+    trim(s.last, x => x);
+    trim(s.taste, x => Math.abs(x));
+    memo = { key, value: Object.fromEntries(SLOTS.map(x => [x, s.now[x] || null])) };
     if (changed) save();
     return memo.value;
   }
-  function feel(s, kind, v) {
-    const cur = +s.taste[kind] || 0;
-    s.taste[kind] = Math.round((cur + 0.35 * (v - cur)) * 1000) / 1000;
+  function nudge(s, k, v, rate) {
+    const cur = +s.taste[k] || 0;
+    s.taste[k] = Math.round((cur + rate * (v - cur)) * 1000) / 1000;
+  }
+  // One reaction reaches every other change of the same kind, on the same subject or in the same spot.
+  function feel(s, o, slot, v) {
+    traits(o).forEach(k => nudge(s, k, v, k[0] === '~' ? 0.25 : 0.35));
+    nudge(s, '@' + slot, v, 0.1);
+  }
+  // Other parts of the app can pass on what they learn about a subject.
+  function learn(topics, value) {
+    if (!Array.isArray(topics) || !Number.isFinite(+value)) return;
+    const s = store();
+    topics.slice(0, 8).forEach(t => { const k = tidy(t).toLowerCase().slice(0, 30); if (k) nudge(s, '~' + k, Math.max(-1, Math.min(1, +value)), 0.2); });
+    memo.key = '';
   }
   function react(slot, more) {
     const s = store(), o = s.now && s.now[slot];
     if (!o) return false;
     if (more) {
       o.felt = 1;
-      feel(s, o.kind, 1);
+      feel(s, o, slot, 1);
       if (window.SFBus) SFBus.emit('echo:kept', { id: o.key, trigger: 'shift' });
     } else {
-      feel(s, o.kind, -1);
+      feel(s, o, slot, -1);
       s.blocked[o.key] = 1;
       // Turning down someone's day means not bringing it up again, unless it is written about later.
       if (o.kind === 'occasion') s.blocked[o.key.split('|').slice(0, 2).join('|')] = logicalDay();
@@ -342,6 +406,19 @@ window.SFShift = (() => {
     memo.key = '';
     save();
     return true;
+  }
+  // Home's heading. The date moves underneath.
+  function titleHTML(date) {
+    const o = today().title;
+    if (!o) return '';
+    return `<div class="home-shift-title"><h2 class="hub-date-title">${esc(o.title)}</h2><div class="m">${esc(date)}${o.body && o.body.length <= 120 ? ' · ' + esc(o.body) : ''}</div>
+      <div class="sf-actions-tight" style="margin-top:4px"><button class="b sm" data-a="shiftmore" data-v="title"${o.felt ? ' disabled' : ''}>${L('More like this', 'Encore comme ça')}</button><button class="b sm" data-a="shiftless" data-v="title">${L('Not this', 'Pas ça')}</button></div></div>`;
+  }
+  // The top of whichever page the change is about, never in the middle of a session.
+  function place(v, route) {
+    const o = today().page;
+    if (!v || !o || o.at !== route || (typeof reviewActive !== 'undefined' && reviewActive) || /-lock\b/.test(document.documentElement.className)) return;
+    v.insertAdjacentHTML('afterbegin', `<div style="margin-bottom:14px">${cardHTML('page')}</div>`);
   }
   function cardHTML(slot) {
     const o = today()[slot];
@@ -419,5 +496,7 @@ window.SFShift = (() => {
       else toast(L('Write it as a month and day, like March 4', 'Écris le jour et le mois, comme 4 mars'));
     };
   }
-  return { lead, merge, today, cardHTML, react, facts, occasions, reachOut, reachedOut, occasionTitle, ask, askHTML, answerDate, monthDay };
+  // Loss or harm close to the user. Hard news about a patient or a character is not that.
+  const grave = t => (tender(t) || LOSS.test(t) || GONE.test(t)) && !SOMEONE_ELSE.test(t);
+  return { grave: t => grave(tidy(t)), heavy: t => heavy(tidy(t)) || LOSS.test(tidy(t)), ideas, setIdeas, tasteNote, learn, titleHTML, place, lead, merge, today, cardHTML, react, facts, occasions, reachOut, reachedOut, occasionTitle, ask, askHTML, answerDate, monthDay };
 })();
