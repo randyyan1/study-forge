@@ -1173,30 +1173,27 @@ const ACTIONS={
   },
   ndel:t=>{S.docs=S.docs.filter(x=>x.id!=t.dataset.id);save();render()},
   del:t=>{S.cards=S.cards.filter(c=>c.id!=t.dataset.id);save();emitCardChange({source:'del'});render()},
-  v3reset:()=>{if(t3.cam&&t3.ctl){t3.cam.position.set(0,anatModel=='body'?0.45:0.25,3.4);t3.ctl.target.set(0,anatModel=='body'?0.35:0,0);t3.ctl.update()}},
+  v3reset:()=>{if(window.SFReal)SFReal.reset()},
   v3unity:()=>{anatUnityOpen=!anatUnityOpen;render()},
   saveanatunity:()=>{S.unity.anatUrl=val('anatUnityIn').trim();save();render()},
-  v3model:t=>{anatModel=t.dataset.v;anatSelected=null;if(anatModel!='body')anatPathId='none';render()},
-  v3sys:t=>{anatPathSys=t.dataset.v;const first=PATHOLOGIES.find(p=>p.sys==anatPathSys);if(first&&anatPathId!='none')anatPathId=first.id;render()},
-  v3path:t=>{anatPathId=t.dataset.v;render()},
+  v3model:t=>{anatModel=t.dataset.v;anatSelected=null;render()},
   v3chemmode:t=>{anatChemMode=t.dataset.v;anatSelected=null;render()},
   v3card:()=>{if(anatSelected){const dk=anatModel=='chem'?'Chemistry 3D':anatModel=='phys'?'Physics 3D':anatModel=='eng'?'Engineering 3D':'Anatomy 3D';addCard(anatSelected.name,anatSelected.info,dk);save();emitCardChange({source:'3d',deck:dk});toast('Saved flashcard');render()}},
-  v3eng:t=>{engSubModel=t.dataset.v||'rocket';anatSelected=null;if(t3.sc&&typeof buildEngScene==='function'){buildEngScene();sync3DVisibility()}render()},
-  v3pathcard:()=>{const p=PATHOLOGIES.find(x=>x.id==anatPathId);if(p){addCard(p.name+' (Pathophysiology & Nursing Priority)',`Mechanism: ${p.mech} | Signs: ${p.signs} | Nursing: ${p.nursing}`,'Physiopathology');save();emitCardChange({source:'3d'});toast('Pathology saved to Flashcards')}},
+  v3eng:t=>{engSubModel=t.dataset.v||'rocket';anatSelected=null;render()},
   v3chemcard:()=>{
     if(anatChemMode=='mol'){const m=CHEM_MOLS[anatMol];if(m){addCard(`${m.name} (${m.formula})`,`Geometry: ${m.geom} | ${m.polarity} | ${m.bio}`,'Chemistry');save();emitCardChange({source:'3d'});toast('Molecule saved to Flashcards')}}
     else{const at=CHEM_ATOMS[anatAtom];if(at){addCard(`${at.name} (${anatAtom}, Z=${at.z})`,`Shells: ${at.shells.join(', ')} | ${at.role}`,'Chemistry');save();emitCardChange({source:'3d'});toast('Element saved to Flashcards')}}
   },
   v3del:async t=>{const id=t.dataset.id;S.models3d=(S.models3d||[]).filter(m=>m.id!=id);await tdel('glb_'+id);if(anatModel=='custom:'+id)anatModel='body';save();render()},
   v3play:()=>{anatPlaying=!anatPlaying;render()},
-  v3subject:t=>{anatSubject=t.dataset.v||'anat';anatModel=t.dataset.m||'body';anatSelected=null;if(anatModel!='body')anatPathId='none';render()},
+  v3subject:t=>{anatSubject=t.dataset.v||'anat';anatModel=t.dataset.m||'body';anatSelected=null;render()},
   v3open:t=>{anatModel=t.dataset.v||'body';anatSelected=null;setRoute('study','anat')},
   v3fs:()=>{anatFs=!anatFs;render()},
   v3phys:t=>{anatPhysSim=t.dataset.v||'pendulum';anatSelected=null;render()},
   v3spec:()=>{anatSpecOpen=!anatSpecOpen;render()},
   v3specsave:t=>{const k=t.dataset.k||anatModel;S.modelSpecs=S.modelSpecs||{};S.modelSpecs[k]=val('v3SpecTxt').trim();save();toast('Spec saved');render()},
-  v3wire:()=>{anatWire=!anatWire;render()},
-  v3tintreset:()=>{anatTint='';render()},
+  v3wire:()=>{anatWire=!anatWire;if(window.SFReal)SFReal.look();render()},
+  v3tintreset:()=>{anatTint='';if(window.SFReal)SFReal.look();render()},
   v3addsub:()=>{anatAddSubOpen=!anatAddSubOpen;render()},
   v3subadd:()=>{const lbl=val('v3SubIn').trim();if(!lbl)return;S.modelSubjects=S.modelSubjects||[];const id='sub_'+rid();S.modelSubjects.push({id,label:lbl,model:'body'});anatSubject=id;anatModel='body';anatAddSubOpen=false;save();render()},
   v3subdel:t=>{const id=t.dataset.id;S.modelSubjects=(S.modelSubjects||[]).filter(x=>x.id!=id);if(anatSubject===id){anatSubject='anat';anatModel='body'}save();render()},
@@ -2391,15 +2388,12 @@ document.addEventListener('change',async e=>{
     render();
   }
   else if(e.target.dataset.a=='deck'){deck=e.target.value;curCard=null;qz=null;mt=null;render()}
-  else if(e.target.dataset.layer&&t3.layers[e.target.dataset.layer]){anatLayerVis[e.target.dataset.layer]=e.target.checked;t3.layers[e.target.dataset.layer].visible=e.target.checked}
-  else if(e.target.dataset.clip!=null&&t3.clips[+e.target.dataset.clip])t3.clips[+e.target.dataset.clip].constant=+e.target.value;
-  else if(id=='arrSel'){anatArr=e.target.value}
   else if(id=='molSel'){anatMol=e.target.value;anatSelected=null;render()}
   else if(id=='atomSel'){anatAtom=e.target.value;anatSelected=null;render()}
   else if(id=='v3Spd'){anatSpeed=+e.target.value;render()}
-  else if(id=='v3Morph'){anatMorph=+e.target.value;render()}
-  else if(id=='v3Scale'){anatScale=+e.target.value;render()}
-  else if(id=='v3Tint'){anatTint=e.target.value}
+  else if(id=='v3Morph'){anatMorph=+e.target.value;if(window.SFReal)SFReal.look()}
+  else if(id=='v3Scale'){anatScale=+e.target.value;if(window.SFReal)SFReal.look()}
+  else if(id=='v3Tint'){anatTint=e.target.value;if(window.SFReal)SFReal.look()}
   else if(e.target.dataset.kinetic){labKinetic[e.target.dataset.kinetic]=e.target.checked}
   else if(id=='echoPhotoIn'&&e.target.files&&e.target.files.length){
     S.mind.photos=Array.isArray(S.mind.photos)?S.mind.photos:[];
@@ -2431,7 +2425,7 @@ document.addEventListener('change',async e=>{
     await tput('glb_'+mid,buf);
     S.models3d=S.models3d||[];
     S.models3d.push({id:mid,name:customName,file:f.name});
-    anatModel='custom:'+mid;anatPathId='none';anatSelected=null;
+    anatModel='custom:'+mid;anatSelected=null;
     save();toast('Saved 3D model offline: '+customName);render();
   }
   else if(id=='labVidIn'&&e.target.files[0]){labFrames=await extractVideoFrames(e.target.files[0],4);render()}

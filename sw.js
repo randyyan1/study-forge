@@ -1,6 +1,8 @@
 /* StudyForge v8 Offline-First App Shell + CDN Runtime/Pre-Warm Cache Service Worker */
-const SHELL_CACHE = 'studyforge-v8-shell-v124';
+const SHELL_CACHE = 'studyforge-v8-shell-v131';
 const CDN_CACHE = 'studyforge-v8-cdn-v1';
+// The scanned body is large and rarely changes, so it is kept through app updates once it has been opened
+const BODY_CACHE = 'studyforge-v8-body-v1';
 const APP_SHELL = [
   './',
   './index.html',
@@ -32,6 +34,19 @@ const APP_SHELL = [
   './js/03-wordhunt-eye-coach.js',
   './js/04a-anatomy-data.js',
   './js/04b-3d-labs-pdf.js',
+  './js/40-body-atlas.js',
+  './js/41-body-scenes.js',
+  './js/42-body-scenes-more.js',
+  './js/43-mechanisms.js',
+  './js/44-body-view.js',
+  './js/45-real-stage.js',
+  './js/46-real-chemistry.js',
+  './js/47-real-physics.js',
+  './js/48-real-engineering.js',
+  './models/body/manifest.json',
+  './models/body/mechanisms.txt',
+  './models/body/conditions.txt',
+  './models/body/studio-light.png',
   './js/05-views-journal-mind-read.js',
   './js/05b-views-journal-tracking.js',
   './js/05c-views-reader.js',
@@ -117,7 +132,7 @@ function deliverClick(client, data) {
 }
 
 self.addEventListener('activate', event => {
-  const keep = new Set([SHELL_CACHE, CDN_CACHE]);
+  const keep = new Set([SHELL_CACHE, CDN_CACHE, BODY_CACHE]);
   event.waitUntil(
     caches.keys()
       .then(keys => Promise.all(keys.filter(k => !keep.has(k)).map(k => caches.delete(k))))
@@ -147,6 +162,22 @@ self.addEventListener('fetch', event => {
         return hit || net;
       })
     );
+    return;
+  }
+
+  // Body meshes and the other models carry their version in the address: a copy on the device is always the right one
+  if (/\/models\/(body\/[\w-]+\.(bin|jpg)|real\/[\w-]+\.(glb|jpg|png))$/.test(url.pathname)) {
+    event.respondWith(caches.open(BODY_CACHE).then(async cache => {
+      const hit = await cache.match(req);
+      if (hit) return hit;
+      const res = await fetch(req);
+      if (res && res.ok) {
+        const copy = res.clone();
+        const old = (await cache.keys()).filter(k => new URL(k.url).pathname === url.pathname);
+        cache.put(req, copy).then(() => Promise.all(old.map(k => cache.delete(k)))).catch(() => {});
+      }
+      return res;
+    }));
     return;
   }
 
