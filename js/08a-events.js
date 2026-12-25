@@ -215,7 +215,7 @@ const ACTIONS={
     const sectionGains={};
     document.querySelectorAll('[data-nngain]').forEach(el=>{sectionGains[el.dataset.nngain]=+el.value||1});
     SFNeuralNet.updateHyper({
-      lr:+val('nnLr')||0.028,
+      lr:+val('nnLr')||0.01,
       l2:+val('nnL2')||0.0004,
       momentum:+val('nnMom')||0.9,
       ewcLambda:$('nnEwc')?+$('nnEwc').value:0.35,

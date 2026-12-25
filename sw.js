@@ -1,5 +1,5 @@
 /* StudyForge v8 Offline-First App Shell + CDN Runtime/Pre-Warm Cache Service Worker */
-const SHELL_CACHE = 'studyforge-v8-shell-v113';
+const SHELL_CACHE = 'studyforge-v8-shell-v114';
 const CDN_CACHE = 'studyforge-v8-cdn-v1';
 const APP_SHELL = [
   './',
@@ -52,7 +52,8 @@ const APP_SHELL = [
   './js/18-apple-pencil-reader.js',
   './js/14-autonomous-fund-security.js',
   './js/13-worker-sim.js',
-  './js/28-drive-cloud.js'
+  './js/28-drive-cloud.js',
+  './js/29-bm-bridge.js'
 ];
 const CDN_PREWARM = [
   'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
