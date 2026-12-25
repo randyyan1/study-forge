@@ -283,9 +283,22 @@
       return false;
     }
   };
+  // Opening or skipping the daily suggestion is what teaches the decision matrix.
+  const noteOpened=p=>{
+    const n=data();
+    if(!p.matrixId||!p.at||n.openedAt===p.at)return;
+    n.openedAt=p.at;
+    try{if(window.SFBrain&&SFBrain.startDecision)SFBrain.startDecision(p.matrixId)}catch(_){}
+  };
+  const noteSkipped=()=>{
+    const n=data(),p=n.pending;
+    if(!p||!p.matrixId||!p.at||n.openedAt===p.at)return;
+    try{if(window.SFBrain&&SFBrain.learnSuggestion)SFBrain.learnSuggestion(p.matrixId,-0.5)}catch(_){}
+  };
   const openPending=async payload=>{
     if(appLocked()){holdClick(payload||data().pending||heldClick);return}
     const p=payload||data().pending||{};
+    noteOpened(p);
     hideBanner();
     if(isReaderDest(p)){
       let id=p.docId||(p.action&&p.action.docId)||'';
@@ -315,8 +328,9 @@
     if(!item||!canDeliver())return false;
     const payload={
       kind:item.kind,title:item.title,body:item.body||'',at:Date.now(),
-      route:item.route,action:item.action||null,docId:item.docId||'',eventId:item.eventId||''
+      route:item.route,action:item.action||null,docId:item.docId||'',eventId:item.eventId||'',matrixId:item.matrixId||''
     };
+    noteSkipped();
     const n=data();
     n.pending=payload;
     if(pageHidden())showSystem(payload);

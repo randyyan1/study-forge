@@ -431,6 +431,12 @@ window.SFBrain = (() => {
     return getMatrixUncached(opts);
   }
 
+  function deadlineUrgency(daysLeft) {
+    if (daysLeft == null) return 0.45;
+    if (daysLeft < -14) return 0.4;
+    return daysLeft <= 0 ? 0.95 : daysLeft <= 2 ? 0.88 : daysLeft <= 7 ? 0.72 : daysLeft <= 30 ? 0.55 : 0.4;
+  }
+
   function getMatrixUncached(opts = {}) {
     window.__sfMatrixBuilding = true;
     try {
@@ -450,6 +456,7 @@ window.SFBrain = (() => {
       const when = daysLeft === 0 ? 'Today' : daysLeft === 1 ? 'Tomorrow' : `in ${daysLeft}d`;
       quads.do.push({
         id: 'auto-exam-' + sig.nextExam.ev.id,
+        hint: { urgency: daysLeft <= 1 ? 0.98 : Math.max(0.6, 0.98 - 0.04 * (daysLeft - 1)) },
         auto: true,
         source: 'Plan ↔ Study',
         title: `${sig.nextExam.ev.title} (${when})`,
@@ -502,6 +509,10 @@ window.SFBrain = (() => {
     if (sig.dueCardsCount > 0 && !sig.nextExam) {
       quads.do.push({
         id: 'auto-due',
+        hint: {
+          urgency: 0.68 + 0.17 * Math.min(1, sig.dueCardsCount / 60),
+          effortMin: Math.max(3, Math.min(45, Math.round(sig.dueCardsCount * (sig.avgCardSec || 9) / 60)))
+        },
         auto: true,
         source: 'Study',
         title: `Clear ${sig.dueCardsCount} due flashcard${sig.dueCardsCount > 1 ? 's' : ''}`,
@@ -515,6 +526,7 @@ window.SFBrain = (() => {
       const top = sig.courseGaps[0];
       quads.schedule.push({
         id: 'auto-gpa-' + top.course.id,
+        hint: { impact: Math.min(0.9, 0.6 + top.gap * 0.02) },
         auto: true,
         source: 'Grades ↔ Study',
         title: `${top.course.name}: ${top.gap.toFixed(1)}% below target`,
@@ -562,12 +574,16 @@ window.SFBrain = (() => {
 
     if (sig.stalledGoals.length) {
       const g0 = sig.stalledGoals[0];
-      quads.schedule.push({
+      const left = Number.isFinite(g0._daysLeft) ? g0._daysLeft : null;
+      // A goal due within two days belongs in Do. Long-abandoned ones stay out of the way.
+      const dueNow = left != null && left <= 2 && left >= -14;
+      quads[dueNow ? 'do' : 'schedule'].push({
         id: 'auto-goal-' + g0.id,
+        hint: { urgency: deadlineUrgency(left), impact: dueNow ? 0.82 : 0.65 },
         auto: true,
         source: 'Tracking',
         title: `Advance: ${g0.title}`,
-        detail: `${g0.prog || 0}% complete · ${g0.cat || 'Goal'}`,
+        detail: `${g0.prog || 0}% complete · ${left == null ? (g0.cat || 'Goal') : left < 0 ? `${-left}d overdue` : left === 0 ? 'due today' : `due in ${left}d`}`,
         cta: 'Update Goal',
         action: { type: 'route', g: 'plan', s: 'goals' }
       });
@@ -718,6 +734,7 @@ window.SFBrain = (() => {
         source: item.lane === 'personal' ? 'Personal' : 'Academic',
         title: item.title,
         detail: item.rationale || '',
+        hint: item.due ? { urgency: deadlineUrgency(daysBetween(sig.day, item.due)) } : null,
         quadrant: q
       });
     });
@@ -768,7 +785,50 @@ window.SFBrain = (() => {
     mc.manualOverride = !!mc.manualOverride;
     mc.lastScores = mc.lastScores && typeof mc.lastScores === 'object' ? mc.lastScores : {};
     mc.evidence = mc.evidence && typeof mc.evidence === 'object' ? mc.evidence : {};
+    mc.kinds = mc.kinds && typeof mc.kinds === 'object' ? mc.kinds : {};
     return mc;
+  }
+
+  // ---- Which kinds of suggestion actually get used ----
+  // Each kind (book, goal, echo...) keeps a running follow-through value from -1 to 1.
+  function suggestionKind(id) {
+    const m = String(id || '').match(/^auto-([a-z]+)/);
+    return m ? m[1] : '';
+  }
+  function learnSuggestion(id, signal) {
+    const kind = suggestionKind(id);
+    if (!kind || !Number.isFinite(+signal)) return null;
+    const mc = ensureMatrixCriteria();
+    const cur = +mc.kinds[kind] || 0;
+    mc.kinds[kind] = Math.round((cur + 0.2 * (Math.max(-1, Math.min(1, +signal)) - cur)) * 1000) / 1000;
+    save();
+    return mc.kinds[kind];
+  }
+  function suggestionPoints(id, mc) {
+    const kind = suggestionKind(id);
+    const pts = (+mc.kinds[kind] || 0) * 8;
+    // Ignoring an exam or a rest prompt never makes it matter less.
+    return kind === 'exam' || kind === 'fatigue' ? Math.max(0, pts) : pts;
+  }
+  // Call when the user opens a suggestion, so the outcome that follows can train the matrix.
+  function startDecision(id) {
+    const mat = getMatrix();
+    const all = ['do', 'schedule', 'quick', 'reflect'].flatMap(k => mat.quads[k] || []);
+    const item = all.find(x => x.id === id);
+    if (!item) return null;
+    snapshotMatrixScores(all);
+    learnSuggestion(id, 0.5);
+    if (!window.SFBehavior || !SFBehavior.recordDecisionRun) return null;
+    return SFBehavior.recordDecisionRun({
+      optionId: item.id,
+      criteriaWeights: mat.criteria ? mat.criteria.blended : null,
+      estEffortMin: item.calibratedEffortMin || item.estEffortMin || 15,
+      confidence: item.confidence || 'Med',
+      blockers: item.blockers || [],
+      predictedScore: (item.activeScore || 50) / 100,
+      section: item.section || 'study',
+      topic: item.title
+    });
   }
 
   function normalizeWeights(w) {
@@ -858,9 +918,10 @@ window.SFBrain = (() => {
       const isHeavy = isExam || isProb || it.quadrant === 'schedule' || (secName === 'problems');
 
       // Base 4 criteria. Jobs use income and grown relevance for impact, and location for urgency.
-      const impact = clamp01(jobFactors ? jobFactors.income * 0.5 + jobFactors.relevance * 0.5 : isExam ? 0.96 : isLeech ? 0.88 : isDue ? 0.78 : isProb ? 0.74 : isFatigueGuard ? 0.72 : it.quadrant === 'do' ? 0.8 : it.quadrant === 'schedule' ? 0.65 : isQuick ? 0.45 : 0.38);
-      const urgency = clamp01(jobFactors ? jobFactors.location : isExam ? (hasUrgentExam ? 0.98 : 0.84) : isFatigueGuard ? 0.86 : isDue ? 0.8 : isLeech ? 0.76 : it.quadrant === 'do' ? 0.78 : isQuick ? 0.62 : it.quadrant === 'schedule' ? 0.5 : 0.28);
-      const baseEffortMin = jobFactors ? Math.round(10 + (1 - jobFactors.location) * 18) : isFatigueGuard ? 10 : isExam ? 35 : isLeech ? 18 : isDue ? 20 : isProb ? 22 : isQuick ? 8 : it.quadrant === 'reflect' ? 12 : 25;
+      const hint = it.hint || {};
+      const impact = clamp01(jobFactors ? jobFactors.income * 0.5 + jobFactors.relevance * 0.5 : hint.impact != null ? hint.impact : isExam ? 0.96 : isLeech ? 0.88 : isDue ? 0.78 : isProb ? 0.74 : isFatigueGuard ? 0.72 : it.quadrant === 'do' ? 0.8 : it.quadrant === 'schedule' ? 0.65 : isQuick ? 0.45 : 0.38);
+      const urgency = clamp01(jobFactors ? jobFactors.location : hint.urgency != null ? hint.urgency : isExam ? (hasUrgentExam ? 0.98 : 0.84) : isFatigueGuard ? 0.86 : isDue ? 0.8 : isLeech ? 0.76 : it.quadrant === 'do' ? 0.78 : isQuick ? 0.62 : it.quadrant === 'schedule' ? 0.5 : 0.28);
+      const baseEffortMin = jobFactors ? Math.round(10 + (1 - jobFactors.location) * 18) : hint.effortMin != null ? hint.effortMin : isFatigueGuard ? 10 : isExam ? 35 : isLeech ? 18 : isDue ? 20 : isProb ? 22 : isQuick ? 8 : it.quadrant === 'reflect' ? 12 : 25;
       let riskLapse = clamp01(isLeech ? 0.92 : isExam ? 0.82 : isProb ? (0.45 + probFailRate * 0.5) : isDue ? Math.min(0.85, 0.35 + leechCount * 0.08) : 0.25);
       if (nnAffW > 0 && nnPred && Number.isFinite(+nnPred.expectedRecall)) {
         riskLapse = clamp01(riskLapse * 0.82 + (1 - clamp01(+nnPred.expectedRecall)) * 0.18);
@@ -926,7 +987,7 @@ window.SFBrain = (() => {
       const mw = weightsObj.manual;
       const bw = weightsObj.blended;
       const rawScore = Math.round(Math.max(0, Math.min(100, (impact * mw.impact + urgency * mw.urgency + rawEase * mw.effort + riskLapse * mw.risk) * 100)));
-      const adjBase = (impact * bw.impact + urgency * bw.urgency + calEase * bw.effort + riskLapse * bw.risk) * 100 + affBoost;
+      const adjBase = (impact * bw.impact + urgency * bw.urgency + calEase * bw.effort + riskLapse * bw.risk) * 100 + affBoost + suggestionPoints(id, mc);
       const adjScore = Math.round(Math.max(0, Math.min(100, adjBase * (1 + gatingPct / 100 - blockerPenaltyPct / 100))));
       const activeScore = mc.manualOverride ? rawScore : adjScore;
       const bottleneck = blockers.length
@@ -1054,7 +1115,10 @@ window.SFBrain = (() => {
 
   function learnFromDecisionOutcome(ledgerEntry) {
     if (!ledgerEntry || !ledgerEntry.outcome_delta || !ledgerEntry.matrix_context) return null;
+    learnSuggestion(ledgerEntry.matrix_context.optionId, 1);
     const mc = ensureMatrixCriteria();
+    // Only recall and practice results say anything about how to weigh risk against impact.
+    if (!['study', 'notes', 'test', 'problems'].includes(ledgerEntry.section || 'study')) return mc.empirical;
     const ok = !!ledgerEntry.outcome_delta.recallOrPass;
     const predicted = Number(ledgerEntry.predictedScore) || 0.5;
     const actual = ok ? 1.0 : 0.2;
@@ -1113,6 +1177,7 @@ window.SFBrain = (() => {
       quadrant: ['do', 'schedule', 'quick', 'reflect'].includes(quadrant) ? quadrant : 'schedule',
       lane: lane === 'personal' ? 'personal' : 'academic',
       rationale: String(rationale || '').trim(),
+      due: parseTemporality(clean).date || '',
       done: false,
       custom: true
     });
@@ -1765,6 +1830,8 @@ Return ONLY valid JSON:
     snapshotMatrixScores,
     attachSearchEvidence,
     learnFromDecisionOutcome,
+    learnSuggestion,
+    startDecision,
     topAction,
     addGoal,
     toggleGoal,
@@ -1795,9 +1862,7 @@ Return ONLY valid JSON:
       S.brain.echoFeedback.push({ at: Date.now(), id, useful: !!useful, title: echo.title || '' });
       if (S.brain.echoFeedback.length > 40) S.brain.echoFeedback = S.brain.echoFeedback.slice(-40);
       if (window.SFNeuralNet && SFNeuralNet.trainStep) SFNeuralNet.trainStep('journal', useful ? 0.92 : 0.3, undefined, { source: 'echo-feedback', useful: !!useful });
-      if (typeof learnFromDecisionOutcome === 'function') {
-        try { learnFromDecisionOutcome({ section: 'journal', actualOutcome: useful ? 0.9 : 0.35, source: 'echo' }); } catch (_) {}
-      }
+      learnSuggestion('auto-echo', useful ? 1 : -1);
       if (typeof save === 'function') save();
       return true;
     },

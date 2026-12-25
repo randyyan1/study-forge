@@ -5721,3 +5721,118 @@ test('optional IBKR poll fails closed and never calls Apps Script', async () => 
     if (prevLegacy == null) delete process.env.APPS_SCRIPT_STATUS_URL; else process.env.APPS_SCRIPT_STATUS_URL = prevLegacy;
   }
 });
+
+function makeCardEngine(extra = {}) {
+  const state = { cards: [], studyUnits: [], brain: {}, uiLang: 'en', cardRules: '' };
+  const ctx = makeBrowserCtx(Object.assign({ S: state, save: () => {}, rid: () => 'id', today: () => '2026-12-24' }, extra));
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/27-app-catalog.js'), 'utf8'), ctx);
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/16-notes-to-cards-engine.js'), 'utf8'), ctx);
+  return { state, engine: ctx.SFNoteEngine };
+}
+
+test('card angle weights stay comparable after long use instead of all reaching the ceiling', () => {
+  const { engine } = makeCardEngine();
+  const angles = ['if_cond', 'if_not', 'before_if', 'after_if', 'visual_cloze', 'connection'];
+  for (let i = 0; i < 1200; i++) {
+    const angle = angles[i % 6];
+    engine.observeReviewOutcome({ genAngle: angle }, angle === 'if_not' && i % 12 === 1 ? 0 : 1, 10);
+  }
+  const w = engine.ensureMatrix().angleWeights;
+  const others = angles.filter(a => a !== 'if_not').map(a => w[a]);
+  assert.ok(w.if_not > Math.max(...others), 'The angle that fails most should lead');
+  assert.ok(Math.max(...others) < 1.5, 'Other angles must not drift to the ceiling');
+
+  const tags = makeCardEngine().engine;
+  for (let i = 0; i < 80; i++) tags.reweightFromDiagnostics(['inversion', 'numeric_miss', 'cloze_gap', 'omission']);
+  const values = Object.values(tags.ensureMatrix().angleWeights);
+  assert.ok(values.every(v => v >= 0.4 && v <= 2));
+  assert.ok(Math.max(...values) - Math.min(...values) > 0.2);
+});
+
+test('a long rating history cannot outrank card quality', () => {
+  const { engine } = makeCardEngine();
+  const m = engine.ensureMatrix();
+  for (let i = 0; i < 200; i++) m.trainingSet.push({ checked: true, rating: 'good', angle: 'if_cond', front: 'f' + i, back: 'b' });
+  const { cards } = engine.generateFromText('Insulin lowers blood glucose.', { maxCards: 4 });
+  assert.ok(cards.length);
+  assert.ok(cards.every(c => c.score < 3.5));
+});
+
+test('generated cards favour sentences about recently studied topics', () => {
+  const note = [
+    'The femur supports body weight.', 'The cornea refracts light.', 'The spleen filters old erythrocytes.',
+    'The bladder stores urine.', 'The trachea carries air.', 'Warfarin inhibits vitamin K recycling.'
+  ].join(' ');
+  const mentions = engine => engine.generateFromText(note, { maxCards: 4 }).cards.some(c => /warfarin/i.test(c.front + c.back));
+  assert.equal(mentions(makeCardEngine().engine), false);
+  const SFTopics = { score: text => /warfarin/i.test(text) ? { score: 0.9, hits: ['warfarin'] } : { score: 0, hits: [] } };
+  assert.equal(mentions(makeCardEngine({ window: { SFTopics } }).engine), true);
+  const broken = { score: () => { throw new Error('not ready'); } };
+  assert.ok(makeCardEngine({ window: { SFTopics: broken } }).engine.generateFromText(note, { maxCards: 4 }).cards.length);
+});
+
+function makeDecisionCtx(over = {}) {
+  const state = Object.assign({
+    hub: {}, cards: [], books: [], lib: [], words: [], brain: { policy: {} }, sec: {}, notify: {},
+    plan: { courses: [], events: [], transcripts: [], goals: [] },
+    problems: { matrixPointers: [], tracks: {}, hist: [], daily: {} },
+    mind: { journal: [{ d: '2026-12-24', txt: 'ok' }], reminders: [], rev: {}, focus: {}, echoes: [] }
+  }, over);
+  const ctx = makeBrowserCtx({
+    S: state, save: () => {}, rid: () => 'r' + Math.random().toString(36).slice(2), esc: s => String(s || ''),
+    today: () => '2026-12-24', logicalDay: () => '2026-12-24', setRoute: () => {},
+    courseStats: () => ({ curAvg: null }), upcomingExamAlerts: () => [],
+    document: { addEventListener() {} }, localStorage: { getItem: () => null, setItem() {} }
+  });
+  const core = fs.readFileSync(path.join(root, 'js/01a-core-ai.js'), 'utf8');
+  vm.runInContext(core.slice(core.indexOf('const addDays='), core.indexOf('const normWord=')), ctx);
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/brain-matrix.js'), 'utf8'), ctx);
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/21-behavior-telemetry.js'), 'utf8'), ctx);
+  return { ctx, state };
+}
+
+test('goal deadlines move the decision matrix', () => {
+  const withGoal = date => makeDecisionCtx({ plan: { courses: [], events: [], transcripts: [], goals: [{ id: 'g1', title: 'Submit form', prog: 10, date }] } }).ctx.SFBrain.getMatrix().quads;
+  const find = (quads, key) => quads[key].find(it => it.id === 'auto-goal-g1');
+  const soon = find(withGoal('2026-12-25'), 'do');
+  const later = find(withGoal('2027-03-01'), 'schedule');
+  assert.ok(soon && later);
+  assert.ok(soon.activeScore > later.activeScore);
+  assert.match(soon.detail, /due in 1d/);
+  assert.ok(find(withGoal('2026-09-01'), 'schedule'), 'A long-abandoned goal must not hold the Do list');
+});
+
+test('opened suggestions learn only from the outcome that answers them', () => {
+  const { ctx, state } = makeDecisionCtx({ books: [{ id: 'b1', title: 'Physiology', st: 'read', page: 1, pages: 100 }] });
+  const before = Object.assign({}, ctx.SFBrain.ensureMatrixCriteria().empirical);
+  const run = ctx.SFBrain.startDecision('auto-book-b1');
+  assert.ok(run);
+  ctx.SFBus.emit('card:reviewed', { q: 0, sec: 5, course: 'Physio' });
+  assert.equal(run.outcome_delta, null, 'A card review must not answer a reading suggestion');
+  ctx.SFBus.emit('book:updated', {});
+  assert.equal(run.outcome_delta, null, 'Deleting a book is not follow-through');
+  ctx.SFBus.emit('book:updated', { title: 'Physiology' });
+  assert.equal(run.outcome_delta.recallOrPass, true);
+  assert.ok(ctx.SFBrain.ensureMatrixCriteria().kinds.book > 0);
+  assert.deepEqual(Object.assign({}, ctx.SFBrain.ensureMatrixCriteria().empirical), before, 'Reading must not retrain recall risk');
+
+  state.cards.push({ id: 'c1', front: 'a', back: 'b', due: 0 });
+  const review = ctx.SFBrain.startDecision('auto-due');
+  ctx.SFBus.emit('card:reviewed', { q: 0, sec: 5, course: 'Physio' });
+  assert.equal(review.outcome_delta.recallOrPass, false);
+  assert.ok(ctx.SFBrain.ensureMatrixCriteria().empirical.risk > before.risk);
+});
+
+test('skipped suggestions fade but exams never do', () => {
+  const { ctx, state } = makeDecisionCtx({ books: [{ id: 'b1', title: 'Physiology', st: 'read', page: 1, pages: 100 }] });
+  const score = () => ctx.SFBrain.getMatrix().quads.schedule.find(it => it.id === 'auto-book-b1').activeScore;
+  const start = score();
+  for (let i = 0; i < 6; i++) ctx.SFBrain.learnSuggestion('auto-book-b1', -0.5);
+  assert.ok(score() < start);
+  ctx.upcomingExamAlerts = () => [{ ev: { id: 'e1', title: 'Exam', date: '2026-12-26' }, matched: [], due: 0 }];
+  state.plan.events = [{ id: 'e1' }];
+  const exam = () => ctx.SFBrain.getMatrix().quads.do.find(it => it.id === 'auto-exam-e1').activeScore;
+  const examStart = exam();
+  for (let i = 0; i < 6; i++) ctx.SFBrain.learnSuggestion('auto-exam-e1', -0.5);
+  assert.equal(exam(), examStart);
+});

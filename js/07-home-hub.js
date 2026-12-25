@@ -251,21 +251,8 @@ document.addEventListener('click', e => {
   else if (act === 'exec') {
     const qk = t.dataset.q, id = t.dataset.id;
     const mat = SFBrain.getMatrix();
-    const allItems = ['do', 'schedule', 'quick', 'reflect'].flatMap(k => mat.quads[k] || []);
     const item = (mat.quads[qk] || []).find(x => x.id === id);
-    SFBrain.snapshotMatrixScores(allItems);
-    if (item && window.SFBehavior && SFBehavior.recordDecisionRun) {
-      SFBehavior.recordDecisionRun({
-        optionId: item.id,
-        criteriaWeights: mat.criteria ? mat.criteria.blended : null,
-        estEffortMin: item.calibratedEffortMin || item.estEffortMin || 15,
-        confidence: item.confidence || 'Med',
-        blockers: item.blockers || [],
-        predictedScore: (item.activeScore || 50) / 100,
-        section: item.section || 'study',
-        topic: item.title
-      });
-    }
+    if (item) SFBrain.startDecision(item.id);
     if (item && item.action) SFBrain.executeAction(item.action);
   } else if (act === 'override') {
     const on = SFBrain.toggleManualOverride();
