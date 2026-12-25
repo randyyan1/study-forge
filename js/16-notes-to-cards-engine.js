@@ -1040,6 +1040,26 @@ window.SFNoteEngine = (() => {
       usedFront.add(key);
       selected.push(item);
     };
+    // Grounded clinical cards still land when earlier passes have filled maxCards.
+    const takeClinical = item => {
+      if (!item) return;
+      const key = String(item.front || '').toLowerCase();
+      if (usedFront.has(key)) return;
+      if (selected.length < maxCards) {
+        usedFront.add(key);
+        selected.push(item);
+        return;
+      }
+      let worst = -1;
+      for (let i = 0; i < selected.length; i++) {
+        if (selected[i].clinical) continue;
+        if (worst < 0 || (selected[i].score || 0) < (selected[worst].score || 0)) worst = i;
+      }
+      if (worst < 0) return;
+      usedFront.delete(String(selected[worst].front || '').toLowerCase());
+      usedFront.add(key);
+      selected[worst] = item;
+    };
     const seenSource = new Set();
     ranked.forEach(item => {
       const src = String(item.sourceText || '');
@@ -1056,7 +1076,7 @@ window.SFNoteEngine = (() => {
         ? source.toLowerCase().includes(String(blank).toLowerCase())
         : groundedIn(c.back, source);
       if (!grounded || ungrammaticalFront(c.front)) return;
-      take(Object.assign({}, c, { align: m.preferredAlign, score: 10, quality: 1 }));
+      takeClinical(Object.assign({}, c, { align: m.preferredAlign, score: 10, quality: 1, clinical: true }));
     });
     if (!selected.length) {
       candidates.filter(c => (groundedIn(c.back, sourceAll) || /\{\{c\d+::/.test(c.front)) && !ungrammaticalFront(c.front) && !weakAnchorFront(c.front, c.sourceText || sourceAll) && !inventedClaim(c, c.sourceText || sourceAll)).slice(0, maxCards).forEach(c => selected.push(c));

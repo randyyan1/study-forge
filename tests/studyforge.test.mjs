@@ -1002,6 +1002,10 @@ test('nursing students see student-level roles above the pay floor, not licensed
   assert.equal(titles(), 'personal support worker:$28.00 hourly');
   state.briefing.preferences.minPay = '22';
   assert.equal(titles(), 'personal support worker:$28.00 hourly,personal support worker:$23.00 hourly');
+  for (const minPay of ['$22', '$22/hour', '22/hour']) {
+    state.briefing.preferences.minPay = minPay;
+    assert.equal(titles(), 'personal support worker:$28.00 hourly,personal support worker:$23.00 hourly', minPay);
+  }
   state.briefing.preferences.currentJob = 'Registered nurse';
   assert.equal(ctx.SFJobs.isStudentNurse(), false);
   assert.equal(ctx.SFJobs.deriveJobQuery(), 'nurse');
@@ -1015,7 +1019,7 @@ test('student nurse search keeps student titles and skips licensed nurse titles'
   for (const title of ['Licensed Practical Nurse', 'Clinic Nurse', 'Nurse Manager', 'Nurse', 'Clinical Nurse Educator', 'licensed nursing assistant', 'registered nurse', 'Nursing supervisor', 'director of nursing']) {
     assert.equal(fit(title), false, title);
   }
-  for (const title of ['personal support worker', 'health care aide', 'nursing student', 'porter', 'student nurse', 'nurse aide', 'Étudiante infirmière', 'étudiant infirmier']) {
+  for (const title of ['personal support worker', 'health care aide', 'nursing student', 'porter', 'student nurse', 'nurse aide', "nurse's aide", 'nurses aide', 'Nursing aide', 'Étudiante infirmière', 'étudiant infirmier']) {
     assert.equal(fit(title), true, title);
   }
 });
@@ -1038,7 +1042,7 @@ test('empty resume with a Nursing program searches student roles', () => {
 });
 
 test('licensed current jobs leave student nurse search', () => {
-  for (const currentJob of ['licensed practical nurse', 'lpn', 'staff nurse', 'clinic nurse', 'nurse practitioner', 'registered nurse', 'charge nurse', 'nurse manager', 'clinical nurse educator', 'licensed nursing assistant']) {
+  for (const currentJob of ['licensed practical nurse', 'lpn', 'staff nurse', 'clinic nurse', 'nurse practitioner', 'registered nurse', 'charge nurse', 'nurse manager', 'clinical nurse educator', 'licensed nursing assistant', 'nursing supervisor', 'director of nursing']) {
     const state = { briefing: { preferences: { resume: '', currentJob }, accounts: {}, jobs: [], results: [] }, me: { bg: '' }, studyUnits: [{ program: 'Nursing' }], plan: { courses: [], transcripts: [{ programName: 'Nursing', courses: [] }] }, mind: { journal: [] }, problems: { matrixPointers: [] } };
     const ctx = makeBrowserCtx({ S: state, esc: s => s, save: () => {}, render: () => {}, toast: () => {}, ACTIONS: {}, val: () => '', document: { addEventListener() {} } });
     vm.runInContext(fs.readFileSync(path.join(root, 'js/22-briefing.js'), 'utf8'), ctx);
@@ -1046,6 +1050,18 @@ test('licensed current jobs leave student nurse search', () => {
     assert.equal(ctx.SFJobs.deriveJobQuery(), 'nurse', currentJob);
     assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'registered nurse' }), true, currentJob);
     assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'staff nurse' }), true, currentJob);
+  }
+});
+
+test('student-labeled current jobs stay in student nurse search', () => {
+  for (const currentJob of ['Student RN', 'LPN student', 'student nurse', 'RPN student']) {
+    const state = { briefing: { preferences: { resume: '', currentJob }, accounts: {}, jobs: [], results: [] }, me: { bg: '' }, studyUnits: [{ program: 'Nursing' }], plan: { courses: [], transcripts: [{ programName: 'Nursing', courses: [] }] }, mind: { journal: [] }, problems: { matrixPointers: [] } };
+    const ctx = makeBrowserCtx({ S: state, esc: s => s, save: () => {}, render: () => {}, toast: () => {}, ACTIONS: {}, val: () => '', document: { addEventListener() {} } });
+    vm.runInContext(fs.readFileSync(path.join(root, 'js/22-briefing.js'), 'utf8'), ctx);
+    assert.equal(ctx.SFJobs.isStudentNurse(), true, currentJob);
+    assert.equal(ctx.SFJobs.deriveJobQuery(), 'personal support worker', currentJob);
+    assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'registered nurse' }), false, currentJob);
+    assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'Nursing aide' }), true, currentJob);
   }
 });
 
@@ -1883,7 +1899,44 @@ test('nursing action notes make grounded action cards without dropping physiolog
   vm.runInContext(src, ctx);
   const hold = ctx.window.SFNoteEngine.generateFromText('Hold the dose if the heart rate is below 60 bpm.', { maxCards: 8 });
   assert.ok(hold.cards.some(card => /heart rate is below 60 bpm: what should you do/i.test(card.front) && /Hold the dose/i.test(card.back)));
+  assert.ok(hold.cards.some(card => /Hold the dose if the heart rate is below \{\{c1::60 bpm\}\}/i.test(card.front)));
   assert.ok(hold.cards.every(card => !/^What is Hold\?/i.test(card.front)));
+  const dense = [
+    'The SA node sets the pace of the heart.',
+    'The AV node delays the impulse before it reaches the ventricles.',
+    'The bundle of His carries the impulse toward the ventricles.',
+    'Purkinje fibers spread the impulse through the ventricles.',
+    'The left ventricle ejects blood into the aorta.',
+    'Baroreceptors sense stretch in the aortic arch.',
+    'The diaphragm relaxes and thoracic volume falls.',
+    'Cholecystokinin causes the gallbladder to contract.',
+    'Bile salts emulsify fats in the small intestine.',
+    'The juxtaglomerular apparatus releases renin when renal perfusion falls.',
+    'Macula densa cells sense sodium in the distal tubule.',
+    'Carbonic anhydrase forms carbonic acid in red cells.',
+    'The medulla oblongata sets the respiratory rhythm.',
+    'The cerebellum coordinates balance and fine movement.',
+    'Thyroid gland follicles store thyroglobulin.',
+    'Vitamin K is needed to make clotting factors.',
+    'ACE inhibitors block angiotensin converting enzyme.',
+    'Heart failure reduces forward cardiac output.',
+    'The small intestine absorbs digested nutrients.',
+    'Sodium channels open when the membrane depolarizes to threshold.',
+    'Hold the dose if the heart rate is below 60 bpm.',
+    'If potassium is below 3.5 mmol/L, notify the prescriber.',
+    'Infuse at 125 mL/hour.',
+    'Normal adult heart rate is 60 to 100 bpm.',
+    'The sinoatrial node starts each heartbeat.'
+  ].join(' ');
+  for (const maxCards of [8, 12, 24]) {
+    const made = ctx.window.SFNoteEngine.generateFromText(dense, { maxCards });
+    assert.ok(made.cards.length <= maxCards, `maxCards ${maxCards} made ${made.cards.length}`);
+    assert.ok(made.cards.some(card => /heart rate is below 60 bpm: what should you do/i.test(card.front)), `action 60 bpm at ${maxCards}`);
+    assert.ok(made.cards.some(card => /potassium is below 3.5 mmol\/L: what should you do/i.test(card.front)), `action potassium at ${maxCards}`);
+    assert.ok(made.cards.some(card => /\{\{c1::60 bpm\}\}/.test(card.front)), `cloze 60 bpm at ${maxCards}`);
+    assert.ok(made.cards.some(card => /\{\{c1::3.5 mmol\/L\}\}/.test(card.front)), `cloze potassium at ${maxCards}`);
+    assert.ok(made.cards.some(card => /\{\{c1::125 mL\/hour\}\}/.test(card.front)), `cloze infusion at ${maxCards}`);
+  }
   const notify = ctx.window.SFNoteEngine.generateFromText('If potassium is below 3.5 mmol/L, notify the prescriber.', { maxCards: 8 });
   assert.ok(notify.cards.some(card => /potassium is below 3.5 mmol\/L: what should you do/i.test(card.front) && /notify the prescriber/i.test(card.back)));
   const french = ctx.window.SFNoteEngine.generateFromText('Si la fréquence cardiaque est inférieure à 60 bpm, avisez le médecin.', { maxCards: 8 });

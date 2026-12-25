@@ -111,18 +111,21 @@
     return '';
   };
   // A nursing student cannot apply to RN/RPN posts. Keep the catalog pay floor unless the user sets a minimum.
-  const LICENSED=/\b(rn|rpn|lpn|registered (practical )?nurse|licensed practical nurse|staff nurse|clinic nurse|nurse practitioner|charge nurse|nurse manager|clinical nurse educator|licensed nursing assistant|infirmi[eè]re? (autoris[ée]e?|auxiliaire|praticienne?))\b/i;
+  const LICENSED=/\b(rn|rpn|lpn|registered (practical )?nurse|licensed practical nurse|staff nurse|clinic nurse|nurse practitioner|charge nurse|nurse manager|clinical nurse educator|licensed nursing assistant|nursing supervisor|director of nursing|infirmi[eè]re? (autoris[ée]e?|auxiliaire|praticienne?))\b/i;
   const NEEDS_LICENCE=/\b(registered (practical )?nurse|licensed practical nurse|rn|rpn|lpn|nurse practitioner|staff nurse|charge nurse|clinic nurse|nurse manager|clinical nurse educator|licensed nursing assistant|nursing supervisor|director of nursing|nursing|nurses?|infirmi[eè]re?s?)\b/i;
-  const STUDENT_OK=/personal support|\bpsw\b|care aide|health ?care aide|nurse'?s? aide|orderly|porter|patient (care|transport|attendant)|attendant|nursing student|student nurse|[ée]tudiante?\s+infirmi[eè]re?|extern|pr[ée]pos[ée]e?|aide[- ]soignant/i;
+  const STUDENT_OK=/personal support|\bpsw\b|care aide|health ?care aide|nurs(?:e'?s?|ing) aide|orderly|porter|patient (care|transport|attendant)|attendant|nursing student|student nurse|[ée]tudiante?\s+infirmi[eè]re?|extern|pr[ée]pos[ée]e?|aide[- ]soignant/i;
+  const STUDENT_JOB=/\b(student|[ée]tudiante?)\b/i;
   const nursingProgram=()=>{
     const ctx=collectJobContext();
     return /\bnursing\b|sciences infirmi/i.test([ctx.program].concat(ctx.programs||[]).join(' '));
   };
   const isStudentNurse=()=>{
     const p=data().preferences;
-    if(LICENSED.test(p.currentJob||''))return false;
-    const t=[p.resume,p.skills,p.currentJob,(S.me&&S.me.bg)||''].join(' ');
-    if(/nursing student|student nurse|(student|[ée]tudiante?)[^.\n]{0,40}(nurs|infirm)|(nurs|infirm)[^.\n]{0,40}(student|[ée]tudiante?)/i.test(t))return true;
+    const job=String(p.currentJob||'');
+    // Bare rn/lpn/rpn must not clear student mode when the current job is labeled student.
+    if(!STUDENT_JOB.test(job)&&LICENSED.test(job))return false;
+    const t=[p.resume,p.skills,job,(S.me&&S.me.bg)||''].join(' ');
+    if(/nursing student|student nurse|(student|[ée]tudiante?)[^.\n]{0,40}(nurs|infirm|\b(?:rn|rpn|lpn)\b)|(?:nurs|infirm|\b(?:rn|rpn|lpn)\b)[^.\n]{0,40}(student|[ée]tudiante?)/i.test(t))return true;
     return !String(p.resume||'').trim()&&nursingProgram();
   };
   const jobQueries=()=>{
@@ -133,7 +136,7 @@
     return list;
   };
   const payFloor=()=>{
-    const own=parseFloat(data().preferences.minPay);
+    const own=parseFloat(String(data().preferences.minPay||'').replace(/[^0-9.]/g,''));
     return own>0?{min:own,own:true}:{min:PAY_FLOOR,own:false};
   };
   const deriveJobQuery=()=>{
