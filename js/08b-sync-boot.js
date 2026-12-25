@@ -368,46 +368,69 @@ async function sync(manual){
     return;
   }
   if(!gpw()){sm='Add the passphrase first.';if(manual)render();return}
+  const restoreBlocksSync=()=>{
+    // Recheck after every await. Restore can start while sync is waiting on the network.
+    if(typeof _restorePending==='undefined'||!_restorePending)return false;
+    sm='Sync paused until backup restore finishes.';
+    return true;
+  };
   const can=window.SFCloud?await SFCloud.canSync():false;
+  if(restoreBlocksSync()){if(manual&&typeof render==='function')render();return}
   if(!can){sm=surl()?'Connect Google Drive, or open the local Study Forge server.':'Add a Drive folder link or open the local Study Forge server.';if(manual)render();return}
-  let dirty=0;busy=1;
+  let dirty=0;busy=1;let paused=false;
   try{
     sm='Syncing…';
     const res=await rl();
-    const raw=res.data||res.raw||'';
-    if(raw&&raw.length>2){
+    if(restoreBlocksSync())paused=true;
+    const raw=paused?'':(res.data||res.raw||'');
+    if(!paused&&raw&&raw.length>2){
       const rm=JSON.parse(await decryptBackup(raw,gpw()));
-      const rmHeavy=rm&&rm._neuralHeavy;
-      if(rm){delete rm._neuralHeavy;delete rm._backupBundle}
-      dirty=rm.t>S.t;S=merge(S,rm);normState();
-      if(rmHeavy&&window.SFNeuralNet&&SFNeuralNet.mergeHeavyState)SFNeuralNet.mergeHeavyState(rmHeavy);
-      if(typeof persistHeavyToIdb==='function')await persistHeavyToIdb();
-      try{localStorage.setItem(K,buildCompactLsPayload())}catch(_){}
-    }
-    if(res.brief){SFBrain.applyBrief(res.brief);dirty=1;if(pend&&h().pass[ld()]){pend=false;setTimeout(()=>passage(),300)}}
-    const dNotes=await buildDriveSyncPayload();
-    const dShards=await buildDriveShardPayload();
-    const nnHeavy=(window.SFNeuralNet&&SFNeuralNet.exportHeavyState)?SFNeuralNet.exportHeavyState():null;
-    const syncBase=(S.cards&&S.cards.length>2500)?JSON.parse(buildCompactLsPayload()):Object.assign({},S);
-    if(nnHeavy)syncBase._neuralHeavy=nnHeavy;
-    const syncSnap=JSON.stringify(syncBase);
-    const putRes=await rl(await encryptBackup(syncSnap,gpw()),SFBrain.buildDigest(),dNotes,dShards);
-    if(putRes&&!putRes.err){
-      if(dNotes.length){
-        const sigs=h().driveNoteSigs=h().driveNoteSigs||{};
-        dNotes.forEach(n=>{sigs[n.id]=n.sig});
+      if(restoreBlocksSync())paused=true;
+      if(!paused){
+        const rmHeavy=rm&&rm._neuralHeavy;
+        if(rm){delete rm._neuralHeavy;delete rm._backupBundle}
+        dirty=rm.t>S.t;S=merge(S,rm);normState();
+        if(rmHeavy&&window.SFNeuralNet&&SFNeuralNet.mergeHeavyState)SFNeuralNet.mergeHeavyState(rmHeavy);
+        if(typeof persistHeavyToIdb==='function')await persistHeavyToIdb();
+        if(restoreBlocksSync())paused=true;
+        if(!paused){try{localStorage.setItem(K,buildCompactLsPayload())}catch(_){}}
       }
-      if(dShards.length){
-        const ss=h().driveShardSigs=h().driveShardSigs||{};
-        dShards.forEach(sh=>{ss[sh.id]=sh.sig});
-      }
-      if(dNotes.length||dShards.length)save();
     }
-    lastSync=S.t;sm='Synced '+new Date().toLocaleTimeString()+(putRes&&putRes.driveSynced?` · Drive: ${putRes.driveSynced}`:'');
-  }catch(e){lastSync=S.t;sm='Sync failed ('+(e.message||e)+')'}
+    if(!paused&&res.brief){SFBrain.applyBrief(res.brief);dirty=1;if(pend&&h().pass[ld()]){pend=false;setTimeout(()=>passage(),300)}}
+    if(!paused){
+      const dNotes=await buildDriveSyncPayload();
+      if(restoreBlocksSync())paused=true;
+      const dShards=paused?[]:await buildDriveShardPayload();
+      if(!paused&&restoreBlocksSync())paused=true;
+      if(!paused){
+        const nnHeavy=(window.SFNeuralNet&&SFNeuralNet.exportHeavyState)?SFNeuralNet.exportHeavyState():null;
+        const syncBase=(S.cards&&S.cards.length>2500)?JSON.parse(buildCompactLsPayload()):Object.assign({},S);
+        if(nnHeavy)syncBase._neuralHeavy=nnHeavy;
+        const syncSnap=JSON.stringify(syncBase);
+        const sealed=await encryptBackup(syncSnap,gpw());
+        if(restoreBlocksSync())paused=true;
+        if(!paused){
+          const putRes=await rl(sealed,SFBrain.buildDigest(),dNotes,dShards);
+          if(restoreBlocksSync())paused=true;
+          if(!paused&&putRes&&!putRes.err){
+            if(dNotes.length){
+              const sigs=h().driveNoteSigs=h().driveNoteSigs||{};
+              dNotes.forEach(n=>{sigs[n.id]=n.sig});
+            }
+            if(dShards.length){
+              const ss=h().driveShardSigs=h().driveShardSigs||{};
+              dShards.forEach(sh=>{ss[sh.id]=sh.sig});
+            }
+            if(dNotes.length||dShards.length)save();
+          }
+          if(!paused){lastSync=S.t;sm='Synced '+new Date().toLocaleTimeString()+(putRes&&putRes.driveSynced?` · Drive: ${putRes.driveSynced}`:'');}
+        }
+      }
+    }
+  }catch(e){if(!paused){lastSync=S.t;sm='Sync failed ('+(e.message||e)+')'}}
   busy=0;
   if(manual)render();
-  else if(dirty&&typeof renderBg==='function')renderBg();
+  else if(!paused&&dirty&&typeof renderBg==='function')renderBg();
 }
 
 // ---- Desktop Electron Auto-Backup Bridge (Typed IPC via preload.js) ----

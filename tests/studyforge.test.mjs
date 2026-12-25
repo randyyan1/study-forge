@@ -3424,6 +3424,155 @@ test('sync stays paused while a backup restore is pending', async () => {
   assert.equal(ctx.S.cards[0].id, 'backup-card');
 });
 
+test('sync that starts before restore does not merge or upload while restore is pending', async () => {
+  const core = fs.readFileSync(path.join(root, 'js/01a-core-ai.js'), 'utf8');
+  const syncSrc = fs.readFileSync(path.join(root, 'js/08b-sync-boot.js'), 'utf8');
+  const coreStart = core.indexOf('let _idbConn=null;');
+  const coreEnd = core.indexOf('// ==================== AI CONFIG');
+  const syncStart = syncSrc.indexOf('async function sync(manual)');
+  const syncEnd = syncSrc.indexOf('// ---- Desktop Electron Auto-Backup Bridge');
+  const priorJson = JSON.stringify({ cards: [{ id: 'live-card' }], books: [{ id: 'live-book' }] });
+  const store = new Map([
+    ['__sf_heavy', { cardShards: 1, books: [{ id: 'live-book' }], journal: [], sessions: [], neuralHeavy: null }],
+    ['__sf_cards_s0', [{ id: 'live-card', front: 'Live', back: 'Safe' }]],
+    ['__sf_state_backup', { t: 9, json: priorJson }]
+  ]);
+  const delayedIdb = {
+    open() {
+      const req = {};
+      queueMicrotask(() => {
+        const db = {
+          createObjectStore() {},
+          close() {},
+          transaction() {
+            const tx = {
+              objectStore() {
+                return {
+                  get(key) {
+                    const q = {};
+                    queueMicrotask(() => {
+                      q.result = store.get(key);
+                      if (q.onsuccess) q.onsuccess();
+                    });
+                    return q;
+                  },
+                  put(value, key) {
+                    const q = {};
+                    setTimeout(() => {
+                      store.set(key, value);
+                      if (q.onsuccess) q.onsuccess();
+                      if (tx.oncomplete) tx.oncomplete();
+                    }, 40);
+                    return q;
+                  },
+                  delete(key) {
+                    const q = {};
+                    setTimeout(() => {
+                      store.delete(key);
+                      if (q.onsuccess) q.onsuccess();
+                      if (tx.oncomplete) tx.oncomplete();
+                    }, 40);
+                    return q;
+                  }
+                };
+              }
+            };
+            return tx;
+          }
+        };
+        req.result = db;
+        if (req.onupgradeneeded) req.onupgradeneeded();
+        if (req.onsuccess) req.onsuccess();
+      });
+      return req;
+    }
+  };
+  let lsValue = priorJson;
+  const uploads = [];
+  let releaseRead;
+  const readGate = new Promise(resolve => { releaseRead = resolve; });
+  let remoteReads = 0;
+  const state = liveRestoreState('live-card', 'live-book');
+  const ctx = makeBrowserCtx({
+    S: state,
+    K: 'studyforge-v1',
+    _sfHadLocalState: true,
+    indexedDB: makeIdbHarness(store, new Set()),
+    navigator: {},
+    localStorage: {
+      getItem: () => lsValue,
+      setItem(key, value) { if (key === 'studyforge-v1') lsValue = value; },
+      removeItem() { lsValue = null; }
+    },
+    document: { addEventListener() {}, hidden: false },
+    addEventListener() {},
+    logicalDay: () => '2026-12-24',
+    normState() {},
+    checkAch() {},
+    renderBg() {},
+    setTimeout,
+    clearTimeout,
+    busy: 0,
+    sm: '',
+    gpw: () => 'pass',
+    render() {},
+    SFCloud: { canSync: async () => true },
+    rl: async (payload) => {
+      if (payload) {
+        uploads.push(String(payload));
+        return { data: '' };
+      }
+      remoteReads += 1;
+      await readGate;
+      return { data: JSON.stringify({ t: 9, cards: [{ id: 'remote-card', front: 'Remote', back: 'Copy' }], books: [{ id: 'remote-book' }] }) };
+    },
+    decryptBackup: async (raw) => raw,
+    encryptBackup: async (raw) => raw,
+    merge: (local, remote) => Object.assign({}, local, remote, { cards: [...(local.cards || []), ...(remote.cards || [])], books: [...(local.books || []), ...(remote.books || [])] }),
+    buildCompactLsPayload: () => JSON.stringify({ cards: ctx.S.cards, books: ctx.S.books }),
+    SFNeuralNet: { exportHeavyState: () => ({ replayBuffer: [], validationSet: [] }), mergeHeavyState() {} },
+    buildDriveSyncPayload: async () => [],
+    buildDriveShardPayload: async () => [],
+    SFBrain: { buildDigest: () => '', applyBrief() {} },
+    SFWorkload: { profile: () => ({ saveDebounceMs: 10 }) }
+  });
+  vm.runInContext(core.slice(coreStart, coreEnd), ctx);
+  await ctx.hydrateHeavyFromIdb();
+  await new Promise(resolve => setImmediate(resolve));
+  vm.runInContext(syncSrc.slice(syncStart, syncEnd), ctx);
+  const syncing = ctx.sync(true);
+  const readStarted = Date.now();
+  while (remoteReads < 1 && Date.now() - readStarted < 300) {
+    await new Promise(resolve => setTimeout(resolve, 2));
+  }
+  assert.equal(remoteReads, 1, 'Sync should already be waiting on the remote read before restore starts');
+  assert.equal(vm.runInContext('_restorePending', ctx), false);
+  ctx.indexedDB = delayedIdb;
+  vm.runInContext('_idbConn=null', ctx);
+  const restoring = ctx.restoreBackupObject(backupRestorePayload('backup-card', 'backup-book'));
+  const restoreStarted = Date.now();
+  while (ctx.S.cards[0].id !== 'backup-card' && Date.now() - restoreStarted < 300) {
+    await new Promise(resolve => setTimeout(resolve, 2));
+  }
+  assert.equal(ctx.S.cards[0].id, 'backup-card');
+  assert.equal(vm.runInContext('_restorePending', ctx), true);
+  releaseRead();
+  await syncing;
+  assert.equal(uploads.length, 0, 'Sync that was already waiting must not upload while restore is pending');
+  assert.equal(ctx.S.cards.some(card => card.id === 'remote-card'), false, 'Sync must not merge remote cards into the unrestored backup');
+  assert.equal(ctx.S.cards[0].id, 'backup-card', 'A paused sync must leave restore holding the backup in memory');
+  assert.equal(lsValue, priorJson, 'Sync must not write localStorage while restore is pending');
+  assert.match(ctx.sm, /paused until backup restore finishes/i);
+  assert.equal(vm.runInContext('busy', ctx), 0);
+  await restoring;
+  const persisted = Date.now();
+  while (store.get('__sf_cards_s0')[0].id !== 'backup-card' && Date.now() - persisted < 300) {
+    await new Promise(resolve => setTimeout(resolve, 5));
+  }
+  assert.equal(ctx.S.cards.some(card => card.id === 'backup-card'), true);
+  assert.equal(store.get('__sf_cards_s0')[0].id, 'backup-card');
+});
+
 test('failed restore puts IndexedDB heavy state and card shards back', async () => {
   const core = fs.readFileSync(path.join(root, 'js/01a-core-ai.js'), 'utf8');
   const start = core.indexOf('let _idbConn=null;');
