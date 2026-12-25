@@ -106,6 +106,9 @@ window.SFJournalChat = (() => {
     const line = String(user || '');
     if (!/study stretch|journée d['’]étude/i.test(said)) return false;
     if (/\bstudy\b|studying|étudier/i.test(line)) return false;
+    // Study style intentionally answers clinical lines with the study-stretch matcher.
+    // That reply is tone-deaf only outside study style.
+    if (mode() === 'study') return false;
     return intentOf(line) === 'clinical';
   }
   function findTrainedReply(text) {
@@ -188,7 +191,7 @@ window.SFJournalChat = (() => {
     if (/left the study group early|told them I had a call/i.test(t)) return 'It sounds like you left early and gave a reason that ended the questions.';
     if (/underlined the whole page/i.test(t) && /could not say what the paragraph meant/i.test(t)) return 'It sounds like the page was marked, and the meaning still did not stay.';
     if (/tutor smiled/i.test(t) && /smile meant I had missed/i.test(t)) return 'It sounds like the smile was read as a miss, even without a word.';
-    if (/packed my bag/i.test(t) && /notebook/i.test(t) && /(?:left|forgot|forgotten|forget)\s+(?:my |the )?notebook|notebook.{0,40}(?:stayed behind|left behind|on the desk|at home)/i.test(t) && !/with (?:my |the )?notebook|put the notebook|still have the notebook|notebook in (?:it|the bag|my bag)/i.test(t)) return 'It sounds like the bag was ready, and the notebook stayed behind.';
+    if (/packed my bag/i.test(t) && /(?:left|forgot|forgotten|forget)\s+(?:my |the )?notebook/i.test(t) && !/with (?:my |the )?notebook|put the notebook|still have the notebook|notebook in (?:it|the bag|my bag)/i.test(t)) return 'It sounds like the bag was ready, and the notebook stayed behind.';
     if (/drafted the apology/i.test(t) && /deleted it/i.test(t)) return 'It sounds like the apology was written, then taken back before it could go.';
     if (/wash the glassware that was not mine/i.test(t)) return 'It sounds like you stayed to finish a task that was not yours.';
     if (/name was on the list/i.test(t) && /checked it twice/i.test(t)) return 'It sounds like the list already had you, and checking it still did not settle that.';

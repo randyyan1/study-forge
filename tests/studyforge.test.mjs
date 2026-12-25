@@ -867,11 +867,13 @@ test('offline journal companion grades replies and stays local', () => {
   assert.match(good, /clinical left you tired/i);
   assert.doesNotMatch(good, /study stretch|how did that make you feel|I hear |heaviest|most urgent/i);
   assert.ok(ctx.SFJournalChat.grade('Clinical left me tired and I could not sleep.', good).pct >= 70);
+  assert.equal(ctx.SFJournalChat.grade('Clinical left me tired and I could not sleep.', good).pct, 100);
   assert.equal(ctx.SFJournalChat.mode(), 'adhd');
   state.me = { companion: 'adhd' };
   const adhdClinical = ctx.SFJournalChat.reply('Clinical left me tired and I could not sleep.', false);
   assert.match(adhdClinical, /clinical left you tired/i);
   assert.doesNotMatch(adhdClinical, /study stretch/i);
+  assert.equal(ctx.SFJournalChat.grade('Clinical left me tired and I could not sleep.', adhdClinical).pct, 100);
   const crisisAfterClinical = ctx.SFJournalChat.reply('I feel unsafe inside my own head tonight.', false);
   assert.match(crisisAfterClinical, /trusted person|crisis line/i);
   assert.doesNotMatch(crisisAfterClinical, /study stretch|clinical left you tired/i);
@@ -895,6 +897,7 @@ test('offline journal companion grades replies and stays local', () => {
   state.me = { companion: 'study' };
   const study = ctx.SFJournalChat.reply('Clinical left me tired and I could not sleep.', false);
   assert.match(study, /study stretch/i);
+  assert.equal(ctx.SFJournalChat.grade('Clinical left me tired and I could not sleep.', study).pct, 100);
   const studyLater = ctx.SFJournalChat.reply('Sleep still feels off after that shift.', false, 'Student: Clinical left me tired and I could not sleep.\nCompanion: ' + study);
   assert.match(studyLater, /sleep|day is still|sitting in your body/i);
   assert.doesNotMatch(studyLater, /Earlier you wrote|Clinical left me tired/i);
@@ -1953,6 +1956,9 @@ test('unseen journal lines get a specific reflection and stay local', () => {
   assert.doesNotMatch(stillHaveNotebook, /notebook stayed behind/i);
   const leftNotebook = ctx.SFJournalChat.reply('I packed my bag the night before and still left the notebook on the desk.', false);
   assert.match(leftNotebook, /notebook stayed behind/i);
+  const noticedNotebook = ctx.SFJournalChat.reply('I packed my bag after I noticed the notebook on the desk.', false);
+  assert.doesNotMatch(noticedNotebook, /notebook stayed behind/i);
+  assert.match(noticedNotebook, /still with you|what you just wrote/i);
   const groupOnly = ctx.SFJournalChat.reply('The group decided without me.', false);
   assert.doesNotMatch(groupOnly, /called that fine/i);
   const groupFine = ctx.SFJournalChat.reply('The group decided without me and I said that was fine.', false);
