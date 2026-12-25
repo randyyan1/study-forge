@@ -1298,7 +1298,7 @@ test('training side effects stay tied to real study outcomes', () => {
   const events = fs.readFileSync(path.join(root, 'js/08a-events.js'), 'utf8');
   const matrix = fs.readFileSync(path.join(root, 'js/brain-matrix.js'), 'utf8');
   assert.doesNotMatch(companion, /trainFromTurn\(/);
-  assert.doesNotMatch(nnSrc, /route:changed/);
+  // Opening a section is not a sample. Time spent working in it is a weak one, tested with the visit test below.
   assert.doesNotMatch(briefing, /trainStep\('plan'/);
   assert.match(events, /trainStep\('read',q\/5,undefined,\{source:'literature-rating'/);
   assert.doesNotMatch(events, /for\(let n=1;n<=3;n\+\+\)SFNeuralNet\.trainStep\('read'/);
@@ -5801,4 +5801,64 @@ test('background worker trains with the same code as the main thread', () => {
   assert.equal(replies[0].error, undefined);
   assert.equal(JSON.stringify(replies[0].result.weights), JSON.stringify(local.weights));
   assert.equal(replies[0].result.promoted, local.promoted);
+});
+
+function neuralBusCtx() {
+  const listeners = {};
+  let now = Date.parse('2026-12-24T15:00:00Z');
+  class Clock extends Date {
+    constructor(...a) { super(...(a.length ? a : [now])); }
+    static now() { return now; }
+  }
+  let handler = null;
+  const ctx = makeNeuralCtx({
+    Date: Clock,
+    document: { hidden: false, addEventListener: (type, fn) => { listeners[type] = fn; } },
+    SFBus: { on: (_, fn) => { handler = fn; } }
+  });
+  const nn = ctx.SFNeuralNet;
+  return {
+    ctx, nn, listeners,
+    emit: (event, payload) => handler({ event, payload }),
+    wait: sec => { now += sec * 1000; }
+  };
+}
+
+test('the network learns from time spent in a section that emits no events of its own', () => {
+  const { nn, emit, wait, listeners } = neuralBusCtx();
+  const count = sec => (nn.ensureNet().sectionCounts || {})[sec] || 0;
+  emit('route:changed', { sec: 'plan', sub: 'cal' });
+  emit('route:changed', { sec: 'mind', sub: 'words' });
+  const before = count('mind');
+  listeners.click();
+  wait(30);
+  emit('route:changed', { sec: 'read', sub: 'books' });
+  assert.equal(count('mind'), before + 1);
+  // Too short, no input, or already taught by a real event: not counted
+  const read = count('read');
+  listeners.click();
+  wait(5);
+  emit('route:changed', { sec: 'read', sub: 'reader' });
+  wait(60);
+  emit('route:changed', { sec: 'journal', sub: 'write' });
+  assert.equal(count('read'), read);
+  const journal = count('journal');
+  listeners.keydown();
+  emit('journal:saved', {});
+  wait(60);
+  emit('route:changed', { sec: 'settings', sub: '' });
+  assert.equal(count('journal'), journal + 1);
+});
+
+test('finished goals and followed-through decisions pull harder, and never count as card recall', () => {
+  const { ctx, nn } = neuralBusCtx();
+  ctx.S.plan.goals = [{ id: 'g1', prog: 100 }, { id: 'g2', prog: 40 }];
+  const map = nn.mapEventToTarget;
+  assert.ok(map('goal:updated', { id: 'g1' }).reward > map('goal:updated', { id: 'g2' }).reward);
+  assert.ok(map('decision:outcome', { section: 'read', actualOutcome: 1 }).reward > map('decision:outcome', { section: 'read', actualOutcome: 0 }).reward);
+  assert.equal(map('decision:outcome', { section: 'read', actualOutcome: 0 }).reward, 0.25);
+  ['goal:updated', 'focus:completed'].forEach(ev => {
+    const { meta } = map(ev, { id: 'g1' });
+    assert.ok(meta.recallY == null && meta.ok == null && meta.acc == null);
+  });
 });

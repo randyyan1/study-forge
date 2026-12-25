@@ -79,10 +79,12 @@ window.SFNeuralNet = (() => {
   const MIN_REAL_OUTCOMES = 12;
   const MIN_VAL_ACTIVITY = 5;
   const MIN_VAL_HEAD = 4;
+  const VISIT_MIN_MS = 20000;
   const OUTCOME_EVENTS = new Set(['card:reviewed', 'problem:solved', 'test:completed', 'lab:completed', 'card:diagnostic', 'test:item-missed']);
 
   const customSections = new Map();
   let _busWired = false;
+  let _visit = null;
   let _workerBusy = false;
   let _flushTimer = 0;
   let _sampleSeq = 0;
@@ -1844,11 +1846,44 @@ window.SFNeuralNet = (() => {
     return { ok: true, applied: applied.length > 0, fields: applied, modelTag: String(payload.modelTag || 'external').slice(0, 32) };
   }
 
+  // Finishing something pulls harder than touching it. These labels never carry a recall value:
+  // the recall head predicts cards and tests, not goals.
+  function goalFinished(id) {
+    const goals = (typeof S !== 'undefined' && S && S.plan && S.plan.goals) || [];
+    return id != null && goals.some(g => g && g.id === id && Number(g.prog) >= 100);
+  }
+
+  function visitSection(sec, sub) {
+    if (sec === 'study') return { notes: 'notes', library: 'notes', problems: 'problems', qm: 'problems' }[sub] || 'study';
+    if (sec === 'finance') return 'plan';
+    return ['plan', 'read', 'journal', 'mind'].includes(sec) ? sec : null;
+  }
+
+  // Time spent somewhere is a weak sample, so sections that rarely emit events still count.
+  // Only the section is recorded, never what was typed or opened. A visit that already taught
+  // the network through a real event is skipped, so nothing is counted twice.
+  function beginVisit(sec, sub) {
+    const section = visitSection(sec, sub);
+    _visit = section ? { sec, sub, section, start: Date.now(), inputs: 0, learned: false } : null;
+  }
+
+  function endVisit() {
+    const v = _visit;
+    _visit = null;
+    if (!v || v.learned || !v.inputs || Date.now() - v.start < VISIT_MIN_MS) return;
+    observe('section:visited', { section: v.section });
+  }
+
   function mapEventToTarget(event, payload) {
     const ev = String(event || '');
     const p = payload && typeof payload === 'object' ? payload : {};
     if (ev === 'genmatrix:updated') return { section: 'study', reward: p.rating === 'good' ? 1.15 : p.rating === 'bad' ? 0.35 : 0.8, meta: p };
-    if (ev === 'decision:outcome') return { section: SECTIONS.includes(p.section) ? p.section : 'plan', reward: clamp(Number(p.actualOutcome) || 0.7, 0.25, 1.35), meta: p };
+    if (ev === 'decision:outcome') {
+      const outcome = p.actualOutcome == null ? NaN : Number(p.actualOutcome);
+      const reward = p.success === false ? 0.25 : Number.isFinite(outcome) ? clamp(outcome, 0.25, 1.35) : 0.7;
+      return { section: SECTIONS.includes(p.section) ? p.section : 'plan', reward, meta: p };
+    }
+    if (ev === 'section:visited') return { section: p.section, reward: 0.5, meta: { source: 'visit' } };
     if (ev === 'card:reviewed') {
       const q = Number(p.q);
       const reward = q >= 3 ? 1.08 : q >= 2 ? 1.0 : q === 1 ? 0.62 : 0.38;
@@ -1881,7 +1916,9 @@ window.SFNeuralNet = (() => {
       else delete meta.acc;
       return { section: 'mind', reward: scored ? clamp(0.4 + acc / 160, 0.4, 1.1) : 0.9, meta };
     }
-    if (ev === 'focus:completed' || ev === 'coach:graded' || ev === 'words:changed') return { section: 'mind', reward: 0.9, meta: p };
+    if (ev === 'focus:completed') return { section: 'mind', reward: 1.1, meta: Object.assign({ source: 'focus' }, p) };
+    if (ev === 'goal:updated' && goalFinished(p.id)) return { section: 'plan', reward: 1.2, meta: { source: 'goal-done' } };
+    if (ev === 'coach:graded' || ev === 'words:changed') return { section: 'mind', reward: 0.9, meta: p };
     if (ev === 'goal:updated' || ev === 'event:added' || ev === 'finance:updated' || ev === 'screentime:logged' || ev === 'grade:updated') return { section: 'plan', reward: 0.8, meta: p };
     if (ev === 'lab:added') return { section: 'study', reward: 0.85, meta: p };
     if (ev === 'lab:completed') {
@@ -2306,7 +2343,24 @@ window.SFNeuralNet = (() => {
         if (/^(card|problem|book|journal|goal|event|finance|notes)/.test(msg.event)) SFWorkload.invalidate('brain:');
         if (/^finance/.test(msg.event)) SFWorkload.invalidate('research:');
       }
+      if (msg.event === 'route:changed') {
+        endVisit();
+        observe(msg.event, msg.payload);
+        beginVisit(msg.payload && msg.payload.sec, msg.payload && msg.payload.sub);
+        return;
+      }
+      if (_visit && mapEventToTarget(msg.event, msg.payload)) _visit.learned = true;
       observe(msg.event, msg.payload);
+    });
+    if (typeof document === 'undefined' || !document.addEventListener) return;
+    const countInput = () => {
+      if (!_visit && typeof sec !== 'undefined') beginVisit(sec, typeof sub !== 'undefined' ? sub : '');
+      if (_visit) _visit.inputs++;
+    };
+    document.addEventListener('click', countInput, true);
+    document.addEventListener('keydown', countInput, true);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) endVisit();
     });
   }
 
@@ -2371,6 +2425,7 @@ window.SFNeuralNet = (() => {
     acceptSuggestion,
     rollbackUpgrade,
     observe,
+    mapEventToTarget,
     updateHyper,
     setSectionGain: (sec, val) => { const n = ensureNet(); if (!SECTIONS.includes(sec)) return null; n.sectionGains[sec] = clamp(Number(val) || 1, 0.2, 2.5); if (typeof save === 'function') save(); return n.sectionGains[sec]; },
     getGenMatrixModulation,
