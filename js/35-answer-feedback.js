@@ -267,18 +267,24 @@ window.SFFeedback = (() => {
     return `Explain this flashcard to the learner. Stay with what the card supports.\n${sides}${near ? `\nFrom their notes: ${near.s}` : ''}${twin ? `\nA similar card they have: ${clip(bare(twin.front), 160)} → ${clip(bare(twin.back), 200)}` : ''}`;
   }
   function cardOpts(card, surface, text, onPick) {
+    // A sync can swap in a newer copy of the card while its answer is on screen.
+    const copies = () => new Set([card, (S.cards || []).find(c => c && c.id === card.id) || card]);
     return {
       id: surface + ':' + card.id, surface, topics: cardTopics(card), text, fmt: () => cardFormat(card, surface, text),
       task: () => cardTask(card, surface),
       versions: () => cardVersions(card, surface),
       onPick: (t, f) => {
-        card[FIELD[surface]] = t;
-        card.aiPick = Object.assign({}, card.aiPick, { [surface]: f || formatOf(t) });
+        copies().forEach(c => {
+          c[FIELD[surface]] = t;
+          c.aiPick = Object.assign({}, c.aiPick, { [surface]: f || formatOf(t) });
+        });
         if (onPick) onPick(t);
       },
       onUndo: t => {
-        card[FIELD[surface]] = t;
-        if (card.aiPick) delete card.aiPick[surface];
+        copies().forEach(c => {
+          c[FIELD[surface]] = t;
+          if (c.aiPick) delete c.aiPick[surface];
+        });
         if (onPick) onPick(t);
       }
     };
@@ -448,7 +454,10 @@ window.SFFeedback = (() => {
     const s = slots.get(key);
     if (!s || !s.rate) return false;
     const st = store();
-    st.log = st.log.filter(e => !(s.events || []).includes(e.i));
+    const out = s.events || [];
+    st.log = st.log.filter(e => !out.includes(e.i));
+    // Another device may already hold these, so they are named as taken back.
+    if (out.length) st.gone = (Array.isArray(st.gone) ? st.gone : []).concat(out).slice(-KEEP);
     if (s.picked && s.picked !== 'neither') use(s, s.before.text, s.before.fmt, true);
     if (s.opts.onRate) s.opts.onRate('');
     Object.assign(s, { rate: '', picked: '', pair: null, busy: false, events: [], asked: true, turn: (s.turn || 0) + 1 });
@@ -511,9 +520,12 @@ window.SFFeedback = (() => {
 
   function merge(a, b) {
     if (!a || !b || !Array.isArray(a.log) || !Array.isArray(b.log)) return a && Array.isArray(a.log) ? a : b;
-    const by = new Map();
-    b.log.concat(a.log).forEach(e => { if (e && e.i) by.set(e.i, e); });
-    return Object.assign({}, b, a, { log: [...by.values()].sort((x, y) => (x.d || 0) - (y.d || 0) || (x.i < y.i ? -1 : 1)).slice(-KEEP) });
+    const by = new Map(), list = v => (Array.isArray(v) ? v : []);
+    const gone = [...new Set(list(b.gone).concat(list(a.gone)))].slice(-KEEP), out = new Set(gone);
+    b.log.concat(a.log).forEach(e => { if (e && e.i && !out.has(e.i)) by.set(e.i, e); });
+    const all = Object.assign({}, b, a, { log: [...by.values()].sort((x, y) => (x.d || 0) - (y.d || 0) || (x.i < y.i ? -1 : 1)).slice(-KEEP) });
+    if (gone.length) all.gone = gone;
+    return all;
   }
 
   return { bar, rate, pick, undo, note, notePair, lean, guide, rank, cardAnswer, cardOpts, cardVersions, cardTopics, topicWords, formatOf, summary, summaryText, merge, FORMATS, DIRECTIVE };

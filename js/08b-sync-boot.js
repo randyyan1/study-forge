@@ -15,6 +15,7 @@ window.SFHub={
   driveSort:()=>h().driveSortNotes!==false,
   buildDriveScaleManifest:()=>buildDriveScaleManifest(),
   merge:(a,b)=>merge(a,b),
+  syncNow:()=>sync(1),
   status:()=>sm||(window.SFBrain?SFBrain.getStatus():'')
 };
 
@@ -209,6 +210,9 @@ function merge(a,b){
   m.problems.customQueue=U(np.customQueue,op.customQueue);
   m.problems.savedConcepts=U(np.savedConcepts,op.savedConcepts);
   m.problems.qaDb=U(np.qaDb,op.qaDb).slice(0,300);
+  // An answer rated on the other device keeps its rating and the version picked there.
+  const qaRated=new Map((op.qaDb||[]).filter(q=>q&&q.id&&q.rate!==undefined).map(q=>[q.id,q]));
+  m.problems.qaDb.forEach(q=>{const r=q&&q.rate===undefined&&qaRated.get(q.id);if(r)Object.assign(q,{a:r.a,f:r.f,rate:r.rate})});
   m.problems.roadmapProgress=Object.assign({},op.roadmapProgress||{},np.roadmapProgress||{});
   if(o.sec||m.sec){
     const os=o.sec||{}, ms=m.sec||{};
@@ -354,6 +358,47 @@ async function buildDriveSyncPayload(){
   return out;
 }
 
+/** Joins the copy shared by all of the person's devices (js/35-shared-sync.js) with this one. */
+async function sharedSync(manual){
+  // Closing or switching away leaves only a moment, so send the main data at once and skip the files.
+  const leaving=document.hidden;
+  const restoring=()=>typeof _restorePending!=='undefined'&&_restorePending;
+  busy=1;let changed=false;
+  try{
+    sm='Syncing…';
+    const r=await SFShared.round({
+      force:!!manual||!!leaving,
+      mergeState:(theirs,was)=>{
+        if(restoring())throw new Error('a backup is being restored');
+        const heavy=theirs._neuralHeavy,mine=S,sec=S.sec;
+        delete theirs._neuralHeavy;delete theirs.sec;
+        S=SFShared.mergeInto(merge(mine,theirs),mine,theirs,was);
+        S.sec=sec;normState();
+        if(heavy&&window.SFNeuralNet&&SFNeuralNet.mergeHeavyState)SFNeuralNet.mergeHeavyState(heavy);
+      },
+      exportState:()=>{
+        if(restoring())throw new Error('a backup is being restored');
+        const out=Object.assign({},S);delete out.sec;
+        const heavy=window.SFNeuralNet&&SFNeuralNet.exportHeavyState?SFNeuralNet.exportHeavyState():null;
+        if(heavy)out._neuralHeavy=heavy;
+        return out;
+      }
+    });
+    changed=r.changed;
+    if(changed){
+      if(window.SFStorage&&SFStorage.markCardsDirty)SFStorage.markCardsDirty();
+      if(typeof persistHeavyToIdb==='function')await persistHeavyToIdb();
+      try{localStorage.setItem(K,buildCompactLsPayload())}catch(_){}
+    }
+    const left=leaving?0:await SFShared.syncFiles();
+    if(!r.waiting)lastSync=S.t;
+    sm=left?`Synced, ${left} file${left===1?'':'s'} still to go`:'Synced '+new Date().toLocaleTimeString();
+    if(left)setTimeout(()=>{if(!document.hidden)sync()},4000);
+  }catch(e){sm='Sync failed ('+(e.message||e)+')'}
+  busy=0;
+  if(manual)render();
+  else if(changed&&typeof renderBg==='function')renderBg();
+}
 async function sync(manual){
   if(busy)return;
   // Do not merge or upload until IndexedDB hydration finished successfully.
@@ -370,6 +415,7 @@ async function sync(manual){
     if(manual&&typeof render==='function')render();
     return;
   }
+  if(window.SFShared&&SFShared.on())return sharedSync(manual);
   if(!gpw()){sm='Add the passphrase first.';if(manual)render();return}
   const restoreBlocksSync=()=>{
     // Recheck after every await. Restore can start while sync is waiting on the network.
@@ -568,9 +614,12 @@ document.addEventListener('click',function(ev){
 },true);
 
 window.addEventListener('DOMContentLoaded',function(){SFBrain.ensureSectionIAuto()});
-setInterval(()=>{if(gpw()&&S.t>lastSync&&!document.hidden)sync()},45000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&gpw())sync()});
-if(gpw())setTimeout(sync,2500);
+const canAutoSync=()=>!!gpw()||!!(window.SFShared&&SFShared.on());
+setInterval(()=>{if(canAutoSync()&&S.t>lastSync&&!document.hidden)sync()},45000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&canAutoSync())sync()});
+// The next device to open should find what was just done here.
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&window.SFShared&&SFShared.on()&&S.t>lastSync)sync()});
+setTimeout(()=>{if(canAutoSync())sync()},2500);
 if(window.SFCloud&&SFCloud.resumeOauthFromQuery)SFCloud.resumeOauthFromQuery().then(ok=>{if(ok&&typeof toast==='function')toast('Google Drive connected')}).catch(err=>{if(typeof toast==='function')toast(err.message||'Drive sign-in failed')});
 setTimeout(()=>{if(window.SFSecurity&&SFSecurity.pollRemoteKillSwitch)SFSecurity.pollRemoteKillSwitch()},1800);
 setInterval(()=>{if(window.SFSecurity&&SFSecurity.pollRemoteKillSwitch)SFSecurity.pollRemoteKillSwitch()},60000);

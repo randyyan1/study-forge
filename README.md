@@ -14,6 +14,7 @@ An offline-first, connected study, reading, and journaling workspace built to ru
 - `js/02-navigation-state.js` — Navigation structure, router (with hash deep-linking), view state, session modals, study/grade helpers, and live chat journal.
 - `js/brain-matrix.js` — **Central nervous system**: `SFBus` cross-section event bus, `SFBrain` live signal engine, Exam Countdown Pacing Calculator, Burnout / Load Guard, Eisenhower Decision Matrix state, cross-section context banners, and Section I nightly synthesis.
 - `js/35-answer-feedback.js` — Asks now and then if an answer was good, offers two formats to pick from, and turns each rating into better answers everywhere.
+- `js/35-shared-sync.js` — Keeps one encrypted copy of the study data in the person's own private GitHub repository, so every device shares cards, notes, imported files and journal. Item by item: an edit beats an untouched copy, deletions stick, and the latest review of a card wins.
 - `js/34-discover.js` — Finds what is worth showing in anything dated the app stores, and lets an AI invent changes that are checked against the record.
 - `js/33-shift.js` — Lets what the app remembers (birthdays, old entries, beaten cards, words that stuck) take over spots on Home, and learns which changes land.
 - `js/32-remember.js` — Clarify pop-up check-ins on goals, and questions about journal entries at least two months old. Skips tender or crisis entries.

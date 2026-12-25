@@ -212,10 +212,12 @@ window.SFProblems = (() => {
   const qaTopics = item => window.SFFeedback ? SFFeedback.topicWords(item.label, item.unit) : [];
   function qaBar(prob, item) {
     if (!window.SFFeedback || !item) return '';
+    // A sync can swap in a newer copy of the list while an answer is on screen.
+    const copies = () => new Set([item, ((S.problems && S.problems.qaDb) || []).find(x => x && x.id === item.id) || item]);
     return SFFeedback.bar('tutor', {
       id: item.id, surface: 'tutor', topics: qaTopics(item), text: item.a, fmt: item.f, rated: item.rate || '',
       task: tutorPrompt(prob, item.q), versions: () => offlineTutorVersions(prob, item.q),
-      onPick: (t, f) => { item.a = t; item.f = f; }, onRate: r => { item.rate = r; }
+      onPick: (t, f) => copies().forEach(x => { x.a = t; x.f = f; }), onRate: r => copies().forEach(x => { x.rate = r; })
     });
   }
   function tutorPrompt(prob, q) {
