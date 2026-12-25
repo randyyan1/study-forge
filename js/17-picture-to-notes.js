@@ -284,7 +284,7 @@ window.SFPicNotes = (() => {
       unit: String(meta.unit || '').trim()
     };
     S.lib = Array.isArray(S.lib) ? S.lib : [];
-    S.lib.push(doc);
+    doc.ts = Date.now(); S.lib.push(doc);
     if (doc.program || doc.course || doc.unit) {
       const pr = doc.program || 'General', yr = doc.year || 'Year 1', cr = doc.course || 'General', un = doc.unit || 'General Notes';
       S.studyUnits = Array.isArray(S.studyUnits) ? S.studyUnits : [];

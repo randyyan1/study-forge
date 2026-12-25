@@ -1,5 +1,5 @@
 /* StudyForge v8 Offline-First App Shell + CDN Runtime/Pre-Warm Cache Service Worker */
-const SHELL_CACHE = 'studyforge-v8-shell-v114';
+const SHELL_CACHE = 'studyforge-v8-shell-v115';
 const CDN_CACHE = 'studyforge-v8-cdn-v1';
 const APP_SHELL = [
   './',
@@ -39,6 +39,8 @@ const APP_SHELL = [
   './js/08a-events.js',
   './js/08b-sync-boot.js',
   './js/25-notify.js',
+  './js/29-study-topics.js',
+  './js/30-literature-picks.js',
   './js/22-briefing.js',
   './js/24-program-reference.js',
   './js/23-ui-tweaks.js',

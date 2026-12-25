@@ -231,8 +231,9 @@ function renderJournal(v){
     const bank=window.SFContentBank?SFContentBank.forDay(dKey):null;
     const passTxt=(S.hub&&S.hub.pass&&S.hub.pass[dKey])||'';
     const fallbackPass=bank?bank.passage:{title:'Today’s Read',body:''};
-    const picks=(S.mind.brec&&S.mind.brec.items)||(bank?bank.literature:[]);
-    const rBusy=window.SFResearch&&SFResearch.isBusy();
+    if(window.SFLit)SFLit.ensure();
+    const picks=window.SFLit?SFLit.picks(bank,6):(S.mind.brec&&S.mind.brec.items)||(bank?bank.literature:[]);
+    const rBusy=(window.SFResearch&&SFResearch.isBusy())||(window.SFLit&&SFLit.isBusy());
     const qDisplay=q||(bank?bank.aphorism:{q:'Small, steady steps outlast frantic sprints.',a:'Study Forge',p:''});
     v.innerHTML=`
       <div class="c">
@@ -256,7 +257,7 @@ function renderJournal(v){
         <div class="c">
           <div class="pillbar">
             <h2>Literature &amp; Research</h2>
-            ${hasAI()?`<button class="b sm" style="margin:0" data-a="litsearch"${!hasAI()||rBusy?' disabled':''}>${rBusy?'Searching…':'Curate Papers'}</button>`:''}
+            ${hasAI()||window.SFLit?`<button class="b sm" style="margin:0" data-a="litsearch"${rBusy?' disabled':''}>${rBusy?'Searching…':'Curate Papers'}</button>`:''}
           </div>
           ${picks.map((it,i)=>{
             const kind=it.type||'Book';
@@ -273,7 +274,7 @@ function renderJournal(v){
               </div>
               <div class="sf-actions-tight">
                 ${safeUrl?`<button class="b sm" data-a="litopen" data-url="${esc(safeUrl)}" data-title="${esc(it.title)}">Open ↗</button>`:''}
-                <button class="b sm pri" data-a="bradd" data-i="${i}">${isBook?'+ Book Log':'+ Save Note'}</button>
+                <button class="b sm pri" data-a="bradd" data-i="${i}" data-title="${esc(it.title)}" data-author="${esc(it.author||'')}" data-type="${esc(kind)}" data-url="${esc(it.url||'')}" data-why="${esc(it.why||'')}">${isBook?'+ Book Log':'+ Save Note'}</button>
               </div>
             </div>`;
           }).join('')}

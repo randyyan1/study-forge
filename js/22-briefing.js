@@ -36,10 +36,13 @@
     const local=(location.protocol!=='file:'&&location.origin)?[location.origin+'/job-proxy?url='+encodeURIComponent(url)]:[];
     const token=(typeof localStorage!=='undefined'&&localStorage.getItem('sf-stok'))||'';
     const relay=(location.protocol!=='file:'&&location.origin)?[location.origin+'/sf-cloud?mode=jobproxy&t='+encodeURIComponent(token)+'&url='+encodeURIComponent(url)]:[];
-    const tries=[url,...local,...relay,'https://api.allorigins.win/raw?url='+encodeURIComponent(url),'https://api.allorigins.win/get?url='+encodeURIComponent(url),'https://corsproxy.org/?'+encodeURIComponent(url)];
+    const tries=[...local,...relay,url,'https://api.allorigins.win/raw?url='+encodeURIComponent(url),'https://api.allorigins.win/get?url='+encodeURIComponent(url),'https://corsproxy.org/?'+encodeURIComponent(url)];
     for(const href of tries){
+      // Public relays can hang without answering, which used to leave the card on "Looking…".
+      const stop=typeof AbortController!=='undefined'?new AbortController():null;
+      const timer=stop?setTimeout(()=>stop.abort(),/allorigins|corsproxy/.test(href.slice(0,40))?5000:12000):0;
       try{
-        const r=await fetch(href,{credentials:'omit'});
+        const r=await fetch(href,Object.assign({credentials:'omit'},stop?{signal:stop.signal}:{}));
         if(!r.ok)continue;
         let t=await r.text();
         if(t&&t.trim().startsWith('{')&&/"contents"\s*:/.test(t.slice(0,80))){
@@ -47,7 +50,7 @@
         }
         if(t&&/^\s*\{/.test(t)&&/"err"\s*:/.test(t.slice(0,120)))continue;
         if(t&&t.length>80&&!/error code:|Internal Server Error|Request Timeout|keyless_legacy|Oops/i.test(t.slice(0,180)))return t;
-      }catch(_){}
+      }catch(_){}finally{clearTimeout(timer)}
     }
     return '';
   };
@@ -113,7 +116,7 @@
   // A nursing student cannot apply to RN/RPN posts. Keep the catalog pay floor unless the user sets a minimum.
   const LICENSED=/\b(rn|rpn|lpn|registered (practical )?nurse|licensed practical nurse|staff nurse|clinic nurse|nurse practitioner|charge nurse|nurse manager|clinical nurse educator|licensed nursing assistant|nursing supervisor|director of nursing|infirmi[eè]re? (autoris[ée]e?|auxiliaire|praticienne?))\b/i;
   const NEEDS_LICENCE=/\b(registered (practical )?nurse|licensed practical nurse|rn|rpn|lpn|nurse practitioner|staff nurse|charge nurse|clinic nurse|nurse manager|clinical nurse educator|licensed nursing assistant|nursing supervisor|director of nursing|nursing|nurses?|infirmi[eè]re?s?)\b/i;
-  const STUDENT_OK=/personal support|\bpsw\b|care aide|health ?care aide|nurs(?:e'?s?|ing) aide|orderly|\bporters?\b|patient (care|transport|attendant)|\battendants?\b|nursing student|student nurse|[ée]tudiante?\s+infirmi[eè]re?|\bextern(?:ships?|ats?|e?s?)?\b|pr[ée]pos[ée]e?|aide[- ]soignant/i;
+  const STUDENT_OK=/personal support|\bpsw\b|care aide|health ?care aide|nurs(?:e'?s?|ing) aide|orderly|\bporters?\b|patient (care|transport|attendant)|\battendants?\b|nursing student|student nurse|[ée]tudiante?\s+infirmi[eè]re?|\bextern(?:ships?|ats?|e?s?)?\b|pr[ée]pos[ée]e?|aide[- ]soignant|\bcaregivers?\b|\b(?:home|community|residential|disability|mental health) support worker|\bmental health worker|\b(?:laboratory|lab|pharmacy|research|rehabilitation|physiotherapy|medical office|medical administrative|dietary) (?:assistant|aide)|\b(?:ward|unit|medical) clerk/i;
   const STUDENT_AIDE=/nurs(?:e'?s?|ing) aides?/i;
   // RN/RPN/LPN in a student title can name supervision or a pathway, not the posting's own licence.
   const licenceAsContext=title=>String(title||'').replace(/\b(?:rn|rpn|lpn)\b[\s,;:/\-–—]*supervis(?:ion|ed|or)\b|\b(?:pathway|path)\s+to\s+(?:an?\s+)?(?:rn|rpn|lpn)\b|\b(?:under|supervised by|reports? to)\s+(?:an?\s+)?(?:rn|rpn|lpn)\b/gi,' ');
@@ -131,11 +134,72 @@
     if(/nursing student|student nurse|(student|[ée]tudiante?)[^.\n]{0,40}(nurs|infirm|\b(?:rn|rpn|lpn)\b)|(?:nurs|infirm|\b(?:rn|rpn|lpn)\b)[^.\n]{0,40}(student|[ée]tudiante?)/i.test(t))return true;
     return !String(p.resume||'').trim()&&nursingProgram();
   };
+  // Field of study to a role a student can hold, with the titles that count as a match.
+  const FIELD_ROLES=[
+    {study:/\bchemi|\bbiolog|\bbiochem|microbio|\blaborator|\bgenetic/i,query:'laboratory assistant',title:/\blab(?:oratory)?\b|\bchemi|\bbiolog|\bresearch (?:assistant|technician)/i},
+    {study:/computer science|software|programming|\bpython\b|javascript|data structure|\balgorithm/i,query:'software developer',title:/software|\bprogrammer|\bdeveloper|\bweb\b|\bdata (?:analyst|entry)|\bIT\b|help ?desk|technical support/i},
+    {study:/accounting|\bfinance|econom|\bbusiness|commerce|marketing/i,query:'administrative assistant',title:/account|bookkeep|\bfinanc|\bbank|\badministrative|\boffice\b|marketing|payroll/i},
+    {study:/psycholog|social work|sociolog|criminolog/i,query:'community support worker',title:/support worker|social service|\bcommunity|\bcase worker|crisis|mental health/i},
+    {study:/education|teaching|pedagog|early childhood/i,query:'tutor',title:/\btutor|\bteach|\beducat|child ?care|\bcamp\b/i},
+    {study:/engineer|\bphysics\b|mechanic|electrical/i,query:'engineering technician',title:/engineer|technician|technologist|drafting|\bCAD\b/i},
+    {study:/kinesiolog|exercise science|physiotherap|rehabilitat/i,query:'physiotherapy assistant',title:/physio|rehab|kinesiolog|fitness|recreation/i},
+    {study:/pharmac/i,query:'pharmacy assistant',title:/pharmac/i},
+    {study:/anatomy|physiology|health science|sciences de la sant/i,query:'health care aide',title:/health|\bcare aide|personal support|hospital|\bclinic/i}
+  ];
+  const fieldRoles=()=>{
+    const c=collectJobContext();
+    const named=[c.program,(c.programs||[]).join(' '),(c.courses||[]).join(' '),c.background,c.resume,c.skills].join(' ');
+    const rank=FIELD_ROLES.map((f,i)=>({f,i,n:(named.match(new RegExp(f.study.source,'gi'))||[]).length})).filter(x=>x.n);
+    if(!rank.length&&window.SFTopics)FIELD_ROLES.forEach((f,i)=>{const m=SFTopics.match(f.study);if(m&&m.weight>=0.4)rank.push({f,i,n:m.weight})});
+    return rank.sort((a,b)=>b.n-a.n||a.i-b.i).slice(0,2).map(x=>x.f);
+  };
+  // Postings say "elderly" or "take blood pressure", notes say "dementia" or "preload". Each row joins the two.
+  const CONCEPTS=[
+    {id:'older',en:'older adults',fr:'personnes âgées',care:1,query:'home support worker',study:/dementia|alzheimer|geront|geriatr|delirium|older adult|\baging\b|\bfalls?\b|frail|mortal|démence/i,post:/elderly|dementia|alzheimer|senior|older adult|long[- ]term care|retirement|personnes âgées|aînés/i},
+    {id:'mental',en:'mental health',fr:'santé mentale',care:1,query:'mental health worker',study:/mental health|psychiatr|psycholog|depress|schizophren|bipolar|addiction|substance|anxiety disorder|santé mentale/i,post:/mental health|psychiatr|addiction|crisis intervention|behaviou?ral|santé mentale/i},
+    {id:'child',en:'children and families',fr:'enfants et familles',care:1,query:'',study:/pediatr|paediatr|newborn|neonat|infant|matern|obstet|child development|pédiatr/i,post:/\bchild|infant|newborn|pediatric|maternity|famil(?:y|ies) with|enfants/i},
+    {id:'vitals',en:'vital signs',fr:'signes vitaux',care:1,query:'',study:/heart|cardi|blood pressure|hypertens|hypotens|vital|preload|afterload|h[ae]modynam|perfusion|arrhythm|\becg\b/i,post:/blood pressure|temperature and pulse|vital signs|cardiac|signes vitaux/i},
+    {id:'resp',en:'breathing care',fr:'soins respiratoires',care:1,query:'',study:/respirat|\bcopd\b|asthma|airway|oxygen|pneumon|ventilat|dyspnea/i,post:/oxygen|respirat|ventilator|tracheo/i},
+    {id:'skin',en:'skin and mobility',fr:'peau et mobilité',care:1,query:'',study:/wound|pressure (?:injury|ulcer)|skin integrity|mobility|transfer|positioning|\bplaie/i,post:/wound|turn and position|dressings?\b|\blift, turn|pressure (?:injur|ulcer|sore)|mobility/i},
+    {id:'meds',en:'medication',fr:'médicaments',care:1,query:'pharmacy assistant',study:/pharmac|medication|\bdrug|\bdose|antibiotic|diuretic|insulin|opioid|anticoag|médicament/i,post:/medication|pharmac|prescription|insulin|médicament/i},
+    {id:'infection',en:'infection control',fr:'prévention des infections',care:1,query:'',study:/infection|microbio|steril|aseptic|sepsis|isolation precaution/i,post:/infection|steriliz|disinfect|aseptic/i},
+    {id:'neuro',en:'stroke and rehabilitation',fr:'AVC et réadaptation',care:1,query:'',study:/stroke|rehabilitat|spinal cord|brain injury|parkinson|multiple sclerosis|aphasia/i,post:/stroke|rehabilitat|brain injury|physiotherap|parkinson|disabilit/i},
+    {id:'palliative',en:'palliative care',fr:'soins palliatifs',care:1,query:'',study:/palliat|hospice|end[- ]of[- ]life|mortal|\bdying\b/i,post:/palliat|hospice|end[- ]of[- ]life|terminally ill/i},
+    {id:'nutrition',en:'nutrition',fr:'nutrition',care:1,query:'',study:/nutrition|diabet|dysphagia|enteral|malnutrition/i,post:/special diets?|nutritious|diabet|tube feed|dysphagia/i},
+    {id:'lab',en:'laboratory work',fr:'travail de laboratoire',care:0,query:'laboratory assistant',study:/titrat|spectro|chromatograph|assay|specimen|chemical|organic chem|microscop/i,post:/laborator|specimen|samples|reagent|chemical/i},
+    {id:'code',en:'programming',fr:'programmation',care:0,query:'software developer',study:/python|javascript|algorithm|data structure|programming|software/i,post:/python|javascript|software|programming|sql\b/i}
+  ];
+  const studyConcepts=()=>{
+    if(!window.SFTopics||!SFTopics.match)return [];
+    return CONCEPTS.map(c=>{const m=SFTopics.match(c.study);return m?Object.assign({},c,{weight:m.weight,term:m.term,sources:m.sources}):null}).filter(c=>c&&c.weight>=0.1).sort((a,b)=>b.weight-a.weight);
+  };
+  // How a posting's own title and duties line up with the current study topics.
+  const studyMatch=job=>{
+    if(!window.SFTopics)return null;
+    const title=String((job&&job.title)||''),text=title+' '+String((job&&job.about)||'');
+    const hits=studyConcepts().filter(c=>c.post.test(text));
+    const direct=SFTopics.score(title);
+    const total=hits.reduce((n,c)=>n+c.weight,0);
+    return {score:Math.min(1,(1-Math.exp(-total*0.9))*0.85+direct.score*0.35),hits};
+  };
+  const matchLine=job=>{
+    const m=studyMatch(job);
+    if(!m||!m.hits.length)return '';
+    const c=m.hits[0],fr=S.uiLang==='fr';
+    const more=m.hits.slice(1,3).map(x=>fr?x.fr:x.en);
+    return (fr?'Lié à : ':'Involves ')+[fr?c.fr:c.en,...more].join(', ')+'. '+SFTopics.reason(c)+'.';
+  };
+  const GENERIC_JOB_WORD=/^(?:student|study|course|program|level|service|services|general|public|canada|ottawa|ontario|toronto|montreal|quebec|english|french|working|worker|experience|years?|company|group|centre|center|university|college|school|manager|assistant|support)$/;
   const jobQueries=()=>{
     if(data().query)return [data().query];
-    if(!isStudentNurse())return [deriveJobQuery()].filter(Boolean);
+    if(!isStudentNurse()){
+      const lead=deriveJobQuery();
+      return [...new Set([lead,...(lead?fieldRoles().map(f=>f.query):[])].filter(Boolean))].slice(0,3);
+    }
     const list=['personal support worker','health care aide','nursing student','porter'];
     if(resumeSignals(profileText()).french)list.push('préposé aux bénéficiaires');
+    // What is being studied right now can add up to two more roles.
+    studyConcepts().filter(c=>c.query&&c.care).slice(0,2).forEach(c=>{if(!list.includes(c.query))list.push(c.query)});
     return list;
   };
   const payFloor=()=>{
@@ -157,17 +221,14 @@
     if(sig.nursing)return 'nurse';
     if(sig.psw)return 'personal support worker';
     if(sig.care||sig.hospital)return 'care aide';
-    const ctx=collectJobContext();
-    const course=((ctx.courses||[])[0]||ctx.program||'').split(/\s+/).slice(0,3).join(' ');
-    if(course)return course;
     const current=String((b.preferences&&b.preferences.currentJob)||'').trim();
-    if(current&&!/^student$/i.test(current))return current.split(/\s+/).slice(0,3).join(' ');
-    const bg=String((S.me&&S.me.bg)||'').trim().split(/\s+/).slice(0,4).join(' ');
-    if(bg)return bg;
+    if(current&&!STUDENT_JOB.test(current))return current.split(/\s+/).slice(0,3).join(' ');
+    // A course or book title is not a job title, so the field of study is turned into a role.
+    const field=fieldRoles()[0];
+    if(field)return field.query;
     const life=lifeSignals();
     if(life.work&&life.work.workReady&&life.blendScore>=0.5)return life.work.query;
-    const book=String(((S.books||[])[0]||{}).title||((S.lib||[])[0]||{}).course||'').trim().split(/\s+/).slice(0,3).join(' ');
-    return book||'';
+    return '';
   };
   const currentPayHour=()=>{
     const p=data().preferences;
@@ -200,11 +261,13 @@
       if(words.length&&words.every(roleWordHits))return true;
     }
     const sig=resumeSignals(text);
-    if(sig.nursing&&/nurs|infirm|clinical|patient|hospital|care|\brn\b|\brpn\b/i.test(hay))return true;
-    if(sig.psw&&/support|psw|aide|care|resident/i.test(hay))return true;
-    if((sig.care||sig.hospital)&&/care|aide|hospital|clinic|health|patient|nurs/i.test(hay))return true;
+    if(fieldRoles().some(f=>f.title.test(String((job&&job.title)||''))))return true;
+    if(/\b(?:nursery|day ?care|child ?care|lawn care|pet care|car care|skin care|customer care)\b/i.test(hay)&&!/\bnurs(?:e|es|ing)\b|patient|health/i.test(hay))return false;
+    if(sig.nursing&&/\bnurs(?:e|es|ing)\b|infirm|\bclinical\b|\bpatients?\b|hospital|\bcare\b|\bcaregivers?\b|\brn\b|\brpn\b/i.test(hay))return true;
+    if(sig.psw&&/\b(?:personal|home|community|residential) support\b|\bpsw\b|\baides?\b|\bcare\b|\bcaregivers?\b/i.test(hay))return true;
+    if((sig.care||sig.hospital)&&/\bcare\b|\baides?\b|hospital|\bclinic|\bhealth|\bpatients?\b|\bnurs(?:e|es|ing)\b/i.test(hay))return true;
     const domain=jobDomain();
-    if(domain==='care'&&/nurs|infirm|clinical|patient|hospital|care|aide|psw|\brn\b|\brpn\b/i.test(hay))return true;
+    if(domain==='care'&&/\bnurs(?:e|es|ing)\b|infirm|\bclinical\b|\bpatients?\b|hospital|\bcare\b|\baides?\b|\bpsw\b|\brn\b|\brpn\b/i.test(hay))return true;
     const life=lifeSignals();
     if(life.work&&life.work.workReady&&life.work.job.test(hay)){
       if(!domain)return true;
@@ -212,14 +275,21 @@
     }
     if(text.replace(/\s+/g,'').length<8)return !!(life.work&&life.work.workReady&&life.work.job.test(hay));
     const tokens=text.replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(w=>w.length>4).slice(0,24);
-    return tokens.some(w=>hay.toLowerCase().includes(w));
+    const words=new Set(jobTokens(hay));
+    return tokens.some(w=>words.has(w)&&!GENERIC_JOB_WORD.test(w));
   };
   const keepStrongJobs=items=>{
     const list=(items||[]).filter(j=>j&&j.title);
     const floor=payFloor();
-    const paid=list.filter(j=>{const p=hourlyPay(j);return p==null||(floor.own?p>=floor.min:p>floor.min)});
+    const paid=list.filter(j=>{const p=hourlyPay(j);return p==null||(floor.own?p>=floor.min:(p>floor.min||j.belowFloor===true))});
     const fit=paid.filter(jobFitsProfile);
     return fit;
+  };
+  // With no minimum pay typed in, nearby matches under the usual floor are kept and labelled instead of hidden.
+  const withNearbyBelowFloor=items=>{
+    const floor=payFloor();
+    if(floor.own)return keepStrongJobs(items);
+    return keepStrongJobs((items||[]).map(j=>{const p=hourlyPay(j);return p!=null&&p<=floor.min?Object.assign({},j,{belowFloor:true}):j}));
   };
   const urgencyForJob=job=>{
     const pay=hourlyPay(job);
@@ -233,14 +303,23 @@
     const t=String(html||'');
     return t.length>400&&/jobposting|job posting|job-posting/i.test(t)&&!/page not found|no longer available|404/i.test(t.slice(0,600));
   };
+  // The duties, setting and audience of a posting, without page chrome, so it can be compared with study topics.
+  const postingAbout=html=>{
+    const src=String(html||'').replace(/<(script|style)[\s\S]*?<\/\1>/gi,' ');
+    const main=(src.match(/<main[\s\S]*?<\/main>/i)||[src])[0];
+    const text=main.replace(/<[^>]+>/g,' ').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&#39;/g,"'").replace(/\s+/g,' ');
+    const from=text.search(/\b(?:Work setting|Responsibilities|Tasks|Milieu de travail|Responsabilités|Tâches)\b/);
+    const body=from>=0?text.slice(from):text;
+    const to=body.search(/\b(?:How to apply|Who can apply|What applicants think|Similar jobs|Comment postuler|Qui peut postuler)\b/);
+    return (to>200?body.slice(0,to):body).slice(0,1200).trim();
+  };
   const verifyPostings=async items=>{
-    const out=[];
-    for(const job of (items||[]).slice(0,12)){
-      if(!safe(job.url))continue;
-      const html=await fetchText(job.url);
-      if(postingLooksReal(html))out.push(Object.assign({},job,{verified:true}));
+    const list=(items||[]).filter(j=>safe(j.url)).slice(0,16),out=[];
+    for(let i=0;i<list.length;i+=4){
+      const pages=await Promise.all(list.slice(i,i+4).map(j=>fetchText(j.url)));
+      pages.forEach((html,n)=>{if(postingLooksReal(html))out.push(Object.assign({},list[i+n],{verified:true,about:postingAbout(html)}))});
     }
-    return out;
+    return out.sort((a,c)=>scoreOpportunity(c)-scoreOpportunity(a)).slice(0,12);
   };
   const safe=u=>/^https:\/\//i.test(u||'')?u:'';
   const link=(u,label)=>`<a class="b sm" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`;
@@ -283,12 +362,12 @@
   const resumeSignals=text=>{
     const t=String(text||'').toLowerCase();
     return {
-      nursing:/nurs|infirm|clinical|patient care|soins/.test(t),
+      nursing:/\bnurs(?:e|es|ing)\b|infirm|\bclinical\b|patient care|\bsoins\b/.test(t),
       psw:/psw|personal support|prepos|support worker/.test(t),
       french:/french|français|francais|bilingual|bilingue/.test(t),
       ottawa:/ottawa|gatineau|ontario|montfort|toh/.test(t),
       hospital:/hospital|hôpital|hopital|montfort|clinical/.test(t),
-      care:/care|soins|aide|resident|long-term|long term/.test(t)
+      care:/\bcare\b|\bsoins\b|\baides?\b|\bresidents?\b|long-term|long term/.test(t)
     };
   };
   const matrixBoost=()=>{
@@ -326,7 +405,10 @@
     const role=String(data().query||'').trim().toLowerCase();
     const roleHit=role&&jobFitsProfile(job)?1:0;
     const grownFit=tokens.length?Math.min(1,hits/Math.min(5,tokens.length)):0;
-    const relevance=Math.min(1,grownFit*0.72+roleHit*0.28);
+    const study=studyMatch(job);
+    const relevance=study
+      ?Math.min(1,study.score*0.7+(jobFitsProfile(job)?0.2:0)+roleHit*0.1)
+      :Math.min(1,grownFit*0.72+roleHit*0.28);
     const radius=Math.max(20,data().radiusKm||40);
     const location=job&&job.distanceKm!=null?Math.max(0,1-(job.distanceKm/radius)):(/remote/i.test((job&&job.location)||'')?0.4:0.55);
     return {income,relevance,location};
@@ -408,11 +490,13 @@
     return {place,lat,lon,country:b.country};
   };
   const cityPts={};
+  let cityReached=false;
   const lookupCity=async place=>{
     const q=String(place||'').split(',')[0].trim();
     if(!q)return null;
     try{
       const raw=await fetchText('https://www.jobbank.gc.ca/core/ta-cityprovsuggest_en/select?wt=json&rows=5&q='+encodeURIComponent(q));
+      cityReached=!!raw;
       const data=JSON.parse(raw);
       return data&&data.response&&data.response.docs&&data.response.docs[0]||null;
     }catch(_){return null}
@@ -443,7 +527,7 @@
       const urg=urgencyForJob(Object.assign({},j,{payHour}));
       let distanceKm=null;
       if(b.lat&&j.lat&&j.lon)distanceKm=Math.round(kmBetween(+b.lat,+b.lon,+j.lat,+j.lon));
-      return {id:j.id||('opp_'+todayKey()+'_'+i),title:String(j.title),org:String(j.org||''),location:String(j.location||b.place||''),url:String(j.url),payHour,pay:j.pay||'',reason:j.reason||urg.why,urgency:urg.level,urgencyLabel:urg.label,distanceKm,need:[]};
+      return {id:j.id||('opp_'+todayKey()+'_'+i),title:String(j.title),org:String(j.org||''),location:String(j.location||b.place||''),url:String(j.url),payHour,pay:j.pay||'',reason:j.reason||urg.why,urgency:urg.level,urgencyLabel:urg.label,distanceKm,belowFloor:j.belowFloor===true,need:[]};
     }).sort((a,c)=>scoreOpportunity(c)-scoreOpportunity(a));
   };
   let seekBusy=false;
@@ -451,20 +535,24 @@
     const b=data(),day=todayKey();
     if(seekBusy)return;
     const stale=(b.daily&&b.daily.items||[]).some(j=>/remotive\.com/i.test(j&&j.url||''));
-    const cachedStrong=keepStrongJobs(b.daily&&b.daily.items||[]);
     const unscoped=b.daily&&b.daily.v!==2;
-    const verifiedCached=keepStrongJobs((b.daily&&b.daily.items||[]).filter(j=>j&&j.verified));
     const emptyRetry=b.daily&&b.daily.d===day&&b.daily.v===2&&!(b.daily.items||[]).length&&(!b.daily.at||Date.now()-b.daily.at>15*60*1000);
-    if(!force&&!stale&&!unscoped&&b.daily&&b.daily.d===day&&!emptyRetry)return;
+    // New study topics can change the search, so a list built from an older one is refreshed after an hour.
+    const moved=b.daily&&b.daily.queries&&b.daily.queries!==jobQueries().join('|')&&Date.now()-(b.daily.at||0)>60*60*1000;
+    if(!force&&!stale&&!unscoped&&b.daily&&b.daily.d===day&&!emptyRetry&&!moved)return;
     seekBusy=true;
     try{
       const area=await detectArea(false);
       const query=deriveJobQuery();
       const queries=jobQueries();
       let found=[];
-      if(!area.place||!query){b.daily={d:day,items:[],at:Date.now(),place:area.place||'',query,v:2,radiusKm:b.radiusKm};save();seekBusy=false;if(typeof renderBg==='function')renderBg();return}
+      const stamp=(items,status,km)=>{b.daily={d:day,items,at:Date.now(),place:area.place||'',query,queries:queries.join('|'),status,v:2,radiusKm:km||b.radiusKm};save()};
+      if(!area.place||!query){stamp([],area.place?'norole':'noplace');seekBusy=false;if(typeof renderBg==='function')renderBg();return}
+      let reached=false;
       let searchedKm=b.radiusKm;
+      cityReached=false;
       const city=await lookupCity(area.place);
+      const noCity=!city&&cityReached;
       if(city&&city.city_id){
         b.cityId=city.city_id;
         if(city.latitude&&city.longitude){b.lat=+city.latitude;b.lon=+city.longitude}
@@ -472,20 +560,21 @@
         for(const km of radii){
           const byUrl=new Map();
           const pages=await Promise.all(queries.map(q=>fetchText(`https://www.jobbank.gc.ca/jobsearch/jobsearch?searchstring=${encodeURIComponent(q)}&locationstring=${encodeURIComponent(area.place)}&mid=${encodeURIComponent(city.city_id)}&d=${km}&sort=D`)));
+          reached=reached||pages.some(Boolean);
           pages.forEach(html=>parseJobSearchHtml(html).forEach(job=>byUrl.set(job.url,job)));
           found=[...byUrl.values()];
           const prov=((area.place||'').match(/\b(ON|QC|BC|AB|MB|SK|NS|NB|NL|PE|YT|NT|NU)\b/i)||[])[1];
           if(prov)found=found.filter(j=>!/\b(ON|QC|BC|AB|MB|SK|NS|NB|NL|PE|YT|NT|NU)\b/i.test(j.location||'')||new RegExp('\\b'+prov+'\\b','i').test(j.location||''));
           found=await filterByRadius(found,b.lat,b.lon,km,area.place);
-          found=keepStrongJobs(found);
+          found=withNearbyBelowFloor(found);
           if(found.length){searchedKm=km;break}
         }
         if(!found.length){
           const html=await fetchText(`https://www.jobbank.gc.ca/jobsearch/jobsearch?locationstring=${encodeURIComponent(area.place)}&mid=${encodeURIComponent(city.city_id)}&d=${Math.min(120,b.radiusKm*2)}&sort=D`);
-          found=keepStrongJobs(await filterByRadius(parseJobSearchHtml(html),b.lat,b.lon,Math.min(120,b.radiusKm*2),area.place));
+          found=withNearbyBelowFloor(await filterByRadius(parseJobSearchHtml(html),b.lat,b.lon,Math.min(120,b.radiusKm*2),area.place));
         }
       }
-      if(!found.length&&typeof hasAI==='function'&&hasAI()&&window.SFResearch){
+      if(!found.length&&reached&&typeof hasAI==='function'&&hasAI()&&window.SFResearch){
         const ctx=collectJobContext();
         const r=await SFResearch.search(`Find current job openings within ${b.radiusKm} km of ${area.place||'the user area'}. Use the candidate profile. Each item needs a direct posting URL, employer, title, location, and hourly pay as a number when listed. Return ONLY JSON array [{"title":"","org":"","location":"","url":"https://","payHour":0,"reason":""}]. Profile: ${JSON.stringify(ctx).slice(0,2800)}`,{topic:'jobs',json:true,search:true,maxOut:1600});
         let a=Array.isArray(r.data)?r.data:[];
@@ -499,18 +588,38 @@
       });
       if(items.length)items=await verifyPostings(items);
       if(!items.length&&b.daily&&(b.daily.items||[]).some(j=>j&&j.verified))items=keepStrongJobs((b.daily.items||[]).filter(j=>j&&j.verified));
-      b.daily={d:day,items,at:Date.now(),place:area.place,query,v:2,radiusKm:searchedKm};
-      save();
-      if(typeof renderBg==='function')renderBg();
-    }catch(_){}
+      stamp(items,items.length?'ok':(noCity?'nocity':(reached?'none':'unreachable')),searchedKm);
+    }catch(e){
+      b.daily=Object.assign({d:day,items:[],v:2},b.daily||{},{at:Date.now(),status:'unreachable'});
+      if(window.sfLogBgError)sfLogBgError('jobs',e);
+    }
     seekBusy=false;
+    if(typeof renderBg==='function')renderBg();
   };
-  window.SFJobs={resumeSignals,localOpportunities,scoreOpportunity,jobFactors,profileText,collectJobContext,hourlyPay,PAY_FLOOR,parseJobSearchHtml,kmBetween,urgencyForJob,deriveJobQuery,jobQueries,isStudentNurse,currentPayHour,keepStrongJobs,postingLooksReal,seekDailyJobs,lifeSignals,jobDomain,jobFitsProfile};
+  window.SFJobs={studyConcepts,studyMatch,matchLine,fieldRoles,postingAbout,withNearbyBelowFloor,resumeSignals,localOpportunities,scoreOpportunity,jobFactors,profileText,collectJobContext,hourlyPay,PAY_FLOOR,parseJobSearchHtml,kmBetween,urgencyForJob,deriveJobQuery,jobQueries,isStudentNurse,currentPayHour,keepStrongJobs,postingLooksReal,seekDailyJobs,lifeSignals,jobDomain,jobFitsProfile};
+  const jobsEmptyHTML=()=>{
+    const b=data(),fr=S.uiLang==='fr',L=(en,f)=>fr?f:en;
+    const status=(b.daily&&b.daily.status)||'';
+    const line=t=>`<div class="m" style="margin-top:8px">${t}</div>`;
+    const city=L('City, province','Ville, province');
+    if(!b.place||(status==='nocity'&&!seekBusy))return line(b.place?L('That city was not found. Check the spelling and add the province.','Ville introuvable. Vérifiez l’orthographe et ajoutez la province.'):L('Add your city to see jobs near you.','Ajoutez votre ville pour voir les emplois près de chez vous.'))+
+      `<div class="sf-actions-tight" style="margin-top:8px"><input id="jobcity" aria-label="${city}" placeholder="${city}"><button class="b sm pri" data-a="briefcity">${L('Find jobs','Chercher')}</button><button class="b sm" data-a="briefloc">${L('Detect area','Détecter')}</button></div>`;
+    if(seekBusy)return line(L('Looking…','Recherche…'));
+    const query=deriveJobQuery();
+    if(!query)return line(L('Add the role you want, or your program and courses, so the search has something to match.','Ajoutez le poste recherché, ou votre programme et vos cours, pour orienter la recherche.'))+
+      `<button class="b sm" style="margin-top:8px" data-a="briefsettingsgo">${L('Set role','Choisir le poste')}</button>`;
+    if(!b.daily||!status)return line(L('Looking…','Recherche…'));
+    const search='https://www.jobbank.gc.ca/jobsearch/jobsearch?searchstring='+encodeURIComponent(query)+'&locationstring='+encodeURIComponent(b.place);
+    const km=+b.daily.radiusKm||b.radiusKm;
+    const text=status==='unreachable'
+      ?L('Postings could not be loaded here. The desktop app or local server can load them, or you can open the same search.','Les offres n’ont pas pu être chargées ici. L’application de bureau ou le serveur local peut les charger, ou ouvrez la même recherche.')
+      :L(`No matching postings within ${km} km today.`,`Aucune offre correspondante à moins de ${km} km aujourd’hui.`);
+    return line(text)+`<div class="sf-actions-tight" style="margin-top:8px"><button class="b sm" data-a="briefretry">${L('Try again','Réessayer')}</button>${link(search,L('Open search','Ouvrir la recherche'))}</div>`;
+  };
   window.briefingHomeHTML=()=>{
     const b=data(),jobs=dailyJobs(),min=!!b.minimized;
     const emptyDue=b.daily&&b.daily.d===todayKey()&&b.daily.v===2&&!(b.daily.items||[]).length&&(!b.daily.at||Date.now()-b.daily.at>15*60*1000);
-    if((!b.daily||b.daily.d!==todayKey()||b.daily.v!==2||emptyDue)&&!seekBusy)setTimeout(()=>seekDailyJobs(false),30);
-    const area=b.place||'Finding your area…';
+    if((!b.daily||b.daily.d!==todayKey()||b.daily.v!==2||emptyDue)&&!seekBusy&&b.place)setTimeout(()=>seekDailyJobs(false),30);
     const canMin=jobs.length>0;
     if(min&&canMin){
       const top=jobs[0];
@@ -525,8 +634,9 @@
         ${jobs.length?jobs.slice(0,4).map(j=>{
           const pay=j.payHour?`$${Number(j.payHour).toFixed(2).replace(/\.00$/,'')}/hour`:(j.pay||'');
           const dist=j.distanceKm>0?` · ${j.distanceKm} km`:'';
-          return `<div class="job-card"><div class="pillbar"><b>${esc(j.title)}</b></div><div class="m">${esc(j.org)} · ${esc(j.location)}${dist}${pay?' · '+esc(pay):''}</div>${safe(j.url)?link(j.url,'Open posting'):''}</div>`;
-        }).join(''):`<div class="m" style="margin-top:8px">${seekBusy?'Looking…':''}</div>`}
+          const why=[j.belowFloor?(S.uiLang==='fr'?`Sous ${PAY_FLOOR} $/h.`:`Under $${PAY_FLOOR}/hour.`):'',matchLine(j)].filter(Boolean).join(' ');
+          return `<div class="job-card"><div class="pillbar"><b>${esc(j.title)}</b></div><div class="m">${esc(j.org)} · ${esc(j.location)}${dist}${pay?' · '+esc(pay):''}</div>${why?`<div class="m job-why">${esc(why)}</div>`:''}${safe(j.url)?link(j.url,'Open posting'):''}</div>`;
+        }).join(''):jobsEmptyHTML()}
       </div>
     </section>`;
   };
@@ -579,6 +689,8 @@
     briefsettings:()=>{const b=data(),p=b.preferences;const nextPlace=($('bp')&&val('bp').trim())||b.place;if(nextPlace!==b.place){b.lat=null;b.lon=null;b.cityId=null}b.query=($('bq')&&val('bq').trim())||'';b.place=nextPlace;b.radiusKm=Math.max(10,Math.min(120,+(($('brad')&&val('brad'))||b.radiusKm)||40));p.currentJob=($('bjob')&&val('bjob').trim())||'';p.currentPay=($('bpay')&&val('bpay').trim())||'';p.minPay=($('bmin')&&val('bmin').trim())||'';b.daily=null;done();seekDailyJobs(true)},
     briefmin:()=>{const b=data();b.minimized=!b.minimized;done()},
     briefloc:async()=>{const b=data();b.lat=null;b.lon=null;b.place='';b.cityId=null;await detectArea(true);b.daily=null;await seekDailyJobs(true);done()},
+    briefcity:()=>{const place=($('jobcity')&&val('jobcity').trim())||'';if(!place)return toast('Type a city first');const b=data();b.place=place;b.lat=null;b.lon=null;b.cityId=null;b.daily=null;const run=seekDailyJobs(true);done();return run},
+    briefretry:()=>{const run=seekDailyJobs(true);render();return run},
     briefsearch:()=>{const b=data();b.query=val('bq').trim();b.place=val('bp').trim();done()},
     briefsettingsgo:()=>{settingsTab='jobs';setRoute('settings','')},
     briefoauthsave:()=>{
