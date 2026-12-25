@@ -23,7 +23,6 @@ An offline-first, connected study, reading, and journaling workspace built to ru
 - `js/08a-events.js` — Declarative `ACTIONS` map delegation, closed-loop Reading → Cards/Lab generator, full `SFBus` mutator wiring, pointer/keyboard handlers.
 - `js/08b-sync-boot.js` — `SFHub` Cloud Sync, Electron weekly auto-backup bridge, PWA install / SW registration, IndexedDB hydration, and boot.
 - `js/28-drive-cloud.js` — Drive folder sync, overnight brief handoff, and remote kill-switch polling. No Apps Script deployment.
-- `js/29-bm-bridge.js` — Desktop only. Writes the learned Generation Matrix and neural tuning numbers to `exports/study-forge-signals.json` in the app data folder, where the BM project (Unity Spark GM) reads them at start.
 - `js/09-palette-shortcuts.js` — `⌘K` / `Ctrl+K` Command Palette, `⌘⇧F` / `Ctrl+Shift+F` Quick card, and flashcard/word-drill shortcuts (`Space`, `1–4`).
 - `desktop/` — Hardened OS launchers (`Start-StudyForge-Mac.command`, `Start-StudyForge-Windows.ps1` loopback-by-default with `-Lan` opt-in), Electron `9.0.0` wrapper (`package.json`, `main.js`, `preload.js`, `entitlements.mac.plist`, `README-MAC.md`), local cloud handler (`sf-cloud.mjs`, `sf-serve.mjs`), IBKR VPS Relay (`ibkr-relay-template.mjs`), and Linux VPS scripts (`vps/`).
 

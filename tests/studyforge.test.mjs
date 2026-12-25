@@ -5802,20 +5802,3 @@ test('background worker trains with the same code as the main thread', () => {
   assert.equal(JSON.stringify(replies[0].result.weights), JSON.stringify(local.weights));
   assert.equal(replies[0].result.promoted, local.promoted);
 });
-
-test('BM bridge shares only bounded tuning numbers and skips unchanged writes', async () => {
-  const writes = [];
-  const ctx = makeNeuralCtx({
-    SFNoteEngine: { ensureMatrix: () => ({ angleWeights: { if_cond: 1.4, connection: 90 }, clozeRatio: 0.31 }) },
-    SFDesktopBridge: { writeBmSignals: async s => { writes.push(s); return { ok: true }; } }
-  });
-  ctx.S.cards.push({ id: 'c1', front: 'private question', back: 'private answer', due: 0 });
-  vm.runInContext(fs.readFileSync(path.join(root, 'js/29-bm-bridge.js'), 'utf8'), ctx);
-  assert.equal((await ctx.SFBmBridge.publish()).ok, true);
-  assert.equal((await ctx.SFBmBridge.publish()).skipped, true);
-  assert.equal(writes.length, 1);
-  assert.equal(writes[0].generation.angleWeights.if_cond, 1.4);
-  assert.equal(writes[0].generation.angleWeights.connection, 2);
-  assert.ok(writes[0].exportedAt);
-  assert.doesNotMatch(JSON.stringify(writes[0]), /private/);
-});

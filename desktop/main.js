@@ -42,8 +42,6 @@ const appRoot = path.resolve(appDir) + path.sep;
 
 const BACKUP_DIR = path.join(app.getPath('documents'), 'StudyForge Backups');
 const WIN_STATE_PATH = path.join(app.getPath('userData'), 'window-state.json');
-const BM_SIGNALS_PATH = path.join(app.getPath('userData'), 'exports', 'study-forge-signals.json');
-const MAX_BM_SIGNALS_BYTES = 16 * 1024;
 const MAX_BACKUP_BYTES = 25 * 1024 * 1024;
 const WEEKLY_MS = 7 * 86400 * 1000;
 const ALLOWED_PERMISSIONS = new Set(['media', 'fullscreen', 'clipboard-sanitized-write']);
@@ -174,17 +172,6 @@ function handleBackupWrite(rawData, force) {
     sha256,
     ts: Date.now()
   };
-}
-
-// Tuning numbers for the BM project (Unity Spark GM), which reads this file when it starts.
-function writeBmSignals(signals) {
-  if (!signals || typeof signals !== 'object' || !signals.generation || !signals.generation.angleWeights) {
-    throw new Error('Invalid BM signals');
-  }
-  const json = JSON.stringify(signals, null, 2);
-  if (Buffer.byteLength(json, 'utf8') > MAX_BM_SIGNALS_BYTES) throw new Error('BM signals too large');
-  writeFileAtomicSync(BM_SIGNALS_PATH, json);
-  return { ok: true, path: BM_SIGNALS_PATH };
 }
 
 function loadWindowState() {
@@ -619,15 +606,6 @@ app.whenReady().then(() => {
   ipcMain.handle('sf:desktop-status', (event) => {
     assertTrustedIpcSender(event);
     return getBackupInfo();
-  });
-  ipcMain.handle('sf:bm-signals', (event, signals) => {
-    assertTrustedIpcSender(event);
-    try {
-      return writeBmSignals(signals);
-    } catch (err) {
-      logCrash('bm-signals-failed', err);
-      return { ok: false, error: (err && err.message) || 'Write failed' };
-    }
   });
   ipcMain.handle('sf:desktop-backup', (event, payload) => {
     assertTrustedIpcSender(event);
