@@ -6738,3 +6738,81 @@ test('paper research accepts a plain background string', async () => {
   await ctx.SFResearch.researchPapers('Nursing student');
   assert.match(asked, /about: Nursing student\./);
 });
+
+function makeRemember({ journal = [], goals = [], reminders = [], day = '2026-12-24' } = {}) {
+  const made = makeDecisionCtx({ mind: { journal, reminders, rev: {}, focus: {}, echoes: [] }, plan: { courses: [], events: [], transcripts: [], goals }, briefing: { place: 'Ottawa', query: 'nurse', preferences: { currentJob: 'x', currentPay: '1' } } });
+  made.ctx.normWord = s => String(s || '').toLowerCase();
+  made.ctx.logicalDay = () => day;
+  vm.runInContext(extractFunction('js/05-views-journal-mind-read.js', 'journalCrisis'), made.ctx);
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/32-remember.js'), 'utf8'), made.ctx);
+  return Object.assign(made, { rem: made.ctx.SFRemember, setDay: d => { made.ctx.logicalDay = () => d; } });
+}
+
+test('goal check-ins come sooner as the date gets closer and stop once answered', () => {
+  const near = { id: 'g1', title: 'Submit form', prog: 0, date: '2026-12-25', checkedAt: '2026-12-23' };
+  const far = { id: 'g2', title: 'Learn piano', prog: 20, date: '2027-06-01', checkedAt: '2026-12-10' };
+  const { rem, setDay, state, ctx } = makeRemember({ goals: [far, near] });
+  assert.equal(rem.goalCheck().goal.id, 'g1');
+  assert.match(rem.html(), /Due in 1 day\. How is it going\?/);
+  state.clarify = { firstAt: Date.now(), lastAskedAt: Date.now() };
+  assert.equal(ctx.SFBrain.clarifyDue(), true, 'A goal due tomorrow does not wait for the usual gap');
+  rem.answerGoal('g1', 'done');
+  assert.equal(near.prog, 100);
+  assert.equal(rem.goalCheck(), null, 'A distant goal checked two weeks ago can wait');
+  setDay('2027-01-01');
+  assert.equal(rem.goalCheck().goal.id, 'g2');
+  ctx.SFBus.emit('goal:updated', { id: 'g2' });
+  assert.equal(rem.goalCheck(), null, 'Moving the goal elsewhere counts as a check-in');
+});
+
+test('clarify asks about a real thread from months ago and saves the answer', () => {
+  const old = { id: 'j1', d: '2026-09-24', txt: 'Long shift today. I want to apply for the emergency placement before winter. Then I slept.' };
+  const recent = { id: 'j2', d: '2026-12-20', txt: 'I want to buy new shoes for clinic soon.' };
+  const { rem, state } = makeRemember({ journal: [old, recent] });
+  const m = rem.memory();
+  assert.equal(m.entry.id, 'j1');
+  assert.equal(m.line, 'I want to apply for the emergency placement before winter.');
+  assert.match(rem.html(), /Did that happen\?/);
+  assert.equal(rem.memory(), m, 'It must not change between screen updates');
+  assert.equal(rem.answerMemory('j1', 'save', '  '), false);
+  assert.equal(rem.answerMemory('j1', 'save', 'Yes, I start in March.'), true);
+  const saved = state.mind.journal.at(-1);
+  assert.equal(saved.txt, 'Yes, I start in March.');
+  assert.equal(saved.re, 'j1');
+  assert.equal(rem.memory(), null);
+});
+
+test('clarify never surprises with tender, crisis, copied or refused entries', () => {
+  const entry = (id, txt, extra) => Object.assign({ id, d: '2026-09-01', txt }, extra);
+  const blocked = [
+    entry('a', 'I want to visit the funeral home again next week.'),
+    entry('b', 'I decided I want to die and nobody noticed it.'),
+    entry('c', 'I think the kidney filters blood all day long.', { tag: 'Reading · Physiology p.4' }),
+    entry('d', 'I want to call my cousin back this month.', { recall: 'never' }),
+    entry('e', 'Companion: I think you did well with that today.', { tag: 'Live chat' }),
+    entry('f', 'Je veux parler du deuil avec ma famille bientôt.')
+  ];
+  blocked.forEach(j => assert.equal(makeRemember({ journal: [j] }).rem.memory(), null, j.id));
+  const fine = entry('z', 'I want to learn how to read an ECG properly.');
+  assert.ok(makeRemember({ journal: [fine] }).rem.memory());
+  assert.equal(makeRemember({ journal: [fine, { id: 'y', d: '2026-12-23', txt: 'My uncle passed away.' }] }).rem.memory(), null, 'Leave the past alone right after a hard day');
+});
+
+test('memory questions keep their distance and Not now waits a month', () => {
+  const lines = ['I want to learn how to read an ECG properly.', 'I decided to run three times every week.'];
+  const { rem, state, setDay } = makeRemember({ journal: lines.map((txt, i) => ({ id: 'j' + i, d: '2026-08-0' + (i + 1), txt })) });
+  const first = rem.memory().entry.id;
+  rem.answerMemory(first, 'later');
+  setDay('2026-12-26');
+  assert.equal(rem.memory(), null);
+  setDay('2027-01-02');
+  assert.notEqual(rem.memory().entry.id, first);
+  assert.equal(state.mind.journal.length, 2);
+});
+
+test('a due pinned reminder reaches the decision matrix', () => {
+  const { ctx } = makeRemember({ reminders: [{ id: 'r1', text: 'Call the clinic', dueDate: '2026-12-24', done: false }, { id: 'r2', text: 'Later', dueDate: '2027-02-01', done: false }] });
+  const top = ctx.SFBrain.topAction();
+  assert.equal(top.id, 'auto-reminder-r1');
+  assert.equal(top.title, 'Call the clinic');
+});

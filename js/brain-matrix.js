@@ -482,6 +482,20 @@ window.SFBrain = (() => {
       });
     }
 
+    if (sig.pinnedDue.length) {
+      const r0 = sig.pinnedDue[0];
+      quads.do.push({
+        id: 'auto-reminder-' + r0.id,
+        hint: { urgency: 0.9, impact: 0.82, effortMin: 5 },
+        auto: true,
+        source: 'Reminder',
+        title: r0.text,
+        detail: `You asked to be reminded${sig.pinnedDue.length > 1 ? ` · ${sig.pinnedDue.length - 1} more waiting` : ''}`,
+        cta: 'Open reminders',
+        action: { type: 'route', g: 'journal', s: 'write' }
+      });
+    }
+
     if (sig.dueEchoes.length) {
       quads.do.push({
         id: 'auto-echo',
@@ -1824,11 +1838,14 @@ Return ONLY valid JSON:
       const echo = clarifyEcho();
       const pending = S.brain && S.brain.eyeDiffPending;
       if (pending) return true;
-      if (!qs.length && !echo) return false;
+      const kept = window.SFRemember ? SFRemember.due() : { any: false, now: false };
+      if (!qs.length && !echo && !kept.any) return false;
       S.clarify = S.clarify || {};
       if (!S.clarify.firstAt) S.clarify.firstAt = Date.now();
       const age = Date.now() - S.clarify.firstAt;
       const last = S.clarify.lastAskedAt || 0;
+      // A goal due today or tomorrow does not wait for the usual gap.
+      if (kept.now) return true;
       const gap = age < 14 * 864e5 ? 8 * 3600e3 : 7 * 864e5;
       return !last || (Date.now() - last) >= gap;
     },
