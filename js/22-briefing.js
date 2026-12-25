@@ -180,6 +180,7 @@
     const role=String(data().query||'').trim().toLowerCase();
     if(!role&&isStudentNurse()){
       const title=String((job&&job.title)||'');
+      if(LICENSED.test(title))return false;
       if(STUDENT_OK.test(title))return true;
       if(NEEDS_LICENCE.test(title))return false;
     }

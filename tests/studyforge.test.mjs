@@ -1048,10 +1048,13 @@ test('student nurse search keeps student titles and skips licensed nurse titles'
   for (const title of ['hospital porter', 'patient attendant', 'patient care attendant', 'patient transport attendant', 'nursing extern', 'extern', 'attendant']) {
     assert.equal(fit(title), true, title);
   }
-  for (const title of ['Nurse Externship', 'Nursing Externship', 'Externship', 'Externe', 'Nurse Extern', 'Nursing Extern']) {
+  for (const title of ['Nurse Externship', 'Nursing Externship', 'Externship', 'Externe', 'Nurse Extern', 'Nursing Extern', 'Infirmière externe']) {
     assert.equal(fit(title), true, title);
   }
   for (const title of ['External Nurse Specialist', 'Health Reporter', 'external auditor', 'External Affairs Officer', 'Reporter']) {
+    assert.equal(fit(title), false, title);
+  }
+  for (const title of ['registered nurse externe', 'RN externe', 'infirmière autorisée externe', 'registered nurse externship']) {
     assert.equal(fit(title), false, title);
   }
   const kept = ctx.SFJobs.keepStrongJobs([
@@ -1065,9 +1068,14 @@ test('student nurse search keeps student titles and skips licensed nurse titles'
     { title: 'Nursing Externship', pay: '$29.50 hourly' },
     { title: 'Externship', pay: '$30.00 hourly' },
     { title: 'Externe', pay: '$30.50 hourly' },
+    { title: 'Infirmière externe', pay: '$31.00 hourly' },
+    { title: 'registered nurse externe', pay: '$40.00 hourly' },
+    { title: 'RN externe', pay: '$41.00 hourly' },
+    { title: 'infirmière autorisée externe', pay: '$42.00 hourly' },
+    { title: 'registered nurse externship', pay: '$43.00 hourly' },
     { title: 'registered nurse', pay: '$45.00 hourly' }
   ]).map(job => job.title).join();
-  assert.equal(kept, 'personal support worker,hospital porter,patient attendant,nursing extern,Nurse Externship,Nursing Externship,Externship,Externe');
+  assert.equal(kept, 'personal support worker,hospital porter,patient attendant,nursing extern,Nurse Externship,Nursing Externship,Externship,Externe,Infirmière externe');
 });
 
 test('empty resume with a Nursing program searches student roles', () => {
