@@ -113,7 +113,7 @@
   // A nursing student cannot apply to RN/RPN posts. Keep the catalog pay floor unless the user sets a minimum.
   const LICENSED=/\b(rn|rpn|lpn|registered (practical )?nurse|licensed practical nurse|staff nurse|clinic nurse|nurse practitioner|charge nurse|nurse manager|clinical nurse educator|licensed nursing assistant|nursing supervisor|director of nursing|infirmi[eè]re? (autoris[ée]e?|auxiliaire|praticienne?))\b/i;
   const NEEDS_LICENCE=/\b(registered (practical )?nurse|licensed practical nurse|rn|rpn|lpn|nurse practitioner|staff nurse|charge nurse|clinic nurse|nurse manager|clinical nurse educator|licensed nursing assistant|nursing supervisor|director of nursing|nursing|nurses?|infirmi[eè]re?s?)\b/i;
-  const STUDENT_OK=/personal support|\bpsw\b|care aide|health ?care aide|nurs(?:e'?s?|ing) aide|orderly|porter|patient (care|transport|attendant)|attendant|nursing student|student nurse|[ée]tudiante?\s+infirmi[eè]re?|extern|pr[ée]pos[ée]e?|aide[- ]soignant/i;
+  const STUDENT_OK=/personal support|\bpsw\b|care aide|health ?care aide|nurs(?:e'?s?|ing) aide|orderly|\bporters?\b|patient (care|transport|attendant)|\battendants?\b|nursing student|student nurse|[ée]tudiante?\s+infirmi[eè]re?|\bexterns?\b|pr[ée]pos[ée]e?|aide[- ]soignant/i;
   const STUDENT_JOB=/\b(student|[ée]tudiante?)\b/i;
   const nursingProgram=()=>{
     const ctx=collectJobContext();
@@ -136,7 +136,15 @@
     return list;
   };
   const payFloor=()=>{
-    const own=parseFloat(String(data().preferences.minPay||'').replace(/[^0-9.]/g,''));
+    let s=String(data().preferences.minPay||'').replace(/[^0-9.,]/g,'');
+    const comma=s.lastIndexOf(','),dot=s.lastIndexOf('.');
+    if(comma>=0&&dot>=0)s=comma>dot?s.replace(/\./g,'').replace(',','.'):s.replace(/,/g,'');
+    else if(comma>=0){
+      s=s.replace(/,/g,'.');
+      const parts=s.split('.');
+      if(parts.length>2)s=parts.slice(0,-1).join('')+'.'+parts[parts.length-1];
+    }
+    const own=parseFloat(s);
     return own>0?{min:own,own:true}:{min:PAY_FLOOR,own:false};
   };
   const deriveJobQuery=()=>{

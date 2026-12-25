@@ -1011,6 +1011,29 @@ test('nursing students see student-level roles above the pay floor, not licensed
   assert.equal(ctx.SFJobs.deriveJobQuery(), 'nurse');
 });
 
+test('comma decimals in minimum pay stay hourly floors', () => {
+  const state = { briefing: { preferences: { resume: 'Nursing student in Ottawa.' }, accounts: {}, jobs: [], results: [] }, me: { bg: '' }, studyUnits: [], mind: { journal: [] } };
+  const ctx = makeBrowserCtx({ S: state, esc: s => s, save: () => {}, render: () => {}, toast: () => {}, ACTIONS: {}, val: () => '', document: { addEventListener() {} } });
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/22-briefing.js'), 'utf8'), ctx);
+  const titles = () => ctx.SFJobs.keepStrongJobs([
+    { title: 'personal support worker', pay: '$28.00 hourly' },
+    { title: 'personal support worker', pay: '$23.00 hourly' },
+    { title: 'personal support worker', pay: '$22.50 hourly' },
+    { title: 'personal support worker', pay: '$22.00 hourly' },
+    { title: 'registered nurse', pay: '$45.00 hourly' }
+  ]).map(job => `${job.title}:${job.pay}`).join();
+  const keptAt22 = 'personal support worker:$28.00 hourly,personal support worker:$23.00 hourly,personal support worker:$22.50 hourly,personal support worker:$22.00 hourly';
+  const keptAt2250 = 'personal support worker:$28.00 hourly,personal support worker:$23.00 hourly,personal support worker:$22.50 hourly';
+  for (const minPay of ['22', '$22', '$22/hour', '22/hour']) {
+    state.briefing.preferences.minPay = minPay;
+    assert.equal(titles(), keptAt22, minPay);
+  }
+  for (const minPay of ['22.50', '22,50', '$22,50', '22,50/hour', '$22,50/hour']) {
+    state.briefing.preferences.minPay = minPay;
+    assert.equal(titles(), keptAt2250, minPay);
+  }
+});
+
 test('student nurse search keeps student titles and skips licensed nurse titles', () => {
   const state = { briefing: { preferences: { resume: 'Nursing student in Ottawa.' }, accounts: {}, jobs: [], results: [] }, me: { bg: '' }, studyUnits: [], plan: { transcripts: [] }, mind: { journal: [] } };
   const ctx = makeBrowserCtx({ S: state, esc: s => s, save: () => {}, render: () => {}, toast: () => {}, ACTIONS: {}, val: () => '', document: { addEventListener() {} } });
@@ -1022,6 +1045,20 @@ test('student nurse search keeps student titles and skips licensed nurse titles'
   for (const title of ['personal support worker', 'health care aide', 'nursing student', 'porter', 'student nurse', 'nurse aide', "nurse's aide", 'nurses aide', 'Nursing aide', 'Étudiante infirmière', 'étudiant infirmier']) {
     assert.equal(fit(title), true, title);
   }
+  for (const title of ['hospital porter', 'patient attendant', 'patient care attendant', 'patient transport attendant', 'nursing extern', 'extern', 'attendant']) {
+    assert.equal(fit(title), true, title);
+  }
+  for (const title of ['External Nurse Specialist', 'Health Reporter', 'external auditor', 'External Affairs Officer', 'Reporter']) {
+    assert.equal(fit(title), false, title);
+  }
+  const kept = ctx.SFJobs.keepStrongJobs([
+    { title: 'External Nurse Specialist', pay: '$40.00 hourly' },
+    { title: 'Health Reporter', pay: '$35.00 hourly' },
+    { title: 'personal support worker', pay: '$28.00 hourly' },
+    { title: 'hospital porter', pay: '$27.00 hourly' },
+    { title: 'registered nurse', pay: '$45.00 hourly' }
+  ]).map(job => job.title).join();
+  assert.equal(kept, 'personal support worker,hospital porter');
 });
 
 test('empty resume with a Nursing program searches student roles', () => {
