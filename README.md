@@ -29,6 +29,7 @@ An offline-first, connected study, reading, and journaling workspace built to ru
 - `js/28-drive-cloud.js` — Drive folder sync, overnight brief handoff, and remote kill-switch polling. No Apps Script deployment.
 - `js/29-study-topics.js` — One recency-weighted topic list from reviewed cards, reading, imports and journal entries, used by job matching and literature.
 - `js/30-literature-picks.js` — Open-access paper picks from Europe PMC for the current study topics. Only topic words are sent.
+- `scripts/collect-jobs.mjs` — Runs daily in GitHub Actions and saves public Job Bank postings for a fixed list of cities to the `job-data` branch. The installed web app reads that file and filters it on the device.
 - `js/09-palette-shortcuts.js` — `⌘K` / `Ctrl+K` Command Palette, `⌘⇧F` / `Ctrl+Shift+F` Quick card, and flashcard/word-drill shortcuts (`Space`, `1–4`).
 - `desktop/` — Hardened OS launchers (`Start-StudyForge-Mac.command`, `Start-StudyForge-Windows.ps1` loopback-by-default with `-Lan` opt-in), Electron `9.0.0` wrapper (`package.json`, `main.js`, `preload.js`, `entitlements.mac.plist`, `README-MAC.md`), local cloud handler (`sf-cloud.mjs`, `sf-serve.mjs`), IBKR VPS Relay (`ibkr-relay-template.mjs`), and Linux VPS scripts (`vps/`).
 
