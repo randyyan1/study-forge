@@ -284,6 +284,17 @@ function startLocalServer() {
         return;
       }
 
+      if (urlPath === '/sf-game') {
+        try {
+          const link = await import(pathToFileURL(path.join(__dirname, 'sf-game-link.mjs')).href);
+          await link.handleGameLinkHttp(req, res);
+        } catch (_) {
+          res.writeHead(500);
+          res.end('Game link failed');
+        }
+        return;
+      }
+
       if (urlPath === '/job-proxy') {
         let target = '';
         try { target = new URL(req.url || '/', 'http://127.0.0.1').searchParams.get('url') || ''; } catch (_) {}

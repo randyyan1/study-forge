@@ -835,6 +835,8 @@ window.SFNeuralNet = (() => {
       bySection.mind[0] = clamp(bySection.mind[0] * 0.8 + (1 - bv[6]) * 0.2, 0, 1); // freshness (1 - fatigue)
     }
 
+    if (typeof window !== 'undefined' && window.SFGameLink) SFGameLink.blendSections(bySection);
+
     const flat = [];
     SECTIONS.forEach(sec => {
       const gain = clamp(Number(net.sectionGains[sec]) || 1.0, 0.2, 2.5);
@@ -1565,10 +1567,16 @@ window.SFNeuralNet = (() => {
     const gmGates = getGenMatrixGates();
     let promotedCount = 0;
     const q = [];
+    const link = typeof window !== 'undefined' ? window.SFGameLink : null;
+    const rng = seededRand(sb.net.steps + 1);
     for (let i = 0; i < n; i++) {
       const sec = SECTIONS[(sb.net.steps + i) % SECTIONS.length];
       const rBoost = 0.65 + (enc.bySection[sec] ? enc.bySection[sec][0] * 0.4 : 0);
-      const s = sanitizeSample(sec, clamp(rBoost, 0.4, 1.2), enc.flat, { source: 'epoch', demo: true, recallY: sec === 'study' ? 0.85 : 0.75, sec: 6 + (i % 7) }, { allowSynthetic: true });
+      // With play data from the game, simulated answers follow the person's own timing and late-session drop
+      const sec0 = 6 + (i % 7);
+      const humanSec = link ? link.simulatedSec(rng, sec0) : null;
+      const miss = (sec === 'study' ? 0.15 : 0.25) * (link ? link.simulatedMissScale(i / n) : 1);
+      const s = sanitizeSample(sec, clamp(rBoost, 0.4, 1.2), enc.flat, { source: 'epoch', demo: true, recallY: 1 - miss, sec: humanSec == null ? sec0 : humanSec }, { allowSynthetic: true });
       if (!s) continue;
       if (i >= 4 && i % 5 === 0) {
         pushValidation(s, sb.heavy);

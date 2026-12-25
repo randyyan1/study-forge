@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { handleSfCloudHttp } from './sf-cloud.mjs';
+import { handleGameLinkHttp } from './sf-game-link.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const port = +process.env.SF_PORT || 8766;
@@ -32,6 +33,10 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || '/', 'http://127.0.0.1');
   if (url.pathname === '/sf-cloud') {
     await handleSfCloudHttp(req, res);
+    return;
+  }
+  if (url.pathname === '/sf-game') {
+    await handleGameLinkHttp(req, res);
     return;
   }
   if (url.pathname === '/job-proxy') {

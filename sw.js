@@ -1,5 +1,5 @@
 /* StudyForge v8 Offline-First App Shell + CDN Runtime/Pre-Warm Cache Service Worker */
-const SHELL_CACHE = 'studyforge-v8-shell-v113';
+const SHELL_CACHE = 'studyforge-v8-shell-v114';
 const CDN_CACHE = 'studyforge-v8-cdn-v1';
 const APP_SHELL = [
   './',
@@ -19,6 +19,7 @@ const APP_SHELL = [
   './js/02-navigation-state.js',
   './js/brain-matrix.js',
   './js/21-behavior-telemetry.js',
+  './js/29-game-link.js',
   './js/20-personal-neural-net.js',
   './js/26-journal-companion.js',
   './data/journal-companion-pretrain.json',
@@ -113,7 +114,7 @@ self.addEventListener('fetch', event => {
   const url = new URL(req.url);
 
   // Skip Electron desktop loopback bridge endpoints
-  if (url.pathname.startsWith('/__desktop/') || url.pathname === '/sf-cloud' || url.pathname === '/job-proxy') return;
+  if (url.pathname.startsWith('/__desktop/') || url.pathname === '/sf-cloud' || url.pathname === '/sf-game' || url.pathname === '/job-proxy') return;
 
   // Cache Three.js, PDF.js, Fonts, and EN/FR Scrabble dictionaries once fetched so offline launches work 100%
   if (url.origin !== self.location.origin) {

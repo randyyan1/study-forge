@@ -68,6 +68,7 @@ function runChecks(root) {
     'desktop/ibkr-relay-template.mjs',
     'desktop/sf-serve.mjs',
     'desktop/sf-cloud.mjs',
+    'desktop/sf-game-link.mjs',
     ...list(root, 'tests', '.mjs'),
     ...list(root, 'scripts', '.mjs'),
   ];

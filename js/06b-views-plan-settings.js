@@ -465,6 +465,15 @@ function renderSettings(v){
         </div>
       </div>`:'';
 
+      const gl=window.SFGameLink?SFGameLink.status():null;
+      const glLine=!gl?'':!gl.enabled?'Off. Nothing is shared with the game.':gl.active?`${gl.samples} decisions read from the game${gl.exportedAt?', last on '+new Date(gl.exportedAt).toLocaleDateString():''}. They shape simulated practice and slightly adjust focus and pace.`:`${gl.samples} of ${gl.needed} decisions needed. Play the game on this computer, or load its file.`;
+      const glHtml=gl?`<div class="c sq-card">
+        <div class="pillbar" style="margin-bottom:8px;flex-wrap:wrap;gap:8px"><h2 style="margin:0">Unity Spark GM link</h2><button class="b sm" style="margin:0" data-a="gamelinktog">${gl.enabled?'Turn off':'Turn on'}</button></div>
+        <div class="m">${esc(glLine)}</div>
+        <div class="m" style="margin-top:4px">The game gets matrix weights and study rates only. It never gets your cards, notes or journal.</div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px"><button class="b sm" style="margin:0" data-a="gamelinksave">Save file for the game</button><button class="b sm" style="margin:0" data-a="gamelinkload">Load file from the game</button></div>
+      </div>`:'';
+
       const cards=S.cards||[];
       const timed=cards.filter(c=>+c.avgSec>0);
       const avgCardSec=timed.length?(timed.reduce((a,c)=>a+(+c.avgSec||0),0)/timed.length).toFixed(1)+'s':'—';
@@ -477,7 +486,7 @@ function renderSettings(v){
       const modCount=(window.SFModules?SFModules.tabs.length+SFModules.models.length+SFModules.problems.length:0);
 
       const B=typeof bookStats==='function'?bookStats():{n:0,pages:0,min:0,streak:0};
-      devBody=nnHtml+`<div class="c sq-card" style="margin-bottom:12px">
+      devBody=nnHtml+glHtml+`<div class="c sq-card" style="margin-bottom:12px">
         <div class="pillbar" style="margin-bottom:8px"><h2>Book stats</h2></div>
         <div class="mgrid m4">
           <div class="mbox"><b>${B.n}</b><span>Books finished</span></div>

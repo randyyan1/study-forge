@@ -24,6 +24,7 @@
       "main.js",
       "preload.js",
       "sf-cloud.mjs",
+      "sf-game-link.mjs",
       "package.json",
       "icon.icns",
       "entitlements.mac.plist",
