@@ -832,6 +832,35 @@ window.SFNoteEngine = (() => {
     return made;
   }
 
+  // Nursing action and threshold sentences get cards from their own words.
+  // Generic "causes" sentences stay on the existing generator so physiology cards are unchanged.
+  const ACTION_START = /^(?:do not|don't|never|hold|withhold|stop|discontinue|notify|call|report|check|assess|monitor|verify|ensure|measure|take|give|administer|apply|place|position|elevate|raise|lower|avoid|start|document|ne pas|ne jamais|s'assurer|suspend|arr[êe]t|cess|avis|appel|v[ée]rifi|[ée]valu|surveill|administr|donn|mesur|prendre|prenez|plac|install|positionn|[ée]lev|[ée]vit|reten)[a-zà-ÿ]*(?![a-zà-ÿ])/i;
+  const THRESHOLD = /(?<![\w.,])\d+(?:[.,]\d+)?(?:\/\d+)?(?:\s*(?:to|à|-|–)\s*\d+(?:[.,]\d+)?)?\s*(?:(?:bpm|mmol\/L|mEq\/L|mg\/dL|mmHg|mcg|mg|mL(?:\/h(?:ours?|r)?)?|L\/min|kg|g|°C|minutes?|min|seconds?|secondes?|hours?|heures?|units?|unités?|battements(?:\/min| par minute)?|breaths\/min)(?![a-zà-ÿ])|%)/gi;
+
+  function clinicalCards(raw) {
+    const text = String(raw || '').trim().replace(/\.$/, '').replace(/’/g, "'");
+    if (!text || /^#/.test(text)) return [];
+    const fr = /[àâçéèêëîïôûù]|(?:^|\s)(?:si|avant|ne pas|le|la|les|une?|des)\s/i.test(text);
+    const out = [];
+    const add = (front, back, angle) => out.push({ front, back, angle, sourceText: raw, clinical: true });
+    const actionCard = (lead, action, angle) => add(
+      fr ? `${lead} : que devez-vous faire ?` : `${lead}: what should you do?`, action, angle);
+    let m;
+    if ((m = text.match(/^((?:if|when|whenever|si|lorsque|quand|s')\s*[^,]+),\s*(.+)$/i)) && ACTION_START.test(m[2])) {
+      actionCard(m[1], m[2], 'if_cond');
+    } else if ((m = text.match(/^((?:before|avant)(?![a-zà-ÿ])[^,]+),\s*(.+)$/i)) && ACTION_START.test(m[2])) {
+      actionCard(m[1], m[2], 'before_if');
+    } else if ((m = text.match(/^(.+?)\s+((?:if|si|when|lorsque)\s+.+)$/i)) && ACTION_START.test(m[1])) {
+      actionCard(m[2].charAt(0).toUpperCase() + m[2].slice(1), m[1], 'if_cond');
+    }
+    THRESHOLD.lastIndex = 0;
+    (text.match(THRESHOLD) || []).forEach(num => {
+      add(text.replace(num, () => `{{c1::${num}}}`), num, 'if_cond');
+    });
+    THRESHOLD.lastIndex = 0;
+    return out;
+  }
+
   function generateFromText(rawText, opts = {}) {
     const m = ensureMatrix();
     const nnMod = (typeof window !== 'undefined' && window.SFNeuralNet && SFNeuralNet.isEnabled && SFNeuralNet.isEnabled() && SFNeuralNet.getGenMatrixModulation)
@@ -881,7 +910,10 @@ window.SFNoteEngine = (() => {
 
     // Track entity index across propositions for Connections
     const entityMap = {};
+    const clinical = props.map(p => clinicalCards(p.raw));
+    const hasActionCard = idx => clinical[idx].some(c => !/\{\{c\d+::/.test(c.front));
     props.forEach((p, idx) => {
+      if (hasActionCard(idx)) return;
       p.entities.forEach(ent => {
         const k = ent.toLowerCase();
         if (!entityMap[k]) entityMap[k] = [];
@@ -890,6 +922,11 @@ window.SFNoteEngine = (() => {
     });
 
     props.forEach((p, idx) => {
+      if (hasActionCard(idx)) {
+        clinical[idx].forEach(c => pushCand(c.front, c.back, c.angle, { sourceText: c.sourceText, clinical: true }));
+        return;
+      }
+      clinical[idx].forEach(c => pushCand(c.front, c.back, c.angle, { sourceText: c.sourceText, clinical: true }));
       const subject = p.subject || p.anchor;
       let label = p.condClause || p.anchor;
       if (/^its\b/i.test(label) && subject) label = label.replace(/^its\b/i, /^(?:the)\s+/i.test(p.raw) ? `the ${subject}` : subject);
@@ -1003,6 +1040,26 @@ window.SFNoteEngine = (() => {
       usedFront.add(key);
       selected.push(item);
     };
+    // Grounded clinical cards still land when earlier passes have filled maxCards.
+    const takeClinical = item => {
+      if (!item) return;
+      const key = String(item.front || '').toLowerCase();
+      if (usedFront.has(key)) return;
+      if (selected.length < maxCards) {
+        usedFront.add(key);
+        selected.push(item);
+        return;
+      }
+      let worst = -1;
+      for (let i = 0; i < selected.length; i++) {
+        if (selected[i].clinical) continue;
+        if (worst < 0 || (selected[i].score || 0) < (selected[worst].score || 0)) worst = i;
+      }
+      if (worst < 0) return;
+      usedFront.delete(String(selected[worst].front || '').toLowerCase());
+      usedFront.add(key);
+      selected[worst] = item;
+    };
     const seenSource = new Set();
     ranked.forEach(item => {
       const src = String(item.sourceText || '');
@@ -1011,6 +1068,16 @@ window.SFNoteEngine = (() => {
       take(item);
     });
     ranked.forEach(take);
+    // Threshold blanks are phrases such as "60 bpm", which the single-word source check rejects.
+    clinical.flat().forEach(c => {
+      const blank = (String(c.front || '').match(/\{\{c\d+::([^:}]+)(?:::[^}]+)?\}\}/i) || [])[1];
+      const source = String(c.sourceText || '');
+      const grounded = blank
+        ? source.toLowerCase().includes(String(blank).toLowerCase())
+        : groundedIn(c.back, source);
+      if (!grounded || ungrammaticalFront(c.front)) return;
+      takeClinical(Object.assign({}, c, { align: m.preferredAlign, score: 10, quality: 1, clinical: true }));
+    });
     if (!selected.length) {
       candidates.filter(c => (groundedIn(c.back, sourceAll) || /\{\{c\d+::/.test(c.front)) && !ungrammaticalFront(c.front) && !weakAnchorFront(c.front, c.sourceText || sourceAll) && !inventedClaim(c, c.sourceText || sourceAll)).slice(0, maxCards).forEach(c => selected.push(c));
     }

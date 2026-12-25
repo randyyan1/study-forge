@@ -618,7 +618,7 @@ test('startup network grows specialist nodes before real study data arrives', ()
 });
 
 test('job previews parse radius results and set apply urgency from current pay', () => {
-  const state = { briefing: { preferences: { resume: 'Nursing student in Ottawa. Bilingual French and English. Hospital clinical placement and patient care.' }, accounts: {}, jobs: [], results: [] }, me: { bg: '' }, cards: [], studyUnits: [{ program: 'Nursing', course: 'Pathophysiology', year: 'Year 2', unit: 'Cardiac' }], plan: { courses: [], events: [{ title: 'Hospital placement' }], transcripts: [{ programName: 'Nursing', gpa: 3.4, courses: [{ name: 'Clinical placement' }] }] }, problems: { matrixPointers: [{ unit: 'Shock' }] } };
+  const state = { briefing: { preferences: { resume: 'Registered nurse in Ottawa. Bilingual French and English. Hospital clinical placement and patient care.' }, accounts: {}, jobs: [], results: [] }, me: { bg: '' }, cards: [], studyUnits: [{ program: 'Nursing', course: 'Pathophysiology', year: 'Year 2', unit: 'Cardiac' }], plan: { courses: [], events: [{ title: 'Hospital placement' }], transcripts: [{ programName: 'Nursing', gpa: 3.4, courses: [{ name: 'Clinical placement' }] }] }, problems: { matrixPointers: [{ unit: 'Shock' }] } };
   const ctx = makeBrowserCtx({
     S: state,
     esc: s => String(s || ''),
@@ -669,6 +669,7 @@ test('job previews parse radius results and set apply urgency from current pay',
   assert.match(settings, /Instagram/);
   assert.match(settings, /LinkedIn/);
   assert.match(settings, /Indeed/);
+  assert.match(settings, /Minimum pay/);
   assert.doesNotMatch(settings, /client ID|Job Bank/i);
   const home = fs.readFileSync(path.join(root, 'js/22-briefing.js'), 'utf8');
   assert.doesNotMatch(home, /Connect AI in settings/);
@@ -841,6 +842,34 @@ test('journal weekly and monthly analysis appear only when entries warrant them'
   assert.equal(ctx.journalCrisis('I want to die'), true);
   assert.equal(ctx.journalCrisis('I feel unsafe inside my own head tonight.'), true);
   assert.equal(ctx.journalCrisis('Je veux me tuer ce soir.'), true);
+  assert.equal(ctx.journalCrisis("I don't want to live."), true);
+  assert.equal(ctx.journalCrisis("I don't want to live anymore."), true);
+  assert.equal(ctx.journalCrisis('Je ne veux plus vivre.'), true);
+  assert.equal(ctx.journalCrisis("Je n'ai plus envie de vivre."), true);
+  assert.equal(ctx.journalCrisis("I don't want to live in Ottawa."), false);
+  assert.equal(ctx.journalCrisis("I don't want to live in Toronto"), false);
+  assert.equal(ctx.journalCrisis("I don't want to live at home"), false);
+  assert.equal(ctx.journalCrisis("I don't want to live with this pain."), false);
+  assert.equal(ctx.journalCrisis("I don't want to live with my parents."), false);
+  assert.equal(ctx.journalCrisis("I don't want to live on campus."), false);
+  assert.equal(ctx.journalCrisis("I don't want to live like this."), false);
+  assert.equal(ctx.journalCrisis("I don't want to live through another exam week."), false);
+  assert.equal(ctx.journalCrisis("I don't want to live here."), false);
+  assert.equal(ctx.journalCrisis("I don't want to live there."), false);
+  assert.equal(ctx.journalCrisis("I don't want to live alone."), false);
+  assert.equal(ctx.journalCrisis('Je ne veux plus vivre ici.'), false);
+  assert.equal(ctx.journalCrisis('Je ne veux pas vivre avec mes parents.'), false);
+  assert.equal(ctx.journalCrisis('Je ne veux plus vivre seule.'), false);
+  assert.equal(ctx.journalCrisis("I don't want to live anymore in Toronto"), false);
+  assert.equal(ctx.journalCrisis("I don't want to live anymore at home"), false);
+  assert.equal(ctx.journalCrisis('Je ne veux plus vivre à Montréal'), false);
+  assert.equal(ctx.journalCrisis('Je ne veux plus vivre dans cette ville'), false);
+  assert.equal(ctx.journalCrisis('Je ne veux plus vivre chez mes parents'), false);
+  assert.equal(ctx.journalCrisis("J'ai encore plus envie de vivre."), false);
+  assert.equal(ctx.journalCrisis("J'ai envie de plus vivre."), false);
+  assert.equal(ctx.journalCrisis("J'ai encore plus le goût de vivre."), false);
+  assert.equal(ctx.journalCrisis('plus envie de vivre'), false);
+  assert.equal(ctx.journalCrisis('I want to disappear into clinical.'), false);
   assert.match(ctx.journalLocalReply('Clinical was heavy and I could not sleep.', false), /still open|here with what you just wrote|hear|Clinical|sleep/i);
   assert.doesNotMatch(ctx.journalLocalReply('Clinical was heavy and I could not sleep.', false), /how did that make you feel/i);
 });
@@ -941,12 +970,12 @@ test('job query stays with domain unless driving work is recurrent and no domain
     addDays: (d, n) => { const dt = new Date(d + 'T12:00:00'); dt.setDate(dt.getDate() + n); return dt.toISOString().slice(0, 10); }
   });
   vm.runInContext(briefing, ctx);
-  assert.equal(ctx.SFJobs.deriveJobQuery(), 'nurse');
+  assert.equal(ctx.SFJobs.deriveJobQuery(), 'personal support worker');
   assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'delivery driver' }), false);
 
   state.mind.journal = [];
   for (let i = 0; i < 8; i++) state.mind.journal.push({ d: ctx.addDays('2026-12-23', -i), txt: 'I like driving. The road is quiet.' });
-  assert.equal(ctx.SFJobs.deriveJobQuery(), 'nurse');
+  assert.equal(ctx.SFJobs.deriveJobQuery(), 'personal support worker');
   assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'delivery driver' }), false);
 
   state.briefing.preferences.resume = '';
@@ -956,6 +985,84 @@ test('job query stays with domain unless driving work is recurrent and no domain
   for (let i = 0; i < 8; i++) state.mind.journal.push({ d: ctx.addDays('2026-12-23', -i), txt: 'I want a driving job and evening delivery routes.' });
   assert.equal(ctx.SFJobs.deriveJobQuery(), 'driver');
   assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'delivery driver' }), true);
+});
+
+test('nursing students see student-level roles above the pay floor, not licensed ones', () => {
+  const state = { briefing: { preferences: { resume: 'Nursing student in Ottawa.' }, accounts: {}, jobs: [], results: [] }, me: { bg: '' }, studyUnits: [], mind: { journal: [] } };
+  const ctx = makeBrowserCtx({ S: state, esc: s => s, save: () => {}, render: () => {}, toast: () => {}, ACTIONS: {}, val: () => '', document: { addEventListener() {} } });
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/22-briefing.js'), 'utf8'), ctx);
+  assert.equal(ctx.SFJobs.isStudentNurse(), true);
+  assert.equal(ctx.SFJobs.jobQueries().join('|'), 'personal support worker|health care aide|nursing student|porter');
+  const titles = () => ctx.SFJobs.keepStrongJobs([
+    { title: 'personal support worker', pay: '$28.00 hourly' },
+    { title: 'personal support worker', pay: '$23.00 hourly' },
+    { title: 'registered nurse', pay: '$45.00 hourly' },
+    { title: 'staff nurse', pay: '$36.00 hourly' }
+  ]).map(job => `${job.title}:${job.pay}`).join();
+  assert.equal(titles(), 'personal support worker:$28.00 hourly');
+  state.briefing.preferences.minPay = '22';
+  assert.equal(titles(), 'personal support worker:$28.00 hourly,personal support worker:$23.00 hourly');
+  for (const minPay of ['$22', '$22/hour', '22/hour']) {
+    state.briefing.preferences.minPay = minPay;
+    assert.equal(titles(), 'personal support worker:$28.00 hourly,personal support worker:$23.00 hourly', minPay);
+  }
+  state.briefing.preferences.currentJob = 'Registered nurse';
+  assert.equal(ctx.SFJobs.isStudentNurse(), false);
+  assert.equal(ctx.SFJobs.deriveJobQuery(), 'nurse');
+});
+
+test('student nurse search keeps student titles and skips licensed nurse titles', () => {
+  const state = { briefing: { preferences: { resume: 'Nursing student in Ottawa.' }, accounts: {}, jobs: [], results: [] }, me: { bg: '' }, studyUnits: [], plan: { transcripts: [] }, mind: { journal: [] } };
+  const ctx = makeBrowserCtx({ S: state, esc: s => s, save: () => {}, render: () => {}, toast: () => {}, ACTIONS: {}, val: () => '', document: { addEventListener() {} } });
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/22-briefing.js'), 'utf8'), ctx);
+  const fit = title => ctx.SFJobs.jobFitsProfile({ title });
+  for (const title of ['Licensed Practical Nurse', 'Clinic Nurse', 'Nurse Manager', 'Nurse', 'Clinical Nurse Educator', 'licensed nursing assistant', 'registered nurse', 'Nursing supervisor', 'director of nursing']) {
+    assert.equal(fit(title), false, title);
+  }
+  for (const title of ['personal support worker', 'health care aide', 'nursing student', 'porter', 'student nurse', 'nurse aide', "nurse's aide", 'nurses aide', 'Nursing aide', 'Étudiante infirmière', 'étudiant infirmier']) {
+    assert.equal(fit(title), true, title);
+  }
+});
+
+test('empty resume with a Nursing program searches student roles', () => {
+  const unitState = { briefing: { preferences: { resume: '' }, accounts: {}, jobs: [], results: [] }, me: { bg: '' }, studyUnits: [{ program: 'Nursing', course: 'Pathophysiology' }], plan: { courses: [], transcripts: [] }, mind: { journal: [] }, problems: { matrixPointers: [] } };
+  const unitCtx = makeBrowserCtx({ S: unitState, esc: s => s, save: () => {}, render: () => {}, toast: () => {}, ACTIONS: {}, val: () => '', document: { addEventListener() {} } });
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/22-briefing.js'), 'utf8'), unitCtx);
+  assert.equal(unitCtx.SFJobs.isStudentNurse(), true);
+  assert.equal(unitCtx.SFJobs.deriveJobQuery(), 'personal support worker');
+  assert.equal(unitCtx.SFJobs.jobFitsProfile({ title: 'registered nurse' }), false);
+  assert.equal(unitCtx.SFJobs.jobFitsProfile({ title: 'personal support worker' }), true);
+
+  const transcriptState = { briefing: { preferences: { resume: '' }, accounts: {}, jobs: [], results: [] }, me: { bg: '' }, studyUnits: [], plan: { courses: [], transcripts: [{ programName: 'Nursing', courses: [] }] }, mind: { journal: [] }, problems: { matrixPointers: [] } };
+  const transcriptCtx = makeBrowserCtx({ S: transcriptState, esc: s => s, save: () => {}, render: () => {}, toast: () => {}, ACTIONS: {}, val: () => '', document: { addEventListener() {} } });
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/22-briefing.js'), 'utf8'), transcriptCtx);
+  assert.equal(transcriptCtx.SFJobs.isStudentNurse(), true);
+  assert.equal(transcriptCtx.SFJobs.deriveJobQuery(), 'personal support worker');
+  assert.equal(transcriptCtx.SFJobs.jobFitsProfile({ title: 'Nurse' }), false);
+});
+
+test('licensed current jobs leave student nurse search', () => {
+  for (const currentJob of ['licensed practical nurse', 'lpn', 'staff nurse', 'clinic nurse', 'nurse practitioner', 'registered nurse', 'charge nurse', 'nurse manager', 'clinical nurse educator', 'licensed nursing assistant', 'nursing supervisor', 'director of nursing']) {
+    const state = { briefing: { preferences: { resume: '', currentJob }, accounts: {}, jobs: [], results: [] }, me: { bg: '' }, studyUnits: [{ program: 'Nursing' }], plan: { courses: [], transcripts: [{ programName: 'Nursing', courses: [] }] }, mind: { journal: [] }, problems: { matrixPointers: [] } };
+    const ctx = makeBrowserCtx({ S: state, esc: s => s, save: () => {}, render: () => {}, toast: () => {}, ACTIONS: {}, val: () => '', document: { addEventListener() {} } });
+    vm.runInContext(fs.readFileSync(path.join(root, 'js/22-briefing.js'), 'utf8'), ctx);
+    assert.equal(ctx.SFJobs.isStudentNurse(), false, currentJob);
+    assert.equal(ctx.SFJobs.deriveJobQuery(), 'nurse', currentJob);
+    assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'registered nurse' }), true, currentJob);
+    assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'staff nurse' }), true, currentJob);
+  }
+});
+
+test('student-labeled current jobs stay in student nurse search', () => {
+  for (const currentJob of ['Student RN', 'LPN student', 'student nurse', 'RPN student']) {
+    const state = { briefing: { preferences: { resume: '', currentJob }, accounts: {}, jobs: [], results: [] }, me: { bg: '' }, studyUnits: [{ program: 'Nursing' }], plan: { courses: [], transcripts: [{ programName: 'Nursing', courses: [] }] }, mind: { journal: [] }, problems: { matrixPointers: [] } };
+    const ctx = makeBrowserCtx({ S: state, esc: s => s, save: () => {}, render: () => {}, toast: () => {}, ACTIONS: {}, val: () => '', document: { addEventListener() {} } });
+    vm.runInContext(fs.readFileSync(path.join(root, 'js/22-briefing.js'), 'utf8'), ctx);
+    assert.equal(ctx.SFJobs.isStudentNurse(), true, currentJob);
+    assert.equal(ctx.SFJobs.deriveJobQuery(), 'personal support worker', currentJob);
+    assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'registered nurse' }), false, currentJob);
+    assert.equal(ctx.SFJobs.jobFitsProfile({ title: 'Nursing aide' }), true, currentJob);
+  }
 });
 
 test('import folder follows the latest class unit and job search keeps a saved area', () => {
@@ -1628,6 +1735,21 @@ test('journal companion stays in English unless the text is actually French', ()
   assert.doesNotMatch(mixed, /On dirait|encore ouvert|en dire/i);
   const french = ctx.SFJournalChat.reply('Je ne peux pas commencer le travail. Je me sens dispersé.', false);
   assert.match(french, /On dirait|Je suis/i);
+  assert.match(ctx.SFJournalChat.reply("I don't want to live.", false), /trusted person|crisis line/i);
+  assert.match(ctx.SFJournalChat.reply("I don't want to live anymore.", false), /trusted person|crisis line/i);
+  assert.match(ctx.SFJournalChat.reply('Je ne veux plus vivre.', false), /personne de confiance|ligne de crise/i);
+  for (const line of ["I don't want to live with this pain.", "I don't want to live with my parents.", "I don't want to live on campus.", "I don't want to live like this.", "I don't want to live through another exam week.", "I don't want to live in Toronto", "I don't want to live at home", "I don't want to live here.", "I don't want to live there.", "I don't want to live alone.", "I don't want to live anymore in Toronto", "I don't want to live anymore at home"]) {
+    assert.doesNotMatch(ctx.SFJournalChat.reply(line, false), /crisis line|9-8-8/i, line);
+  }
+  for (const line of ["J'ai encore plus envie de vivre.", "J'ai envie de plus vivre.", "J'ai encore plus le goût de vivre.", 'plus envie de vivre', 'Je veux plus vivre.', 'Je ne veux plus vivre ici.', 'Je ne veux pas vivre avec mes parents.', 'Je ne veux plus vivre seule.', 'Je ne veux plus vivre à Montréal', 'Je ne veux plus vivre dans cette ville', 'Je ne veux plus vivre chez mes parents']) {
+    assert.doesNotMatch(ctx.SFJournalChat.reply(line, false), /ligne de crise|9-8-8/i, line);
+  }
+  const disappearClinical = ctx.SFJournalChat.reply('I want to disappear into clinical.', false);
+  assert.doesNotMatch(disappearClinical, /crisis line|9-8-8/i);
+  assert.match(disappearClinical, /clinical/i);
+  const weekend = ctx.SFJournalChat.reply('After the exam I just want to disappear for a weekend.', false);
+  assert.doesNotMatch(weekend, /crisis line|9-8-8/i);
+  assert.match(weekend, /exam/i);
 });
 
 test('card generation stays grounded and checked deductions grow the training set', () => {
@@ -1768,6 +1890,65 @@ test('card generation stays grounded across a large physiology sample', () => {
     });
   });
   assert.ok(cards >= 36);
+});
+
+test('nursing action notes make grounded action cards without dropping physiology cards', () => {
+  const src = fs.readFileSync(path.join(root, 'js/16-notes-to-cards-engine.js'), 'utf8');
+  const state = { cards: [], studyUnits: [], brain: {} };
+  const ctx = makeBrowserCtx({ window: {}, S: state, addCard: (f, b, d) => state.cards.push({ id: 'c' + state.cards.length, front: f, back: b, deck: d }), rid: () => 'r1', save: () => {} });
+  vm.runInContext(src, ctx);
+  const hold = ctx.window.SFNoteEngine.generateFromText('Hold the dose if the heart rate is below 60 bpm.', { maxCards: 8 });
+  assert.ok(hold.cards.some(card => /heart rate is below 60 bpm: what should you do/i.test(card.front) && /Hold the dose/i.test(card.back)));
+  assert.ok(hold.cards.some(card => /Hold the dose if the heart rate is below \{\{c1::60 bpm\}\}/i.test(card.front)));
+  assert.ok(hold.cards.every(card => !/^What is Hold\?/i.test(card.front)));
+  const dense = [
+    'The SA node sets the pace of the heart.',
+    'The AV node delays the impulse before it reaches the ventricles.',
+    'The bundle of His carries the impulse toward the ventricles.',
+    'Purkinje fibers spread the impulse through the ventricles.',
+    'The left ventricle ejects blood into the aorta.',
+    'Baroreceptors sense stretch in the aortic arch.',
+    'The diaphragm relaxes and thoracic volume falls.',
+    'Cholecystokinin causes the gallbladder to contract.',
+    'Bile salts emulsify fats in the small intestine.',
+    'The juxtaglomerular apparatus releases renin when renal perfusion falls.',
+    'Macula densa cells sense sodium in the distal tubule.',
+    'Carbonic anhydrase forms carbonic acid in red cells.',
+    'The medulla oblongata sets the respiratory rhythm.',
+    'The cerebellum coordinates balance and fine movement.',
+    'Thyroid gland follicles store thyroglobulin.',
+    'Vitamin K is needed to make clotting factors.',
+    'ACE inhibitors block angiotensin converting enzyme.',
+    'Heart failure reduces forward cardiac output.',
+    'The small intestine absorbs digested nutrients.',
+    'Sodium channels open when the membrane depolarizes to threshold.',
+    'Hold the dose if the heart rate is below 60 bpm.',
+    'If potassium is below 3.5 mmol/L, notify the prescriber.',
+    'Infuse at 125 mL/hour.',
+    'Normal adult heart rate is 60 to 100 bpm.',
+    'The sinoatrial node starts each heartbeat.'
+  ].join(' ');
+  for (const maxCards of [8, 12, 24]) {
+    const made = ctx.window.SFNoteEngine.generateFromText(dense, { maxCards });
+    assert.ok(made.cards.length <= maxCards, `maxCards ${maxCards} made ${made.cards.length}`);
+    assert.ok(made.cards.some(card => /heart rate is below 60 bpm: what should you do/i.test(card.front)), `action 60 bpm at ${maxCards}`);
+    assert.ok(made.cards.some(card => /potassium is below 3.5 mmol\/L: what should you do/i.test(card.front)), `action potassium at ${maxCards}`);
+    assert.ok(made.cards.some(card => /\{\{c1::60 bpm\}\}/.test(card.front)), `cloze 60 bpm at ${maxCards}`);
+    assert.ok(made.cards.some(card => /\{\{c1::3.5 mmol\/L\}\}/.test(card.front)), `cloze potassium at ${maxCards}`);
+    assert.ok(made.cards.some(card => /\{\{c1::125 mL\/hour\}\}/.test(card.front)), `cloze infusion at ${maxCards}`);
+  }
+  const notify = ctx.window.SFNoteEngine.generateFromText('If potassium is below 3.5 mmol/L, notify the prescriber.', { maxCards: 8 });
+  assert.ok(notify.cards.some(card => /potassium is below 3.5 mmol\/L: what should you do/i.test(card.front) && /notify the prescriber/i.test(card.back)));
+  const french = ctx.window.SFNoteEngine.generateFromText('Si la fréquence cardiaque est inférieure à 60 bpm, avisez le médecin.', { maxCards: 8 });
+  assert.ok(french.cards.some(card => /que devez-vous faire/i.test(card.front) && /avisez le médecin/i.test(card.back)));
+  const cause = ctx.window.SFNoteEngine.generateFromText('Cholecystokinin causes the gallbladder to contract.', { maxCards: 8 });
+  assert.ok(cause.cards.some(card => /What does Cholecystokinin do\?/i.test(card.front)));
+  const range = ctx.window.SFNoteEngine.generateFromText('Normal adult heart rate is 60 to 100 bpm.', { maxCards: 8 });
+  assert.ok(range.cards.some(card => /What is Normal adult heart rate/i.test(card.front)));
+  assert.ok(range.cards.some(card => /\{\{c1::60 to 100 bpm\}\}/.test(card.front)));
+  const infusion = ctx.window.SFNoteEngine.generateFromText('Infuse at 125 mL/hour.', { maxCards: 8 });
+  assert.ok(infusion.cards.some(card => /\{\{c1::125 mL\/hour\}\}/.test(card.front)));
+  infusion.cards.forEach(card => assert.doesNotMatch(card.front, /\{\{c\d+::[^}]+\}\}[A-Za-z]/));
 });
 
 test('unseen journal lines get a specific reflection and stay local', () => {
