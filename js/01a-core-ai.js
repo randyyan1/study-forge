@@ -521,6 +521,12 @@ async function restoreBackupObject(rawObj){
   delete clean._backupBundle;delete clean._neuralHeavy;
   const prev=S;
   const prevNeural=(window.SFNeuralNet&&SFNeuralNet.exportHeavyState)?SFNeuralNet.exportHeavyState():null;
+  let prevLs=null, hadLs=false;
+  try{prevLs=localStorage.getItem(K);hadLs=prevLs!=null}catch(_){}
+  const prevRecovery=await tget('__sf_state_backup');
+  // Block flush while the backup is only in memory. A pending save during the
+  // forced persist must not write that unrestored backup to localStorage.
+  _restorePending=true;
   try{
     S=clean;normState();
     const nh=(bundle&&bundle.neuralHeavy)||legacyHeavy;
@@ -542,7 +548,11 @@ async function restoreBackupObject(rawObj){
   }catch(err){
     S=prev;
     if(prevNeural&&window.SFNeuralNet&&SFNeuralNet.hydrateHeavyState)SFNeuralNet.hydrateHeavyState(prevNeural,true);
+    try{if(hadLs)localStorage.setItem(K,prevLs);else localStorage.removeItem(K)}catch(_){}
+    if(prevRecovery)try{await tput('__sf_state_backup',prevRecovery)}catch(_){}
     throw err;
+  }finally{
+    _restorePending=false;
   }
 }
 window.SFStorage={PAGE_CHUNK_SIZE,CARD_SHARD_SIZE,tputPages,tgetPages,tgetPageChunk,tdelPages,markCardsDirty,markHeavyDirty,exportBackupObject,restoreBackupObject,flushPromise:()=>_persistChain};
@@ -550,7 +560,7 @@ window.SFStorage={PAGE_CHUNK_SIZE,CARD_SHARD_SIZE,tputPages,tgetPages,tgetPageCh
 // Saves are coalesced (~400 ms, and always on hide/close).
 // Full 10,000+ cards, 500+ books (250,000+ pages), 10,000+ note pages, journal, sessions & passages live in IndexedDB
 // so localStorage['studyforge-v1'] stays well under ~1.8 MB regardless of library size.
-let _sv=0, _idbHydrated=false, _idbHydrateFailed=false;
+let _sv=0, _idbHydrated=false, _idbHydrateFailed=false, _restorePending=false;
 
 function persistHeavyToIdb(force){
   // A failed IndexedDB read leaves durable cards, books, and neural history unloaded.
@@ -812,6 +822,13 @@ async function hydrateHeavyFromIdb(){
 }
 
 function flush(){
+  // A restore in progress has the backup in memory before that write is durable.
+  // Keep the pending save, and do not let it land until the restore finishes or rolls back.
+  if(_restorePending){
+    clearTimeout(_sv);
+    _sv=setTimeout(flush,window.SFWorkload?SFWorkload.profile().saveDebounceMs:400);
+    return;
+  }
   // Keep a save that landed during hydrate. Clearing the timer and returning would
   // drop that write, and a successful hydrate only calls save() when the merge changed state.
   if(!_idbHydrated){
@@ -838,8 +855,18 @@ function prune(){
   H.defs={};H.pass={};trim(H.wotd,60);trim(H.st,60);S.sessions=(S.sessions||[]).slice(-300);
 }
 const save=()=>{S.t=Date.now();if(!_sv)_sv=setTimeout(flush,window.SFWorkload?SFWorkload.profile().saveDebounceMs:400)};
-addEventListener('pagehide',()=>{if(_sv)flush()});
-addEventListener('beforeunload',()=>{if(_sv)flush()});
+function flushOnHide(){
+  if(!_sv)return;
+  // Closing the tab during hydrate cannot wait for the rescheduled flush.
+  // Write the in-memory edit to localStorage, and leave unread IndexedDB history alone.
+  if(!_idbHydrated){
+    try{localStorage.setItem(K,buildCompactLsPayload())}catch(_){}
+    return;
+  }
+  flush();
+}
+addEventListener('pagehide',flushOnHide);
+addEventListener('beforeunload',flushOnHide);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&_sv)flush()});
 
 // ==================== AI CONFIG (GEMINI CLOUD + LOCAL OLLAMA) ====================
