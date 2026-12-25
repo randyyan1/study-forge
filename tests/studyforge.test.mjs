@@ -1869,23 +1869,23 @@ test('unseen journal lines get a specific reflection and stay local', () => {
   assert.match(watched, /chat|typing|outside/i);
   assert.doesNotMatch(ctx.SFJournalChat.reply('J’ai dit que je comprenais et je n’ai rien compris.', false), /ce que tu viens d’écrire est encore là/i);
   const leftoverHoldouts = [
-    ['I underlined the whole page and still could not say what the paragraph meant.', /marked|meaning|page/i],
-    ['The tutor smiled and I assumed the smile meant I had missed something.', /smile|miss|word/i],
-    ['I packed my bag the night before and still left the notebook on the desk.', /bag|notebook|behind/i],
-    ['I drafted the apology and then deleted it before it could be sent.', /apology|written|back/i],
-    ['I stayed after lab to wash the glassware that was not mine.', /task|yours|stayed/i],
-    ['My name was on the list and I still checked it twice.', /list|checking|settle/i],
-    ['The recording played and I realized I had been staring at the wall.', /recording|attention|wall/i],
-    ['My shoes were by the door and I still had not gone in.', /door|going in|ready/i],
-    ['The group decided without me and I said that was fine.', /decision|without|fine/i],
-    ['I rewrote the subject line and never opened a new message.', /heading|message|started/i],
-    ['Someone asked what I thought and I repeated their sentence back.', /words|unsaid|back/i],
-    ['The bus was early and I still felt late.', /ride|ahead|behind/i],
-    ['I put the graded paper face down and did not turn it over.', /sheet|turned away|reading/i],
-    ['My friend said proud and I changed the topic to the weather.', /kind words|subject|safer/i],
-    ['The highlighter ran dry and I took that as a reason to stop.', /marker|stop|reason/i],
-    ['I opened the calendar, saw tomorrow, and closed the laptop.', /next day|computer|closed/i],
-    ['I said I was fine before anyone asked.', /easy answer|question|first/i]
+    ['I underlined the whole page and still could not say what the paragraph meant.', /page was marked, and the meaning still did not stay/i],
+    ['The tutor smiled and I assumed the smile meant I had missed something.', /smile was read as a miss/i],
+    ['I packed my bag the night before and still left the notebook on the desk.', /notebook stayed behind/i],
+    ['I drafted the apology and then deleted it before it could be sent.', /apology was written, then taken back/i],
+    ['I stayed after lab to wash the glassware that was not mine.', /task that was not yours/i],
+    ['My name was on the list and I still checked it twice.', /list already had you, and checking it still did not settle/i],
+    ['The recording played and I realized I had been staring at the wall.', /recording ran, and your attention was somewhere else/i],
+    ['My shoes were by the door and I still had not gone in.', /ready at the door, and going in still did not happen/i],
+    ['The group decided without me and I said that was fine.', /decision happened without you, and you called that fine/i],
+    ['I rewrote the subject line and never opened a new message.', /heading kept changing, and the message itself was never started/i],
+    ['Someone asked what I thought and I repeated their sentence back.', /their words came back out, and yours stayed unsaid/i],
+    ['The bus was early and I still felt late.', /ride arrived ahead of time, and you still felt behind/i],
+    ['I put the graded paper face down and did not turn it over.', /sheet stayed turned away, and reading it waited/i],
+    ['My friend said proud and I changed the topic to the weather.', /kind words landed, and the subject moved somewhere safer/i],
+    ['The highlighter ran dry and I took that as a reason to stop.', /marker stopping became a reason to stop too/i],
+    ['I opened the calendar, saw tomorrow, and closed the laptop.', /next day was on the screen, and the computer closed on it/i],
+    ['I said I was fine before anyone asked.', /easy answer came out first, with no question yet/i]
   ];
   leftoverHoldouts.forEach(([line, expect]) => {
     const reply = ctx.SFJournalChat.reply(line, false);
@@ -1893,16 +1893,23 @@ test('unseen journal lines get a specific reflection and stay local', () => {
     assert.match(reply, expect, line);
   });
   const frenchHoldouts = [
-    ['J’ai souligné toute la page et je n’ai rien retenu.', /page|sens|marquée/i],
-    ['Le tuteur a souri et j’ai cru que j’avais raté quelque chose.', /sourire|manque|mot/i],
-    ['J’ai préparé mon sac et j’ai oublié le cahier.', /sac|cahier/i],
-    ['On m’a gardé une place et je me suis assis derrière.', /place|rang/i],
-    ['J’ai écrit des excuses et je les ai effacées.', /mot|écrit|retiré/i]
+    ['J’ai souligné toute la page et je n’ai rien retenu.', /page a été marquée, et que le sens n’est pas resté/i],
+    ['Le tuteur a souri et j’ai cru que j’avais raté quelque chose.', /sourire a été lu comme un manque/i],
+    ['J’ai préparé mon sac et j’ai oublié le cahier.', /sac était prêt, et que le cahier est resté derrière/i],
+    ['On m’a gardé une place et je me suis assis derrière.', /place était là, et que tu t’es mis un rang plus loin/i],
+    ['J’ai écrit des excuses et je les ai effacées.', /mot a été écrit, puis retiré avant de partir/i]
   ];
   frenchHoldouts.forEach(([line, expect]) => {
     const reply = ctx.SFJournalChat.reply(line, false);
     assert.doesNotMatch(reply, /ce que tu viens d’écrire est encore là/i, line);
     assert.match(reply, expect, line);
+  });
+  const matcherOnly = makeBrowserCtx({ S: { uiLang: 'en', me: { companion: 'adhd' }, brain: {}, plan: { goals: [] }, mind: { journal: [] } }, save: () => {}, document: { readyState: 'complete', addEventListener() {} }, fetch: async () => ({ ok: false }) });
+  vm.runInContext(src, matcherOnly);
+  leftoverHoldouts.concat(frenchHoldouts).forEach(([line, expect]) => {
+    const reply = matcherOnly.SFJournalChat.reply(line, false);
+    assert.match(reply, expect, `matcher ${line}`);
+    assert.doesNotMatch(reply, /what you just wrote is still with you|ce que tu viens d’écrire est encore là/i, line);
   });
   const laptopAway = ctx.SFJournalChat.reply('I closed the laptop without looking.', false);
   assert.match(laptopAway, /result was there|stepped away|reading/i);
@@ -1946,6 +1953,41 @@ test('unseen journal lines get a specific reflection and stay local', () => {
   assert.doesNotMatch(highlighterOnly, /reason to stop/i);
   const highlighterStop = ctx.SFJournalChat.reply('The highlighter ran dry and I took that as a reason to stop.', false);
   assert.match(highlighterStop, /reason to stop/i);
+  const inventedLines = [
+    ['The tutor smiled and I missed something.', /smile was read as a miss/i],
+    ['The tutor smiled and I missed something on the exam.', /smile was read as a miss/i],
+    ['Le tuteur a souri et j’ai raté quelque chose à l’examen.', /sourire a été lu comme un manque/i],
+    ['My friend said proud of the weather today.', /subject moved somewhere safer/i],
+    ['My friend said proud and the weather was bad.', /subject moved somewhere safer/i],
+    ['I opened the calendar and closed the laptop.', /next day was on the screen/i],
+    ['I opened the calendar to check a birthday and closed the laptop.', /next day was on the screen/i],
+    ['The graded paper was face down on the counter.', /reading it waited/i],
+    ['I put the graded paper face down because the desk was wet.', /reading it waited/i],
+    ['The highlighter ran dry and I took that as a reason to leave.', /reason to stop too/i],
+    ['The group decided without me and I said it was fine to leave.', /called that fine/i],
+    ['I drafted the apology and deleted a word.', /taken back before it could go/i],
+    ['J’ai des excuses et j’ai les notes, je les ai effacées.', /mot a été écrit/i],
+    ['Mes excuses sont prêtes, et les notes sont effacées.', /mot a été écrit/i]
+  ];
+  inventedLines.forEach(([line, invented]) => {
+    assert.doesNotMatch(ctx.SFJournalChat.reply(line, false), invented, line);
+    assert.doesNotMatch(matcherOnly.SFJournalChat.reply(line, false), invented, `matcher ${line}`);
+  });
+  const frenchUi = makeBrowserCtx({ S: { uiLang: 'fr', me: { companion: 'adhd' }, brain: {}, plan: { goals: [] }, mind: { journal: [] } }, save: () => {}, document: { readyState: 'complete', addEventListener() {} }, fetch: async () => ({ ok: false }) });
+  vm.runInContext(src, frenchUi);
+  ['J’ai des excuses et j’ai les notes, je les ai effacées.', 'Mes excuses sont prêtes, et les notes sont effacées.'].forEach(line => {
+    assert.doesNotMatch(frenchUi.SFJournalChat.reply(line, false), /mot a été écrit/i, line);
+  });
+  const examSmile = ctx.SFJournalChat.reply('The tutor smiled and I missed something on the exam.', false);
+  assert.match(examSmile, /exam is still taking up more room/i);
+  const frenchExamSmile = ctx.SFJournalChat.reply('Le tuteur a souri et j’ai raté quelque chose à l’examen.', false);
+  assert.match(frenchExamSmile, /examen occupe encore beaucoup de place/i);
+  const highlighterScroll = ctx.SFJournalChat.reply('The highlighter ran dry and I took that as a reason to stop scrolling.', false);
+  assert.match(highlighterScroll, /stopping felt harder than staying with the scroll/i);
+  assert.doesNotMatch(highlighterScroll, /marker stopping became a reason to stop/i);
+  const repeatedGroupChat = ctx.SFJournalChat.reply('Someone asked what I thought and I repeated their sentence back in the group chat.', false);
+  assert.match(repeatedGroupChat, /reaching out and getting no return/i);
+  assert.doesNotMatch(repeatedGroupChat, /words came back out/i);
   const patientIn = ctx.SFJournalChat.reply('The patient had not gone in.', false);
   assert.match(patientIn, /clinical moment|left the floor/i);
   assert.doesNotMatch(patientIn, /ready at the door|going in still did not happen/i);
