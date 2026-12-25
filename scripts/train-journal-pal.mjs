@@ -479,12 +479,13 @@ export function therapistOk(sample, reply) {
   if (/tutor smiled/i.test(sample.user) && !/smile meant I had missed/i.test(sample.user) && /smile was read as a miss/i.test(t)) return false;
   if (/left the notebook on the desk/i.test(sample.user) && /packed my bag/i.test(sample.user) && !/notebook stayed behind/i.test(t)) return false;
   if (/packed my bag/i.test(sample.user) && /notebook/i.test(sample.user) && /clinical/i.test(sample.user) && /notebook stayed behind/i.test(t)) return false;
-  if (/still have the notebook/i.test(sample.user) && /notebook stayed behind/i.test(t)) return false;
+  if (/still have the (?:forgotten\s+)?notebook/i.test(sample.user) && /notebook stayed behind/i.test(t)) return false;
   if (/packed my bag/i.test(sample.user) && /\bforget\b/i.test(sample.user) && /notebook/i.test(sample.user) && /notebook stayed behind/i.test(t)) return false;
   if (/packed my bag/i.test(sample.user) && /(?:never|not|n['’]t)(?:\s+\w+){0,2}\s+(?:left|forgot|forget|forgotten)/i.test(sample.user) && /notebook/i.test(sample.user) && /notebook stayed behind/i.test(t)) return false;
   if (/packed my bag/i.test(sample.user) && /(?:(?:left|forgot)\s+(?:my |the )?(?:forgotten\s+)?notebook|forgotten\s+(?:my |the )notebook)/i.test(sample.user) && !/(?:never|not|n['’]t)(?:\s+\w+){0,2}\s+(?:left|forgot|forget|forgotten)/i.test(sample.user) && !/clinical/i.test(sample.user) && !/notebook stayed behind/i.test(t)) return false;
   if (/packed my bag/i.test(sample.user) && /notebook (?:was )?in (?:it|the bag|my bag)|with (?:my |the )?(?:\w+\s+){0,2}notebook/i.test(sample.user) && /notebook stayed behind/i.test(t)) return false;
   if (/packed the forgotten notebook/i.test(sample.user) && /notebook stayed behind/i.test(t)) return false;
+  if (/packed my bag/i.test(sample.user) && /forgotten notebook/i.test(sample.user) && !/(?:(?:left|forgot)\s+(?:my |the )?(?:forgotten\s+)?notebook|forgotten\s+(?:my |the )notebook)/i.test(sample.user) && /notebook stayed behind/i.test(t)) return false;
   if (/drafted the apology/i.test(sample.user) && /deleted it/i.test(sample.user) && !/apology was written|taken back/i.test(t)) return false;
   if (/drafted the apology/i.test(sample.user) && !/deleted it/i.test(sample.user) && /taken back before it could go/i.test(t)) return false;
   if (/glassware that was not mine/i.test(sample.user) && !/task that was not yours/i.test(t)) return false;
