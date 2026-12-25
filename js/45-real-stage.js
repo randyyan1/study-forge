@@ -1,10 +1,10 @@
 // ==================== REAL-LOOKING STAGE FOR CHEMISTRY, PHYSICS, ENGINEERING AND IMPORTED MODELS ====================
 // One live stage with measured light, real textures and refracting glass. Scenes register themselves in SFReal.scenes
 // (js/46 chemistry, js/47 physics, js/48 engineering). Assets are CC0: Poly Haven (lab glassware, cannon, surfaces,
-// sky) and the Smithsonian Institution (Space Shuttle Discovery, Apollo 11 command module); Saturn V is from NASA.
+// sky) and the Smithsonian Institution (Space Shuttle Discovery, Apollo 11 command module).
 (function(){
 'use strict';
-const DIR='./models/real/',scenes={},P={};
+const DIR='./models/real/',V='?v=1',scenes={},P={};
 let W=null;
 const lin=c=>new THREE.Color(c).convertSRGBToLinear(),clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),mix=(a,b,t)=>a+(b-a)*t;
 const h=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -12,8 +12,8 @@ function rng(s){return()=>{s=(s+0x6D2B79F5)|0;let t=Math.imul(s^s>>>15,1|s);t=t+
 
 // ---------- shared assets ----------
 const glbs={},texs={};
-function glb(n){return glbs[n]||(glbs[n]=new Promise((ok,no)=>new THREE.GLTFLoader().load(DIR+n+'.glb',g=>{g.scene.updateMatrixWorld(true);ok(g.scene)},undefined,()=>{delete glbs[n];no(new Error('model '+n))})))}
-function tex(n,rx,ry,colour){const k=[n,rx,ry].join();if(texs[k])return texs[k];const t=new THREE.TextureLoader().load(DIR+n+'.jpg');t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx||1,ry||rx||1);t.anisotropy=8;if(colour)t.encoding=THREE.sRGBEncoding;return texs[k]=t}
+function glb(n){return glbs[n]||(glbs[n]=new Promise((ok,no)=>new THREE.GLTFLoader().load(DIR+n+'.glb'+V,g=>{g.scene.updateMatrixWorld(true);ok(g.scene)},undefined,()=>{delete glbs[n];no(new Error('model '+n))})))}
+function tex(n,rx,ry,colour){const k=[n,rx,ry].join();if(texs[k])return texs[k];const t=new THREE.TextureLoader().load(DIR+n+'.jpg'+V);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx||1,ry||rx||1);t.anisotropy=8;if(colour)t.encoding=THREE.sRGBEncoding;return texs[k]=t}
 function surface(n,rx,ry,o){const m=new THREE.MeshStandardMaterial(Object.assign({map:tex(n+'-diff',rx,ry,true),normalMap:tex(n+'-nor',rx,ry),roughnessMap:tex(n+'-arm',rx,ry),roughness:1,metalness:0,envMapIntensity:.6},o));if(m.metalness)m.metalnessMap=m.roughnessMap;return m}
 // one tileable noise picture gives scratches, grain and castings their small bumps
 let noiseT=null,roughT=null;
@@ -112,10 +112,10 @@ function start(){
   let dn=null;ren.domElement.addEventListener('pointerdown',e=>{dn=[e.clientX,e.clientY]});ren.domElement.addEventListener('pointerup',e=>{if(dn&&Math.hypot(e.clientX-dn[0],e.clientY-dn[1])<7)pick(e);dn=null});
   w.reframe=reframe;w.ready=true;w.last=performance.now();w.raf=requestAnimationFrame(frame);return load();
 }
-function size(){const w=W;if(!w||!w.ren)return;const a=Math.max(200,w.cv.clientWidth||360),b=Math.max(200,w.cv.clientHeight||420);w.w=a;w.h=b;w.ren.setSize(a,b);w.cam.aspect=a/b;w.cam.updateProjectionMatrix();const q=w.ren.getDrawingBufferSize(new THREE.Vector2());w.uRes.value.copy(q);w.uScale.value=q.y/(2*Math.tan(w.cam.fov*Math.PI/360));const k=SFBody.phone()?.6:.75;w.rt.setSize(q.x*k|0,q.y*k|0);if(w.cur&&!w.touched)frameCam()}
-async function envFor(n){const w=W;if(!w.env[n])w.env[n]=await SFBody.light(w.ren,n==='sky'?DIR+'sky-light.png':'./models/body/studio-light.png');return w.env[n].texture}
+function size(){const w=W;if(!w||!w.ren)return;const a=Math.max(200,w.cv.clientWidth||360),b=Math.max(200,w.cv.clientHeight||420);w.w=a;w.h=b;w.ren.setSize(a,b);w.cam.aspect=a/b;if(a<560)w.cam.setViewOffset(a,b,0,22,a,b);else w.cam.clearViewOffset();w.cam.updateProjectionMatrix();const q=w.ren.getDrawingBufferSize(new THREE.Vector2());w.uRes.value.copy(q);w.uScale.value=q.y/(2*Math.tan(w.cam.fov*Math.PI/360));const k=SFBody.phone()?.6:.75;w.rt.setSize(q.x*k|0,q.y*k|0);if(w.cur&&!w.touched)frameCam()}
+async function envFor(n){const w=W;if(!w.env[n])w.env[n]=await SFBody.light(w.ren,n==='sky'?DIR+'sky-light.png'+V:'./models/body/studio-light.png');return w.env[n].texture}
 function backdrop(n){// a plain dark room, a dark field for the molecular scale, or open sky
-  if(n==='sky'){const t=new THREE.TextureLoader().load(DIR+'sky.jpg');t.mapping=THREE.EquirectangularReflectionMapping;t.encoding=THREE.sRGBEncoding;return t}
+  if(n==='sky'){const t=new THREE.TextureLoader().load(DIR+'sky.jpg'+V);t.mapping=THREE.EquirectangularReflectionMapping;t.encoding=THREE.sRGBEncoding;return t}
   const c=document.createElement('canvas');c.width=16;c.height=256;const x=c.getContext('2d'),g=x.createLinearGradient(0,0,0,256),q=n==='micro'?['#101a26','#0a1119','#04070b']:['#3a4048','#22272d','#101317'];q.forEach((v,i)=>g.addColorStop(i/2,v));x.fillStyle=g;x.fillRect(0,0,16,256);const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;return t}
 async function load(){
   const w=W,tok=++w.tok,[k,a]=kindOf(),f=scenes[k];w.key=keyOf();w.tag.hidden=true;w.root.classList.add('busy');if(!f){say('This model is not available.');return}

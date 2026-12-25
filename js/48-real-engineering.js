@@ -3,7 +3,7 @@
 'use strict';
 const {scenes,kit}=SFReal,P=SFReal.P,F=(x,d)=>x.toFixed(d??1),PI=Math.PI;
 const D=Object.assign(P,{cut:P.cut??'yes',apart:P.apart??0,fire:P.fire??'no',tq:P.tq??180,spd:P.spd??50,load:P.load??20,pos:P.pos??50,forces:P.forces??'yes',thr:P.thr??70,v:P.v??0,flow:P.flow??'yes'});
-const sl=(id,label,min,max,step,unit,show)=>({id,label,min,max,step,unit,show}),yn=(id,label,a,b)=>({id,label,opts:[['yes',a],['no',b]]});
+const sl=(id,label,min,max,step,unit,show)=>({id,label,min,max,step,unit,show}),yn=(id,a,b)=>({id,label:a,opts:[['yes',a],['no',b]]});
 const val=i=>D[i],put=(i,v)=>{D[i]=typeof D[i]==='number'?+v:v};
 // a turned part with real wall thickness; open it by a wedge and the cut faces show in paint
 function turned(k,profile,m,o){o=Object.assign({open:0,from:0,seg:96,paint:'#c8452e'},o);const g=new THREE.Group(),pts=profile.concat([profile[0]]).map(p=>new THREE.Vector2(p[0],p[1])),L=PI*2-o.open;g.add(k.mesh(creased(new THREE.LatheGeometry(pts,o.seg,o.from+o.open,L),pts.length,o.seg),m));
@@ -85,7 +85,7 @@ void main(){float t=1.-vU.y,d=abs(dot(normalize(vN),normalize(vV)));float q=.6*n
 #include <encodings_fragment>
 }`});pl.userData.time=pl.uniforms.uT;const plume=new THREE.Mesh(k.lathe([[2.2,-88],[5.5,-60],[7.2,-34],[6.6,-14],[5.4,-3],[5.0,.1]],64),pl);hold.add(plume);const pl2=new THREE.PointLight(0xffa040,0,90,1.6);pl2.position.set(0,-12,0);hold.add(pl2);k.tag(plume,'Exhaust','Kerosene burning in oxygen. The gas leaves at about 2.6 kilometres a second, and pushing it down is what pushes the rocket up.');
   const lay=()=>{const g=D.apart/100;S[0].position.y=0;S[1].position.y=g*24;S[2].position.y=g*42;S[3].position.y=g*56;const f=D.fire==='yes'&&g<.02;plume.visible=f;pl2.intensity=f?3:0;pad.visible=!f};lay();P.stg=P.stg??'0';
-  const H=()=>112+D.apart/100*56,view={p:[78,42,190],t:[0,54,0],wide:.6,min:.03,max:2,floor:false};const fr=()=>{const h=H(),f=plume.visible;view.t=[0,f?26:h*.485,0];view.p=f?[118,40,300]:[h*.58,h*.40,h*1.58];const c=k.W;if(c.cur&&c.cur.view===view&&!c.touched)c.reframe()};fr();
+  const H=()=>112+D.apart/100*56,view={p:[78,42,190],t:[0,54,0],wide:.6,min:.03,max:2,floor:false};const fr=()=>{const h=H(),f=plume.visible;view.t=[0,f?26:h*.485,0];view.p=f?[118,40,300]:[h*.64,h*.40,h*1.74];const c=k.W;if(c.cur&&c.cur.view===view&&!c.touched)c.reframe()};fr();
   return {sky:true,reach:95,at:[0,45,0],view,light:{i:2.3,p:[.9,1.2,1.5]},exposure:.85,set0:[{id:'stg',label:'Stage',opts:[['0','Stage 1'],['1','Stage 2'],['2','Stage 3']]},sl('apart','Pull the stages apart',0,100,2,'%'),yn('cut','Cutaway','Closed'),yn('fire','Engines on','Engines off')],val:i=>i==='stg'?P.stg:D[i],
     set(i,v){if(i==='stg'){P.stg=v;return}put(i,v);if(i==='cut'){k.reload();return}if(i==='fire'&&v==='yes')D.apart=0;if(i==='apart'&&D.apart>1)D.fire='no';lay();fr();if(i==='fire')SFReal.controls()},
     read(){const s=STG[+P.stg];return `<b>${s.n}</b> <span>${s.e}</span> <span>${s.f}</span> <span>Δv = ${s.isp} s × 9.81 × ln(${Math.round(s.m0)} t ÷ ${Math.round(s.m0-s.mp)} t) = ${F(dv(s)/1000,1)} km/s</span>`},
@@ -147,7 +147,7 @@ async function truss(k,sc){
   const lay=()=>{const x=D.pos/100*L;s=solveTruss(D.load,x);ld.position.x=k.mix(off+1.5,-off-1.5,D.pos/100);const big=Math.max(...s.f.map(Math.abs),60);blocks.forEach((b,i)=>b.visible=i<Math.max(1,Math.round(D.load/5)));k.tag(ld,`${D.load} tonne load`,'Move it with the slider and watch which members work hardest.');
     mem.forEach((o,q)=>{const f=s.f[q],t=k01(Math.abs(f)/big);o.material.color.copy(c0);if(D.forces==='yes'){o.material.color.lerp(f>0?cT:cC,Math.min(1,.12+t*1.05)*(t>.01?1:0));o.material.metalness=.1}else o.material.metalness=.25;const ty=s.m[q][2];k.tag(o,`${ty==='b'?'Bottom chord':ty==='t'?'Top chord':'Diagonal'}: ${kn(f)} kN ${f>0?'tension':'compression'}`,f>0?'This member is being stretched.':'This member is being squeezed. A slender one could buckle.')})};lay();
   return {sky:true,reach:19,at:[0,0,0],view:{p:[13.5,6.4,25],t:[.4,.5,0],wide:1.7,min:.1,max:2},light:{i:2.4,p:[.7,1.5,1.4]},exposure:.85,set0:[sl('load','Load',0,40,5,' tonnes'),sl('pos','Where it stands',0,100,2,'%'),yn('forces','Show forces','Plain steel')],val,set(i,v){put(i,v);lay()},
-    read(){const hi=s.f.reduce((a,f,i)=>Math.abs(f)>Math.abs(s.f[a])?i:a,0),R0=-0,x=D.pos/100;return `<b>${D.load} tonnes on the deck</b> <span>hardest-working member: ${kn(s.f[hi])} kN ${s.f[hi]>0?'tension':'compression'}</span>${D.forces==='yes'?'<span class="sfr-key"><i class="t"></i>stretched <i class="c"></i>squeezed</span>':''}`},tick(d,t){if(wt.bumpMap){wt.bumpMap.offset.set(t*.012,t*.03)}}};
+    read(){const hi=s.f.reduce((a,f,i)=>Math.abs(f)>Math.abs(s.f[a])?i:a,0),R0=-0,x=D.pos/100;return `<b>${D.load} tonnes on the deck</b> <span>hardest-working member: ${kn(s.f[hi])} kN ${s.f[hi]>0?'tension':'compression'}</span>${D.forces==='yes'?'<span class="sfr-key"><i class="pull"></i>stretched <i class="push"></i>squeezed</span>':''}`},tick(d,t){if(wt.bumpMap){wt.bumpMap.offset.set(t*.012,t*.03)}}};
 }
 
 // ---------- turbofan ----------
