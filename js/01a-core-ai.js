@@ -859,7 +859,10 @@ function flushOnHide(){
   if(!_sv)return;
   // Closing the tab during hydrate cannot wait for the rescheduled flush.
   // Write the in-memory edit to localStorage, and leave unread IndexedDB history alone.
+  // Do not mark localStorage complete until recovery has loaded. An empty write
+  // after localStorage was evicted would make the next boot skip the recovery blob.
   if(!_idbHydrated){
+    if(!_sfHadLocalState)return;
     try{localStorage.setItem(K,buildCompactLsPayload())}catch(_){}
     return;
   }

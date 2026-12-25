@@ -3132,6 +3132,129 @@ test('unload during hydrate persists the pending edit without replacing IndexedD
   await hydrating;
 });
 
+test('unload during hydrate with empty localStorage still uses the recovery blob on the next boot', async () => {
+  const core = fs.readFileSync(path.join(root, 'js/01a-core-ai.js'), 'utf8');
+  const start = core.indexOf('let _idbConn=null;');
+  const end = core.indexOf('// ==================== AI CONFIG');
+  const goodBackup = { t: 9, json: JSON.stringify({ cards: [{ id: 'durable-card', front: 'Kept', back: 'Safe' }] }) };
+  const store = new Map([
+    ['__sf_heavy', { cardShards: 1, books: [{ id: 'durable-book' }], journal: [], sessions: [], neuralHeavy: null }],
+    ['__sf_cards_s0', [{ id: 'durable-card', front: 'Kept', back: 'Safe' }]],
+    ['__sf_state_backup', goodBackup]
+  ]);
+  const delayedIdb = {
+    open() {
+      const req = {};
+      setTimeout(() => {
+        const db = {
+          createObjectStore() {},
+          close() {},
+          transaction() {
+            const tx = {
+              objectStore() {
+                return {
+                  get(key) {
+                    const q = {};
+                    setTimeout(() => {
+                      q.result = store.get(key);
+                      if (q.onsuccess) q.onsuccess();
+                    }, 40);
+                    return q;
+                  },
+                  put(value, key) {
+                    const q = {};
+                    queueMicrotask(() => {
+                      store.set(key, value);
+                      if (q.onsuccess) q.onsuccess();
+                      if (tx.oncomplete) tx.oncomplete();
+                    });
+                    return q;
+                  }
+                };
+              }
+            };
+            return tx;
+          }
+        };
+        req.result = db;
+        if (req.onupgradeneeded) req.onupgradeneeded();
+        if (req.onsuccess) req.onsuccess();
+      }, 0);
+      return req;
+    }
+  };
+  const emptyState = () => ({
+    cards: [],
+    books: [],
+    lib: [],
+    docs: [],
+    sessions: [],
+    mind: { journal: [] },
+    problems: { hist: [], qaDb: [] },
+    hub: { pass: {}, defs: {}, wotd: {}, st: {} },
+    brain: {},
+    t: 1
+  });
+  let lsValue = null;
+  const listeners = {};
+  const first = makeBrowserCtx({
+    S: emptyState(),
+    K: 'studyforge-v1',
+    _sfHadLocalState: false,
+    indexedDB: delayedIdb,
+    navigator: {},
+    localStorage: {
+      getItem: () => lsValue,
+      setItem(key, value) { lsValue = value; }
+    },
+    document: { addEventListener() {}, hidden: false },
+    addEventListener(type, fn) { listeners[type] = fn; },
+    logicalDay: () => '2026-12-24',
+    normState() {},
+    checkAch() {},
+    renderBg() {},
+    toast() {},
+    setTimeout,
+    clearTimeout,
+    SFWorkload: { profile: () => ({ saveDebounceMs: 400 }) }
+  });
+  vm.runInContext(core.slice(start, end), first);
+  const hydrating = first.hydrateHeavyFromIdb();
+  vm.runInContext('save()', first);
+  assert.equal(vm.runInContext('_idbHydrated', first), false);
+  listeners.pagehide();
+  const lsAfterUnload = lsValue;
+  assert.equal(lsAfterUnload, null, 'Unload during hydrate must not mark empty localStorage complete before recovery loads');
+  assert.equal(store.get('__sf_state_backup').json, goodBackup.json, 'Unload during hydrate must not replace the recovery blob');
+  await hydrating;
+
+  let rebootLs = lsAfterUnload;
+  const rebootState = rebootLs ? JSON.parse(rebootLs) : emptyState();
+  const reboot = makeBrowserCtx({
+    S: rebootState,
+    K: 'studyforge-v1',
+    _sfHadLocalState: !!rebootLs,
+    indexedDB: makeIdbHarness(store, new Set(['__sf_heavy'])),
+    navigator: {},
+    localStorage: {
+      getItem: () => rebootLs,
+      setItem(key, value) { rebootLs = value; }
+    },
+    document: { addEventListener() {}, hidden: false },
+    addEventListener() {},
+    logicalDay: () => '2026-12-24',
+    normState() {},
+    checkAch() {},
+    save() {},
+    renderBg() {},
+    toast() {}
+  });
+  vm.runInContext(core.slice(start, end), reboot);
+  await reboot.hydrateHeavyFromIdb();
+  assert.equal(reboot.S.cards[0] && reboot.S.cards[0].id, 'durable-card', 'A failed IndexedDB read on the next boot must still restore the recovery blob');
+  assert.equal(store.get('__sf_state_backup').json, goodBackup.json);
+});
+
 function loadNotifyCtx(extra = {}) {
   const host = {
     id: 'sfNotifyHost',
