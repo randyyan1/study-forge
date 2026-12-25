@@ -1,8 +1,6 @@
 // ==================== DEDICATED 3D MODELS VIEW (ANATOMY FULLSCREEN, ENGINEERING, PHYSICS, CHEMISTRY) ====================
 function renderModelsView(v){
   const isBody=(anatModel=='body'), isChem=(anatModel=='chem'), isPhys=(anatModel=='phys'), isEng=(anatModel=='eng'), isCust=anatModel.startsWith('custom:');
-  const sysPaths=PATHOLOGIES.filter(p=>p.sys==anatPathSys);
-  const activePath=PATHOLOGIES.find(p=>p.id==anatPathId);
   const activeMol=CHEM_MOLS[anatMol]||CHEM_MOLS.H2O;
   const activeAtom=CHEM_ATOMS[anatAtom]||CHEM_ATOMS.Na;
   const activePhys=PHYSICS_SIMS[anatPhysSim]||PHYSICS_SIMS.pendulum;
@@ -25,39 +23,6 @@ function renderModelsView(v){
     <textarea id="v3SpecTxt" style="min-height:66px;margin-top:8px" placeholder="Custom spec / formula / note for ${esc(specKey)}…">${esc(savedSpec)}</textarea>
     <button class="b pri sm" data-a="v3specsave" data-k="${esc(specKey)}">Save Spec</button>
   </div>`;
-
-  // Physiopathology, Anatomical Layers, and Clay Morph are exclusive to Full Screen for Anatomy
-  const fsBodyControls=isBody?`
-    <div class="c">
-      <div class="pillbar"><h3>Physiopathology</h3>${anatPathId!='none'?'<button class="b sm" data-a="v3path" data-v="none" style="margin:0">Clear</button>':''}</div>
-      <div class="path-sys-bar">
-        ${PATH_SYSTEMS.map(sy=>`<button class="b sm${anatPathSys==sy.id?' pri':''}" data-a="v3sys" data-v="${sy.id}">${esc(sy.label)}</button>`).join('')}
-      </div>
-      <div class="sf-actions-tight" style="margin-bottom:6px">
-        ${sysPaths.map(p=>`<button class="b sm${anatPathId==p.id?' pri':''}" data-a="v3path" data-v="${p.id}">${esc(p.name)}</button>`).join('')}
-      </div>
-      ${anatPathId=='arrhythmia'?`<label class="m"><b>Rhythm</b>
-        <select id="arrSel"><option value="nsr"${anatArr=='nsr'?' selected':''}>Normal Sinus</option><option value="afib"${anatArr=='afib'?' selected':''}>Atrial Fibrillation</option><option value="vtach"${anatArr=='vtach'?' selected':''}>Ventricular Tachycardia</option><option value="chb"${anatArr=='chb'?' selected':''}>Complete Heart Block</option></select>
-      </label>`:''}
-      ${activePath?`<div class="path-card">
-        <div class="pillbar"><b>${esc(activePath.name)}</b></div>
-        <div class="m" style="margin-top:4px"><b>Shown on the atlas:</b> ${esc(activePath.organs.join(', '))}</div>
-        <div style="font-size:14px;margin-top:6px"><b>Mechanism:</b> ${esc(activePath.mech)}</div>
-        <div style="font-size:14px;margin-top:4px"><b>Key Signs:</b> ${esc(activePath.signs)}</div>
-        <div style="font-size:14px;margin-top:4px"><b>Nursing Priority:</b> ${esc(activePath.nursing)}</div>
-      </div>`:'<div class="m">Full screen applies the selected pathophysiology to the atlas: involved structures glow and the rest of the model fades.</div>'}
-    </div>
-    <div class="c">
-      <div class="pillbar"><h3>Anatomical Layers</h3><span class="m">Speed ${anatSpeed.toFixed(1)}×</span></div>
-      <input type="range" id="v3Spd" min="0.2" max="3" step="0.2" value="${anatSpeed}">
-      <div class="sf-actions-tight" style="margin-top:6px">
-        ${[['skeletal','Skeletal'],['musculo','Musculoskeletal'],['cardio','Cardiovascular'],['resp','Respiratory'],['nervous','Nervous'],['digestive','Digestive'],['urogenital','Urogenital'],['endo','Endocrine'],['lymphatic','Lymphatic'],['sensory','Sense Organs']].map(([k,l])=>`<label class="badge" style="cursor:pointer"><input type="checkbox" data-layer="${k}"${anatLayerVis[k]!==false?' checked':''}> ${l}</label>`).join('')}
-      </div>
-      <h3 style="margin-top:12px">Clipping Planes</h3>
-      <label class="m">Sagittal (X)<input type="range" data-clip="0" min="-0.8" max="2" step="0.05" value="2"></label>
-      <label class="m">Coronal (Z)<input type="range" data-clip="1" min="-0.8" max="2" step="0.05" value="2"></label>
-      <label class="m">Transverse (Y)<input type="range" data-clip="2" min="-1.2" max="2" step="0.05" value="2"></label>
-    </div>`:'';
 
   const chemControls=isChem?`
     <div class="c">
@@ -116,12 +81,11 @@ function renderModelsView(v){
 
   const extraModels=(window.SFModules&&Array.isArray(SFModules.models))?SFModules.models:[];
   const stagePanel=`<div class="pillbar">
-    <h2>${esc(tr('anat'))} · ${isBody?'Anatomy Atlas':isChem?'Chemistry':isPhys?'Physics':isEng?'Engineering':esc(custMeta?custMeta.name:'Custom .glb')}</h2>
+    <h2>${esc(tr('anat'))} · ${isBody?'Human body':isChem?'Chemistry':isPhys?'Physics':isEng?'Engineering':esc(custMeta?custMeta.name:'Custom .glb')}</h2>
     <div class="sf-actions-tight">
-      ${isBody?`<span id="nihStatusBadge" class="m" style="font-size:11.5px">NIH 3D HRA loading…</span>`:''}
-      <button class="b sm" data-a="v3play">${anatPlaying?'⏸':'▶'}</button>
+      ${isBody?'':`<button class="b sm" data-a="v3play">${anatPlaying?'⏸':'▶'}</button>
       <button class="b sm" data-a="v3reset">Reset</button>
-      <button class="b pri sm" data-a="v3fs">⛶ Full Screen</button>
+      <button class="b pri sm" data-a="v3fs">⛶ Full Screen</button>`}
     </div>
   </div>
   ${anatUnityOpen?`<div class="notice info sf-note-body">
@@ -129,9 +93,14 @@ function renderModelsView(v){
     <div class="sf-inline-pair" style="margin-top:6px"><input id="anatUnityIn" placeholder="https://…/unity-anatomy/index.html" value="${esc(S.unity.anatUrl)}"><button class="b pri sm" data-a="saveanatunity">Load</button></div>
     ${/^https?:\/\//.test(S.unity.anatUrl)?`<iframe class="unity-frame" src="${esc(S.unity.anatUrl)}" style="margin-top:8px"></iframe>`:''}
   </div>`:''}
-  <div class="v3d-wrap"><div id="v3dBox" class="v3d-box"></div></div>
+  ${isBody?'<div id="sfbHost" class="sfb-host inline"></div>':'<div class="v3d-wrap"><div id="v3dBox" class="v3d-box"></div></div>'}
   <div id="anatInfoBox">${anatSelected?`<div class="notice info"><div class="pillbar"><b>${esc(anatSelected.name)}</b></div><div style="font-weight:400;margin-top:4px">${esc(anatSelected.info)}</div></div>`:savedSpec?`<div class="notice info sf-note-body"><b>Spec (${esc(specKey)}):</b> ${esc(savedSpec)}</div>`:''}</div>`;
 
+  // the body keeps its own live stage, so redrawing the page around it never reloads it
+  if(isBody&&anatFs){
+    v.innerHTML='<div class="models-fs sfb-fs"><div id="sfbHost" class="sfb-host"></div></div>';
+    SFBodyView.mount($('sfbHost'),true);return;
+  }
   if(anatFs){
     v.innerHTML=`<div class="models-fs">
       <div class="models-fs-top">
@@ -153,10 +122,8 @@ function renderModelsView(v){
         </div>
         <div class="models-fs-drawer">
           <div id="anatInfoBox">${anatSelected?`<div class="notice info"><div class="pillbar"><b>${esc(anatSelected.name)}</b></div><div style="font-weight:400;margin-top:4px">${esc(anatSelected.info)}</div></div>`:''}</div>
-          ${isBody?`<div id="simPhase" class="notice warn" style="display:${anatPathId=='dvt'?'block':'none'}"></div>
-          <canvas id="ecgCanvas" class="ecg-canvas" style="display:${anatPathId=='arrhythmia'?'block':'none'}"></canvas>`:''}
-          ${fsBodyControls}${chemControls}${physControls}${engControls}
-          ${(anatSpecOpen||isBody)?clayControls:''}
+          ${chemControls}${physControls}${engControls}
+          ${anatSpecOpen?clayControls:''}
         </div>
       </div>
     </div>`;
@@ -184,5 +151,6 @@ function renderModelsView(v){
       ${isChem||isPhys||isEng?`<div>${chemControls}${physControls}${engControls}</div>`:''}
     </div>
   </div>`;
+  if(isBody){SFBodyView.mount($('sfbHost'),false);return}
   setTimeout(()=>{const box=$('v3dBox');if(box)mount3D(box)},30);
 }

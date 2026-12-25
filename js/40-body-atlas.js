@@ -8,7 +8,7 @@ const K=5,SW=256; // texels of state per part, state texture width
 const CHUNKS=['skin','eye','muscle','bone','heart','artery','vein','organs','resp','nerve','female'];
 // tissue ids are fixed here because the shader branches on them
 const TIS={skin:1,lip:2,hair:3,muscle:4,tendon:5,bone:6,tooth:7,cartilage:8,mucosa:9,artery:10,vein:11,myocard:12,valve:13,lung:14,airway:15,liver:16,stomach:17,bowel:18,colon:19,mesentery:20,pancreas:21,bile:22,kidney:23,bladder:24,repro:25,gland:26,spleen:27,lymph:28,brain:29,white:30,cord:31,nerve:32,csf:33,dura:34,sclera:35,cornea:36,iris:37,lens:38};
-const PATTERN={none:0,necrosis:1,inflame:2,bleed:3,fibrosis:4,consolidate:5,emphysema:6,tumor:7,plaque:8,ischemia:9,edema:10,electric:11,porous:12,crack:13,patches:14,petechiae:15,ulcer:16,fatty:17,pus:18,atrophy:19};
+const PATTERN={none:0,necrosis:1,inflame:2,bleed:3,fibrosis:4,consolidate:5,emphysema:6,tumor:7,plaque:8,ischemia:9,edema:10,electric:11,porous:12,crack:13,patches:14,petechiae:15,ulcer:16,fatty:17,pus:18,atrophy:19,cysts:20};
 let M=null,loading=null,geoCache={};
 
 // ---------- data ----------
@@ -54,7 +54,7 @@ function decodeChunk(c,ab){
 }
 async function loadChunk(k){
   const c=M.chunks[k];if(!c)return null;
-  const d=decodeChunk(c,await gunzip(await fetch(DIR+k+'.bin').then(r=>{if(!r.ok)throw new Error(k+' '+r.status);return r})));
+  const d=decodeChunk(c,await gunzip(await fetch(DIR+k+'.bin?v='+M.v).then(r=>{if(!r.ok)throw new Error(k+' '+r.status);return r})));
   const g=new THREE.BufferGeometry();
   const pb=new THREE.InterleavedBuffer(d.pos,4);
   g.setAttribute('position',new THREE.InterleavedBufferAttribute(pb,3,0,true));
@@ -109,9 +109,11 @@ vec3 moved(vec3 q,vec3 n,out float show){
   vec4 s0=st(aPart,0),s2=st(aPart,2),s3=st(aPart,3),s4=st(aPart,4);
   show=s0.w<.02?0.:1.;bool gh=s4.y>.02;if(uGhost>.5!=gh)show=0.;
   float fm=focusMask(w,s3);float sw=s2.z*fm;float pat=floor(s2.x+.5);
-  if(pat==4.){float c=texture(uNoise,w*11.).g;sw+=(.55-c)*.010*s2.y*fm;}
+  if(pat==4.){float c=texture(uNoise,w*11.).g;sw+=(.55-c)*(s4.z>33.5&&s4.z<34.5?.0035:.010)*s2.y*fm;}
+  if(pat==20.){float c=texture(uNoise,w*10.).g;sw+=sqrt(max(0.,1.-c*c*5.2))*.0085*s2.y*fm;}
   if(pat==7.){float c=texture(uNoise,w*14.).r;sw+=(.35+c)*s3.w*.62*s2.y*pow(max(0.,1.-distance(w,s3.xyz)/max(s3.w*1.25,.001)),.7);}
   if(pat==16.){sw-=.004*s2.y*(1.-smoothstep(0.,s3.w*.7,distance(w,s3.xyz)));}
+  if(s3.w<0.)w=s3.xyz+(w-s3.xyz)*(1.+s3.w);
   w+=n*sw;
   #ifdef FAT_LAYER
     w-=n*min(.0032,aData.z*.012*.45);
@@ -194,7 +196,7 @@ vec3 tissue(int t,vec3 p,vec3 N){
 #elif defined(SET_HEART)
   if(t==12){vec3 h=p-uHeart;vec3 ax=normalize(vec3(.62,-.62,.48));float al=dot(h,ax);vec3 rd=h-ax*al;float an=atan(dot(rd,normalize(cross(ax,vec3(0.,1.,0.)))),dot(rd,normalize(cross(ax,cross(ax,vec3(0.,1.,0.))))));
     float s1=nz(vec3(an*1.3+al*13.,al*2.2,id)).r,s2=nz(vec3(an*4.2+al*42.,al*6.,id)).r;c=mix(lin(98.,28.,26.),lin(158.,58.,48.),s1*.5+s2*.5);gH=s2*.0005+s1*.0006;
-    float fat=smoothstep(.34,.74,vData.z+(b.r-.5)*.7);vec3 fc=mix(lin(206.,154.,84.),lin(240.,204.,132.),smoothstep(.03,.3,nz(p*38.).b));c=mix(c,fc,fat*.92);gH+=fat*(.0009+nz(p*38.).b*.0008);
+    float fat=smoothstep(.50,.92,vData.z+(b.r-.5)*.5+(a.r-.5)*.25);vec3 fc=mix(lin(206.,154.,84.),lin(240.,204.,132.),smoothstep(.03,.3,nz(p*38.).b));c=mix(c,fc,fat*.92);gH+=fat*(.0009+nz(p*38.).b*.0008);
     float net=vesselNet(p,16.,.035)*(1.-fat);c=mix(c,lin(90.,16.,22.),net*.5);gRough=.26;gWet=.9;gSub=.35;}
   else{c=mix(lin(206.,176.,150.),lin(236.,214.,190.),b.r);gH=b.r*.0002;gRough=.22;gWet=.9;gSub=.6;}
 #elif defined(SET_RESP)
@@ -229,16 +231,16 @@ vec3 tissue(int t,vec3 p,vec3 N){
 }
 float lipMask(vec3 p){float x=abs(p.x+.0006);float top=1.4632+.0022*exp(-sq((x-.0065)/.0045))-.0012*exp(-sq(x/.0025))-.0050*sq(x/.024),bot=1.4465+.0080*sq(x/.024);return smoothstep(-.0016,.0010,min(top-p.y,p.y-bot))*(1.-smoothstep(.0225,.0265,x))*smoothstep(.125,.14,p.z);}
 vec3 disease(vec3 c,vec3 p,vec4 s1,vec4 s2,vec4 s3,inout vec3 em){
-  float id=floor(s2.x+.5),k=clamp(s2.y,0.,1.);
+  float id=floor(s2.x+.5),k=clamp(s2.y,0.,1.);bool lungT=int(st(vPart,4).z+.5)==14;
   if(id>.5){
     float d=s3.w>0.?distance(p,s3.xyz)/s3.w:0.;vec4 a=nz(p*11.),b=nz(p*38.),f=nz(p*120.);float wob=d+(a.r-.5)*.7+(b.r-.5)*.25;float m=s3.w>0.?1.-smoothstep(.82,1.0,wob):1.;float hard=m*k;
     if(id==1.){float rim=s3.w>0.?smoothstep(.62,.9,wob)*(1.-smoothstep(1.0,1.28,wob)):0.;vec3 n=mix(mix(vec3(.13,.02,.025),vec3(.42,.27,.12),smoothstep(.35,1.,k)),vec3(.05,.012,.015),b.r*.5);c=mix(c,n,hard*.95);c=mix(c,vec3(.62,.03,.03),rim*k*.75);gWet*=1.-.6*hard;gRough=mix(gRough,.55,hard);}
     else if(id==2.){float r=m*k;c=mix(c,mix(vec3(.60,.055,.035),vec3(.74,.15,.10),b.r),r*(.55+.35*a.r));c=mix(c,vec3(.32,.0,.01),vesselNet(p,20.,.10)*r*.8);gWet=mix(gWet,1.,r);gRough=mix(gRough,.18,r);em+=vec3(.10,.008,.0)*r*(.6+.4*sin(uTime*2.4));}
     else if(id==3.){float e=smoothstep(1.-k*1.05,1.12-k*.95,1.-clamp(wob*.85,0.,1.)+.15*b.r);if(s3.w<=0.)e=smoothstep(1.-k,1.15-k,a.r);c=mix(c,mix(vec3(.17,.0,.004),vec3(.36,.006,.008),b.r),e);gWet=mix(gWet,1.,e);gRough=mix(gRough,.10,e);gH+=e*.0006;}
-    else if(id==4.){float e=nz(p*11.).b;float scar=1.-smoothstep(.03,.17,e);c=mix(c,mix(vec3(.46,.19,.07),vec3(.60,.33,.12),b.r),hard*.75);c=mix(c,vec3(.66,.52,.40),scar*hard*.85);gRough=mix(gRough,.42,hard);gH+=(1.-scar)*.0014*hard;}
+    else if(id==4.){float e=nz(p*11.).b;float scar=1.-smoothstep(.03,.17,e);c=mix(c,lungT?mix(vec3(.40,.20,.17),vec3(.52,.32,.28),b.r):mix(vec3(.46,.19,.07),vec3(.60,.33,.12),b.r),hard*.75);c=mix(c,lungT?vec3(.60,.50,.46):vec3(.66,.52,.40),scar*hard*(lungT?.45:.85));gRough=mix(gRough,.42,hard);gH+=(1.-scar)*.0014*hard;}
     else if(id==5.){float s=smoothstep(.95-k*.85,1.2-k*.8,a.r*.75+b.r*.35+(s3.w>0.?(1.-wob)*.6:.0));if(s3.w>0.)s*=1.-smoothstep(1.,1.2,wob);c=mix(c,mix(vec3(.52,.13,.09),vec3(.72,.52,.32),smoothstep(.4,.7,b.r)),s*.92);gRough=mix(gRough,.4,s);}
     else if(id==6.){float e=nz(p*26.+(b.rgb-.5)*.1).g,e2=nz(p*13.).g;float hole=max(smoothstep(.60*k,.42*k,e),smoothstep(.55*k,.44*k,e2));c=mix(mix(c,vec3(.62,.50,.46),k*.6),vec3(.05,.022,.022),hole*k*m);gH-=hole*.0022*k;}
-    else if(id==7.){float r=s3.w>0.?1.-smoothstep(.75,1.15,d+(a.r-.5)*.35):1.;r*=smoothstep(0.,.25,k);vec3 t=mix(vec3(.62,.40,.31),vec3(.80,.66,.54),b.r);t=mix(t,vec3(.42,.02,.03),vesselNet(p,24.,.09));t=mix(t,vec3(.16,.03,.02),smoothstep(.62,.8,a.r)*.7);c=mix(c,t,r);gH+=nz(p*34.).b*.0014*r;}
+    else if(id==7.){float r=s3.w>0.?1.-smoothstep(.75,1.15,d+(a.r-.5)*.35):1.-smoothstep(.08+.14*k,.12+.15*k,nz(p*12.+.2).g+(b.r-.5)*.10);r*=smoothstep(0.,.25,k);vec3 t=mix(vec3(.62,.40,.31),vec3(.80,.66,.54),b.r);t=mix(t,vec3(.42,.02,.03),vesselNet(p,24.,.09));t=mix(t,vec3(.16,.03,.02),smoothstep(.62,.8,a.r)*.7);c=mix(c,t,r);gH+=nz(p*34.).b*.0014*r;}
     else if(id==8.){float s=smoothstep(.9-k*.7,1.1-k*.6,a.r*.6+b.r*.6);c=mix(c,vec3(.80,.60,.22),s*m*.9);gH+=s*.0008*m;}
     else if(id==9.){float g=dot(c,vec3(.3,.5,.2));c=mix(c,mix(vec3(g),vec3(.20,.17,.27),.65)*1.0,hard*.85);gWet*=1.-.35*hard;}
     else if(id==10.){c=mix(c,c*.55+vec3(.42,.29,.25),hard*.62);gWet=mix(gWet,1.,hard);gRough=mix(gRough,.10,hard);gH*=1.-.7*hard;}
@@ -250,9 +252,10 @@ vec3 disease(vec3 c,vec3 p,vec4 s1,vec4 s2,vec4 s3,inout vec3 em){
     else if(id==16.){float cr=1.-smoothstep(.52,.70,wob),rm=smoothstep(.45,.75,wob)*(1.-smoothstep(1.0,1.35,wob));c=mix(c,vec3(.58,.035,.03),rm*k*.85);c=mix(c,mix(vec3(.66,.52,.30),vec3(.18,.02,.02),smoothstep(.45,.7,b.r)),cr*k);gRough=mix(gRough,.5,cr*k);}
     else if(id==17.){c=mix(c,mix(vec3(.60,.36,.14),vec3(.74,.52,.22),b.r),hard*(.55+.4*smoothstep(.3,.7,b.r)));gRough=mix(gRough,.16,hard);}
     else if(id==18.){float s=smoothstep(.72-k*.32,.86-k*.3,a.r*.6+b.r*.5);c=mix(c,mix(vec3(.60,.05,.04),vec3(.78,.70,.38),smoothstep(.2,.7,s)),max(s,.35)*hard);gWet=1.;gH+=s*.0006*k;}
+    else if(id==20.){float e=nz(p*10.).g;float dome=1.-smoothstep(.12,.44,e);c=mix(c,mix(vec3(.27,.075,.05),mix(vec3(.60,.38,.24),vec3(.70,.56,.42),b.r),dome),hard*.9);c=mix(c,vec3(.36,.02,.02),vesselNet(p,24.,.06)*dome*.5);gWet=mix(gWet,1.,hard);gRough=mix(gRough,.12,hard*dome);}
     else if(id==19.){c=mix(c,vec3(dot(c,vec3(.33)))*vec3(1.05,.92,.82),hard*.5);gH*=1.+hard;}
   }
-  c=mix(c,s1.rgb,s1.a);return c;
+  c=mix(c,s1.rgb,s1.a*(s3.w>0.?1.-smoothstep(.72,1.12,distance(p,s3.xyz)/s3.w+(nz(p*16.).r-.5)*.25):1.));return c;
 }
 #endif
 vec3 bumped(vec3 pos,vec3 n,float h,float fd){vec3 sx=vec3(dFdx(pos.x),dFdx(pos.y),dFdx(pos.z)),sy=vec3(dFdy(pos.x),dFdy(pos.y),dFdy(pos.z));vec3 r1=cross(sy,n),r2=cross(n,sx);float det=dot(sx,r1)*fd;vec2 d=vec2(dFdx(h),dFdy(h));vec3 g=sign(det)*(d.x*r1+d.y*r2);return normalize(abs(det)*n-g);}
@@ -290,7 +293,7 @@ function makeMat(U,chunk,o){
     let f=s.fragmentShader.replace('#include <common>','#include <common>\n'+FPARS);
     f=f.replace('#include <map_fragment>',`
       int tis=int(st(vPart,4).z+.5);vec3 P=vRest;
-      if(vW.x>uSplit||vW.x<uUnder)discard;if(uDrape>.5&&tis==1&&vW.y<.955&&vW.y>.645&&abs(vW.x)<.176+max(0.,vW.y-.9)*.3)discard;
+      if(vW.x>uSplit||vW.x<uUnder)discard;if(uDrape>.5&&tis==1&&vW.y<.955&&vW.y>.645&&abs(vW.x)<.176-max(0.,vW.y-.9)*.12)discard;
       if(uWipe>.001){float w=(1.7-vW.y)/1.85+(nz(vW*6.).r-.5)*.10+(nz(vW*30.).r-.5)*.02;if(w<uWipe*1.12)discard;}
       if(dot(vW,uPlane.xyz)>uPlane.w)discard;
     `);
@@ -339,7 +342,7 @@ function makeDepth(U,chunk,fat,pre){
   const own={uMin:{value:new THREE.Vector3(...M.chunks[chunk].min)},uScale:{value:M.chunks[chunk].scale},uGhost:{value:0},uUnder:chunk==='muscle'?V.U.uUnder:V.U.uNoUnder,uSplit:chunk==='skin'?(fat?U.uSplitFat:U.uSplitSkin):chunk==='muscle'?U.uSplitMuscle:U.uNoSplit,uWipe:chunk==='skin'?(fat?U.uWipeFat:U.uWipeSkin):chunk==='muscle'?U.uWipeMuscle:U.uNoWipe};
   m.onBeforeCompile=s=>{Object.assign(s.uniforms,U,own);
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\n'+VPARS).replace('#include <begin_vertex>','float show_;vec3 transformed=moved(position,normalize(normal),show_);vW=transformed;').replace('#include <project_vertex>','#include <project_vertex>\nif(show_<.5)gl_Position=vec4(2.,2.,2.,1.);');
-    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vW,vRest;\n'+COMMON).replace('#include <map_fragment>','if(vW.x>uSplit||vW.x<uUnder)discard;'+(chunk==='skin'?'if(uDrape>.5&&vW.y<.955&&vW.y>.645&&abs(vW.x)<.176+max(0.,vW.y-.9)*.3)discard;':'')+'if(dot(vW,uPlane.xyz)>uPlane.w)discard;if(uWipe>.001){float w=(1.7-vW.y)/1.85+(texture(uNoise,vW*6.).r-.5)*.10+(texture(uNoise,vW*30.).r-.5)*.02;if(w<uWipe*1.12)discard;}')};
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vW,vRest;\n'+COMMON).replace('#include <map_fragment>','if(vW.x>uSplit||vW.x<uUnder)discard;'+(chunk==='skin'?'if(uDrape>.5&&vW.y<.955&&vW.y>.645&&abs(vW.x)<.176-max(0.,vW.y-.9)*.12)discard;':'')+'if(dot(vW,uPlane.xyz)>uPlane.w)discard;if(uWipe>.001){float w=(1.7-vW.y)/1.85+(texture(uNoise,vW*6.).r-.5)*.10+(texture(uNoise,vW*30.).r-.5)*.02;if(w<uWipe*1.12)discard;}')};
   m.customProgramCacheKey=()=>'sfbodydepth'+(fat?'F':'')+(chunk==='skin'?'S':'');
   return m;
 }
@@ -410,7 +413,7 @@ function setup(box){
   const n=M.parts.length*K,H=Math.ceil(n/SW);V.state=new Float32Array(SW*H*4);V.stateTex=new THREE.DataTexture(V.state,SW,H,THREE.RGBAFormat,THREE.FloatType);V.stateTex.internalFormat='RGBA32F';V.stateTex.minFilter=V.stateTex.magFilter=THREE.NearestFilter;V.stateTex.generateMipmaps=false;
   V.U={uState:{value:V.stateTex},uNoise:{value:noiseVolume()},uTime:{value:0},uBeat:{value:0},uBreath:{value:0},uPlane:vec(0,1,0,99),uHeart:{value:new THREE.Vector3(.028,1.222,.13)},uPeeled:{value:0},uDrape:{value:0},uUnder:{value:-9},uNoUnder:{value:-9},uLift:{value:0},uFat:{value:0},uReveal:{value:0},uCapA:{value:null},uCapB:{value:null},uPhoto:{value:null},uPhotoOn:{value:0},uPhotoBox:vec(0,0,1,1),uRes:{value:new THREE.Vector2(1,1)},
     uSplitSkin:{value:9},uSplitFat:{value:9},uSplitMuscle:{value:9},uNoSplit:{value:9},uWipeSkin:{value:0},uWipeFat:{value:0},uWipeMuscle:{value:0},uNoWipe:{value:0}};
-  V.meshes={};V.extra=new THREE.Group();sc.add(V.extra);
+  V.chunk=k=>M.chunks[k];V.meshes={};V.extra=new THREE.Group();sc.add(V.extra);
   resetState();
 }
 // view = what the person asked to see; every part's state is derived from it, then the running mechanism is laid on top
@@ -444,7 +447,7 @@ const beats=p=>p.chunk==='heart'||((p.chunk==='artery'||p.chunk==='vein')&&/coro
 function applyView(){
   if(!V.state)return;const S=V.state;let any=false;const covered=view.peel===0&&view.sys.skin&&!V.focusSet&&!view.solo&&!view.cut&&view.split>=9&&!V.wiping&&!view.hidden.size&&!view.pulled.size;const deep=view.peel>=3&&view.peel<=5||view.hidden.size>0||!!view.solo;
   for(const p of M.parts){const o=p.id*K*4,fx=V.fx&&V.fx.get(p.id),pl=view.pulled.get(p.id);
-    let vis=visible(p),gh=p.tissue==='cornea'?1:p.tissue==='lens'||p.tissue==='csf'?0:0;if(p.tissue==='lens'||p.tissue==='csf'||p.name==='Eyebrow')vis=0;
+    let vis=visible(p),gh=p.tissue==='cornea'?1:p.tissue==='lens'||p.tissue==='csf'?0:0;if(p.tissue==='lens'||p.tissue==='csf'||p.name==='Eyebrow'||p.name==='Parenchyma of pancreas')vis=0;
     if(covered&&p.chunk!=='skin'&&p.chunk!=='eye')vis=0;
     if(V.focusSet&&vis&&!view.solo){if(!V.focusSet.has(p.id)){if(p.chunk==='skin')vis=p.tissue==='skin'?1:0;if(p.chunk==='muscle'||p.chunk==='eye')vis=0;gh=Math.max(gh,p.chunk==='skin'?.5:p.chunk==='bone'?.55:.34)}}
     if(fx&&fx.show)vis=1;if(fx&&fx.hide)vis=0;if(fx&&fx.solid)gh=p.tissue==='cornea'?1:0;if(fx&&fx.ghost!=null)gh=fx.ghost;
@@ -457,6 +460,13 @@ function applyView(){
   V.U.uSplitSkin.value=view.split;V.U.uSplitFat.value=view.split<9?view.split+.012:9;V.U.uUnder.value=view.split<9?view.split-.012:-9;V.U.uLift.value=view.split<9||view.cut?.007:0;
   syncMeshes();dirty(true);
 }
+// only the running mechanism changed: rewrite just those parts
+function pushFx(){
+  if(!V.state||!V.fx)return;const S=V.state;V.fx.forEach((fx,id)=>{const o=id*K*4,t=fx.tint;S[o+4]=t?t[0]:0;S[o+5]=t?t[1]:0;S[o+6]=t?t[2]:0;S[o+7]=t?t[3]:0;S[o+8]=fx.pattern||0;S[o+9]=fx.amt||0;S[o+10]=fx.swell||0;const f=fx.focus;S[o+12]=f?f[0]:0;S[o+13]=f?f[1]:0;S[o+14]=f?f[2]:0;S[o+15]=f?f[3]:0});
+  V.stateTex.needsUpdate=true;dirty();
+}
+// with a focus on, the skin is real only when it is part of that focus, and then the shorts stay on
+V.bareFocus=()=>{if(!V.focusSet)return false;const p=M.parts.find(q=>q.tissue==='skin'&&q.key==='skin'),e=p&&V.fx&&V.fx.get(p.id);return !p||!V.focusSet.has(p.id)||!!(e&&e.ghost)};
 function syncMeshes(){
   const cut=!!view.cut;
   for(const k in V.meshes){const m=V.meshes[k];const ch=m.chunk;let on;
@@ -464,7 +474,7 @@ function syncMeshes(){
     if(m.kind==='fat')on=on&&view.sys.skin&&!V.focusSet&&(view.peel===1||view.split<9||cut||V.wiping);
     if(m.kind==='skin')on=on&&(view.peel===0||view.split<9)||(m.kind==='skin'&&V.wiping==='skin');
     m.mesh.visible=!!on;if(m.pre)m.pre.visible=!!on;}
-  if(V.drape)V.drape.visible=view.drape&&(view.peel===0||view.split<9)&&view.sys.skin&&!V.focusSet&&!view.solo&&!cut&&!V.wiping;
+  if(V.drape)V.drape.visible=view.drape&&(view.peel===0||view.split<9)&&view.sys.skin&&!V.bareFocus()&&!view.solo&&!cut&&!V.wiping;
   V.U.uDrape.value=V.drape&&V.drape.visible?1:0;
   const c=view.cut,U=V.U.uPlane.value;if(c){const a=c.axis==='x'?[1,0,0]:c.axis==='z'?[0,0,1]:[0,1,0];U.set(a[0],a[1],a[2],c.v)}else U.set(0,1,0,99);
 }
@@ -511,22 +521,24 @@ let last=0,shadowAt=0;
 const EASE=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 function frame(now){
   V.raf=requestAnimationFrame(frame);if(!V.ren)return;
-  const dt=Math.min(.05,(now-last)/1000||0);last=now;const live=typeof anatPlaying==='undefined'||anatPlaying;
+  const dt=Math.min(.05,(now-last)/1000||0);last=now;const live=!V.paused;
   if(live){V.t=(V.t||0)+dt*(typeof anatSpeed==='number'?anatSpeed:1);V.U.uTime.value=V.t;
     const hr=V.hr||68,ph=(V.beatT=((V.beatT||0)+dt*hr/60*(V.irregular?.6+.9*Math.abs(Math.sin(V.t*1.7+Math.sin(V.t*4.1))):1)))%1;V.U.uBeat.value=(V.contract??1)*(ph<.14?Math.sin(ph/.14*1.5708):ph<.36?Math.cos((ph-.14)/.22*1.5708):0);
     const br=(V.rr||13)/60;V.breathT=(V.breathT||0)+dt*br;V.U.uBreath.value=(V.breathAmp??1)*(.5-.5*Math.cos(V.breathT*6.2832))}
-  if(V.micro){V.micro.frame(dt,live);return}
+  if(V.micro){V.micro.frame(dt,live);pace(dt);return}
   if(V.fly){const f=V.fly;f.t=Math.min(1,f.t+dt/f.d);const e=EASE(f.t);V.cam.position.lerpVectors(f.p0,f.p1,e);V.ctl.target.lerpVectors(f.t0,f.t1,e);if(f.t>=1)V.fly=null;dirty()}
   if(V.tick)V.tick(dt,now);
   if(V.wipeRun){const w=V.wipeRun;w.t+=dt/w.d;w.u.value=w.from+(w.to-w.from)*Math.min(1,w.t);dirty(w.t>=1);if(w.t>=1){V.wipeRun=null;w.done&&w.done()}}
   const moved=V.ctl.update();if(moved)dirty();
   const living=live&&V.living;
   if(!(V.need>0||living))return;
+  if(V.need<=0&&now-(V.drawn||0)<30)return;V.drawn=now;
   if(V.shadow||moved&&now-shadowAt>90){fitShadow();shadowAt=now;V.shadow=false}
   drawSection();V.ren.render(V.sc,V.cam);if(V.need>0)V.need--;
   // hold a usable frame rate on slower devices by easing the pixel ratio down
-  if(V.need>0||living){V.slow=(V.slow||0)*.95+(dt>.034?1:0)*.05;if(V.slow>.6&&V.dpr>1&&!V.keepBuffer){V.dpr=Math.max(1,V.dpr-.25);V.ren.setPixelRatio(V.dpr);V.slow=0}}
+  if(V.need>0)pace(dt);
 }
+function pace(dt){V.slow=(V.slow||0)*.95+(dt>.034?1:0)*.05;if(V.slow>.6&&V.dpr>1&&!V.keepBuffer){V.dpr=Math.max(1,V.dpr-.25);V.ren.setPixelRatio(V.dpr);V.slow=0;dirty()}}
 async function mount(box,opt){
   unmount();V.on=true;const tok=V.tok=(V.tok||0)+1;opt=opt||{};
   const note=t=>{if(V.tok!==tok)return;const el=box.querySelector('.sfb-load');if(el)el.textContent=t};
@@ -593,7 +605,7 @@ function setPeel(n,anim){
   if(anim&&V.ready&&from===0&&n>=1){V.wiping='skin';V.wipeRun={u:V.U.uWipeSkin,from:0,to:1,t:0,d:1.1,done:()=>{V.wiping=null;V.U.uWipeSkin.value=0;applyView()}}}
   applyView();
 }
-window.SFBody={V,section:drawSection,noise:noiseVolume,phone,TIS,PATTERN,PEEL,mount,unmount,find,frameParts,flyTo,home,select,setPeel,applyView,resetState,pick,sysOf,boundsOf,dirty,
+window.SFBody={V,section:drawSection,noise:noiseVolume,phone,TIS,PATTERN,PEEL,mount,unmount,find,frameParts,flyTo,home,select,setPeel,applyView,pushFx,resetState,pick,sysOf,boundsOf,dirty,
   get view(){return view},get parts(){return M?M.parts:[]},get ready(){return !!V.ready},manifest:loadManifest,
   setView(o){Object.assign(view,o);applyView()},resetView(){const d=view.drape;view=defaultView();view.drape=d;if(V.state)applyView()},
   setFocus(ps){V.focusSet=ps?new Set(ps.map(p=>p.id)):null;applyView()},setFx(map){V.fx=map||new Map();applyView()}};

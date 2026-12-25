@@ -7,7 +7,7 @@
 = chest:Tightness with effort that eases with rest; legs:Calf pain when walking; neck:Bruit over a narrowed carotid
 + Track blood pressure, lipids, glucose and smoking. Teach that chest pain at rest, or lasting over 5 minutes despite nitroglycerin, needs emergency care.
 
-# mi | cardio | Heart attack (myocardial infarction) | MI, STEMI, NSTEMI, acute coronary syndrome, ACS, coronary thrombosis | Acute ST-Segment Elevation Myocardial Infarction (STEMI) @NBK532281
+# mi | cardio | Heart attack (myocardial infarction) | MI, STEMI, NSTEMI, acute coronary syndrome, ACS, coronary thrombosis, heart attack | Acute ST-Segment Elevation Myocardial Infarction (STEMI) @NBK532281
 - A plaque waits in a coronary artery | A fatty plaque with a thin cap sits in the wall of an artery that feeds the heart itself. | on heart coronary; plaque lad .8; glow lad; from front 1
 - The cap tears | The cap ruptures and exposes the fatty core. Platelets stick, activate and pile up within minutes. | tube artery plaque=.75 rupture=1 plt=1
 - A clot closes the artery | Fibrin and red cells complete the clot and blood stops flowing past it. | tube artery plaque=.75 rupture=.9 clot=1
@@ -54,7 +54,7 @@
 = head:Fainting or near fainting; arms:Very slow pulse; whole:Tired, low blood pressure; chest:Breathless
 + Monitor continuously, assess blood pressure and mental state, stop AV-blocking drugs as ordered, have transcutaneous pacing ready, prepare for a pacemaker.
 
-# essential | cardio | High blood pressure (hypertension) | hypertension, HTN, essential hypertension, primary hypertension | Essential Hypertension @NBK539859
+# essential | cardio | High blood pressure (hypertension) | hypertension, HTN, essential hypertension, primary hypertension, high blood pressure | Essential Hypertension @NBK539859
 - Pressure is flow times resistance | The kidneys keep more salt and water, and small arteries stay tighter than they should. Both raise the pressure. | on heart aorta kidneys renalart; glow kidneys; hr 80; from front 1.6
 - Hormones and nerves push it up | Renin, angiotensin II and aldosterone tighten vessels and hold sodium. Sympathetic nerves add to it. | cell potassium signal=.9 channel=.9 cargo=.9
 - Small arteries thicken | The muscle in the wall grows and the channel narrows, so resistance becomes fixed. | tube artery thick=.9 narrow=.35
@@ -166,8 +166,8 @@
 
 # tamponade | cardio | Pericarditis and cardiac tamponade | pericardial effusion, pericarditis, tamponade | Cardiac Tamponade @NBK431090
 - A snug sac around the heart | The pericardium normally holds only a thin film of fluid so the heart can move freely. | on heart; from front .9
-- The sac is inflamed or bleeds | Infection, a heart attack, kidney failure, cancer or injury lets fluid collect. | on heart; inflame heart .8; hr 96; from front .9
-- Pressure squeezes the heart | The sac stretches only slowly. A fast build-up presses on the thin-walled right heart so it cannot fill. | on heart ivc svc; edema heart .6; swell heart .3; tint heart yellow .3; hr 124; weak .6; from front .9
+- The sac is inflamed or bleeds | Infection, a heart attack, kidney failure, cancer or injury lets fluid collect. | on heart; inflame heart .8; pool heart 1 "Fluid in the sac"; hr 96; from front .9
+- Pressure squeezes the heart | The sac stretches only slowly. A fast build-up presses on the thin-walled right heart so it cannot fill. | on heart ivc svc; atrophy heart .5; pool heart 1 "Tense, full sac"; hr 124; weak .6; from front .9
 - Veins back up, output drops | Blood waits outside in the neck veins while pressure in the arteries falls. | on heart svc ivc jugular aorta; swell jugular .9; swell svc .5; swell ivc .5; hr 130; weak .7; from front 1.4
 = neck:Swollen neck veins; chest:Muffled heart sounds, sharp pain eased by leaning forward; arms:Pulse weaker on breathing in, low pressure | pale .5
 + Low pressure, swollen neck veins and muffled sounds are Beck's triad. Call for help, keep fluids going, prepare for urgent drainage of the sac.
@@ -227,7 +227,7 @@
 - Germs get past the guards | Bacteria or viruses are breathed in or slip down from the throat when cough, cilia or immunity are weak. | on trachea bronchi lungs; glow bronchi; from front 1
 - The air sacs react | Macrophages call for help. Capillaries swell and leak, and neutrophils pour in. | alveoli fluid=.4 wbc=.6 pus=.2
 - The sacs fill with pus | Fluid, red cells, white cells and bacteria replace the air. The lobe becomes solid like liver. This is consolidation. | alveoli pus=.95 wbc=1 o2=.3
-- One lobe turns solid | Blood still flows past sacs with no air, so it leaves without oxygen. | on lungs bronchi; consolidate lobeRL .95 "Consolidated lobe"; rr 28; hr 108; from front 1
+- One lobe turns solid | Blood still flows past sacs with no air, so it leaves without oxygen. | on lungs bronchi; consolidate lobeRL .95 "Consolidated lobe"; rr 28; hr 108; from right 1
 - Clearing up | With treatment, macrophages digest the debris and it is coughed up. The lung usually recovers fully. | alveoli pus=.25 wbc=.5 o2=.8
 = chest:Cough with rusty or green sputum, sharp pain on breathing in; whole:Fever and chills; head:Confusion in older people | red .12
 + Sputum and blood cultures if ordered, antibiotics on time, oxygen, deep breathing and mobilising, fluids. Count the breathing rate for a full minute.
@@ -271,7 +271,7 @@
 # effusion | resp | Pleural effusion | fluid around the lung, empyema, hemothorax | Pleural Effusion @NBK448189
 - A slippery film | A few millilitres of fluid let the lung slide in the chest. It is made and drained all the time. | on lungs diaphragm; rr 15; from front 1.05
 - The balance tips | Heart failure raises pressure, low albumin lowers the pull back into vessels, and infection or cancer makes vessels leak. | tube capillary leak=.9 wbc=.3
-- Fluid gathers at the base | Gravity pools it above the diaphragm and it presses on the lung. | on lungs diaphragm heart; edema lobeRL 1 "Fluid collects here"; tint lobeRL yellow .4; rr 24; from front 1.05
+- Fluid gathers at the base | Gravity pools it above the diaphragm and it presses on the lung. | on lungs diaphragm heart; pool lobeRL .62 "Fluid collects here"; atrophy lobeRL .35; rr 24; from back 1.05
 - The lung under it collapses | Squeezed air sacs close and oxygen falls. | alveoli collapse=.8 o2=.5
 = chest:Breathless, dull to tapping, quiet breath sounds at the base; rchest:Sharp pain if the lining is inflamed
 + Sit upright, lean on the good lung if comfortable. Prepare for a tap: consent, position sitting forward, no more than about 1.5 L at once, then watch for pneumothorax.
@@ -302,7 +302,7 @@
 = chest:New lasting cough, blood in sputum, chest pain; whole:Weight loss; neck:Hoarse voice, swollen face if the vena cava is pressed
 + Report coughing blood, facial swelling or new back pain with weak legs. Pain and breathlessness relief, nutrition, support to stop smoking.
 
-# edema | resp | Pulmonary edema | fluid in the lungs, flash pulmonary edema | Pulmonary Edema @NBK557611
+# edema | resp | Pulmonary edema | fluid in the lungs, flash pulmonary edema, water in the lungs | Pulmonary Edema @NBK557611
 - Pressure decides | In lung capillaries, blood pressure pushes fluid out and protein pulls it back. Lymph vessels clear the small excess. | tube capillary flow=1 leak=.15
 - The left heart cannot keep up | Pressure rises backwards into the lung capillaries. | on heart lungs pulmvein; swell pulmvein .4; weak .5; hr 112; from front 1
 - Fluid pours into the sacs | First the walls fill with water, then the sacs flood. | alveoli fluid=.95 o2=.2
@@ -524,7 +524,7 @@
 = ears:Hears voices; head:Fixed false beliefs, muddled thought; face:Little expression; whole:Withdraws from people
 + Low noise, clear simple words, do not argue with or agree to the belief. Ask what the voices say. Watch for muscle stiffness, fever and weight gain on medicines.
 
-# t1d | endo | Type 1 diabetes | T1D, juvenile diabetes, insulin-dependent, diabetes mellitus type 1 | Type 1 Diabetes @NBK507713
+# t1d | endo | Type 1 diabetes | T1D, juvenile diabetes, insulin-dependent, diabetes mellitus type 1, diabetes | Type 1 Diabetes @NBK507713
 - Islets in the pancreas | Small islands of beta cells make insulin, the key that lets sugar into cells. | on pancreas duodenum; glow pancreas; from front .7
 - T cells attack the beta cells | In people with certain genes the immune system destroys them silently for months or years. | cells islet attack=1 dead=.4 granules=.4
 - Insulin runs out | Symptoms start when most beta cells are gone. | cells islet attack=.4 dead=1 granules=.05 shrink=.4
@@ -533,7 +533,7 @@
 = whole:Weight loss, tired; mouth:Extreme thirst; belly:Passes a lot of urine; head:Hungry, blurred vision
 + Insulin is always needed, even when not eating. Teach glucose checks, hypoglycaemia treatment and sick-day rules with ketone testing.
 
-# t2d | endo | Type 2 diabetes | T2D, insulin resistance, diabetes mellitus type 2 | Type 2 Diabetes @NBK513253
+# t2d | endo | Type 2 diabetes | T2D, insulin resistance, diabetes mellitus type 2, diabetes | Type 2 Diabetes @NBK513253
 - Cells stop listening | Extra fat inside the belly and muscle, inactivity and genes weaken the insulin signal inside cells. | cell insulin signal=1 resist=.85 channel=.3 cargo=1
 - The pancreas works overtime | Beta cells make more and more insulin to compensate. | cells islet grow=.8 granules=1 enzyme=.6
 - Beta cells wear out | Over years many fail, some with amyloid deposits, and sugar rises. | cells islet dead=.6 amyloid=.7 granules=.2 shrink=.3
@@ -642,7 +642,7 @@
 = whole:High pressure that resists three drugs; legs:Weak, cramping muscles; belly:Lots of urine; chest:Palpitations
 + Check potassium before and during treatment, monitor rhythm, spironolactone or surgery. Teach home pressure checks.
 
-# aki | renal | Acute kidney injury | AKI, acute renal failure, acute tubular necrosis, ATN | Acute Kidney Injury @NBK441896
+# aki | renal | Acute kidney injury | AKI, acute renal failure, acute tubular necrosis, ATN, kidney failure, renal failure | Acute Kidney Injury @NBK441896
 - Each kidney has about a million filters | Blood enters a tiny knot of capillaries, and what filters through becomes urine. | nephron flow=1 filtrate=1
 - Before, in or after the kidney | Low blood flow, injury inside the kidney, or a blockage below it. Low flow and toxins cause the most hospital cases. | on kidneys renalart aorta ureters bladder; ischemia kidneys .7; hr 112; from front 1.2
 - Tubule cells die | Starved cells lose their brush border, come loose and plug the tubules as muddy casts. | nephron dead=.9 casts=.9 flow=.4 filtrate=.2
@@ -652,7 +652,7 @@
 = belly:Little urine; feet:Swelling; chest:Breathless, irregular pulse; head:Drowsy, nauseated
 + Hourly urine, daily weight, potassium with ECG, stop drugs that harm kidneys, adjust doses. Less than 0.5 mL/kg/h for 6 hours needs reporting.
 
-# ckd | renal | Chronic kidney disease | CKD, chronic renal failure, ESRD, uremia | Chronic Kidney Disease @NBK535404
+# ckd | renal | Chronic kidney disease | CKD, chronic renal failure, ESRD, uremia, chronic kidney failure, renal failure | Chronic Kidney Disease @NBK535404
 - Years of pressure or sugar | Diabetes and high blood pressure injure the filters slowly. | nephron scler=.4 swell=.4 blood=0
 - Survivors overwork | The remaining filters run at higher pressure to keep up, which wears them out too. | nephron scler=.7 swell=.6 leak=.5
 - Scar replaces kidney | Filters, tubules and vessels turn to scar and the kidneys shrink. | on kidneys renalart aorta; atrophy kidneys .9 "Small, scarred kidneys"; fibrosis kidneys .7; from front 1.1
@@ -693,7 +693,7 @@
 = rback:Flank pain when tapped; whole:Fever, shaking chills; belly:Burning, frequent urination, nausea; head:Confusion in older people | red .15
 + Urine culture before antibiotics, then give them on time. Fluids, watch for sepsis, remove unneeded catheters.
 
-# cystitis | renal | Bladder infection (UTI) | UTI, cystitis, urinary tract infection | Acute Cystitis @NBK459322
+# cystitis | renal | Bladder infection (UTI) | UTI, cystitis, urinary tract infection, urine infection | Acute Cystitis @NBK459322
 - A short path | Bowel bacteria reach the bladder through the urethra, which is short in women. | on bladder urethra ureters; glow urethra; from front .8
 - They stick and invade | E. coli grips the bladder lining and slips inside its cells. | block bladder germs=.9 inflam=.4
 - The lining inflames | It sheds cells, bleeds a little and becomes very sensitive. | block bladder germs=.6 inflam=1 wbc=.8 bleed=.25 shed=.5
@@ -704,8 +704,8 @@
 # pkd | renal | Polycystic kidney disease | PKD, ADPKD | Autosomal Dominant Polycystic Kidney Disease @NBK532934
 - An inherited fault | A faulty PKD1 or PKD2 gene upsets the tiny antenna, the cilium, on tubule cells. | nephron dilate=.3
 - Tubules balloon | Cells multiply and pump fluid inward, making cysts that pinch off. | nephron dilate=1 filtrate=.4
-- Cysts crowd out the kidney | Over decades both kidneys become huge while working tissue is squeezed. | on kidneys aorta; swell kidneys .8 "Kidneys full of cysts"; emphysema kidneys .9; from front 1.2
-- Not only the kidneys | Cysts grow in the liver and weak spots can form in brain arteries. | on kidneys liver brainart brain; swell kidneys .8; emphysema kidneys .8; patches liver .5; swell acom .8; from front 2.4
+- Cysts crowd out the kidney | Over decades both kidneys become huge while working tissue is squeezed. | on kidneys aorta; swell kidneys .8 "Kidneys full of cysts"; cysts kidneys .9; from front 1.2
+- Not only the kidneys | Cysts grow in the liver and weak spots can form in brain arteries. | on kidneys liver brainart brain; swell kidneys .8; cysts kidneys .8; patches liver .5; swell acom .8; from front 2.4
 = belly:Enlarged belly, flank pain, blood in urine; head:High blood pressure, sudden severe headache is an emergency
 + Control blood pressure, avoid contact sport and NSAIDs, treat infection early, offer family screening.
 
@@ -901,7 +901,7 @@
 = pelvis:Groin lump that grows on standing or coughing; belly:Sudden constant pain, vomiting if strangled
 + A lump that becomes hard, painful, red or cannot be pushed back is an emergency. Do not force it. After repair no heavy lifting for several weeks.
 
-# fracture | musculo | Bone fracture and healing | broken bone, fracture, callus | Fracture Healing Overview @NBK551678
+# fracture | musculo | Bone fracture and healing | broken bone, fracture, callus, broken arm, broken leg, broken wrist | Fracture Healing Overview @NBK551678
 - Force beats strength | A fall or blow breaks the hard outer bone and tears its vessels. | on tibiaL fibulaL; crack tibiaL 1 "Fracture"; from front .9
 - A clot fills the gap | Blood gathers in hours and brings cells and signals. | bone crack=1 wbc=.8 clasts=.2
 - A soft bridge | Over 2 to 3 weeks fibrous tissue and cartilage join the ends. | bone crack=.6 callus=.5 blasts=.6
@@ -1062,7 +1062,7 @@
 - Hormones out of step | The pituitary releases more LH than FSH. | female; on pituitary uterus ovaries brain; glow pituitary; glow ovaries; from front 2.6
 - Insulin adds fuel | High insulin makes the ovaries produce more androgens. | cell insulin signal=1 resist=.6 channel=.5 cargo=1
 - Follicles stall | Many start to grow but none is released, so they line up as small cysts. | cells ovary grow=.6 granules=.8 enzyme=.3
-- No ovulation | Periods are rare, and the womb lining builds up without shedding. | female; on uterus ovaries tubes; swell ovaries .5 "Many small follicles"; emphysema ovaries .8; from front .5
+- No ovulation | Periods are rare, and the womb lining builds up without shedding. | female; on uterus ovaries tubes; swell ovaries .5 "Many small follicles"; cysts ovaries .8; from front .5
 = pelvis:Irregular or missing periods; face:Acne, facial hair; belly:Weight around the middle; whole:Trouble conceiving, higher diabetes risk
 + Small weight loss can restore cycles. Check glucose, lipids and blood pressure, ask about mood. Regular bleeding protects the womb lining.
 
