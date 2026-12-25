@@ -564,15 +564,27 @@ async function rewriteHeavyStore(snap){
     tx.oncomplete=ok;tx.onerror=()=>no(tx.error||new Error('write failed'));
   });
 }
+function heavyCardIds(shards){
+  const ids=[];
+  (Array.isArray(shards)?shards:[]).forEach(sh=>{
+    (Array.isArray(sh)?sh:[]).forEach(c=>{if(c&&c.id)ids.push(c.id)});
+  });
+  return ids;
+}
+function heavyBookIds(heavy){
+  return (heavy&&Array.isArray(heavy.books)?heavy.books:[]).map(b=>b&&b.id).filter(Boolean);
+}
 async function heavySnapshotRestored(snap){
   if(!snap||!snap.ok)return false;
   const cur=await snapshotHeavyStore();
   if(!cur.ok)return false;
-  if(JSON.stringify(cur.heavy)!==JSON.stringify(snap.heavy))return false;
-  if(cur.shards.length!==snap.shards.length)return false;
-  for(let si=0;si<snap.shards.length;si++){
-    if(JSON.stringify(cur.shards[si])!==JSON.stringify(snap.shards[si]))return false;
-  }
+  // persistHeavyToIdb rebuilds __sf_heavy from memory, so S.t or other metadata
+  // can drift even when live cards, books, and cardShards were written back.
+  const snapShards=snap.heavy&&typeof snap.heavy==='object'?(+snap.heavy.cardShards||snap.shards.length):snap.shards.length;
+  const curShards=cur.heavy&&typeof cur.heavy==='object'?(+cur.heavy.cardShards||cur.shards.length):cur.shards.length;
+  if(curShards!==snapShards||cur.shards.length!==snap.shards.length)return false;
+  if(JSON.stringify(heavyCardIds(cur.shards))!==JSON.stringify(heavyCardIds(snap.shards)))return false;
+  if(JSON.stringify(heavyBookIds(cur.heavy))!==JSON.stringify(heavyBookIds(snap.heavy)))return false;
   const extraRead=await tgetChecked(`__sf_cards_s${snap.shards.length}`);
   if(!extraRead.ok||extraRead.value!=null)return false;
   return true;
@@ -902,31 +914,43 @@ async function hydrateHeavyFromIdb(){
   }
   const qRead=await tgetChecked('__sf_restore_quarantine');
   if(!qRead.ok)_idbHydrateFailed=true;
-  const quarantined=!!(qRead.ok&&qRead.value);
+  const quarantine=qRead.ok?qRead.value:null;
+  const quarantined=!!quarantine;
   const hvRead=await tgetChecked('__sf_heavy');
   if(!hvRead.ok)_idbHydrateFailed=true;
-  const hv=hvRead.ok?hvRead.value:null;
-  // A failed restore that could not put the live snapshot back must not merge the
-  // leftover backup on the next hydrate.
-  if(hv&&typeof hv==='object'&&!quarantined){
+  let hv=hvRead.ok?hvRead.value:null;
+  let quarantineShards=null;
+  // A failed quarantine read must not merge leftover backup __sf_heavy. A readable
+  // marker must reload the saved live snapshot, including cards and books that the
+  // compact localStorage copy truncated.
+  if(quarantined){
+    if(quarantine.heavy&&typeof quarantine.heavy==='object')hv=quarantine.heavy;
+    if(Array.isArray(quarantine.shards))quarantineShards=quarantine.shards;
+  }
+  if(hv&&typeof hv==='object'&&qRead.ok){
     if((+hv.cardShards||0)>0){
       const cur=Array.isArray(S.cards)?S.cards:[];
       const byId=new Map();
       for(let si=0;si<hv.cardShards;si++){
-        const shRead=await tgetChecked(`__sf_cards_s${si}`);
-        if(!shRead.ok)_idbHydrateFailed=true;
-        const sh=shRead.ok?shRead.value:null;
+        let sh=null;
+        if(quarantineShards){
+          sh=quarantineShards[si];
+        }else{
+          const shRead=await tgetChecked(`__sf_cards_s${si}`);
+          if(!shRead.ok)_idbHydrateFailed=true;
+          sh=shRead.ok?shRead.value:null;
+        }
         if(Array.isArray(sh))sh.forEach(c=>{if(c&&c.id)byId.set(c.id,c)});
       }
       cur.forEach(c=>{if(c&&c.id)byId.set(c.id,Object.assign({},byId.get(c.id)||{},c))});
-      if(byId.size>cur.length){S.cards=[...byId.values()];changed=true}
+      if(byId.size>cur.length||quarantined){S.cards=[...byId.values()];changed=true}
     }
     if(Array.isArray(hv.books)&&hv.books.length){
       const cur=Array.isArray(S.books)?S.books:[];
       const byId=new Map();
       hv.books.forEach(b=>{if(b&&b.id)byId.set(b.id,b)});
       cur.forEach(b=>{if(b&&b.id)byId.set(b.id,Object.assign({},byId.get(b.id)||{},b))});
-      if(byId.size>cur.length){S.books=[...byId.values()];changed=true}
+      if(byId.size>cur.length||quarantined){S.books=[...byId.values()];changed=true}
     }
     if(Array.isArray(hv.lib)&&hv.lib.length){
       const cur=Array.isArray(S.lib)?S.lib:[];
@@ -998,9 +1022,14 @@ async function hydrateHeavyFromIdb(){
   if(quarantined&&!_idbHydrateFailed){
     Promise.resolve(_persistChain).then(async()=>{
       const hvAfter=await tgetChecked('__sf_heavy');
+      const qHeavy=quarantine&&quarantine.heavy;
+      const expectCards=qHeavy&&(+qHeavy.cardCount||0)||(Array.isArray(S.cards)?S.cards.length:0);
+      const expectBooks=qHeavy&&Array.isArray(qHeavy.books)?qHeavy.books.length:0;
       const cards=Array.isArray(S.cards)?S.cards:[];
-      const expectShards=Math.ceil(cards.length/CARD_SHARD_SIZE);
-      if(hvAfter.ok&&hvAfter.value&&(+hvAfter.value.cardShards||0)===expectShards)await tdel('__sf_restore_quarantine');
+      const books=Array.isArray(S.books)?S.books:[];
+      // Do not clear quarantine until persist wrote the full live snapshot, not a
+      // truncated compact copy.
+      if(hvAfter.ok&&hvAfter.value&&cards.length>=expectCards&&books.length>=expectBooks&&(+hvAfter.value.cardCount||cards.length)>=expectCards&&(!expectBooks||(hvAfter.value.books||[]).length>=expectBooks))await tdel('__sf_restore_quarantine');
     }).catch(()=>{});
   }
   if(changed&&typeof save==='function')save();
