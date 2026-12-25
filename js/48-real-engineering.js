@@ -41,7 +41,8 @@ async function apollo(k,sc){
 let AX,CEN,TURN=0;
 
 // ---------- Saturn V, opened up ----------
-const STG=[{n:'S-IC first stage',m0:2930,mp:2149,isp:263,e:'5 F-1 engines, kerosene and liquid oxygen',f:'33.4 MN at lift-off'},{n:'S-II second stage',m0:651.2,mp:444.5,isp:421,e:'5 J-2 engines, liquid hydrogen and oxygen',f:'5.1 MN in space'},{n:'S-IVB third stage',m0:170.5,mp:107.5,isp:421,e:'1 J-2 engine, liquid hydrogen and oxygen',f:'1.0 MN in space'}];
+// Apollo 11 weights at each ignition and rated thrust, from NASA SP-4029, rounded
+const STG=[{n:'S-IC first stage',m0:2938,mp:2146,isp:263,e:'5 F-1 engines, kerosene and liquid oxygen',f:'33.9 MN at lift-off'},{n:'S-II second stage',m0:655,mp:443,isp:421,e:'5 J-2 engines, liquid hydrogen and oxygen',f:'5.1 MN in space'},{n:'S-IVB third stage',m0:167,mp:107,isp:421,e:'1 J-2 engine, liquid hydrogen and oxygen',f:'1.0 MN in space'}];
 const dv=s=>s.isp*9.81*Math.log(s.m0/(s.m0-s.mp));
 function stripes(n,o){const c=document.createElement('canvas');c.width=64;c.height=4;const x=c.getContext('2d'),g=x.createLinearGradient(0,0,64,0);(o||[[0,'#222'],[.2,'#fff'],[.55,'#fff'],[.75,'#222'],[1,'#222']]).forEach(q=>g.addColorStop(q[0],q[1]));x.fillStyle=g;x.fillRect(0,0,64,4);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(n,1);t.anisotropy=8;return t}
 function skin(k,w,hh,draw,o){const c=document.createElement('canvas');c.width=w;c.height=hh;const x=c.getContext('2d'),r=k.rng(o&&o.seed||5);x.fillStyle='#e6e5e0';x.fillRect(0,0,w,hh);draw(x,w,hh);// seams, rivet rows, streaks and soot

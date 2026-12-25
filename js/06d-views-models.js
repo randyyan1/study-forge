@@ -26,7 +26,7 @@ function renderModelsView(v){
     <button class="b sm" data-a="v3specsave" data-k="${esc(specKey)}">Save note</button>
   </div>`;
   const ctl='<div id="sfrCtl" class="sfr-ctl" hidden></div>';
-  const credit=isChem||isPhys||isEng?`<p class="m sfr-credit">${isEng&&(engSubModel==='shuttle'||engSubModel==='apollo')?'3D scan: Smithsonian Institution (CC0).':'Surfaces, sky and lab objects: Poly Haven (CC0).'}${isEng&&engSubModel==='rocket'?' Figures: NASA Saturn V flight data, rounded.':''}</p>`:'';
+  const credit=isChem||isPhys||isEng?`<p class="m sfr-credit">${isEng&&(engSubModel==='shuttle'||engSubModel==='apollo')?'3D scan: Smithsonian Institution (CC0).':'Surfaces, sky and lab objects: Poly Haven (CC0).'}${isEng&&engSubModel==='rocket'?' Weights and thrust: <a href="https://www.nasa.gov/wp-content/uploads/static/history/SP-4029/Apollo_18-19_Ground_Ignition_Weights.htm" target="_blank" rel="noopener noreferrer">Apollo 11, NASA SP-4029</a>, rounded.':''}</p>`:'';
 
   const chemControls=isChem?`
     <div class="c">
