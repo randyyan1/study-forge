@@ -423,7 +423,8 @@ window.SFBrain = (() => {
       const a = S.briefing && S.briefing.accounts && S.briefing.accounts[k];
       return a && a.connected ? (k + ':' + (a.summary || a.name || '1')) : '';
     }).join(',');
-    const rev = `${S.t || 0}|${logicalDay()}|${(S.cards || []).length}|${(S.problems && S.problems.hist || []).length}|${nnOn}|${nnSteps}|${mc.manualOverride ? 1 : 0}|${evCount}|${(S.plan && S.plan.transcripts || []).length}|${latestTr ? (latestTr.gpa || '') + ':' + (latestTr.id || '') : ''}|${jobRev}|${accSig}|${pw}`;
+    const learned = (S.brain && S.brain.choiceModel && S.brain.choiceModel.choices) || 0;
+    const rev = `${S.t || 0}|${logicalDay()}|${learned}|${new Date().getHours()}|${(S.cards || []).length}|${(S.problems && S.problems.hist || []).length}|${nnOn}|${nnSteps}|${mc.manualOverride ? 1 : 0}|${evCount}|${(S.plan && S.plan.transcripts || []).length}|${latestTr ? (latestTr.gpa || '') + ':' + (latestTr.id || '') : ''}|${jobRev}|${accSig}|${pw}`;
     if (window.__sfMatrixBuilding) return { signals: {}, quads: { do: [], schedule: [], quick: [], reflect: [] }, criteria: null, stateContext: null, rankFlips: [] };
     if (!pw && window.SFWorkload && SFWorkload.memo) {
       return SFWorkload.memo('brain:matrix', rev, () => getMatrixUncached(opts));
@@ -831,6 +832,15 @@ window.SFBrain = (() => {
     });
   }
 
+  function skipDecision(id) {
+    learnSuggestion(id, -0.5);
+    const kind = suggestionKind(id);
+    if (!kind || kind === 'exam' || kind === 'fatigue') return;
+    const mat = getMatrix();
+    const item = ['do', 'schedule', 'quick', 'reflect'].flatMap(k => mat.quads[k] || []).find(x => x.id === id);
+    if (item) SFBus.emit('decision:outcome', { optionId: id, section: item.section, actualOutcome: 0.25, success: false });
+  }
+
   function normalizeWeights(w) {
     const keys = ['impact', 'urgency', 'effort', 'risk'];
     const clean = {};
@@ -903,6 +913,8 @@ window.SFBrain = (() => {
     const hasUrgentExam = !!(sig.examPace && sig.examPace.daysLeft != null && sig.examPace.daysLeft <= 2);
 
     const clamp01 = v => Math.max(0, Math.min(1, Number.isFinite(v) ? v : 0));
+    // What every interaction in the app has taught so far.
+    const learner = window.SFLearner ? SFLearner.reader() : null;
 
     const computeOne = (it, weightsObj) => {
       const secName = inferItemSection(it);
@@ -983,11 +995,14 @@ window.SFBrain = (() => {
       // Raw (manual weights, uncalibrated) vs Network-Adjusted (blended + calibrated + state + blockers)
       const rawEase = 1 - Math.min(0.95, baseEffortMin / 60);
       const calEase = 1 - Math.min(0.95, calibratedEffortMin / 60);
-      const affBoost = nnAffW > 0 ? (affMap[secName] || 0.125) * 6 * nnAffW : 0;
+      const affBoost = nnAffW > 0 ? (affMap[secName] || 0.125) * 6 * nnAffW * (1 - (learner ? learner.trust : 0)) : 0;
+      const learned = learner ? learner.forItem({ id, section: secName }) : null;
+      // Habit can lift an exam or a rest prompt, never push it down.
+      const learnedPts = !learned ? 0 : (isExam || isFatigueGuard) ? Math.max(0, learned.points) : learned.points;
       const mw = weightsObj.manual;
       const bw = weightsObj.blended;
       const rawScore = Math.round(Math.max(0, Math.min(100, (impact * mw.impact + urgency * mw.urgency + rawEase * mw.effort + riskLapse * mw.risk) * 100)));
-      const adjBase = (impact * bw.impact + urgency * bw.urgency + calEase * bw.effort + riskLapse * bw.risk) * 100 + affBoost + suggestionPoints(id, mc);
+      const adjBase = (impact * bw.impact + urgency * bw.urgency + calEase * bw.effort + riskLapse * bw.risk) * 100 + affBoost + learnedPts + suggestionPoints(id, mc);
       const adjScore = Math.round(Math.max(0, Math.min(100, adjBase * (1 + gatingPct / 100 - blockerPenaltyPct / 100))));
       const activeScore = mc.manualOverride ? rawScore : adjScore;
       const bottleneck = blockers.length
@@ -1019,6 +1034,8 @@ window.SFBrain = (() => {
         scoreDelta: mc.lastScores[id] != null ? Math.round(activeScore - mc.lastScores[id]) : 0,
         execRisk,
         benefit,
+        why: learned ? learned.why : '',
+        learnedPts: Math.round(learnedPts * 10) / 10,
         dominated: false,
         dominatedBy: '',
         rankShift: 0
@@ -1145,14 +1162,20 @@ window.SFBrain = (() => {
     return mc.empirical;
   }
 
-  function topAction() {
+  // Being in Do still counts for a lot, but what the matrix has learned can outweigh it.
+  const QUAD_LEAD = { do: 10, schedule: 4, quick: 0, reflect: -6 };
+  function topAction(opts = {}) {
     const { signals, quads } = getMatrix();
-    const pick = list => list.find(x => !x.done && x.action) || list.find(x => !x.done);
+    const open = Object.keys(QUAD_LEAD)
+      .flatMap(q => quads[q].map(x => ({ x, rank: (x.activeScore || 0) + QUAD_LEAD[q] })))
+      .filter(({ x }) => !x.done && !(opts.skip && opts.skip(x)))
+      .sort((a, b) => b.rank - a.rank)
+      .map(({ x }) => x);
     const guardItem = quads.quick.find(x => x.id === 'auto-fatigue');
     const examToday = !!(signals.examPace && signals.examPace.daysLeft === 0);
     const chosen = (signals.fatigueRisk && guardItem && !examToday)
       ? guardItem
-      : (pick(quads.do) || pick(quads.schedule) || pick(quads.quick) || pick(quads.reflect));
+      : (open.find(x => x.action) || open[0]);
     if (chosen) {
       return Object.assign({}, chosen, {
         cta: chosen.cta || 'Start Now',
@@ -1832,6 +1855,7 @@ Return ONLY valid JSON:
     learnFromDecisionOutcome,
     learnSuggestion,
     startDecision,
+    skipDecision,
     topAction,
     addGoal,
     toggleGoal,

@@ -143,6 +143,20 @@ function decisionMatrixOverviewHTML() {
   </div>`;
 }
 
+// One suggestion, drawn from everything done in the app.
+const homeNextStep = () => SFBrain.topAction({ skip: it => /^auto-(?:transcript|job-accounts|daily|st$)/.test(it.id) });
+function homeNextStepHTML() {
+  if (!window.SFBrain) return '';
+  const act = homeNextStep();
+  if (!act.id) return '';
+  return `<section class="c sq-card home-next" style="margin-bottom:14px">
+    <div class="pillbar">
+      <div class="row-body"><div class="m"><b>NEXT STEP</b></div><b>${esc(act.title)}</b><div class="m">${esc(act.why || act.detail || '')}</div></div>
+      <button class="b pri sm" data-dm="top">${esc(act.cta)}</button>
+    </div>
+  </section>`;
+}
+
 function renderTodayHomeView(v) {
   const dKey = logicalDay();
   const H = (S.hub = Object.assign({ roll: 4, wotd: {}, st: {}, defs: {}, pass: {}, last: '' }, S.hub || {}));
@@ -170,7 +184,7 @@ function renderTodayHomeView(v) {
   const picks = weakMatchRe ? basePicks.slice().sort((a, b) => (weakMatchRe.test(`${b.field || ''} ${b.title || ''} ${b.why || ''}`) ? 1 : 0) - (weakMatchRe.test(`${a.field || ''} ${a.title || ''} ${a.why || ''}`) ? 1 : 0)) : basePicks;
   const rBusy = window.SFResearch && SFResearch.isBusy();
 
-  v.innerHTML = hubTabsHTML() + `
+  v.innerHTML = hubTabsHTML() + homeNextStepHTML() + `
     <div class="home-top-grid">
       ${window.briefingHomeHTML ? window.briefingHomeHTML() : '<section class="c sq-card home-briefing"><h2>Briefing</h2></section>'}
       <div class="home-feature-stack">
@@ -247,7 +261,11 @@ document.addEventListener('click', e => {
   const t = e.target.closest('[data-dm]');
   if (!t) return;
   const act = t.dataset.dm;
-  if (act === 'top') SFBrain.executeAction(SFBrain.topAction().action);
+  if (act === 'top') {
+    const next = homeNextStep();
+    if (next.id) SFBrain.startDecision(next.id);
+    SFBrain.executeAction(next.action);
+  }
   else if (act === 'exec') {
     const qk = t.dataset.q, id = t.dataset.id;
     const mat = SFBrain.getMatrix();

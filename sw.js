@@ -19,6 +19,7 @@ const APP_SHELL = [
   './js/02-navigation-state.js',
   './js/brain-matrix.js',
   './js/21-behavior-telemetry.js',
+  './js/31-decision-learner.js',
   './js/20-personal-neural-net.js',
   './js/26-journal-companion.js',
   './data/journal-companion-pretrain.json',

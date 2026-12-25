@@ -5836,3 +5836,94 @@ test('skipped suggestions fade but exams never do', () => {
   for (let i = 0; i < 6; i++) ctx.SFBrain.learnSuggestion('auto-exam-e1', -0.5);
   assert.equal(exam(), examStart);
 });
+
+function makeLearner() {
+  const state = { brain: {}, sec: {} };
+  const ctx = makeBrowserCtx({ S: state });
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/31-decision-learner.js'), 'utf8'), ctx);
+  const start = new Date('2026-10-05T00:00:00').getTime();
+  let r = 7;
+  const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+  const live = (plan, days) => {
+    for (let d = 0; d < days; d++) {
+      plan(d, rnd).forEach(([hour, kind, pass]) => {
+        for (let i = 0; i < 4; i++) ctx.SFLearner.learn(kind, 1, rnd() < pass, start + d * 864e5 + hour * 36e5 + i * 6e4);
+      });
+    }
+  };
+  return { state, learner: ctx.SFLearner, live, at: (d, h) => start + d * 864e5 + h * 36e5 };
+}
+
+test('the learner predicts a real routine and stays quiet without one', () => {
+  const steady = makeLearner();
+  steady.live((d, rnd) => [[8, 'review', 0.9], [12, 'problems', 0.3], rnd() < 0.7 ? [17, 'jobs', 1] : [17, 'notes', 1], [21, 'journal', 1]], 40);
+  const good = steady.learner.accuracy();
+  assert.ok(good.right > good.habit + 25, `${good.right}% against ${good.habit}%`);
+  assert.ok(good.trust >= 90);
+
+  const random = makeLearner();
+  const kinds = ['review', 'notes', 'problems', 'test', 'read', 'literature', 'journal', 'mind', 'plan', 'jobs'];
+  random.live((d, rnd) => [8, 12, 16, 20].map(h => [h, kinds[Math.floor(rnd() * 10)], 0.8]), 40);
+  assert.ok(random.learner.accuracy().trust <= 30, 'No pattern means little influence');
+});
+
+test('the learner raises what goes well and what needs work', () => {
+  const { learner, live, at } = makeLearner();
+  live((d, rnd) => [[8, 'review', 0.98], [8 + 1 + rnd(), 'problems', 0.2], [11, 'test', 0.72]], 20);
+  const early = learner.reader(at(20, 8)).forItem({ section: 'study' });
+  assert.ok(early.success > 0.85 && early.points > 5, 'Doing well at this hour should raise it');
+  learner.learn('review', 1, true, at(20, 8));
+  const later = learner.reader(at(20, 9.5)).forItem({ section: 'problems' });
+  assert.ok(later.success < 0.4 && later.points > 0, 'Struggling should raise it too');
+});
+
+test('every app event reaches the learner, a stray click does not count as a choice, and lockdown pauses it', () => {
+  const { ctx, state } = makeDecisionCtx();
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/31-decision-learner.js'), 'utf8'), ctx);
+  const m = () => state.brain.choiceModel;
+  ctx.SFBus.emit('card:reviewed', { q: 3 });
+  ctx.SFBus.emit('problem:solved', { ok: false });
+  ctx.SFBus.emit('journal:saved', {});
+  assert.equal(m().choices, 3);
+  assert.equal(m().act.review.ok.reduce((a, b) => a + b), 1);
+  assert.equal(m().act.problems.bad.reduce((a, b) => a + b), 1);
+  ctx.SFLearner.learn('read', 0.2, null);
+  assert.equal(m().choices, 3);
+  assert.equal(m().cur, 'journal');
+  const total = m().total;
+  state.sec.lockdown = true;
+  ctx.SFBus.emit('card:reviewed', { q: 3 });
+  assert.equal(m().total, total);
+});
+
+test('all bus events are either learned from or deliberately left out', () => {
+  const src = fs.readFileSync(path.join(root, 'js/31-decision-learner.js'), 'utf8');
+  const internal = ['genmatrix:updated', 'matrix:updated', 'brain:status', 'brief:updated', 'research:status', 'research:error', 'decision:outcome', 'desktop:backup-result'];
+  const missing = new Set();
+  fs.readdirSync(path.join(root, 'js')).forEach(f => {
+    const text = fs.readFileSync(path.join(root, 'js', f), 'utf8');
+    for (const [, name] of text.matchAll(/SFBus\.emit(?:Light)?\('([a-z]+:[a-z-]+)'/g)) {
+      if (!internal.includes(name) && !src.includes(`'${name}'`)) missing.add(name);
+    }
+  });
+  assert.deepEqual([...missing], []);
+});
+
+test('learned habits change which suggestion comes first, but never lower an exam', () => {
+  const { ctx, state } = makeDecisionCtx({
+    cards: [{ id: 'c1', front: 'a', back: 'b', due: 0 }],
+    books: [{ id: 'b1', title: 'Physiology', st: 'read', page: 1, pages: 100 }]
+  });
+  assert.equal(ctx.SFBrain.topAction().id, 'auto-due');
+  const points = { read: 14, study: -10 };
+  ctx.SFLearner = ctx.window.SFLearner = { reader: () => ({ trust: 1, forItem: it => ({ points: points[it.section] || 0, why: 'habit' }) }) };
+  const top = ctx.SFBrain.topAction();
+  assert.equal(top.id, 'auto-book-b1');
+  assert.equal(top.why, 'habit');
+  assert.equal(ctx.SFBrain.topAction({ skip: it => it.id === 'auto-book-b1' }).id !== 'auto-book-b1', true);
+  ctx.upcomingExamAlerts = () => [{ ev: { id: 'e1', title: 'Exam', date: '2026-12-25' }, matched: [], due: 0 }];
+  state.plan.events = [{ id: 'e1' }];
+  const exam = ctx.SFBrain.getMatrix().quads.do.find(it => it.id === 'auto-exam-e1');
+  assert.equal(exam.learnedPts, 0);
+  assert.equal(ctx.SFBrain.topAction().id, 'auto-exam-e1');
+});

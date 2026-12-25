@@ -110,7 +110,7 @@
   const matrixPick=()=>{
     try{
       if(!(window.SFBrain&&SFBrain.topAction))return null;
-      const act=SFBrain.topAction();
+      const act=SFBrain.topAction({skip:skipNotify});
       if(skipNotify(act))return null;
       return inquiryFrom(act);
     }catch(_){return null}
@@ -293,7 +293,7 @@
   const noteSkipped=()=>{
     const n=data(),p=n.pending;
     if(!p||!p.matrixId||!p.at||n.openedAt===p.at)return;
-    try{if(window.SFBrain&&SFBrain.learnSuggestion)SFBrain.learnSuggestion(p.matrixId,-0.5)}catch(_){}
+    try{if(window.SFBrain&&SFBrain.skipDecision)SFBrain.skipDecision(p.matrixId)}catch(_){}
   };
   const openPending=async payload=>{
     if(appLocked()){holdClick(payload||data().pending||heldClick);return}
