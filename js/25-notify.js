@@ -110,7 +110,7 @@
   const matrixPick=()=>{
     try{
       if(!(window.SFBrain&&SFBrain.topAction))return null;
-      const act=SFBrain.topAction();
+      const act=SFBrain.topAction({skip:skipNotify});
       if(skipNotify(act))return null;
       return inquiryFrom(act);
     }catch(_){return null}
@@ -292,9 +292,22 @@
       return false;
     }
   };
+  // Opening or skipping the daily suggestion is what teaches the decision matrix.
+  const noteOpened=p=>{
+    const n=data();
+    if(!p.matrixId||!p.at||n.openedAt===p.at)return;
+    n.openedAt=p.at;
+    try{if(window.SFBrain&&SFBrain.startDecision)SFBrain.startDecision(p.matrixId)}catch(_){}
+  };
+  const noteSkipped=()=>{
+    const n=data(),p=n.pending;
+    if(!p||!p.matrixId||!p.at||n.openedAt===p.at)return;
+    try{if(window.SFBrain&&SFBrain.skipDecision)SFBrain.skipDecision(p.matrixId)}catch(_){}
+  };
   const openPending=async payload=>{
     if(appLocked()){holdClick(payload||data().pending||heldClick);return}
     const p=payload||data().pending||{};
+    noteOpened(p);
     hideBanner();
     if(isReaderDest(p)){
       let id=p.docId||(p.action&&p.action.docId)||'';
@@ -331,9 +344,10 @@
     if(!item||!canDeliver()||sending)return false;
     const payload={
       kind:item.kind,title:item.title,body:item.body||'',at:Date.now(),
-      route:item.route,action:item.action||null,docId:item.docId||'',eventId:item.eventId||''
+      route:item.route,action:item.action||null,docId:item.docId||'',eventId:item.eventId||'',matrixId:item.matrixId||''
     };
     const markSent=()=>{
+      noteSkipped();
       const n=data();
       n.pending=payload;
       n.lastAt=Date.now();

@@ -442,7 +442,19 @@ function renderSettings(v){
       const src=(nn&&nn.activeSource)||{activity:'hourly-baseline',recall:'avg-baseline',latency:'avg-baseline'};
       const sugCount=(S.brain&&Array.isArray(S.brain.proposals)?S.brain.proposals:[]).filter(x=>x&&x.source==='neural-suggestion').length;
       const ledgerCount=Array.isArray(S.brain&&S.brain.decisionLedger)?S.brain.decisionLedger.length:0;
-      const nnHtml=nn?`<div class="c sq-card">
+      const ln=window.SFLearner?SFLearner.accuracy():null;
+      const lnHtml=ln?`<div class="c sq-card">
+        <h2 style="margin:0 0 6px">What the decision matrix predicts</h2>
+        <p class="m">It guesses what you will do next and how it will go, using everything you do in the app. Each guess is checked against what you really did.</p>
+        <div class="mgrid m4">
+          <div class="mbox"><b style="font-size:15px">${ln.interactions}</b><span>Interactions learned from</span></div>
+          <div class="mbox"><b style="font-size:15px">${ln.scored?ln.right+'%':'—'}</b><span>First guess right</span></div>
+          <div class="mbox"><b style="font-size:15px">${ln.scored?ln.habit+'%':'—'}</b><span>Always guessing your top habit</span></div>
+          <div class="mbox"><b style="font-size:15px">${ln.trust}%</b><span>Influence on suggestions</span></div>
+        </div>
+        <div class="m" style="margin-top:8px">${ln.scored<5?'Too early to judge. It needs a few days of use.':`Next: ${ln.next.map(x=>`${esc(x.label)} ${Math.round(x.chance*100)}%`).join(' · ')}`}</div>
+      </div>`:'';
+      const nnHtml=lnHtml+(nn?`<div class="c sq-card">
         <div class="pillbar" style="margin-bottom:10px;flex-wrap:wrap;gap:8px">
           <div style="display:flex;align-items:center;gap:8px">
             <h2 style="margin:0">Autonomous Training Stats</h2>
@@ -463,7 +475,7 @@ function renderSettings(v){
           <div class="row" style="padding:6px 0"><div class="row-body"><b>Background Card Synthesis</b><div class="m">${gm?gm.samples||0:0} cards observed · Cloze ${Math.round(((gm&&gm.clozeRatio)||0.25)*100)}% · Avg ${Math.round((gm&&gm.avgFrontWords)||11)}w / ${Math.round((gm&&gm.avgBackWords)||14)}w</div></div></div>
           <div class="row" style="padding:6px 0"><div class="row-body"><b>Decision &amp; Search Ledger</b><div class="m">${ledgerCount} logged runs · Calib Err ${Number(tm.calibError||0).toFixed(3)} · Rollbacks ${tm.rollbacks||0}</div></div></div>
         </div>
-      </div>`:'';
+      </div>`:'');
 
       const cards=S.cards||[];
       const timed=cards.filter(c=>+c.avgSec>0);

@@ -1022,6 +1022,29 @@ test('nursing students see student-level roles above the pay floor, not licensed
   assert.equal(ctx.SFJobs.deriveJobQuery(), 'nurse');
 });
 
+test('comma decimals in minimum pay stay hourly floors', () => {
+  const state = { briefing: { preferences: { resume: 'Nursing student in Ottawa.' }, accounts: {}, jobs: [], results: [] }, me: { bg: '' }, studyUnits: [], mind: { journal: [] } };
+  const ctx = makeBrowserCtx({ S: state, esc: s => s, save: () => {}, render: () => {}, toast: () => {}, ACTIONS: {}, val: () => '', document: { addEventListener() {} } });
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/22-briefing.js'), 'utf8'), ctx);
+  const titles = () => ctx.SFJobs.keepStrongJobs([
+    { title: 'personal support worker', pay: '$28.00 hourly' },
+    { title: 'personal support worker', pay: '$23.00 hourly' },
+    { title: 'personal support worker', pay: '$22.50 hourly' },
+    { title: 'personal support worker', pay: '$22.00 hourly' },
+    { title: 'registered nurse', pay: '$45.00 hourly' }
+  ]).map(job => `${job.title}:${job.pay}`).join();
+  const keptAt22 = 'personal support worker:$28.00 hourly,personal support worker:$23.00 hourly,personal support worker:$22.50 hourly,personal support worker:$22.00 hourly';
+  const keptAt2250 = 'personal support worker:$28.00 hourly,personal support worker:$23.00 hourly,personal support worker:$22.50 hourly';
+  for (const minPay of ['22', '$22', '$22/hour', '22/hour']) {
+    state.briefing.preferences.minPay = minPay;
+    assert.equal(titles(), keptAt22, minPay);
+  }
+  for (const minPay of ['22.50', '22,50', '$22,50', '22,50/hour', '$22,50/hour']) {
+    state.briefing.preferences.minPay = minPay;
+    assert.equal(titles(), keptAt2250, minPay);
+  }
+});
+
 test('student nurse search keeps student titles and skips licensed nurse titles', () => {
   const state = { briefing: { preferences: { resume: 'Nursing student in Ottawa.' }, accounts: {}, jobs: [], results: [] }, me: { bg: '' }, studyUnits: [], plan: { transcripts: [] }, mind: { journal: [] } };
   const ctx = makeBrowserCtx({ S: state, esc: s => s, save: () => {}, render: () => {}, toast: () => {}, ACTIONS: {}, val: () => '', document: { addEventListener() {} } });
@@ -1033,6 +1056,117 @@ test('student nurse search keeps student titles and skips licensed nurse titles'
   for (const title of ['personal support worker', 'health care aide', 'nursing student', 'porter', 'student nurse', 'nurse aide', "nurse's aide", 'nurses aide', 'Nursing aide', 'Étudiante infirmière', 'étudiant infirmier']) {
     assert.equal(fit(title), true, title);
   }
+  for (const title of ['hospital porter', 'patient attendant', 'patient care attendant', 'patient transport attendant', 'nursing extern', 'extern', 'attendant']) {
+    assert.equal(fit(title), true, title);
+  }
+  for (const title of ['Nurse Externship', 'Nursing Externship', 'Externship', 'Externe', 'Nurse Extern', 'Nursing Extern', 'Infirmière externe']) {
+    assert.equal(fit(title), true, title);
+  }
+  for (const title of ['External Nurse Specialist', 'Health Reporter', 'external auditor', 'External Affairs Officer', 'Reporter']) {
+    assert.equal(fit(title), false, title);
+  }
+  for (const title of ['registered nurse externe', 'RN externe', 'infirmière autorisée externe', 'registered nurse externship', 'RPN externe', 'LPN externship']) {
+    assert.equal(fit(title), false, title);
+  }
+  for (const title of ['Staff Nurse Aide', 'Clinic Nurse Aide', 'staff nurse aide', 'clinic nurse aide']) {
+    assert.equal(fit(title), true, title);
+  }
+  for (const title of ['Externat', 'Externats', 'Externat en soins infirmiers', 'externat', 'externats']) {
+    assert.equal(fit(title), true, title);
+  }
+  for (const title of [
+    'Personal Support Worker - RN Supervision',
+    'Nursing Extern - Pathway to RN',
+    'hospital porter - RN Supervision',
+    'Hospital Porter RN Supervision',
+    'patient attendant - RN Supervision',
+    'patient attendant RN supervision',
+    'PSW - RN Supervision',
+    'PSW RN Supervision',
+    'personal support worker',
+    'nursing extern',
+    'porter'
+  ]) {
+    assert.equal(fit(title), true, title);
+  }
+  const kept = ctx.SFJobs.keepStrongJobs([
+    { title: 'External Nurse Specialist', pay: '$40.00 hourly' },
+    { title: 'Health Reporter', pay: '$35.00 hourly' },
+    { title: 'personal support worker', pay: '$28.00 hourly' },
+    { title: 'hospital porter', pay: '$27.00 hourly' },
+    { title: 'patient attendant', pay: '$27.50 hourly' },
+    { title: 'nursing extern', pay: '$28.50 hourly' },
+    { title: 'Nurse Externship', pay: '$29.00 hourly' },
+    { title: 'Nursing Externship', pay: '$29.50 hourly' },
+    { title: 'Externship', pay: '$30.00 hourly' },
+    { title: 'Externe', pay: '$30.50 hourly' },
+    { title: 'Infirmière externe', pay: '$31.00 hourly' },
+    { title: 'registered nurse externe', pay: '$40.00 hourly' },
+    { title: 'RN externe', pay: '$41.00 hourly' },
+    { title: 'infirmière autorisée externe', pay: '$42.00 hourly' },
+    { title: 'registered nurse externship', pay: '$43.00 hourly' },
+    { title: 'registered nurse', pay: '$45.00 hourly' },
+    { title: 'Externat en soins infirmiers', pay: '$28.75 hourly' },
+    { title: 'Personal Support Worker - RN Supervision', pay: '$28.25 hourly' },
+    { title: 'Nursing Extern - Pathway to RN', pay: '$29.25 hourly' }
+  ]).map(job => job.title).join();
+  assert.equal(kept, 'personal support worker,hospital porter,patient attendant,nursing extern,Nurse Externship,Nursing Externship,Externship,Externe,Infirmière externe,Externat en soins infirmiers,Personal Support Worker - RN Supervision,Nursing Extern - Pathway to RN');
+});
+
+test('student nurse search keeps Externat titles and RN supervision student roles', () => {
+  const resumes = [
+    'Nursing student in Ottawa.',
+    'Nursing student in Ottawa. Hospital clinical placement and patient care.'
+  ];
+  for (const resume of resumes) {
+    const state = { briefing: { preferences: { resume }, accounts: {}, jobs: [], results: [] }, me: { bg: '' }, studyUnits: [], plan: { transcripts: [] }, mind: { journal: [] } };
+    const ctx = makeBrowserCtx({ S: state, esc: s => s, save: () => {}, render: () => {}, toast: () => {}, ACTIONS: {}, val: () => '', document: { addEventListener() {} } });
+    vm.runInContext(fs.readFileSync(path.join(root, 'js/22-briefing.js'), 'utf8'), ctx);
+    const fit = title => ctx.SFJobs.jobFitsProfile({ title });
+    for (const title of ['Externat', 'Externats', 'Externat en soins infirmiers', 'Externe', 'Nurse Externship', 'Nursing Externship', 'Externship', 'Nurse Extern', 'Nursing Extern', 'Infirmière externe', 'nurse aide', 'Staff Nurse Aide', 'Clinic Nurse Aide']) {
+      assert.equal(fit(title), true, `${resume} :: ${title}`);
+    }
+    for (const title of ['Personal Support Worker - RN Supervision', 'Nursing Extern - Pathway to RN', 'hospital porter - RN Supervision', 'patient attendant - RN Supervision', 'PSW - RN Supervision']) {
+      assert.equal(fit(title), true, `${resume} :: ${title}`);
+    }
+    for (const title of ['RN externe', 'registered nurse externe', 'registered nurse', 'nursing supervisor', 'director of nursing', 'Health Reporter', 'External Nurse Specialist', 'RPN externe', 'LPN externship']) {
+      assert.equal(fit(title), false, `${resume} :: ${title}`);
+    }
+    const kept = ctx.SFJobs.keepStrongJobs([
+      { title: 'Externat', pay: '$28.00 hourly' },
+      { title: 'Externats', pay: '$28.10 hourly' },
+      { title: 'Externat en soins infirmiers', pay: '$28.20 hourly' },
+      { title: 'Personal Support Worker - RN Supervision', pay: '$28.30 hourly' },
+      { title: 'Nursing Extern - Pathway to RN', pay: '$28.40 hourly' },
+      { title: 'RN externe', pay: '$40.00 hourly' },
+      { title: 'registered nurse externe', pay: '$41.00 hourly' },
+      { title: 'Health Reporter', pay: '$35.00 hourly' },
+      { title: 'External Nurse Specialist', pay: '$40.00 hourly' },
+      { title: 'registered nurse', pay: '$45.00 hourly' }
+    ]).map(job => job.title).join();
+    assert.equal(kept, 'Externat,Externats,Externat en soins infirmiers,Personal Support Worker - RN Supervision,Nursing Extern - Pathway to RN', resume);
+  }
+});
+
+test('student nurse search keeps nurse aides and drops Health Reporter on a clinical resume', () => {
+  const state = { briefing: { preferences: { resume: 'Nursing student in Ottawa. Hospital clinical placement and patient care.' }, accounts: {}, jobs: [], results: [] }, me: { bg: '' }, studyUnits: [], plan: { transcripts: [] }, mind: { journal: [] } };
+  const ctx = makeBrowserCtx({ S: state, esc: s => s, save: () => {}, render: () => {}, toast: () => {}, ACTIONS: {}, val: () => '', document: { addEventListener() {} } });
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/22-briefing.js'), 'utf8'), ctx);
+  const fit = title => ctx.SFJobs.jobFitsProfile({ title });
+  for (const title of ['Staff Nurse Aide', 'Clinic Nurse Aide', 'nurse aide', 'Nursing aide']) {
+    assert.equal(fit(title), true, title);
+  }
+  for (const title of ['Health Reporter', 'External Nurse Specialist', 'registered nurse', 'Staff Nurse', 'Clinic Nurse']) {
+    assert.equal(fit(title), false, title);
+  }
+  const kept = ctx.SFJobs.keepStrongJobs([
+    { title: 'Staff Nurse Aide', pay: '$28.00 hourly' },
+    { title: 'Clinic Nurse Aide', pay: '$28.50 hourly' },
+    { title: 'Health Reporter', pay: '$35.00 hourly' },
+    { title: 'External Nurse Specialist', pay: '$40.00 hourly' },
+    { title: 'personal support worker', pay: '$28.00 hourly' }
+  ]).map(job => job.title).join();
+  assert.equal(kept, 'Staff Nurse Aide,Clinic Nurse Aide,personal support worker');
 });
 
 test('empty resume with a Nursing program searches student roles', () => {
@@ -6407,4 +6541,341 @@ test('ordinary journal lines get a reply for that kind of moment, and dark lines
     'Je ne suis pas contente de ma note.'
   ].forEach(line => assert.match(ctx.SFJournalChat.reply(line, false), generic, line));
   assert.match(ctx.SFJournalChat.reply('I do not want to live anymore.', false), /9-8-8/);
+});
+
+function makeCardEngine(extra = {}) {
+  const state = { cards: [], studyUnits: [], brain: {}, uiLang: 'en', cardRules: '' };
+  const ctx = makeBrowserCtx(Object.assign({ S: state, save: () => {}, rid: () => 'id', today: () => '2026-12-24' }, extra));
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/27-app-catalog.js'), 'utf8'), ctx);
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/16-notes-to-cards-engine.js'), 'utf8'), ctx);
+  return { state, engine: ctx.SFNoteEngine };
+}
+
+test('card angle weights stay comparable after long use instead of all reaching the ceiling', () => {
+  const { engine } = makeCardEngine();
+  const angles = ['if_cond', 'if_not', 'before_if', 'after_if', 'visual_cloze', 'connection'];
+  for (let i = 0; i < 1200; i++) {
+    const angle = angles[i % 6];
+    engine.observeReviewOutcome({ genAngle: angle }, angle === 'if_not' && i % 12 === 1 ? 0 : 1, 10);
+  }
+  const w = engine.ensureMatrix().angleWeights;
+  const others = angles.filter(a => a !== 'if_not').map(a => w[a]);
+  assert.ok(w.if_not > Math.max(...others), 'The angle that fails most should lead');
+  assert.ok(Math.max(...others) < 1.5, 'Other angles must not drift to the ceiling');
+
+  const tags = makeCardEngine().engine;
+  for (let i = 0; i < 80; i++) tags.reweightFromDiagnostics(['inversion', 'numeric_miss', 'cloze_gap', 'omission']);
+  const values = Object.values(tags.ensureMatrix().angleWeights);
+  assert.ok(values.every(v => v >= 0.4 && v <= 2));
+  assert.ok(Math.max(...values) - Math.min(...values) > 0.2);
+});
+
+test('a long rating history cannot outrank card quality', () => {
+  const { engine } = makeCardEngine();
+  const m = engine.ensureMatrix();
+  for (let i = 0; i < 200; i++) m.trainingSet.push({ checked: true, rating: 'good', angle: 'if_cond', front: 'f' + i, back: 'b' });
+  const { cards } = engine.generateFromText('Insulin lowers blood glucose.', { maxCards: 4 });
+  assert.ok(cards.length);
+  assert.ok(cards.every(c => c.score < 3.5));
+});
+
+test('generated cards favour sentences about recently studied topics', () => {
+  const note = [
+    'The femur supports body weight.', 'The cornea refracts light.', 'The spleen filters old erythrocytes.',
+    'The bladder stores urine.', 'The trachea carries air.', 'Warfarin inhibits vitamin K recycling.'
+  ].join(' ');
+  const mentions = engine => engine.generateFromText(note, { maxCards: 4 }).cards.some(c => /warfarin/i.test(c.front + c.back));
+  assert.equal(mentions(makeCardEngine().engine), false);
+  const SFTopics = { score: text => /warfarin/i.test(text) ? { score: 0.9, hits: ['warfarin'] } : { score: 0, hits: [] } };
+  assert.equal(mentions(makeCardEngine({ window: { SFTopics } }).engine), true);
+  const broken = { score: () => { throw new Error('not ready'); } };
+  assert.ok(makeCardEngine({ window: { SFTopics: broken } }).engine.generateFromText(note, { maxCards: 4 }).cards.length);
+});
+
+function makeDecisionCtx(over = {}) {
+  const state = Object.assign({
+    hub: {}, cards: [], books: [], lib: [], words: [], brain: { policy: {} }, sec: {}, notify: {},
+    plan: { courses: [], events: [], transcripts: [], goals: [] },
+    problems: { matrixPointers: [], tracks: {}, hist: [], daily: {} },
+    mind: { journal: [{ d: '2026-12-24', txt: 'ok' }], reminders: [], rev: {}, focus: {}, echoes: [] }
+  }, over);
+  const ctx = makeBrowserCtx({
+    S: state, save: () => {}, rid: () => 'r' + Math.random().toString(36).slice(2), esc: s => String(s || ''),
+    today: () => '2026-12-24', logicalDay: () => '2026-12-24', setRoute: () => {},
+    courseStats: () => ({ curAvg: null }), upcomingExamAlerts: () => [],
+    document: { addEventListener() {} }, localStorage: { getItem: () => null, setItem() {} }
+  });
+  const core = fs.readFileSync(path.join(root, 'js/01a-core-ai.js'), 'utf8');
+  vm.runInContext(core.slice(core.indexOf('const addDays='), core.indexOf('const normWord=')), ctx);
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/brain-matrix.js'), 'utf8'), ctx);
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/21-behavior-telemetry.js'), 'utf8'), ctx);
+  return { ctx, state };
+}
+
+test('goal deadlines move the decision matrix', () => {
+  const withGoal = date => makeDecisionCtx({ plan: { courses: [], events: [], transcripts: [], goals: [{ id: 'g1', title: 'Submit form', prog: 10, date }] } }).ctx.SFBrain.getMatrix().quads;
+  const find = (quads, key) => quads[key].find(it => it.id === 'auto-goal-g1');
+  const soon = find(withGoal('2026-12-25'), 'do');
+  const later = find(withGoal('2027-03-01'), 'schedule');
+  assert.ok(soon && later);
+  assert.ok(soon.activeScore > later.activeScore);
+  assert.match(soon.detail, /due in 1d/);
+  assert.ok(find(withGoal('2026-09-01'), 'schedule'), 'A long-abandoned goal must not hold the Do list');
+});
+
+test('opened suggestions learn only from the outcome that answers them', () => {
+  const { ctx, state } = makeDecisionCtx({ books: [{ id: 'b1', title: 'Physiology', st: 'read', page: 1, pages: 100 }] });
+  const before = Object.assign({}, ctx.SFBrain.ensureMatrixCriteria().empirical);
+  const run = ctx.SFBrain.startDecision('auto-book-b1');
+  assert.ok(run);
+  ctx.SFBus.emit('card:reviewed', { q: 0, sec: 5, course: 'Physio' });
+  assert.equal(run.outcome_delta, null, 'A card review must not answer a reading suggestion');
+  ctx.SFBus.emit('book:updated', {});
+  assert.equal(run.outcome_delta, null, 'Deleting a book is not follow-through');
+  ctx.SFBus.emit('book:updated', { title: 'Physiology' });
+  assert.equal(run.outcome_delta.recallOrPass, true);
+  assert.ok(ctx.SFBrain.ensureMatrixCriteria().kinds.book > 0);
+  assert.deepEqual(Object.assign({}, ctx.SFBrain.ensureMatrixCriteria().empirical), before, 'Reading must not retrain recall risk');
+
+  state.cards.push({ id: 'c1', front: 'a', back: 'b', due: 0 });
+  const review = ctx.SFBrain.startDecision('auto-due');
+  ctx.SFBus.emit('card:reviewed', { q: 0, sec: 5, course: 'Physio' });
+  assert.equal(review.outcome_delta.recallOrPass, false);
+  assert.ok(ctx.SFBrain.ensureMatrixCriteria().empirical.risk > before.risk);
+});
+
+test('skipped suggestions fade but exams never do', () => {
+  const { ctx, state } = makeDecisionCtx({ books: [{ id: 'b1', title: 'Physiology', st: 'read', page: 1, pages: 100 }] });
+  const score = () => ctx.SFBrain.getMatrix().quads.schedule.find(it => it.id === 'auto-book-b1').activeScore;
+  const start = score();
+  for (let i = 0; i < 6; i++) ctx.SFBrain.learnSuggestion('auto-book-b1', -0.5);
+  assert.ok(score() < start);
+  ctx.upcomingExamAlerts = () => [{ ev: { id: 'e1', title: 'Exam', date: '2026-12-26' }, matched: [], due: 0 }];
+  state.plan.events = [{ id: 'e1' }];
+  const exam = () => ctx.SFBrain.getMatrix().quads.do.find(it => it.id === 'auto-exam-e1').activeScore;
+  const examStart = exam();
+  for (let i = 0; i < 6; i++) ctx.SFBrain.learnSuggestion('auto-exam-e1', -0.5);
+  assert.equal(exam(), examStart);
+});
+
+function makeLearner() {
+  const state = { brain: {}, sec: {} };
+  const ctx = makeBrowserCtx({ S: state });
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/31-decision-learner.js'), 'utf8'), ctx);
+  const start = new Date('2026-10-05T00:00:00').getTime();
+  let r = 7;
+  const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+  const live = (plan, days) => {
+    for (let d = 0; d < days; d++) {
+      plan(d, rnd).forEach(([hour, kind, pass]) => {
+        for (let i = 0; i < 4; i++) ctx.SFLearner.learn(kind, 1, rnd() < pass, start + d * 864e5 + hour * 36e5 + i * 6e4);
+      });
+    }
+  };
+  return { state, learner: ctx.SFLearner, live, at: (d, h) => start + d * 864e5 + h * 36e5 };
+}
+
+test('the learner predicts a real routine and stays quiet without one', () => {
+  const steady = makeLearner();
+  steady.live((d, rnd) => [[8, 'review', 0.9], [12, 'problems', 0.3], rnd() < 0.7 ? [17, 'jobs', 1] : [17, 'notes', 1], [21, 'journal', 1]], 40);
+  const good = steady.learner.accuracy();
+  assert.ok(good.right > good.habit + 25, `${good.right}% against ${good.habit}%`);
+  assert.ok(good.trust >= 90);
+
+  const random = makeLearner();
+  const kinds = ['review', 'notes', 'problems', 'test', 'read', 'literature', 'journal', 'mind', 'plan', 'jobs'];
+  random.live((d, rnd) => [8, 12, 16, 20].map(h => [h, kinds[Math.floor(rnd() * 10)], 0.8]), 40);
+  assert.ok(random.learner.accuracy().trust <= 30, 'No pattern means little influence');
+});
+
+test('the learner raises what goes well and what needs work', () => {
+  const { learner, live, at } = makeLearner();
+  live((d, rnd) => [[8, 'review', 0.98], [8 + 1 + rnd(), 'problems', 0.2], [11, 'test', 0.72]], 20);
+  const early = learner.reader(at(20, 8)).forItem({ section: 'study' });
+  assert.ok(early.success > 0.85 && early.points > 5, 'Doing well at this hour should raise it');
+  learner.learn('review', 1, true, at(20, 8));
+  const later = learner.reader(at(20, 9.5)).forItem({ section: 'problems' });
+  assert.ok(later.success < 0.4 && later.points > 0, 'Struggling should raise it too');
+});
+
+test('every app event reaches the learner, a stray click does not count as a choice, and lockdown pauses it', () => {
+  const { ctx, state } = makeDecisionCtx();
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/31-decision-learner.js'), 'utf8'), ctx);
+  const m = () => state.brain.choiceModel;
+  ctx.SFBus.emit('card:reviewed', { q: 3 });
+  ctx.SFBus.emit('problem:solved', { ok: false });
+  ctx.SFBus.emit('journal:saved', {});
+  assert.equal(m().choices, 3);
+  assert.equal(m().act.review.ok.reduce((a, b) => a + b), 1);
+  assert.equal(m().act.problems.bad.reduce((a, b) => a + b), 1);
+  ctx.SFLearner.learn('read', 0.2, null);
+  assert.equal(m().choices, 3);
+  assert.equal(m().cur, 'journal');
+  const total = m().total;
+  state.sec.lockdown = true;
+  ctx.SFBus.emit('card:reviewed', { q: 3 });
+  assert.equal(m().total, total);
+});
+
+test('all bus events are either learned from or deliberately left out', () => {
+  const src = fs.readFileSync(path.join(root, 'js/31-decision-learner.js'), 'utf8');
+  const internal = ['genmatrix:updated', 'matrix:updated', 'brain:status', 'brief:updated', 'research:status', 'research:error', 'decision:outcome', 'desktop:backup-result'];
+  const missing = new Set();
+  fs.readdirSync(path.join(root, 'js')).forEach(f => {
+    const text = fs.readFileSync(path.join(root, 'js', f), 'utf8');
+    for (const [, name] of text.matchAll(/SFBus\.emit(?:Light)?\('([a-z]+:[a-z-]+)'/g)) {
+      if (!internal.includes(name) && !src.includes(`'${name}'`)) missing.add(name);
+    }
+  });
+  assert.deepEqual([...missing], []);
+});
+
+test('learned habits change which suggestion comes first, but never lower an exam', () => {
+  const { ctx, state } = makeDecisionCtx({
+    cards: [{ id: 'c1', front: 'a', back: 'b', due: 0 }],
+    books: [{ id: 'b1', title: 'Physiology', st: 'read', page: 1, pages: 100 }]
+  });
+  assert.equal(ctx.SFBrain.topAction().id, 'auto-due');
+  const points = { read: 14, study: -10 };
+  ctx.SFLearner = ctx.window.SFLearner = { reader: () => ({ trust: 1, forItem: it => ({ points: points[it.section] || 0, why: 'habit' }) }) };
+  const top = ctx.SFBrain.topAction();
+  assert.equal(top.id, 'auto-book-b1');
+  assert.equal(top.why, 'habit');
+  assert.equal(ctx.SFBrain.topAction({ skip: it => it.id === 'auto-book-b1' }).id !== 'auto-book-b1', true);
+  ctx.upcomingExamAlerts = () => [{ ev: { id: 'e1', title: 'Exam', date: '2026-12-25' }, matched: [], due: 0 }];
+  state.plan.events = [{ id: 'e1' }];
+  const exam = ctx.SFBrain.getMatrix().quads.do.find(it => it.id === 'auto-exam-e1');
+  assert.equal(exam.learnedPts, 0);
+  assert.equal(ctx.SFBrain.topAction().id, 'auto-exam-e1');
+});
+
+const DAY_MS = 864e5;
+const dayAgo = n => new Date(Date.now() - n * DAY_MS).toISOString().slice(0, 10);
+const reviewedCard = (front, back, course, unit, ago) => ({ id: front, front, back, course, unit, deck: course, reps: 1, int: 2, due: Date.now() + (2 - ago) * DAY_MS, lapses: 0, timeHist: [{ d: dayAgo(ago), sec: 8, q: 2 }] });
+function studyState(extra = {}) {
+  return Object.assign({
+    briefing: { place: 'Ottawa, ON', preferences: { resume: 'Nursing student in Ottawa.' }, accounts: {}, jobs: [], results: [] },
+    cards: [], books: [], lib: [], docs: [], words: [], studyUnits: [], me: { bg: '' },
+    plan: { courses: [], events: [], transcripts: [] }, problems: { matrixPointers: [] }, mind: { journal: [], rev: {} }
+  }, extra);
+}
+function loadStudyCtx(state, extra = {}) {
+  const ctx = makeBrowserCtx(Object.assign({
+    S: state, esc: s => String(s || ''), save: () => {}, render: () => {}, toast: () => {}, ACTIONS: {}, val: () => '', $: () => null,
+    encodeURIComponent, document: { addEventListener() {} }, logicalDay: () => new Date().toISOString().slice(0, 10)
+  }, extra));
+  for (const f of ['js/29-study-topics.js', 'js/30-literature-picks.js', 'js/22-briefing.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx);
+  return ctx;
+}
+
+test('study topics combine reviews, reading, imports and journal, with recent work first', () => {
+  const ctx = loadStudyCtx(studyState({
+    cards: [
+      reviewedCard('What raises preload in heart failure?', 'Fluid retention.', 'Patho', 'Heart failure', 1),
+      reviewedCard('First sign of dementia?', 'Memory loss.', 'Gero', 'Dementia', 2),
+      reviewedCard('Where is glycogen stored?', 'Liver and muscle.', 'Biochem', 'Glycogen', 60)
+    ],
+    lib: [{ id: 'a', title: 'Heart failure chapter', n: 10, pos: 4, ts: Date.now() - DAY_MS, openedAt: Date.now(), topics: ['ejection fraction'] }],
+    mind: { rev: {}, journal: [{ d: dayAgo(1), txt: 'Cared for someone with dementia today. Argued with Julien about rent.' }] }
+  }));
+  const terms = ctx.SFTopics.terms({ limit: 60 });
+  const by = Object.fromEntries(terms.map(t => [t.term, t]));
+  assert.equal(terms[0].term, 'heart failure');
+  assert.equal(terms[0].weight, 1);
+  assert.ok(by['heart failure'].sources.review > 0 && by['heart failure'].sources.read > 0 && by['heart failure'].sources.import > 0);
+  assert.ok(by.dementia.sources.journal > 0 && by.dementia.sources.review > 0);
+  assert.ok(by['ejection fraction']);
+  assert.ok(!by.glycogen || by.glycogen.weight < by.dementia.weight);
+  assert.ok(!by.julien && !by.rent, 'private journal words must not become topics');
+  assert.ok(ctx.SFTopics.score('Dementia care in heart failure').score > 0.5);
+  assert.equal(ctx.SFTopics.score('delivery driver').score, 0);
+});
+
+test('journal entries about crisis or abuse never feed study topics', () => {
+  const ctx = loadStudyCtx(studyState({ mind: { rev: {}, journal: [{ d: dayAgo(0), txt: 'I feel burned out and I want to die.' }, { d: dayAgo(0), txt: 'He was abusive and I slept badly.' }] } }));
+  assert.equal(ctx.SFTopics.terms({ limit: 10 }).length, 0);
+});
+
+test('job matches follow the study topics through the posting duties', () => {
+  const state = studyState({ cards: [reviewedCard('First sign of dementia?', 'Memory loss.', 'Gero', 'Dementia', 1)] });
+  const ctx = loadStudyCtx(state);
+  const older = { title: 'personal support worker', payHour: 28, distanceKm: 5, about: 'Tasks Provide companionship. Target audience Elderly' };
+  const plainJob = { title: 'personal support worker', payHour: 28, distanceKm: 5, about: 'Tasks Launder clothing and household linens' };
+  assert.ok(ctx.SFJobs.scoreOpportunity(older) > ctx.SFJobs.scoreOpportunity(plainJob));
+  assert.match(ctx.SFJobs.matchLine(older), /older adults.*You reviewed “dementia”/);
+  assert.equal(ctx.SFJobs.matchLine(plainJob), '');
+  assert.ok(ctx.SFJobs.jobQueries().includes('home support worker'));
+});
+
+test('course and book titles become a role instead of a job search phrase', () => {
+  const chem = loadStudyCtx(studyState({ briefing: { place: 'Ottawa, ON', preferences: {}, accounts: {}, jobs: [], results: [] }, studyUnits: [{ program: 'Science', course: 'CHM 1311 Principles of Chemistry', unit: 'Bonding' }], books: [{ title: 'Being Mortal', log: [] }] }));
+  assert.equal(chem.SFJobs.deriveJobQuery(), 'laboratory assistant');
+  assert.equal(chem.SFJobs.jobFitsProfile({ title: 'laboratory technician' }), true);
+  assert.equal(chem.SFJobs.jobFitsProfile({ title: 'delivery driver' }), false);
+  const none = loadStudyCtx(studyState({ briefing: { place: 'Ottawa, ON', preferences: {}, accounts: {}, jobs: [], results: [] }, books: [{ title: 'The Yellow Wallpaper', log: [] }] }));
+  assert.equal(none.SFJobs.deriveJobQuery(), '');
+  assert.match(none.briefingHomeHTML(), /Add the role you want/);
+});
+
+test('care profiles do not match nursery, career or lawn care postings', () => {
+  const state = studyState();
+  state.briefing.preferences = { resume: 'Registered nurse in Ottawa.', currentJob: 'Registered nurse' };
+  const ctx = loadStudyCtx(state);
+  for (const title of ['nursery worker', 'career advisor', 'lawn care technician', 'customer care agent', 'greenhouse and nursery labourer']) assert.equal(ctx.SFJobs.jobFitsProfile({ title }), false, title);
+  for (const title of ['registered nurse', 'nursing care aide', 'patient care coordinator']) assert.equal(ctx.SFJobs.jobFitsProfile({ title }), true, title);
+});
+
+test('nearby matches under the default floor are kept and labelled, but a typed minimum is strict', () => {
+  const state = studyState();
+  const ctx = loadStudyCtx(state);
+  const found = [{ title: 'personal support worker', pay: '$25.00 hourly' }, { title: 'personal support worker', pay: '$28.00 hourly' }];
+  const kept = ctx.SFJobs.withNearbyBelowFloor(found);
+  assert.deepEqual([...kept].map(j => !!j.belowFloor), [true, false]);
+  assert.equal(ctx.SFJobs.keepStrongJobs(kept).length, 2);
+  state.briefing.preferences.minPay = '26';
+  assert.equal(ctx.SFJobs.withNearbyBelowFloor(found).length, 1);
+  assert.equal(ctx.SFJobs.keepStrongJobs(kept).length, 1);
+});
+
+test('the job card says why it is empty and offers the next step', async () => {
+  const state = studyState();
+  state.briefing.place = '';
+  const ctx = loadStudyCtx(state, { location: { protocol: 'https:', origin: 'https://example.test' }, fetch: async () => { throw new Error('offline'); }, navigator: {} });
+  assert.match(ctx.briefingHomeHTML(), /Add your city/);
+  assert.match(ctx.briefingHomeHTML(), /data-a="briefcity"/);
+  state.briefing.place = 'Ottawa, ON';
+  await ctx.SFJobs.seekDailyJobs(true);
+  assert.equal(state.briefing.daily.status, 'unreachable');
+  assert.match(ctx.briefingHomeHTML(), /could not be loaded here/);
+  assert.match(ctx.briefingHomeHTML(), /data-a="briefretry"/);
+  ctx.fetch = async () => ({ ok: true, text: async () => JSON.stringify({ response: { docs: [], note: 'x'.repeat(100) } }) });
+  await ctx.SFJobs.seekDailyJobs(true);
+  assert.equal(state.briefing.daily.status, 'nocity');
+  assert.match(ctx.briefingHomeHTML(), /city was not found/);
+});
+
+test('literature picks search the study topics and send only topic words', async () => {
+  const urls = [];
+  const state = studyState({
+    cards: [reviewedCard('What raises preload in heart failure?', 'Fluid retention.', 'Patho', 'Heart failure', 1)],
+    mind: { rev: {}, journal: [{ d: dayAgo(0), txt: 'Told Julien I am scared about heart failure clinicals.' }] }
+  });
+  const result = [
+    { pmcid: 'PMC1', title: 'Heart failure in rats', pubYear: '2025', abstractText: 'heart failure' },
+    { pmcid: 'PMC2', title: 'Preload and heart failure: a review.', pubYear: '2024', authorString: 'Roy A, Li B.', abstractText: 'Preload in heart failure.', citedByCount: 12, journalInfo: { journal: { title: 'Cardiology' } } }
+  ];
+  const ctx = loadStudyCtx(state, { navigator: { onLine: true }, fetch: async u => { urls.push(decodeURIComponent(String(u))); return { ok: true, json: async () => ({ resultList: { result } }) }; } });
+  assert.equal(await ctx.SFLit.refresh(true), true);
+  const items = ctx.SFLit.picks({ literature: [] }, 4);
+  assert.equal(items[0].url, 'https://pmc.ncbi.nlm.nih.gov/articles/PMC2/');
+  assert.match(items[0].why, /heart failure/);
+  assert.ok(urls.every(u => u.startsWith('https://www.ebi.ac.uk/') && !/julien|scared|fluid retention/i.test(u)));
+});
+
+test('paper research accepts a plain background string', async () => {
+  let asked = '';
+  const ctx = makeBrowserCtx({ S: { brain: {} }, hasAI: () => true, askGemini: async q => { asked = q; return { data: [] }; } });
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/11-research-engine.js'), 'utf8'), ctx);
+  await ctx.SFResearch.researchPapers('Nursing student');
+  assert.match(asked, /about: Nursing student\./);
 });

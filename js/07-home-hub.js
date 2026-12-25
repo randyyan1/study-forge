@@ -143,6 +143,20 @@ function decisionMatrixOverviewHTML() {
   </div>`;
 }
 
+// One suggestion, drawn from everything done in the app.
+const homeNextStep = () => SFBrain.topAction({ skip: it => /^auto-(?:transcript|job-accounts|daily|st$)/.test(it.id) });
+function homeNextStepHTML() {
+  if (!window.SFBrain) return '';
+  const act = homeNextStep();
+  if (!act.id) return '';
+  return `<section class="c sq-card home-next" style="margin-bottom:14px">
+    <div class="pillbar">
+      <div class="row-body"><div class="m"><b>NEXT STEP</b></div><b>${esc(act.title)}</b><div class="m">${esc(act.why || act.detail || '')}</div></div>
+      <button class="b pri sm" data-dm="top">${esc(act.cta)}</button>
+    </div>
+  </section>`;
+}
+
 function renderTodayHomeView(v) {
   const dKey = logicalDay();
   const H = (S.hub = Object.assign({ roll: 4, wotd: {}, st: {}, defs: {}, pass: {}, last: '' }, S.hub || {}));
@@ -162,15 +176,16 @@ function renderTodayHomeView(v) {
   const passTxt = (H.pass && H.pass[dKey]) || '';
   const passTitle = passTxt ? passTxt.split('\n')[0].slice(0, 72) : (bank ? bank.passage.title : 'Today’s Read');
   const passBody = passTxt ? passTxt.split('\n').slice(1).join('\n').trim() || passTxt : (bank ? bank.passage.body : '');
-  const basePicks = (S.mind && S.mind.brec && Array.isArray(S.mind.brec.items) && S.mind.brec.items.length)
+  if (window.SFLit) SFLit.ensure();
+  const basePicks = window.SFLit ? SFLit.picks(bank, 6) : (S.mind && S.mind.brec && Array.isArray(S.mind.brec.items) && S.mind.brec.items.length)
     ? S.mind.brec.items
     : (bank ? bank.literature : []);
   const probWeak = (window.SFProblems && SFProblems.getSummary && SFProblems.getSummary().weak) || [];
   const weakMatchRe = probWeak.length ? new RegExp(probWeak.map(w => String(w.label || w.track || '').replace(/[^a-z]/gi, '')).filter(Boolean).join('|'), 'i') : null;
-  const picks = weakMatchRe ? basePicks.slice().sort((a, b) => (weakMatchRe.test(`${b.field || ''} ${b.title || ''} ${b.why || ''}`) ? 1 : 0) - (weakMatchRe.test(`${a.field || ''} ${a.title || ''} ${a.why || ''}`) ? 1 : 0)) : basePicks;
-  const rBusy = window.SFResearch && SFResearch.isBusy();
+  const picks = weakMatchRe && !window.SFLit ? basePicks.slice().sort((a, b) => (weakMatchRe.test(`${b.field || ''} ${b.title || ''} ${b.why || ''}`) ? 1 : 0) - (weakMatchRe.test(`${a.field || ''} ${a.title || ''} ${a.why || ''}`) ? 1 : 0)) : basePicks;
+  const rBusy = (window.SFResearch && SFResearch.isBusy()) || (window.SFLit && SFLit.isBusy());
 
-  v.innerHTML = hubTabsHTML() + `
+  v.innerHTML = hubTabsHTML() + homeNextStepHTML() + `
     <div class="home-top-grid">
       ${window.briefingHomeHTML ? window.briefingHomeHTML() : '<section class="c sq-card home-briefing"><h2>Briefing</h2></section>'}
       <div class="home-feature-stack">
@@ -202,7 +217,7 @@ function renderTodayHomeView(v) {
     <section class="c sq-card home-literature">
       <div class="pillbar" style="margin-bottom:10px">
         <h2>Literature &amp; Research Recommendations</h2>
-        ${hasAI() ? `<button class="b sm" data-a="litsearch"${rBusy ? ' disabled' : ''}>${rBusy ? 'Searching…' : 'Curate Papers'}</button>` : ''}
+        ${hasAI() || window.SFLit ? `<button class="b sm" data-a="litsearch"${rBusy ? ' disabled' : ''}>${rBusy ? 'Searching…' : 'Curate Papers'}</button>` : ''}
       </div>
       <div class="grid-2">
         ${picks.slice(0, 2).map((it, i) => {
@@ -247,25 +262,16 @@ document.addEventListener('click', e => {
   const t = e.target.closest('[data-dm]');
   if (!t) return;
   const act = t.dataset.dm;
-  if (act === 'top') SFBrain.executeAction(SFBrain.topAction().action);
+  if (act === 'top') {
+    const next = homeNextStep();
+    if (next.id) SFBrain.startDecision(next.id);
+    SFBrain.executeAction(next.action);
+  }
   else if (act === 'exec') {
     const qk = t.dataset.q, id = t.dataset.id;
     const mat = SFBrain.getMatrix();
-    const allItems = ['do', 'schedule', 'quick', 'reflect'].flatMap(k => mat.quads[k] || []);
     const item = (mat.quads[qk] || []).find(x => x.id === id);
-    SFBrain.snapshotMatrixScores(allItems);
-    if (item && window.SFBehavior && SFBehavior.recordDecisionRun) {
-      SFBehavior.recordDecisionRun({
-        optionId: item.id,
-        criteriaWeights: mat.criteria ? mat.criteria.blended : null,
-        estEffortMin: item.calibratedEffortMin || item.estEffortMin || 15,
-        confidence: item.confidence || 'Med',
-        blockers: item.blockers || [],
-        predictedScore: (item.activeScore || 50) / 100,
-        section: item.section || 'study',
-        topic: item.title
-      });
-    }
+    if (item) SFBrain.startDecision(item.id);
     if (item && item.action) SFBrain.executeAction(item.action);
   } else if (act === 'override') {
     const on = SFBrain.toggleManualOverride();

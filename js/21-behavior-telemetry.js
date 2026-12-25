@@ -665,19 +665,29 @@ window.SFBehavior = (() => {
     return { jsonl: lines.join('\n'), count: lines.length, countsByKind };
   }
 
+  // An outcome only counts for the suggestion it answers. Opening a book and
+  // then reviewing a card says nothing about the book.
+  const DECISION_WINDOW_MS = 2 * 3600e3;
+  function resolveDecisionFor(matches, outcome) {
+    const id = _ephemeral.activeDecisionId;
+    const run = id && ensureLedger().find(x => x && x.id === id);
+    if (!run) return;
+    if (Date.now() - run.ts > DECISION_WINDOW_MS) { _ephemeral.activeDecisionId = ''; return; }
+    if (matches(run)) resolveActiveDecisionOutcome(outcome);
+  }
+  const optionIs = re => run => re.test(run.matrix_context.optionId);
+
   function initBus() {
     if (_busWired || typeof window === 'undefined' || !window.SFBus || !SFBus.on) return;
     _busWired = true;
     SFBus.on('card:reviewed', p => {
       if (!p) return;
       const res = recordReview(p);
-      if (_ephemeral.activeDecisionId) {
-        resolveActiveDecisionOutcome({
-          actualSecSpent: +p.sec || 0,
-          recallOrPass: (+p.q || 0) >= 2 && !(res && res.fragile),
-          postMortemTag: res && res.fragile ? 'fragile_recall' : (+p.q || 0) === 0 ? 'lapse' : 'recalled'
-        });
-      }
+      resolveDecisionFor(run => ['study', 'notes', 'test'].includes(run.section), {
+        actualSecSpent: +p.sec || 0,
+        recallOrPass: (+p.q || 0) >= 2 && !(res && res.fragile),
+        postMortemTag: res && res.fragile ? 'fragile_recall' : (+p.q || 0) === 0 ? 'lapse' : 'recalled'
+      });
     });
     SFBus.on('card:diagnostic', p => { if (p) recordDiagnostic(p); });
     SFBus.on('card:edited', () => { if (!isLocked()) { const b = ensureState(); b.effort.cardEdits += 1; } });
@@ -687,14 +697,22 @@ window.SFBehavior = (() => {
     SFBus.on('problem:solved', p => {
       if (!p) return;
       recordProblemSignal(Object.assign({ kind: 'attempt' }, p));
-      if (_ephemeral.activeDecisionId) {
-        resolveActiveDecisionOutcome({
-          actualSecSpent: +p.sec || 0,
-          recallOrPass: p.ok !== false,
-          postMortemTag: p.ok === false ? 'problem_miss' : 'problem_solved'
-        });
-      }
+      resolveDecisionFor(run => run.section === 'problems', {
+        actualSecSpent: +p.sec || 0,
+        recallOrPass: p.ok !== false,
+        postMortemTag: p.ok === false ? 'problem_miss' : 'problem_solved'
+      });
     });
+    const followed = { recallOrPass: true, postMortemTag: 'followed_through' };
+    SFBus.on('journal:saved', () => resolveDecisionFor(optionIs(/^auto-journal/), followed));
+    // Removing a book or goal also emits an update, so check it is still there.
+    SFBus.on('book:updated', p => { if (p && p.title) resolveDecisionFor(optionIs(/^auto-book-/), followed); });
+    SFBus.on('reader:dwell', () => resolveDecisionFor(optionIs(/^auto-doc-/), followed));
+    SFBus.on('goal:updated', p => {
+      const kept = p && p.id && ((S.plan && S.plan.goals) || []).some(g => g && g.id === p.id);
+      if (kept) resolveDecisionFor(run => run.matrix_context.optionId === 'auto-goal-' + p.id, followed);
+    });
+    SFBus.on('focus:completed', () => resolveDecisionFor(optionIs(/^auto-(?:focus|fatigue)/), followed));
     SFBus.on('problem:question', p => { if (p) recordProblemSignal(Object.assign({ kind: 'qa', ok: false }, p)); });
   }
 
