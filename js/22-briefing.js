@@ -111,8 +111,8 @@
     return '';
   };
   // A nursing student cannot apply to RN/RPN posts. Keep the catalog pay floor unless the user sets a minimum.
-  const LICENSED=/\b(rn|rpn|lpn|registered (practical )?nurse|licensed practical nurse|staff nurse|clinic nurse|nurse practitioner|charge nurse|infirmi[eè]re? (autoris[ée]e?|auxiliaire|praticienne?))\b/i;
-  const NEEDS_LICENCE=/\b(registered (practical )?nurse|licensed practical nurse|rn|rpn|lpn|nurse practitioner|staff nurse|charge nurse|clinic nurse|nurse manager|clinical nurse educator|licensed nursing assistant|nurses?|infirmi[eè]re?s?)\b/i;
+  const LICENSED=/\b(rn|rpn|lpn|registered (practical )?nurse|licensed practical nurse|staff nurse|clinic nurse|nurse practitioner|charge nurse|nurse manager|clinical nurse educator|licensed nursing assistant|infirmi[eè]re? (autoris[ée]e?|auxiliaire|praticienne?))\b/i;
+  const NEEDS_LICENCE=/\b(registered (practical )?nurse|licensed practical nurse|rn|rpn|lpn|nurse practitioner|staff nurse|charge nurse|clinic nurse|nurse manager|clinical nurse educator|licensed nursing assistant|nursing supervisor|director of nursing|nursing|nurses?|infirmi[eè]re?s?)\b/i;
   const STUDENT_OK=/personal support|\bpsw\b|care aide|health ?care aide|nurse'?s? aide|orderly|porter|patient (care|transport|attendant)|attendant|nursing student|student nurse|[ée]tudiante?\s+infirmi[eè]re?|extern|pr[ée]pos[ée]e?|aide[- ]soignant/i;
   const nursingProgram=()=>{
     const ctx=collectJobContext();
