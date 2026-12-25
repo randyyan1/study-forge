@@ -1980,6 +1980,21 @@ test('unseen journal lines get a specific reflection and stay local', () => {
   const wouldntForget = ctx.SFJournalChat.reply('I packed my bag so I wouldn’t forget the notebook.', false);
   assert.doesNotMatch(wouldntForget, /notebook stayed behind/i);
   assert.match(wouldntForget, /still with you|what you just wrote/i);
+  const forgotNotebook = ctx.SFJournalChat.reply('I packed my bag and forgot the notebook.', false);
+  assert.match(forgotNotebook, /notebook stayed behind/i);
+  assert.match(matcherOnly.SFJournalChat.reply('I packed my bag and forgot the notebook.', false), /notebook stayed behind/i);
+  const negatedNotebookLines = [
+    'I packed my bag and never forgot the notebook.',
+    'I packed my bag and haven’t forgotten the notebook.',
+    'I packed my bag and have not forgotten the notebook.',
+    'I packed my bag and did not forget the notebook.'
+  ];
+  negatedNotebookLines.forEach(line => {
+    const reply = ctx.SFJournalChat.reply(line, false);
+    assert.doesNotMatch(reply, /notebook stayed behind/i, line);
+    assert.match(reply, /still with you|what you just wrote/i, line);
+    assert.doesNotMatch(matcherOnly.SFJournalChat.reply(line, false), /notebook stayed behind/i, `matcher ${line}`);
+  });
   const forgottenNotebookInBag = ctx.SFJournalChat.reply('I packed the forgotten notebook in my bag.', false);
   assert.doesNotMatch(forgottenNotebookInBag, /notebook stayed behind/i);
   const groupOnly = ctx.SFJournalChat.reply('The group decided without me.', false);
@@ -2031,6 +2046,13 @@ test('unseen journal lines get a specific reflection and stay local', () => {
   const frenchClinicalBag = ctx.SFJournalChat.reply('J’ai préparé mon sac pour aller en clinique.', false);
   assert.match(frenchClinicalBag, /moment clinique/i);
   assert.doesNotMatch(frenchClinicalBag, /cahier est resté derrière/i);
+  const frenchForgotNotebook = ctx.SFJournalChat.reply('J’ai préparé mon sac et j’ai oublié le cahier.', false);
+  assert.match(frenchForgotNotebook, /cahier est resté derrière/i);
+  const frenchKeptNotebook = ctx.SFJournalChat.reply('J’ai préparé mon sac et je n’ai pas oublié le cahier.', false);
+  assert.doesNotMatch(frenchKeptNotebook, /cahier est resté derrière/i);
+  assert.doesNotMatch(matcherOnly.SFJournalChat.reply('J’ai préparé mon sac et je n’ai pas oublié le cahier.', false), /cahier est resté derrière/i);
+  const frenchKeptNotebookStraight = ctx.SFJournalChat.reply("J'ai préparé mon sac et je n'ai pas oublié le cahier.", false);
+  assert.doesNotMatch(frenchKeptNotebookStraight, /cahier est resté derrière/i);
   const frenchMiss = ctx.SFJournalChat.reply('On m’a dit que j’avais raté quelque chose.', false);
   assert.doesNotMatch(frenchMiss, /sourire a été lu comme un manque/i);
   const frenchNotes = ctx.SFJournalChat.reply('J’ai les ai effacées, les notes.', false);

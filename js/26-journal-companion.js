@@ -134,7 +134,7 @@ window.SFJournalChat = (() => {
       if (/message du professeur|ne l’ai pas ouvert|ne l'ai pas ouvert/i.test(t)) return 'On dirait que le message est arrivé, et qu’il est resté fermé.';
       if (/souligné toute la page/i.test(t) && /rien retenu/i.test(t)) return 'On dirait que la page a été marquée, et que le sens n’est pas resté.';
       if (/tuteur a souri/i.test(t) && /j['’]ai cru/i.test(t) && /raté quelque chose/i.test(t)) return 'On dirait que le sourire a été lu comme un manque, même sans un mot.';
-      if (/préparé mon sac/i.test(t) && /oublié le cahier/i.test(t)) return 'On dirait que le sac était prêt, et que le cahier est resté derrière.';
+      if (/préparé mon sac/i.test(t) && /oublié le cahier/i.test(t) && !/pas oublié|jamais oublié/i.test(t)) return 'On dirait que le sac était prêt, et que le cahier est resté derrière.';
       if (/gardé une place/i.test(t) && /assis derrière/i.test(t)) return 'On dirait qu’une place était là, et que tu t’es mis un rang plus loin.';
       if (/écrit des excuses/i.test(t) && /les ai effacées/i.test(t) && !/notes/i.test(t)) return 'On dirait que le mot a été écrit, puis retiré avant de partir.';
       if (style === 'study' && (intent === 'open' || intent === 'study' || intent === 'exam' || intent === 'clinical')) return 'On dirait que cette partie de la journée d’étude est encore là.';
@@ -191,7 +191,7 @@ window.SFJournalChat = (() => {
     if (/left the study group early|told them I had a call/i.test(t)) return 'It sounds like you left early and gave a reason that ended the questions.';
     if (/underlined the whole page/i.test(t) && /could not say what the paragraph meant/i.test(t)) return 'It sounds like the page was marked, and the meaning still did not stay.';
     if (/tutor smiled/i.test(t) && /smile meant I had missed/i.test(t)) return 'It sounds like the smile was read as a miss, even without a word.';
-    if (/packed my bag/i.test(t) && /(?:left|forgot|forgotten)\s+(?:my |the )?notebook/i.test(t) && !/with (?:my |the )?notebook|put the notebook|still have the notebook|notebook in (?:it|the bag|my bag)/i.test(t)) return 'It sounds like the bag was ready, and the notebook stayed behind.';
+    if (/packed my bag/i.test(t) && /(?:left|forgot|forgotten)\s+(?:my |the )?notebook/i.test(t) && !/(?:never|not|n['’]t)\s+(?:left|forgot|forget|forgotten)\s+(?:my |the )?notebook/i.test(t) && !/with (?:my |the )?notebook|put the notebook|still have the notebook|notebook in (?:it|the bag|my bag)/i.test(t)) return 'It sounds like the bag was ready, and the notebook stayed behind.';
     if (/drafted the apology/i.test(t) && /deleted it/i.test(t)) return 'It sounds like the apology was written, then taken back before it could go.';
     if (/wash the glassware that was not mine/i.test(t)) return 'It sounds like you stayed to finish a task that was not yours.';
     if (/name was on the list/i.test(t) && /checked it twice/i.test(t)) return 'It sounds like the list already had you, and checking it still did not settle that.';
