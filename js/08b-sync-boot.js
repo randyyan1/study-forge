@@ -607,6 +607,7 @@ SFBrain.seedDefaultMatrixGoals();
 render();
 if(typeof hydrateHeavyFromIdb==='function')hydrateHeavyFromIdb();
 if(window.SFGameLink)SFGameLink.start();
+if(window.SFGameCloud)SFGameCloud.start();
 
 document.addEventListener('click',function(ev){
   const el=ev.target.closest('[data-act]');
