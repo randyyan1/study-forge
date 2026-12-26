@@ -1,5 +1,5 @@
 /* StudyForge v8 Offline-First App Shell + CDN Runtime/Pre-Warm Cache Service Worker */
-const SHELL_CACHE = 'studyforge-v8-shell-v132';
+const SHELL_CACHE = 'studyforge-v8-shell-v133';
 const CDN_CACHE = 'studyforge-v8-cdn-v1';
 // The scanned body is large and rarely changes, so it is kept through app updates once it has been opened
 const BODY_CACHE = 'studyforge-v8-body-v1';
@@ -22,6 +22,7 @@ const APP_SHELL = [
   './js/brain-matrix.js',
   './js/21-behavior-telemetry.js',
   './js/29-game-link.js',
+  './js/36-game-cloud.js',
   './js/31-decision-learner.js',
   './js/35-answer-feedback.js',
   './js/32-remember.js',

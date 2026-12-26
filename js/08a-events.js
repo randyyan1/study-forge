@@ -1482,6 +1482,11 @@ const ACTIONS={
     };
     i.click();
   },
+  gamecloudjoin:()=>SFGameCloud.connectCode($('gcCode').value).then(r=>{toast(r.message);render()}),
+  gamecloudstart:()=>SFGameCloud.connect($('gcRepo').value,$('gcKey').value).then(r=>{toast(r.message);render()}),
+  gamecloudnow:()=>SFGameCloud.sync({force:true}).then(ok=>{toast(ok?'Shared through GitHub':SFGameCloud.status().error);render()}),
+  gamecloudcopy:()=>navigator.clipboard.writeText(SFGameCloud.code()).then(()=>toast('Code copied. Paste it in the game or on your other device.'),()=>toast('Copy was blocked by the browser')),
+  gamecloudleave:()=>{SFGameCloud.disconnect();toast('This device no longer shares with the game through GitHub');render()},
   dljsonl:()=>{
     if(!window.SFBehavior||!SFBehavior.exportTrainingJSONL){toast('JSONL exporter unavailable');return}
     const res=SFBehavior.exportTrainingJSONL();

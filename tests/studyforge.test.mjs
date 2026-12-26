@@ -6261,6 +6261,64 @@ const gameFile = (play = {}) => ({
   play: { samples: 200, success: 0.6, pace: { n: 150, p25: 4, med: 8, p75: 20 }, fatigue: { b0_10: { ok: 80, n: 100 }, b45p: { ok: 20, n: 50 } }, ...play }
 });
 
+// Just enough of GitHub for the link across devices: one repository with its branches and files.
+function linkGithub(isPrivate = true) {
+  const gh = { branches: { main: {} }, writes: 0 };
+  const reply = (status, data) => ({ ok: status < 300, status, json: async () => data });
+  gh.fetch = async (url, opts) => {
+    const u = new URL(url), route = u.pathname.replace('/repos/me/link', ''), body = opts.body ? JSON.parse(opts.body) : null;
+    assert.equal(u.origin, 'https://api.github.com');
+    if (opts.headers.Authorization !== 'Bearer good') return reply(401, {});
+    if (route === '') return reply(200, { private: isPrivate, default_branch: 'main' });
+    if (route === '/git/refs') { gh.branches[body.ref.replace('refs/heads/', '')] = {}; return reply(201, {}); }
+    if (route.startsWith('/git/ref/heads/')) return gh.branches[route.slice(15)] ? reply(200, { object: { sha: 'c' } }) : reply(404, {});
+    const name = route.replace('/contents/', '');
+    if (opts.method === 'PUT') {
+      const at = gh.branches[body.branch];
+      if ((at[name] && at[name].sha) !== body.sha) return reply(409, {});
+      at[name] = { sha: 's' + (++gh.writes), content: body.content };
+      return reply(200, {});
+    }
+    const file = (gh.branches[u.searchParams.get('ref')] || {})[name];
+    return file ? reply(200, { sha: file.sha, size: file.content.length, content: file.content }) : reply(404, {});
+  };
+  gh.read = name => JSON.parse(Buffer.from(gh.branches['app-link'][name].content, 'base64').toString());
+  return gh;
+}
+
+function gameCloudCtx(gh) {
+  const made = gameLinkCtx();
+  Object.assign(made.ctx, { fetch: gh.fetch, AbortController, TextEncoder, TextDecoder, btoa, atob, setTimeout: () => 1, clearTimeout: () => {} });
+  made.ctx.localStorage.removeItem = k => { delete made.store[k]; };
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/36-game-cloud.js'), 'utf8'), made.ctx);
+  return made;
+}
+
+test('game link across devices: data goes both ways and the access key stays on the device', async () => {
+  const gh = linkGithub();
+  gh.branches['app-link'] = { 'bm-signals.json': { sha: 'theirs', content: Buffer.from(JSON.stringify(gameFile())).toString('base64') } };
+  const { ctx, state } = gameCloudCtx(gh);
+  const res = await ctx.SFGameCloud.connect('me/link', 'good');
+  assert.equal(res.ok, true, res.message);
+  assert.equal(ctx.SFGameLink.status().samples, 200);
+  const sent = JSON.stringify(gh.read('study-forge-signals.json'));
+  assert.ok(!sent.includes('PRIVATE JOURNAL') && !sent.includes('"good"') && !JSON.stringify(state).includes('"good"'));
+  const other = gameCloudCtx(gh).ctx;
+  assert.equal((await other.SFGameCloud.connectCode(ctx.SFGameCloud.code())).ok, true);
+});
+
+test('game link across devices: public repositories are refused, and turning the link off stops sharing', async () => {
+  const open = linkGithub(false), a = gameCloudCtx(open).ctx;
+  assert.match((await a.SFGameCloud.connect('me/link', 'good')).message, /public/);
+  assert.equal(open.writes, 0);
+  const gh = linkGithub(), b = gameCloudCtx(gh).ctx;
+  await b.SFGameCloud.connect('me/link', 'good');
+  const before = gh.writes;
+  b.SFGameLink.setEnabled(false);
+  assert.equal(await b.SFGameCloud.sync({ force: true }), false);
+  assert.equal(gh.writes, before);
+});
+
 test('game link: play data moves only its two input neurons, by a small bounded amount', () => {
   const { ctx } = gameLinkCtx();
   const plain = ctx.SFNeuralNet.encodeContext(null, 12);

@@ -117,6 +117,11 @@ window.SFGameLink = (() => {
     return typeof S === 'undefined' || !S || (S.sec && (S.sec.lockdown || S.sec.fullFreeze)) || (typeof locked !== 'undefined' && locked);
   }
 
+  // Whether anything may be shared right now.
+  function ready() {
+    return load().enabled && !isLocked();
+  }
+
   // Weights, rates and counts only. No cards, notes, courses, journal text or names.
   function buildExport() {
     const b = SFBehavior.ensureState();
@@ -153,7 +158,7 @@ window.SFGameLink = (() => {
   }
 
   async function sync() {
-    if (!load().enabled || isLocked() || typeof fetch !== 'function') return false;
+    if (!ready() || typeof fetch !== 'function') return false;
     if (typeof location === 'undefined' || !/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) return false;
     try {
       const res = await fetch('/sf-game', { headers: { 'X-SF-Game': '1' }, cache: 'no-store' });
@@ -184,5 +189,5 @@ window.SFGameLink = (() => {
     return { enabled: st.enabled, samples: st.profile ? st.profile.samples : 0, exportedAt: st.profile ? st.profile.exportedAt : '', active: !!activeProfile(), needed: MIN_SAMPLES };
   }
 
-  return { importGame, buildExport, blendSections, simulatedSec, simulatedMissScale, sync, start, setEnabled, status };
+  return { ready, importGame, buildExport, blendSections, simulatedSec, simulatedMissScale, sync, start, setEnabled, status };
 })();
